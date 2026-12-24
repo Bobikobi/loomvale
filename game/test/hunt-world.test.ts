@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { app } from '../src/app';
+import { KeptPress } from '../src/kept-press';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 
@@ -51,7 +52,7 @@ it('a throw charged with the mouse leaves when the button rises off the canvas, 
   const thrown = vi.fn();
   const world = bare<{ build(): unknown; listenOutside?(): void; charge?: unknown }>({
     input: { on: (name: string, fn: (p: unknown) => void) => { heard[name] = fn; } },
-    b: { params: { stones: { throw_min_power: 300, throw_charge_ms: 600, throw_hold_ms: 1000 } } }, time: { now: 0 }, throwNow: thrown,
+    b: { params: { stones: { throw_min_power: 300, throw_charge_ms: 600, throw_hold_ms: 1000 } } }, time: { now: 0 }, throwNow: thrown, kept: new KeptPress(),
   });
   world.listenOutside?.();
   const up = (event: Event) => heard.pointerupoutside?.({ event, leftButtonReleased: () => true });

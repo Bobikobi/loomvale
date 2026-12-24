@@ -1191,10 +1191,15 @@ export class WorldScene extends Phaser.Scene {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
       if (this.packTap(pointer.x, pointer.y)) return;
       const tile = this.pointerTile(pointer);
-      if (tile && !this.keepPress('mouse', tile)) this.throwMousePress(tile);
+      if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
     });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!(pointer.event instanceof MouseEvent) || this.charge?.source !== 'mouse') return;
+      if (!(pointer.event instanceof MouseEvent)) return;
+      if (this.kept.waits) {
+        const to = this.pointerTile(pointer);
+        if (to) this.kept.aim('mouse', to);
+      }
+      if (this.charge?.source !== 'mouse') return;
       const tile = this.pointerTile(pointer);
       if (tile) this.throwAimTo(tile);
     });
@@ -5024,14 +5029,31 @@ export class WorldScene extends Phaser.Scene {
     return true;
   }
 
+  /** The mouse's throw, kept as the buttons are; not a click that could throw nothing (on a pack, on her own tile, with no stone), which would take a waiting press's place. */
+  private keepMousePress(pointer: Phaser.Input.Pointer, tile: KernelTile): boolean {
+    const s = this.session;
+    if (!s || this.hands(s) !== 'busy' || (tile[0] === s.pos[0] && tile[1] === s.pos[1]) || throwKind(this.b, s.state) === undefined) return false;
+    const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    if (this.packs?.tap(at.x / T, at.y / T, s.tick, s.pos)) return false;
+    return this.keepPress('mouse', tile);
+  }
+
   /** The kept press, played once her hands are free. After the walk's frame, so a jump pressed in the air leaves at the pace she lands with. */
   private playKept(s: GameSession, ms: number): void {
     const p = this.kept.frame(ms, LONGEST_FRAME_MS, this.time.now, this.hands(s), app.controls.vector());
     if (!p) return;
     if (p.button === 'a') return this.interact();
+    // a direction held since then is the way she means, though her turn has not had its frames yet
+    const [x, y] = app.controls.vector();
+    if (x !== 0 || y !== 0) {
+      s.facing = facingFor([x, y], s.facing);
+      this.look = facing8For([x, y], this.look);
+    }
     if (p.button === 'jump') return this.jump();
-    if (p.button === 'b') this.throwPress();
-    else if (p.tile) this.throwMousePress([p.tile[0], p.tile[1]]);
+    if (p.button === 'b') {
+      this.throwPress();
+      if (p.tile) this.throwDragTo(p.tile);
+    } else if (p.tile) this.throwMousePress([p.tile[0], p.tile[1]]);
     // let go before her hands were free: the throw leaves now, at the power its own hold reached
     if (p.heldMs === undefined || !this.charge) return;
     this.charge.start = this.time.now - p.heldMs;
@@ -7830,11 +7852,18 @@ export class WorldScene extends Phaser.Scene {
 
   /** The phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved (eight ways). */
   throwDrag(dx: number, dy: number): void {
-    if (!this.charge || Math.hypot(dx, dy) < 16) return;
-    const s = this.session;
-    if (!s) return;
+    if (Math.hypot(dx, dy) < 16) return;
     const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-    const aim: KernelTile = [s.pos[0] + Math.round(Math.cos(eighth)) * THROW_AIM_TILES, s.pos[1] + Math.round(Math.sin(eighth)) * THROW_AIM_TILES];
+    const way = [Math.round(Math.cos(eighth)) * THROW_AIM_TILES, Math.round(Math.sin(eighth)) * THROW_AIM_TILES] as const;
+    this.kept.aim('b', way);
+    this.throwDragTo(way);
+  }
+
+  /** Aims the charge under way `way` tiles from her, where that is on the map. */
+  private throwDragTo(way: readonly [number, number]): void {
+    const s = this.session;
+    if (!s || !this.charge) return;
+    const aim: KernelTile = [s.pos[0] + way[0], s.pos[1] + way[1]];
     if (aim[0] < 0 || aim[1] < 0 || aim[0] >= this.b.map.width || aim[1] >= this.b.map.height) return;
     this.throwAimTo(aim);
   }

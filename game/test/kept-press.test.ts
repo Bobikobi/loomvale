@@ -61,11 +61,14 @@ function rig() {
     act(action: Action) {
       const r = step(b, this.state, action, this.tick);
       if (r.ok) this.state = r.state;
-      if (r.ok && action.t === 'jump') played.jump++;
+      if (r.ok && action.t === 'jump') {
+        played.jump++;
+        played.to = action.at;
+      }
       return r;
     },
   };
-  const played = { a: 0, jump: 0, b: 0, power: -1 };
+  const played = { a: 0, jump: 0, b: 0, power: -1, aim: [0, 0] as readonly number[], to: [0, 0] as readonly number[] };
   const body = new Walker();
   body.place([12, 12]);
   const walkable = makeWalkable(b);
@@ -76,10 +79,11 @@ function rig() {
     entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, fellAfterHop: null, lift: 0, look: 'right', auto: null as object | null,
     kept: undefined as unknown, puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, playClip: () => false, fallDown: nothing,
     target: () => ({ label: 'test', tile: [13, 12], run: () => { played.a++; } }),
-    throwNow: (_aim: unknown, _kind: string, power: number) => { played.b++; played.power = power; },
+    throwNow: (aim: readonly number[], _kind: string, power: number) => { played.b++; played.power = power; played.aim = aim; },
+    cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } }, packs: undefined as unknown,
   }) as unknown as {
     session: typeof session; time: { now: number }; auto: object | null; room: unknown; falling: boolean; entering: boolean; wakeHeld: number | undefined; kept: unknown; hopFrame(s: unknown, ms: number): void;
-    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
+    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; throwDrag(dx: number, dy: number): void; packs: unknown; keepMousePress?(pointer: unknown, tile: [number, number]): boolean; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
   };
   return {
     world, session, played,
@@ -210,5 +214,58 @@ describe('a press a moment early', () => {
     expect(r.played.b).toBe(0);
     r.world.throwRelease();
     expect(r.played.b).toBe(1);
+  });
+
+  test('a jump and a throw kept while she turned go the way held now, in the first free frame', async () => {
+    const up = () => { way = [0, -1]; };
+    expect((await early('lift', 'jump', 200, up)).played.to).toEqual([12, 11]);
+    way = [0, 0];
+    const r = await early('lift', 'b', 200, up);
+    expect(r.played.aim[0]).toBe(12);
+    expect(r.played.aim[1]).toBeLessThan(12);
+  });
+
+  test('a drag while the throw waits is its aim', async () => {
+    const r = rig();
+    await r.init();
+    hold(r, 250);
+    r.press('b');
+    r.world.throwDrag(-40, 0);
+    r.world.throwRelease();
+    for (let i = 0; i < 40; i++) await r.frame();
+    expect(r.played.b).toBe(1);
+    expect(r.played.aim).toEqual([4, 12]);
+  });
+
+  test('a thumb that wobbles on one axis has pressed no new way', async () => {
+    let i = 0;
+    way = [0.9, 0.36];
+    const r = rig();
+    await r.init();
+    hold(r, 250);
+    r.press('a');
+    for (; i < 40; i++) {
+      way = [0.9, i % 2 ? 0.42 : 0.28];
+      await r.frame();
+    }
+    expect(r.played.a).toBe(1);
+  });
+
+  test('a click on a pack, on her own tile or with no stone throws nothing and leaves a waiting jump alone', async () => {
+    const clicks: [string, [number, number], (r: Rig) => void][] = [
+      ['a pack', [14, 12], (r) => { r.world.packs = { tap: () => ({ t: 'takepackitem' }) }; }],
+      ['her own tile', [12, 12], () => undefined],
+      ['no stone', [14, 12], (r) => { r.session.state = { ...r.session.state, player: { ...r.session.state.player, bag: {} } }; }],
+    ];
+    for (const [name, tile, set] of clicks) {
+      const r = rig();
+      await r.init();
+      hold(r, 200);
+      set(r);
+      r.press('jump');
+      expect(r.world.keepMousePress!({ x: 0, y: 0 }, tile), name).toBe(false);
+      for (let i = 0; i < 40; i++) await r.frame();
+      expect([r.played.jump, r.played.b], name).toEqual([1, 0]);
+    }
   });
 });
