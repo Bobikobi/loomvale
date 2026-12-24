@@ -77,10 +77,22 @@ async function main(): Promise<void> {
       const enter = async (d: [number, number]): Promise<void> => {
         await page.eval(`(() => { const g = window.__game, s = g.session, p = s.state.player; p.bag['core/maru-house-key'] = 1; if (!p.journal.includes('core/maru-house-key')) p.journal = [...p.journal, 'core/maru-house-key'].sort();
           s.pos = [${d[0]}, ${d[1] + 1}]; s.facing = 'up'; g.world.placePlayer(${d[0]}, ${d[1] + 1}); })()`);
-        await page.waitFor(`document.querySelector('.prompt')?.textContent.includes('Enter ')`, 'door prompt', 120_000);
+        // the day's summary can open some seconds after the hour was moved, so it is put away again until the door answers
+        for (let i = 0; ; i++) {
+          await shut();
+          if (await page.waitFor(`document.querySelector('.prompt')?.textContent.includes('Enter ')`, 'door prompt', 5000).then(() => true, () => false)) break;
+          if (i > 20) throw new Error('no door prompt');
+        }
         await walk.pushUntil('up', `!!(window.__game.world.entering || window.__game.world.room)`, 'door to open', 90_000);
         await page.waitFor(INSIDE, 'room', 120_000);
         await page.waitFor(`!window.__game.world.entering`, 'fade end');
+      };
+      // the valley goes on being built behind the room after an opening or a moved hour: a count waits until 60 frames in a row upload nothing, and says how long that took
+      const settle = async (what: string): Promise<void> => {
+        const t = Date.now(), cap = soft ? 15_000 : 40_000; let n = -1;
+        while (Date.now() - t < cap) { n = (await page.eval<{ uploads: number }>(count(60))).uploads; if (n === 0) break; }
+        console.log('SETTLE', what, JSON.stringify({ ms: Date.now() - t, uploadsLast60: n }));
+        await shut();
       };
       const out = async (): Promise<void> => { await page.eval(`(window.__game.world.room.leave(), 1)`); await page.waitFor(`!window.__game.world.room`, 'out', 120_000); await sleep(500); };
       const level = () => page.eval(`(() => { const r = window.__game.world.room; return { textures: Object.keys(r.textures.list).length, things: r.children.length, painted: !!r.house, patch: !!r.contact }; })()`);
@@ -90,7 +102,7 @@ async function main(): Promise<void> {
         const k = Math.abs(o.scaleX * o.scaleY) * z * z; return { key: o.texture.key, scale: o.scaleX, quad: Math.round(f.cutWidth * f.cutHeight * k), opaque: Math.round(n * k) }; };
         return { zoom: z, body: of(r.player), patch: of(r.contact) }; })()`);
       const stand = (x: number, y: number, dir: string) => page.eval(`(() => { const r = window.__game.world.room; r.body.place([${x}, ${y}]); r.facing = '${dir}'; r.look = '${dir}'; r.drawBody(); r.faceFrame(); })()`);
-      for (const race of ['human', 'elf']) {
+      for (const race of soft ? ['human'] : ['human', 'elf']) {
         await page.eval(`(() => { const g = window.__game; g.session.state.player.race = 'core/${race}'; g.world.askFigure?.('core/${race}', 0); })()`);
         await page.waitFor(`!window.__game.world.figureHere || window.__game.world.figureHere(window.__game.session)`, `${race}'s own sheets`, 90_000);
         await sleep(1500);
@@ -111,7 +123,7 @@ async function main(): Promise<void> {
           for (const [hour, minute] of [['1200', 720], ['2200', 1320]] as const) {
             await at(minute, 'clear');
             if (house) await stand(7, 7, 'left'); else await stand(3, 6, 'left');
-            await sleep(500);
+            await settle(`${race} ${room} ${hour}`);
             if (race === 'human') await page.screenshot(join(OUT, `${race}-${room}-${hour}.png`));
             console.log('AREA', race, room, hour, JSON.stringify(await area()));
             console.log('COUNT', race, room, hour, 'standing', JSON.stringify(await page.eval(counted(90))));
@@ -125,7 +137,7 @@ async function main(): Promise<void> {
         }
       }
       await at(720, 'clear');
-      for (let i = 0; i < 10; i++) { await enter(maru); console.log('LEVEL', i, JSON.stringify(await level())); await out(); }
+      for (let i = 0; i < (soft ? 2 : 10); i++) { await enter(maru); console.log('LEVEL', i, JSON.stringify(await level())); await out(); }
       console.log('ALL DONE');
     } catch (e) {
       failed++;
