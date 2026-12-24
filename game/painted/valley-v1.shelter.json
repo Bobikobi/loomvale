@@ -1,0 +1,14 @@
+{
+ "format": 1,
+ "scene": "valley-v1",
+ "from": {
+  "scene.json": "1474ba15bcb534e4219251d67a0faa561b3004ad01f6faa94712dd98183a1f7b",
+  "tiles/index.json": "976fa2f7cf52e6e9ed829a26dc1208442bee9633cf3f6532047d70a543faef91",
+  "tiles/objects-0-0.webp": "0201855754ae807e66a1d60efaeba755eaadc06b4052e62d601dabb8f93d3f4c",
+  "tiles/objects-1-0.webp": "36a5d5c6291ac05e97c74bac782d49a634d1f22a7673ce432f6c5f034139de64",
+  "tiles/objects-0-1.webp": "92619feecbf46aff41504d518691acc43996f34fa69d57dbc62aeaea34747d08",
+  "tiles/objects-1-1.webp": "f0c2aa1604992e684d2440f7f78ab4af0c5899ecd81ab6981d986a0551fef044"
+ },
+ "trees": [
+ ]
+}

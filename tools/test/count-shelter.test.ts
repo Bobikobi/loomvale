@@ -3,13 +3,17 @@
  * rain a seed, walking the valley's paths or standing at the camp, under the rain of today (one strength from noon to noon) and under the rain that moves (#2025:
  * one long spell or two short ones a day, its peak and its swell as that branch has them). Printed as `COUNT-A` lines.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { RAIN_SPREAD_MS, RAIN_TRIAL, SHELTER_RAIN, type WildSense, hourOf, wildShown, wildStep, wildWorld } from '@game/kernel';
+import { RAIN_SPREAD_MS, RAIN_TRIAL, SHELTER_RAIN, type WildSense, hourOf, tagAt, wildShown, wildStep, wildWorld } from '@game/kernel';
 
 import { airCard, spellsOf } from '../../game/src/air';
 import { crownTiles } from '../../game/src/painted-wild';
+import { SHELTER, writeShelter } from '../src/shelter-trees';
 import { type Tile, type Valley, draws, hiddenAt, inPicture, valley, wayOf } from './helpers/picture.js';
 import { loadBundle } from './helpers/world.js';
+import { REPO_ROOT } from '../src/load';
 
 const HOUR_MS = 3_600_000;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -18,12 +22,17 @@ const FLAT = 650;
 const CALM_MS = 10_000;
 
 let v: Valley;
+let trees: ReturnType<typeof crownTiles>;
 let crowns: number[];
 beforeAll(async () => {
   v = await valley(loadBundle());
-  crowns = [...crownTiles(v.scene.objects, v.scene.cell, 1, 1, v.b.map.width, v.b.map.height).keys()];
+  await writeShelter();
+  const text = readFileSync(join(REPO_ROOT, SHELTER), 'utf8');
+  for (const line of text.split('\n')) console.log(`FILE|${line}`);
+  trees = crownTiles(JSON.parse(text), 'valley-v1', v.scene.cell, 1, 1, v.b.map.width);
+  crowns = [...trees.keys()];
 }, 120_000);
-afterEach(() => { RAIN_TRIAL.spread = RAIN_SPREAD_MS; RAIN_TRIAL.out = 1; });
+afterEach(() => { RAIN_TRIAL.spread = RAIN_SPREAD_MS; RAIN_TRIAL.out = 1; RAIN_TRIAL.all = false; RAIN_TRIAL.notice = 99; });
 
 const ease = (x: number, a: number, b: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -77,14 +86,14 @@ function campTile(): Tile {
 }
 
 interface Went { kind: string; spot: number; min: number; hour: number; steps: number; arrived: boolean; fright: boolean }
-interface Hour { went: Went[]; all: number; allCalm: number; outs: number; rainMin: number; hardMin: number; spells: number; atTreeMin: number; tiles: number }
+interface Hour { went: Went[]; all: number; allCalm: number; outs: number; rainMin: number; hardMin: number; spells: number; atTreeMin: number; tiles: number; secs: number; calmSecs: number; anySecs: number }
 
 /** One hour of play: every way of an animal to its tree, and of those what her picture held. */
-function hourOfRain(seed: number, model: 'flat' | 'moving', place: 'walk' | 'camp'): Hour {
+function hourOfRain(seed: number, model: 'flat' | 'moving' | 'dry', place: 'walk' | 'camp'): Hour {
   const { b } = v;
   const r = draws(seed);
   const start = b.params.day_length_ms * (10 * seed) + Math.floor(r() * b.params.day_length_ms);
-  const rainAt = model === 'flat' ? () => FLAT : moving(seed);
+  const rainAt = model === 'dry' ? () => 0 : model === 'flat' ? () => FLAT : moving(seed);
   const s = structuredClone(v.start);
   const world = wildWorld(b, v.shut, undefined, crowns);
   const camp = campTile();
@@ -94,7 +103,7 @@ function hourOfRain(seed: number, model: 'flat' | 'moving', place: 'walk' | 'cam
   let due = 0;
   let sense: WildSense = { face: [0, 1], gait: 'still', asleep: false };
   const last = new Map<number, { at: string; cover: string; fright: number; trip?: Went; atTree: boolean }>();
-  const out: Hour = { went: [], all: 0, allCalm: 0, outs: 0, rainMin: 0, hardMin: 0, spells: 0, atTreeMin: 0, tiles: 0 };
+  const out: Hour = { went: [], all: 0, allCalm: 0, outs: 0, rainMin: 0, hardMin: 0, spells: 0, atTreeMin: 0, tiles: 0, secs: 0, calmSecs: 0, anySecs: 0 };
   let hard = false;
   for (let ms = -20_000; ms <= HOUR_MS; ms += 100) {
     const tick = start + ms;
@@ -120,6 +129,9 @@ function hourOfRain(seed: number, model: 'flat' | 'moving', place: 'walk' | 'cam
     if (rain === 0) hard = false;
     const mid = v.middle(s.player.at as Tile);
     let treeSeen = false;
+    // the seconds of the hard rain, or of a dry hour, and those with an animal in her picture that is not running or watching her
+    const counts = ms > 0 && ms % 1000 === 0 && (model === 'dry' || !!world.rain?.on);
+    let [any, calm] = [false, false];
     for (const a of world.animals) {
       const c = a.c;
       const at = c.at.join();
@@ -145,16 +157,21 @@ function hourOfRain(seed: number, model: 'flat' | 'moving', place: 'walk' | 'cam
       // it leaves its tree because the rain is over
       if (was.atTree && !cover && world.rain && !world.rain.on && ms - was.fright > CALM_MS && inPicture(mid, prev, up)) out.outs++;
       const atTree = !!cover && cover === at;
-      if (atTree && shown && ms % 1000 === 0 && ms > 0 && c.state !== 'ALERT' && inPicture(mid, c.at as Tile, up) && hiddenAt(v, a.kind, c.at as Tile) <= 0.35) treeSeen = true;
+      if (atTree && shown && ms % 1000 === 0 && ms > 0 && c.state !== 'ALERT' && inPicture(mid, c.at as Tile, up)) treeSeen = true;
+      if (counts && shown && c.state !== 'ROOST' && a.kind !== 'core/trout' && inPicture(mid, c.at as Tile, up) && (atTree || hiddenAt(v, a.kind, c.at as Tile) <= 0.35)) {
+        any = true;
+        if (c.state !== 'ALERT' && c.state !== 'FLEE') calm = true;
+      }
       last.set(a.spot, { ...was, at, cover, atTree });
     }
     if (treeSeen) out.atTreeMin += 1 / 60;
+    if (counts) { out.secs++; if (any) out.anySecs++; if (calm) out.calmSecs++; }
   }
   return out;
 }
 
 const sum = (l: readonly number[]): number => l.reduce((p, c) => p + c, 0);
-function report(name: string, seeds: readonly number[], model: 'flat' | 'moving', place: 'walk' | 'camp'): number {
+function report(name: string, seeds: readonly number[], model: 'flat' | 'moving' | 'dry', place: 'walk' | 'camp'): number {
   const hours = seeds.map((q) => hourOfRain(q, model, place));
   const seen = hours.map((h) => h.went.filter((t) => t.arrived).length);
   const calm = hours.map((h) => h.went.filter((t) => t.arrived && !t.fright).length);
@@ -162,29 +179,41 @@ function report(name: string, seeds: readonly number[], model: 'flat' | 'moving'
   const rain = sum(hours.map((h) => h.rainMin));
   const kinds: Record<string, number> = {};
   for (const h of hours) for (const t of h.went) if (t.arrived && !t.fright) kinds[t.kind] = (kinds[t.kind] ?? 0) + 1;
-  const per10 = (l: readonly number[]): number => +((10 * sum(l)) / rain).toFixed(2);
+  const per10 = (l: readonly number[]): number => rain ? +((10 * sum(l)) / rain).toFixed(2) : 0;
   console.log(`COUNT-A ${JSON.stringify({
     name, model, place, seeds, rainMinutes: +rain.toFixed(0), hardMinutes: +sum(hours.map((h) => h.hardMin)).toFixed(0), spells: sum(hours.map((h) => h.spells)),
     reachedATreeInHerPicture: seen, notRunning: calm, per10RainMinutes: per10(seen), per10NotRunning: per10(calm), per10NotRunningPartOfTheWay: per10(part), kinds,
     everywhere: sum(hours.map((h) => h.all)), everywhereNotRunning: sum(hours.map((h) => h.allCalm)), leftATreeInHerPicture: sum(hours.map((h) => h.outs)),
     minutesADeerOrHareStandsAtItsTreeSeen: +sum(hours.map((h) => h.atTreeMin)).toFixed(1), tilesWalked: sum(hours.map((h) => h.tiles)),
+    shareOfTimeAnAnimalIsInHerPicture: +(sum(hours.map((h) => h.anySecs)) / Math.max(1, sum(hours.map((h) => h.secs)))).toFixed(3), shareWithACalmOne: +(sum(hours.map((h) => h.calmSecs)) / Math.max(1, sum(hours.map((h) => h.secs)))).toFixed(3),
     minutesOfFirstTen: hours[0]!.went.slice(0, 10).map((t) => [t.kind, t.min, t.hour, t.steps, t.arrived, t.fright]),
   })}`);
   return sum(calm);
 }
 
 describe('how often an animal goes to shelter inside her picture', () => {
-  for (const model of ['moving', 'flat'] as const) {
-    for (const place of ['walk', 'camp'] as const) {
-      test(`${model} rain, ${place}`, () => { expect(report('as built', SEEDS, model, place)).toBeGreaterThanOrEqual(0); }, 900_000);
-    }
+  for (const place of ['walk', 'camp'] as const) {
+    test(`a dry hour, ${place}`, () => { expect(report('dry', SEEDS, 'dry', place)).toBeGreaterThanOrEqual(0); }, 900_000);
   }
-});
-
-describe('one number of the rule moved', () => {
-  test.each([[120_000, 1], [300_000, 1], [30_000, 200], [30_000, 300], [30_000, 400]])('spread %i ms, out under %i', (spread, outAt) => {
-    RAIN_TRIAL.spread = spread;
-    RAIN_TRIAL.out = outAt;
-    for (const place of ['walk', 'camp'] as const) expect(report(`spread ${spread} out ${outAt}`, SEEDS.slice(0, 6), 'moving', place)).toBeGreaterThanOrEqual(0);
+  test.each([['grove', 99], ['all', 99], ['all', 4], ['all', 3], ['all', 2], ['grove', 3]] as const)('%s trees, noticed from %i tiles', (which, notice) => {
+    RAIN_TRIAL.all = which === 'all';
+    RAIN_TRIAL.notice = notice;
+    for (const place of ['walk', 'camp'] as const) expect(report(`${which} trees notice ${notice}`, SEEDS, 'moving', place)).toBeGreaterThanOrEqual(0);
   }, 900_000);
+  test.each(['grove', 'all'] as const)('who has a tree: %s', (which) => {
+    RAIN_TRIAL.all = which === 'all';
+    const { b } = v;
+    const housed = new Map<number, string>();
+    const left = new Map<number, string>();
+    for (const at of [[20, 14], [4, 10], [31, 8]] as const) {
+      const s = structuredClone(v.start);
+      s.player.at = [at[0], at[1]];
+      const world = wildWorld(b, v.shut, undefined, crowns);
+      for (let ms = 1_100_000; ms < 1_160_000; ms += b.params.wild.tick_ms) wildStep(b, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: SHELTER_RAIN }, ms);
+      for (const a of world.animals) if (a.stepped) (a.c.cover ? housed : left).set(a.spot, a.kind);
+    }
+    const count = (m: Map<number, string>): Record<string, number> => { const o: Record<string, number> = {}; for (const [spot, k] of m) if (m === housed || !housed.has(spot)) o[k] = (o[k] ?? 0) + 1; return o; };
+    console.log(`WHO ${JSON.stringify({ which, trees: crowns.length, grove: crowns.filter((i) => tagAt(b.map, i % b.map.width, Math.floor(i / b.map.width)) === 'grove').length, housed: count(housed), none: count(left) })}`);
+    expect(housed.size).toBeGreaterThan(0);
+  });
 });

@@ -185,7 +185,7 @@ export const SHELTER_RAIN = 400;
 export const RAIN_SPREAD_MS = 30_000;
 
 /** Trial branch only, never merged: what the count of `count-shelter.test.ts` moves. `spread` is how long after the rain's turn the last animal sets off, `out` the rain under which they come out (1: the last drop). */
-export const RAIN_TRIAL = { spread: RAIN_SPREAD_MS as number, out: 1 };
+export const RAIN_TRIAL = { spread: RAIN_SPREAD_MS as number, out: 1, /** every drawn tree, not the grove's alone */ all: false, /** the farthest an animal that shelters notices her while the rain is on, in tiles */ notice: 99 };
 
 /** Whether an animal minds the rain now: it goes to its tree its own time after the rain is hard enough, and once there leaves it its own time after the rain ends. */
 function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
@@ -201,7 +201,7 @@ function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnima
   // worked out only when it looks for a tree, which one that has its own does not
   let had: Tile[] | undefined;
   return (x, y) => {
-    if (tagAt(map, x, y) !== 'grove' || (world.crowns && !world.crowns.includes(y * map.width + x))) return false;
+    if ((!RAIN_TRIAL.all && tagAt(map, x, y) !== 'grove') || (world.crowns && !world.crowns.includes(y * map.width + x))) return false;
     had ??= world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
     return !had.some((t) => t[0] === x && t[1] === y);
   };
@@ -253,7 +253,9 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
     const rand = randOf(valleyDay(bundle, now));
     for (const a of world.animals) {
       if (!a.stepped || a.c.id % round !== phase) continue;
-      const kind = wildKindOf(bundle, a.kind)!;
+      const own = wildKindOf(bundle, a.kind)!;
+      const dull = !!own.shelters && !!world.rain?.on;
+      const kind: WildKind = dull && RAIN_TRIAL.notice < own.sight ? { ...own, sight: RAIN_TRIAL.notice } : own;
       const spot = seatOfAnimal(bundle, state, a);
       const anchorAt: Tile = [spot.x, spot.y];
       const view: WildView = {
@@ -269,7 +271,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         cover: () => false,
         ...(kind.shelters && mindsRain(world, a.c, now) ? { rain: true, shelter: treesFor(bundle, world, kind, a) } : {}),
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
-        player: { at: player, face: sense.face, noise, asleep: sense.asleep },
+        player: { at: player, face: sense.face, noise: dull ? Math.min(noise, RAIN_TRIAL.notice) : noise, asleep: sense.asleep },
         threats: [],
         noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })),
         anchorAt,
