@@ -6529,7 +6529,7 @@ export class WorldScene extends Phaser.Scene {
       const gr = 4;
       const lights: PoolLight[] = [];
       const q = new URLSearchParams(window.location.search);
-      const elfLit = this.elfLight.share > 0 && !this.falling && s.state.player.race === 'core/elf';
+      const elfLit = !!this.raceFx && this.elfLight.share > 0 && !this.falling && s.state.player.race === 'core/elf';
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
