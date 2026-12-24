@@ -1,0 +1,13 @@
+{
+  "id": "fix-crown-shade-round-20261224T225037-d4ce",
+  "kind": "test",
+  "ref": "fix/crown-shade-round",
+  "sha": "467220f997aa58790949d09560e8d8c4d917a86d",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [],
+  "stage": "handover"
+}
