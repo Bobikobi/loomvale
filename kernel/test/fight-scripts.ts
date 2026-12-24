@@ -69,6 +69,9 @@ export function playedState(b: Bundle, seed: number, at: [number, number]): Stat
     act({ t: 'drop', item: 'core/log', qty: 1, at });
   }
   act({ t: 'pickup', item: 'core/herb', at });
+  // a find put down was no find any more when the hashes were recorded (kernel 0.63 keeps it one): the frozen account holds its herbs as its own
+  delete s.player.outing?.gained['core/herb'];
+  delete s.player.groundFinds;
   s.player.attrs.agility = agility;
   if (Object.values(s.nodes).filter((n) => n.readyAt > s.tick).length < 36
     || !Object.values(s.player.quests).includes('active') || !Object.values(s.player.quests).includes('done')) {
