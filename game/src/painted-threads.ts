@@ -193,6 +193,8 @@ interface Static {
   h: number;
   /** a lying thing's foot row by column: a thread is in front of it only when rooted on or below that row */
   foot?: Map<number, number>;
+  /** a rectangle of a plant whose foot is a skirt of ferns (painted-stand-draw.ts): a thread rooted on it stays under it */
+  skirt?: boolean;
   /** whether any of the sprite's px lie in a rectangle of art px */
   hits(x0: number, y0: number, x1: number, y1: number): boolean;
 }
@@ -736,7 +738,7 @@ export class PaintedThreads {
         const row = s.foot?.get(t.x);
         const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + s.slack : t.y >= row;
         if (before && !strip) solid.set(k, Math.max(solid.get(k) ?? -Infinity, row ?? Math.round((s.depth - this.y) * this.art) - 1));
-        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1));
+        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1), s.skirt);
       }
     }
     chunk.hits = hits;
@@ -841,7 +843,7 @@ export class PaintedThreads {
           }
           return false;
         };
-    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
+    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), hits };
   }
 
   /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
@@ -1292,8 +1294,10 @@ export class PaintedThreads {
     const reach = body.hw + EDGE.reach + EDGE.side + HALF;
     const seeds: Seed[] = [];
     const stood: [Seed, number][] = [];
+    // a walker's cut also asks what grows before the feet, as far as a tall thread reaches back over them
+    const south = body.ay + (capH === undefined ? TALL_H[1] : EDGE.band);
     for (const c of this.slots) {
-      if (!c || body.ax + reach < c.i * CHUNK.w || body.ax - reach >= (c.i + 1) * CHUNK.w || body.ay + EDGE.band < c.j * CHUNK.h || body.ay - EDGE.band >= (c.j + 1) * CHUNK.h) continue;
+      if (!c || body.ax + reach < c.i * CHUNK.w || body.ax - reach >= (c.i + 1) * CHUNK.w || south < c.j * CHUNK.h || body.ay - EDGE.band >= (c.j + 1) * CHUNK.h) continue;
       let lo = 0;
       let hi = c.threads.length;
       while (lo < hi) {
@@ -1301,7 +1305,7 @@ export class PaintedThreads {
         if (c.threads[mid]!.y < body.ay - EDGE.band) lo = mid + 1;
         else hi = mid;
       }
-      for (let k = lo; k < c.threads.length && c.threads[k]!.y <= body.ay + EDGE.band; k++) {
+      for (let k = lo; k < c.threads.length && c.threads[k]!.y <= south; k++) {
         const t = c.threads[k]!;
         if (c.gone.has(k) || Math.abs(t.x - body.ax) > reach) continue;
         seeds.push(t);

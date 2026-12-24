@@ -1,5 +1,5 @@
 /**
- * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun shaft's dust and fireflies
+ * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun's dust and fireflies
  * at night. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
  * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
@@ -458,10 +458,10 @@ export function pieceColumn(lx: number, frameWide: number, wide: number, flip: b
   return c >= 0 && c < wide ? c : undefined;
 }
 
-/** the share of the sun shaft's width a speck is born in, so its drift keeps it in the light */
+/** the share of the sun line's width a speck is born in, so its drift keeps it on the line */
 const IN_SHAFT = 0.65;
 
-/** A point inside the sun shaft: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
+/** A point along the sun's line: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
 export function shaftSpot(rng: () => number, [x1, y1, x2, y2]: readonly [number, number, number, number], width: number): [number, number] {
   const along = rng();
   const aside = (rng() - 0.5) * width * IN_SHAFT;

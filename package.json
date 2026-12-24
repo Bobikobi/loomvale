@@ -80,6 +80,7 @@
     "streams": "tsx tools/src/streams/cli.ts",
     "ci:free": "tsx tools/src/ci-free.ts",
     "quests": "tsx tools/src/quests/cli.ts",
+    "play:random": "tsx tools/src/random-player/cli.ts",
     "slots": "tsx tools/src/slots.ts",
     "map:difficulty": "tsx tools/src/balance/reckon-cli.ts",
     "map:playtest": "tsx tools/src/balance/playtest-cli.ts",
