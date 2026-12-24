@@ -65,7 +65,7 @@ test('lightning seen in a room does not stop the game at the next door: a closed
   };
   app.ui = { setPrompt() { /* not looked at */ } } as unknown as UI;
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
-    b: { npcs: { keeper: { shop: 'shop' } }, shops: { shop: { interior: 'bare' } } }, npcId: 'keeper', world: { playerFrame: () => ({ key: 'walk', flip: false }) }, came: 'door',
+    b: { npcs: { keeper: { shop: 'shop' } }, shops: { shop: { interior: 'bare' } } }, npcId: 'keeper', world: { playerFrame: () => ({ key: 'walk', flip: false }) }, came: 'door', player: { x: 0, y: 0 },
     grid: { cols: 7, rows: 9, cell: 16, door: 3 }, body: { place() { /* stands */ } }, rings: { reset() { /* none */ } }, cameras: { main: { setBackgroundColor() { /* ink */ }, fadeIn() { /* lit */ } } },
     scale: { width: 100, height: 50, on() { /* resize */ }, off() { /* resize */ } }, events: { once: (_name: string, run: () => void) => void (close = run) }, add: { rectangle },
     textures: { exists: () => false }, shell() { /* walls */ }, drawBody() { /* figure */ }, faceFrame() { /* figure */ }, fit() { /* view */ },
