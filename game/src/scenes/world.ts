@@ -105,7 +105,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '..
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
-import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
+import { BASE_FRAME, type BreathClock, WAKE_HOLD_MS, bareSheet, breathPace, breathTime, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
@@ -920,7 +920,7 @@ export class WorldScene extends Phaser.Scene {
   private lift = 0;
   /** the kit's clip under way on the player's figure (#742): while it plays it owns the frame shown, and the kernel knows nothing of it */
   private readonly figure = new ClipPlayer();
-  private restLoop: { key: string; flip: boolean; from: number } | undefined;
+  private restLoop: ({ key: string; flip: boolean } & BreathClock) | undefined;
   /** the "!" over a predator that has just seen the player */
   private bang!: Phaser.GameObjects.Image;
   /** the figure's last blow while its streak shows (`drawStreak`), and the layer it is drawn on */
@@ -3565,9 +3565,9 @@ export class WorldScene extends Phaser.Scene {
     let frame = BASE_FRAME;
     if (RICH.motion && rest && 'frames' in rest && rest.frames > 1) {
       if (this.restLoop?.key !== rest.key || this.restLoop.flip !== rest.flip) {
-        this.restLoop = { key: rest.key, flip: rest.flip, from: time };
+        this.restLoop = { key: rest.key, flip: rest.flip, from: time, pace: 1 };
       }
-      frame = loopFrame(time - this.restLoop.from, rest);
+      frame = loopFrame(breathTime(this.restLoop, time, breathPace(this.b, s.state)), rest);
     } else {
       this.restLoop = undefined;
     }

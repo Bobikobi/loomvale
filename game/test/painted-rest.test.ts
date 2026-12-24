@@ -222,6 +222,23 @@ describe('painted player rest', () => {
     expect(shown()).toEqual([idle(set, 'left'), 0, true]);
   });
 
+  test('badly hurt, the standing loop runs faster from the pose it shows; food gives it its own pace back', () => {
+    const { world, s, tick, shown } = harness();
+    Object.assign((world as unknown as { b: Bundle }).b, { params: { ...params, hp_cap: 20, hp_low_pct: 25, per_point: { might: 0, stamina: 0 } } });
+    const player = s.state.player as unknown as { hp: number };
+    for (const [time, hp, frame] of [
+      [0, 20_000, 0], [100, 5001, 0], [119, 5001, 0], [121, 5001, 1],
+      // a quarter of the bar, where work slows too: 121 ms into the loop, and 1.5 times as fast from here
+      [122, 5000, 1], [200, 5000, 1], [203, 5000, 2], [300, 5000, 3],
+      // she ate: the same pose, and the sheet's own pace
+      [301, 9000, 3], [380, 9000, 3], [392, 9000, 0],
+    ] as const) {
+      player.hp = hp;
+      tick(time);
+      expect([time, ...shown()]).toEqual([time, idle(base, 'front'), frame, false]);
+    }
+  });
+
   test('each guard leaves the sprite to its owner and rest re-enters on zero, including after reduced motion', () => {
     const { world, s, tick, shown, draw } = harness();
     const guards = [

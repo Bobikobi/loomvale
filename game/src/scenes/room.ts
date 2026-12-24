@@ -26,7 +26,7 @@ import { ROOM_DOORS } from '../room-door';
 import { roomContact, solesUp } from '../room-contact';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
-import { roomFigure } from '../figure-base';
+import { type BreathClock, breathPace, breathTime, roomFigure } from '../figure-base';
 import { standTall } from '../contact';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, retexAt, standingRows, unitOf } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
@@ -653,7 +653,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** When she came to stand as she does, scene ms: her breathing begins on its first frame at every stop and turn, as in the valley. */
-  private stoodFrom = 0;
+  private readonly stood: BreathClock = { from: 0, pace: 1 };
 
   /**
    * The figure on the sheets the valley stands and walks her on, at the size they are drawn for as the room's pieces are (a painted land's own entry is reduced for its view). False where
@@ -665,11 +665,11 @@ export class RoomScene extends Phaser.Scene {
     const sprites = this.b.sprites as Record<string, ClipSprite>;
     const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
     const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing, this.zoom);
-    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
+    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? breathTime(this.stood, this.time.now, breathPace(this.b, s.state)) : 0 });
     if (!found) return false;
     const p = this.player;
     if (!this.body.moving && (p.texture.key !== found.key || p.flipX !== found.flip)) {
-      this.stoodFrom = this.time.now;
+      this.stood.from = this.time.now;
       found.frame = 0;
     }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;

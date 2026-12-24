@@ -2,7 +2,7 @@
  * The painted figure rests on the idle of its effective look, or on the race's base body B (DECISIONS 2026-11-28).
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json); the woman's is frame 0 of her idle, the sheet she was drawn from.
  */
-import type { Bundle, PublicState } from '@game/kernel';
+import { type Bundle, hpCap, type PublicState } from '@game/kernel';
 import { type ClipSprites, clipFor, gaitPose, loopFrame, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { wornSetSheet } from './walking';
@@ -91,6 +91,26 @@ export function roomFigure(
   }
   const rest = restSheet(bundle, state, facing, search, available);
   return rest && { key: rest.key, frame: 'frames' in rest && rest.frames > 1 ? loopFrame(at.now, rest) : BASE_FRAME, flip: rest.flip };
+}
+
+/** How many times faster the standing loop runs while the player is badly hurt (issue #2009). */
+export const HURT_BREATH = 1.5;
+
+/** The pace of the standing loop: faster at the health that slows work (the kernel's `duration`, G32), the sheet's own otherwise. */
+export function breathPace(bundle: Bundle, state: PublicState): number {
+  return state.player.hp * 100 <= hpCap(bundle, state) * bundle.params.hp_low_pct ? HURT_BREATH : 1;
+}
+
+/** Where a standing loop is: the moment it began and its pace, moved together so that a change of pace keeps the pose shown. */
+export type BreathClock = { from: number; pace: number };
+
+/** The loop's own time at `now`, ms, taking up `pace` from here on. */
+export function breathTime(clock: BreathClock, now: number, pace: number): number {
+  if (pace !== clock.pace) {
+    clock.from = now - ((now - clock.from) * clock.pace) / pace;
+    clock.pace = pace;
+  }
+  return (now - clock.from) * pace;
 }
 
 /** The longest the waking stays dark for the figure's own sheets, ms: past it she wakes as she is and each sheet comes in when it lands. */
