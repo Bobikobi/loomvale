@@ -1,0 +1,269 @@
+/* How the windows move (window-motion.ts): every rule here needs the page switch's mark on the root, and every movement also needs
+   motion to be allowed, both by the phone and by the game's own setting. Without the switch nothing here matches. */
+
+/* a closed window on its way out: a box that draws nothing of its own, and takes no press */
+:root[data-winmotion] .wm-leaving {
+  display: contents;
+}
+
+:root[data-winmotion] .wm-leaving *,
+:root[data-winmotion] .wm-card-leaving,
+:root[data-winmotion] .wm-card-leaving * {
+  pointer-events: none !important;
+}
+
+:root[data-winmotion] :is(.wm-frame, .wm-light, .wm-rim),
+:root[data-winmotion] :is(.wm-frame, .wm-light) * {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+:root[data-winmotion] :is(.wm-frame, .wm-light) {
+  /* the window's one-pixel border lies outside what an absolute child covers, as it does for the drawn frame */
+  overflow: hidden;
+}
+
+/* the drawn frame's own height, so a title plate stays over it */
+:root[data-winmotion] .wm-frame {
+  z-index: 3;
+}
+
+/* beside the window, over it and under the item's card and the window strip; its place and size are set by script */
+:root[data-winmotion] .layer > .wm-light {
+  position: fixed;
+  inset: auto;
+  z-index: 1;
+}
+
+/* the drawn frame is held off while its pieces travel: at the end they lie exactly where it does */
+:root[data-winmotion] .wm-building::after {
+  background: none !important;
+}
+
+/* ---- the light */
+
+:root[data-winmotion] .wm-light .wm-edge {
+  overflow: hidden;
+}
+
+:root[data-winmotion] .wm-light .wm-edge.wm-top { inset: var(--wm-line) 0 auto; height: var(--wm-wide); }
+:root[data-winmotion] .wm-light .wm-edge.wm-bottom { inset: auto 0 var(--wm-line); height: var(--wm-wide); }
+:root[data-winmotion] .wm-light .wm-edge.wm-left { inset: 0 auto 0 var(--wm-line); width: var(--wm-wide); }
+:root[data-winmotion] .wm-light .wm-edge.wm-right { inset: 0 var(--wm-line) 0 auto; width: var(--wm-wide); }
+
+:root[data-winmotion] .wm-light .wm-glint {
+  opacity: 0;
+}
+
+:root[data-winmotion] .wm-light .wm-glint::after {
+  content: '';
+  position: absolute;
+}
+
+:root[data-winmotion] .wm-light :is(.wm-top, .wm-bottom) .wm-glint::after {
+  left: -75px;
+  top: 0;
+  width: 150px;
+  height: 100%;
+  background: linear-gradient(to right, transparent, rgba(229, 154, 54, 0.8) 30%, #fff0c4 50%, rgba(229, 154, 54, 0.8) 70%, transparent);
+}
+
+:root[data-winmotion] .wm-light :is(.wm-left, .wm-right) .wm-glint::after {
+  top: -75px;
+  left: 0;
+  height: 150px;
+  width: 100%;
+  background: linear-gradient(to bottom, transparent, rgba(229, 154, 54, 0.8) 30%, #fff0c4 50%, rgba(229, 154, 54, 0.8) 70%, transparent);
+}
+
+/* the crest catches the light as it goes by */
+:root[data-winmotion] .wm-light .wm-crest {
+  opacity: 0;
+  filter: brightness(1.7);
+}
+
+/* ---- the slot under the pointer: a layer of its own, shown by its opacity alone */
+
+:root[data-winmotion] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell)::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* A: the well's own edge comes up, lit from the top left */
+:root[data-winmotion='a'] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell)::before {
+  inset: 0;
+  box-shadow:
+    inset 2px 2px 0 var(--ui-gold-6),
+    inset -2px -2px 0 var(--ui-gold-3);
+}
+
+/* B: the grade's foot line brightens; a common thing has no grade, so its foot takes the frame's gold. No glow */
+:root[data-winmotion='b'] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell)::before {
+  --wm-foot: var(--ui-gold-4);
+  inset: auto 0 0;
+  height: 3px;
+  z-index: 2;
+  background: color-mix(in srgb, var(--wm-foot) 45%, white);
+}
+
+:root[data-winmotion='b'] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell).r-uncommon::before { --wm-foot: var(--ui-rarity-uncommon); }
+:root[data-winmotion='b'] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell).r-rare::before { --wm-foot: var(--ui-rarity-rare); }
+:root[data-winmotion='b'] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell).r-legendary::before { --wm-foot: var(--ui-rarity-legendary); }
+
+:root[data-winmotion] .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell):is(:focus-visible, [aria-expanded='true'])::before {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  :root[data-winmotion] .panel.ui-window :is(.bw-item, .kit-slot:not(.empty), button.kit-cell):hover::before {
+    opacity: 1;
+  }
+}
+
+/* a window on its way out no longer holds the world back (kit.css dims the game's canvas while a docked window stands) */
+:root[data-winmotion] body:has(.wm-leaving):not(:has(#ui .panel.dock-window)) #game canvas {
+  filter: brightness(1) saturate(1);
+}
+
+/* reduced motion switched on over an open window: its light goes at once */
+:root[data-winmotion][data-motion='reduced'] .wm-light {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-winmotion] .wm-light {
+    display: none;
+  }
+}
+
+/* ---- the movement */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-winmotion]:not([data-motion='reduced']) .panel.ui-window :is(.bw-item, .kit-slot, button.kit-cell)::before {
+    transition: opacity 140ms ease-out;
+  }
+
+  /* the window's words only fade: the old rise would have moved them */
+  :root[data-winmotion='a']:not([data-motion='reduced']) .panel-layer > .panel.ui-window {
+    animation: wm-fade-in 220ms ease-out;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .panel-layer > .panel.ui-window {
+    animation: wm-fade-in 90ms ease-out;
+  }
+
+  /* the world behind fades down and back instead of stepping: in A slowly, as part of the window settling */
+  :root[data-winmotion='a']:not([data-motion='reduced']) #game canvas {
+    transition: filter 260ms ease-out;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) #game canvas {
+    transition: filter 160ms ease-out;
+  }
+
+  :root[data-winmotion]:not([data-motion='reduced']) .wm-leaving .layer > .ui-window,
+  :root[data-winmotion]:not([data-motion='reduced']) .wm-leaving .item-plaque {
+    animation: wm-fade-out 170ms ease-in forwards;
+  }
+
+  /* A: the upper rail settles from a little below, the rest holds */
+  :root[data-winmotion='a']:not([data-motion='reduced']) .wm-in :is(.wm-crest, .wm-tl, .wm-tr, .wm-top) {
+    animation: wm-settle 260ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
+
+  :root[data-winmotion='a']:not([data-motion='reduced']) .wm-in :is(.wm-bl, .wm-br, .wm-bottom) {
+    animation: wm-settle-foot 260ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
+
+  :root[data-winmotion='a']:not([data-motion='reduced']) .wm-out :is(.wm-crest, .wm-tl, .wm-tr, .wm-top) {
+    animation: wm-settle 160ms ease-in reverse forwards;
+  }
+
+  /* B: the corners bite first, the edges run in from them, the crest drops last */
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-in :is(.wm-tl, .wm-tr, .wm-bl, .wm-br) {
+    animation: wm-corner 150ms cubic-bezier(0.3, 0.6, 0.4, 1) backwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-tl { transform-origin: 0 0; }
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-tr { transform-origin: 100% 0; }
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-bl { transform-origin: 0 100%; }
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-br { transform-origin: 100% 100%; }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-in .wm-crest {
+    animation: wm-land 90ms cubic-bezier(0.5, 0, 0.8, 0.6) 210ms backwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-out .wm-crest {
+    animation: wm-land 90ms ease-in reverse forwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-out :is(.wm-tl, .wm-tr, .wm-bl, .wm-br) {
+    animation: wm-corner 110ms ease-in 60ms reverse forwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-in .wm-run {
+    /* longhands: the name comes from the half's own rule below, and a shorthand without one is minified to `none` */
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+    animation-delay: 70ms;
+    animation-fill-mode: backwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-out .wm-run {
+    animation-duration: 140ms;
+    animation-timing-function: ease-in;
+    animation-direction: reverse;
+    animation-fill-mode: forwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) :is(.wm-top, .wm-bottom).wm-half0 .wm-run { animation-name: wm-from-left; }
+  :root[data-winmotion='b']:not([data-motion='reduced']) :is(.wm-top, .wm-bottom).wm-half1 .wm-run { animation-name: wm-from-right; }
+  :root[data-winmotion='b']:not([data-motion='reduced']) :is(.wm-left, .wm-right).wm-half0 .wm-run { animation-name: wm-from-top; }
+  :root[data-winmotion='b']:not([data-motion='reduced']) :is(.wm-left, .wm-right).wm-half1 .wm-run { animation-name: wm-from-foot; }
+
+  /* the card: its words fade; in B a gold rim closes onto it */
+  :root[data-winmotion]:not([data-motion='reduced']) .panel.item-plaque {
+    animation: wm-fade-in 180ms ease-out;
+  }
+
+  :root[data-winmotion]:not([data-motion='reduced']) .panel.item-plaque.wm-card-leaving {
+    animation: wm-fade-out 180ms ease-in forwards;
+  }
+
+  :root[data-winmotion='b']:not([data-motion='reduced']) .wm-rim {
+    border: 2px solid var(--ui-gold-5);
+    opacity: 0;
+    animation: wm-rim 240ms ease-out;
+  }
+}
+
+/* the halves of an edge: each clips to its own end of the window, and the run inside spans the whole, so the pattern keeps its place */
+:root[data-winmotion] .wm-frame .wm-half { overflow: hidden; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-top, .wm-bottom).wm-half0 { inset: 0 50% 0 0; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-top, .wm-bottom).wm-half1 { inset: 0 0 0 50%; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-left, .wm-right).wm-half0 { inset: 0 0 50% 0; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-left, .wm-right).wm-half1 { inset: 50% 0 0 0; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-top, .wm-bottom).wm-half0 .wm-run { inset: 0 -100% 0 0; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-top, .wm-bottom).wm-half1 .wm-run { inset: 0 0 0 -100%; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-left, .wm-right).wm-half0 .wm-run { inset: 0 0 -100% 0; }
+:root[data-winmotion] .wm-frame .wm-half:is(.wm-left, .wm-right).wm-half1 .wm-run { inset: -100% 0 0 0; }
+
+@keyframes wm-fade-in { from { opacity: 0; } }
+@keyframes wm-fade-out { to { opacity: 0; } }
+@keyframes wm-settle { from { transform: translateY(8px); } }
+@keyframes wm-settle-foot { from { transform: translateY(var(--wm-room, 0px)); } }
+@keyframes wm-corner { from { transform: scale(1.3); opacity: 0; } }
+@keyframes wm-land { from { transform: translateY(-10px); opacity: 0; } }
+@keyframes wm-from-left { from { transform: translateX(-50%); } }
+@keyframes wm-from-right { from { transform: translateX(50%); } }
+@keyframes wm-from-top { from { transform: translateY(-50%); } }
+@keyframes wm-from-foot { from { transform: translateY(50%); } }
+@keyframes wm-rim {
+  from { transform: scale(0.96); opacity: 0; }
+  50% { opacity: 1; }
+  to { transform: scale(1); opacity: 0; }
+}
