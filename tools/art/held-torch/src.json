@@ -5,7 +5,7 @@
   "elf": 13,
   "skeleton": 18
  },
- "alone": {"head": {"full": "human-left-patch.png", "box": [44, 46, 48, 52], "cut_rows": [48, 51]}, "stick": {"full": "torch-stick.png", "at": 1, "cut_rows": [0, 1, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19]}, "flame": {"of": 13, "cut_rows": [2, 5, 8]}},
+ "alone": {"head": {"full": "human-left-patch.png", "box": [44, 46, 48, 52], "cut_rows": [50, 51]}, "stick": {"full": "torch-stick.png", "at": 1, "cut_rows": [0, 1, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19]}, "flame": {"of": 13, "cut_rows": [2, 5, 8]}},
  "pieces": {
   "human_front": {
    "box": [

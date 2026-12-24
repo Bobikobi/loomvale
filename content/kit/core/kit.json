@@ -299,6 +299,20 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:6"
         }
       },
+      "items/torch": {
+        "file": "items/torch.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/torch.json",
+          "manifest": "tools/kit-gen/torch.manifest.jsonl:1"
+        }
+      },
       "items/herb": {
         "file": "items/herb.png",
         "w": 64,
