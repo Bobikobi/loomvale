@@ -66,13 +66,21 @@ try {
   const frames = async (n: number) => { const f0 = await page.eval<number>(`__game.world.game.loop.frame`); for (let i = 0; i < 400; i++) { await sleep(100); if ((await page.eval<number>(`__game.world.game.loop.frame`)) - f0 >= n) break; } };
   await page.eval(`(() => { const P = __painted; P.setMinute(${MINUTE}); P.seekLook(0); return 1; })()`);
 
-  // the oak on the open path below the town stair, where no painted crown stands before her; else the nearest one with room on that side
-  const pick = await page.eval<{ id: string; tree: [number, number]; spot: [number, number] }>(`(() => { const g = __game, s = g.session, all = [];
-    for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees' && g.world.canWalk(s, i.x + (${SIDE[0]}), i.y + (${SIDE[1]}))) all.push({ id, tree: [i.x, i.y], spot: [i.x + (${SIDE[0]}), i.y + (${SIDE[1]})], d: Math.abs(i.x - 18) + Math.abs(i.y - 7) });
-    return all.sort((a, b) => a.d - b.d)[0]; })()`);
-  const { id, spot } = pick;
-  console.log('oak', JSON.stringify(pick));
-  await page.eval(`(() => { const g = __game; g.session.pos = ${JSON.stringify(spot)}; g.session.state.player.at = ${JSON.stringify(spot)}; g.world.body.place(${JSON.stringify(spot)}); g.session.state.player.bag['core/axe'] = 1; return 1; })()`);
+  // the oaks by their distance from the open path below the town stair; the first one beside which she stays where she is put is felled (the painted land moves her off a drawn block)
+  const ART_PX = 2 * (await page.eval<number>(`(__game.world.body.place([0, 0]), __game.world.body.x)`)); // the body's own unit: the middle of tile 0 is half a tile
+  const oaks = await page.eval<{ id: string; tree: [number, number]; spot: [number, number] }[]>(`(() => { const g = __game, s = g.session, all = [];
+    for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees' && g.world.canWalk(s, i.x + (${SIDE[0]}), i.y + (${SIDE[1]})) && !__painted.inBlock((i.x + (${SIDE[0]}) + 0.5) * ${ART_PX}, (i.y + (${SIDE[1]}) + 0.5) * ${ART_PX})) all.push({ id, tree: [i.x, i.y], spot: [i.x + (${SIDE[0]}), i.y + (${SIDE[1]})], d: Math.abs(i.x - 18) + Math.abs(i.y - 7) });
+    return all.sort((a, b) => a.d - b.d); })()`);
+  let pick: (typeof oaks)[number] | undefined;
+  for (const o of oaks) {
+    await page.eval(`(() => { const g = __game; g.session.pos = ${JSON.stringify(o.spot)}; g.session.state.player.at = ${JSON.stringify(o.spot)}; g.world.body.place(${JSON.stringify(o.spot)}); g.session.state.player.bag['core/axe'] = 1; return 1; })()`);
+    await frames(20);
+    const at = await page.eval<number[]>(`[__game.world.body.x / ${ART_PX} - 0.5, __game.world.body.y / ${ART_PX} - 0.5, ...__game.session.pos]`);
+    console.log('oak', JSON.stringify(o), 'she stands at', JSON.stringify(at));
+    if (Math.hypot(at[0]! - o.spot[0], at[1]! - o.spot[1]) < 0.6 && at[2] === o.spot[0] && at[3] === o.spot[1]) { pick = o; break; }
+  }
+  if (!pick) throw new Error('no oak beside which she stays');
+  const { id } = pick;
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
   await frames(30);
@@ -91,7 +99,9 @@ try {
   const hold = async (label: string, secs: number) => { for (let i = 0; i < Math.round(FPS * secs); i++) await shot(label); };
   await hold('the tree stands', 3);
   await page.eval(`(void __game.world.startWork('${id}'), 1)`);
-  for (let i = 0; i < FPS * 14; i++) { await shot('the axe'); if (await page.eval<boolean>(`!__game.world.working && (__game.session.state.nodes['${id}']?.taken ?? 0) === 0 && __game.session.state.nodes['${id}'].readyAt > __game.session.tick`)) break; }
+  for (let i = 0; i < FPS * 14; i++) { await shot('the axe'); if (await page.eval<boolean>(`!__game.world.working && (__game.session.state.nodes['${id}']?.taken ?? 0) === 0 && (__game.session.state.nodes['${id}']?.readyAt ?? 0) > __game.session.tick`)) break;
+    if (i === 10 && !(await page.eval<boolean>(`__game.world.working`))) throw new Error('the work did not start: ' + (await page.eval<string>(`JSON.stringify([...document.querySelectorAll('.toast')].map((e) => e.innerText)) + JSON.stringify(__game.session.pos) + ' chase ' + JSON.stringify(__game.session.state.player.chase ?? null)`)));
+  }
   await hold('the last log and the fall', 4.5);
   const feet = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, m = w.nodes.get('${id}'), f = [m.x, m.y]; return [(f[0] - c.worldView.x) * c.zoom / c.width * 1920, (f[1] - c.worldView.y) * c.zoom / c.height * 1080].map(Math.round); })()`);
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, renderer: rend, tree: id, frames: n, rows }));
