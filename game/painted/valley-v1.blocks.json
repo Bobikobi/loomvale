@@ -614,6 +614,27 @@
       "r": 4,
       "why": "The stone beside the hut in the yard repaint (scene x2130-2157, y1132-1153), hull of its foot. Lands only with those pictures.",
       "pts": [[2130, 1143], [2142, 1152], [2154, 1146]]
+    },
+    {
+      "id": "ruin-gate-w",
+      "kind": "ruin wall",
+      "height": 40,
+      "why": "The west post of the south ruin's stair and the wall stub beside it (scene x1373-1408, y1355-1405), plate-drawn. The stair between the posts stays open.",
+      "pts": [[1403, 1358], [1403, 1398], [1386, 1397], [1376, 1404]]
+    },
+    {
+      "id": "ruin-gate-e",
+      "kind": "ruin wall",
+      "height": 40,
+      "why": "The east post of the south ruin's stair (scene x1477-1489, y1355-1398), joined to the west end of the ring rock-506.",
+      "pts": [[1482, 1358], [1482, 1396], [1491, 1391]]
+    },
+    {
+      "id": "ruin-north-wall",
+      "kind": "ruin wall",
+      "height": 28,
+      "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
+      "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
     }
   ]
 }
