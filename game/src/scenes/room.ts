@@ -19,10 +19,11 @@ import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, ho
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, SUN_PATCH_FAR, glowCrop, nightBox, roomShade, shadeUnder, windowLight } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
-import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
+import { BODY, CELL, HOUSES, type House, cellsOf, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
 import { type Outside, windowLook } from '../room-window';
-import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
+import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
+import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
 import { roomContact, solesUp } from '../room-contact';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
@@ -89,6 +90,13 @@ export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, npcId: string, p
   // the cottage room's own pieces come in only where a character has a home
   if (Object.values(b.npcs).some((n) => n.home)) for (const n of HOME_PROPS) refs.add(`core/base-kit:props/${n}`);
   for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
+  // the character whose home it is may be in it (home-hours.ts): their still, or every sheet of their own
+  const owner = b.npcs[npcId];
+  if (owner?.home) {
+    const own = owner.sprite.slice(0, owner.sprite.indexOf(':') + 1) + `chars/${personOf(owner.sprite)?.person}_`;
+    refs.add(owner.sprite);
+    for (const ref of Object.keys(b.sprites)) if (ref.startsWith(own)) refs.add(ref);
+  }
   let queued = false;
   // the house stepped into, where it is drawn as one painting: its sheet and its rows. Where they are missing the cottage of kit pieces is drawn
   const sheet = b.npcs[npcId]?.home && HOUSES[npcId]?.sheet;
@@ -162,6 +170,9 @@ export class RoomScene extends Phaser.Scene {
   private faces = new Map<string, HomeFace>();
   private player!: Phaser.GameObjects.Sprite;
   private keeper!: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  /** the character in their own home at night (home-hours.ts), and their own life where they have sheets of their own; undefined while they are out */
+  private host: Phaser.GameObjects.Sprite | undefined;
+  private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined } | undefined;
   private readonly rings = new TargetRings(this);
   private hearth: Phaser.GameObjects.Sprite | undefined;
   private cat: Phaser.GameObjects.Sprite | undefined;
@@ -226,6 +237,8 @@ export class RoomScene extends Phaser.Scene {
     this.counter.clear();
     this.faces = new Map();
     this.hearth = this.cat = this.window = undefined;
+    this.host = undefined;
+    this.hostLife = undefined;
     this.light = undefined;
     this.stormTint = undefined;
     this.glow = this.lampGlow = this.shade = undefined;
@@ -245,14 +258,14 @@ export class RoomScene extends Phaser.Scene {
     // a character's home is a room with no keeper and no counter (the player's own); a shop's room is its `interior`
     if (npc.home) {
       this.home = true;
-      if (!this.cellar && this.furnishHouse()) {
-        // the whole house is its painting
-      } else {
+      if (this.cellar || !this.furnishHouse()) {
         this.grid.door = ROOM_DOORS.home;
         this.shell(HOME_BACK_ROWS);
         if (this.cellar) this.furnishCellar();
         else this.furnishHome();
       }
+      // whose house it is, painted or not: at home at night, else not in the room at all. Asked once: nobody comes or goes in front of her
+      if (!this.cellar && this.world.settleHome(this.npcId)) this.seatHost();
     } else {
       const look = (this.b.shops[npc.shop ?? '']?.interior ?? 'food') as Look;
       this.grid.door = ROOM_DOORS[look] ?? MIDDLE;
@@ -400,6 +413,55 @@ export class RoomScene extends Phaser.Scene {
         })
         .setDepth(1.4);
     }
+  }
+
+  /** The character at home: they stand in their place, as tall as she is, and are talked to from any side. Their sheets are the valley's own, from the native copy where a painted land reduced them. */
+  private seatHost(): void {
+    const npc = this.b.npcs[this.npcId]!;
+    const prefix = npc.sprite.slice(0, npc.sprite.indexOf(':') + 1);
+    const spec = personOf(npc.sprite);
+    const own = spec !== undefined && aliveWith(this.world.sheetsOf(spec, prefix));
+    const ref = own ? `${prefix}${sheetPath(spec.person, 'idle', 'front')}` : npc.sprite;
+    const key = this.sheet(ref);
+    if (!this.textures.exists(key)) return;
+    // a painted house keeps its own place for them, on its own finer map
+    const [x, y, w, h] = this.house?.map.host ?? [...HOST_TILE, 1, 1];
+    const cell = this.grid.cell;
+    const cx = (x + w / 2) * cell;
+    const bottom = (y + h) * cell;
+    // the patch under the player's feet, under theirs too; the room of kit pieces keeps its keepers' plain one
+    if (RICH.detail && this.house) roomContact(this, BODY, INK).setPosition(cx, bottom);
+    else if (RICH.detail) this.add.ellipse(cx, bottom, T * 0.8, 3, INK, 0.3).setDepth(1.5);
+    const host = (this.host = kitSprite(this, cx, bottom, key, 0).setOrigin(0.5, 1).setDepth(bottom));
+    const tall = this.house && standTall(standingRows(host.texture), BODY);
+    const scale = tall?.scale ?? keeperScale(ref, densityOf(key));
+    host.setData('base', scale).setScale(scale);
+    if (tall) host.setOrigin(0.5, tall.origin);
+    if (own) this.hostLife = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
+    for (const c of cellsOf([x, y, w, h])) {
+      this.solid.add(c);
+      this.faces.set(c, { label: `Talk to ${npc.name}`, act: { kind: 'talk' } });
+    }
+  }
+
+  /** The life the character has in the valley (townsfolk.ts): the quiet stand, the turn to her, the small action when spoken to. A picture changes only when it is another one. */
+  private liveHost(time: number): void {
+    const h = this.hostLife;
+    const spr = this.host;
+    if (!h || !spr) return;
+    stepPerson(h.spec, h.mind, {
+      now: time,
+      dx: (this.player.x - spr.x) / T,
+      dy: (this.player.y - spr.y) / T,
+      spokenAt: h.spokenAt,
+      motion: RICH.motion,
+      sheets: this.world.sheetsOf(h.spec, h.prefix),
+    });
+    const ref = this.sheet(`${h.prefix}${sheetPath(h.spec.person, h.mind.move, h.mind.view)}`);
+    // every sheet of a person is cut in one frame, so the size set in seatHost holds for all of them
+    if (spr.texture.key !== ref) spr.setTexture(ref, h.mind.frame);
+    else if (String(spr.frame.name) !== String(h.mind.frame)) spr.setFrame(h.mind.frame);
+    if (spr.flipX !== h.mind.flip) spr.setFlipX(h.mind.flip);
   }
 
   /** A character's own house, from its painting (house-room.ts), on its own finer walk map (room-house.ts). False when its picture did not come. */
@@ -732,6 +794,7 @@ export class RoomScene extends Phaser.Scene {
     const s = app.session;
     if (!s) return;
     this.animate(time);
+    this.liveHost(time);
     this.daylight(s, time);
     this.walk(s, delta);
     this.updatePrompt(s);
@@ -832,6 +895,10 @@ export class RoomScene extends Phaser.Scene {
     if (this.facesCounter()) void app.ui.talk(this.npcId);
     else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by || undefined);
+    else if (piece?.act.kind === 'talk') {
+      if (this.hostLife) this.hostLife.spokenAt = this.time.now;
+      void app.ui.talk(this.npcId);
+    }
     else if (piece?.act.kind === 'stairs') this.stairs(true);
     else if (piece?.act.kind === 'sleep') void this.sleep(piece.act.place);
     else if (this.atDoor()) {
