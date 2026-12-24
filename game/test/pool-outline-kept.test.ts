@@ -102,10 +102,12 @@ function inGrass(i: number, rise: number): unknown[] {
 describe('grass that cuts the legs lifts the shades and nothing else (grass-rise.ts)', () => {
   it('lays the contacts of her and of a walker so many rows higher, makes no outline and no contact again', () => {
     const { pool, frame } = rig();
-    for (let k = 0; k < 4; k++) frame(0, true);
-    const open = frame(0, true);
+    // the walker has come into the lamp's pool by now: both have a contact
+    const f = 30;
+    for (let k = 0; k < 4; k++) frame(f, true);
+    const open = frame(f, true);
     const { rasterLaid, contactFill } = pool.counters;
-    const cut = frame(0, false, 5);
+    const cut = frame(f, false, 5);
     expect(pool.counters).toMatchObject({ rasterLaid, contactFill });
     expect(cut).toHaveLength(open.length);
     const at = (s: string) => { const [place, ...what] = s.split(':'); return { x: Number(place!.split(',')[0]), y: Number(place!.split(',')[1]), what: what.join(':') }; };
