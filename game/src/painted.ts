@@ -333,6 +333,8 @@ interface WorldShape extends Phaser.Scene {
   rainLights(): readonly import('./painted-rain').RainLight[];
   /** the room a door opened on, while one is open */
   readonly room: unknown;
+  /** whether a room hides the valley, so its shadows and night pool stand still (world.ts) */
+  readonly valleyRests?: boolean;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): { castless?: readonly import('./cast').CastBox[] };
@@ -5605,8 +5607,11 @@ export class PaintedMount {
     this.still?.setVisible(!this.hold.has('nowater'));
     if (!this.hold.has('water')) this.waterTime += delta / 1000;
     if (!this.hold.has('fog')) this.fogTime += delta / 1000;
-    this.copyShade();
-    this.copyShadeUnits();
+    // a room hides the valley: its shadows stand still (world.ts valleyRests), and their copies are made again on the way out
+    if (!this.world.valleyRests) {
+      this.copyShade();
+      this.copyShadeUnits();
+    }
     this.askShade();
     this.stepWind(time);
     this.stepCover(time, delta);

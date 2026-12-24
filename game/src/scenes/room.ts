@@ -138,6 +138,8 @@ export interface RoomData {
 
 /** The homes whose cellar line was said in this page's life. */
 const CELLAR_TOLD = new Set<string>();
+/** How long the dark at the door is held at most for a valley that rested behind the room (world.ts valleyReady). */
+const LEAVE_HOLD_MS = 300;
 
 export class RoomScene extends Phaser.Scene {
   private b!: Bundle;
@@ -161,6 +163,10 @@ export class RoomScene extends Phaser.Scene {
   facing: Dir = 'up';
   private look: Facing8 = 'up';
   leaving = false;
+  /** on the way out to the valley (the stairs down to the cellar only set `leaving`): the valley works again from here (world.ts valleyRests) */
+  goingOut = false;
+  /** when the fade out was over and the valley was not ready yet: the dark is held for it, LEAVE_HOLD_MS at most */
+  private heldAt: number | undefined;
   /** built and drawn: before it, the player is still in the valley as far as the e2e is concerned */
   ready = false;
   private solid = new Set<string>();
@@ -217,6 +223,8 @@ export class RoomScene extends Phaser.Scene {
     this.npcId = data.npc;
     this.onLeave = data.onLeave;
     this.leaving = false;
+    this.goingOut = false;
+    this.heldAt = undefined;
     this.sleeping = false;
     this.ready = false;
     this.home = false;
@@ -791,6 +799,7 @@ export class RoomScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
+    if (this.heldAt !== undefined && (this.world.valleyReady || performance.now() - this.heldAt >= LEAVE_HOLD_MS)) return this.stepOut();
     const s = app.session;
     if (!s) return;
     this.animate(time);
@@ -944,16 +953,24 @@ export class RoomScene extends Phaser.Scene {
   leave(): void {
     if (this.leaving) return;
     this.leaving = true;
+    this.goingOut = true;
     sound.sfx('latch');
     app.ui.setPrompt('');
+    // the valley's shadows and night pool rested while the room hid it: it is shown once they are whole again (`update` asks each frame)
     const done = () => {
-      this.scene.stop();
-      this.onLeave();
+      if (this.world?.valleyReady === false) this.heldAt = performance.now();
+      else this.stepOut();
     };
     if (RICH.light) {
       this.cameras.main.fadeOut(200, 27, 26, 46);
       this.cameras.main.once('camerafadeoutcomplete', done);
     } else done();
+  }
+
+  private stepOut(): void {
+    this.heldAt = undefined;
+    this.scene.stop();
+    this.onLeave();
   }
 
   // ------------------------------------------------------------ view
