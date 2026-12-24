@@ -1,5 +1,5 @@
 // one oak felled by a race, one take after another, on its own clock (a trial rig, never merged):
-// E2E_GPU=1 tsx tools/axe-clip.mts <built game> <out folder> elf,left,780 skeleton,front,1260 ...   (race, view left|front|back, minute of the day)
+// E2E_GPU=1 tsx tools/axe-clip.mts <built game> <out folder> elf,left,780 skeleton,front,1260 ...   (race, view left|right|front|back, minute of the day)
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -24,8 +24,8 @@ const [who, VIEW = 'left', minute = '780'] = takes[0]!.split(',');
 const RACE = `core/${who}`;
 const MINUTE = Number(minute);
 const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}`);
-// where she stands beside the tree: facing left she is east of it, facing the viewer north of it, facing away south of it
-const SIDE = { left: [1, 0], front: [0, -1], back: [0, 1] }[VIEW]!;
+// where she stands beside the tree: facing left she is east of it, facing right west of it, facing the viewer north of it, facing away south of it
+const SIDE = { left: [1, 0], right: [-1, 0], front: [0, -1], back: [0, 1] }[VIEW]!;
 mkdirSync(join(out, 'frames'), { recursive: true });
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
@@ -42,6 +42,11 @@ const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
 const browser = await Browser.launch();
 writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: number } }).proc.pid));
 
+// the drawings kept raw beside the film, in the second round alone (a full picture is megabytes): two before the blow lands, its own two (tools/test/fell-reach.test.ts) and the one after
+const RAW = { elf: [18, 22], skeleton: [27, 31] }[who!];
+mkdirSync(join(out, 'raw'), { recursive: true });
+let round = 0;
+let lastCell = 99;
 const FPS = Number(env.FPS ?? 30);
 const dt = 1000 / FPS;
 try {
@@ -84,7 +89,7 @@ try {
   let pick: (typeof oaks)[number] | undefined;
   for (const o of oaks) {
     // the game's own way of putting her somewhere: it throws when the drawn figure does not stand there (a drawn block moves her off)
-    try { await teleport(page, o.spot[0], o.spot[1], { facing: { left: 'left', front: 'down', back: 'up' }[VIEW]!, tries: 200 }); } catch (e) { console.log('oak', o.id, String(e).slice(0, 200)); continue; }
+    try { await teleport(page, o.spot[0], o.spot[1], { facing: { left: 'left', right: 'right', front: 'down', back: 'up' }[VIEW]!, tries: 200 }); } catch (e) { console.log('oak', o.id, String(e).slice(0, 200)); continue; }
     console.log('oak', JSON.stringify(o));
     pick = o;
     break;
@@ -128,6 +133,13 @@ try {
     rows.push({ n, label, ...(await page.eval<object>(`(() => { const n = __game.session.state.nodes['${id}']; const W = __game.world, T = W.workTool && W.workTool.shown; return { race: __game.session.state.player.race, sheet: W.player.texture.key, cell: W.player.frame.name, tool: T ? [T.texture.key, Math.round(T.x * 10) / 10, Math.round(T.y * 10) / 10, Math.round(T.angle)] : null, tick: __game.session.tick, readyAt: n ? n.readyAt : 0, taken: n ? n.taken : 0, float: [...document.querySelectorAll('.gain-float')].filter((e) => !e.hidden).map((e) => e.textContent + ' ' + e.style.transform + ' ' + (+e.style.opacity).toFixed(2)), band: [...document.querySelectorAll('.toast')].map((e) => e.innerText) }; })()`)) });
     const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
+    // the same instant again without loss: the clock is stepped by hand, so nothing has moved
+    const { sheet, cell } = rows[rows.length - 1] as { sheet: string; cell: string | number };
+    if (sheet.includes('_fell_')) { if (Number(cell) < lastCell) round++; lastCell = Number(cell); }
+    if (RAW && round === 2 && VIEW !== 'front' && VIEW !== 'back' && sheet.includes('_fell_') && Number(cell) >= RAW[0]! && Number(cell) <= RAW[1]!) {
+      const p = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(out, 'raw', `${String(n - 1).padStart(5, '0')}-cell${cell}.png`), Buffer.from(p.data, 'base64'));
+    }
   };
   const hold = async (label: string, secs: number) => { for (let i = 0; i < Math.round(FPS * secs); i++) await shot(label); };
   await hold('the tree stands', 3);
@@ -138,7 +150,7 @@ try {
   await hold('the last log and the fall', 4.5);
   const feet = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, m = w.nodes.get('${id}'), f = [m.x, m.y]; return [(f[0] - c.worldView.x) * c.zoom / c.width * 1920, (f[1] - c.worldView.y) * c.zoom / c.height * 1080].map(Math.round); })()`);
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, renderer: rend, tree: id, frames: n, rows }));
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the oak', x: feet[0], y: feet[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: "today: the same tree felled with empty hands", view: VIEW === 'left' ? 'side' : VIEW }, null, 1));
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the oak', x: feet[0], y: feet[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: "today: the same tree felled with empty hands", view: VIEW === 'left' || VIEW === 'right' ? 'side' : VIEW }, null, 1));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]);
   // the pictures stay behind only when the encode is whole: thousands of them do not come back from a rented machine in time
   const got = Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', join(out, 'clip.mp4')], { encoding: 'utf8' }).trim().replace(/,$/, ''));
