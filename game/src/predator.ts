@@ -361,7 +361,7 @@ export const CATCH_EARLY_MS = 900;
 
 /**
  * How fast a hunting wolf is drawn running, in game ms a tile (the threat telegraph's act, NEXT.md 12 c): at its
- * pace, or faster when it must, so it stands beside the player by the kernel's next bite (`catchPace`). The
+ * pace, or faster when it must, so it stands beside the player `CATCH_EARLY_MS` before the kernel's next bite (`catchPace`). The
  * steps are counted from the tile it is on or walks to; with no telegraph in the params it keeps its pace.
  */
 function chasePace(

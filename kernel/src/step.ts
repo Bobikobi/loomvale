@@ -253,7 +253,7 @@ export type GameEvent =
   | { e: 'unpack'; pack: number; index?: number; items: { item: string; qty: number }[] }
   /** a predator noticed the player and a hunt began: once, at the step that starts it; `id` is the predator prop */
   | { e: 'seen'; id: string }
-  /** a hunt ended because the player reached a safe place (G30), not at dawn, in a fall or at a walk-out (G49); `bitten` when it bit at least once */
+  /** a hunt was outrun: the player reached a safe place (G30) or left a den's reach (G34); not an end at dawn, in a fall or at a walk-out (G49). `bitten` when it bit at least once */
   | { e: 'safe'; id: string; bitten: boolean }
   | { e: 'bell'; expedition: string; n: number }
   | { e: 'walked_out'; expedition: string }
