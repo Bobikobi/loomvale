@@ -50,7 +50,7 @@ try {
       for (const m of [720, 1320]) { await set(m); for (let i = 0; i < 60; i++) await page.eval(`window.__step(${dt})`); await busy(); await closeBoxes(page); await busy(); writeFileSync(`${resolve(out)}.${x}-${y}.${m}.png`, await shot()); console.log('still', spot, m); } }
   } else {
     const minutes = [...Array(120).fill(720), ...Array.from({ length: 660 }, (_, i) => 1005 + (570 * i) / 660), ...Array(120).fill(1575)];
-    for (const m of minutes) { if (n === 0 || m !== minutes[n - 1]) await set(m % 1440); await page.eval(`window.__step(${dt})`); if (n === 0 || (n >= 120 && n < 780)) { for (let k = 0, w = -1; k < 80; k++) { const now = await page.eval<number>(`__game.world.pool.counters.steadyWait`); if (now === w) break; w = now; await page.eval('window.__step(0)'); if (k === 79) console.log('not settled', m); } await busy(); if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) await closeBoxes(page); }
+    for (const m of minutes) { if (n === 0 || m !== minutes[n - 1]) await set(m % 1440); await page.eval(`window.__step(${dt})`); if (n === 0 || (n >= 120 && n < 780)) { for (let k = 0, w = -1; k < 80; k++) { const now = await page.eval<number>(`__game.world.pool?.counters?.steadyWait ?? 0`); if (now === w) break; w = now; await page.eval('window.__step(0)'); if (k === 79) console.log('not settled', m); } await busy(); if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) await closeBoxes(page); }
       const b = await shot(); if (!ff!.stdin.write(b)) await new Promise((ok) => ff!.stdin.once('drain', ok)); n++; if (n % 120 === 0) console.log('frame', n, m, ((Date.now() - t0) / 1000).toFixed(0)); }
   }
   if (ff) { ff.stdin.end(); console.log('ffmpeg', await ended); }
