@@ -6,8 +6,23 @@ import { closeBoxes, serve, wake } from './frame-probe';
 const [dist, out, only] = process.argv.slice(2) as [string, string, string?];
 mkdirSync(out, { recursive: true });
 const VIEW = { name: 'take', width: 1280, height: 720, mobile: false } as unknown as Parameters<Browser['newPage']>[0];
+/** Keeps the node that feeds the speakers, so its samples are read by a worklet: a stream taken from it was digital silence on a machine with no sound device. */
 const TAP = `(() => { const c = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...r) { const x = c.call(this, to, ...r);
-  if (to === this.context.destination && this.context.createMediaStreamDestination) { const d = window.__tap ??= this.context.createMediaStreamDestination(); if (d.context === this.context) c.call(this, d); } return x; }; })()`;
+  if (this.context instanceof AudioContext && to === this.context.destination) window.__out = { ctx: this.context, node: this, c }; return x; }; })()`;
+const LISTEN = `(async () => { if (window.__ear) return 1; const { ctx, node, c } = window.__out;
+  const src = "registerProcessor('ear', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(8192); this.n = 0; } process([i]) { const l = i[0], r = i[1] ?? l; for (let k = 0; k < 128; k++) { this.b[this.n++] = l ? l[k] : 0; this.b[this.n++] = r ? r[k] : 0; } if (this.n === this.b.length) { this.port.postMessage(this.b.slice()); this.n = 0; } return true; } })";
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  const ear = window.__ear = new AudioWorkletNode(ctx, 'ear', { outputChannelCount: [2] }); window.__pcm = []; window.__hearing = false;
+  ear.port.onmessage = (e) => { if (window.__hearing) window.__pcm.push(e.data); }; c.call(node, ear); c.call(ear, ctx.destination); return 1; })()`;
+/** A stereo 16 bit WAV. */
+const wav = (a: Float32Array, rate: number): Buffer => {
+  const b = Buffer.alloc(44 + a.length * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + a.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(a.length * 2, 40);
+  a.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+  return b;
+};
+const faults: string[] = [];
 const local = await serve(resolve(dist)); const browser = await Browser.launch();
 const js = (page: Page, body: string) => page.eval(`(() => { const g = __game, s = g.session, p = s.state.player, w = g.world; ${body}; return 1; })()`);
 /** the clock to an hour of today or tomorrow, always forward */
@@ -18,17 +33,35 @@ const log: string[] = [];
 const say = async (page: Page, what: string) => { const l = `${what} ${await page.eval<string>(STATE)}`; log.push(l); console.log(l.slice(0, 900)); };
 async function rec(page: Page, name: string, act: () => Promise<void>): Promise<void> {
   if (only && !only.split(',').includes(name)) return;
-  await closeBoxes(page);
-  await page.eval(`(() => { const v = document.querySelector('canvas').captureStream(30); const m = new MediaRecorder(new MediaStream([...v.getVideoTracks(), ...__tap.stream.getAudioTracks()]), { mimeType: 'video/webm;codecs=vp8,opus', videoBitsPerSecond: 5e6, audioBitsPerSecond: 192e3 });
-    window.__parts = []; m.ondataavailable = (e) => __parts.push(e.data); window.__rec = m; m.start(1000); return 1; })()`);
+  for (let i = 0; i < 5; i++) {
+    await closeBoxes(page);
+    const open = await page.eval<string>(`(() => { const g = __game; if (!g.session.paused && !g.ui.blocking) return ''; const t = 'paused ' + g.session.paused + ' ' + [...document.querySelectorAll('.dialog, .ui-window, .story')].map((e) => e.textContent.slice(0, 120)).join(' | '); g.ui.closeAll(); return t; })()`);
+    if (!open) break;
+    log.push(`${name} closed: ${open}`); console.log(log.at(-1)); await sleep(700);
+  }
+  await page.eval(LISTEN);
+  await page.eval(`(() => { const v = document.querySelector('canvas').captureStream(30); const m = new MediaRecorder(v, { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 5e6 });
+    window.__parts = []; m.ondataavailable = (e) => __parts.push(e.data); window.__rec = m; window.__level = 0; window.__meter = setInterval(() => { window.__level = Math.max(window.__level, __game.sound.level()); }, 200); m.start(1000); __pcm.length = 0; __hearing = true; return 1; })()`);
   await say(page, `${name} start`);
+  const from = await page.eval<number>('__game.session.tick');
   try { await act(); } finally {
     await say(page, `${name} end`);
-    const n = await page.eval<number>(`(async () => { await new Promise((r) => { __rec.onstop = r; __rec.stop(); }); const a = new Uint8Array(await new Blob(__parts).arrayBuffer()); window.__bytes = a; return a.length; })()`);
-    const got: Buffer[] = [];
-    for (let i = 0; i < n; i += 600_000) got.push(Buffer.from(await page.eval<string>(`(() => { let t = ''; const a = __bytes.subarray(${i}, ${i + 600_000}); for (let k = 0; k < a.length; k += 8192) t += String.fromCharCode(...a.subarray(k, k + 8192)); return btoa(t); })()`), 'base64'));
-    writeFileSync(`${out}/${name}.webm`, Buffer.concat(got));
+    if (!((await page.eval<number>('__game.session.tick')) > from)) faults.push(`${name}: the game's clock stood still`);
+    const n = await page.eval<number>(`(async () => { __hearing = false; clearInterval(__meter); await new Promise((r) => { __rec.onstop = r; __rec.stop(); }); window.__bytes = new Uint8Array(await new Blob(__parts).arrayBuffer()); return __bytes.length; })()`);
+    writeFileSync(`${out}/${name}.webm`, await fetchBytes(page, n));
+    const m = await page.eval<number>(`(async () => { window.__bytes = new Uint8Array(await new Blob(__pcm).arrayBuffer()); return __bytes.length; })()`);
+    const raw = await fetchBytes(page, m); const pcm = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+    writeFileSync(`${out}/${name}.wav`, wav(pcm, await page.eval<number>('__out.ctx.sampleRate')));
+    let sum = 0; for (const v of pcm) sum += v * v;
+    const db = 10 * Math.log10(sum / Math.max(1, pcm.length) || 1e-12);
+    log.push(`${name} sound ${db.toFixed(1)} dB mean, ${pcm.length} samples, the game's own meter at most ${await page.eval<number>('__level')}`); console.log(log.at(-1));
+    if (!(db > -70)) faults.push(`${name}: silent`);
   }
+}
+async function fetchBytes(page: Page, n: number): Promise<Buffer> {
+  const got: Buffer[] = [];
+  for (let i = 0; i < n; i += 600_000) got.push(Buffer.from(await page.eval<string>(`(() => { let t = ''; const a = __bytes.subarray(${i}, ${i + 600_000}); for (let k = 0; k < a.length; k += 8192) t += String.fromCharCode(...a.subarray(k, k + 8192)); return btoa(t); })()`), 'base64'));
+  return Buffer.concat(got);
 }
 const hold = async (page: Page, key: string, ms: number) => { await page.key(key, 'keyDown'); await sleep(ms); await page.key(key, 'keyUp'); };
 const enter = async (page: Page) => { await js(page, `void w.enter('core/elder')`); await page.waitFor('!!__game.world.room && __game.world.room.ready', 'the room', 60_000); };
@@ -37,10 +70,10 @@ const cell = (page: Page, x: number, y: number) => js(page, `w.room.body.place([
 try {
   const page = await browser.newPage(VIEW);
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: TAP });
-  await wake(page, local.url, 'core/west-bank', '&sky=clear&cloud=0');
+  await wake(page, local.url, 'core/west-bank', '&sky=clear&cloud=0&hold=nofog,nomist');
   await page.waitFor('window.__painted.deferredDone()', 'the land', 600_000, false); await closeBoxes(page);
   await js(page, `p.quests['core/first-fire'] = 'done'; p.bag['core/maru-house-key'] = 1; s.met.add('core/elder'); p.hp = 100000; ${put(12, 5)}; w.bind(s)`);
-  await page.waitFor('!!window.__tap', 'the sound', 20_000); await sleep(1500);
+  await page.waitFor('!!window.__out', 'the sound', 20_000); await sleep(1500);
   await js(page, `${hour(22)}; w.skyForce = 'rain'; ${put(12, 5)}`); await sleep(6000);
   await rec(page, '1-rain', async () => { await sleep(6000); await enter(page); await sleep(8000); });
   if (!(await page.eval<boolean>('!!__game.world.room'))) await enter(page);
@@ -61,14 +94,15 @@ try {
     await js(page, `p.ground = { ...(p.ground ?? {}), [s.pos.join(',')]: { 'core/log': 1 } }; void g.ui.pickUp('core/log')`); await sleep(400); await say(page, 'refused'); await page.screenshot(`${out}/4-bag-refused.png`); await sleep(2500);
   });
   await js(page, `for (const id of Object.keys(p.bag)) if (id !== 'core/maru-house-key') delete p.bag[id]; delete p.ground; w.skyForce = 'rain'; const d = g.bundle.params.day_length_ms; const first = 309924 - 8000; window.__strike = first; s.tick = s.tick < first ? first : 1470965 - 8000; ${put(14, 5)}`);
+  await sleep(700); await js(page, `const m = w.alive.find((a) => a.mind.id === 'core/elder'); if (m) { const x = Math.floor(m.x / 16) + 2, y = Math.floor(m.y / 16) + 1; s.pos = [x, y]; p.at = [x, y]; w.placePlayer(x, y); }`); console.log('Maru', await page.eval(`JSON.stringify(__game.world.alive.map((a) => [a.mind.id, a.x / 16, a.y / 16, a.img.visible]))`));
   await rec(page, '5-strike', async () => { await sleep(13_500); });
   await js(page, `w.skyForce = 'clear'; ${hour(22)}; ${put(12, 9)}`); await sleep(6000);
   await rec(page, '6-frogs', async () => { await sleep(8000); await hold(page, 'ArrowUp', 1500); await hold(page, 'ArrowDown', 1500); await sleep(7000); });
   await js(page, put(12, 8)); await sleep(6000);
   await rec(page, '7-wolf', async () => { await sleep(5000); await hold(page, 'ArrowDown', 1500); await sleep(3500); await hold(page, 'ArrowUp', 1800); await sleep(7500); });
-  await js(page, `p.camp = [...new Set([...p.camp, 'core/campfire'])]; p.hp = 100000; ${put(14, 14)}; w.bind(s)`); await sleep(8000);
+  await js(page, `p.camp = [...new Set([...p.camp, 'core/campfire'])]; p.hp = 100000; ${put(14, 14)}`); await sleep(8000);
   await rec(page, '8-fire', async () => { await sleep(8000); await hold(page, 'ArrowDown', 900); await sleep(3500); await hold(page, 'ArrowUp', 1100); await sleep(7000); });
   await js(page, `p.hp = 100000; ${put(20, 5)}; ${hour(23.99)}; const day = g.bundle.params.day_length_ms; s.tick -= Math.max(0, 5000 - 0.01 / 24 * day)`); await sleep(100);
   await rec(page, '9-bell', async () => { await sleep(14_000); });
   console.log('errors', JSON.stringify(page.errors.slice(0, 5)));
-} finally { writeFileSync(`${out}/log.txt`, log.join('\n')); await browser.close(); local.server.close(); }
+} finally { log.push(...faults); if (faults.length) { console.log(`FAULTS ${faults.join('; ')}`); process.exitCode = 1; } writeFileSync(`${out}/log.txt`, log.join('\n')); await browser.close(); local.server.close(); }
