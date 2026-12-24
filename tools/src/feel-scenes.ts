@@ -10,6 +10,7 @@
  *   meadow-wind        the meadow's tall grass at noon, the hour's wind blowing
  *   cross-valley       a minute's walk across several painted units, for the hitch when a unit is first drawn
  *   town-rain          the town square at noon in the rain: the streaks, the marks on the ground and the wet air
+ *   town-rain-night    the same rain on the same square at 22:00, the lamps lit: the streaks and the marks in the lamps' light
  *   future-load        the same rain day with the load the game has not got yet on the square: 50 people walking (each with 3 outfit layers, or baked), 20 wild creatures, the skill and fire effects firing (tools/src/future-load.ts); a measuring scene only
  *
  * The places and hours come from the two measuring rigs of the lanes that own those costs (the depth-light lane's `walkcost2.ts` scenes `woods:1350:..:14.5,10.9` and
@@ -22,7 +23,7 @@ import type { Page } from '../../game/e2e/cdp';
 import { teleport } from '../../game/e2e/teleport';
 import { FUTURE_READY, futureLoadSetup } from './future-load';
 
-export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'future-load'] as const;
+export const SCENE_NAMES = ['town-noon', 'town-night', 'town-dusk', 'woods-torch-night', 'camp-night', 'camp-fire-night', 'meadow-wind', 'cross-valley', 'town-rain', 'town-rain-night', 'future-load'] as const;
 export type SceneName = (typeof SCENE_NAMES)[number];
 export const DEFAULT_SCENE: SceneName = 'town-noon';
 
@@ -257,6 +258,19 @@ export const SCENES: Record<SceneName, Scene> = {
     max_blocked: 0.2,
     lantern: false,
     expects: RAINING,
+  },
+  'town-rain-night': {
+    name: 'town-rain-night',
+    about: 'the town square at night in the rain, the lamps lit: the streaks and the marks in the lamps\' light, over the night\'s own pools',
+    minute: 1320,
+    query: RAIN_QUERY,
+    place: { kind: 'square' },
+    route: 'band',
+    leg_ms: 20_000,
+    starts: SQUARE_STARTS,
+    max_blocked: 0.2,
+    lantern: false,
+    expects: [...NIGHT, ...LAMPS, ...RAINING],
   },
   'future-load': {
     name: 'future-load',
