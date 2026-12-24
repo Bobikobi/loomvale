@@ -1,15 +1,16 @@
 /**
- * The recorder of the counter gate (tools/src/counter-gate.ts): one browser, one load of the painted page, every scene walked through inside it.
+ * The recorder of the counter gate (tools/src/counter-gate.ts): every scene on a fresh load of the painted page.
  *
- * The page is loaded once (the load is most of the minutes, and the painted page's first settle is several of them); then for each scene she is set down at its place
+ * A scene has a page of its own because a page keeps what the scenes before it loaded and lit: town-noon counted after two night scenes read 456 draws and 853 binds, alone 448 and 835
+ * (24.12), so a count would hang on the order of the list. Once the page has settled she is set down at its place
  * (`placeScript`: the session, the body and the drawn figure, which the view follows), the hour is set, the light she holds is lit, and a fixed number of frames is recorded under the stepped clock
  * (stepped-clock.ts): every frame is one step of 1000/60 ms of game time, so what a frame draws does not depend on how fast the machine runs, and the counters of a frame (draw calls,
  * texture binds, framebuffers made) are those of the same moment of game time on every run.
  *
  * A scene is refused when the middle of the view is not at its place (`viewFault`), before its frames and after them: the counts are of what the view holds, so a view left at the waking
- * place counts that place under every scene's name.
+ * place counts that place under every scene's name. It is refused too when the land in the view is not all loaded (`landIn`, `GROUND_IN`): bare land draws less.
  *
- * The clock is stepped from the first scene's first frame on, so the second scene's hour and light come in by stepping (`until`), not by waiting for the page's own frames.
+ * The clock is stepped from the scene's first frame on, so its land, hour and light come in by stepping (`until`), not by waiting for the page's own frames.
  */
 import { resolve } from 'node:path';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
@@ -54,14 +55,14 @@ const READ = '(() => { window.__feel.stop = true; const f = window.__feel; retur
 
 const step = (page: Pick<Page, 'eval'>, n = 1): Promise<unknown> => page.eval(`(() => { for (let i = 0; i < ${n}; i++) window.__step(${STEP_MS}); return 1; })()`);
 
-/** Steps the clock until `js` is true (at most `UNTIL_STEPS`), a beat of real time between steps so the workers and uploads get their turn. */
-async function until(page: Pick<Page, 'eval'>, js: string, what: string): Promise<number> {
-  for (let i = 0; i < UNTIL_STEPS; i++) {
+/** Steps the clock until `js` is true (at most `most` steps), a beat of real time between steps so the workers and uploads get their turn. */
+async function until(page: Pick<Page, 'eval'>, js: string, what: string, most = UNTIL_STEPS): Promise<number> {
+  for (let i = 0; i < most; i++) {
     if (await page.eval<boolean>(js)) return i;
     await step(page);
     await sleep(20);
   }
-  throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: ${what}`);
+  throw new SceneFault(`did not come in within ${most} steps: ${what}`);
 }
 
 /** What the scene holds now: its display objects (all, shown), each queue of the painted page's busy sum and whether each standing job is out. */
@@ -120,7 +121,34 @@ export function viewFault(v: ViewAt, at: readonly [number, number]): string | un
   return `the middle of the view is at ${v.middle.map(Math.round).join(',')}, not at ${want.map(Math.round).join(',')} (tile ${at.join(',')}): the frames would be counted at another place`;
 }
 
-/** Every scene of the list recorded in one page. A scene that did not take, or a recording short of frames, throws a FeelRunError naming it. */
+/**
+ * The land under the view is all here: a streamed land's units in view are lit and every layer of the units it holds for the view is laid, the relief too (it comes after the first layers).
+ * A scene's place can lie in a unit the page has not loaded yet, and `BUSY` does not count what is still on its way.
+ */
+export const GROUND_IN = `(() => { const st = window.__painted.stream; if (!st) return true; const near = new Set(st.pinnedKeys()); return st.standingLit() && st.units.every((u) => !near.has(u.ux + ',' + u.uy) || u.layers.every((l) => st.state('painted:' + l.name + '@' + u.ux + ',' + u.uy) === 'resident')); })()`;
+/** The land is here and what is made of it once (its shade, its cover, its water and fog) is made too. */
+export const GROUND_DONE = `(${GROUND_IN} && window.__painted.deferredDone())`;
+/** The layers of the view's land that are not laid, for the refusal's own words. */
+export const GROUND_OUT = `(() => { const st = window.__painted.stream; if (!st) return ''; const near = new Set(st.pinnedKeys()); return st.units.filter((u) => near.has(u.ux + ',' + u.uy)).flatMap((u) => u.layers.map((l) => 'painted:' + l.name + '@' + u.ux + ',' + u.uy)).filter((k) => st.state(k) !== 'resident').map((k) => k + ' ' + st.state(k)).join(', ') || 'the units in view are not lit'; })()`;
+/** The most steps the land of a new place may take: a unit's pictures are laid a band a step. */
+export const GROUND_STEPS = 1500;
+
+/**
+ * Waits until the view stands at the scene's place and then until the land there is all in; the steps both took. In this order: the camera follows her at the end of a step and the land's
+ * stream reads the camera's place in the next one, and the first steps after the clock is taken may run no frame at all, so the land asked about too early is the old place's.
+ */
+export async function landIn(page: Pick<Page, 'eval'>, at: readonly [number, number], scene: string): Promise<number> {
+  let steps = 0;
+  while (viewFault(await page.eval<ViewAt>(VIEW_AT), at)) {
+    if (steps++ >= UNTIL_STEPS) throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: the view at the place of ${scene}`);
+    await step(page);
+    await sleep(20);
+  }
+  await step(page, 2);
+  return steps + 2 + (await until(page, GROUND_DONE, `the land at the place of ${scene}`, GROUND_STEPS));
+}
+
+/** Every scene of the list recorded, each in a page of its own. A scene that did not take, or a recording short of frames, throws a FeelRunError naming it. */
 export async function recordCounters(o: CounterOptions): Promise<Record<string, FeelLog>> {
   const label = o.label ?? 'counters';
   if (!Number.isInteger(o.frames) || o.frames < MIN_FRAMES) throw new FeelRunError(`frames must be a whole number of at least ${MIN_FRAMES}`);
@@ -130,11 +158,10 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
-  // a page has one query (its weather and cloud), so scenes whose queries differ (the clear ones and the rain one) are recorded one page a query, in the order given
-  const queries = new Set(scenes.map((s) => s.query));
-  if (queries.size > 1) {
+  // a page keeps what the scenes before it loaded and lit, so each scene is counted on a fresh one, in the order given
+  if (scenes.length > 1) {
     const merged: Record<string, FeelLog> = {};
-    for (const q of queries) Object.assign(merged, await recordCounters({ ...o, scenes: scenes.filter((s) => s.query === q).map((s) => s.name) }));
+    for (const s of scenes) Object.assign(merged, await recordCounters({ ...o, scenes: [s.name] }));
     return merged;
   }
   const query = scenes[0]!.query;
@@ -176,9 +203,8 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
         if (away) throw new SceneFault(`the scene ${scene.name} did not take, ${when}: ${away}`);
       };
       await page.eval(placeScript(at));
-      // the camera follows her in a frame's own step
-      await step(page);
       lap('place', await until(page, `(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, `the body at the place of ${scene.name}`));
+      lap('land', await landIn(page, at, scene.name));
       await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
       lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
       if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
@@ -194,6 +220,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       // what stands in the page after the warm-up, printed so two runs whose counts differ can be told apart by what they hold
       phases.push(`census ${await page.eval<string>(CENSUS)}`);
       await holdsPlace('before its frames');
+      if (!(await page.eval<boolean>(GROUND_IN))) throw new SceneFault(`the scene ${scene.name} did not take: the land in its view is not all loaded (${await page.eval<string>(GROUND_OUT)})`);
       await page.eval(RECORDER);
       await step(page, o.frames + 2);
       const cap = await page.eval<Capture>(READ);

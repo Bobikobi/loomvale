@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { placeScript, viewFault, type ViewAt } from '../src/counter-record';
+import { GROUND_DONE, GROUND_IN, landIn, placeScript, VIEW_AT, viewFault, type ViewAt } from '../src/counter-record';
 import { REPO_ROOT } from '../src/load';
 
 // read on the page at town-night, 24.12: the square's tile is 18,2, near the top of the map, so the camera stops 13 px under her foot (296,48)
@@ -34,6 +34,43 @@ describe('a scene is counted at its own place', () => {
     const g = { session: { pos: [6, 7], state: { player: { at: [6, 7] } } }, world: { body, player, placePlayer(x: number, y: number) { body.place([x, y]); player.x = x; player.y = y; } } };
     new Function('window', `return ${placeScript(SQUARE)}`)({ __game: g });
     expect([g.session.pos, g.session.state.player.at, [body.x, body.y], [player.x, player.y]]).toEqual([SQUARE, SQUARE, SQUARE, SQUARE]);
+  });
+});
+
+describe('a scene is counted on land that is all in', () => {
+  /** A page whose first two steps run no frame, whose view then goes to the square, and whose land there comes in ten frames later. */
+  const slowPage = () => {
+    let steps = 0;
+    const asked: boolean[] = [];
+    const evalJs = (js: string): unknown => {
+      const there = steps > 2;
+      if (js === VIEW_AT) return seen(there ? [296, 61] : [104, 128]);
+      // before the view has moved, the land asked about is the waking place's, and that is in
+      if (js === GROUND_DONE) return asked.push(there), !there || steps > 12;
+      const n = /i < (\d+)/.exec(js);
+      steps += Number(n![1]);
+      return 1;
+    };
+    return { page: { eval: <V>(js: string) => Promise.resolve(evalJs(js) as V) }, asked, steps: () => steps };
+  };
+
+  test('the land is asked about only once the view is at the place, and waited for', async () => {
+    const p = slowPage();
+    expect(await landIn(p.page, SQUARE, 'town-night')).toBe(p.steps());
+    expect(p.steps()).toBeGreaterThan(12);
+    expect(p.asked.every(Boolean)).toBe(true);
+  });
+
+  /** The page's own answer, from a stream with one unit in view. */
+  const groundIn = (state: string, lit = true): boolean => {
+    const stream = { units: [{ ux: 1, uy: 0, layers: [{ name: 'ground' }, { name: 'walls-n' }] }, { ux: 9, uy: 9, layers: [{ name: 'ground' }] }], pinnedKeys: () => ['1,0'], standingLit: () => lit, state: (k: string) => (k === 'painted:walls-n@1,0' ? state : k.endsWith('@1,0') ? 'resident' : 'absent') };
+    return new Function('window', `return ${GROUND_IN}`)({ __painted: { stream } }) as boolean;
+  };
+
+  test('a layer of the view still on its way refuses the land, one outside the view does not', () => {
+    expect(groundIn('resident')).toBe(true);
+    for (const state of ['uploading', 'decoding', 'absent']) expect(groundIn(state), state).toBe(false);
+    expect(groundIn('resident', false)).toBe(false);
   });
 });
 
