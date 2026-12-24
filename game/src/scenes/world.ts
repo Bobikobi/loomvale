@@ -161,6 +161,7 @@ import { eveningOf, eveningShows } from '../evening';
 import { type GradedRow, eveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
+import { LIFT_SHIFT, walkToSpot } from '../work-walk';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, NEARER_PX_S, WalkWatch, workStand, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
@@ -3509,6 +3510,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private placePlayer(x: number, y: number): void {
+    this.endWorkWay(false);
     this.body.place([x, y]);
     this.nearer.at = this.nearer.to = [0, 0];
     this.drawNearer();
@@ -4888,8 +4890,9 @@ export class WorldScene extends Phaser.Scene {
    * its feet enter is the player's, told to the kernel in order. The facing follows the motion's leading axis.
    */
   private walk(s: GameSession, delta: number): void {
-    if (this.falling || this.hop || this.hopAsked) return;
+    if (this.falling || this.hop || this.hopAsked) return this.endWorkWay(false);
     if (this.doorWalk) return this.stepDoorWalk(s, delta);
+    if (this.workWay && !this.stepWorkWay(s, delta)) return;
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
     const moved = this.body.follow(s.pos);
     // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
@@ -7096,6 +7099,13 @@ export class WorldScene extends Phaser.Scene {
       if (this.auto.node === nodeId) return;
       this.dropWork();
     }
+    if (this.workWay?.node === nodeId) return;
+    this.endWorkWay(false);
+    // a thing that is locked or not grown back is answered where she stands
+    if (inst.kind === 'resource' && this.ready(s, nodeId) && nodeLock(this.b, s.state, resourceOf(this.b, nodeId)!) === undefined) {
+      const stands = this.walkToWork(s, nodeId);
+      if (stands !== true && !(await stands)) return;
+    }
     const kind = inst.kind === 'resource' ? resourceKind(resourceOf(this.b, nodeId)!) : treasureKind(this.b.treasures[inst.source]!);
     const action: Action = inst.kind === 'resource' ? { t: 'gather', node: nodeId, at: s.pos } : { t: 'dig', spot: nodeId, at: s.pos };
     const units = inst.kind === 'resource' ? resourceOf(this.b, nodeId)!.yield : 1;
@@ -7115,16 +7125,81 @@ export class WorldScene extends Phaser.Scene {
     this.beginUnit(this.auto, busy.tool);
   }
 
+  /** Her walk to the spot she works from (`walkToSpot`), while it lasts: the thing, the spot in art px, and who waits for her to stand. */
+  private workWay: { node: string; facing: Dir; spot: readonly [number, number]; stands: (there: boolean) => void } | undefined;
+
+  /** How far the figure works from where its body stands, game px (`workStand`). */
+  private workShift(s: GameSession, node: string, facing: Dir): readonly [number, number] {
+    const at = placedAt(this.b, node);
+    const unit = T / ART_PX;
+    if (!app.painted || !at) return [0, 0];
+    return workStand(resourceOf(this.b, node)?.sprite, s.state.player.race, facing, [this.body.x * unit - (at.x + 0.5) * T, this.body.y * unit - (at.y + 0.5) * T]);
+  }
+
+  /** She goes to the spot she works from when it is further than the first lift may carry her picture. True when she stands and the work may be asked for; false when something else came first. */
+  private walkToWork(s: GameSession, node: string): true | Promise<boolean> {
+    this.faceNode(s, node);
+    const [dx, dy] = this.workShift(s, node, s.facing);
+    if (Math.hypot(dx, dy) <= LIFT_SHIFT) return true;
+    const unit = T / ART_PX;
+    // what is left of the free walk's own slowing ends here: this walk has its own pace and its own end
+    this.ramp.reset();
+    this.turnPace.reset();
+    this.stopV0 = 0;
+    this.stopPlan = undefined;
+    return new Promise((stands) => { this.workWay = { node, facing: s.facing, spot: [this.body.x + dx / unit, this.body.y + dy / unit], stands }; });
+  }
+
+  private endWorkWay(there: boolean): void {
+    const way = this.workWay;
+    if (!way) return;
+    this.workWay = undefined;
+    way.stands(there);
+  }
+
+  /** One frame of that walk, in the walk's own drawings at the walk's pace. A hand on the stick that leads away from the thing, a throw, a window or a blow ends it, and nothing was asked for yet: then the frame is the free walk's (true). */
+  private stepWorkWay(s: GameSession, delta: number): boolean {
+    const way = this.workWay!;
+    const [tx, ty] = this.body.tile();
+    const dir = app.controls.direction();
+    if (!this.canControl(s) || (dir !== null && dir !== way.facing) || this.charge || tx !== s.pos[0] || ty !== s.pos[1] || !this.ready(s, way.node)) {
+      this.endWorkWay(false);
+      return true;
+    }
+    const go: [number, number] = [way.spot[0] - this.body.x, way.spot[1] - this.body.y];
+    const { x, y, walked } = this.body;
+    const pace = gaitStepMs(this.b, s.state, 'walk');
+    const step = walkToSpot(this.body, way.spot, delta, pace, (x, y, from) => this.canWalk(s, x, y, from), this.kitFeet?.(s, app.painted?.trunkDiscs));
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, false, { id: 'player', race: s.state.player.race });
+    for (const tile of step.tiles) {
+      landStep(s, tile, 'walk');
+      if (this.falling) return false;
+      this.arrive(s);
+    }
+    this.paceMs = pace;
+    if (step.stands) {
+      this.gaitNow = 'still';
+      this.faceNode(s, way.node);
+      this.look = s.facing;
+      this.drawBody();
+      this.faceFrame();
+      this.endWorkWay(true);
+      return false;
+    }
+    this.look = facing8For(go, this.lookOf(s));
+    s.facing = facingFor(go, s.facing);
+    this.gaitNow = 'walk';
+    this.drawBody();
+    this.walkFrame();
+    return false;
+  }
+
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     const played = this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
-    const at = placedAt(this.b, w.node);
-    const unit = T / ART_PX;
-    this.nearer.to = played && app.painted && at
-      ? workStand(resourceOf(this.b, w.node)?.sprite, this.session!.state.player.race, w.facing, [this.body.x * unit - (at.x + 0.5) * T, this.body.y * unit - (at.y + 0.5) * T])
-      : [0, 0];
+    this.nearer.to = played ? this.workShift(this.session!, w.node, w.facing) : [0, 0];
     w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
