@@ -32,6 +32,8 @@ export type DayNumbers = {
   chain: { cell: V2; share: number; len: number; slope: number; life: number; k: number; bright: number };
   /** the line that rolls in to the bank: how far out it starts, the lines' distance and speed, the gaps' length, how much of it stands, how far it strays, the share of the bank that has one; `foam` is the bank foam's strength */
   shore: { reach: number; every: number; speed: number; gap: number; stands: number; stray: number; bank: number; k: number; foam: number };
+  /** a low sun: the red may be no more than `red` of the green, whole when the sun is down (uNoon 0) and gone where uNoon passes `gone` (09:30 to 16:00, so the picked 13:00 is not touched) */
+  low: { red: number; gone: number };
 };
 
 export const DAY: DayNumbers = {
@@ -46,6 +48,7 @@ export const DAY: DayNumbers = {
   gather: { lo: 0.04, hi: 1, cut: 0.65 },
   chain: { cell: [34, 22], share: 1, len: 8, slope: 0.45, life: 5, k: 1.6, bright: 3 },
   shore: { reach: 22, every: 10, speed: 2, gap: 37, stands: 0.55, stray: 5, bank: 0.6, k: 0.9, foam: 1.2 },
+  low: { red: 0.43, gone: 0.6 },
 };
 
 /** a number as the shader's text: never without a point */
@@ -154,5 +157,15 @@ export function dayBody(D: DayNumbers, thing: V2): string {
     }
     wChain *= sMid * flow * ${f(chain.k)};
   }
+`;
+}
+
+/**
+ * The hue of the day's colour as the sun goes down, after dayBody and for the lights' pass alone. A low sun's red lifts the pale wisps most, and the lake read as a grey veil beside the warm sand (17:30, 24.12.2026):
+ * the red is kept to a share of the green, then the colour takes the painted water's own hold (`uHold`, look.ts waterHoldTwilight). Both are exactly nothing at 13:00, the hour the look was picked at.
+ */
+export function dayHue(D: DayNumbers): string {
+  return `    wCol.r = mix(wCol.r, min(wCol.r, ${f(D.low.red)} * wCol.g), 1.0 - smoothstep(0.0, ${f(D.low.gone)}, uNoon));
+    wCol *= mix(vec3(1.0), uHold, smoothstep(0.0, 0.05, abs(uHold.r - 1.0)));
 `;
 }

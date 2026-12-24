@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
-import { DAY, dayBody, dayCover, type DayNumbers } from '../src/waterday';
+import { DAY, dayBody, dayCover, dayHue, type DayNumbers } from '../src/waterday';
 import { sunAt, sunTableOf } from '../src/cast';
 import { dayLit, dayWeight } from '../src/day-light';
 import { lightRowsOf, litAt } from '../src/painted-table';
@@ -44,18 +44,24 @@ describe('the lake by day', () => {
     expect(STILL_FS).toContain('if (uNightK > 0.0) rip = ripple(a, t, W)');
   });
 
-  test("its colour keeps the water's hue as the sun goes down, and hardly moves at the hour it was picked at", () => {
-    expect(STILL_FS).toContain('add += uLight * (wCol * uHold * wCover + ');
+  test('at a low sun the colour keeps its hue; at the hour it was picked at nothing of that shows', () => {
+    const text = dayHue(DAY);
+    // after the body, before the colour is lit
+    expect(STILL_FS.indexOf(text)).toBeGreaterThan(STILL_FS.indexOf('wChain *= sMid * flow'));
+    expect(STILL_FS.indexOf(text)).toBeLessThan(STILL_FS.indexOf('add += uLight * (wCol * wCover'));
     const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
     // the light as the game lays it: the row, then the day's own shade and sun (painted.ts applyLight)
     const at = (minute: number) => {
       const row = litAt(rows, minute);
-      return stillLightOf(dayLit(row, sunAt(sunTableOf(undefined), minute), dayWeight(row.elev))).hold;
+      return stillLightOf(dayLit(row, sunAt(sunTableOf(undefined), minute), dayWeight(row.elev)));
     };
-    for (const k of at(780)) expect(Math.abs(k - 1)).toBeLessThan(0.01);
-    const late = at(1050);
-    expect(late[0]).toBeLessThan(0.95);
-    expect(late[2]).toBeGreaterThan(1.05);
+    // the two terms are gated: the red's share by the high sun, the hold by its own red
+    expect(at(780).noon).toBeGreaterThan(DAY.low.gone);
+    expect(at(780).hold[0]).toBe(1);
+    expect(at(900).noon).toBeGreaterThan(DAY.low.gone);
+    expect(at(1050).noon).toBeLessThan(0.01);
+    expect(at(1050).hold[0]).toBeLessThan(0.95);
+    expect(at(1050).hold[2]).toBeGreaterThan(1.05);
   });
 
   test('brings no uniform and no texture of its own', () => {

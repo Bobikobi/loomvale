@@ -14,7 +14,7 @@ import { groundLightOf, waterHold, waterHoldTwilight, sparkleOf, warmthOf, type 
 import { burnOf } from './fogform';
 import { SWEEP } from './painted-shine-core';
 import { baseLumaPixels, fieldPixels, fillEdge, rampPixels, waterFieldOf, type Footprint, type WaterField } from './waterfield';
-import { DAY, dayBody, dayCover, type DayNumbers } from './waterday';
+import { DAY, dayBody, dayCover, dayHue, type DayNumbers } from './waterday';
 import { addMissedWater, fadeTone, growToShore, seamPixels, toneAtScene } from './waterseam';
 
 /**
@@ -382,9 +382,9 @@ ${dayBody(D, [S.wet.thing - 1, S.wet.thing + 1.5])}  float wOwnK = 1.0 - wCover;
   }
   vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * hour * foam) * dim;
   if (uNightK < 1.0) {
-    // the day's own: its colour lit as the ground beside it and shaded as the water is, its chains and its rolling line. The colour keeps the water's hue at a low sun (uHold, look.ts waterHoldTwilight), as the painted water does
-    wChain *= 1.0 - uNightK;
-    add += uLight * (wCol * uHold * wCover + ${S.dash.add.toFixed(3)} * hour * ${D.chain.bright.toFixed(2)} * wChain * keep + ${S.foam.add.toFixed(3)} * hour * ${D.shore.k.toFixed(2)} * wCrest * (1.0 - uNightK)) * dim;
+    // the day's own: its colour lit as the ground beside it and shaded as the water is, its chains and its rolling line.
+${dayHue(D)}    wChain *= 1.0 - uNightK;
+    add += uLight * (wCol * wCover + ${S.dash.add.toFixed(3)} * hour * ${D.chain.bright.toFixed(2)} * wChain * keep + ${S.foam.add.toFixed(3)} * hour * ${D.shore.k.toFixed(2)} * wCrest * (1.0 - uNightK)) * dim;
     dash += wChain;
   }
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
