@@ -5685,9 +5685,9 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "made; core/base-kit:items/branch",
+      "note": "made; core/base-kit:items/torch",
       "source": "content/core/recipes/torch.json",
-      "sheet": "content/kit/core/items/branch.png"
+      "sheet": "content/kit/core/items/torch.png"
     },
     {
       "id": "core/trowel",

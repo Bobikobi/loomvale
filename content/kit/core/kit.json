@@ -521,7 +521,7 @@
           "bark",
           "wood"
         ],
-        "scale": 0.25,
+        "scale": 0.21,
         "source": {
           "spec": "tools/kit-gen/torch.json",
           "manifest": "tools/kit-gen/torch.manifest.jsonl:1"
@@ -536,7 +536,7 @@
         "ramps": [
           "fire"
         ],
-        "scale": 0.18
+        "scale": 0.16
       },
       "props/torch_flame_18": {
         "file": "props/torch_flame_18.png",

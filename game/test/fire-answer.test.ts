@@ -285,13 +285,14 @@ describe('the scene’s fire response', () => {
     };
     const light = { on: true };
     const state = { player: { race: 'core/human', torches: [{ id: 'torch@600', item: 'core/torch', at: [2, 1], lit: 600, until: 100_600 }] } };
-    const torches = new LyingTorches({ textures: { exists: () => true }, add: { image: add, sprite: add } } as never, 1, { add: (l: object) => Object.assign(light, l) } as never, false);
+    const torches = new LyingTorches({ textures: { exists: () => true }, add: { image: add, sprite: add, ellipse: (x: number, y: number) => add(x, y, 'shadow') } } as never, 1, { add: (l: object) => Object.assign(light, l) } as never, false);
     world.lyingTorches = torches;
     // the frame's own order: the torches, then the fires' answers, at one drawing time so the flame's loop stands still
     const frame = (tick: number) => { torches.frame(state as never, tick, 600, 5, () => true); world.answerFires(tick, 600); };
     const look = () => JSON.stringify([pieces, light, torches.poolLights()]);
     frame(600);
-    expect(pieces).toHaveLength(2);
+    // the stick, its flame and its shadow
+    expect(pieces).toHaveLength(3);
     const dry = look();
     const calm = fire.flame.scaleY;
     world.rainNow = 1;
