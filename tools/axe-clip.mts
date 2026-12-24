@@ -72,6 +72,15 @@ try {
   const oaks = await page.eval<{ id: string; tree: [number, number]; spot: [number, number] }[]>(`(() => { const g = __game, s = g.session, all = [];
     for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees' && g.world.canWalk(s, i.x + (${SIDE[0]}), i.y + (${SIDE[1]})) && !__painted.inBlock((i.x + (${SIDE[0]}) + 0.5) * ${ART_PX}, (i.y + (${SIDE[1]}) + 0.5) * ${ART_PX})) all.push({ id, tree: [i.x, i.y], spot: [i.x + (${SIDE[0]}), i.y + (${SIDE[1]})], d: Math.abs(i.x - 18) + Math.abs(i.y - 7) + 6 * __painted.sprites.filter((p) => p.visible && Math.abs(p.x / 16 - i.x - 0.5) < 1.3 && Math.abs(p.y / 16 - i.y - 0.5) < 1.6).length });
     return all.sort((a, b) => a.d - b.d); })()`);
+  // first the oaks with nothing standing before the trunk, or before the feller and the axe: the share of both boxes that pieces drawn over them take; a fault here leaves the order by distance
+  const cover = await page.eval<Record<string, number>>(`(() => { try { const W = __game.world, all = [...__painted.sprites, ...W.nodes.values()].filter((p) => p.visible && p.active), out = {};
+    for (const o of ${JSON.stringify(oaks)}) { const m = W.nodes.get(o.id); if (!m) continue; const tx = (o.tree[0] + 0.5) * 16, ty = (o.tree[1] + 1) * 16, sx = (o.spot[0] + 0.5) * 16, sy = (o.spot[1] + 1) * 16;
+      let sum = 0; for (const [x0, y0, x1, y1, foot] of [[tx - 11, ty - 22, tx + 11, ty + 1, ty], [sx - 14, sy - 30, sx + 14, sy + 1, sy]]) for (const p of all) { if (p === m) continue; const b = p.getBounds(); if (b.bottom <= foot + 1 || p.depth <= m.depth) continue;
+        sum += Math.max(0, Math.min(x1, b.right) - Math.max(x0, b.left)) * Math.max(0, Math.min(y1, b.bottom) - Math.max(y0, b.top)) / ((x1 - x0) * (y1 - y0)); }
+      out[o.id] = Math.round(sum * 100) / 100; } return out; } catch (e) { return { fault: String(e) }; } })()`);
+  console.log('covered', JSON.stringify(cover));
+  const score = (o: (typeof oaks)[number] & { d?: number }) => (typeof cover[o.id] === 'number' ? cover[o.id]! * 20 : 0) + (o.d ?? 0) / 4;
+  oaks.sort((a, b) => score(a) - score(b));
   let pick: (typeof oaks)[number] | undefined;
   for (const o of oaks) {
     // the game's own way of putting her somewhere: it throws when the drawn figure does not stand there (a drawn block moves her off)
@@ -95,9 +104,19 @@ try {
   };
   await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, 1)`);
   await free('beside the oak');
+  // her lantern: the game lights it with the first dark's box, and the placing (world.bind) puts it out again
+  if (await page.eval<boolean>(`__game.world.night > 0.15`)) { await page.eval(`(void __game.world.lightLantern(), 1)`); await frames(10); }
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
   await frames(30);
+  if (env.AXE_LOOK === '1') {
+    // only a look at the place: one picture, no take
+    const r = await (page as unknown as { send<T>(m: string, p?: object): Promise<T> }).send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+    writeFileSync(join(out, 'look.jpg'), Buffer.from(r.data, 'base64'));
+    console.log('look', id);
+    await browser.close();
+    process.exit(0);
+  }
   await page.eval(`(() => { let q = []; let v = performance.now(); performance.now = () => v; window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
     window.__step = (d) => { v += d; const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; }; return 1; })()`);
   for (let i = 0; i < FPS * 3; i++) await page.eval(`window.__step(${dt})`);
