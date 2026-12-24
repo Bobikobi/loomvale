@@ -19,13 +19,13 @@ export const STORM_LIGHT = {
 /**
  * The lit windows of a storm by day. The rain's day wash (rain.ts washRgb) lies over them and the day's grade turns yellow toward green, both made for a land the sun lights; at night
  * neither is there. So a storm's glass is painted redder and brighter, to come out of the two as the night's lit glass does, a tenth darker (the picture picked on card one-air-b-1224).
- * Worked out through both at 15:30, the glass's middle is 202, 175, 108; the picked picture has 212, 184, 104.
+ * Worked out through both at 15:30, the glass's middle is 204, 180, 98; the picked picture has 212, 184, 104.
  */
 export const STORM_PANE = {
   glass: [
-    [190, 130, 60],
-    [250, 165, 75],
-    [255, 193, 88],
+    [190, 126, 34],
+    [250, 160, 44],
+    [255, 180, 50],
   ],
   bar: [130, 65, 5],
   spill: [235, 140, 45],
