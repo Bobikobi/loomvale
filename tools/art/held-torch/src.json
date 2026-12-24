@@ -5,7 +5,49 @@
   "elf": 13,
   "skeleton": 18
  },
- "alone": {"head": {"full": "human-left-patch.png", "box": [44, 46, 48, 52], "cut_rows": [50, 51]}, "stick": {"full": "torch-stick.png", "at": 1, "cut_rows": [0, 1, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19]}, "flame": {"of": 13, "cut_rows": [2, 5, 8]}},
+ "alone": {
+  "head": {
+   "full": "human-left-patch.png",
+   "box": [
+    44,
+    46,
+    48,
+    52
+   ],
+   "cut_rows": [
+    50,
+    51
+   ]
+  },
+  "stick": {
+   "full": "torch-stick.png",
+   "at": 1,
+   "cut_rows": [
+    0,
+    1,
+    5,
+    6,
+    7,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ]
+  },
+  "flame": {
+   "of": 13,
+   "cut_rows": [
+    2,
+    5,
+    8
+   ]
+  }
+ },
  "pieces": {
   "human_front": {
    "box": [
@@ -467,9 +509,60 @@
     88,
     80
    ]
+  },
+  "skeleton_jog_left": {
+   "0": [
+    53,
+    68,
+    57,
+    74
+   ],
+   "1": [
+    50,
+    68,
+    57,
+    82
+   ],
+   "2": [
+    [
+     57,
+     68,
+     60,
+     69
+    ],
+    [
+     75,
+     55,
+     90,
+     66
+    ],
+    [
+     76,
+     67,
+     90,
+     83
+    ]
+   ],
+   "3": [
+    [
+     53,
+     71,
+     58,
+     72
+    ],
+    [
+     74,
+     57,
+     82,
+     79
+    ]
+   ]
   }
  },
- "skip": {
-  "skeleton_jog_left": "drawn facing right (22.12): the hand-and-torch patch faces left"
+ "front": {
+  "skeleton_jog_left": {
+   "2": 69,
+   "3": 69
+  }
  }
 }

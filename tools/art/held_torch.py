@@ -13,7 +13,8 @@ Writes:
   content/kit/core/chars/<race>_torch_<view>.png  the stand with the torch in her hand (box of the stand replaced by the patch, what the box cut loose dropped)
   content/kit/core/props/torch.png                the torch alone (thrown, lying): with its flame as long as the one in the hand is on the screen, whoever holds it
   content/kit/core/props/torch_flame_<h>.png      the flame, 8 frames, a one-pixel ink ring each (10: the torch alone's, for the hand's flame is drawn at the figure's fit); _e is its mask (the flame keeps its own colour by night)
-  game/src/held-torch.data.json                   boxes, flame anchors, each frame's offset from the stand, the rubbed-out old hands, and `light`:
+  game/src/held-torch.data.json                   boxes, flame anchors, each frame's offset from the stand, the rubbed-out old hands, `front`
+                                                  (the patch's lowest row where her other arm swings before the torch), and `light`:
                                                   where the drawn flame's centre stands from her standing sole, art px (the held light's place, light.ts)
 """
 import argparse
@@ -200,6 +201,7 @@ def build(out_root, cuts=True):
                         offs.append(list(match(ref, top, x0, f, range(-8, 32), range(-16, 17))))
                     data['sheets'][name] = offs
     data['rub'] = src['rub']
+    data['front'] = src['front']
     data['light'] = light
     s = json.dumps(data, separators=(',', ':')).replace('},"', '},\n"').replace(']],"', ']],\n"')
     with open(os.path.join(out_root, DATA), 'w') as f:

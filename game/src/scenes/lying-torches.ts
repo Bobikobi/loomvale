@@ -95,7 +95,9 @@ export class LyingTorches {
   frame(state: PublicState, tick: number, time: number, over: number | undefined, landed: (torch: LyingTorch) => boolean, air: readonly AirTorch[] = []): void {
     if (state.player.torches === undefined && this.shown.size === 0 && air.length === 0) return;
     const burning = lyingTorches(state, tick);
-    const flying = burning.filter((torch) => !landed(torch));
+    // `landed` knows a tile and a kind; of two on one tile only the newest can still be flying
+    const newest = (torch: LyingTorch) => !burning.some((o) => o.lit > torch.lit && o.at[0] === torch.at[0] && o.at[1] === torch.at[1]);
+    const flying = burning.filter((torch) => !landed(torch) && newest(torch));
     const want = new Set<string>();
     for (const torch of burning) {
       if (flying.includes(torch)) continue;
