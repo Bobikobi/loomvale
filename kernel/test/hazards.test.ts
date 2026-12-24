@@ -297,11 +297,11 @@ describe('a predator', () => {
     expect(move(b, late.state, [23, 7], NIGHT + 60_000).state.player.hp).toBe(cap - cap / 4);
   });
 
-  // the owner was bitten to death by a wolf that was nowhere in the frame (24.12): a wolf with no round keeps its den
+  // a wolf with no round keeps its den and is never drawn running, so it must not bite from where it is not
   test('keeps its den: she passes it, walks far away, and it bites her no more', () => {
     const den = base.map.props.find((p) => p.id === 'core/camp-wolf')!;
     const b = world([den]);
-    const open = walkableFor(b);
+    const open = walkableFor(b, true);
     const stepOpen = stepRuleFor(b);
     const view = begin(b).player;
     const off = (x: number, y: number) => Math.max(Math.abs(x - den.x), Math.abs(y - den.y));
@@ -328,7 +328,9 @@ describe('a predator', () => {
     expect(s.player.chase).toMatchObject({ hazard: 'core/camp-wolf' });
     let tick = NIGHT;
     const told: GameEvent[] = [];
+    // a fall wakes her in the town, where no later report of this walk could stand: the walk ends there
     const report = (at: Tile, after: number) => {
+      if (told.some((e) => e.e === 'fall')) return;
       tick += after;
       const r = move(b, s, at, tick);
       s = r.state;
