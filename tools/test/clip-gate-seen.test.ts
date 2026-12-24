@@ -10,8 +10,9 @@ const moments = (...shares: number[]) => shares.map((share, i) => ({ frame: Math
 
 describe('the figure of a clip is seen', () => {
   test('a clip in which a crown covers her fails, one in which she stands free passes', () => {
-    expect(checkSeen({ figure_seen: moments(0.02, 0, 0.05, 0.01) }, 'none', FRAMES)).toMatchObject([{ id: 'figure-seen', pass: false, value: { lowest: 0 } }]);
-    expect(checkSeen({ figure_seen: moments(0.98, 0.91, 0.87, 0.95) }, 'none', FRAMES)).toMatchObject([{ pass: true, value: { moments: 4, lowest: 0.87 } }]);
+    // the readings of the two oak clips of 24.12: behind the crown, and in front of the tree
+    expect(checkSeen({ figure_seen: moments(0.067, 0.067, 0.067, 0.009, 0.009, 0.008, 0.006, 0.006, 0.006, 0.006, 0.006) }, 'none', FRAMES)).toMatchObject([{ id: 'figure-seen', pass: false, value: { lowest: 0.01 } }]);
+    expect(checkSeen({ figure_seen: moments(0.975, 0.976, 0.973, 0.985, 0.981, 0.982, 0.961, 0.96, 0.961, 0.961, 0.962) }, 'none', FRAMES)).toMatchObject([{ pass: true, value: { moments: 11, lowest: 0.96 } }]);
   });
 
   test('one hidden moment is enough to fail', () => {

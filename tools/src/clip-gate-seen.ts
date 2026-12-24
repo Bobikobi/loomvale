@@ -16,7 +16,7 @@ import type { Check } from './clip-gate.js';
 export const SEEN_MIN = 0.6;
 /** The fewest moments, one at least in each third of the clip. */
 const MOMENTS_MIN = 3;
-/** A frame that changes more than this share of the picture against the one before it is a jump: the bad takes read 0.73 to 0.78, the good one 0.47 at most, a walk 0.31. */
+/** A frame that changes more than this share of the picture against the one before it is a jump: the bad takes read 0.77 and 0.78, the good one 0.47 at most, a walk 0.31. */
 export const JUMP_SHARE = 0.6;
 /** The size the frames are compared at, and how far a grey level moves before a pixel counts as changed. */
 const SMALL = { width: 160, height: 90, levels: 16 } as const;
