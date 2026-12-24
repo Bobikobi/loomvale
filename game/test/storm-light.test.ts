@@ -84,8 +84,11 @@ describe('the storm by day', () => {
         expect(g / r).toBeLessThan(1.01);
       }
     }
-    const [r, g] = shown(PANE_GLOW.glass[2], at(15, 30)) as [number, number];
-    expect(g / r).toBeGreaterThan(1.01);
+    const green = (c: readonly number[]): number => {
+      const [r, g] = shown(c, at(15, 30)) as [number, number];
+      return g / r;
+    };
+    expect(green(PANE_GLOW.glass[2])).toBeGreaterThan(green(STORM_PANE.glass[2]) + 0.04);
   });
 
   test('a lamp\'s glass is warm, its heart paler, its bars dark, and nothing outside it', () => {
