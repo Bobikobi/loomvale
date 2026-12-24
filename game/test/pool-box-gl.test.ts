@@ -299,10 +299,11 @@ describe("the card's boxes are the processor's", () => {
     for (const [x, y] of [at(8, 8), at(10, 8), at(9, 20)]) for (const kind of ['torch', 'lantern', 'moment'] as const) {
       const l: Light = { kind, x, y, held: kind !== 'moment' };
       const p = inputs(st, l, 0);
-      const own = shadows(land.pieces, l);
+      // the pieces' own shadows hardly reach the water here: one is laid across the middle of the box beside them
+      const own = [...shadows(land.pieces, l), { x: p.x0 + C - 40, y: p.y0 + C - 30, w: 80, h: 60, s: new Uint8Array(80 * 60).fill(6) }];
       const quick: BoxTexels = { u32: new Uint32Array(N) };
       const whole: BoxTexels = { u32: new Uint32Array(N) };
-      if (own.length) for (const t of [quick, whole]) {
+      for (const t of [quick, whole]) {
         t.share = new Uint8Array(N);
         t.clean = new Uint32Array(N);
         t.shareBox = layShare(t.share, SIZE, p.x0, p.y0, own);
@@ -312,7 +313,7 @@ describe("the card's boxes are the processor's", () => {
       card.fill(out, c, p, quick.share, quick.shareBox);
       expect(differ(quick.u32, whole.u32)).toBe('0 differ');
       expect(differ(out.px, whole.u32)).toBe('0 differ');
-      if (own.length) expect(differ(quick.clean!, whole.clean!)).toBe('0 differ');
+      expect(differ(quick.clean!, whole.clean!)).toBe('0 differ');
       // the same box with no water in the land: the water's texels alone read another colour
       const dry: BoxTexels = { u32: new Uint32Array(N), share: whole.share, clean: whole.clean?.slice(), shareBox: whole.shareBox };
       fillBoxAll(dry, { ...p, st: land.st });

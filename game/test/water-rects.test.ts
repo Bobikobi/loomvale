@@ -254,6 +254,7 @@ describe('the water written into the standing mask (markWater)', () => {
     expect([stood[at], stood[at + 1]]).toEqual([1, 2]);
     // the next field starts from the pieces that are left
     pieces[at] = pieces[at + 1] = 0;
-    expect(run(pieces.slice())).toEqual(open);
+    const again = run(pieces.slice());
+    expect(again.every((v, i) => v === open[i])).toBe(true);
   });
 });
