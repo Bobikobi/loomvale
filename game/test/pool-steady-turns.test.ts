@@ -2,7 +2,8 @@
  * The painted pieces are lit two a frame (painted-pool.ts STEADY_FILLS), each once while nothing changes. A piece that shows no pixel has nothing to light: it takes no turn, or the
  * pieces behind it in the list wait for ever (24.12: both tall lamps of the town stood pale in the stills of a slow machine).
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PaintedMount } from '../src/painted';
 import { PaintedPool } from '../src/painted-pool';
 
 vi.mock('phaser', () => {
@@ -51,6 +52,44 @@ describe('the turns of the pieces that stand still', () => {
   });
   it('gives no turn to a piece that shows no pixel', () => {
     expect(town(1)).toEqual({ fills: 7, waitsAtEnd: 0, lit: 7 });
+  });
+  it('lights the pieces behind two that show no pixel', () => {
     expect(town(2)).toEqual({ fills: 6, waitsAtEnd: 0, lit: 6 });
+  });
+});
+
+describe('a piece of a streamed sheet that shows no pixel', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is no body, is read once, and is asked again of a sheet made anew', () => {
+    let opaque = 0;
+    let reads = 0;
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        getContext: () => ({
+          drawImage: () => undefined,
+          getImageData: (_x: number, _y: number, w: number, h: number) => {
+            reads++;
+            return { data: new Uint8ClampedArray(w * h * 4).fill(opaque) };
+          },
+        }),
+      }),
+    });
+    const unit = { ux: 0, uy: 0 };
+    const there = new Set(['painted:objects@0,0', 'painted:objects-n@0,0']);
+    const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+      scene: { objects: [{ i: 0, kind: 'well', w: 4, h: 4, sx: 0, sy: 0 }] },
+      tiles: { units: [unit], pieces: [[0, 0, 0]] },
+      bandJobs: new Map(), pieceMapsOf: new Map(), rowsOf: new Map([[0, null]]), pieceAlpha: new Map(), unitImgs: new Map(), windDone: new Set(), sprites: [], piecesVersion: 0,
+      world: { textures: { exists: (k: string) => there.has(k), get: () => ({ getSourceImage: () => ({}) }), remove: (k: string) => there.delete(k) } },
+    }) as unknown as { pieceMaps(i: number, budget: { left: number }): unknown; dropUnit(key: string, layer: { name: string }, unit: object, was: boolean): void };
+    const ask = (): unknown => mount.pieceMaps(0, { left: 2 });
+    expect(ask()).toBeUndefined();
+    expect(ask()).toBeUndefined();
+    expect(reads).toBe(2);
+    mount.dropUnit('painted:objects@0,0', { name: 'objects' }, unit, true);
+    there.add('painted:objects@0,0');
+    opaque = 255;
+    expect(ask()).toBeDefined();
   });
 });
