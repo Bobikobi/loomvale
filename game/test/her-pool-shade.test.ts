@@ -192,24 +192,33 @@ describe('a body standing in her shadow takes it, a body in front of it keeps it
     expect(bodyKeep(piece(114), 2, [{ li: 1, sh: shade }])).toBeUndefined();
     expect(standsIn(piece(114), shade)).toBe(false);
   });
-  // an oak's shade behind a figure: whole down to row 105, its soft margin to row 109; the figure's place is on row 107, its drawn soles 4 rows lower or higher
+  // an oak's shade behind a figure: whole down to row 105, its soft margin to row 109
   const oak: HerShade = { ...shade, s: new Uint8Array(200).fill(SHARE_STEPS, 0, 120) };
+  // a deep one, rows 100..179
+  const deep: HerShade = { ...shade, h: 80, s: new Uint8Array(1600).fill(SHARE_STEPS) };
   const figure = (foot: number, sole: number) => ({ ...piece(foot), sole });
-  test('a figure takes no shade by its rectangle alone: under its soles there must be a share', () => {
+  const kept = (foot: number, sh: HerShade): number => bodyKeep(figure(foot, 0), 2, [{ li: 1, sh }])?.[1] ?? 1;
+  test('a figure takes no shade by its rectangle alone: about its soles there must be a share', () => {
     expect(standsIn(piece(107), oak)).toBe(true);
-    expect(standsIn(figure(107, 0), oak)).toBe(false);
-    expect(standsIn(figure(107, 13), oak)).toBe(false);
-    expect(bodyKeep(figure(107, 0), 2, [{ li: 1, sh: oak }])).toBeUndefined();
+    expect(standsIn(figure(107, 11), oak)).toBe(false);
+    expect(bodyKeep(figure(107, 11), 2, [{ li: 1, sh: oak }])).toBeUndefined();
   });
   test('a figure whose soles are in a shade takes one share on its whole body, no line across it', () => {
-    // its top rows lie over the shade, its lowest two below the shade's last whole row
+    // its rows 104..107 lie over the shade and under its last whole row
     const keep = bodyKeep(figure(101, 3), 2, [{ li: 1, sh: oak }])!;
-    expect([...new Set(keep.filter((_, i) => i % 2 === 1))]).toEqual([0]);
+    expect(new Set(keep.filter((_, i) => i % 2 === 1)).size).toBe(1);
+    expect(keep[1]).toBeLessThan(1);
     expect([...new Set(keep.filter((_, i) => i % 2 === 0))]).toEqual([1]);
   });
   test('half of its feet in the shade is half the share', () => {
-    const half: HerShade = { ...shade, x: 207 };
-    expect(bodyKeep(figure(104, 0), 2, [{ li: 1, sh: half }])![1]).toBe(0.5);
+    expect(kept(140, deep)).toBe(0);
+    expect(kept(140, { ...deep, x: 207 })).toBe(0.5);
+  });
+  test('a walk over a hard edge darkens it bit by bit: no more than 0.15 of the light in a picture (3 art px)', () => {
+    let most = 0;
+    for (let foot = 80; foot < 200; foot++) most = Math.max(most, Math.abs(kept(foot + 3, deep) - kept(foot, deep)));
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(0.15);
   });
   test('the light it keeps is taken after the turn: the other lights are not raised to make up for it', () => {
     const levels = new Float32Array([0.5, 0.8]);

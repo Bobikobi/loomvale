@@ -1640,7 +1640,7 @@ export function shadeGroups(shades: readonly Pick<HerShade, 'x' | 'y' | 'w' | 'h
  * so each of its texels under the shade keeps 1 - share of the light that casts it (`li`, its index in the body's lights), and every other light as it was: per texel and light the share
  * kept (`n` lights a texel, as BodyLight.levels), for casterTexel. A body whose feet lie in front of the shadow, nearer the viewer, stands between her and the viewer and keeps its own
  * light. undefined when no shade reaches the body.
- * A figure (`r.sole` set) takes a shade by the ground under its soles alone (soleShare), the same share on its whole body: the shade lies on the ground, so its own edge drew a line across a chest (#1204).
+ * A figure (`r.sole` set) takes a shade by the ground about its soles alone (soleShare), the same share on its whole body: the shade lies on the ground, so its own edge drew a line across a chest (#1204).
  */
 export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 'mask' | 'sole'>, n: number, shades: readonly { li: number; sh: HerShade }[]): Float32Array | undefined {
   let keep: Float32Array | undefined;
@@ -1689,16 +1689,22 @@ export function keepKeyOf(keep: Float32Array | undefined): string {
  */
 export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot' | 'sole'>, s: HerShade): boolean {
   const row = r.foot + (r.sole ?? 0);
-  if (row < s.y || row >= s.y + s.h || r.x >= s.x + s.w || r.x + r.w <= s.x) return false;
+  const soft = r.sole === undefined ? 0 : SOLE_ROWS >> 1;
+  if (row < s.y - soft || row >= s.y + s.h + soft || r.x >= s.x + s.w || r.x + r.w <= s.x) return false;
   return r.sole === undefined || soleShare(r, s) > 0;
 }
 
-/** The share of its light a shade takes under a figure's soles, in whole sixteenths: the mean of its one ground row there over the middle half of the figure's columns, where the feet are. */
+/** The ground rows about its soles a figure's share of a shade is the mean of: a walk crosses them in some 150 ms, so its body darkens over nine or ten pictures and does not flash at a shade's hard edge */
+const SOLE_ROWS = 24;
+
+/** The share of its light a shade takes at a figure's soles, in whole sixteenths: the mean over SOLE_ROWS ground rows about them, in the middle half of the figure's columns, where the feet are. */
 function soleShare(r: Pick<CasterRaster, 'x' | 'w' | 'foot' | 'sole'>, s: HerShade): number {
   const from = r.x + (r.w >> 2);
   const to = Math.max(from + 1, r.x + r.w - (r.w >> 2));
-  const row = (r.foot + (r.sole ?? 0) - s.y) * s.w - s.x;
+  const x0 = Math.max(from, s.x) - s.x;
+  const x1 = Math.min(to, s.x + s.w) - s.x;
+  const top = r.foot + (r.sole ?? 0) - (SOLE_ROWS >> 1) - s.y;
   let sum = 0;
-  for (let x = Math.max(from, s.x); x < Math.min(to, s.x + s.w); x++) sum += s.s[row + x]!;
-  return Math.round(sum / (to - from));
+  for (let j = Math.max(0, top); j < Math.min(s.h, top + SOLE_ROWS); j++) for (let x = x0; x < x1; x++) sum += s.s[j * s.w + x]!;
+  return Math.round(sum / ((to - from) * SOLE_ROWS));
 }
