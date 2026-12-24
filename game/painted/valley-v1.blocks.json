@@ -735,7 +735,7 @@
       "kind": "water's edge",
       "height": 2,
       "why": "The reeds on the river's north bank (scene x303-487, y885-931) stand in water painted into the ground, which the still water's field leaves out: the line follows the drawn bank, and comes back through the reeds so no pocket is left in them.",
-      "pts": [[306, 932], [314, 928], [326, 924], [336, 915], [346, 906], [360, 905], [400, 905], [440, 905], [478, 906], [489, 901], [502, 888], [494, 912], [480, 922], [440, 922], [400, 922], [350, 922], [326, 924]]
+      "pts": [[306, 929], [314, 925], [324, 920], [334, 911], [345, 901], [358, 898], [400, 898], [440, 898], [476, 899], [488, 895], [502, 884], [494, 908], [480, 918], [440, 918], [400, 918], [350, 918], [326, 924]]
     },
     {
       "id": "pond-bank",
