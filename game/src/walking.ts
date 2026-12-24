@@ -120,6 +120,11 @@ export function landStep(s: GameSession, to: Tile, gait: Gait = 'walk'): void {
 export const TURN_LEAD = 1.25;
 /** The longest piece a frame's motion is walked in, in art pixels: no wall is jumped, and a tile is entered one at a time. */
 const PIECE = 8;
+/**
+ * The most a step round a foot goes across the held way, as a share of the piece it spends: 1.47 art px a 60 Hz frame at the walking pace. A slide along what she meets
+ * never crosses by more than half; a step aside and the head of a kept way did by all of it, and read as a jerk. Met head-on she takes about twice the frames to get round.
+ */
+const ACROSS = 0.5;
 
 /** Two held inputs closer than this (the cosine of about 11 degrees) are one steering: a stick's small shake does not start a walk afresh. */
 const SAME_STEER = 0.98;
@@ -922,12 +927,18 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
   const flats = local.flats;
   const perp: Point = [-motion[1], motion[0]]; // the held way turned a quarter: side +1
   const offsetOf = (p: Point, d: Disc) => ((p[0] - d.x) * perp[0] + (p[1] - d.y) * perp[1]) / length; // how far she is off the foot's middle, across the held way
-  /** where a piece's share `left` along the foot's own round takes her from `p` (`n` her unit normal from it) */
+  /** where a piece's share `left` along the foot's own round takes her from `p` (`n` her unit normal from it): a shorter arc where the whole one would cross too much */
   const along = (p: Point, d: Disc, n: Point, sign: number, left: number): Point => {
     const R = d.r + FOOT_RADIUS;
-    const turn = (left * length) / R;
-    const [c, t] = [Math.cos(turn), Math.sin(turn)];
-    return [d.x + R * (n[0] * c + sign * n[1] * t) - p[0], d.y + R * (n[1] * c - sign * n[0] * t) - p[1]];
+    const most = ACROSS * left * length;
+    let turn = (left * length) / R;
+    for (let tries = 0; ; tries++) {
+      const [c, t] = [Math.cos(turn), Math.sin(turn)];
+      const step: Point = [d.x + R * (n[0] * c + sign * n[1] * t) - p[0], d.y + R * (n[1] * c - sign * n[0] * t) - p[1]];
+      const across = Math.abs(dot(step, perp)) / length;
+      if (across <= most + EPS || tries === 3) return step; // the arc stays on the round: it is shortened, never cut as a chord into the foot
+      turn *= most / across;
+    }
   };
   const clearRound = (p: Point, step: Point, d: Disc) => sweepTiles(p, step, open).time === 1
     && (sweepDiscs(p, step, near.filter((o) => o !== d))?.time ?? 1) === 1;
@@ -1024,7 +1035,7 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
           const fits = (step: Point, free: boolean) => Math.hypot(...step) > EPS && free && !sweepFlats(p, step, flats);
           for (const sign of tries) {
             // on her side of the middle, still nearly head-on: straight across the held way
-            let aside: Point | undefined = zone && sign * offset >= 0 ? [sign * perp[0] * left, sign * perp[1] * left] : undefined;
+            let aside: Point | undefined = zone && sign * offset >= 0 ? [sign * ACROSS * perp[0] * left, sign * ACROSS * perp[1] * left] : undefined;
             if (aside && !fits(aside, segmentFree(p, at(p, aside, 1), open, near))) aside = undefined;
             if (!aside) { // along the foot's own round, landing on it, so the held motion finds her touching it next frame; also where the straight step has no room
               const round = along(p, d, n, sign, left);
@@ -1335,10 +1346,11 @@ export class Walker {
           if (shove.replaced || shove.hit) continue;
         }
         if (met) continue;
-        // A straight walk meeting a tile corner can ease toward its lane.
+        // A straight walk meeting a tile corner can ease toward its lane: among round feet, no faster across than any other step (ACROSS).
         const flats = ways ? this.outline.at(before[0], before[1]).flats : NO_FLATS;
-        if (my === 0 && Math.abs(before[0] + mx - this.x) > EPS) this.toLane(1, Math.abs(before[0] + mx - this.x), Math.sign(mx), open, discs, flats, visit);
-        if (mx === 0 && Math.abs(before[1] + my - this.y) > EPS) this.toLane(0, Math.abs(before[1] + my - this.y), Math.sign(my), open, discs, flats, visit);
+        const ease = ways ? ACROSS : 1;
+        if (my === 0 && Math.abs(before[0] + mx - this.x) > EPS) this.toLane(1, ease * Math.abs(before[0] + mx - this.x), Math.sign(mx), open, discs, flats, visit);
+        if (mx === 0 && Math.abs(before[1] + my - this.y) > EPS) this.toLane(0, ease * Math.abs(before[1] + my - this.y), Math.sign(my), open, discs, flats, visit);
       }
       unimpeded = walked > EPS && Math.hypot(this.x - x0 - dx, this.y - y0 - dy) <= EPS;
     } else this.ways = undefined; // the key released
