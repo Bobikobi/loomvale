@@ -661,7 +661,16 @@
     align-items: center;
     justify-content: center;
     min-height: 40px;
-    background-color: var(--ui-gold-2);
+    /* the band lies on the frame's top, so it paints the rope, the crest and the knots again where the frame has them:
+       its own left edge stands 16 px inside the window and its top 4 px down */
+    top: 4px;
+    background:
+      url('/ui/window/theme-c/crest.png') center -4px / 140px 38px no-repeat,
+      url('/ui/window/theme-c/tl.png') -16px -4px / 44px 42px no-repeat,
+      url('/ui/window/theme-c/tr.png') right -16px top -4px / 44px 42px no-repeat,
+      url('/ui/window/theme-c/cord-h.png') -16px -4px / 96px 12px repeat-x,
+      var(--ui-gold-2);
+    image-rendering: pixelated;
   }
 
   /* the stall's places run to the right edge: they start under the cross's foot */
