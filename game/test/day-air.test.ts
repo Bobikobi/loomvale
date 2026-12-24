@@ -16,10 +16,10 @@ beforeAll(() => {
 const under = (word: WeatherName | undefined, pos: readonly [number, number] = [0, 0], tick = 0) => ({ pos, tick, sky: () => word });
 const COAST = [0, 0] as const;
 const SOUTH = [1, 0] as const;
-/** The map with one tile under each of two other cards: the shipped regions all stand under the map's own. */
+/** The map with one tile under each of two other cards: no shipped place stands under them yet. */
 function twoCards(): kernel.Bundle {
-  const tile = (x: number, card: string) => ({ ...b.map.regions![0]!, id: `core/t${x}`, x, y: 0, w: 1, h: 1, card });
-  return { ...b, map: { ...b.map, regions: [tile(0, 'bay-coast'), tile(1, 'undead-south'), ...b.map.regions!] } };
+  const tile = (x: number, card: string) => ({ id: `t${x}`, x, y: 0, w: 1, h: 1, card });
+  return { ...b, map: { ...b.map, regions: [tile(0, 'bay-coast'), tile(1, 'undead-south'), ...(b.map.regions ?? [])] } };
 }
 const lookOf = (id: string) => b.map.cards!.find((c) => c.id === id)!.look;
 
