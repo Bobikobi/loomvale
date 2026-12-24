@@ -213,6 +213,33 @@ describe("the valley's windows light one by one at dusk and go out one by one at
     expect(storms().some((s) => s!.shown)).toBe(false);
   });
 
+  it('gives the lamps their storm glass one a frame, in a storm she wakes into too, and takes it off with the storm', () => {
+    const sprite = { visible: true, texture: { key: 'piece' }, depth: 0 };
+    const windows = new PaintedWindows({} as never, [], [], houseHash('valley-v1', 0), dawnOf(lightRowsOf({ id: 'valley-v1' }))!);
+    windows.addHeads([1, 2, 3].map((obj) => ({ obj, w: 20, h: 60, box: [-1, 4, 8, 9], at: [3, 8] })), [undefined, sprite, sprite, sprite] as never);
+    expect(windows.heads.map((h) => h.box)).toEqual([[0, 4, 7, 13], [0, 4, 7, 13], [0, 4, 7, 13]]);
+    let cut = 0;
+    Object.assign(windows, {
+      cutHead(e: { built: string; storm?: unknown }, key: string) {
+        cut++;
+        e.built = key;
+        const o = { shown: false, alpha: 1, setVisible(v: boolean) { o.shown = v; return o; }, setAlpha(v: number) { o.alpha = v; return o; }, setDepth: () => o };
+        e.storm = o;
+      },
+    });
+    const shown = () => windows.heads.filter((h) => (h.storm as unknown as { shown: boolean } | undefined)?.shown).length;
+    windows.step(23 * 60);
+    expect(cut).toBe(0);
+    for (const n of [1, 2, 3, 3]) {
+      windows.step(12 * 60, true, 1, 1);
+      expect([cut, shown()]).toEqual([n, n]);
+    }
+    windows.step(12 * 60);
+    expect(shown()).toBe(0);
+    windows.step(23 * 60);
+    expect(shown()).toBe(0);
+  });
+
   /** The minute each house first shows as `lit` says, from one minute to another, in the order it happens. */
   function turns(from: number, to: number, lit: boolean): [string, number][] {
     const at = land();

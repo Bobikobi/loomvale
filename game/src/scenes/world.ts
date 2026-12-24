@@ -2181,8 +2181,8 @@ export class WorldScene extends Phaser.Scene {
     const over = this.fireNightDepth();
     // a kit lamp's post takes the hour at night like the painted lamps and a fire's ring: its sheet is a light (`emissive`), so it stood at its drawn colours at midnight and its
     // own lamp lifted it again over its whole shaft (148,84,44 low on the shaft at 22:30 against 103,74,47 at noon; the manager's Q5, 14.12). Lit by the hour, its own light falls
-    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before, but for a dark storm, whose lamps are lit (storm-light.ts). `hold=nokitpost`: the measure's before
-    const posts = (this.night > 0.15 || this.stormLamps > 0) && !app.painted?.hold.has('nokitpost');
+    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before, but for a dark storm (storm-light.ts): from its first step, so the pool's prepared frames hold the posts too. `hold=nokitpost`: the measure's before
+    const posts = (this.night > 0.15 || this.stormLamps > 0 || this.stormAhead) && !app.painted?.hold.has('nokitpost');
     for (const spr of this.lampPosts) this.fireCasts(spr, posts);
     // the camp's built fire stands over the pool at night as the map's fires do, unless the pool lights it by its map (fireCasts)
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;

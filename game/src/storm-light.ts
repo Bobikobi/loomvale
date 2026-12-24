@@ -31,6 +31,9 @@ export const STORM_PANE = {
   spill: [235, 140, 45],
 } as const;
 
+/** A street lamp's glass in a storm by day, painted for the same way through the wash and the grade: worked out at 15:30, its palest glass is 208, 173, 99 where the picked picture has 205, 172, 105. */
+export const STORM_LAMP = { glass: [255, 150, 48], heart: [255, 235, 135] } as const;
+
 /** The storm as the light by day sees it: the air's gloom less the night, which has its own dark and its own hours. In twentieths, so the light is laid again a few times as a storm comes and not each beat. */
 export const dayGloom = (gloom: number, night: number): number => Math.round(gloom * (1 - night) * 20) / 20;
 

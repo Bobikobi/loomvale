@@ -5,6 +5,7 @@
  * bars about 87). One art px wide around the box, a faint warm spill on the wall. Pure, so a test holds it with no scene; the scene draws it over the night's shade at the
  * house's own share (light.ts houseLit) and shows the painting as it is while the house is dark.
  */
+import { GLASS } from './light';
 
 /** The lit glass's three steps, from the rim to the brightest, and the bars' warm brown: rgb. */
 export const PANE_GLOW = {
@@ -179,4 +180,77 @@ export function paneCells(boxes: readonly (readonly [number, number, number, num
     return at;
   });
   return { cells, high: Math.max(1, y + row) };
+}
+
+/**
+ * A lamp's lit glass as a mask of a piece's `w` x `h` pixels: 1 inside a lit box, 2 on that box's palest GLASS.core share of opaque pixels (the flame's heart), 0 elsewhere.
+ * `at` is where the light stands in the box's own frame of numbers.
+ */
+export function glassMask(rgba: ArrayLike<number>, w: number, h: number, list: readonly { box: readonly number[]; at: readonly number[] }[]): Uint8Array {
+  const out = new Uint8Array(w * h);
+  for (const { box, at: point } of list) {
+    const [bx, by, bw, bh] = box as [number, number, number, number];
+    const [fx, fy] = point as [number, number];
+    const at: number[] = [];
+    for (let y = Math.max(0, by); y < Math.min(h, by + bh); y++) {
+      for (let x = Math.max(0, bx); x < Math.min(w, bx + bw); x++) {
+        const k = y * w + x;
+        if (rgba[k * 4 + 3]! < 128) continue;
+        out[k] = 1;
+        at.push(k);
+      }
+    }
+    // the heart is one blob, not specks: each pixel ranked by the paleness of its 3 x 3 inside the glass, ties to the one nearest the light's own point
+    const luma = (k: number) => 299 * rgba[k * 4]! + 587 * rgba[k * 4 + 1]! + 114 * rgba[k * 4 + 2]!;
+    const soft = new Map<number, number>();
+    for (const k of at) {
+      let sum = 0;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = (k % w) + dx;
+          const q = k + dy * w + dx;
+          if (x < 0 || x >= w || !out[q]) continue;
+          sum += luma(q);
+          n++;
+        }
+      }
+      soft.set(k, Math.round(sum / n));
+    }
+    const far = (k: number) => ((k % w) - fx) ** 2 + (Math.floor(k / w) - fy) ** 2;
+    const better = (a: number, b: number) => soft.get(b)! - soft.get(a)! || far(a) - far(b) || a - b;
+    // grown from the palest pixel, the palest pixel touching it taken each step, so the heart is one piece
+    const want = Math.round(at.length * GLASS.core);
+    const edge = new Set<number>(at.length ? [[...at].sort(better)[0]!] : []);
+    for (let got = 0; got < want && edge.size; got++) {
+      const k = [...edge].sort(better)[0]!;
+      edge.delete(k);
+      out[k] = 2;
+      const x = k % w;
+      for (const q of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < w * h && out[q] === 1) edge.add(q);
+    }
+  }
+  return out;
+}
+
+/** The colours of a lamp's glass in a storm by day (storm-light.ts STORM_LAMP): the palest glass, which a darker pixel takes by its painted lightness, and the flame's heart. */
+export interface LampLook {
+  readonly glass: readonly number[];
+  readonly heart: readonly number[];
+}
+
+/** A lamp's lit glass in `look`, its painted bars and shades kept: `rgba` and `mask` (glassMask) are its box's, `w` by `h`; the result has a pane's one px ring, empty, and nothing where the mask is 0. */
+export function lampGlow(rgba: ArrayLike<number>, mask: ArrayLike<number>, w: number, h: number, look: LampLook): { w: number; h: number; data: Uint8ClampedArray } {
+  const out = new Uint8ClampedArray((w + 2) * (h + 2) * 4);
+  let most = 1;
+  for (let p = 0; p < w * h; p++) if (mask[p]) most = Math.max(most, luma(rgba, p * 4));
+  for (let p = 0; p < w * h; p++) {
+    if (!mask[p]) continue;
+    const c = mask[p] === 2 ? look.heart : look.glass;
+    const k = luma(rgba, p * 4) / most;
+    const o = ((Math.floor(p / w) + 1) * (w + 2) + (p % w) + 1) * 4;
+    for (let i = 0; i < 3; i++) out[o + i] = Math.round(c[i]! * k);
+    out[o + 3] = 255;
+  }
+  return { w: w + 2, h: h + 2, data: out };
 }

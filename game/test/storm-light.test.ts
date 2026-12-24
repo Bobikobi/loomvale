@@ -3,9 +3,9 @@ import { describe, expect, test } from 'vitest';
 import { IDENTITY_GRADE, applyGrade, gradeAt } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
 import { washVeil } from '../src/rain';
-import { PANE_GLOW, paneCells } from '../src/window-glow';
+import { PANE_GLOW, glassMask, lampGlow, paneCells } from '../src/window-glow';
 import { GATES, cloudAt, PAINTED_POOL, houseLit, houseShare, houseWindowLights, lampLights, lampOf, nightAt, poolAt, poolGain, poolHour, windowLights } from '../src/light';
-import { STORM_LIGHT, STORM_PANE, dayGloom, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
+import { STORM_LAMP, STORM_LIGHT, STORM_PANE, dayGloom, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
 
 const VIEW = { x: 0, y: 0, width: 400, height: 300 };
 const LAMP = [{ x: 100, y: 100, head: 20 }];
@@ -86,6 +86,28 @@ describe('the storm by day', () => {
     }
     const [r, g] = shown(PANE_GLOW.glass[2], at(15, 30)) as [number, number];
     expect(g / r).toBeGreaterThan(1.01);
+  });
+
+  test('a lamp\'s glass is warm, its heart paler, its bars dark, and nothing outside it', () => {
+    // 5 x 5: a dark bar down the left, pale glass, the middle palest; one clear pixel
+    const rgba = Array.from({ length: 25 }, (_, p) => (p === 4 ? [0, 0, 0, 0] : p % 5 === 0 ? [40, 40, 45, 255] : p === 12 ? [250, 250, 245, 255] : [200, 205, 190, 255])).flat();
+    const mask = glassMask(rgba, 5, 5, [{ box: [0, 0, 5, 5], at: [2, 2] }]);
+    expect(mask[12]).toBe(2);
+    expect(mask[4]).toBe(0);
+    const g = lampGlow(rgba, mask, 5, 5, STORM_LAMP);
+    const at = (x: number, y: number) => [...g.data.slice(((y + 1) * 7 + x + 1) * 4, ((y + 1) * 7 + x + 1) * 4 + 4)];
+    expect([g.w, g.h]).toEqual([7, 7]);
+    expect(at(-1, 2)[3]).toBe(0);
+    expect(at(4, 0)[3]).toBe(0);
+    expect(at(2, 2).slice(0, 3)).toEqual([...STORM_LAMP.heart]);
+    expect(at(0, 2)[0]).toBeLessThan(60);
+    const minutes = [10 * 60, NOON, 15 * 60 + 30];
+    for (const m of minutes) {
+      const [r, gr, b] = shown(STORM_LAMP.glass, m) as [number, number, number];
+      expect(r).toBeGreaterThanOrEqual(135);
+      expect(gr / r).toBeLessThan(0.9);
+      expect(r - b).toBeGreaterThan(90);
+    }
   });
 
   test('the skin the grade leaves alone pales with the storm, at its own light', () => {
