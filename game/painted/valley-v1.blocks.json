@@ -758,13 +758,6 @@
       "pts": [[1528, 228], [1536, 228]]
     },
     {
-      "id": "post-100",
-      "kind": "post",
-      "height": 50,
-      "why": "Street lamp, piece 100 (scene x996-1008, foot y269).",
-      "pts": [[999, 250], [1005, 250]]
-    },
-    {
       "id": "ruin-col-1654",
       "kind": "pillar",
       "height": 60,

@@ -55,7 +55,7 @@ function stop(discs: readonly Disc[], x: number, y: number, dir: P, far: number)
 }
 
 /** the ring, the rail, the house and every other thing that got its foot with them */
-const THINGS = ['well-ring', 'well-barrel', 'well-fence', 'house-85', 'stall-91', 'post-94', 'post-100', 'post-hut', 'ruin-col-1654', 'rock-145', 'rock-235', 'rock-90', 'rock-583', 'rock-578', 'rock-582-back', 'rock-134',
+const THINGS = ['well-ring', 'well-barrel', 'well-fence', 'house-85', 'stall-91', 'post-94', 'post-hut', 'ruin-col-1654', 'rock-145', 'rock-235', 'rock-90', 'rock-583', 'rock-578', 'rock-582-back', 'rock-134',
   'rock-238', 'log-335', 'log-140', 'log-143', 'log-west', 'trunk-west', 'wood-116', 'root-443', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east', 'branch-reeds', 'branch-south', 'branch-lake', 'planks-shore',
   'terr-low', 'terr-mid'];
 
