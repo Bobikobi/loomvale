@@ -170,7 +170,7 @@ describe('Pell behind the counter', () => {
     step(PELL, m, look({ now: 900, dx: 0, dy: 2, spokenAt: 900, sheets: SHOP }));
     expect([m.action, m.move]).toEqual([null, 'idle']);
   });
-  it('stands on the same boots in every picture, so a turn of the loop never slides (2 of 128 px at most: the back's heel is drawn a little in)', () => {
+  it('stands on the same boots in every picture, so a turn of the loop never slides (2 of 128 px at most)', () => {
     for (const view of views) {
       const png = readPng(join(chars, `pell_idle_${view}.png`));
       const left: number[] = [];

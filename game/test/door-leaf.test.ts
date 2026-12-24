@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomPicture, ROOM_BASE, ROOM_PEAK, ROOM_JAMB, SPILL_UPPER, SPILL_LOWER, DOOR_FLOOR, closedDoors, fitRoom, floorLight, openingCols, openingRows, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomPicture, ROOM_BASE, ROOM_PEAK, ROOM_JAMB, SPILL_UPPER, SPILL_LOWER, DOOR_FLOOR, closedDoors, fitRoom, floorLight, openingCols, openingRows, frameOf, glowFrame, insideAt, insideOf, lampDim, leafFrame, leafWidth, swing } from '../src/door-leaf';
 import { ROOM_DOORS } from '../src/room-door';
 import { HOME_COLS as COLS } from '../src/room-home';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -244,10 +244,18 @@ describe('the drawn room', () => {
     const col = (x: number, y: number) => [g[(y * W + x) * 4]!, g[(y * W + x) * 4 + 1]!, g[(y * W + x) * 4 + 2]!] as const;
     // green against red: the lamp alone, made darker, keeps 0.81 at every depth, which reads as olive; the bars' brown is 0.68
     const greenest = (c: readonly number[]) => c[1]! / c[0]!;
-    expect(176 / 216).toBeGreaterThan(0.8);
     for (let x = x0; x < W; x++) expect(greenest(col(x, 9))).toBeLessThan(0.78);
     expect(luma(col(x0 + 7, 9))).toBeGreaterThan(luma(col(x0 + 2, 9)) * 1.1);
     expect(luma(col(x0 + 7, 1))).toBeLessThan(luma(col(x0 + 7, 10)) * 0.7);
+  });
+
+  it('a pale board under the lintel is dimmed to brown, and keeps the brightness it is dimmed to', () => {
+    const l = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+    // the pale colour only made darker, as it was: olive
+    expect(lamp[1] / lamp[0]).toBeGreaterThan(0.8);
+    const c = lampDim(lamp, 0.5, lamp);
+    expect(c[1] / c[0]).toBeLessThan(0.72);
+    for (const k of [0.3, 0.5, 0.7, 0.9, 1]) expect(l(lampDim(lamp, k, lamp))).toBeCloseTo(l(lamp) * k, 4);
   });
 
   it('is whole numbers in range for every box', () => {
