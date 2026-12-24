@@ -55,7 +55,7 @@ import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
 import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
-import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
+import { FULL_BAG, HEAVY_LINE, NO_ROOM, filledUp, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
   openBag,
   openCraft,
@@ -181,6 +181,8 @@ export class UI {
   private warnedFires = new Set<string>();
   /** the pace at the last look, so turning heavy is said once */
   private loadSeen: { band?: 'light' | 'steady' | 'heavy' } = {};
+  /** the bag at the last look, so becoming full is said once (load.ts) */
+  private readonly bagSeen: Parameters<typeof filledUp>[0] = {};
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -556,6 +558,10 @@ export class UI {
     const load = loadView(b, st);
     paintLoad(p.load, load);
     if (turnedHeavy(this.loadSeen, load.band)) this.toast(HEAVY_LINE, 'info');
+    if (filledUp(this.bagSeen, s, load)) {
+      flashFull(this.hud);
+      sound.sfx('bag');
+    }
     p.log.hidden = !unlocked.log;
     this.renderTracker(s);
     this.renderHudMap(s);
@@ -829,6 +835,7 @@ export class UI {
   /** A toast joins the line (toasts.ts): two at most stand at once, a bad one goes ahead, and none is dropped. */
   private queueToast(t: Toast): void {
     if (t.lines.some((l) => FULL_BAG.test(l))) flashFull(this.hud);
+    if (t.lines.some((l) => NO_ROOM.test(l))) sound.sfx('bag');
     const el = h('div', { class: `toast ${t.tone}` }, t.icon ? sprite(app.bundle, t.icon, 1) : null, h('span', { class: 'toast-text' }, t.lines.join('\n')));
     this.band.add(el, { urgent: urgent(t), read: readTime(t) });
   }

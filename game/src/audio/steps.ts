@@ -100,6 +100,8 @@ export function stepParams(seed: number): { pitch: number; level: number; filter
 }
 
 export const RUN_STEP_GAIN = 1.18;
+/** A sneaking step's share of the same body's walking step: almost silent. */
+export const SNEAK_STEP_LEVEL = 0.2;
 
 /** A short, damped pair of partials for the dry bone contact. */
 function boneClick(time: number, pitch: number): number {
