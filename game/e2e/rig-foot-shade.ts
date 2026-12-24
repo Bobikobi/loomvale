@@ -1,4 +1,4 @@
-// one-off, never merged: where the shades under a body in grass lie, on a stepped clock at 60 frames a second. usage: tsx game/e2e/rig-foot-shade.ts DIST OUTFOLDER
+// one-off, never merged: where the shades under a body in grass lie, on a stepped clock at 60 frames a second. usage: tsx game/e2e/rig-foot-shade.ts DIST OUTFOLDER [take,take,...]
 // every take: she stands in the grass, walks over its rim, stands half in it, goes out, and comes back. A build without the mend gets the shorter list (the "before").
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -20,10 +20,11 @@ const TAKES: Take[] = [
 ];
 const BEFORE = ['skeleton-lantern', 'human-day', 'human-torch-counts'];
 
-const [dist, folder] = process.argv.slice(2) as [string, string];
+const [dist, folder, only] = process.argv.slice(2) as [string, string, string | undefined];
+for (const n of only?.split(',') ?? []) if (!TAKES.some((t) => t.name === n)) throw new Error(`no take ${n}: ${TAKES.map((t) => t.name).join(' ')}`);
 const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith('.js') ? [join(d, e.name)] : []));
 const mended = files(resolve(dist)).some((f) => readFileSync(f, 'utf8').includes('stepRises'));
-const takes = mended ? TAKES : TAKES.filter((t) => BEFORE.includes(t.name));
+const takes = TAKES.filter((t) => (only ? only.split(',').includes(t.name) : mended || BEFORE.includes(t.name)));
 console.log('mended', mended, takes.map((t) => t.name).join(' '));
 mkdirSync(resolve(folder), { recursive: true });
 const FPS = 60, dt = 1000 / FPS;
