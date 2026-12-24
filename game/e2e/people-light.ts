@@ -5,6 +5,8 @@ import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep, type Page } from './cdp';
+import { BUSY } from '../../tools/src/pixel-compare';
+import { SETTLED } from '../../tools/src/painted-gate';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 
 const DIST = resolve(process.argv[2]!);
@@ -14,6 +16,8 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const NORMALS = process.argv[4] ?? 'kit';
 /** `feet`: the figures hidden (cropped to nothing, their shadows and the player's patch kept), on open cobbles, by day */
 const FEET = process.argv[5] === 'feet';
+/** `night`: 22:00 alone, each picture once the land's lighting is done, at least 12 s and 60 frames after the figure is placed, and again 10 s later */
+const NIGHT = process.argv[5] === 'night';
 const T0 = Date.now();
 const log = (...a: unknown[]) => console.log(`${Math.round((Date.now() - T0) / 1000)} s`, ...a);
 
@@ -79,7 +83,7 @@ async function main(): Promise<void> {
         const of = (o) => ({ key: o.texture.key, frame: o.frame.name, x: (o.x - v.x) * c.zoom, y: (o.y - v.y) * c.zoom, sx: o.scaleX * c.zoom, sy: o.scaleY * c.zoom, ox: o.originX, oy: o.originY, flip: o.flipX, shown: o.visible, lit: o.lighting, tint: o.tintTopLeft, map: !!o.texture.dataSource[0], depth: o.depth });
         return { who: of(window.__who), her: of(w.player), people: w.people.length, contact: w.cast ? [...(w.cast.casters ?? [])].length : -1, day: w.night }; })()`);
       const set = (key: string | undefined) => page.eval(`(() => { const o = window.__who; ${key ? `o.setVisible(true).setTexture('core/base-kit:${key}', 0); if (${FEET}) o.setCrop(0, 0, 0, 0);` : 'o.setVisible(false);'} return 1; })()`);
-      for (const [name, minute] of ([['1300', 780], ['1815', 1095], ['2200', 1320]] as const).filter(([n]) => !FEET || n !== '2200')) {
+      for (const [name, minute] of ([['1300', 780], ['1815', 1095], ['2200', 1320]] as const).filter(([n]) => (NIGHT ? n === '2200' : !FEET || n !== '2200'))) {
         for (const pass of ['empty', ...Object.keys(people), 'empty2', 'her'] as const) {
           await put(pass === 'her' ? px : bx, pass === 'her' ? py : by);
           await set((people as Record<string, string>)[pass]);
@@ -88,13 +92,24 @@ async function main(): Promise<void> {
           await at(minute, 'clear');
           if (pass !== 'her') await set((people as Record<string, string>)[pass]);
           await frames(10);
-          await sleep(900);
+          await sleep(NIGHT ? 12_000 : 900);
+          if (NIGHT) {
+            await frames(60);
+            await page.waitFor(SETTLED, `the land lit for ${pass}`, 240_000);
+            await page.waitFor(`${BUSY} === 0`, `nothing on its way for ${pass}`, 240_000);
+          }
           if (FEET) await page.eval(`(() => { const p = window.__game.world.player; if (${pass === 'her'}) p.setCrop(0, 0, 0, 0); else p.setCrop(); return 1; })()`);
           await frames(4);
           const lost = await page.eval<string[]>(`${JSON.stringify(Object.values(people))}.filter((k) => !window.__game.world.textures.exists("core/base-kit:" + k))`);
           if (lost.length) log("SHEETS NOT HERE", lost.join(" "));
           log('WHERE', name, pass, JSON.stringify(await where()));
           await shot(`${name}-${pass}`);
+          if (NIGHT) {
+            await sleep(10_000);
+            await frames(30);
+            log('MINUTE', pass, await page.eval<number>('window.__painted.minuteNow()'));
+            await shot(`${name}-${pass}-late`);
+          }
         }
       }
       if (page.errors.length) log('page errors', JSON.stringify(page.errors).slice(0, 1500));

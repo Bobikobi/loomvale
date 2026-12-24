@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { expect, test } from 'vitest';
 
-test.each(['feet'])('people in the light, %s', (maps) => {
+test.each(['night'])('people in the light, %s', (maps) => {
   const r = spawnSync('pnpm', ['exec', 'tsx', 'game/e2e/people-light.ts', 'game/dist', `game/dist/people-light/${maps}`, 'kit', maps], { encoding: 'utf8', timeout: 30 * 60_000, env: { ...process.env, E2E_SOFT: '1' } });
   console.log(r.stdout, r.stderr);
   expect(r.status).toBe(0);
