@@ -16,7 +16,7 @@ import gates  # noqa: E402
 import sheet  # noqa: E402
 
 INK, SKIN, EYE, MOUTH = (27, 26, 46), (229, 194, 174), (198, 202, 214), (168, 90, 88)
-BONE = [(60 + 9 * i, 56 + 9 * i, 40 + 6 * i) for i in range(16)]
+BONE, GAP = (195, 191, 130), (42, 36, 44)
 
 
 def outline(a):
@@ -46,9 +46,9 @@ def elf():
 
 
 def skeleton():
-    a = body(BONE[-1])
-    for i, c in enumerate(BONE):
-        a[55 + i, 58:71] = c + (255,)
+    a = body(BONE)
+    for y in range(56, 70, 3):  # ribs: two rows of bone, one of the gap
+        a[y, 58:71] = GAP + (255,)
     a[45:47, 61:63] = a[45:47, 66:68] = (20, 18, 40, 255)
     return outline(a)
 
@@ -92,11 +92,12 @@ class Stand(unittest.TestCase):
         a = elf(); a[45, 59] = EYE + (255,)
         self.fails(a, "left", "cool-eyes")
 
-    def test_sockets_and_colours(self):
-        a = skeleton(); a[45:47, 66:68] = BONE[-1] + (255,)
+    def test_sockets_and_ribs(self):
+        a = skeleton(); a[45:47, 66:68] = BONE + (255,)
         self.fails(a, "front", "sockets", "sockets")
-        b = skeleton(); b[55:71, 58:71] = BONE[-1] + (255,)
-        self.fails(b, "front", "sockets", "colours")
+        b = skeleton(); b[55:71, 58:71] = BONE + (255,)
+        for view in ("front", "left"):
+            self.fails(b, view, "sockets", "ribs")
 
     def test_two_sockets_run_together_are_one(self):
         a = skeleton(); a[45:47, 61:68] = (20, 18, 40, 255)

@@ -14,7 +14,7 @@ Gates, as the brief of 14.11 words them:
                the game's pace / 30 poses a second (normal 5.9, slow walk 4.1, run 11.7, sneak 2.9: paces from content/core/params.json, the walk is the light step), at the figure's painted size, every step and an even spread. `footspeed.py`; "n/a" for any other clip.
  (i) head:     the head's own colours (on the stance's head, nowhere below it) cover a linear size within 10 % of the stance's, median over the frames; a bend or a lie does not move it.
  (j) stand:    a figure standing still, read on the finished sprite (`stand`, `sheet.py --stand`): no loose piece, no ground left on its edge, no hole in its
-               head, and the face is still there: eyes and a mouth, or two sockets, and at least STAND_COLOURS_MIN colours on a figure of bone.
+               head, and the face is still there: eyes and a mouth, or two sockets, and ribs told apart on a figure of bone.
  (f) aid:      components and area per frame, so a detached swoosh or line, or an area spike, is flagged for the eye.
 Gate (d), the eye, is a human reading and lives in the manifest, not here."""
 from __future__ import annotations
@@ -305,7 +305,7 @@ def head_pockets(frame):
     return out
 
 
-STAND_EYE_ROWS, STAND_MOUTH_ROWS, STAND_COLOURS_MIN, STAND_BETWEEN_MIN = (0.07, 0.155), (0.11, 0.185), 14, 50
+STAND_EYE_ROWS, STAND_MOUTH_ROWS, STAND_RIB_ROWS, STAND_RIBS_MIN, STAND_BETWEEN_MIN = (0.07, 0.155), (0.11, 0.185), (0.24, 0.40), 3, 50
 
 
 def edge_band(a, depth=2):
@@ -326,13 +326,14 @@ def stand(frame, view, face, light_edge=False):
       specks    black pixels alone inside the body, below the head: lines that the reduction broke. A number for the eye, never a fail: it was tried as a bar, and no
                 threshold told the elf's front (sent back for its specks) from her side (accepted)
       face      'cool-eyes' (blue, grey or glowing; a brown eye is not read, use 'none'): cool pixels in the eye rows, on both sides of the middle from the front, and a red mouth below them; one eye from the side.
-                'sockets': a dark socket on both sides of the middle from the front with lighter bone between them, one from the side; and STAND_COLOURS_MIN colours, which the ribs need.
+                'sockets': a dark socket on both sides of the middle from the front with lighter bone between them, one from the side; and ribs told apart: light bone and dark gap
+                change places at least STAND_RIBS_MIN times a column between the rib rows (`ribs`). The count of colours is a number only.
                 'none' (a back view, a hood): not read.
     It says that the parts are there, not that they are good: the eye (d) still reads the sheet.
     Fails on (24.12, read from the pictures; the test repeats each fault on a drawn-up figure): the refused stands of 19.12. Elf front 6 loose pixels, 0 eye and 0 mouth pixels, and
-    90 light edge pixels before the colour step; elf side 1 loose, no eye; skeleton front 4 and side 5 head pixels open, no socket, 7 colours. Also the next fitting's skeleton
+    90 light edge pixels before the colour step; elf side 1 loose, no eye; skeleton front 4 and side 5 head pixels open, no socket, ribs 1.4 and 1.5. Also the next fitting's skeleton
     front (46 between the sockets), which the look lead sent back by eye. Passes on: that fitting's two elf stands and skeleton side, and the
-    skeleton in the game (73.7 between the sockets). The elf's front passes here and was still sent back by eye, for eyes too faint at game size."""
+    skeleton in the game (73.7 between the sockets, ribs 3.8 and 4.1). The elf's front passes here and was still sent back by eye, for eyes too faint at game size."""
     assert view in ("front", "left", "back") and face in ("cool-eyes", "sockets", "none"), (view, face)
     f = np.pad(frame, ((2, 2), (2, 2), (0, 0)))
     op = f[..., 3] >= 128
@@ -384,8 +385,12 @@ def stand(frame, view, face, light_edge=False):
             m["between"] = round(float(min(v.max() if len(v) else 0 for v in between)), 1) if between else None
             if between and m["between"] < STAND_BETWEEN_MIN:
                 bad.append("one socket")
-        if m["colours"] < STAND_COLOURS_MIN:
-            bad.append("colours")
+        chest = op & ~edge & (rel > STAND_RIB_ROWS[0]) & (rel < STAND_RIB_ROWS[1])
+        columns = [lum[chest[:, x], x] > 48 for x in np.flatnonzero(chest.sum(0) >= 8)]
+        ribs = sum(int((c[1:] != c[:-1]).sum()) for c in columns) / max(len(columns), 1)
+        m["ribs"] = round(ribs, 1)
+        if ribs < STAND_RIBS_MIN:
+            bad.append("ribs")
     return m, bad
 
 
