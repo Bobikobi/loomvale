@@ -321,6 +321,8 @@ describe('painted player rest', () => {
     Object.assign(world, { pool: { update: pool }, preparePools: () => {}, lyingTorches: { poolLights: () => torches, frame: () => {} } });
     const kinds = (time: number, night: boolean) => {
       s.tick = night ? params.day_length_ms / 2 : 0;
+      // the harness never runs the 250 ms refresh that reads the night off the clock
+      Object.assign(world, { night: night ? 1 : 0 });
       tick(time);
       return pool.mock.lastCall![1].map((l) => l.kind);
     };
