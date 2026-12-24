@@ -469,7 +469,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
     const lost = [...before].filter((k) => !after.has(k)).map((k) => [(k % W) * STEP, Math.floor(k / W) * STEP] as P);
     // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
-    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)));
+    // and the strip of sand below the bridge's south tile 9,7 was stood on through the parapet only: no tile beside it leads there
+    const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 7; };
+    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
     expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
