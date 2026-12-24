@@ -10,16 +10,16 @@
 // develop, the branch is filmed at its own and develop at the same one as it is, into develop-as-it-is/, with the count. A film of the branch passes when a ground animal and a bird lift their heads in sight after the
 // first blow, run or fly in sight after the fall, and the bird is seen standing again. A film that does not pass is kept in branch-try-N/ with its reasons. One browser at a time.
 //
-// <out>/{branch,develop}/clip.mp4 (1920 x 1080, 60 a second, 10.5 s or more), stills/, take.json (a row a frame: the animals' tile, state, drawn verb, place in the picture; `seen`: the share of its own pixels that shows), meta.json for clip:gate;
+// <out>/{branch,develop}/clip.mp4 (1920 x 1080, 60 a second, 11.6 s or more), stills/, take.json (a row a frame: the animals' tile, state, drawn verb, place in the picture; `seen`: the share of its own pixels that shows), meta.json for clip:gate;
 // <out>/develop-left-branch-right.mp4: 960 px of both round the animals, one to one; <out>/check.json: what every try held.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
-import { PNG } from 'pngjs';
 import { Browser, sleep, type Page } from '../game/e2e/cdp';
 import { moveExpression } from '../game/e2e/teleport';
 import { SQUASH } from '../game/src/ring';
+import { IN_PAGE, redraw, seen, type Beast } from './src/felling-look';
 
 const [branchDist, developDist, outArg] = process.argv.slice(2);
 if (!branchDist || !developDist || !outArg) throw new Error("usage: tsx tools/axe-noise-film.mts <the branch's build> <develop's build> <out folder>");
@@ -41,13 +41,12 @@ const placeName = (p: Plan): string => `${p.tree.replace('core/', '')} from ${p.
 const ENOUGH = 3;
 const FPS = 60;
 const DT = 1000 / FPS;
-/** at least this long after the trunk is down, and the film at least this long in all (the clip gate asks for 10 s) */
+/** at least this long after the trunk is down, and the film at least this long in all (the clip gate asks for 10 s; 11 to 13 s at the game's own pace is wanted) */
 const AFTER_S = 5.6;
-const LONG_S = 10.6;
+const LONG_S = 11.6;
 /** An animal is seen when this share of its own pixels shows. */
 const SEEN = 0.5;
 
-type Beast = { spot: number; kind: string; at: [number, number]; state: string; verb?: string; seen?: number };
 type Try = { build: string; place: string; minute: number; wait: number; tick: number; stands: [number, number]; calm: Beast[]; near: Beast[]; held: boolean };
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
@@ -65,31 +64,6 @@ const serve = async (dist: string) => {
   return { server, url: `http://127.0.0.1:${(server.address() as { port: number }).port}/` };
 };
 
-/** In the page: what a frame holds, and an animal taken out of the picture for one look. */
-const IN_PAGE = `window.__film = (() => {
-  const g = window.__game;
-  const beast = (a) => ({ spot: a.spot, kind: a.kind.replace('core/', ''), at: [a.c.at[0], a.c.at[1]], state: a.c.state });
-  const box = (spr) => { const c = g.world.cameras.main, b = spr.getBounds(), z = c.zoom, x = (b.x - c.worldView.x) * z, y = (b.y - c.worldView.y) * z; return [x, y, b.width * z, b.height * z].map(Math.round); };
-  // the opaque pixels of the drawn cell, on the screen
-  const own = (spr) => { const f = spr.frame, cv = document.createElement('canvas'); cv.width = f.cutWidth; cv.height = f.cutHeight; const x = cv.getContext('2d');
-    try { x.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight); } catch { return 0; }
-    const d = x.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++;
-    const z = g.world.cameras.main.zoom; return Math.round(n * Math.abs(spr.scaleX * spr.scaleY) * z * z); };
-  return {
-    /** The animals in earshot of the tree's blows (6 tiles, and 2 more for a deer or a hare). */
-    near(tx, ty) {
-      return g.world.wild.state.animals.filter((a) => a.stepped && !a.c.under).map(beast).filter((a) => { const r = a.kind === 'roe' || a.kind === 'hare' ? 8 : 6; return (a.at[0] - tx) ** 2 + (a.at[1] - ty) ** 2 <= r * r; });
-    },
-    row(spots) {
-      const w = g.world, s = g.session, d = w.wild.drawn;
-      return { tick: s.tick, her: [Math.round(w.body.x), Math.round(w.body.y)], hits: w.auto ? w.auto.unit + ':' + w.auto.hits : null, working: w.working, blocking: g.ui.blocking,
-        beasts: w.wild.state.animals.filter((a) => spots.includes(a.spot)).map((a) => { const p = d.get(a.spot); return { ...beast(a), under: !!a.c.under, verb: p && p.verb, dir: p && p.dir, drawn: !!(p && p.spr.visible), box: p && box(p.spr) }; }) };
-    },
-    hide(spots, off) { const d = g.world.wild.drawn; for (const n of spots) { const p = d.get(n); if (p) p.spr.setAlpha(off ? 0 : 1); } },
-    own(spots) { const d = g.world.wild.drawn; return spots.map((n) => { const p = d.get(n); if (!p || !p.spr.visible) return { spot: n, box: null, own: 0 }; const q = box(p.spr); return { spot: n, box: q, own: own(p.spr) || Math.round(q[2] * q[3] * 0.35) }; }); },
-  };
-})(); 1`;
-
 interface Stage { page: Page; name: string; renderer: string; close: () => Promise<void> }
 
 /** A build opened, a woken human with an axe, the page's boxes shut, the drawing settled and the clock in this file's hands. */
@@ -100,7 +74,7 @@ async function open(dist: string, name: string): Promise<Stage> {
   try {
     const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-    await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&hold=cloud,nomist&sky=clear&cloud=0`);
+    await page.goto(`${url}?debug&seed=6&frame=off&painted=valley-v1&base=1&hold=cloud,nomist&sky=clear&cloud=0`);
     await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
     await page.tap('.title-screen button', 'New game');
     await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -146,30 +120,7 @@ async function open(dist: string, name: string): Promise<Stage> {
 const clock = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
 const step = (page: Page) => page.eval(`window.__step(${DT})`);
-/** The same moment drawn once more. The engine evens a step's length out over the last ten: off for this one, or a step of 0 would move the world a little and slow the frames after it. */
-const redraw = (page: Page) => page.eval(`(() => { const l = __game.world.game.loop, was = l.smoothStep; l.smoothStep = false; window.__step(0); l.smoothStep = was; return 1; })()`);
 const raw = (page: Page) => page as unknown as { send<T>(m: string, p?: object): Promise<T> };
-
-/** The share of each animal's own pixels that shows in the frame that stands: the frame with the animals and without them, the clock not moved; a pixel that moves by itself between two such frames is left out. */
-async function seen(page: Page, spots: number[]): Promise<Map<number, number>> {
-  const shot = async () => PNG.sync.read(Buffer.from((await raw(page).send<{ data: string }>('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  const own = await page.eval<{ spot: number; box: number[] | null; own: number }[]>(`__film.own(${JSON.stringify(spots)})`);
-  await redraw(page); const a = await shot();
-  await redraw(page); const again = await shot();
-  await page.eval(`(__film.hide(${JSON.stringify(spots)}, true), 1)`);
-  await redraw(page); const without = await shot();
-  await page.eval(`(__film.hide(${JSON.stringify(spots)}, false), 1)`);
-  await redraw(page);
-  const far = (p: PNG, q: PNG, i: number) => Math.max(Math.abs(p.data[i]! - q.data[i]!), Math.abs(p.data[i + 1]! - q.data[i + 1]!), Math.abs(p.data[i + 2]! - q.data[i + 2]!));
-  return new Map(own.map(({ spot, box, own: all }) => {
-    let n = 0;
-    if (box) for (let y = Math.max(0, box[1]!); y < Math.min(a.height, box[1]! + box[3]!); y++) for (let x = Math.max(0, box[0]!); x < Math.min(a.width, box[0]! + box[2]!); x++) {
-      const i = (y * a.width + x) * 4;
-      if (far(a, without, i) > 16 && far(a, again, i) < 8) n++;
-    }
-    return [spot, all ? Math.min(1, Math.round((n / all) * 100) / 100) : 0];
-  }));
-}
 
 const quiet = (a: Beast): boolean => !['ALERT', 'FLEE', 'SLEEP'].includes(a.state);
 const both = (list: Beast[]): boolean => list.some((a) => GROUND.includes(a.kind)) && list.some((a) => BIRDS.includes(a.kind));
