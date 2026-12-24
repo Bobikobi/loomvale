@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
+import { type State, SHELTER_RAIN, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
 
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -239,7 +239,7 @@ describe('the tiles with a drawn tree over them, where the animals shelter from 
     for (const at of [[20, 14], [4, 10], [31, 8]] as const) {
       s.player.at = [at[0], at[1]];
       const world = wildWorld(bundle, shutTiles(scene, 1, 1, width, height), undefined, [...crowns.keys()]);
-      for (let ms = 1_100_000; ms < 1_160_000; ms += bundle.params.wild.tick_ms) wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: true }, ms);
+      for (let ms = 1_100_000; ms < 1_160_000; ms += bundle.params.wild.tick_ms) wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: SHELTER_RAIN }, ms);
       for (const a of world.animals) {
         if (!a.stepped || !a.c.cover) continue;
         expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);

@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type PublicState, type WildAnimal, newState, step, tagAt } from '@game/kernel';
+import { type Bundle, type PublicState, type WildAnimal, SHELTER_RAIN, newState, step, tagAt } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { app } from '../src/app';
@@ -74,7 +74,7 @@ describe('the drawn animals in the rain', () => {
     const was = new Map<number, { at: [number, number]; seen: boolean; perch?: readonly number[] }>();
     let [went, came, quickest] = [0, 0, 0];
     for (let ms = 0; ms < 150_000; ms += FRAME) {
-      wild.update(here, { face: [0, 1], gait: 'still', asleep: true, rain: ms >= RAIN[0] && ms < RAIN[1] }, T0 + ms, ms);
+      wild.update(here, { face: [0, 1], gait: 'still', asleep: true, rain: ms >= RAIN[0] && ms < RAIN[1] ? SHELTER_RAIN : 0 }, T0 + ms, ms);
       for (const a of wild.state.animals as WildAnimal[]) {
         if (a.kind !== 'core/crow' && a.kind !== 'core/sparrow') continue;
         const spr = drawn.get(a.spot)?.spr;
@@ -113,7 +113,7 @@ describe('the drawn animals in the rain', () => {
     const perches = new Map<number, readonly number[]>();
     let came = 0;
     for (let ms = 0; ms < 50_000; ms += FRAME) {
-      wild.update(here, { face: [0, 1], gait: 'still', asleep: true, rain: ms < 5_000 }, T0 + ms, ms);
+      wild.update(here, { face: [0, 1], gait: 'still', asleep: true, rain: ms < 5_000 ? SHELTER_RAIN : 0 }, T0 + ms, ms);
       for (const a of wild.state.animals as WildAnimal[]) {
         if (a.c.state === 'ROOST' && a.c.under) {
           perches.set(a.spot, [...a.c.at]);

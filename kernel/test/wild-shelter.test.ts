@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type WildAnimal, type WildSense, type WildWorld, RAIN_SPREAD_MS, newState, step, tagAt, walkableFor, wildKindOf, wildNoise, wildShown, wildStep, wildWorld } from '../src';
+import { type Bundle, type State, type WildAnimal, type WildSense, type WildWorld, RAIN_SPREAD_MS, SHELTER_RAIN, newState, step, tagAt, walkableFor, wildKindOf, wildNoise, wildShown, wildStep, wildWorld } from '../src';
 import { settle, think } from '../src/wild/brain';
 import { d2 } from '../src/wild/senses';
 import { airWay } from '../src/wild/shelter';
@@ -194,7 +194,7 @@ describe('one animal in the rain', () => {
 const T0 = 1_100_000;  // ten in the morning of the first day
 /** The places she stands so that every animal of the map is stepped from one of them. */
 const PLACES: Tile[] = [[20, 14], [4, 10], [31, 8]];
-const sense = (rain?: boolean): WildSense => ({ face: [0, 1], gait: 'still', asleep: true, ...(rain === undefined ? {} : { rain }) });
+const sense = (rain?: boolean): WildSense => ({ face: [0, 1], gait: 'still', asleep: true, ...(rain === undefined ? {} : { rain: rain ? SHELTER_RAIN : 0 }) });
 const tileOf = (t: readonly number[]) => t[1]! * b.map.width + t[0]!;
 
 function at(place: Tile, crowns?: number[], shut?: number[]): { s: State; w: WildWorld } {
@@ -259,6 +259,30 @@ describe('the valley in the rain', () => {
       expect(a.c.cover, `${a.kind} at spot ${a.spot}`).toBeUndefined();
       expect(wildShown(a)).toBe(true);
     }
+  });
+
+  test('a light rain moves none of them, however long it falls; one that swells and slackens moves them once, and they stay to the last drop', () => {
+    const { s, w } = at([20, 14]);
+    const falls = (rain: number): WildSense => ({ ...sense(), rain });
+    go(w, s, T0, T0 + 120_000, falls(SHELTER_RAIN - 1));
+    expect(minding(w).filter((a) => a.c.cover || a.c.state === 'ROOST')).toEqual([]);
+
+    let [t, turns, was] = [T0 + 120_000, 0, false];
+    const homes = new Map<number, string>();
+    for (const [ms, rain] of [[40_000, SHELTER_RAIN], [20_000, 650], [60_000, SHELTER_RAIN - 1], [30_000, 900], [60_000, 1]] as const) {
+      go(w, s, t, t + ms, falls(rain), () => {
+        if (!!w.rain?.on !== was) turns++;
+        was = !!w.rain?.on;
+      });
+      t += ms;
+      for (const a of minding(w)) if (a.c.cover) {
+        expect(a.c.at.join(), `${a.kind} at spot ${a.spot} in a rain of ${rain}`).toBe(homes.get(a.spot) ?? a.c.at.join());
+        homes.set(a.spot, a.c.at.join());
+      } else expect(homes.has(a.spot)).toBe(false);
+    }
+    expect([turns, homes.size > 5]).toEqual([1, true]);
+    go(w, s, t, t + RAIN_SPREAD_MS + 8_000, falls(0));
+    expect(minding(w).filter((a) => a.c.cover)).toEqual([]);
   });
 
   test('its time is fixed by the animal: the same rain moves the same animals at the same moment', () => {

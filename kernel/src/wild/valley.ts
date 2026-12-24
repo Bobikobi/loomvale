@@ -61,7 +61,7 @@ export interface WildWorld {
    * it is given an animal shelters from the rain on these grove tiles alone. Absent for a map whose every grove tile is a tree.
    */
   crowns?: number[];
-  /** the rain as the step was last told of it (`WildSense.rain`), and the game ms since when it is so; absent until it first rains */
+  /** whether the rain is one to shelter from (`SHELTER_RAIN`), and the game ms since when it is so; absent until it first is */
   rain?: { on: boolean; since: number };
 }
 
@@ -71,8 +71,8 @@ export interface WildSense {
   face: Tile;
   gait: Gait | 'still';
   asleep: boolean;
-  /** it rains here now, by the air the caller draws */
-  rain?: boolean;
+  /** how hard it rains here now, in thousandths of the scale of the air the caller draws; absent or 0, it does not */
+  rain?: number;
 }
 
 /** The public key of the behaviour draw: not the world's secret seed (rule R4), the same for every client. */
@@ -175,10 +175,16 @@ function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature
   };
 }
 
-/** Within how long of the rain's first drop, and of its last, every animal has set off: each in its own time inside it. */
+/**
+ * How hard it must rain, in thousandths, before the animals mind it: where a light rain ends (game/src/air.ts). They feed on through a drizzle, and once it was this hard they stay
+ * at their trees until the last drop, so a rain that swells and slackens moves them once.
+ */
+export const SHELTER_RAIN = 400;
+
+/** Within how long of the rain being that hard, and of its last drop, every animal has set off: each in its own time inside it. */
 export const RAIN_SPREAD_MS = 30_000;
 
-/** Whether an animal minds the rain now: it goes to its tree its own time after the rain begins, and once there leaves it its own time after the rain ends. */
+/** Whether an animal minds the rain now: it goes to its tree its own time after the rain is hard enough, and once there leaves it its own time after the rain ends. */
 function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
   if (!rain) return false;
   if (rain.on && c.cover) return true;
@@ -218,10 +224,12 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const longest = w.catchup_max_steps * round;
   const fresh = world.pulse < 0 || target - world.pulse > longest;
   if (fresh) world.pulse = target - round;
-  if (!!sense.rain !== !!world.rain?.on) {
+  const falls = sense.rain ?? 0;
+  const minded = falls >= SHELTER_RAIN || (falls > 0 && !fresh && !!world.rain?.on);
+  if (minded !== !!world.rain?.on) {
     const now = (world.pulse + 1) * tickMs;
     // what the first step finds, and what changed while nobody looked, is long since so
-    world.rain = { on: !!sense.rain, since: fresh ? now - RAIN_SPREAD_MS : now };
+    world.rain = { on: minded, since: fresh ? now - RAIN_SPREAD_MS : now };
   }
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;

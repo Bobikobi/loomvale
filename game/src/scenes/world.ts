@@ -4321,7 +4321,7 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
-    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: this.air.now.rain > 0 }, s.tick, this.time.now);
+    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: Math.round(this.air.now.rain * 1000) }, s.tick, this.time.now);
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
       this.refreshIn = 250;
