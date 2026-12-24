@@ -69,7 +69,9 @@ async function main(): Promise<void> {
       const people = { wenna: 'chars/wenna_idle_front', maru: 'chars/maru_idle_front', pell: 'chars/pell_idle_front', ketil: 'chars/ketil_idle_front' } as const;
       const [px, py] = FEET ? [20, 2] : [22, 4];
       const put = (x: number, y: number) => page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${x}, ${y}]; s.facing = 'down'; g.world.placePlayer(${x}, ${y}); return 1; })()`);
-      await put(24, 5);
+      // she stands beside, the shown person's tile in the view (a tile is 192 px of the 1280 x 720 page)
+      const [bx, by] = FEET ? [22, 3] : [24, 5];
+      await put(bx, by);
       await frames(12);
       await page.eval(`(() => { const w = window.__game.world; window.__who = w.people.find((p) => p.texture.key.includes('wenna_')); w.blinks = w.blinks.filter((b) => b.spr !== window.__who); if (${FEET}) { window.__who.setPosition((${px} + 0.5) * 16, (${py} + 1) * 16).setDepth((${py} + 1) * 16); window.__who.setCrop(0, 0, 0, 0); } return !!window.__who; })()`);
       await size(1280, 720);
@@ -79,7 +81,7 @@ async function main(): Promise<void> {
       const set = (key: string | undefined) => page.eval(`(() => { const o = window.__who; ${key ? `o.setVisible(true).setTexture('core/base-kit:${key}', 0); if (${FEET}) o.setCrop(0, 0, 0, 0);` : 'o.setVisible(false);'} return 1; })()`);
       for (const [name, minute] of ([['1300', 780], ['1815', 1095], ['2200', 1320]] as const).filter(([n]) => !FEET || n !== '2200')) {
         for (const pass of ['empty', ...Object.keys(people), 'empty2', 'her'] as const) {
-          await put(pass === 'her' ? px : 24, pass === 'her' ? py : 5);
+          await put(pass === 'her' ? px : bx, pass === 'her' ? py : by);
           await set((people as Record<string, string>)[pass]);
           // a minute on and back, so the shadows are laid again for this drawing
           await at(minute - 2, 'clear');
