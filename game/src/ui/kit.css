@@ -723,8 +723,9 @@
   padding: 0 2px;
 }
 
+/* all four lines: with an end left open it would run to the window's foot */
 .panel.stall > .panel-body > .window-more {
-  grid-area: 1 / 1;
+  grid-area: 1 / 1 / 2 / 2;
 }
 
 /* the item's card beside the window, framed and headed in the colour of its rarity */
