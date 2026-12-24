@@ -116,8 +116,40 @@ export interface PoolWorld {
   shadowBlur?: number;
   /** the most light the renderer gives a body by its map (the ambient and the whole sun, painted.bodyLight()): what the knee reads a body's drawn colour by; left out, `base` */
   bodyTop?: readonly number[];
+  /** the lit rooms seen through open doors (painted-doors.ts litRooms); left out, none */
+  rooms?: readonly PoolRoom[];
   /** what is multiplied over the bodies before the pool is laid (the rain's wash), per channel: a flame's pixel is lifted over it too; left out, nothing */
   veil?: readonly number[];
+}
+
+/**
+ * How far a pool's light reaches into a lit room behind an open door: at the sill it lifts the floor by at most `lift` (a ratio per channel, warm as the lamp), a little less each art row,
+ * none from `rows` up. It lies over all that the ground's light gives by Maru's own door (about 1.7, 1.5, 1.2 at the sill, none 13 rows up), so a door with no lamp beside it is drawn as it was;
+ * beside a lamp the floor is amber, the opening stands a little brighter than the wall beside it, and the wall under the lintel keeps the room's own light.
+ */
+export const ROOM_SPILL = { lift: [2.7, 2.1, 1.55], rows: 22 } as const;
+
+/** The most the pool's map may hold in a lit room `r` art rows above its sill, 0 to 1 per channel, when the room is lit by `share` (a room half lit holds the pool back half as much). */
+export function roomCeil(r: number, share: number): [number, number, number] {
+  const near = Math.max(0, 1 - r / ROOM_SPILL.rows);
+  const at = (c: 0 | 1 | 2): number => {
+    const t = (1 + (ROOM_SPILL.lift[c] - 1) * near) ** (1 / PAINTED_POOL.passes) - 1;
+    return t + (1 - t) * (1 - Math.min(1, Math.max(0, share)));
+  };
+  return [at(0), at(1), at(2)];
+}
+
+/**
+ * A lit room seen through an open door, world px. Its own light is drawn there already and it lies behind the wall, so a pool on the ground outside lights it no further than ROOM_SPILL.
+ * `share` is how lit the room is. `of` is the house's sprite: the box is held down after the house is lit and before any body nearer than it.
+ */
+export interface PoolRoom {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  share: number;
+  of: object;
 }
 
 /** A sprite the pool lights by its normal map: `key` names its look now (texture, frame, flip), `view` where it stands, `maps` its sheet's pixels. */
@@ -201,21 +233,27 @@ interface ContactTex {
 interface BlendPair {
   gain: number;
   max: number;
+  min: number;
 }
 const BLENDS = new WeakMap<object, BlendPair | null>();
 
-/** The two custom blends, made once per renderer: `dst x (1 + src)` and a per-channel MAX. null where the renderer is not WebGL. (addBlendMode returns one less than the index it made.) */
+/** The three custom blends, made once per renderer: `dst x (1 + src)`, a per-channel MAX and a per-channel MIN. null where the renderer is not WebGL. (addBlendMode returns one less than the index it made.) */
 function blendsOf(renderer: Phaser.Renderer.WebGL.WebGLRenderer): BlendPair | null {
   if (BLENDS.has(renderer)) return BLENDS.get(renderer) ?? null;
   const gl = renderer.gl as WebGLRenderingContext | undefined;
   let pair: BlendPair | null = null;
   if (gl) {
-    const max = (gl as unknown as { MAX?: number }).MAX ?? (gl.getExtension('EXT_blend_minmax') as { MAX_EXT: number } | null)?.MAX_EXT;
-    if (max !== undefined) {
+    const two = gl as unknown as { MAX?: number; MIN?: number };
+    const ext = two.MAX === undefined ? (gl.getExtension('EXT_blend_minmax') as { MAX_EXT: number; MIN_EXT: number } | null) : null;
+    const max = two.MAX ?? ext?.MAX_EXT;
+    const min = two.MIN ?? ext?.MIN_EXT;
+    if (max !== undefined && min !== undefined) {
       renderer.addBlendMode([gl.DST_COLOR, gl.ONE], gl.FUNC_ADD);
       const gain = renderer.blendModes.length - 1;
       renderer.addBlendMode([gl.ONE, gl.ONE], max);
-      pair = { gain, max: renderer.blendModes.length - 1 };
+      const most = renderer.blendModes.length - 1;
+      renderer.addBlendMode([gl.ONE, gl.ONE], min);
+      pair = { gain, max: most, min: renderer.blendModes.length - 1 };
     }
   }
   BLENDS.set(renderer, pair);
@@ -819,6 +857,7 @@ export class PaintedPool {
     const landOx = world.standing?.ox ?? 0;
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
+    const rooms = world.rooms ?? [];
     const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
     const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lasting.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')};${this.flameKey}`;
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
@@ -827,12 +866,13 @@ export class PaintedPool {
     const dark = 1;
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, dark) : [];
     const lifts = casters.some((c) => c.lift && c.lift !== 1) ? `;l${casters.map((c) => c.lift ?? 1).join(',')}` : '';
+    const roomsKey = rooms.map((r) => `;r${r.x},${r.y},${r.w},${r.h},${Math.round(r.share * 255)}`).join('');
     const b0 = lasting.length;
     const unlit = b0 < lights.length ? (world.unlit ?? []) : [];
     const brief = b0 < lights.length ? `;m${at[b0]!.join(',')},${radii[b0]},${gains[b0]!.map((g) => Math.round(g * 255)).join('.')}:${unlit.map((u) => `${u.key}#${u.frame}@${u.x},${u.y},${u.scaleX},${u.scaleY},${u.rotation}`).join('|')}` : '';
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
-    const key = `${casterKeys.join('|')}${lifts}${ground}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
+    const key = `${casterKeys.join('|')}${lifts}${ground}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     if (key === this.drawn) {
       // a frame with nothing to draw makes the box a moment's light will take (`prepare` did, unless the page began at night or more lights came)
       if (!brief && !this.boxes[lights.length]) this.boxFor(lights.length);
@@ -849,7 +889,7 @@ export class PaintedPool {
         lights.map((l, k) => `${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';'),
         `${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`,
         suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+'),
-        `${world.shadowBlur ?? 0}${lights.map((l) => l.high ?? '').join(',')}${this.noRim ? 'r' : ''}${this.noGlass ? 'g' : ''}`
+        `${world.shadowBlur ?? 0}${lights.map((l) => l.high ?? '').join(',')}${this.noRim ? 'r' : ''}${this.noGlass ? 'g' : ''}${roomsKey}`
       ];
       const was = this.drawnParts;
       const names = ['rdCasters', 'rdHer', 'rdOrigin', 'rdLightAt', 'rdLightGain', 'rdGrade', 'rdSuns', 'rdRest'] as const;
@@ -909,7 +949,25 @@ export class PaintedPool {
     const takeOut = (): void => {
       for (const u of unlit) map.stamp(u.key, u.frame, (u.x - ox) * ART * up, (u.y - oy) * ART * up, { tint: 0x000000, scaleX: u.scaleX * ART * up, scaleY: u.scaleY * ART * up, rotation: u.rotation, originX: u.originX, originY: u.originY });
     };
-    if (!casters.length) takeOut();
+    // holds the pool down in a lit room behind an open door (roomCeil). Stamps and not `fill`: a fill takes the blend of the stamp before it. '__WHITE' is the engine's own 4 x 4 texture
+    const least = this.blends.min;
+    const cut = (r: PoolRoom): void => {
+      const x = Math.round((r.x - ox) * ART) * up;
+      const y = Math.round((r.y - oy) * ART);
+      const rows = Math.round(r.h * ART);
+      const wide = (Math.round(r.w * ART) * up) / 4;
+      const deep = Math.min(rows, ROOM_SPILL.rows);
+      const lay = (from: number, n: number, up1: number): void => {
+        const [cr, cg, cb] = roomCeil(up1, r.share).map((v) => Math.round(v * 255)) as [number, number, number];
+        map.stamp('__WHITE', undefined, x, (y + from) * up, { tint: (cr << 16) | (cg << 8) | cb, scaleX: wide, scaleY: (n * up) / 4, originX: 0, originY: 0, blendMode: least });
+      };
+      if (rows > deep) lay(0, rows - deep, ROOM_SPILL.rows);
+      for (let k = 0; k < deep; k++) lay(rows - 1 - k, 1, k);
+    };
+    if (!casters.length) {
+      takeOut();
+      for (const r of rooms) cut(r);
+    }
     if (casters.length) {
       const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
       const luts = this.lutsFor(this.lutHeld, gains.slice(0, lasting.length));
@@ -1105,7 +1163,15 @@ export class PaintedPool {
       takeOut();
       const last = laid.find((e) => e.cs.over)?.ct;
       if (last) bodies.push(...bodies.splice(bodies.indexOf(last), 1));
-      for (const ct of bodies) map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
+      // a house that is no body here, or waits for its turn to be lit (STEADY_FILLS), has no texture this frame: its room is held down after her shadow, which lays the boxes' light again,
+      // and before the bodies, so whatever stands before it is still lit over it
+      for (const r of rooms) if (!laid.some((e) => e.cs.by === r.of)) cut(r);
+      for (const ct of bodies) {
+        map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
+        if (!rooms.length) continue;
+        const by = laid.find((e) => e.ct === ct)?.cs.by;
+        for (const r of rooms) if (by === r.of) cut(r);
+      }
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
     }

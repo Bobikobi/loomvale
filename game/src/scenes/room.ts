@@ -15,7 +15,7 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall, standOf } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, PLAYER_ROOM_ART_H, SOLE_UP, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall, standOf } from '../room-native';
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, SUN_PATCH_FAR, glowCrop, nightBox, roomShade, shadeUnder, windowLight } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
@@ -23,6 +23,7 @@ import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTo
 import { type Outside, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
+import { roomContact, solesUp } from '../room-contact';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
 import { roomFigure } from '../figure-base';
@@ -210,6 +211,7 @@ export class RoomScene extends Phaser.Scene {
     this.home = false;
     this.house = undefined;
     this.zoom = undefined;
+    this.contact = undefined;
     this.grid = { cols: COLS, rows: ROWS, cell: T, door: MIDDLE };
     this.body = new Walker();
     this.cellar = data.cellar === true;
@@ -260,6 +262,7 @@ export class RoomScene extends Phaser.Scene {
     const top = this.house ? houseStairsTop(this.house.map) : STAIRS_TOP;
     this.body.place(this.came === 'stairs' && top ? [top[0], top[1]] : [this.grid.door, this.grid.rows - 1]);
     this.player = kitSprite(this, 0, 0, this.sheet(this.world.playerFrame('up').key), 1).setOrigin(0.5, 1);
+    if (RICH.detail && app.painted) this.contact = roomContact(this, this.tall, INK);
     this.drawBody();
     this.faceFrame();
     this.rings.reset();
@@ -644,6 +647,8 @@ export class RoomScene extends Phaser.Scene {
     const y = Math.round(this.body.y) * unit + this.grid.cell / 2;
     this.player.setPosition(x, y);
     this.player.setDepth(Math.round(y) + 1);
+    // in a house the ground point is the soles themselves (clipLay)
+    this.contact?.setPosition(x, this.house ? y : y - SOLE_UP);
     this.follow();
   }
 
@@ -677,9 +682,12 @@ export class RoomScene extends Phaser.Scene {
   /** How much larger than the valley's own size this room draws people: a painted house's share, undefined in any other room. */
   private zoom: number | undefined;
 
-  /** How tall the player stands in a house, world units: the human a body, every race at its height against the human's. */
+  /** The soft dark patch under the player's feet (room-contact.ts). */
+  private contact: Phaser.GameObjects.Image | undefined;
+
+  /** How tall the player stands, world units: in a house the human is a body, in any other room the room's own size, and every race keeps its height against the human's. */
   private get tall(): number {
-    return BODY * raceTall(this.b.sprites, uiOriginals, app.session?.state.player.race ?? 'core/human');
+    return (this.house ? BODY : PLAYER_ROOM_ART_H / 4) * raceTall(this.b.sprites, uiOriginals, app.session?.state.player.race ?? 'core/human');
   }
 
   /** In a house a body with no sheet of its own that stands or walks keeps its walk sheet, as tall as its race stands, the soles on the ground point. */
@@ -707,6 +715,8 @@ export class RoomScene extends Phaser.Scene {
     if (frames === 1) retex(this.player, key);
     else retex(this.player, key, Math.min(frames - 1, frame ?? standingFrame(info, frames >= 3 ? 1 : 0)));
     this.player.setFlipX(flip);
+    // the walk sheets of the worn sets have not all the same room under the soles: the patch lies under the ones drawn
+    this.contact?.setY(this.player.y - solesUp(standingRows(this.player.texture), this.player.scaleY));
   }
 
   /** Inside the walls, off the counter and the goods. */
