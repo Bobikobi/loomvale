@@ -87,7 +87,7 @@ Counted from `game/src/scenes/world.ts`, `sky.ts`, `rain.ts`, `light.ts`, `cues.
 | Cloud shade by day | 1 repeated patch, 4 weights (`CLOUD_BUCKETS` 0, 0.3, 0.55, 0.8); drift needs motion (`world.ts:2267`) | Not separate | Patch stands still |
 | Rain | Streaks and landing marks need motion; the cool wash is the light group (`world.ts:3019-3029`); `RAIN_MAX` 600 | The same scene's rain | The wash only, no drops |
 | Weather kinds | 3: clear, rain, fog (`WEATHERS`, `schema/src/index.ts:1212`); NATURE.md rows for overcast and snow are design only | Same | Same |
-| Dust motes in the sun shaft | 1 band, `#f8de62` at 6 percent, only on a cloudy late afternoon 15:30 to 16:30 (`SHAFT`, `light.ts`); dust needs motion | Same | Band yes, dust no |
+| Dust along the sun's line | On a dry, cloudy late afternoon from 15:30 (`SUN_DUST`, `light.ts`); needs motion. The band of light under it is off since 23.12 | Same | No |
 | Drifting motes, fireflies | `fx-mote` 1 x 1 px, at most 14 alive in view; `fx-fly` 2 x 2 px, at most 8, after dark (`world.ts:2076-2106`) | Same | **Different, see below** |
 | Butterflies, falling leaves | 6 and 10 at most, over the meadow and grove zones; both need motion (`world.ts:2107`) | Same | Off |
 | Birds crossing the sky | 1 or 2 silhouettes of 3 x 2 px every 20 to 40 s by day (`flyBirds`, `world.ts:3107`); motion only | Same | Off |
@@ -116,7 +116,7 @@ Each line is something a player would see missing or static. Size is in new pict
 |---|---|---|
 | A1 | On the medium phone the classic fog banks and clouds stand still, rain falls as a wash with no drops, butterflies, leaves, birds, sway, chimney smoke, the campfire loop and every burst or ground bit of a moment are off: the valley is nearly still on the phone the charter measures | 0 pictures, about 150 + 80 lines (step 1.2) |
 | A2 | No counter says how many lights, particles or full-screen layers a frame holds, so B14 to B16 cannot be checked and no new layer can show its cost | 0 pictures, about 200 + 100 lines (step 1.1) |
-| A3 | The sun is never seen and the shaft shows only on cloudy late afternoons | 0 pictures, about 60 lines |
+| A3 | The sun is never seen; the shaft is off since 23.12 and only its dust drifts on dry cloudy late afternoons | 0 pictures, about 60 lines |
 | A4 | Chimney smoke comes from one prop kind only; the town's other roofs and the tower have none | 0 new pictures (the drafts store holds the CC0 `fx-chimney-smoke` sheet), about 80 lines |
 | A5 | There are no falls in the valley at all: `waterfall` appears nowhere in `game/src` or `content/core`, while the key art and FIRST_MAP's plan have them | the falls are a place (#919); their spray and mist 1 effect sheet, about 120 lines |
 | A6 | A fish never leaps; the rise at dusk is a ring and a sound | 1 trout clip, about 70 lines |
@@ -160,7 +160,7 @@ at 1920 x 1080 and a clip beside its reference crop; a builder cannot sign one.
 | # | Moment (a sight) | Set against | Exists | Gap |
 |---|---|---|---|---|
 | M1 | Dawn fog lies in the hollows and on the river, thins as the sun climbs | The poster's banks in the hollows between the hilltop hall and the town (by eye); the river, FIRST_MAP x 650 to 850, y 400 to 540 | Banks (`sky.ts`), lit fog (painted) | Still on medium (A1) |
-| M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint, shaft on cloudy afternoons | A3 |
+| M2 | A low gold sun, warm light across the meadow, one shaft through the clouds | The poster's sun at the right edge (by eye) | Hour tint; the shaft is off since 23.12 | A3 |
 | M3 | Chimney smoke over the red roofs and from the tower's top | FIRST_MAP rows "the town" (x 240 to 720, y 440 to 640) and "tall tower" (x 278 to 342, y 445 to 550) | One prop kind | A4 |
 | M4 | Mist and spray at the falls on the west heights | FIRST_MAP row "the waterfall" (x 40 to 130, y 640 to 760) | No falls | A5 |
 | M5 | Glints on the river and a fish leaping | DECISIONS 2026-10-23: the key art clip bakes in river glints and two small fish jumps | Glints, glitter, a ring at dusk | A6 |

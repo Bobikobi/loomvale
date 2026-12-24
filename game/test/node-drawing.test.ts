@@ -39,9 +39,9 @@ afterAll(() => {
 });
 
 describe('the pick', () => {
-  test('a node with no list wears its sprite everywhere, and the valley of today is that', () => {
-    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource') expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
-    expect(Object.values(base.resources).some((r) => r.sprite_more)).toBe(false);
+  test('a node with no list wears its sprite everywhere: in the valley of today, all but the figs of the glade', () => {
+    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource' && !base.resources[i.source]!.sprite_more) expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
+    expect(Object.values(base.resources).filter((r) => r.sprite_more).map((r) => r.id)).toEqual(['ceosisrael/glade-figs']);
     expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
   });
 
@@ -180,7 +180,7 @@ describe('a further drawing is known by its family', () => {
   test('its foot is its own picture\'s, turned the way its family stands', () => {
     const foot = { left: -2, right: 6, below: 0 };
     const asked = new Set<string>();
-    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {} } as unknown as State });
+    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {}, player: { camp: [] } } as unknown as State });
     expect(discs(b)).toEqual(discs(base));
     for (const ref of MORE) expect(asked).toContain(ref);
   });

@@ -37,6 +37,16 @@ export function shadeAt(l: RoomLight, x: number, y: number): [number, number, nu
   return [0, 1, 2].map((c) => SHADE_FAR[c]! + (SHADE_NEAR[c]! - SHADE_FAR[c]!) * near) as [number, number, number];
 }
 
+/** The share kept under several lights: at each place the strongest of them, channel by channel, so two lights never add up to more than the day. */
+export function shadeUnder(lights: readonly RoomLight[], x: number, y: number): [number, number, number] {
+  const out: [number, number, number] = [...SHADE_FAR];
+  for (const l of lights) {
+    const s = shadeAt(l, x, y);
+    for (let c = 0; c < 3; c++) out[c] = Math.max(out[c]!, s[c]!);
+  }
+  return out;
+}
+
 /** A box in room units. */
 export interface RoomBox {
   x: number;
@@ -62,15 +72,16 @@ export function glowCrop(at: { x: number; y: number }, span: number, size: numbe
 }
 
 /** The room's shade at one texel a unit over the box (x, y, w, h), under `key`; made on the first visit, used again on every later one. */
-export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight, box: RoomBox): string | undefined {
+export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight | readonly RoomLight[], box: RoomBox): string | undefined {
   if (scene.textures.exists(key)) return key;
+  const lights = 'x' in l ? [l] : l;
   const tex = scene.textures.createCanvas(key, box.w, box.h);
   if (!tex) return undefined;
   const g = tex.getContext();
   const img = g.createImageData(box.w, box.h);
   for (let y = 0; y < box.h; y++) {
     for (let x = 0; x < box.w; x++) {
-      const [r, gr, b] = shadeAt(l, box.x + x + 0.5, box.y + y + 0.5);
+      const [r, gr, b] = shadeUnder(lights, box.x + x + 0.5, box.y + y + 0.5);
       img.data.set([Math.round(255 * r), Math.round(255 * gr), Math.round(255 * b), 255], (y * box.w + x) * 4);
     }
   }
