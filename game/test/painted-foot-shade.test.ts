@@ -142,7 +142,7 @@ describe('the shade of the minutes round this one', () => {
   };
   const settle = (share: ShadeShare): number => {
     let calls = 0;
-    while (share.waiting) calls++, share.next();
+    for (; share.waiting; calls++) share.next();
     return calls;
   };
 
