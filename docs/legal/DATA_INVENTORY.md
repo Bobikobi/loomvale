@@ -60,7 +60,7 @@ All keys are `localStorage` of the site's origin, read and written by the page's
 | LC-6 | LIVE | `s1.reported.<record id>`: a flag that this browser already sent a report for that record. | One report per record per browser. | The visitor's browser. | Until cleared. | The visitor. | `game/src/net/s1.ts` |
 | LC-7 | BUILT | `openfold.server-content.1`: the content tag of the last world shown from the game server. Only written by a build that names a server. | To say "the valley was updated". | The visitor's browser. | Until cleared. | The visitor. | `game/src/remote.ts`, `game/src/config.ts` |
 | LC-8 | LIVE | `loomvale-tree-gate` in `sessionStorage` on `/hub/tree/`: the team's own password, only if the visitor types one. It is cleared when the tab closes. A visitor without it stores nothing. | To keep a team page open for the tab. | The visitor's browser. | The tab. | The visitor. | `web/src/pages/hub/tree.astro` |
-| LC-9 | PENDING | `openfold.music.1`: which instruments play the music, the sampled ones or the synth. Written only when the player flips the switch. | To keep the player's choice. | The visitor's browser. | Until cleared. | The visitor. | `game/src/audio/source.ts`, `game/src/audio/index.ts` |
+| LC-9 | BUILT | `openfold.music.1`: which instruments play the music, the sampled ones or the synth. Written only when the player flips the switch. | To keep the player's choice. | The visitor's browser. | Until cleared. | The visitor. | `game/src/audio/source.ts`, `game/src/audio/index.ts` |
 
 ## E. Third parties the visitor's browser reaches on its own (LIVE)
 
