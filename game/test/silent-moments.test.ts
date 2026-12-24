@@ -88,6 +88,7 @@ test('a bite sounds once as the float dips, before the plop, and again on a new 
   const world = Object.assign(Object.create(WorldScene.prototype) as { workTick(session: typeof s): void }, {
     auto: { kind: 'fish', node: 'pool', start: 0, ms: 3000, unit: 0, hits: 0 },
     b: { instances: { pool: { x: 1, y: 1 } } },
+    nearer: { to: [0, 0], at: [0, 0], drawn: [0, 0] },
     time: { now: 0 },
     fishing: { phase: vi.fn() },
     ready: () => true,

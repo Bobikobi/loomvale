@@ -1,13 +1,13 @@
 /**
  * The axe meets the trunk (decisions/2026-12-24-axe-meets-the-trunk.md): from the side the drawn figure stands nearer to the tree it fells by its race's own
- * `FELL_NEARER`, and in its blow the blade lies on the trunk's wood. Read from the pictures as the painted land draws them: the figure at its feet beside
+ * `FELL_NEARER`, and in its blow at least half of the blade's width lies on the trunk's wood, the head short of the trunk's middle. Read from the pictures as the painted land draws them: the figure at its feet beside
  * the tree, the axe on its grip in the hand's mark, the oak on its own tile. The work shows the clip's first second (one unit), so only those frames count.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Kit } from '@game/schema';
 import { describe, expect, test } from 'vitest';
-import { FELL_NEARER, FELL_TREE, workStand } from '../../game/src/clips';
+import { FELL_NEARER, FELL_TREE, NEARER_PX_S, workStand } from '../../game/src/clips';
 import { BODY_ART_PX, GROUND_FIND, feetBelowAnchor } from '../../game/src/contact';
 import { buildCast, opaqueHeight } from '../src/kit/cast-scale';
 import { REPO_ROOT } from '../src/load';
@@ -49,8 +49,17 @@ const iron = pixels(AXE, (x) => x < 34);
 /** The pictures of each race's blow: the swing at its lowest reach, before the body draws back. A swing that passes before the crown is no blow. Named by eye from the clip. */
 const BLOW: Readonly<Record<string, readonly number[]>> = { 'core/elf': [20, 21], 'core/skeleton': [29, 30] };
 
-/** The px of iron on the wood in each frame of the first second, the figure on the next tile to the right (facing left) or to the left, drawn `along` nearer and `up` higher. The oak never stands mirrored (plantlook.ts), the figure and its axe do. */
-function onWood(name: string, [along, up]: readonly [number, number], facing: 'left' | 'right' = 'left'): number[] {
+/** the px of iron on the wood, the share of the blade's width whose px lie mostly on it, and how far the head's tip is short of the trunk's middle (art px) */
+interface Lies {
+  onWood: number;
+  width: number;
+  short: number;
+}
+/** the trunk stands in its tile's middle, in art px */
+const MIDDLE = (T / 2) * 4;
+
+/** Where the iron lies in each frame of the first second and how much of it is on the wood, the figure on the next tile to the right (facing left) or to the left, drawn `along` nearer and `up` higher. The oak never stands mirrored (plantlook.ts), the figure and its axe do. */
+function axeAt(name: string, [along, up]: readonly [number, number], facing: 'left' | 'right' = 'left'): Lies[] {
   const s = sprites[name]!;
   const clip = s.clip!;
   const { grip } = sprites[AXE]!;
@@ -60,28 +69,37 @@ function onWood(name: string, [along, up]: readonly [number, number], facing: 'l
   let bottom = -1;
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (png.data[(y * png.width + x) * 4 + 3]! > 0) bottom = y;
   const foot = clip.anchor[1] - feetBelowAnchor(bottom, clip.anchor[1]) * (1 / BODY_ART_PX - 1);
-  const out: number[] = [];
+  const out: Lies[] = [];
   for (let f = 0; f * clip.frame_ms < 1000; f++) {
     const [hx, hy] = clip.hand![f]!;
     const gx = 1.5 * T - along + (hx - s.w / 2) * body;
     const gy = T - up + (hy - foot) * body;
     const turn = ((clip.hand_tool![f]![0] - grip!.rest_deg) * Math.PI) / 180;
-    const hit = new Set<string>();
+    const all = new Set<string>();
     for (const [px, py] of iron) {
       const dx = (px + 0.5 - grip!.point[0]) * tool;
       const dy = (py + 0.5 - grip!.point[1]) * tool;
       const x = gx + dx * Math.cos(turn) - dy * Math.sin(turn);
       const at = cell(facing === 'left' ? x : T - x, gy + dx * Math.sin(turn) + dy * Math.cos(turn));
-      if (wood.has(at)) hit.add(at);
+      all.add(at);
     }
-    out.push(hit.size);
+    const columns = new Map<number, number[]>();
+    for (const at of all) {
+      const col = Number(at.split(',')[0]);
+      columns.set(col, [...(columns.get(col) ?? []), wood.has(at) ? 1 : 0]);
+    }
+    const covered = [...columns.values()].filter((c) => c.reduce((a, b) => a + b, 0) * 2 >= c.length).length;
+    const cols = [...columns.keys()];
+    out.push({ onWood: [...all].filter((at) => wood.has(at)).length, width: covered / columns.size, short: facing === 'left' ? Math.min(...cols) - MIDDLE : MIDDLE - 1 - Math.max(...cols) });
   }
   return out;
 }
 
-/** art px of iron that must lie on the wood in the blow, and that never may: the axe would stand in the trunk's middle */
+/** art px of iron that must lie on the wood in every picture of the blow */
 const MEETS = 20;
-const BURIED = 90;
+/** The picture in which the blow is seen to land, and the share of the blade's width that lies on bark in it. */
+const LANDS: Readonly<Record<string, number>> = { 'core/elf': 20, 'core/skeleton': 30 };
+const WIDTH = 0.5;
 
 describe('the axe meets the trunk from the side', () => {
   test('the oak is read at its cut height', () => {
@@ -94,13 +112,19 @@ describe('the axe meets the trunk from the side', () => {
   for (const [name, s] of fells) for (const facing of ['left', 'right'] as const) {
     test(`${name}, facing ${facing}: from the tile's middle the blade misses, from its own spot it meets the wood`, () => {
       const blow = BLOW[s.clip!.race]!;
-      const far = onWood(name, [0, 0], facing);
-      const near = onWood(name, FELL_NEARER[s.clip!.race]!, facing);
-      expect(blow.map((f) => far[f])).toEqual(blow.map(() => 0));
+      const far = axeAt(name, [0, 0], facing);
+      const near = axeAt(name, FELL_NEARER[s.clip!.race]!, facing);
+      expect(blow.map((f) => far[f]!.onWood)).toEqual(blow.map(() => 0));
       for (const f of blow) {
-        expect(near[f], `frame ${f}: ${near.join(' ')}`).toBeGreaterThanOrEqual(MEETS);
-        expect(near[f], `frame ${f}: ${near.join(' ')}`).toBeLessThanOrEqual(BURIED);
+        expect(near[f]!.onWood, `frame ${f}`).toBeGreaterThanOrEqual(MEETS);
+        expect(near[f]!.short, `frame ${f}: the head passes the trunk's middle`).toBeGreaterThanOrEqual(0);
       }
+      expect(near[LANDS[s.clip!.race]!]!.width).toBeGreaterThanOrEqual(WIDTH);
+    });
+    test(`${name}, facing ${facing}: from any corner of its tile the figure is in place before the first blow`, () => {
+      const beside = facing === 'left' ? T : -T;
+      const ways = [-T / 2, T / 2].flatMap((x) => [-T / 2, T / 2].map((y) => Math.hypot(...workStand(FELL_TREE, s.clip!.race, facing, [beside + x, y]))));
+      expect((Math.max(...ways) / NEARER_PX_S) * 1000).toBeLessThan(BLOW[s.clip!.race]![0]! * s.clip!.frame_ms);
     });
   }
   test('wherever in the tile the body stands, the figure is drawn on the one spot', () => {

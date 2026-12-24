@@ -598,13 +598,13 @@ export function easeBack(from: readonly [number, number], to: readonly [number, 
  * of the trunk. Display only: the tile, the reach and the camera stay. A race with no axe in its hand yet has no row.
  */
 export const FELL_NEARER: Readonly<Record<string, readonly [along: number, up: number]>> = {
-  'core/elf': [3, 3.5],
-  'core/skeleton': [5, 1.5],
+  'core/elf': [5, 3.5],
+  'core/skeleton': [7, 1.5],
 };
 /** The tree the measures are read off; a fallen log is chopped by the same work and lies elsewhere. */
 export const FELL_TREE = 'core/base-kit:props/tree_oak';
 /** The figure goes there and back at this many game px a second: from any place in the tile it is there before the first blow. */
-export const NEARER_PX_S = 24;
+export const NEARER_PX_S = 32;
 const IN_PLACE: readonly [number, number] = [0, 0];
 
 /**
