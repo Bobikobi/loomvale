@@ -20,6 +20,7 @@ import type { RegionCardDef, WeatherName } from '@game/schema';
 import { OVERCAST } from './painted-sun';
 import { FOG_DAY_FLOOR } from './rain';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from './sky';
+import { seasonOf } from './season';
 
 /** A day of the sky as the kernel hands it out: its word, and one 32-bit draw for the region and the day. */
 export interface SkyDay {
@@ -190,7 +191,7 @@ export interface Air {
   sun: number;
   /** moonlight reaching the ground: the moon's face by the night, less the cloud */
   moon: number;
-  /** where the real year stands, 0 to 4; 0 until the seasons are built */
+  /** where the real year stands, 0 to 4 (season.ts): a whole number is the middle of a season, 0 and 4 winter's */
   season: number;
   /** the share of the sky that is covered; from the card's deck up it is one deck with no gaps */
   cloud: number;
@@ -223,7 +224,7 @@ export const newAir = (): Air => ({
 
 /**
  * The air at `tick`, written into `out` (one reused object, no allocation a call beyond a rain day's spell plan).
- * `sky.today` is the weather day the tick falls in; `dateMs` is the real date, for the moon.
+ * `sky.today` is the weather day the tick falls in; `dateMs` is the real date, for the moon and the season.
  */
 export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out: Air): Air {
   const D = sky.dayLengthMs;
@@ -292,7 +293,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   const haze = card['haze.max'] * (sky.today.word === 'rain' ? start * (1 - ramp(x, 0, 2 * hour)) : start + (hazeBy(sky.today, sky.yesterday) - start) * (x / D));
 
   out.sun = sun;
-  out.season = 0;
+  out.season = seasonOf(dateMs);
   out.cloud = cloud;
   out.rain = rain;
   out.wind.strength = strength;
