@@ -1,0 +1,29 @@
+[
+ {
+  "name": "lit-count-moving-2200",
+  "at": [
+   22,
+   3
+  ],
+  "hour": "22:00",
+  "sky": "clear",
+  "facing": "down",
+  "moving": true,
+  "hold": [
+   "nomist",
+   "nofog"
+  ]
+ },
+ {
+  "name": "lit-count-still-2200",
+  "at": [
+   22,
+   3
+  ],
+  "hour": "22:00",
+  "sky": "clear",
+  "facing": "down",
+  "moving": false,
+  "hold": []
+ }
+]
