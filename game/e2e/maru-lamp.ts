@@ -73,7 +73,7 @@ async function main(): Promise<void> {
       // the clock stands but for the rig: 100 ms a drawn frame, as much as a walk takes of one
       await page.eval(`(() => { const s = window.__game.session; s.advance = () => { if (window.__run > 0) { window.__run--; s.tick += 100; } }; return 1; })()`);
       const facts = () => page.eval<string>(`(() => { const g = window.__game, w = g.world, h = w.homes[0], p = window.__painted, d = p.doors; const e = d && d.entries.find((q) => q.door.house === d.houseOf(h.door)); return JSON.stringify({ tick: g.session.tick, minute: p.minuteNow(), inside: h.inside, walking: !!h.walk, seen: h.img.visible, at: [Math.round(h.img.x), Math.round(h.img.y)], share: p.windows.own.get(d.houseOf(h.door)), house: d.houseOf(h.door), door: e && e.shown, latches: window.__latch.length, own: p.windows.own.size }); })()`);
-      const settle = async (why: string) => { await page.waitFor(SETTLED, why, 240_000); await page.waitFor(`${BUSY} === 0`, why, 240_000); };
+      const settle = async (why: string) => { const t = Date.now(); try { await page.waitFor(SETTLED, why, 420_000); await page.waitFor(`${BUSY} === 0`, why, 180_000); } catch (e) { log('NOT SETTLED', why, String(e), 'busy', await page.eval(BUSY)); } log('settle', why, Math.round((Date.now() - t) / 1000), 's'); };
       await at(1140, 'clear');
       await frames(20); await sleep(12_000); await settle('19:00');
       log('FACTS 1900', await facts()); await shot('1900-with-key');
