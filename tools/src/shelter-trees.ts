@@ -151,5 +151,6 @@ export async function writeShelter(repo = REPO_ROOT): Promise<number> {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(`${SHELTER}: ${await writeShelter()} trees`);
+  // never awaited up here: the check it asks for reads this file too, and the two would wait for each other
+  void writeShelter().then((n) => console.log(`${SHELTER}: ${n} trees`));
 }
