@@ -17,6 +17,8 @@ export interface Standing {
   /** the outward direction of the silhouette at the pixel, times how near to an edge it lies (0 in the middle of a stand): -127 to 127 */
   nx: Int8Array;
   ny: Int8Array;
+  /** the still water is written into the mask (WATER); a field made before the land's water was read has none yet */
+  water?: boolean;
 }
 
 /** The mask's value on still water with nothing standing over it. */

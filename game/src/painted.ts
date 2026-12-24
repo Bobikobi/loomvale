@@ -5104,9 +5104,10 @@ export class PaintedMount {
       // no piece came or went: only the water may have been read since. It has no facing, so it is written into the field that serves, which is then a new one to whoever keeps a copy
       const had = this.standingField;
       if (!had || !this.waterReach || this.standingWater === this.waterReach) return;
+      // in one step: the field is being read, and a box filled between two slices would hold half a river
       this.standingWater = this.waterReach;
-      yield* markWater(this.waterReach, had.data.mask, WATER);
-      this.standingField = { ...had, data: { ...had.data } };
+      for (const _ of markWater(this.waterReach, had.data.mask, WATER)) void _;
+      this.standingField = { ...had, data: { ...had.data, water: true } };
       return;
     }
     this.standingTurn ^= 1;
@@ -5131,7 +5132,7 @@ export class PaintedMount {
     const water = this.waterReach;
     if (water) yield* markWater(water, set.mask, WATER);
     this.standingWater = water;
-    this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
+    this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny, water: water !== undefined }, ox: this.origin[0], oy: this.origin[1] };
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
 
