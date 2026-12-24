@@ -79,6 +79,72 @@
    "subject": "log",
    "view": "side",
    "detail": "the same size, pose and direction as the reference; reddish orange-brown pine bark broken into large flat scaly plates with dark cracks between them, two small round knots where branches were cut; the cut end on the right is clean and very pale cream wood with three thin round rings and a small round darker middle, one drop of amber resin at its edge; clearly redder bark and paler wood than the reference; no moss, no leaves"
+  },
+  {
+   "name": "pine_cut",
+   "ref": "items/log",
+   "what": "sawn end of a felled pine trunk",
+   "width": 16,
+   "height": 16,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood",
+    "skin"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  },
+  {
+   "name": "pine_cut_small",
+   "ref": "items/log",
+   "what": "sawn end of a felled pine trunk",
+   "width": 16,
+   "height": 16,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood",
+    "skin"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  },
+  {
+   "name": "oak_cut",
+   "ref": "props/log_fallen",
+   "what": "sawn end of a felled oak trunk",
+   "width": 32,
+   "height": 32,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  },
+  {
+   "name": "oak_cut_small",
+   "ref": "props/log_fallen",
+   "what": "sawn end of a felled oak trunk",
+   "width": 16,
+   "height": 16,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
   }
  ]
 }
