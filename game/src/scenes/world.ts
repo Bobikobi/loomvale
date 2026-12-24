@@ -5561,7 +5561,9 @@ export class WorldScene extends Phaser.Scene {
     this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
     const date = (this.realDate ??= new RealDate(this.b.params.day_length_ms));
     // the world's own number of the day, not the player's: everyone under one sky has one evening
-    this.gradeRows = eveningRowsOf(m.scene, seasonOf(date.at(s.tick)), skyNumber(s.state, day), sky, cloud);
+    // trial only, never lands: days 200 to 207 are the evenings between the picked ones
+    const pick = ([[3, 1, 'rain', 3], [3, 0, 'clear', 0], [1, 1, 'clear', 0], [1, 0, 'rain', 3], [2.4, 0, 'clear', 0], [2.4, 1, 'rain', 3], [0.5, 0, 'clear', 0], [0.5, 1, 'clear', 0]] as const)[day - 200];
+    this.gradeRows = pick ? eveningRowsOf(m.scene, pick[0], pick[1], pick[2], pick[3]) : eveningRowsOf(m.scene, seasonOf(date.at(s.tick)), skyNumber(s.state, day), sky, cloud);
   }
 
   private shadeFor(s: GameSession): void {
