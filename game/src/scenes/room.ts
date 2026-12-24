@@ -87,7 +87,7 @@ export type Look = 'food';
  */
 export function queueRoomSheets(scene: Phaser.Scene, b: Bundle, npcId: string, playerFrame: (dir: Dir, pose: string, look: Facing8) => { key: string }): boolean {
   const refs = new Set<string>();
-  // a shop drawn as one painting takes no piece of the kit; a home's cellar and the room of a painting that did not come are built from them
+  // a shop drawn as one painting takes no piece of the kit; a home's cellar is built from them. The plain room of a shop whose painting did not come shows the sheets the game started with
   if (b.npcs[npcId]?.home || !HOUSES[npcId]) for (const n of [...FOOD_PROPS, ...HOME_PROPS]) refs.add(`core/base-kit:props/${n}`);
   for (const dir of FACINGS) for (const look of LOOKS) refs.add(playerFrame(dir, 'walk', look).key);
   // whose room it is may be in it, at home (home-hours.ts) or behind the counter: their still, or every sheet of their own
@@ -433,6 +433,8 @@ export class RoomScene extends Phaser.Scene {
     host.setData('base', scale).setScale(scale);
     if (tall) host.setOrigin(0.5, tall.origin);
     if (own) this.hostLife = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
+    // one with no sheets of their own breathes, no more
+    else if (RICH.motion) this.tweens.add({ targets: host, scaleY: scale * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     for (const c of cellsOf([x, y, w, h])) {
       this.solid.add(c);
       this.faces.set(c, this.talkFace);

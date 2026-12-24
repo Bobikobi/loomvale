@@ -9,9 +9,9 @@ import { SHADE_DEPTH, SHADE_FAR, shadeUnder } from '../src/room-shade';
 import { MOTES, type WindowLook } from '../src/room-window';
 
 const dir = join(__dirname, '..', 'painted', 'rooms');
-/** What the walk map calls a piece, by its row in the house's sheet; the chimney is part of the wall and has no row. */
 /** The rows a house has at least, by its sheet: every thing in it is an object of its own. */
 const LEAST: Readonly<Record<string, number>> = { 'maru-house': 81, 'pell-shop': 40 };
+/** What the walk map calls a piece, by its row in the house's sheet; the chimney is part of the wall and has no row. */
 const ROW: Readonly<Record<string, string>> = {
   map: 'maru_map', bed: 'house_bed', desk: 'maru_desk', bucket: 'water_bucket', 'coat pegs': 'peg_rail', stairs: 'stair_rail', post: 'house_post', 'low wall, up the room': 'low_wall_side',
   'low wall, along the front': 'low_wall_front', jar: 'tall_jar', sack: 'grain_sack', hearth: 'stone_hearth', mat: 'woven_floor_mat', 'broom and jug': 'broom',
