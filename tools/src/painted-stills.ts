@@ -236,7 +236,7 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
 async function countLit(page: Page, name: string): Promise<void> {
   // every drawing seen from outside: the pieces with her sprite before them, and what the drawing added to the pool's counters
   await page.eval(`(() => { const P = window.__game.world.pool; if (!P || window.__seen) return 0; const S = window.__seen = { behind: 0, max: {}, sum: {}, calls: 0, most: 0 };
-    const N = ['redraw', 'steadyFill', 'coverSkip', 'coverLook', 'rasterSaved', 'rasterLaid', 'keepCalls', 'steadyWait', 'steadyDark'], u = P.update;
+    const N = ['redraw', 'steadyFill', 'coverSkip', 'coverLook', 'rasterSaved', 'rasterLaid', 'keepCalls', 'steadyWait', 'steadyDark', 'steadyNone', 'whyNew', 'whyPlace', 'whyLight', 'whyShade', 'whyOther'], u = P.update;
     P.update = function (v, l, w, ...a) { const c = this.counters, was = N.map((k) => c[k] ?? 0); S.behind = (w.casters ?? []).filter((x) => x.steady && x.covers && x.covers.some((k) => String(k.key).includes('chars/'))).length;
       const r = u.call(this, v, l, w, ...a); S.calls++; S.most = Math.max(S.most, S.behind); N.forEach((k, i) => { const d = (c[k] ?? 0) - was[i]; S.sum[k] = (S.sum[k] ?? 0) + d; S.max[k] = Math.max(S.max[k] ?? 0, d); }); return r; };
     return 1; })()`);
