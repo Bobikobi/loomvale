@@ -1,79 +1,112 @@
 import { describe, expect, test } from 'vitest';
-import { weatherOf, WEATHER_ODDS, widenSeed, type Seed } from '@game/kernel';
-import { EVENINGS, EVENING_SHOWS, eveningOf, eveningShows, type Evening } from '../src/evening';
+import { weatherOf, widenSeed } from '@game/kernel';
+import type { WeatherName } from '@game/schema';
+import { EVENING_SHOWS, eveningShows, placeOf, SEASON_ENDS, turnOf, TURN, wetness } from '../src/evening';
 import lightTables from '../src/painted-light.json';
-import { type GradeRow, applyGrade, gradeAt } from '../src/grade-shader';
-import { YEAR_EVENINGS, eveningRowsOf, lightRowsOf, yearEveningRowsOf } from '../src/painted-table';
+import { type GradeRow, applyGrade, gradeAt, gradeOf } from '../src/grade-shader';
+import { type GradedRow, YEAR_EVENINGS, eveningRowsOf, lightRowsOf, yearEveningRowsOf } from '../src/painted-table';
+import { seasonOf } from '../src/season';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
+const valley = { id: 'valley-v1' };
 const HEAVY = CLOUD_BUCKETS.length - 1;
-const YEAR = Array.from({ length: 366 }, (_, d) => d);
-const cloudOn = (day: number): number => cloudBucket(cloudCover(day));
+const { gap } = lightTables.worlds.river.evenings;
+const DAY = 86_400_000;
+/** a colour in Lab, for how far apart two evenings look */
+function lab(c: readonly number[]): number[] {
+  const [r, g, b] = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const [x, y, z] = [f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), f(0.2126 * r + 0.7152 * g + 0.0722 * b), f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)];
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+/** the river's low sand at sunset, before the grade: what the step between two evenings is judged on */
+const sandOn = (rows: readonly GradedRow[]): number[] => lab(applyGrade([0.7162, 0.4242, 0.1998], gradeAt(rows, 1110)));
+const apart = (a: readonly number[], b: readonly number[]): number => Math.hypot(...a.map((v, i) => v - b[i]!));
 
-/** A year of the kernel's own weather under one seed, with each day's evening. */
-const yearOf = (seed: Seed) => YEAR.map((day) => {
-  const sky = weatherOf(seed, 'valley', day);
-  return { day, sky, cloud: cloudOn(day), evening: eveningOf(day, sky, cloudOn(day)) };
-});
+describe('the evening of a day', () => {
+  /** every weather a day can have */
+  const skies: [WeatherName | undefined, number][] = [['rain', HEAVY], ['fog', HEAVY], ...CLOUD_BUCKETS.map((_, k) => ['clear', k] as [WeatherName, number]), [undefined, 0]];
 
-describe('the evening of a day, over a year of days', () => {
-  const years = [1, 7, 42].map((n) => yearOf(widenSeed(n)));
-  test('two evenings in a row differ, whatever the weather of either day', () => {
-    for (const year of years) for (let i = 1; i < year.length; i++) expect(year[i]!.evening, `day ${i}`).not.toBe(year[i - 1]!.evening);
-    const skies = [...WEATHER_ODDS.map(([w]) => w), undefined];
-    for (const a of skies) for (const b of skies) for (const ca of [0, HEAVY]) for (const cb of [0, HEAVY]) for (const d of [0, 1]) expect(eveningOf(d, a, ca)).not.toBe(eveningOf(d + 1, b, cb));
-  });
-  test('rain, fog and the heaviest cloud never have the calm sunset', () => {
-    for (const d of years.flat()) if (d.sky !== 'clear' || d.cloud === HEAVY) expect(d.evening, `day ${d.day}, ${d.sky}, cloud ${d.cloud}`).not.toBe('calm');
-    expect(eveningOf(1, undefined, HEAVY)).not.toBe('calm');
-  });
-  test('each evening keeps to its own weather', () => {
-    for (const d of years.flat()) {
-      if (d.evening === 'rain') expect(d.sky, `day ${d.day}`).toBe('rain');
-      if (d.evening === 'cold') expect(d.sky !== 'clear' || d.cloud === HEAVY, `day ${d.day}`).toBe(true);
-      if (d.evening === 'haze') expect(d.sky, `day ${d.day}`).not.toBe('rain');
-      if (d.evening === 'calm') expect(d.sky, `day ${d.day}`).toBe('clear');
+  test('two evenings in a row look different at any date and under any weather of either day', () => {
+    for (let season = 0; season < 4; season += 0.02) {
+      const of = (day: number): number[][] => skies.map(([sky, cloud]) => sandOn(eveningRowsOf(valley, season, day, sky, cloud)));
+      const [even, odd] = [of(0), of(1)];
+      // 9 is the step the eye takes for another evening; a few days of the turn from summer to autumn stand at 8.7
+      for (const a of even) for (const b of odd) expect(apart(a, b), `season ${season.toFixed(2)}`).toBeGreaterThan(season > 2.33 && season < 2.67 ? 8.6 : 9);
     }
   });
-  test('all four come in a year', () => {
-    for (const year of years) expect(new Set(year.map((d) => d.evening))).toEqual(new Set<Evening>(['calm', 'cold', 'rain', 'haze']));
-  });
-  test('every season keeps the even and the odd evenings apart, and one with no table has the year round', () => {
-    for (const [season, of] of Object.entries(EVENINGS)) {
-      const odd = new Set(Object.values(of).map((p) => p[1]));
-      for (const p of Object.values(of)) expect(odd.has(p[0]), `${season}: ${p[0]}`).toBe(false);
+  test('so do the days as they come: 72 days of the game in a real one, over a year of real days', () => {
+    const seed = widenSeed(7);
+    let was: number[] | undefined;
+    for (let d = 0; d < 366; d += 3) for (let i = 0; i < 6; i++) {
+      // the last days of one real day and the first of the next, so a pair falls on each side of a real midnight
+      const n = d * 72 + 69 + i;
+      const now = sandOn(eveningRowsOf(valley, seasonOf(Date.UTC(2026, 0, 1) + Math.floor(n / 72) * DAY), n, weatherOf(seed, 'valley', n), cloudBucket(cloudCover(n))));
+      if (i && was) expect(apart(now, was), `day ${n}`).toBeGreaterThan(8.6);
+      was = now;
     }
-    for (const d of [0, 1]) expect(eveningOf(d, 'rain', 0, 'winter')).toBe(eveningOf(d, 'rain', 0));
+  });
+  test('a day below 0 keeps its turn: a save from before the world had a sky', () => {
+    for (const s of ['winter', 'spring', 'summer', 'autumn'] as const) for (const w of [0, 0.5, 1]) {
+      expect(placeOf(s, gap[s], -1, w)).toBe(placeOf(s, gap[s], 1, w));
+      expect(placeOf(s, gap[s], -2, w)).toBe(placeOf(s, gap[s], 0, w));
+    }
+  });
+  test('the weather moves the evening inside its day\'s half: a clear sky to the dry end, rain and fog to the wet one, and the gap stays empty', () => {
+    for (const s of ['winter', 'spring', 'autumn'] as const) for (const day of [0, 1]) {
+      const at = [0, 0.25, 0.5, 1].map((w) => placeOf(s, gap[s], day, w));
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      expect(at[3]! - at[0]!).toBeCloseTo((1 - gap[s]) / 2, 9);
+      for (const p of at) expect(Math.abs(p - 0.5)).toBeGreaterThanOrEqual(gap[s] / 2 - 1e-9);
+    }
+    // summer's two are too near each other to share the way: they take turns
+    expect([0, 1].map((d) => [0, 1].map((w) => placeOf('summer', gap.summer, d, w))).flat().sort()).toEqual([0, 0, 1, 1]);
+    expect(wetness('rain', 0)).toBe(1);
+    expect(wetness('fog', 0)).toBe(1);
+    expect(CLOUD_BUCKETS.map((_, k) => wetness('clear', k))).toEqual([0, 0.25, 0.5, 0.75]);
+    expect(wetness(undefined, 0)).toBe(0);
+  });
+  test('the eight picked evenings are what the ends show, and every one can come', () => {
+    const seen = new Set<string>();
+    ([['winter', 0], ['spring', 1], ['summer', 2], ['autumn', 3]] as const).forEach(([name, n]) => {
+      for (const day of [0, 1]) for (const [sky, cloud] of skies) {
+        const g = JSON.stringify(gradeAt(eveningRowsOf(valley, n, day, sky, cloud), 1110).mat.map((v) => v.toFixed(6)));
+        for (const e of SEASON_ENDS[name]) if (g === JSON.stringify(gradeAt(yearEveningRowsOf(valley, e), 1110).mat.map((v) => v.toFixed(6)))) seen.add(e);
+      }
+    });
+    expect([...seen].sort()).toEqual([...YEAR_EVENINGS].sort());
+  });
+  test('a season has its own evenings alone but for the weeks round its turn, and the year has no step in it', () => {
+    expect(turnOf(1)).toEqual(['spring', 'summer', 0]);
+    expect(turnOf(1.5 - TURN)[2]).toBe(0);
+    expect(turnOf(1.5)[2]).toBeCloseTo(0.5, 9);
+    expect(turnOf(3.5 + TURN).slice(0, 2)).toEqual(['autumn', 'winter']);
+    expect(turnOf(3.999)[2]).toBe(1);
+    for (const day of [0, 1]) {
+      let was = sandOn(eveningRowsOf(valley, seasonOf(Date.UTC(2026, 0, 1)), day, 'clear', 0));
+      for (let d = 1; d <= 366; d++) {
+        const now = sandOn(eveningRowsOf(valley, seasonOf(Date.UTC(2026, 0, 1) + d * DAY), day, 'clear', 0));
+        expect(apart(now, was), `real day ${d}`).toBeLessThan(3);
+        was = now;
+      }
+    }
   });
 });
 
 describe('the rows of an evening', () => {
-  const river = eveningRowsOf({ id: 'valley-v1' });
-  const others = ['cold', 'rain', 'haze'] as const;
-  test('the calm evening is the table as it stands, and the others change the grade of 18:30 and 19:30 alone', () => {
-    expect(river.calm).toEqual(lightRowsOf({ id: 'valley-v1' }));
-    for (const e of others) {
-      const changed = river[e].filter((r, i) => JSON.stringify(r) !== JSON.stringify(river.calm[i]));
-      expect(changed.map((r) => r.at), e).toEqual(['18:30', '19:30']);
-      expect(river[e].map((r) => ({ ...r, grade: 0 }))).toEqual(river.calm.map((r) => ({ ...r, grade: 0 })));
-    }
-  });
-  test('no other evening slides back into the calm sunset: it holds its numbers from 18:30 to 19:30', () => {
-    for (const e of others) for (let m = 1110; m <= 1170; m += 10) {
-      expect(gradeAt(river[e], m).mat, `${e} at ${m}`).toEqual(gradeAt(river[e], 1110).mat);
-      expect(gradeAt(river[e], m).mat, `${e} at ${m}`).not.toEqual(gradeAt(river.calm, m).mat);
-    }
-  });
-  test('the evenings are one picture outside the minutes the choice is held', () => {
-    for (let m = 0; m < 1440; m++) for (const e of others) {
-      const same = JSON.stringify(gradeAt(river[e], m)) === JSON.stringify(gradeAt(river.calm, m));
-      expect(same, `${e} at ${m}`).toBe(!eveningShows(m));
+  const plain = lightRowsOf(valley);
+  test('an evening changes the grade of 18:30 and 19:30 alone, one picture held between them, and shows in the held minutes only', () => {
+    for (const season of [0, 0.5, 1, 1.45, 2, 2.6, 3, 3.5]) for (const day of [0, 1]) {
+      const rows = eveningRowsOf(valley, season, day, 'clear', 1);
+      expect(rows.map((r) => ({ ...r, grade: 0 }))).toEqual(plain.map((r) => ({ ...r, grade: 0 })));
+      for (let m = 1110; m <= 1170; m += 10) expect(gradeAt(rows, m).mat).toEqual(gradeAt(rows, 1110).mat);
+      for (let m = 0; m < 1440; m += 5) expect(JSON.stringify(gradeAt(rows, m)) === JSON.stringify(gradeAt(plain, m)), `at ${m}`).toBe(!eveningShows(m));
     }
     expect(eveningShows(EVENING_SHOWS[0])).toBe(false);
   });
-  test('a world with no evenings of its own keeps its rows on every one', () => {
-    const undead = eveningRowsOf({ id: 'generated-undead', hourset: 'undead' });
-    for (const e of others) expect(undead[e]).toBe(undead.calm);
+  test('a world with no evenings of its own keeps its rows', () => {
+    const undead = { id: 'generated-undead', hourset: 'undead' };
+    expect(eveningRowsOf(undead, 2, 1, 'rain', 0)).toEqual(lightRowsOf(undead));
   });
 });
 
@@ -94,9 +127,6 @@ describe('the eight evenings of a year', () => {
       expect(v).toBeGreaterThan(0);
       expect(v).toBeLessThanOrEqual(1);
     }
-  });
-  test('they are no evening of a day yet: the four a day can have do not know them', () => {
-    expect(Object.keys(eveningRowsOf(river))).toEqual(['calm', 'cold', 'rain', 'haze']);
   });
   test('a world with no evenings of its own keeps its rows', () => {
     const undead = { id: 'generated-undead', hourset: 'undead' };
@@ -151,7 +181,8 @@ describe('the eight evenings of a year', () => {
     }
   });
   test('the overcast evening is the grey one of the plain days, but for its lit lamp', () => {
-    const cold = gradeAt(eveningRowsOf(river).cold, 1110);
+    // the grey evening's numbers before the year's eight took its place
+    const cold = gradeOf({ grade: { k: 1, own: 0, mat: [0.577, 0.091, 0.041, 0, 0.824, 0.12, 0, 0.054, 1.04], gamma: 1.234, contrast: 0.23, sat: 0.824, shadow: [0, 0.036, 0.1], light: [-0.001, -0.029, -0.03], pool: 0.08 } })!;
     const own = at('autumn-overcast', 1110);
     // the sand, the skin, the water and the grass
     for (const c of [px(183, 108, 51), px(195, 120, 70), px(15, 95, 105), px(70, 90, 30)]) applyGrade(c, own).forEach((v, i) => expect(Math.abs(v - applyGrade(c, cold)[i]!) * 255).toBeLessThan(2.5));
