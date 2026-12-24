@@ -2,7 +2,7 @@
  * Which way a felled tree goes over, as a value: degrees on the ground, clockwise on the screen from the right (0 right, 90 toward the player's side of the screen, 180 left, 270 away). Today a tree
  * falls away from the one who cut it, so only four values come up; every rule here takes any of them. Pure: no scene.
  */
-import type { Dir } from '@game/kernel';
+import type { Dir } from './input';
 
 const WAY: Record<Dir, number> = { right: 0, down: 90, left: 180, up: 270 };
 
