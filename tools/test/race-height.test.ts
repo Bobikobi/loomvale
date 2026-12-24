@@ -50,7 +50,7 @@ describe('one standing height per race', () => {
   });
 
   test('a skeleton sheet drawn at 67 is refused (red before the check)', () => {
-    const p = raceHeightProblems(heights(sheet('chars/skeleton_idle_front', 'skeleton', 67)), {});
+    const p = raceHeightProblems(heights(sheet('chars/skeleton_hit_front', 'skeleton', 67)), {});
     expect(p).toHaveLength(1);
     expect(p[0]!.message).toContain('the skeleton is 54.5');
   });

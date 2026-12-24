@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "774 rows (714 with art, 60 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "774 rows (714 with art, 60 n/a): 1 16px, 308 rich, 300 drawn clip, 105 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 308,
-    "drawn clip": 301,
-    "code-drawn": 104,
+    "drawn clip": 300,
+    "code-drawn": 105,
     "missing": 0,
     "n/a": 60
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 192,
-      "code-drawn": 48,
+      "drawn clip": 191,
+      "code-drawn": 49,
       "missing": 0,
       "n/a": 0
     },
@@ -2964,7 +2964,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 6,
+      "frames": 4,
       "note": "core/base-kit:chars/elf_idle_back",
       "source": "content/core/races/elf.json",
       "sheet": "content/kit/core/chars/elf_idle_back.png"
@@ -4593,11 +4593,11 @@
       "id": "core/skeleton:idle:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "drawn clip",
-      "frames": 7,
-      "note": "core/base-kit:chars/skeleton_idle_front",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
       "source": "content/core/races/skeleton.json",
-      "sheet": "content/kit/core/chars/skeleton_idle_front.png"
+      "sheet": null
     },
     {
       "id": "core/skeleton:idle:left",

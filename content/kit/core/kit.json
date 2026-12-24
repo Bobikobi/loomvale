@@ -7061,7 +7061,7 @@
         "file": "chars/elf_idle_back.png",
         "w": 128,
         "h": 128,
-        "frames": 6,
+        "frames": 4,
         "density": 4,
         "ramps": [
           "wood",
@@ -7072,7 +7072,7 @@
           "race": "core/elf",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 120,
+          "frame_ms": 180,
           "anchor": [
             64,
             100
@@ -7214,29 +7214,6 @@
           "view": "left",
           "verb": "dig",
           "frame_ms": 80,
-          "anchor": [
-            64,
-            103
-          ],
-          "fit_permille": 562
-        },
-        "scale": 0.81
-      },
-      "chars/skeleton_idle_front": {
-        "file": "chars/skeleton_idle_front.png",
-        "w": 128,
-        "h": 128,
-        "frames": 7,
-        "density": 4,
-        "ramps": [
-          "stone",
-          "bark"
-        ],
-        "clip": {
-          "race": "core/skeleton",
-          "view": "front",
-          "verb": "idle",
-          "frame_ms": 200,
           "anchor": [
             64,
             103

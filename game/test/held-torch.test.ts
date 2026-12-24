@@ -78,7 +78,7 @@ describe('the torch in her hand', () => {
 
     const W = 128;
     const H = 128;
-    const key = `${KIT}skeleton_idle_front`;
+    const key = `${KIT}skeleton_jog_front`;
     const normals = { claim: () => undefined } as unknown as NormalMaps;
     // the sheet under `key` shows a picture of `size`, every other sheet a whole one; a fresh sprite table each time, as a made copy is written into it
     const texturesWith = (size: [number, number]) => {
@@ -86,7 +86,7 @@ describe('the torch in her hand', () => {
       const added = new Map<string, unknown>();
       const textures = {
         exists: (k: string) => k in sprites || added.has(k),
-        get: (k: string) => ({ getSourceImage: () => (k === key ? { width: size[0], height: size[1] } : { width: W * 7, height: H }) }),
+        get: (k: string) => ({ getSourceImage: () => (k === key ? { width: size[0], height: size[1] } : { width: W * 4, height: H }) }),
         addCanvas: (k: string, c: unknown) => {
           added.set(k, c);
           return { add: () => undefined };
@@ -104,7 +104,7 @@ describe('the torch in her hand', () => {
 
     it('makes the copy once the sheet holds a whole frame', () => {
       stubBrowser();
-      const { textures, sprites, added } = texturesWith([W * 7, H]);
+      const { textures, sprites, added } = texturesWith([W * 4, H]);
       expect(torchCopy(textures, sprites, normals, key)).toBe(`torch:${key}`);
       expect([...added.keys()]).toEqual([`torch:${key}`]);
     });
@@ -129,7 +129,7 @@ describe('the torch in her hand', () => {
       // the worker is made once a page: a fresh module, so the tests above (no worker in node) leave it unmade
       vi.resetModules();
       const torch = await import('../src/held-torch');
-      const { textures, sprites, added } = texturesWith([W * 7, H]);
+      const { textures, sprites, added } = texturesWith([W * 4, H]);
       const given: string[] = [];
       const maps = { claim: () => undefined, giveMade: (k: string) => given.push(k) } as unknown as NormalMaps;
       torch.torchAhead(textures, sprites, maps, 'skeleton');
@@ -139,8 +139,8 @@ describe('the torch in her hand', () => {
       // nothing is laid on the main thread before the bytes come back
       torch.torchPump(1000);
       expect(added.size).toBe(0);
-      const n = W * 7 * H;
-      fake.onmessage!({ data: { id: ask.id, key, copy: new Uint8ClampedArray(n * 4), cw: W * 7, ch: H, count: 7, alpha: new Uint8Array(n), map: new Uint8ClampedArray(n), nw: (W * 7) / 2, nh: H / 2 } });
+      const n = W * 4 * H;
+      fake.onmessage!({ data: { id: ask.id, key, copy: new Uint8ClampedArray(n * 4), cw: W * 4, ch: H, count: 4, alpha: new Uint8Array(n), map: new Uint8ClampedArray(n), nw: (W * 4) / 2, nh: H / 2 } });
       // while its bytes are being laid the sheet is not asked of the worker again, and a sheet shown meanwhile is laid at once, not drawn here
       const asked = posted.length;
       torch.torchAhead(textures, sprites, maps, 'skeleton');
@@ -170,10 +170,10 @@ describe('the torch in her hand', () => {
       vi.stubGlobal('location', { search: '', href: 'http://game/' });
       vi.resetModules();
       const torch = await import('../src/held-torch');
-      const { textures, sprites } = texturesWith([W * 7, H * 2]);
+      const { textures, sprites } = texturesWith([W * 4, H * 2]);
       const laid: number[] = [];
       const uploads: string[] = [];
-      const store = { flipY: true, pma: true, width: W * 7, height: H * 2, pixels: null as unknown, update: () => uploads.push('whole'), generateMipmap: () => undefined, destroy: () => undefined };
+      const store = { flipY: true, pma: true, width: W * 4, height: H * 2, pixels: null as unknown, update: () => uploads.push('whole'), generateMipmap: () => undefined, destroy: () => undefined };
       const gl = { TEXTURE_2D: 1, RGBA: 2, UNSIGNED_BYTE: 3, texSubImage2D: (_t: number, _l: number, _x: number, y: number) => laid.push(y) };
       const renderer = { gl, glTextureUnits: { bind: () => undefined }, glWrapper: { updateTexturing: () => undefined }, createTextureFromSource: () => store };
       const glAdded = new Map<string, { source: { image?: unknown }[] }>();
@@ -193,7 +193,7 @@ describe('the torch in her hand', () => {
       const closed: number[] = [];
       const bitmap = (i: number) => ({ height: H, close: () => closed.push(i) }) as unknown as ImageBitmap;
       const image = bitmap(9);
-      fake.onmessage!({ data: { id: ask.id, key, bands: [{ y: H, bitmap: bitmap(0) }, { y: 0, bitmap: bitmap(1) }], image, cw: W * 7, ch: H * 2, count: 14, nw: 0, nh: 0 } });
+      fake.onmessage!({ data: { id: ask.id, key, bands: [{ y: H, bitmap: bitmap(0) }, { y: 0, bitmap: bitmap(1) }], image, cw: W * 4, ch: H * 2, count: 8, nw: 0, nh: 0 } });
       torch.torchPump(0);
       expect(laid).toEqual([H]);
       expect(glAdded.size).toBe(0);
@@ -226,10 +226,10 @@ describe('the torch in her hand', () => {
       vi.stubGlobal('location', { search: '', href: 'http://game/' });
       vi.resetModules();
       const torch = await import('../src/held-torch');
-      const { textures, sprites } = texturesWith([W * 7, H * 2]);
+      const { textures, sprites } = texturesWith([W * 4, H * 2]);
       const destroyed: number[] = [];
       const uploads: string[] = [];
-      const store = { flipY: true, pma: true, width: W * 7, height: H * 2, pixels: null as unknown, update: () => uploads.push('whole'), generateMipmap: () => undefined, destroy: () => void destroyed.push(1) };
+      const store = { flipY: true, pma: true, width: W * 4, height: H * 2, pixels: null as unknown, update: () => uploads.push('whole'), generateMipmap: () => undefined, destroy: () => void destroyed.push(1) };
       const gl = { TEXTURE_2D: 1, RGBA: 2, UNSIGNED_BYTE: 3, texSubImage2D: () => {
           throw new Error('lost');
         } };
@@ -251,7 +251,7 @@ describe('the torch in her hand', () => {
       const closed: number[] = [];
       const bitmap = (i: number) => ({ height: H, close: () => closed.push(i) }) as unknown as ImageBitmap;
       const image = bitmap(9);
-      fake.onmessage!({ data: { id: ask.id, key, bands: [{ y: H, bitmap: bitmap(0) }, { y: 0, bitmap: bitmap(1) }], image, cw: W * 7, ch: H * 2, count: 14, nw: 0, nh: 0 } });
+      fake.onmessage!({ data: { id: ask.id, key, bands: [{ y: H, bitmap: bitmap(0) }, { y: 0, bitmap: bitmap(1) }], image, cw: W * 4, ch: H * 2, count: 8, nw: 0, nh: 0 } });
       try {
         torch.torchPump(0);
       } catch {
