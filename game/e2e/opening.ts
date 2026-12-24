@@ -539,13 +539,14 @@ class Player {
     // closes it (picked bell bushes return after 90 s, mid-walk when frames are slow), so a step
     // that does not move the player plans again from where they stand, three times at most; a step a drawn wall
     // shuts is not taken again, and its new plan is not counted among the three, up to 12 such steps a walk
+    await this.page.eval('window.__walkLetGo = null');
     let plan = await this.planTo(rect, what);
     const met = this.wallsMet;
     for (let again = 0; !(await this.follow(plan.path)) && again < 3 + Math.min(12, this.wallsMet - met); again++) plan = await this.planTo(rect, what);
     const at = await this.state();
     if (at.pos.join(',') !== plan.goal.join(',')) {
       const letGo = await this.page.eval<{ tile: [number, number]; ms: number } | null>('window.__walkLetGo ?? null').catch(() => null);
-      throw new Error(`walking to ${what} ended at ${at.pos.join(',')}, not ${plan.goal.join(',')}${letGo ? `; the page last let go on tile ${letGo.tile.join(',')} after a ${letGo.ms} ms frame` : ''}`);
+      throw new Error(`walking to ${what} ended at ${at.pos.join(',')}, not ${plan.goal.join(',')}${letGo ? `; the page last let go on tile ${letGo.tile.join(',')}, ${letGo.ms} ms after its look before` : ''}`);
     }
     // the action reads the tile in front of the feet, so the last turn faces what was walked to
     if (at.facing !== plan.face) await this.walk.turnTo(plan.face, plan.goal, what);
@@ -934,7 +935,7 @@ const LATEST_STEW_MINUTE = 20 * 60 - STEW_ERRAND_MINUTES;
 /**
  * Pell's herbs errand in game minutes, from the last stone to the sunleaf in hand: the slow card run of 24.12 (#1856) took 120
  * (the stones at 18:08, the sprig refused at 20:08, after the herbs close at 20:00). Half as much again is room for a slower
- * run. Every run prints its own number.
+ * run. Every run prints its own number; a run that waited for the next noon prints the shorter one, from town.
  */
 const HERB_ERRAND_MINUTES = 180;
 /** The latest start of Pell's herbs errand that picks them before they close. */
@@ -1465,13 +1466,13 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if ((await me.quest('core/herbs-for-pell')) !== 'active') throw new Error('herbs-for-pell was not accepted');
       await me.gather('core/sun-herbs', 'core/sunleaf', 1);
       log(`Pell's sprig was in hand ${(((await page.eval<number>(DAY_MINUTE)) - herbsFrom + 1440) % 1440)} game minutes after the errand began at ${clock(herbsFrom)}`);
-      // in again, by the A button on the door this time
-      await me.enterShop(trader, 'a');
+      // in again, by the A button on the door this time; a sprig picked late meets dark on this way
+      await me.pastDusk('the way back with the sprig', () => me.enterShop(trader, 'a'));
       await me.a();
       await me.talkThrough('Herbs for Pell');
       await me.talkThrough();
       await me.idle('handing in the herbs');
-      await me.leaveShop();
+      await me.pastDusk('the way out of the shop', () => me.leaveShop());
       if ((await me.quest('core/herbs-for-pell')) !== 'done') throw new Error('herbs-for-pell is not done');
       log('helped Pell as well: the herbs and the stew while the day runs out');
       // the afternoon is played, not skipped (criterion 8): Pell's whole bowl, a gamble in the collapsed hall, then Maru's stew,
@@ -1619,8 +1620,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       const unpaid = await page.eval<number>('__e2e.player().gold');
       await me.a();
-      // on a late stew the player has waited through the dawn, so Maru's day-2 remark is already due and opens this talk:
-      // it is heard here, once, and the check at step 13 counts it
+      // Maru's day-2 remark opens whichever talk with him comes first after the first dawn, once: on a run that waited through
+      // it that is this talk or an earlier one, and the check at step 13 counts them
       const coinOpening = await me.talkThrough('The coin under the lantern');
       const coin = await me.talkThrough();
       await me.idle('handing in the coin');
