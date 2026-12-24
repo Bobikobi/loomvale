@@ -488,7 +488,7 @@ describe('holdPose (walk-feel-mends)', () => {
         return held.frame;
       });
     };
-    expect(new Set(poses(16)).size).toBe(8);
+    expect(new Set(poses(12)).size).toBe(8);
     expect(new Set(poses()).size).toBe(4);
   });
   test('at the pace\'s own rate (a pose every 63 ms) it never acts', () => {

@@ -2194,9 +2194,9 @@ export const ClipBody = Type.Object(
     travel_mpx: Type.Optional(Int(1, 384000, 'Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.')),
     hold_ms: Type.Optional(
       Int(
-        1,
+        12,
         32,
-        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
       ),
     ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),

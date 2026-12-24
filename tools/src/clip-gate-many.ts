@@ -39,20 +39,34 @@ export interface SheetJoints { sheet_sha256: string; cells: readonly JointCell[]
 
 const at = (n: number, k: number): number => ((k % n) + n) % n;
 
-/** The largest blink of a looping one-row sheet, and the cell it is in. */
-export function readBlink(png: PNG, size = png.height): { worst: number; cell: number } {
-  const count = png.width / size;
-  if (!Number.isInteger(count) || count < MIN_CELLS) throw new Error(`the sheet is ${png.width} x ${png.height}: one row of at least ${MIN_CELLS} cells ${size} px wide is wanted (--cell-width)`);
-  const index = (n: number, x: number, y: number): number => (y * png.width + at(count, n) * size + x) * 4;
+/** How the cells lie on the sheet: `cols` a row, `rows` rows, read row by row. */
+interface Grid { width: number; height: number; cols: number; rows: number }
+
+/** The grid of a sheet of cells `width` x `height`; one row as high as the picture when no height is named. */
+function gridOf(png: PNG, width = png.height, height = png.height): Grid {
+  const [cols, rows] = [png.width / width, png.height / height];
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols * rows < MIN_CELLS) throw new Error(`the sheet is ${png.width} x ${png.height}: at least ${MIN_CELLS} whole cells of ${width} x ${height} px are wanted (--cell-width)`);
+  return { width, height, cols, rows };
+}
+
+/** The largest blink of a looping sheet, and the cell it is in. `count` is how many cells are drawn, all of them unless the last row is not full. */
+export function readBlink(png: PNG, cellWidth?: number, cellHeight?: number, count?: number): { worst: number; cell: number } {
+  const { width: size, height, cols, rows } = gridOf(png, cellWidth, cellHeight);
+  count ??= cols * rows;
+  const cells = count;
+  const index = (n: number, x: number, y: number): number => {
+    const cell = at(cells, n);
+    return ((Math.floor(cell / cols) * height + y) * png.width + (cell % cols) * size + x) * 4;
+  };
   const drawn = (i: number): boolean => png.data[i + 3]! > DRAWN_ALPHA;
   const differ = (a: number, b: number): boolean => {
     if (drawn(a) !== drawn(b)) return true;
     return drawn(a) && [0, 1, 2].reduce((sum, c) => sum + Math.abs(png.data[a + c]! - png.data[b + c]!), 0) > COLOUR_STEP;
   };
   let figure = 0;
-  const blinks = Array.from({ length: count }, (_, n) => {
+  const blinks = Array.from({ length: cells }, (_, n) => {
     let blink = 0;
-    for (let y = 0; y < png.height; y++) for (let x = 0; x < size; x++) {
+    for (let y = 0; y < height; y++) for (let x = 0; x < size; x++) {
       const [before, here, after] = [index(n - 1, x, y), index(n, x, y), index(n + 1, x, y)];
       if (drawn(here)) figure++;
       if (differ(before, here) && differ(here, after) && !differ(before, after)) blink++;
@@ -61,7 +75,7 @@ export function readBlink(png: PNG, size = png.height): { worst: number; cell: n
   });
   if (figure === 0) throw new Error('the sheet is empty');
   const most = Math.max(...blinks);
-  return { worst: (most * count) / figure, cell: blinks.indexOf(most) };
+  return { worst: (most * cells) / figure, cell: blinks.indexOf(most) };
 }
 
 /** The largest change of step of any hand or foot over the loop, and where. */
@@ -93,10 +107,25 @@ export function parseJoints(text: string, sheet: Buffer, count: number): SheetJo
   return joints as SheetJoints;
 }
 
-export interface ManyInputs { sheet?: Buffer; cellWidth?: number; joints?: string }
+/** How far a joint may lie from the figure it is of, px of the sheet: a hand's point is inside the sleeve or the palm, an ankle's inside the boot. */
+const JOINT_REACH_PX = 6;
+
+/** The first joint that is not on the figure of its own cell, in words; a file of zeros would otherwise read as limbs that never jump. */
+export function strayJoint(png: PNG, joints: SheetJoints, cellWidth?: number, cellHeight?: number): string | undefined {
+  const { width, height, cols } = gridOf(png, cellWidth, cellHeight);
+  for (const [n, cell] of joints.cells.entries()) for (const part of ['hands', 'feet'] as const) for (const [p, [px, py]] of cell[part].entries()) {
+    let near = false;
+    for (let y = Math.max(0, Math.ceil(py - JOINT_REACH_PX)); y <= Math.min(height - 1, py + JOINT_REACH_PX) && !near; y++) for (let x = Math.max(0, Math.ceil(px - JOINT_REACH_PX)); x <= Math.min(width - 1, px + JOINT_REACH_PX) && !near; x++)
+      near = png.data[((Math.floor(n / cols) * height + y) * png.width + (n % cols) * width + x) * 4 + 3]! > DRAWN_ALPHA;
+    if (!near) return `${part}[${p}] of cell ${n} lies more than ${JOINT_REACH_PX} px off the figure`;
+  }
+  return undefined;
+}
+
+export interface ManyInputs { sheet?: Buffer; cellWidth?: number; cellHeight?: number; joints?: string }
 
 /** `drawing-blink` and `step-change` of one sheet. `poses` is the count the clip says it plays: a sheet of another count is not the one filmed. */
-export function checkDrawings({ sheet, cellWidth, joints }: ManyInputs, poses?: number): Check[] {
+export function checkDrawings({ sheet, cellWidth, cellHeight, joints }: ManyInputs, poses?: number): Check[] {
   const line = (id: string, bar: string, read: () => { pass: boolean; value: unknown }): Check => {
     try {
       return { id, ...read(), bar, source: SOURCE };
@@ -104,24 +133,29 @@ export function checkDrawings({ sheet, cellWidth, joints }: ManyInputs, poses?: 
       return { id, pass: false, value: (error as Error).message, bar, source: SOURCE };
     }
   };
-  const cellsOf = (): { bytes: Buffer; png: PNG; size: number; count: number } => {
+  const cellsOf = (): { bytes: Buffer; png: PNG; count: number } => {
     if (!sheet) throw new Error('no --sheet');
     const png = PNG.sync.read(sheet);
-    const size = cellWidth ?? png.height;
-    const count = png.width / size;
-    if (poses !== undefined && count !== poses) throw new Error(`the sheet has ${count} cells and the clip plays ${poses} poses`);
-    return { bytes: sheet, png, size, count };
+    const { cols, rows } = gridOf(png, cellWidth, cellHeight);
+    const count = poses ?? cols * rows;
+    // only the last row of a grid may be short
+    if (count > cols * rows || count <= cols * (rows - 1)) throw new Error(`the sheet has ${cols * rows} cells and the clip plays ${count} poses`);
+    if (rows === 1 && count !== cols) throw new Error(`the sheet has ${cols} cells and the clip plays ${count} poses`);
+    return { bytes: sheet, png, count };
   };
   return [
     line('drawing-blink', `at most ${BLINK_MAX * 100}% of the figure changes for one drawing and comes back`, () => {
-      const { png, size } = cellsOf();
-      const { worst, cell } = readBlink(png, size);
+      const { png, count } = cellsOf();
+      const { worst, cell } = readBlink(png, cellWidth, cellHeight, count);
       return { pass: worst <= BLINK_MAX, value: { percent: Number((worst * 100).toFixed(1)), cell } };
     }),
     line('step-change', `a hand's or a foot's step differs from the one before by at most ${STEP_CHANGE_MAX_PX} px of the sheet`, () => {
-      const { bytes, count } = cellsOf();
+      const { bytes, png, count } = cellsOf();
       if (joints === undefined) throw new Error('no --joints: the hands cannot be read from the pixels');
-      const { worst, part, cell } = readStepChange(parseJoints(joints, bytes, count).cells);
+      const read = parseJoints(joints, bytes, count);
+      const stray = strayJoint(png, read, cellWidth, cellHeight);
+      if (stray) throw new Error(stray);
+      const { worst, part, cell } = readStepChange(read.cells);
       return { pass: worst <= STEP_CHANGE_MAX_PX, value: { px: Number(worst.toFixed(1)), part, cell } };
     }),
   ];

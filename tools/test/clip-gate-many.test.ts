@@ -54,8 +54,26 @@ describe('drawing-blink', () => {
   });
 
   test('a sheet that is no row of cells, or an empty one, is an error', () => {
-    expect(() => readBlink(new PNG({ width: 25, height: 10 }))).toThrow(/--cell-width/);
+    expect(() => readBlink(new PNG({ width: 25, height: 10 }))).toThrow(/whole cells/);
     expect(() => readBlink(new PNG({ width: 40, height: 10 }))).toThrow(/empty/);
+  });
+});
+
+describe('a sheet wrapped into rows', () => {
+  const [one, joints] = [PNG.sync.read(close.sheet), JSON.parse(close.joints) as { sheet_sha256: string; cells: JointCell[] }];
+  const wrap = (cols: number): Buffer => {
+    const png = new PNG({ width: cols * 128, height: Math.ceil(28 / cols) * 128 });
+    for (let n = 0; n < 28; n++) PNG.bitblt(one, png, n * 128, 0, 128, 128, (n % cols) * 128, Math.floor(n / cols) * 128);
+    return PNG.sync.write(png);
+  };
+  const read = (sheetBytes: Buffer, poses: number) =>
+    checkDrawings({ sheet: sheetBytes, cellWidth: 128, cellHeight: 128, joints: JSON.stringify({ ...joints, sheet_sha256: createHash('sha256').update(sheetBytes).digest('hex') }) }, poses).map((c) => [c.pass, c.value]);
+
+  test('reads the same as in one row, a short last row included, and a count a row off fails', () => {
+    const flat = checkDrawings(close, 28).map((c) => [c.pass, c.value]);
+    expect(read(wrap(7), 28)).toEqual(flat);
+    expect(read(wrap(10), 28)).toEqual(flat);
+    expect(read(wrap(7), 21).map(([pass]) => pass)).toEqual([false, false]);
   });
 });
 
@@ -83,6 +101,11 @@ describe('step-change', () => {
     expect(parse({ sheet_sha256, cells: [...cells.slice(1), { hands: [[0, 0]], feet: [[0, 9], [1, 9]] }] })).toThrow(/cell 2 wants two hands/);
     expect(parse(null)).toThrow(/joints file holds/);
   });
+});
+
+test('a joints file with every point in the corner is no reading', () => {
+  const zeros = { ...(JSON.parse(close.joints) as object), cells: Array.from({ length: 28 }, () => ({ hands: [[-9, -9], [-9, -9]], feet: [[-9, -9], [-9, -9]] })) };
+  expect(checkDrawings({ ...close, joints: JSON.stringify(zeros) }, 28)[1]).toMatchObject({ id: 'step-change', pass: false, value: expect.stringMatching(/off the figure/) });
 });
 
 describe('poses-per-second over 30', () => {
@@ -120,8 +143,8 @@ describe('hold_ms in the kit', () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   for (const name of ['one-frame-drop', 'close-drawings']) for (const end of ['.png', '.joints.json']) copyFileSync(join(FIXTURES, name + end), join(dir, name + end));
   copyFileSync(join(FIXTURES, 'close-drawings.png'), join(dir, 'alone.png'));
-  const problem = (file: string, clip: { view?: string; verb?: string; hold_ms?: number } = {}) =>
-    shortHoldProblem({ w: 39, frames: 28, clip: { view: 'front', verb: 'slow_walk', hold_ms: 16, ...clip } }, join(dir, file));
+  const problem = (file: string, clip: { view?: string; verb?: string; hold_ms?: number; travel_mpx?: number } = {}) =>
+    shortHoldProblem({ w: 128, h: 128, frames: 28, clip: { view: 'front', verb: 'slow_walk', hold_ms: 12, travel_mpx: 2064, ...clip } }, join(dir, file));
 
   test('only a front walk whose drawings hold both numbers may name one', () => {
     expect(jointsFileOf('chars/a.png')).toBe('chars/a.joints.json');
@@ -130,6 +153,8 @@ describe('hold_ms in the kit', () => {
     expect(problem('alone.png')).toMatch(/no --joints/);
     expect(problem('close-drawings.png', { view: 'left' })).toMatch(/only a front walk/);
     expect(problem('close-drawings.png', { verb: 'run' })).toMatch(/only a front walk/);
+    expect(problem('close-drawings.png', { travel_mpx: 1500 })).toMatch(/82.1 drawings a second/);
+    expect(problem('close-drawings.png', { travel_mpx: undefined })).toMatch(/no travel_mpx/);
     expect(problem('one-frame-drop.png', { hold_ms: undefined })).toBeUndefined();
   });
 

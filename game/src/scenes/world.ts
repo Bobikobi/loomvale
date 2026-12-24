@@ -3850,7 +3850,7 @@ export class WorldScene extends Phaser.Scene {
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
         // the walk's pose stays on screen at least its sheet's hold, MIN_POSE_HOLD_MS for a sheet that names none (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose
         let frame = found.frame;
-        if (this.gaitNow === 'walk' && !this.walkOld() && walked === this.body.walked) {
+        if ((this.gaitNow === 'walk' || this.gaitNow === 'slow_walk') && !this.walkOld() && walked === this.body.walked) {
           const held = holdPose(this.poseSeen, found, this.time.now);
           frame = held.frame;
           this.poseSeen = held.seen;
