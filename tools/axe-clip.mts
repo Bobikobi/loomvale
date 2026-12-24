@@ -95,6 +95,8 @@ try {
   };
   await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, 1)`);
   await free('beside the oak');
+  // her lantern: the game lights it with the first dark's box, and the placing (world.bind) puts it out again
+  if (await page.eval<boolean>(`__game.world.night > 0.15`)) { await page.eval(`(void __game.world.lightLantern(), 1)`); await frames(10); }
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
   await frames(30);
