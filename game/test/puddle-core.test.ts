@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, WetSoles, groundHigh, mirrorBox, mirrorCuts, mirrored, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
+import { COLOUR_WIDE, GRASS, GROUND, MIRROR, NEAR, POOLED, PRINTS, PuddleRings, RINGS, ROUND, WIDE, WetSoles, groundHeights, groundHigh, mirrorBox, mirrorCuts, mirrored, printAlpha, ringLife, shoreOpen, spotWater, waterDepth } from '../src/puddle-core';
 import { PATCH_ART } from '../src/wet-view-core';
 
 const JOINT = groundHigh(0.3, 0.45);
@@ -21,6 +21,30 @@ describe('where the water lies', () => {
       expect(groundHigh(a, b)).toBeGreaterThanOrEqual(GROUND.sink);
       expect(groundHigh(a, b)).toBeLessThanOrEqual(GROUND.top + GROUND.rise);
     }
+  });
+
+  test('a patch read in one go has each point\'s own height, and past the picture\'s edge its last column answers', () => {
+    const side = 8;
+    const S = side + 2 * ROUND;
+    const edge = S - 5;
+    const rgba = Uint8ClampedArray.from({ length: S * S * 4 }, (_, i) => (Math.imul(i + 1, 2654435761) >>> 24) * (i % 4 === 1 ? 0.7 : 1));
+    const ax = Int32Array.from({ length: S }, (_, i) => Math.min(edge, i));
+    const ay = Int32Array.from({ length: S }, (_, i) => i);
+    const got = groundHeights(rgba, side, ax, ay);
+    const read = (list: readonly (readonly number[])[], i: number, j: number, c: number): number =>
+      list.reduce((a, [x, y, w = 1 / list.length]) => a + (rgba[(ay[j + ROUND + y!]! * S + ax[i + ROUND + x!]!) * 4 + c]! / 255) * w, 0);
+    let green = 0;
+    for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+      const near = [0, 1, 2].map((c) => read(NEAR, i, j, c));
+      const wide = [0, 1, 2].map((c) => read(WIDE, i, j, c));
+      const [r, g, b] = near.map((v, c) => v + (wide[c]! - v) * COLOUR_WIDE) as [number, number, number];
+      const light = (v: number[]): number => 0.299 * v[0]! + 0.587 * v[1]! + 0.114 * v[2]!;
+      const grass = g - r > -0.02 || 2 * g - r - b > 0.125;
+      if (grass) green++;
+      expect(got[j * side + i]).toBeCloseTo(grass ? GRASS : groundHigh(light(near), light(wide)), 5);
+    }
+    expect(green).toBeGreaterThan(0);
+    expect(green).toBeLessThan(side * side);
   });
 
   test('the light close by is a whole mean, and one pale pixel in it is no stone', () => {

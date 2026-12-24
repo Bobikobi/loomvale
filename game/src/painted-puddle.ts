@@ -5,7 +5,7 @@
  * The splashes and the prints share one small texture, so they batch. The mirror picture is made once and drawn again only when the pieces in it change, at most once in MIRROR_MS.
  */
 import * as Phaser from 'phaser';
-import { COLOUR_WIDE, MIRROR, NEAR, WIDE, groundHigh, mirrorBox, mirrored, printAlpha, spotWater, waterDepth, POOLED, type MirrorBox, type MirrorCut, type Print, type Stander } from './puddle-core';
+import { MIRROR, ROUND, groundHeights, mirrorBox, mirrored, printAlpha, spotWater, waterDepth, POOLED, type MirrorBox, type MirrorCut, type Print, type Stander } from './puddle-core';
 import { seeded } from './flicker';
 import { PATCH_ART } from './wet-view-core';
 
@@ -233,16 +233,18 @@ export class PuddleMirror {
   }
 }
 
-/** higher than any water stands */
-const GRASS = 9;
 /** patches whose height may be read off the painting in one frame */
-const READS = 3;
+const READS = 1;
+/** more patches than a land has across */
+const ACROSS = 65536;
 
 /** The ground's height off the painting, a patch at a time and kept, for the CPU's question. */
 export class GroundRead {
-  private readonly patches = new Map<string, Float32Array | null>();
+  private readonly patches = new Map<number, Float32Array | null>();
   private ctx?: CanvasRenderingContext2D | null;
   private left = READS;
+  private readonly ax = new Int32Array(PATCH_ART + 2 * ROUND);
+  private readonly ay = new Int32Array(PATCH_ART + 2 * ROUND);
 
   frame(): void {
     this.left = READS;
@@ -259,7 +261,7 @@ export class GroundRead {
 
   private high(x: number, y: number, unitAt: (x: number, y: number) => { key: string; x: number; y: number; w: number; h: number } | undefined, textures: Phaser.Textures.TextureManager): number | undefined {
     const [px, py] = [Math.floor(x / PATCH_ART), Math.floor(y / PATCH_ART)];
-    const key = `${px},${py}`;
+    const key = py * ACROSS + px;
     let got = this.patches.get(key);
     if (got === undefined) {
       if (this.left <= 0) return undefined;
@@ -273,8 +275,7 @@ export class GroundRead {
   }
 
   private read(px: number, py: number, u: { key: string; x: number; y: number; w: number; h: number }, textures: Phaser.Textures.TextureManager): Float32Array | null {
-    const M = 7;
-    const S = PATCH_ART + 2 * M;
+    const S = PATCH_ART + 2 * ROUND;
     if (this.ctx === undefined) {
       const c = document.createElement('canvas');
       c.width = c.height = S;
@@ -283,31 +284,14 @@ export class GroundRead {
     if (!this.ctx) return null;
     try {
       this.ctx.clearRect(0, 0, S, S);
-      this.ctx.drawImage(textures.get(u.key).getSourceImage() as CanvasImageSource, u.x - px * PATCH_ART + M, u.y - py * PATCH_ART + M);
-      const d = this.ctx.getImageData(0, 0, S, S).data;
-      const at = (i: number, j: number): number => {
-        // past the picture's edge its last row answers, as in the shader
-        const ax = Math.max(u.x, Math.min(u.x + u.w - 1, px * PATCH_ART + i)) - px * PATCH_ART + M;
-        const ay = Math.max(u.y, Math.min(u.y + u.h - 1, py * PATCH_ART + j)) - py * PATCH_ART + M;
-        return (ay * S + ax) * 4;
-      };
-      return Float32Array.from({ length: PATCH_ART * PATCH_ART }, (_, k) => {
-        const [i, j] = [k % PATCH_ART, Math.floor(k / PATCH_ART)];
-        const near = [0, 0, 0];
-        const wide = [0, 0, 0];
-        for (const [x, y, w] of NEAR) {
-          const o = at(i + x, j + y);
-          for (let c = 0; c < 3; c++) near[c]! += (d[o + c]! * w) / 255;
-        }
-        for (const [x, y] of WIDE) {
-          const o = at(i + x, j + y);
-          for (let c = 0; c < 3; c++) wide[c]! += d[o + c]! / 255 / WIDE.length;
-        }
-        const [r, g, b] = near.map((v, c) => v + (wide[c]! - v) * COLOUR_WIDE) as [number, number, number];
-        if (g - r > -0.02 || 2 * g - r - b > 0.125) return GRASS;
-        const light = (v: readonly number[]): number => 0.299 * v[0]! + 0.587 * v[1]! + 0.114 * v[2]!;
-        return groundHigh(light(near), light(wide));
-      });
+      // the patch's corner on the canvas; past the picture's edge its last row and column answer, as in the shader
+      const [left, top] = [u.x - px * PATCH_ART + ROUND, u.y - py * PATCH_ART + ROUND];
+      this.ctx.drawImage(textures.get(u.key).getSourceImage() as CanvasImageSource, left, top);
+      for (let i = 0; i < S; i++) {
+        this.ax[i] = Math.max(left, Math.min(left + u.w - 1, i));
+        this.ay[i] = Math.max(top, Math.min(top + u.h - 1, i));
+      }
+      return groundHeights(this.ctx.getImageData(0, 0, S, S).data, PATCH_ART, this.ax, this.ay);
     } catch (e) {
       console.warn(`painted: a puddle's ground was not read (${String(e)})`);
       return null;

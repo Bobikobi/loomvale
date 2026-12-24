@@ -84,6 +84,67 @@ export function groundHigh(near: number, wide: number): number {
   return clamp((wide + (near - wide) * G.near - G.lo) / G.span, 0, 1) * G.top + clamp((near - wide) * G.edge, G.sink, G.rise);
 }
 
+/** higher than any water stands: what is painted green */
+export const GRASS = 9;
+/** art px round a patch that its height is read from */
+export const ROUND = 7;
+
+/**
+ * The height of a patch's `side` x `side` points off the painting's colours, the CPU's twin of the shader's softAt, wideAt and groundHigh. `rgba`: the patch with ROUND px on every side; `ax` and `ay`:
+ * the column and the row of `rgba` to read for each of its own, so past the picture's edge the last one answers. It runs inside a frame: plain loops, and nothing made for a point.
+ */
+const planes: Float64Array[] = [];
+export function groundHeights(rgba: Uint8ClampedArray, side: number, ax: Int32Array, ay: Int32Array): Float32Array {
+  const S = side + 2 * ROUND;
+  if (planes[0]?.length !== S * S) for (let c = 0; c < 3; c++) planes[c] = new Float64Array(S * S);
+  const [R, G, B] = planes as [Float64Array, Float64Array, Float64Array];
+  for (let j = 0, k = 0; j < S; j++) {
+    for (let i = 0; i < S; i++, k++) {
+      const o = (ay[j]! * S + ax[i]!) * 4;
+      R[k] = rgba[o]! / 255;
+      G[k] = rgba[o + 1]! / 255;
+      B[k] = rgba[o + 2]! / 255;
+    }
+  }
+  const out = new Float32Array(side * side);
+  const n = NEAR.length;
+  const m = WIDE.length;
+  const off = Int32Array.from([...NEAR, ...WIDE], ([x, y]) => y * S + x);
+  const share = Float64Array.from(NEAR, ([, , w]) => w);
+  for (let j = 0, k = 0; j < side; j++) {
+    for (let i = 0; i < side; i++, k++) {
+      const mid = (j + ROUND) * S + i + ROUND;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let wr = 0;
+      let wg = 0;
+      let wb = 0;
+      for (let t = 0; t < n; t++) {
+        const o = mid + off[t]!;
+        const w = share[t]!;
+        r += R[o]! * w;
+        g += G[o]! * w;
+        b += B[o]! * w;
+      }
+      for (let t = n; t < n + m; t++) {
+        const o = mid + off[t]!;
+        wr += R[o]!;
+        wg += G[o]!;
+        wb += B[o]!;
+      }
+      wr /= m;
+      wg /= m;
+      wb /= m;
+      const cr = r + (wr - r) * COLOUR_WIDE;
+      const cg = g + (wg - g) * COLOUR_WIDE;
+      const cb = b + (wb - b) * COLOUR_WIDE;
+      out[k] = cg - cr > -0.02 || 2 * cg - cr - cb > 0.125 ? GRASS : groundHigh(0.299 * r + 0.587 * g + 0.114 * b, 0.299 * wr + 0.587 * wg + 0.114 * wb);
+    }
+  }
+  return out;
+}
+
 /** The low spot's water at a point (art px), 0 to 1, read off the patches with the shader's bent edges. `at`: a patch's water, 0 to 255. */
 export function spotWater(at: (x: number, y: number) => number, x: number, y: number): number {
   const bx = x + (noise2(x / 37, y / 37) - 0.5) * 36 + (noise2(x / 11 + 5.1, y / 11 + 5.1) - 0.5) * 12;

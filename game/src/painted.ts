@@ -50,7 +50,7 @@ import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
 import { PaintedWet, type WetBody } from './painted-wet';
 import type { MirrorPiece } from './painted-puddle';
-import { mirrorCuts, type MirrorCut } from './puddle-core';
+import { RINGS, mirrorCuts, type MirrorCut } from './puddle-core';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -5399,7 +5399,8 @@ export class PaintedMount {
     const drops = (): readonly number[] => {
       const all = this.rain?.ripples(time, this.wetDrops) ?? this.wetDrops;
       let n = 0;
-      for (let i = 0; i < all.length; i += 4) {
+      // a frame shows RINGS rings at most, so no more drops than that are asked where they fell
+      for (let i = 0; i < all.length && n < RINGS * 4; i += 4) {
         const [x, y] = [(all[i]! - ox) * ART, (all[i + 1]! - oy) * ART];
         if (!this.wet!.pooled(x, y)) continue;
         all[n] = x;
