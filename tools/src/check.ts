@@ -45,6 +45,7 @@ import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
 import { nodeCrownIssues } from './node-crowns';
+import { shelterIssues } from './shelter-trees';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
@@ -197,7 +198,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkOccluders(repo, opts.root));
   if (result.assembled.bundle) {
     const { map, params } = result.assembled.bundle;
-    issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    issues.push(...nodeCrownIssues(result.assembled.bundle, repo), ...shelterIssues(result.assembled.bundle, repo));
     // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
     if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));

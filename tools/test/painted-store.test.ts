@@ -237,6 +237,7 @@ describe('the fetch', () => {
     put(join(manifests, 'test-vale.heights.json'), '{"format":1,"scene":"test-vale","pieces":{}}');
     put(join(manifests, 'test-vale.walls.json'), '{"format":1}');
     put(join(manifests, 'test-vale.ground.json'), '{"format":1}');
+    put(join(manifests, 'test-vale.shelter.json'), '{"format":1}');
     const lines = await fetchAll({ manifestDir: manifests, cache, out });
     expect(lines.filter((l) => l.includes('placed'))).toEqual([
       'painted test-vale: occluders.json placed (7 bytes)',
@@ -248,6 +249,7 @@ describe('the fetch', () => {
       'painted test-vale: heights.json placed (44 bytes)',
       'painted test-vale: walls.json placed (12 bytes)',
       'painted test-vale: ground.json placed (12 bytes)',
+      'painted test-vale: shelter.json placed (12 bytes)',
       'painted test-vale: grass.png placed (4 bytes)',
       'painted test-vale: woods.png placed (4 bytes)',
     ]);

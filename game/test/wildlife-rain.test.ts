@@ -1,6 +1,6 @@
 /**
  * The animals as they are drawn when it rains (public #2009), the game's own layer (scenes/wildlife.ts) over the kernel's world: a bird is seen all the way into the crown, is out of sight in it, and is
- * seen from the crown on when it comes out. No picture blinks in or out over open ground, and none jumps.
+ * seen from the crown on when it comes out. A deer and a hare stand at their place before the trunk. No picture blinks in or out over open ground, and none jumps.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
@@ -50,7 +50,7 @@ function crowns(): Map<number, Crown> {
   const { width, height } = b.map;
   for (let i = 0; i < width * height; i += 2) {
     const [x, y] = [i % width, Math.floor(i / width)];
-    if (tagAt(b.map, x, y) === 'grove') out.set(i, { x: x + 0.8, y: y - 0.5, foot: y + 1.2 });
+    if (tagAt(b.map, x, y) === 'grove') out.set(i, { x: x + 0.8, y: y - 0.5, foot: y + 1.2, lean: [0.3, 0.2] });
   }
   return out;
 }
@@ -129,5 +129,38 @@ describe('the drawn animals in the rain', () => {
     }
     expect(came).toBeGreaterThan(2);
     expect(perches.size).toBe(0);
+  });
+
+  test('a deer and a hare stand at their place before the trunk while they shelter and on their tile\'s own point after it, with no jump between', () => {
+    const scene = { textures: { exists: () => true }, cameras: { main: { zoom: 3 } }, add: { sprite: (_x: number, _y: number, k: string) => new Spr(k) }, time: { now: 0 } };
+    const wild = new WildLife(scene as never, b, () => undefined, true, undefined, undefined, undefined, crowns());
+    const drawn = (wild as unknown as { drawn: Map<number, { body?: { at: [number, number] }; aim?: [number, number]; lean?: [number, number] }> }).drawn;
+    const here = { ...state, player: { ...state.player, at: [20, 14] as [number, number] } };
+    const was = new Map<number, [number, number]>();
+    const [under, after] = [new Set<number>(), new Set<number>()];
+    for (let ms = 0; ms < 200_000; ms += FRAME) {
+      wild.update(here, { face: [0, 1], gait: 'still', asleep: true, rain: ms >= RAIN[0] && ms < RAIN[1] ? SHELTER_RAIN : 0 }, T0 + ms, ms);
+      const shown = new Map(wild.shown().map((s) => [s.spot, s.at]));
+      for (const a of wild.state.animals as WildAnimal[]) {
+        if ((a.kind !== 'core/roe' && a.kind !== 'core/hare') || !shown.has(a.spot)) continue;
+        const d = drawn.get(a.spot)!;
+        const before = was.get(a.spot);
+        // the aim: the body itself is held by its own tests (wild-motion.test.ts)
+        if (before) expect(Math.hypot(d.aim![0] - before[0], d.aim![1] - before[1]), `spot ${a.spot} at ${ms} ms`).toBeLessThan(0.75);
+        was.set(a.spot, [...d.aim!]);
+        const home = a.c.cover && a.c.cover[0] === a.c.at[0] && a.c.cover[1] === a.c.at[1];
+        if (home && ms > RAIN[1] - 5_000 && ms < RAIN[1] && a.c.state !== 'WANDER') {
+          under.add(a.spot);
+          expect(d.lean).toEqual([0.3, 0.2]);
+          expect(shown.get(a.spot)![0]).toBeCloseTo(a.c.at[0] + 0.3, 1);
+        }
+        if (!a.c.cover && ms > RAIN[1] + 40_000 && under.has(a.spot)) {
+          after.add(a.spot);
+          expect(d.lean).toEqual([0, 0]);
+        }
+      }
+    }
+    expect(under.size).toBeGreaterThan(2);
+    expect(after.size).toBe(under.size);
   });
 });

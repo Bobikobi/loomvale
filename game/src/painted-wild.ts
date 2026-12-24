@@ -1,4 +1,3 @@
-import { ONE_TREE } from './painted-wind';
 import { FACE_DISC_RADIUS } from './walking';
 
 /**
@@ -109,49 +108,43 @@ export function dryTiles(water: DrawnWater | undefined, tile: number, x0: number
   return out;
 }
 
-/** A drawn piece of the land, scene px: its box, and the row its foot stands on. */
-export interface DrawnPiece {
-  kind: string;
-  x0: number;
-  y0: number;
-  w: number;
-  h: number;
-  fy: number;
+/** A tree of the land an animal shelters at from the rain, in scene px: the land's own tile, the point a deer or a hare stands at before the trunk, the middle of its leaves and the row it is drawn by. */
+export interface ShelterTree {
+  cell: readonly [number, number];
+  stand: readonly [number, number];
+  crown: readonly [number, number];
+  foot: number;
+  /** the drawn piece it is, for whoever reads the file */
+  piece: string;
 }
 
-/** The crown a bird goes up into over a tile, in map tiles: its middle, and the row the tree's foot stands on (the tree's own depth). */
+/** The land's file of them (`game/painted/<scene>.shelter.json`, written by `pnpm painted:shelter` from the shapes of its drawing). */
+export interface ShelterFile {
+  format: 1;
+  scene: string;
+  from: Record<string, string>;
+  trees: ShelterTree[];
+}
+
+/** A tree over a tile, in map tiles: the middle of the crown a bird goes up into, the row the tree's foot stands on (its own depth), and how far from the tile's own point an animal stands under it. */
 export interface Crown {
   x: number;
   y: number;
   foot: number;
+  lean?: readonly [number, number];
 }
 
-/**
- * What a drawn tree must be for an animal to stand under it, in scene px of a 64 px tile: at least `tall` from foot to top (a tile's animal is some 45), and its foot from `front` above the foot of
- * the tile, where the animal stands, to `behind` below it. So the animal stands before the trunk with the leaves over its back and is seen there; behind the trunk the crown would hide it.
- */
-export const SHELTER_TREE = { tall: 60, front: 48, behind: 16, side: 0.1, middle: 0.6 } as const;
-
-/**
- * The tiles (y * width + x) with a drawn tree over them, each with that tree's crown, the tallest where there are more. The map's grove is whole fields, and the painting stands a tree here and
- * there on it, so a deer sent to any grove tile stood in the rain on open grass. The tile's middle lies under the crown when it is at least a tenth of its width (`side`) inside it.
- */
-export function crownTiles(pieces: readonly DrawnPiece[], cell: number, x0: number, y0: number, width: number, height: number): Map<number, Crown> {
+/** The trees of a land's shelter file by their map tile (y * width + x), the scene lying at (x0, y0); none for a land without the file or with another's: its animals live in the rain as on a dry day. */
+export function crownTiles(data: unknown, sceneId: string, cell: number, x0: number, y0: number, width: number): Map<number, Crown> {
+  const file = data as Partial<ShelterFile> | undefined;
   const out = new Map<number, Crown>();
-  const tall = new Map<number, number>();
-  for (const o of pieces) {
-    if (!ONE_TREE.has(o.kind) || o.h < SHELTER_TREE.tall) continue;
-    const side = o.w * SHELTER_TREE.side;
-    const crown: Crown = { x: x0 + (o.x0 + o.w / 2) / cell, y: y0 + (o.fy + 1 - o.h * SHELTER_TREE.middle) / cell, foot: y0 + (o.fy + 1) / cell };
-    // the tile's foot is its lower edge, (y - y0 + 1) * cell, and its middle (x - x0 + 0.5) * cell
-    for (let y = Math.ceil((o.fy - SHELTER_TREE.behind) / cell) + y0 - 1; (y - y0 + 1) * cell <= o.fy + SHELTER_TREE.front; y++) {
-      for (let x = Math.ceil((o.x0 + side) / cell - 0.5) + x0; (x - x0 + 0.5) * cell <= o.x0 + o.w - side; x++) {
-        const i = y * width + x;
-        if (x < 0 || y < 0 || x >= width || y >= height || o.h <= (tall.get(i) ?? 0)) continue;
-        tall.set(i, o.h);
-        out.set(i, crown);
-      }
-    }
+  if (file?.format !== 1 || file.scene !== sceneId || !Array.isArray(file.trees)) return out;
+  for (const t of file.trees) {
+    const [cx, cy] = t.cell;
+    out.set((cy + y0) * width + cx + x0, {
+      x: x0 + t.crown[0] / cell, y: y0 + t.crown[1] / cell, foot: y0 + t.foot / cell,
+      lean: [t.stand[0] / cell - cx - 0.5, t.stand[1] / cell - cy - 1],
+    });
   }
   return out;
 }
