@@ -17,6 +17,7 @@ vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub, apply: () => stub });
   return new Proxy({ default: stub, Scene: class {} } as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('@game/kernel', async (real) => ({ ...(await real<object>()), walkStepMs: () => 364 }));
 
 afterEach(() => { delete app.session; vi.restoreAllMocks(); });
