@@ -504,16 +504,17 @@ describe('the yard fence and the stone beside the hut (they land with the yard p
 describe('what the walk tests left unjudged', () => {
   // Counted in the tests above (they run first, in this file's order; filtered out, there is nothing to bound). Measured 20.12: 2 zero-walk lines; of 40 sliding starts
   // 13 judged (1 of them a corner stop), 8 exempt (3 inside a ring, 5 in a narrow channel), 19 past the line's end. The bounds are the measured values: a new line that
-  // passes by being skipped moves one of them, and raising one is a decision to be written down, not a retry.
+  // passes by being skipped moves one of them, and raising one is a decision to be written down, not a retry. Measured 24.12 with the south ruin's north wall: 47 starts,
+  // 15 judged, 24 past the line's end (its two long segments add 7 starts: 2 judged, 5 that lean back and leave the line at once); decisions/2026-12-24-south-ruin-north-wall-stops-a-body.md.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
-    expect(candidates).toBeGreaterThanOrEqual(40);
-    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
+    expect(candidates).toBeGreaterThanOrEqual(47);
+    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(15);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
     expect(corner).toBeLessThanOrEqual(2);
-    expect(late).toBeLessThanOrEqual(19);
+    expect(late).toBeLessThanOrEqual(24);
   });
 
   test('no node to gather stands in a closed ring, laid or made to appear', () => {

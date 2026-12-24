@@ -627,7 +627,7 @@
       "kind": "ruin wall",
       "height": 28,
       "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
-      "pts": [[1541, 1380], [1562, 1383], [1605, 1384], [1642, 1385], [1652, 1400], [1664, 1402]]
+      "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
     }
   ]
 }
