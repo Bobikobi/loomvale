@@ -89,6 +89,11 @@ try {
   // standing
   await place(AT[0], AT[1], 'left'); await settle(FPS);
   await film('standing', 5); await bite(); await film('standing', FPS);
+  // the man from the front and from the back as well
+  if (RACE === 'Human') for (const f of ['down', 'up']) {
+    await place(AT[0], AT[1], f); await settle(FPS);
+    await film(`standing-${f}`, 5); await bite(); await film(`standing-${f}`, FPS);
+  }
   // walking
   const key = (type: string) => raw.send('Input.dispatchKeyEvent', { type, key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
   await place(AT[0] + 4, AT[1], 'left'); await settle(FPS);
