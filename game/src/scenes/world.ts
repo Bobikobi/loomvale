@@ -124,6 +124,7 @@ import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
+import { WolfCloud } from '../mist-cloud';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
@@ -525,6 +526,8 @@ interface NearRec {
 
 /** How long the answer to whether something covers a wolf's eye is kept while nothing it was asked for has changed, in ms (gazeCovered). */
 const GAZE_ASK_MS = 250;
+/** a wolf's middle over its feet, scene px */
+const WOLF_MIDDLE = 17;
 
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
@@ -832,6 +835,8 @@ export class WorldScene extends Phaser.Scene {
     gaze?: Phaser.GameObjects.Image;
     /** the last answer to whether something in front covers that eye, and what it was asked for (`gazeCovered`) */
     over?: { x: number; y: number; depth: number; pieces: number; at: number; yes: boolean };
+    /** the dark of the mist round it (mist-cloud.ts) */
+    cloud?: WolfCloud;
     run?: Run;
     /** the drawn creature this hazard shows when its sheets loaded (#847): its id, where its feet stand when it stands, and what it plays now */
     creature?: string;
@@ -4038,6 +4043,7 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
+    this.cloudWolves(real);
     this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false }, s.tick, this.time.now);
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
@@ -5706,6 +5712,23 @@ export class WorldScene extends Phaser.Scene {
     o.at = now;
     return (o.yes = painted.standsOver(x, y, depth, true));
   }
+
+  /** The mist's dark cloud round each wolf whose eye shows, once the eyes are placed: it reads them and changes nothing of theirs. */
+  private cloudWolves(ms: number): void {
+    const { painted } = app;
+    if (!painted?.misty) return;
+    this.wolfClouds.length = 0;
+    for (const h of this.hazards) {
+      const foot = h.art?.foot;
+      if (!h.gaze || !foot) continue;
+      const cloud = (h.cloud ??= new WolfCloud());
+      const [x, y] = painted.scenePoint(foot.x, foot.y);
+      cloud.step(ms, x, y - WOLF_MIDDLE, h.spr.visible && h.gaze.visible);
+      this.wolfClouds.push(cloud);
+    }
+    painted.mistClouds(this.wolfClouds);
+  }
+  private readonly wolfClouds: WolfCloud[] = [];
 
   /**
    * How far a drawn wolf is held back from the kernel's place while it hunts, in world px: it rests where its bite (the leap sheet's

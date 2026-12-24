@@ -38,6 +38,7 @@ import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
 import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
+import type { WolfCloud } from './mist-cloud';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
@@ -5570,9 +5571,26 @@ export class PaintedMount {
     const now = this.world.time.now;
     if ((!this.tiles || this.mistKit.length > 0 || this.settled()) && (mist.fresh || now - this.mistKitAt >= 500)) {
       this.mistKitAt = now;
-      mist.kit(this.mistKit, ART, (wx, wy) => [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART]);
+      mist.kit(this.mistKit, ART, (wx, wy) => this.scenePoint(wx, wy));
     }
     return mist.step(walking ? 2 : 3); // ms a frame; the speed guard's bar (22.12): under 4 on a machine four times slower
+  }
+
+  get misty(): boolean {
+    return !!this.mist;
+  }
+
+  /** The dark clouds round the wolves (mist-cloud.ts), each frame; nothing on a land without the mist. */
+  mistClouds(clouds: Iterable<WolfCloud>): void {
+    if (!this.mist) return;
+    const v = this.world.cameras.main.worldView;
+    const [x, y] = this.scenePoint(v.x, v.y);
+    this.mist.wolves(clouds, { x, y, w: v.width * ART, h: v.height * ART });
+  }
+
+  /** a world point in scene px */
+  scenePoint(wx: number, wy: number): [number, number] {
+    return [(wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART];
   }
 
   /** a piece's alpha cut from the whole land's sheet */

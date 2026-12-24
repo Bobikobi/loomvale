@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
-import { MIST, fieldKept, mistForce, mistShader } from './mist-form';
+import { CLOUDS, type WolfCloud, cloudsInView } from './mist-cloud';
+import { CLOUD, MIST, fieldKept, mistForce, mistShader } from './mist-form';
 import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { MistField } from './painted-mist-field';
@@ -73,6 +74,9 @@ export class PaintedMist {
   quad?: Phaser.GameObjects.Shader;
   private tones: { light: [number, number, number]; shade: [number, number, number] } = { light: [1, 1, 1], shade: [0.5, 0.5, 0.5] };
   private force = mistForce(1);
+  /** the wolves' clouds in view (mist-cloud.ts) */
+  private readonly clouds = new Float32Array(CLOUDS * 3);
+  private cloudCount = 0;
   /** the heights' tiles: which are to be made, with the worker and laid */
   private readonly map: HeightMap;
   private worker?: Worker;
@@ -124,6 +128,11 @@ export class PaintedMist {
           if (field) {
             set('uField', 0);
             set('uBox', field.box);
+            set('uClouds', this.cloudCount);
+            if (this.cloudCount) {
+              set('uCloud[0]', this.clouds);
+              set('uDark', land.hold.has('cloudmore') ? CLOUD.more : CLOUD.dark);
+            }
           } else {
             set('uNoise', 0);
             set('uTime', land.time());
@@ -173,6 +182,16 @@ export class PaintedMist {
     this.tones = tones;
     this.force = mistForce(day);
     this.toned = true;
+  }
+
+  /** The wolves' clouds, each frame; `view` in scene px. */
+  wolves(clouds: Iterable<WolfCloud>, view: { x: number; y: number; w: number; h: number }): void {
+    const { hold } = this.land;
+    // for a measure: three whole clouds in the view, wherever the wolves are
+    if (hold.has('cloudthree')) {
+      for (let i = 0; i < CLOUDS; i++) this.clouds.set([view.x + (view.w * (i + 1)) / (CLOUDS + 1), view.y + view.h * (i % 2 ? 0.75 : 0.25), 1], i * 3);
+      this.cloudCount = CLOUDS;
+    } else this.cloudCount = hold.has('nocloud') ? 0 : cloudsInView(clouds, view, CLOUD.reach, this.clouds);
   }
 
   /** How far the trees have risen out of it: all the way where the fog's clock is held, so a measure's first frame is its last. */

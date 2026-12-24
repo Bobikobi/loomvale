@@ -1,6 +1,7 @@
 import { fogSkyOf } from './fogform';
 import { type GradeRow, LUMA, applyGrade, gradeAt, isIdentity } from './grade-shader';
 import { fogColour, lightOnFog } from './look';
+import { CLOUDS } from './mist-cloud';
 import type { LightRow } from './painted';
 import { litAt } from './painted-table';
 
@@ -240,6 +241,25 @@ const KEPT_READ = `vec3 field = fieldAt(p);
   if (high > 0.0) field = vec3(${MIST.sheets.map((l, i) => `fieldAt(vec2(p.x, p.y + ${n(l.down)} * high)).${'xyz'[i]}`).join(', ')});`;
 
 /**
+ * The dark cloud round a wolf (mist-cloud.ts): `reach` is the oval's half size, scene px, and `dark` the share of the mist's light it takes at its darkest. The mist's own fields bend its edge and
+ * tear holes in it, so it drifts and changes with the mist and shows only where there is mist.
+ */
+export const CLOUD = { reach: [118, 60], dark: 0.3, more: 0.42, bend: 0.16, torn: [-1.2, 1.4] } as const;
+
+const CLOUD_GLSL = `if (uClouds > 0.5) {
+    float left = 1.0;
+    for (int i = 0; i < ${CLOUDS}; i++) {
+      if (float(i) >= uClouds) break;
+      vec2 o = (p - uCloud[i].xy) / vec2(${n(CLOUD.reach[0], 1)}, ${n(CLOUD.reach[1], 1)});
+      float r = dot(o, o);
+      if (r >= 1.0) continue;
+      float body = clamp(1.0 - sqrt(r) + ${n(CLOUD.bend)} * clamp(field.x, -1.5, 1.5) * (1.0 - r), 0.0, 1.0);
+      left *= 1.0 - uDark * uCloud[i].z * body * body * (3.0 - 2.0 * body) * mix(0.45, 1.0, smoothstep(${n(CLOUD.torn[0])}, ${n(CLOUD.torn[1])}, field.y));
+    }
+    gl_FragColor.rgb *= left;
+  }`;
+
+/**
  * The mist's fragment shader. `wind` is the wind the trees lean with (x right, y down the screen), `texels` the side of the noise tile, whose filter must be LINEAR: a noise is one read, smoothed
  * between its cells by where in the texel it is read. `kept`: the three fields come from their target (mistFieldShader), one read over open ground and four over a tree, with one of the trees' heights;
  * without it their noise is worked out here, nine reads and that one. The lit fog's mask, wall field and ground plate are not read.
@@ -258,6 +278,9 @@ uniform float uRise; // 0 to 1 as the trees of a land that has just opened rise 
 uniform vec3 uForce; // how thick the hour has it (mistForce)
 uniform vec3 uLight; // the mist's lit side
 uniform vec3 uShade; // its shaded side
+${kept ? `uniform float uClouds; // how many wolves have a dark cloud in view, 0 for none
+uniform vec3 uCloud[${CLOUDS}]; // each one's middle, scene px, and its strength
+uniform float uDark;` : ''}
 varying vec2 outTexCoord;
 ${kept ? `vec3 fieldAt(vec2 q) {
   vec2 at = (q - uBox.xy) / uBox.zw;
@@ -281,4 +304,5 @@ void main () {
   ${MIST.sheets.map((l, i) => sheet(l, kept ? `float raw = field.${'xyz'[i]};` : rawOf(l, wind, texels))).join('\n  ')}
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
   gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
+  ${kept ? CLOUD_GLSL : ''}
 }`;
