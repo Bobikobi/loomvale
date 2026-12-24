@@ -79,8 +79,8 @@ export function parseGround(raw: unknown, scene: string): GroundKinds | undefine
   if (!r || r.format !== 1 || r.scene !== scene || !Number.isFinite(r.cell) || (r.cell ?? 0) <= 0 || !Array.isArray(r.rows) || r.rows.length === 0) return undefined;
   if (!r.rows.every((row) => typeof row === 'string')) return undefined;
   const nums = (v: unknown, n: number): boolean => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
-  if (r.patches && !r.patches.every((p) => Array.isArray(p) && p[0] in LANDING_OF && nums(p.slice(1), 4))) return undefined;
-  if (r.steps && !r.steps.every((s) => nums(s.x, 2) && Array.isArray(s.fronts) && s.fronts.every((f) => nums(f, 2)))) return undefined;
+  if (r.patches !== undefined && !(Array.isArray(r.patches) && r.patches.every((p) => Array.isArray(p) && p[0] in LANDING_OF && nums(p.slice(1), 4)))) return undefined;
+  if (r.steps !== undefined && !(Array.isArray(r.steps) && r.steps.every((s) => nums(s?.x, 2) && Array.isArray(s.fronts) && s.fronts.length > 0 && s.fronts.every((f) => nums(f, 2))))) return undefined;
   return { format: 1, scene, cell: r.cell!, rows: r.rows, ...(r.patches && { patches: r.patches }), ...(r.steps && { steps: r.steps }) };
 }
 

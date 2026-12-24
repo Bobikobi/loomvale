@@ -50,6 +50,7 @@ export const SCENE_RULES: readonly SceneRule[] = [
       'game/src/painted-cloud-shade.ts',
       'game/src/painted-rain.ts',
       'game/src/rain-core.ts',
+      'game/src/rain-scale.ts',
       'game/src/rain.ts',
       'game/src/sky.ts',
     ],

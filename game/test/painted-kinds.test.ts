@@ -47,6 +47,8 @@ describe('the ground under a landing', () => {
     expect(kindAt(g, water, 5, 1)).toBe('ripple');
     expect(parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], patches: [['z', 0, 0, 20, 20]] }, 'x')).toBeUndefined();
     expect(parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], steps: [{ x: [0, 9], fronts: [[1]] }] }, 'x')).toBeUndefined();
+    for (const bad of [{ steps: [{ x: [0, 9], fronts: [] }] }, { steps: [null] }, { steps: {} }, { patches: {} }, { patches: [null] }])
+      expect(parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], ...bad }, 'x'), JSON.stringify(bad)).toBeUndefined();
   });
   it('no drop comes to rest on the front of a step or so near it that its mark would reach over the edge, on any of the valley\'s stairs; beside them and on the tops nothing moves', () => {
     const g = parseGround(JSON.parse(readFileSync(new URL('../painted/valley-v1.ground.json', import.meta.url), 'utf8')), 'valley-v1')!;
