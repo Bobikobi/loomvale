@@ -22,6 +22,7 @@ import { createServer, type Server } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
+import { dayTwoTalk, saidDayTwo } from './day-two';
 import { DESKTOP, PHONE } from './viewports';
 import { openGroundScript } from './open-ground';
 import { FreeWalk, OPPOSITE, VEC, legsFault, legsNote, type Dir, type LegWalk } from './walk';
@@ -1717,19 +1718,18 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log(`stepped past the threshold at night, fell, and woke in town at (${woke[0]}, ${woke[1]}) with the bag whole`);
 
       // 13. Play through the first dawn after the ruins, unless waiting in town already took us through it.
-      // Maru has one line only from day 2, in a speaker's mouth
-      // where the player already waited through a dawn it is still night here, and with his key in the bag Maru is at home (home-hours.ts): his line was heard in the first talk after that dawn
-      let day2Heard = [...stewAsked, ...stewOpening, ...warm, ...coinOpening, ...coin];
-      if (!dawnSeen) {
+      // Maru has one line only from day 2, in a speaker's mouth (day-two.ts)
+      const day2Heard = await dayTwoTalk(dawnSeen, [...stewAsked, ...stewOpening, ...warm, ...coinOpening, ...coin], async () => {
         await checkFirstDawn(me, viewport, log);
         await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
         await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
         await me.a();
-        day2Heard = await me.talkThrough();
+        const second = await me.talkThrough();
         await me.talkThrough('Goodbye');
         await me.idle('Maru on day 2');
-      }
-      if (!day2Heard.some((l) => l.includes('The bell rang again in the night'))) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
+        return second;
+      });
+      if (!saidDayTwo(day2Heard)) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
       // Pell's shop says what each tool opens (content, read from the bundle)
       const tools = await page.eval<string[]>(`(__game.bundle.npcs['core/trader'].topics ?? []).filter((t) => t.ask === 'What each tool opens').flatMap((t) => t.lines)`);
       for (const tool of ['Basket', 'Trowel', 'Axe', 'Staff']) if (!tools.some((l) => l.startsWith(tool))) throw new Error(`Pell's tool line has no ${tool}`);
