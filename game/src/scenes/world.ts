@@ -66,7 +66,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { LyingTorches, TORCH_SHEET } from './lying-torches';
 import { torchTargetAt } from '../torch-target';
-import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
+import { ARMS_STONE_KIND, HAND_STONE_KIND, THROW_RELEASE_MS, flightMs } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
@@ -216,7 +216,6 @@ const TORCH_PUMP_MS = 4;
 const MAPS_PUMP_MS = 2;
 /** the longest she keeps the sheet she shows by night while the next one's light map is on its way, ms */
 const KEEP_LIT_MS = 100;
-const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
 const CALM_SIGN_WIND: Wind = { ...DEFAULT_WIND, k: 0 };
 const PALETTE = {
@@ -7789,6 +7788,7 @@ export class WorldScene extends Phaser.Scene {
       const found = played ? this.figure.current : undefined;
       // it leaves the hand at the clip's last hand point (the frame where the drawing opens the hand), else at the old fixed time
       const release = !played ? 0 : found?.hand ? (found.hand.length - 1) * found.frame_ms : THROW_RELEASE_MS[verb];
+      const ms = flightMs(thrown.ms, verb, release);
       this.grip = found?.hand ? { found, start: this.time.now } : undefined;
       if (this.grip) layer.takeInHand(thrown.kind);
       // the landing tile waits for the flight, which starts when the stone leaves the hand: held without an end until then
@@ -7797,13 +7797,13 @@ export class WorldScene extends Phaser.Scene {
       const fly = (): void => {
         // the clip's own record (a test reads it, e2e/stones.ts): the frame the clip is on at the instant the release was laid for, and how late the scene ran it
         this.figure.trace?.push({ e: 'release', key: found?.key, frame: found && release > 0 ? clipFrame(release, found.frames, found.frame_ms) : undefined, due, at: this.time.now });
-        if (held) layer.holdUntil(held, this.time.now + thrown.ms);
+        if (held) layer.holdUntil(held, this.time.now + ms);
         // it leaves the drawn hand where the clip has it at the release, at the height of the hand above the feet
         const g = this.grip;
         const at = g ? this.handNow(g.found, release) : undefined;
         this.grip = undefined;
         layer.letGo();
-        const picture = { ...thrown, size } as const;
+        const picture = { ...thrown, ms, size } as const;
         const leaving = at ? { ...picture, hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T } } : picture;
         layer.fly(leaving, this.time.now, (tile, sank) => {
           sound.sfx('step');

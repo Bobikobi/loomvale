@@ -12,6 +12,12 @@ export const ARMS_STONE_KIND = 'core/large-stone';
 
 export type StoneSize = 'small' | 'large';
 
+/** How long after the throw begins a thing leaves the hand, ms, for a clip that names no hand; the landing is counted from this moment for every clip. */
+export const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
+
+/** How long the flight lasts when the hand lets go `release` ms after the throw began: a hand that holds longer flies shorter, so a thing comes down at one moment whoever throws it. */
+export const flightMs = (ms: number, verb: keyof typeof THROW_RELEASE_MS, release: number): number => ms - Math.max(0, release - THROW_RELEASE_MS[verb]);
+
 /** The scale of the item picture `items/stone` (nearly tile-wide), as a share of its own size: a large stone on the ground (70 percent: the owner's rule of 26.11 is that an object keeps its size from the ground into the hands and back, and 70 is the size a figure's lift and carry clips can hold, #874), and a small one before it had its own drawing (46 percent, kept as the unit a large stone among small ones is sized by). */
 export const STONE_SCALE: Readonly<Record<StoneSize, number>> = { small: 0.46, large: 0.7 };
 

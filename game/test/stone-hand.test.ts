@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { handAt, handHiddenAt, handWorld } from '../src/clips';
-import { stoneMotion } from '../src/stone-art';
+import { THROW_RELEASE_MS, flightMs, stoneMotion } from '../src/stone-art';
 
 type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; hand_hidden?: number[] };
 type Sprite = { file: string; w: number; h: number; frames: number; clip?: Clip };
@@ -17,8 +17,8 @@ const KIT = join(REPO_ROOT, 'content', 'kit', 'core');
 const sprites = (JSON.parse(readFileSync(join(KIT, 'kit.json'), 'utf8')) as { kit: { sprites: Record<string, Sprite> } }).kit.sprites;
 const RACES = ['human', 'elf', 'skeleton'];
 const VIEWS = ['front', 'left', 'back'];
-/** The throw's cells whose open hand is the sixth frame (the stone leaves at frame 5); the rest leave at frame 4. The push lets go at frame 2. */
-const LATE = ['human left', 'elf back', 'skeleton left', 'skeleton back'];
+/** The throw's cells whose hand comes forward and opens after the fifth frame, by how many frames of the clip hold the thing; the rest let go at frame 4. The push lets go at frame 2. */
+const LATE: Readonly<Record<string, number>> = { 'human left': 6, 'elf back': 6, 'elf left': 7, 'skeleton left': 6, 'skeleton back': 6 };
 
 const cell = (race: string, verb: string, view: string): Sprite => sprites[`chars/${race}_${verb}_${view}`]!;
 
@@ -29,11 +29,27 @@ describe('the hand points are data beside the clips', () => {
         const throwing = cell(race, 'throw', view).clip!.hand;
         const pushing = cell(race, 'push', view).clip!.hand;
         const carrying = cell(race, 'carry', view);
-        expect(throwing, `${race} throw ${view}`).toHaveLength(LATE.includes(`${race} ${view}`) ? 6 : 5);
+        expect(throwing, `${race} throw ${view}`).toHaveLength(LATE[`${race} ${view}`] ?? 5);
         expect(pushing, `${race} push ${view}`).toHaveLength(3);
         expect(carrying.clip!.hand, `${race} carry ${view}`).toHaveLength(carrying.frames);
       }
     }
+  });
+
+  test('seen from the side, a thing leaves the hand in front of the head', () => {
+    for (const race of RACES) {
+      const { w, clip } = cell(race, 'throw', 'left');
+      expect(clip!.hand!.at(-1)![0], race).toBeLessThan(w / 2 - 16);
+    }
+  });
+
+  test('a thing comes down at one moment after the throw began, whoever throws it', () => {
+    for (const race of RACES) for (const view of VIEWS) {
+      const { clip } = cell(race, 'throw', view);
+      const release = (clip!.hand!.length - 1) * clip!.frame_ms;
+      expect(release + flightMs(1000, 'throw', release), `${race} throw ${view}`).toBe(THROW_RELEASE_MS.throw + 1000);
+    }
+    expect(flightMs(1000, 'throw', 0)).toBe(1000);
   });
 
   test('every point is inside its frame', () => {
