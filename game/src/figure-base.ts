@@ -3,7 +3,7 @@
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, PublicState } from '@game/kernel';
-import { type ClipSprites, clipFor, gaitPose, loopFrame, viewOf, type Found } from './clips';
+import { type ClipSprites, clipFor, gaitPose, gaitSheets, loopFrame, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { wornSetSheet } from './walking';
 
@@ -76,6 +76,14 @@ export function figureSheets(bundle: Bundle, state: PublicState, search: string)
   const keys = FACINGS.map((dir) => restSheet(bundle, state, dir, search, (key) => key in bundle.sprites)?.key);
   if (isBaseFigure(bundle, state, search)) keys.push(...FACINGS.map((dir) => clipFor(bundle.sprites as ClipSprites, 'jog', state.player.race, dir)?.key));
   return [...new Set(keys.filter((key) => key !== undefined))];
+}
+
+/** The sheets whose light maps are fetched before she can show them (normal-maps.ts `ahead`): the walk every way round, the other stands, then her other gaits. */
+export function litSheets(bundle: Bundle, state: PublicState, search: string): string[] {
+  const own = figureSheets(bundle, state, search);
+  const gaits = isBaseFigure(bundle, state, search) ? gaitSheets(bundle.sprites as ClipSprites, state.player.race).map(([key]) => key) : [];
+  const first = own.filter((key) => gaits.includes(key));
+  return [...new Set([...first, ...own, ...gaits])];
 }
 
 /** The figure as it shows in a room, by the valley's own rule: the look's idle standing, the race's walk at the distance walked. Undefined where only a walk sheet can show (a set or a look with no such sheet, or one not here). */
