@@ -131,17 +131,19 @@ async function stallOpensWhole(page: Page): Promise<void> {
 async function tradeWindowsSayMore(page: Page): Promise<void> {
   // one of every item: far more kinds than a row shows, and more than the bag has places for
   await page.eval(`(() => { __game.ui.closeAll(); const bag = __game.session.state.player.bag; for (const id of Object.keys(__game.bundle.items)) bag[id] ||= 1; })()`);
-  const look = (scroller: string, host: string) => page.eval<{ cut: boolean; mark: boolean }>(`(() => {
+  const look = (scroller: string, host: string) => page.eval<{ cut: boolean; mark: boolean; why: string }>(`(() => {
     const s = document.querySelector('${scroller}'), m = document.querySelector('${host} > .window-more');
     const at = m && !m.hidden ? m.getBoundingClientRect() : undefined;
     // shown inside the window, at the foot of what it speaks of
     const beside = !!at && at.right <= s.closest('.panel').getBoundingClientRect().right && Math.abs(at.bottom - s.getBoundingClientRect().bottom) <= 8;
-    return { cut: s.scrollHeight - s.clientHeight - s.scrollTop >= 2, mark: beside };
+    const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+    const why = JSON.stringify({ scroll: [s.scrollHeight, s.clientHeight, s.scrollTop], scroller: box(s), mark: m && [m.hidden, ...box(m)], window: box(s.closest('.panel')), view: [innerWidth, innerHeight] });
+    return { cut: s.scrollHeight - s.clientHeight - s.scrollTop >= 2, mark: beside, why };
   })()`);
   const says = async (what: string, scroller: string, host: string): Promise<void> => {
     await sleep(400);
     const seen = await look(scroller, host);
-    if (!seen.cut || !seen.mark) throw new Error(`${what}: ${seen.cut ? 'goes on with no sign of more' : 'was meant to go on past its edge and does not'}`);
+    if (!seen.cut || !seen.mark) throw new Error(`${what}: ${seen.cut ? 'goes on with no sign of more' : 'was meant to go on past its edge and does not'} ${seen.why}`);
   };
   await page.eval(`__game.ui.handle('menu')`);
   await page.tapWhere(byText('.panel.menu .menu-list button', 'Your stall', true), 'Your stall', 10_000);
