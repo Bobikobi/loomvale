@@ -92,7 +92,7 @@ import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
+import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
@@ -2324,9 +2324,16 @@ export class PaintedMount {
     return pieceLean(o, this.readingOf(o.i) !== undefined);
   }
 
-  /** The reading the night's light takes for a picture (painted-stand.ts litStand); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
+  /** The reading the night's light takes for a picture (painted-stand.ts litStand, or cutCrown for a crown cut from its tree); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
   private litStandOf(pic: number): PieceStand | undefined {
-    return this.hold.has('norows') ? undefined : litStand(this.stands, pieceOf(this.pictureIds, pic));
+    if (this.hold.has('norows')) return undefined;
+    const id = pieceOf(this.pictureIds, pic);
+    const cut = id === undefined ? undefined : CUT_CROWNS[id];
+    if (!cut) return litStand(this.stands, id);
+    const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
+    const crown = of(id!);
+    const under = of(cut.under);
+    return crown && under && cutCrown(crown, under, cut.x1);
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
