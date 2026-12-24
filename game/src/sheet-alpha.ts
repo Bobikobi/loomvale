@@ -66,3 +66,11 @@ export function sheetAlpha(source: CanvasImageSource): SheetAlpha | null {
   store.set(source as object, out);
   return out;
 }
+
+/** A frame cut out of a sheet's alpha as a mask, 1 where the alpha is over `over`; null when the frame does not lie whole in the sheet. */
+export function maskOfSheet(sheet: SheetAlpha, x: number, y: number, w: number, h: number, over: number): Uint8Array | null {
+  if (x < 0 || y < 0 || x + w > sheet.w || y + h > sheet.h) return null;
+  const out = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * w + i] = sheet.alpha[(y + j) * sheet.w + x + i]! > over ? 1 : 0;
+  return out;
+}

@@ -5,6 +5,8 @@
  * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
  * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
  */
+import { type Disc, trunkDiscsOf } from './walking';
+
 export interface BlockLine {
   id: string;
   /** what it is: a fence, a wall face, a heap; the jump over a low line reads `height` later */
@@ -64,6 +66,25 @@ export function chainOf(line: BlockLine): [number, number, number][] {
 export function blockFeet(file: BlocksFile | undefined): [number, number, number][] {
   if (!file || file.format !== 'loomvale-painted-blocks/1' || !Array.isArray(file.lines)) return [];
   return file.lines.flatMap(chainOf);
+}
+
+type Feet = readonly (readonly [number, number, number])[];
+
+/**
+ * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made
+ * again, after a restore or when the woods arrive, holds the same disc for every foot that stays, which is what the walker patches its outline by (walking.ts `Outline.learn`).
+ */
+export function landDiscs(x0: number, y0: number) {
+  const made = new WeakMap<object, readonly Disc[]>();
+  const of = (source: object, feet: () => Feet): readonly Disc[] => {
+    let discs = made.get(source);
+    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0)));
+    return discs;
+  };
+  return (file: BlocksFile | undefined, ...trunks: (readonly [source: object, feet: () => Feet])[]): Disc[] => [
+    ...trunks.flatMap(([source, feet]) => of(source, feet)),
+    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line))) : []),
+  ];
 }
 
 /** The closed lines of a file as polygons in scene px: the ground inside is shut off by a line with no gate. */

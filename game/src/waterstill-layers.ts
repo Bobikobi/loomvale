@@ -48,6 +48,58 @@ interface CellPart {
   screen?: Phaser.GameObjects.Shader[];
 }
 
+/** How far outside the view, in scene px, a unit's water has its shadows uploaded ahead (shadeUploads): about a third of a second of her walk. */
+export const SHADE_AHEAD = 64;
+
+/** What a unit's shadow picture on the card was uploaded from: the card's own texture (a new unit's, or one made again after a lost context, is another object) and the drawing it holds. */
+export interface ShadeUp {
+  on: unknown;
+  drawn: number;
+}
+
+/** What shadeUploads chose. */
+export interface ShadeWork {
+  readonly now: readonly string[];
+  readonly ahead?: string;
+  readonly inView: number;
+}
+/** the answers with nothing to upload, one for each number of units in view, made once */
+const IDLE: ShadeWork[] = [];
+
+/** Whether any part lies within `by` scene px of the view: visiblePart's own rounding, without making the part. */
+function shows(parts: readonly { r: PxRect }[], v: PxView, by: number): boolean {
+  for (let i = 0; i < parts.length; i++) {
+    const { r } = parts[i]!;
+    if (Math.min(r.x + r.w, Math.ceil(v.x1 + by)) > Math.max(r.x, Math.floor(v.x0 - by)) && Math.min(r.y + r.h, Math.ceil(v.y1 + by)) > Math.max(r.y, Math.floor(v.y0 - by))) return true;
+  }
+  return false;
+}
+
+/**
+ * Which units' shadow pictures are uploaded this frame. The canvases are drawn whole for every resident unit whenever a shadow moves (painted.ts copyShadeUnits); only the still water reads
+ * them on the card, so only a unit whose water a camera shows has to be there. `now`: every unit with water in `view` whose picture on the card is behind its canvas (`view` undefined: every
+ * unit with water), before anything draws with it. `ahead`: when `now` is empty, one unit whose water lies within SHADE_AHEAD of the view and is behind, so that a camera that brings two
+ * units in at once does not pay for both in one frame. `inView`: the units with water in view.
+ */
+export function shadeUploads(units: ReadonlyMap<string, readonly { r: PxRect }[]>, view: PxView | undefined, drawn: number, up: ReadonlyMap<string, ShadeUp>, on: (key: string) => unknown): ShadeWork {
+  let now: string[] | undefined;
+  let ahead: string | undefined;
+  let inView = 0;
+  for (const key of units.keys()) {
+    const parts = units.get(key)!;
+    const seen = view ? shows(parts, view, 0) : parts.length > 0;
+    if (seen) inView++;
+    else if (ahead !== undefined || !view || !shows(parts, view, SHADE_AHEAD)) continue;
+    const was = up.get(key);
+    if (was && was.drawn === drawn && was.on === on(key)) continue;
+    if (seen) (now ??= []).push(key);
+    else ahead = key;
+  }
+  // a frame with nothing to upload makes nothing: it is most frames
+  if (!now && ahead === undefined) return IDLE[inView] ??= { now: [], inView };
+  return now ? { now, inView } : { now: [], ahead, inView };
+}
+
 /** A streamed land's still water baked by the exporter: its field, base and ramp as textures already made, and the field's grid. */
 export interface StillBaked {
   grid: { w: number; h: number };
@@ -109,6 +161,11 @@ export class StillWater {
   private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0 };
   private fade = 0;
   private dashView = 0;
+  /** how often the units' shadow canvases were drawn (shadeDrawn), and what each unit's picture on the card holds of it */
+  private shadeDraws = 0;
+  private readonly shadeUp = new Map<string, ShadeUp>();
+  /** for a measure: the units with water in view at the last draw, and the units' shadow pictures uploaded so far */
+  readonly shades = { inView: 0, uploads: 0 };
 
   /**
    * @param world the scene the mount lives in
@@ -272,9 +329,36 @@ export class StillWater {
   removeUnit(key: string): void {
     for (const s of this.units.get(key) ?? []) s.destroy();
     this.units.delete(key);
+    this.shadeUp.delete(key);
     for (const c of this.cells.get(key) ?? []) for (const s of [...c.heavy, ...(c.screen ?? [])]) s.destroy();
     this.cells.delete(key);
   }
+
+  /** The mount has drawn every resident unit's shadow canvas again: the frame's own draw uploads the ones whose water is seen, once the camera has moved (uploadShades). Hidden water uploads nothing until it shows. */
+  shadeDrawn(): void {
+    this.shadeDraws++;
+  }
+
+  private shadeTexture(key: string): Phaser.Textures.CanvasTexture {
+    return this.world.textures.get(this.cells.get(key)![0]!.u.shadeKey) as Phaser.Textures.CanvasTexture;
+  }
+
+  /** Before the water draws: the shadow pictures it is about to read, brought up to their canvases (shadeUploads). `view` undefined: every unit's, for the screen route. */
+  private uploadShades(view: PxView | undefined): void {
+    const { now, ahead, inView } = shadeUploads(this.cells, view, this.shadeDraws, this.shadeUp, this.cardOf);
+    this.shades.inView = inView;
+    for (const key of now) this.uploadShade(key);
+    if (ahead !== undefined) this.uploadShade(ahead);
+  }
+
+  private uploadShade(key: string): void {
+    this.shadeTexture(key).refresh();
+    this.shadeUp.set(key, { on: this.cardOf(key), drawn: this.shadeDraws });
+    this.shades.uploads++;
+  }
+
+  /** The card's own texture under a unit's shadow picture: another object once it is made again. */
+  private readonly cardOf = (key: string): unknown => this.shadeTexture(key).source[0]?.glTexture?.webGLTexture;
 
   private cellPart(u: StillUnit, r: PxRect): CellPart {
     const k = this.scenePxPerWorld;
@@ -426,12 +510,16 @@ export class StillWater {
         if (!pays) c.blit.forEach((b) => b.setVisible(false));
       }
     }
-    if (!pays) return;
+    if (!pays) {
+      this.uploadShades(undefined);
+      return;
+    }
     // the frame the quads were made in draws only the main camera's view into the targets: the wide union of a peek's fitted view would be made for one frame and kept for the whole peek (the screen route does not use it)
     const view = this.viewNow(made);
     const x0 = Math.floor(view.x0);
     const y0 = Math.floor(view.y0);
     const t = this.targetFor(targetSizeOf(view));
+    this.uploadShades(view);
     const due = cellsDue(this.stale, this.drawnInto === t);
     let drew = false;
     if (due) for (const tex of t.tex) tex.clear();
