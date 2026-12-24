@@ -35,9 +35,18 @@ interface Entry {
 
 /**
  * Pieces whose masks are cut in one frame. The sun's place moves a tenth across every piece at the same minute, 18 times in a day of twenty minutes, and all of them cut in that one frame held the game 0.35 s;
- * a tenth is a step nobody sees, so each piece keeps its last masks until its turn.
+ * a tenth is a step nobody sees, so each piece keeps its last masks until its turn. One piece is cut a frame: first a piece that shows none (its picture has just come), then the ones the sun
+ * moved on from, and of either kind the one nearest the middle of the view.
  */
-const CUTS_A_FRAME = 1;
+function nextCut(waiting: readonly { e: Entry }[], viewX: number | undefined): Entry | undefined {
+  let best: Entry | undefined;
+  let rank = Infinity;
+  for (const { e } of waiting) {
+    const far = (e.side === undefined ? 0 : 1e9) + (viewX === undefined ? 0 : Math.abs(e.at[0] - viewX));
+    if (far < rank) [best, rank] = [e, far];
+  }
+  return best;
+}
 
 /** a rectangle of a picture's texels */
 function texelsOf(src: CanvasImageSource, x: number, y: number, w: number, h: number): Uint8ClampedArray {
@@ -55,6 +64,8 @@ export class PaintedShine {
   readonly shown: Record<string, number> = {};
   /** where the view stood last frame, and the sheen's clock then */
   private readonly view = { x: Number.NaN, seconds: 0 };
+  /** pieces whose masks wait for their turn after the last step; a rig that takes a picture waits for 0 (1 until the first step) */
+  waiting = 1;
   /** a rig holds every band at one place of its sweep (a still picture needs a fixed phase) */
   force?: number;
 
@@ -103,18 +114,21 @@ export class PaintedShine {
     const tint = Phaser.Display.Color.GetColor(Math.round(colour[0] * 255), Math.round(colour[1] * 255), Math.round(colour[2] * 255));
     for (const k of ['glass', 'metal', 'wet']) this.shown[k] = 0;
     const moved = view ? viewStep(this.view, view.x, view.seconds) : undefined;
-    let turns = CUTS_A_FRAME;
+    const stale: { e: Entry; key: string; top: number }[] = [];
+    for (const e of this.entries) {
+      const key = e.spr.visible ? e.spr.texture.key : '';
+      // masks of a picture the piece no longer shows go at once; only the cutting waits its turn
+      if (key !== e.built) this.forget(e, key);
+      const top = e.piece.cls === 'wet' ? Math.round(wetGains(elev, sun).top * 10) / 10 : 1;
+      if (key && (side !== e.side || top !== e.top || across !== e.across)) stale.push({ e, key, top });
+    }
+    const next = nextCut(stale, view?.x);
+    for (const { e, key, top } of stale) if (e === next) this.rebuild(e, key, side, top, across);
+    this.waiting = Math.max(0, stale.length - 1);
     for (const e of this.entries) {
       const here = on ? s(e.at[0], e.at[1]) : 0;
       const a = on ? Math.min(1, glintAlpha(e.piece.cls, elev, sun, here) * lift) : 0;
       const key = e.spr.visible ? e.spr.texture.key : '';
-      const top = e.piece.cls === 'wet' ? Math.round(wetGains(elev, sun).top * 10) / 10 : 1;
-      // masks of a picture the piece no longer shows go at once; only the cutting waits its turn
-      if (key !== e.built) this.forget(e, key);
-      if (turns > 0 && key && (side !== e.side || top !== e.top || across !== e.across)) {
-        turns--;
-        this.rebuild(e, key, side, top, across);
-      }
       if (e.stand) {
         const h = on && view ? standAlpha(e.piece.cls, elev, sun, here) : 0;
         const up = h > 0.02 && !!key && e.spr.visible;

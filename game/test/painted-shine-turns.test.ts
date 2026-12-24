@@ -17,9 +17,10 @@ const LATER = 0.1;
 function canvases() {
   const seen = { reads: 0, slow: 0, sources: 0 };
   const make = () => {
-    let often = false;
+    // a canvas keeps the options of its first getContext; a later call cannot change them
+    let often: boolean | undefined;
     const c = { width: 0, height: 0, getContext: (_: string, o?: { willReadFrequently?: boolean }) => {
-      often ||= o?.willReadFrequently === true;
+      often ??= o?.willReadFrequently === true;
       return {
         drawImage: () => seen.sources++,
         createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -52,7 +53,9 @@ function land(pieces: number) {
   const step = (sl = MORNING) => shine.step(true, 0.6, SUN, sl, () => 1);
   /** the pieces cut since the last call */
   const cut = () => new Set(made.splice(0).map((k) => k.split(':')[2])).size;
-  return { shine, sprites, step, cut, held };
+  const names = () => [...new Set(made.splice(0).map((k) => k.split(':')[2]))];
+  const look = (x: number) => shine.step(true, 0.6, SUN, LATER, () => 1, { x, seconds: 0, lampPool: 0 });
+  return { shine, sprites, step, cut, names, look, held };
 }
 
 describe('the shine is cut in turns', () => {
@@ -78,6 +81,21 @@ describe('the shine is cut in turns', () => {
     l.step(LATER);
     expect(l.held.size).toBe(before);
     expect(l.shine.entries.every((e) => e.img !== undefined)).toBe(true);
+  });
+
+  it('cuts a piece whose picture has just come before the ones the sun moved on from, the nearest to the view first', () => {
+    const l = land(6);
+    for (let i = 0; i < 6; i++) l.step();
+    l.step(LATER);
+    expect(l.shine.waiting).toBe(5);
+    l.sprites[4]!.texture.key = 'another';
+    l.cut();
+    l.step(LATER);
+    expect(l.names()).toEqual(['4']);
+    l.look(l.shine.entries[3]!.at[0]);
+    expect(l.names()).toEqual(['3']);
+    for (let i = 0; i < 4; i++) l.step(LATER);
+    expect(l.shine.waiting).toBe(0);
   });
 
   it('takes the masks of a piece whose picture goes away in the same frame, and cuts them again when it is back', () => {
