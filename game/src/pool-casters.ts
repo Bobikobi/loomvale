@@ -1116,14 +1116,17 @@ export function contactFoot(r: Pick<CasterRaster, 'w' | 'h' | 'lying' | 'count' 
   return low < 0 ? undefined : { foot, low };
 }
 
-/** `pre`: the body's feet as contactFoot read them from this very mask (kept by the caller while the mask stands; null when it has none), else they are read here. */
-export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask, pre?: ContactFoot | null): ContactFeet | undefined {
+/**
+ * `pre`: the body's feet as contactFoot read them from this very mask (kept by the caller while the mask stands; null when it has none), else they are read here.
+ * `drop`: how many rows under the lowest foot the ground lies (painted-pool.ts dropOf): the light and the lean are the ground's, so a foot in the air changes neither.
+ */
+export function contactFeet(r: CasterRaster, lights: readonly CasterLight[], mask: Uint8Array = r.mask, pre?: ContactFoot | null, drop = 0): ContactFeet | undefined {
   const own = pre === undefined ? contactFoot(r, mask) : pre;
   if (!own) return undefined;
   const { foot, low } = own;
   // the nearest light whose pool holds the feet (the body's foot centre, art px of the land)
   const fx = r.cx;
-  const fy = r.y + low;
+  const fy = r.y + low + drop;
   let near = Infinity;
   let from: CasterLight | undefined;
   for (const L of lights) {

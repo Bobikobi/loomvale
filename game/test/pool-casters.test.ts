@@ -1050,6 +1050,17 @@ describe('the night contact under a standing body (track #1204 contact step 1)',
   const lamp = (x: number, y: number, R = 120): CasterLight => ({ x, y, R, held: false });
   const keepAt = (s: ContactShade, gx: number, gy: number) => s.keep[(gy - s.y) * s.w + (gx - s.x)]!;
 
+  test('a foot in the air leans as the foot on the ground does: the light and the lean are read at the ground\'s row', () => {
+    const [stands, flies] = [body(), { ...body(), y: 86 }];
+    // a light level with the ground, and one whose pool ends between the ground's row and the lifted foot
+    for (const light of [lamp(125, 109), lamp(103, 160, 115)]) {
+      const ground = contactFeet(stands, [light])!;
+      expect(ground).toBeDefined();
+      expect(contactFeet(flies, [light])?.turn).not.toBe(ground.turn);
+      expect(contactFeet(flies, [light], undefined, undefined, 14)!.turn).toBe(ground.turn);
+    }
+  });
+
   test('the feet kept from the mask read the same as the feet read in the call (a cover moving over the body changes neither)', () => {
     const b = body();
     // a mask with a notch in its lowest row, so the columns' lowest pixels differ
