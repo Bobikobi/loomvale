@@ -4,7 +4,7 @@ import { CLOUD, mistShader } from '../src/mist-form';
 import { DEFAULT_WIND } from '../src/wind';
 
 const run = (c: WolfCloud, ms: number, x: number, shown: boolean): void => {
-  for (let t = 0; t < ms; t += 20) c.step(20, x, 100, shown);
+  for (let t = 0; t < ms; t += 20) c.step(20, x, 100, 0, 0, shown);
 };
 
 describe('the dark cloud in the mist round a wolf', () => {
@@ -12,7 +12,7 @@ describe('the dark cloud in the mist round a wolf', () => {
     const c = new WolfCloud();
     run(c, 400, 0, false);
     expect(c.strength).toBe(0);
-    c.step(20, 0, 100, true);
+    c.step(20, 0, 100, 0, 0, true);
     expect(c.strength).toBeLessThan(0.01);
     run(c, CLOUD_WAY.gather, 0, true);
     expect(c.strength).toBe(1);
@@ -22,16 +22,35 @@ describe('the dark cloud in the mist round a wolf', () => {
     expect(c.strength).toBe(0);
   });
 
-  it('comes a little after a walking wolf, never far behind a running one, and starts on the wolf', () => {
+  it('stands on the eye while the wolf walks, runs, bobs its head and turns: never past 0.3 of a tile from it, and with no jump of the whole way at a turn', () => {
     const c = new WolfCloud();
-    c.step(20, 500, 100, true);
-    expect(c.x).toBe(500);
     let x = 500;
-    for (let t = 0; t < 3000; t += 20) c.step(20, (x += 0.6), 100, true);
-    expect(x - c.x).toBeGreaterThan(10);
-    expect(x - c.x).toBeLessThan(CLOUD_WAY.trail);
-    for (let t = 0; t < 1000; t += 20) c.step(20, (x += 8), 100, true);
-    expect(x - c.x).toBeCloseTo(CLOUD_WAY.trail, 5);
+    let far = 0;
+    let jump = 0;
+    let was: number | undefined;
+    for (let t = 0; t < 6000; t += 20) {
+      x += t < 3000 ? 0.6 : 8;
+      // the eye is ahead of the feet, then over them, then ahead the other way
+      const ex = t < 2000 ? 40 : t < 4000 ? 0 : -40;
+      const ey = -36 + (t % 400 < 200 ? 0 : 2);
+      c.step(20, x, 100, ex, ey, true);
+      far = Math.max(far, Math.hypot(c.x - (x + ex), c.y - (100 + ey)));
+      if (was !== undefined) jump = Math.max(jump, Math.abs(c.x - x - was));
+      was = c.x - x;
+    }
+    expect(far).toBeLessThanOrEqual(CLOUD_WAY.off + 1e-9);
+    expect(CLOUD_WAY.off).toBeLessThan(0.3 * 64);
+    expect(jump).toBeLessThan(40);
+    // walking straight there is no trail at all
+    expect(c.x).toBeCloseTo(x - 40, 1);
+  });
+
+  it('keeps its place on the body while the eye is covered, and starts on the eye', () => {
+    const c = new WolfCloud();
+    c.step(20, 500, 100, 40, -36, true);
+    expect([c.x, c.y]).toEqual([540, 64]);
+    c.step(20, 520, 100, -999, 999, false);
+    expect([c.x, c.y]).toEqual([560, 64]);
   });
 
   it('counts only the clouds that reach the view, three at most', () => {

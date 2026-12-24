@@ -28,7 +28,7 @@ function walk(misty: boolean): { eye: boolean[]; cloud: number[] } {
     scenePoint: (x: number, y: number) => [x * 4, y * 4],
     mistClouds() {},
   } as unknown as typeof app.painted;
-  const gaze = { visible: false, setTexture() { return this; }, setPosition() { return this; }, setVisible(v: boolean) { this.visible = v; return this; } };
+  const gaze = { visible: false, x: 0, y: 0, setTexture() { return this; }, setPosition(x: number, y: number) { this.x = x; this.y = y; return this; }, setVisible(v: boolean) { this.visible = v; return this; } };
   const h: { cloud?: WolfCloud; [k: string]: unknown } = {
     gaze, art: { foot: { x: 100, y: 100 }, sunk: 0 },
     spr: { visible: true, depth: 100, getData: () => undefined, frame: { name: '0' }, texture: { key: 'core/wolf' }, scaleX: 0.25, scaleY: 0.25, flipX: false },
