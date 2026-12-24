@@ -147,7 +147,7 @@ export class NormalMaps {
       this.waiting = this.waiting.filter((k) => k !== key);
       this.asked.add(key);
       this.coming.add(key);
-      this.fetch(key, (img, mask) => {
+      this.bring(key, (img, mask) => {
         // shown while it was on its way: it is needed now, not in its turn
         if (this.coming.delete(key)) this.reading.set(key, this.adoptSteps(key, img, mask));
         else this.adopt(key, img, mask);
@@ -203,12 +203,12 @@ export class NormalMaps {
       this.give(key, make());
       return this.ready.get(key);
     }
-    this.fetch(key, (img, mask) => this.adopt(key, img, mask));
+    this.bring(key, (img, mask) => this.adopt(key, img, mask));
     return undefined;
   }
 
   /** Fetches the pictures of a sheet's map and hands them to `landed` once all are here. */
-  private fetch(key: string, landed: (img: HTMLImageElement, mask?: HTMLImageElement) => void): void {
+  private bring(key: string, landed: (img: HTMLImageElement, mask?: HTMLImageElement) => void): void {
     const info = this.sprites[key]!;
     this.counts.asked++;
     // a sheet that is a light itself waits for its mask too: it is never lit by the pool without knowing which of its pixels are the flame
