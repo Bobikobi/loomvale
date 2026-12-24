@@ -313,6 +313,8 @@ interface WorldShape extends Phaser.Scene {
   readonly footCut?: number | undefined;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
+  /** the oak being felled while its crown stands before her (world.ts underCrown), undefined otherwise; absent on a scene without work */
+  readonly underCrown?: Phaser.GameObjects.Sprite | undefined;
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
