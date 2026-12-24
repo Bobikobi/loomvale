@@ -3296,10 +3296,18 @@ export class WorldScene extends Phaser.Scene {
   gaitBelow(): number | undefined {
     const s = this.session;
     if (!s || !showsGait(this.player.texture.key)) return undefined;
-    // asked each time, not kept with the gait's sheet: her idle may arrive in the middle of a walk that began on the base body's sheet
-    const rest = this.restStand(s);
-    return rest && feetBelowSheet(rest.key, this.textures.get(rest.key)) + this.flinch[1] - this.lift * (T / ART_PX);
+    // asked once a frame, not kept with the gait's sheet: her idle may arrive in the middle of a walk that began on the base body's sheet
+    const frame = this.game.loop.frame;
+    if (this.restRow?.frame !== frame || this.restRow.facing !== s.facing) {
+      const rest = this.restStand(s);
+      this.restRow = { frame, facing: s.facing, below: rest && feetBelowSheet(rest.key, this.textures.get(rest.key)) };
+    }
+    const { below } = this.restRow;
+    return below === undefined ? undefined : below + this.flinch[1] - this.lift * (T / ART_PX);
   }
+
+  /** the row she stands on as this frame read it (gaitBelow): the ring, the contact patch, the cast shadow and the night's light all ask for it */
+  private restRow: { frame: number; facing: GameSession['facing']; below: number | undefined } | undefined;
 
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
