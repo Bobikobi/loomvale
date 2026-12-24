@@ -63,8 +63,13 @@ export const SMOKE_RULES = {
   thin: 0.5,
   /** gets there, and is drawn in again after a stop, over about this many ms (all but a seventh of it in twice as long), */
   draw: 140,
-  /** and only from the hips up: none of the lag at the first share of the body's height above its soles, all of it at the second. What is lower fades while the body goes: nothing dark lies under the soles. */
+  /** and only from the hips up: none of the lag at the first share of the body's height above its soles, all of it at the second. */
   hips: [0.2, 0.42],
+  /**
+   * What is lower stays round the legs as a thin rim while the body goes, or the smoke read as a cape on the shoulders: these shares of its darkness, of its width and of its way out from
+   * the body. None of it is born within a tenth of the body's height of the soles: nothing dark lies under them.
+   */
+  rim: [1.4, 0.95, 0.3],
   /** the speed, world px a second, from which a body counts as going */
   going: 24,
   /** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
@@ -134,10 +139,13 @@ export class SmokeFlight {
   /** how far each lies behind its place on the body, world px */
   readonly left: Float32Array;
   readonly down: Float32Array;
-  /** the share of its darkness each keeps, 0 to 1 */
+  /** the share of its darkness and of its width each keeps, 0 to 1 */
   readonly keep: Float32Array;
+  readonly wide: Float32Array;
   /** 0 for a puff born below the hips, 1 for one above them */
   private readonly high: Float32Array;
+  /** 0 for a puff born at the soles, 1 for one two tenths of the body's height above them */
+  private readonly clear: Float32Array;
   /** how much the body goes, 0 to 1, eased */
   private going = 0;
   private at = NaN;
@@ -156,7 +164,9 @@ export class SmokeFlight {
     this.left = new Float32Array(puffs);
     this.down = new Float32Array(puffs);
     this.keep = new Float32Array(puffs).fill(1);
+    this.wide = new Float32Array(puffs).fill(1);
     this.high = new Float32Array(puffs);
+    this.clear = new Float32Array(puffs);
     this.side = new Int8Array(puffs);
     this.cycle = new Int32Array(puffs).fill(-1);
   }
@@ -211,6 +221,7 @@ export class SmokeFlight {
         this.down[i] = 0;
         const up = (points.ys[points.rows[rows]! - 1]! - points.ys[k]!) / Math.max(1, points.ys[points.rows[rows]! - 1]! - points.ys[0]!);
         this.high[i] = Math.max(0, Math.min(1, (up - R.hips[0]) / (R.hips[1] - R.hips[0])));
+        this.clear[i] = Math.max(0, Math.min(1, (up - 0.1) * 10));
       } else if (this.held) {
         this.left[i] = this.left[i]! * stay - mx * add * this.high[i]!;
         this.down[i] = this.down[i]! * stay - my * add * this.high[i]!;
@@ -218,9 +229,15 @@ export class SmokeFlight {
         this.left[i] = this.left[i]! - mx * (1 - R.follow);
         this.down[i] = this.down[i]! - my * (1 - R.follow);
       }
+      let out = 1;
+      if (this.held) {
+        const low = this.going * (1 - this.high[i]!);
+        this.keep[i] = 1 - low * (1 - R.rim[0] * this.clear[i]!);
+        this.wide[i] = 1 - low * (1 - R.rim[1]);
+        out = 1 - low * (1 - R.rim[2]);
+      }
       this.age[i] = age;
-      this.keep[i] = this.held ? 1 - this.going * (1 - this.high[i]!) : 1;
-      this.x[i] = this.bornX[i]! + this.left[i]! + (this.side[i]! * R.out * age) / art + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
+      this.x[i] = this.bornX[i]! + this.left[i]! + (this.side[i]! * R.out * age * out) / art + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
       this.y[i] = this.bornY[i]! + this.down[i]! - (R.rise / art) * age;
     }
   }

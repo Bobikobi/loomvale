@@ -124,7 +124,7 @@ export class RaceSmoke {
     for (let i = 0; i < f.puffs; i++) {
       const age = f.age[i]!;
       const img = s.imgs[i]!;
-      const across = (born + (gone - born) * age) / ART;
+      const across = ((born + (gone - born) * age) * f.wide[i]!) / ART;
       const shade = dark * f.keep[i]! * puffFade(age) * (i % SMOKE_RULES.front === 0 ? SMOKE_RULES.frontShare : 1);
       const lx = f.left[i]!;
       const ly = f.down[i]!;

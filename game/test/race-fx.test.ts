@@ -157,19 +157,22 @@ describe('the skeleton smoke', () => {
         const up = -f.bornY[i]! / 0.25 / H;
         if (up > SMOKE_RULES.hips[0]) continue;
         expect(Math.abs(f.left[i]!)).toBeLessThan(0.05 * full);
-        expect(f.keep[i]!).toBeLessThan(0.05);
+        // a rim round the legs, and nothing at the soles
+        if (up < 0.1) expect(f.keep[i]!).toBeLessThan(0.05);
+        else expect(f.wide[i]!).toBeCloseTo(SMOKE_RULES.rim[1], 1);
       }
       const x = (k - 1) * dt * v;
       for (const end = k + 0.3 * fps; k < end; k++) f.step(k * dt, x, 0, points, 8, 32, 0.25, 0.25, 4);
       expect(most(f)).toBeLessThan(full / 7);
       expect(Math.min(...f.keep)).toBeGreaterThan(0.85);
+      expect(Math.max(...f.keep)).toBeLessThan(1.1);
     }
   });
 
   test('held or not, the smoke of a body that stands is the same', () => {
     const [held, left] = [true, false].map((h) => new SmokeFlight(SMOKE[2].puffs, 0, h));
     for (let k = 0; k < 120; k++) for (const f of [held!, left!]) f.step(k * FRAME, 5, 7, points, 8, 32, 0.25, 0.25, 4);
-    expect([held!.x, held!.y, held!.keep]).toEqual([left!.x, left!.y, left!.keep]);
+    expect([held!.x, held!.y, held!.keep, held!.wide]).toEqual([left!.x, left!.y, left!.keep, left!.wide]);
     expect(Math.max(...held!.left, ...held!.down)).toBe(0);
   });
 
