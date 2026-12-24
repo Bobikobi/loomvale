@@ -128,12 +128,29 @@ function skyOfCopy(bundle: Bundle, upload: OpeningUpload): number | undefined {
   return Number.isSafeInteger(copy.sky) && (copy.sky as number) < 0 ? (copy.sky as number) : undefined;
 }
 
+/** The kernel that charges a jump its own way: before it a hop over water or up a face cost no walk at all. */
+const JUMP_PAYS_KERNEL = '0.66.0';
+
+/**
+ * Whether the phone's copy names a kernel from before a jump paid its way: its hops are charged as they were when it played them. An unreadable version is no
+ * claim of age. A phone may name an old kernel falsely: it wins the hop at the price every hop had until then, and the kernel's own rule still refuses the rest.
+ */
+function jumpedFree(upload: OpeningUpload): boolean {
+  try {
+    const copy: unknown = JSON.parse(upload.state);
+    return isRecord(copy) && readsAsKernel(copy.kernel) && kernelBefore(copy.kernel, JUMP_PAYS_KERNEL);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Play an opening log again under the server's rules, from the phone's seed: the first refusal is the
  * answer, and the whole log stands or falls with it.
  */
 export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs = CAPS.timeMs): { state: State; gold: LedgerRow[]; sky?: number } | string {
   const sky = skyOfCopy(bundle, upload);
+  const oldJumps = jumpedFree(upload);
   let state: State = { ...newState(bundle, upload.seed), ...(sky === undefined ? {} : { sky }) };
   const gold: LedgerRow[] = [];
   let movementAt = 0;
@@ -147,7 +164,7 @@ export function replayOpening(bundle: Bundle, upload: OpeningUpload, timeMaxMs =
     if (tick > timeMaxMs) return `step ${index} claims more than ${timeMaxMs} ms of game time`;
     if (a.t !== 'start') {
       // the walk a step claims costs what it costs on the wire: a phone that walked faster than the credit allows did not walk
-      const walk = spendWalk(bundle, state, state.player.at, a.t === 'move' ? a.at : 'at' in a ? a.at : state.player.at, tick, movementAt, creditMs, leg, paceOf(a), a.t === 'jump');
+      const walk = spendWalk(bundle, state, state.player.at, a.t === 'move' ? a.at : 'at' in a ? a.at : state.player.at, tick, movementAt, creditMs, leg, oldJumps && a.t === 'jump' ? undefined : paceOf(a), a.t === 'jump' && !oldJumps);
       if (!walk) return `step ${index} walks further than the time allows`;
       ({ at: movementAt, creditMs, leg } = walk);
     }
