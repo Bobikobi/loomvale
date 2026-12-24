@@ -1,21 +1,21 @@
 /**
  * The night effect of a race (DECISIONS 2026-11-12, notes 2 and 3; 2026-12-14): the elf carries a steady white light, the skeleton tight black smoke, the human nothing.
- * The numbers and the smoke's rules, with nothing drawn: race-smoke.ts draws the smoke, and the elf's light is a row of the night pool's own table (light.ts PAINTED_LIGHTS `elf`).
+ * The numbers and the rules, with nothing drawn: race-smoke.ts draws the smoke and its pale twin about the elf, one mechanism with a row of numbers a race, and the elf's light is a row of the night pool's own table (light.ts PAINTED_LIGHTS `elf`).
  *
- * A trial: off unless the page's query says `racefx=1` or `racefx=2` (two strengths). With it on, the old oval (painted-halo.json) is not drawn.
+ * A trial: off unless the page's query asks for it (`racefx=`, RaceFx). With it on, the old oval (painted-halo.json) is not drawn.
  */
 
-/** The strength the trial shows: 0 is the game as it is. */
-export type RaceFx = 0 | 1 | 2;
+/** What the trial shows: 0 is the game as it is; 1 and 2 two strengths; a, b and c three ways for the elf (her light on the ground, a halo held to her body, both). */
+export type RaceFx = 0 | 1 | 2 | 'a' | 'b' | 'c';
 
 /** The trial's strength in a page query. */
 export function raceFxOf(search: string): RaceFx {
   const v = new URLSearchParams(search).get('racefx');
-  return v === '1' ? 1 : v === '2' ? 2 : 0;
+  return v === '1' ? 1 : v === '2' ? 2 : v === 'a' || v === 'b' || v === 'c' ? v : 0;
 }
 
 /** The elf's light: the share of its row's strength at each trial strength (the lantern's is 1). */
-export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46 };
+export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46, a: 0.46, b: 0, c: 0.23 };
 
 /**
  * The elf's light where other lights lie on her at `level` (0 to 1, pool-casters.ts poolLevelAt): it goes out as they come up. Two pools keep the brighter of the two colour by colour,
@@ -27,74 +27,128 @@ export function elfShare(own: number, level: number): number {
   return own * (1 - Math.max(0, Math.min(1, level / ELF_OUT)));
 }
 
-/** The smoke at each trial strength: how many puffs a body gives and the darkest a puff gets. */
-export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number }>> = {
-  0: { puffs: 0, alpha: 0 },
-  1: { puffs: 56, alpha: 0.5 },
-  2: { puffs: 56, alpha: 0.62 },
+/** The trails behind a body that goes, one a height: joined to the body, narrowing, bending slowly, gone when it stands. Each is a chain of `links` small drawings with a firm edge. */
+export interface TrailRules {
+  /** where each begins, as a share of the body's height above its soles */
+  at: readonly number[];
+  links: number;
+  /** ms of the body's move each is long, one a height (three alike read as a claw), */
+  lag: readonly number[];
+  /** of which this share up or down the screen (a trail that stood up over the shoulders read as a horn), */
+  tall: number;
+  /** and the art px its end hangs, being heavy, and leans out from the body when that goes up or down the screen */
+  droop: number;
+  lean: number;
+  /** art px of it that lie inside the body's edge, so that it is never seen to begin beside it */
+  root: number;
+  /** art px across at the body and at its end */
+  across: readonly [number, number];
+  /** the darkness of a link at the body and at the end, 0 to 1 */
+  dark: readonly [number, number];
+  /** the share of its darkness it keeps when the body goes up or down the screen and it lies along the body */
+  upright: number;
+  /** ms of one slow wave along it, how far its end goes to a side, art px, and how much of its length comes and goes with it */
+  wave: number;
+  bend: number;
+  breath: number;
+  /** ms in which its root follows the body's edge from one drawing to the next */
+  root_ms: number;
+}
+
+/** One race's air about its body. */
+export interface AirRules {
+  /** how many puffs a body gives */
+  puffs: number;
+  /** their colour, and the most of it a puff lays */
+  tint: number;
+  alpha: number;
+  /** ms a puff lives */
+  life: number;
+  /** art px a puff sinks over its life, slowly first; less than nothing and it rises */
+  fall: number;
+  /** art px a puff born on a side of the body moves out from it over its life: past the outline, which would hide it */
+  out: number;
+  /** art px a puff is across when it is born and when it goes */
+  across: readonly [number, number];
+  /** art px it leans to a side and back */
+  sway: number;
+  /** art px one side of it hangs lower than the other, the two changing places over `turns` ms: two sides alike read as a skirt */
+  tilt: number;
+  turns: number;
+  /** the share of the night's strength it keeps by day */
+  day: number;
+  /** one puff in this many stands in front of the body, the rest behind it */
+  front: number;
+  /** the share of its darkness a puff in front keeps: the body stays readable */
+  frontShare: number;
+  /** Shares of the body's height above its soles: none is born under the second, and what lies lower thins from there to nothing at the first. */
+  low: readonly [number, number];
+  /** ms of the body's move a puff lies behind it */
+  lag: number;
+  /** ms in which a lag and a trail are drawn out, and in again after a stop (all but a seventh in twice as long) */
+  draw: number;
+  /** Going sideways, the share of its way off the body's middle a puff keeps: arms swing, and one born at the end of a stride hung in the clear as a spot. */
+  close: number;
+  trail?: TrailRules;
+}
+
+/** Heavy smoke (the owner, 24.12): it sinks along the body, close to it and slowly, to nothing about the knee, and small trails with a readable edge hang behind a body that goes. */
+export const SMOKE: AirRules = {
+  puffs: 56,
+  tint: 0x000000,
+  alpha: 0.62,
+  life: 1400,
+  fall: 9,
+  out: 3.5,
+  across: [9, 13],
+  sway: 1.5,
+  tilt: 4,
+  turns: 5200,
+  day: 0.35,
+  front: 3,
+  frontShare: 0.3,
+  low: [0.2, 0.42],
+  lag: 25,
+  draw: 140,
+  close: 0.7,
+  // shoulder, elbow, hip
+  trail: { at: [0.76, 0.58, 0.42], links: 6, lag: [50, 85, 66], tall: 0.5, droop: 6, lean: 2, root: 4, across: [6.5, 2], dark: [0.55, 0.14], upright: 0.6, wave: 1500, bend: 2.5, breath: 0.2, root_ms: 90 },
 };
 
-/** Heavy smoke (the owner, 24.12): it sinks along the body, close to it and slowly, and small trails with a readable edge hang behind a body that goes. */
-export const SMOKE_RULES = {
-  /** ms a puff lives */
-  life: 1400,
-  /** art px a puff sinks over its life, slowly first */
-  fall: 9,
-  /** art px a puff born on a side of the body moves out from it over its life: past the outline, which would hide it */
-  out: 3.5,
-  /** art px a puff is across when it is born and when it goes */
-  across: [9, 13],
-  /** the share of its life a puff takes to come in */
-  come: 0.2,
-  /** art px it leans to a side and back */
-  sway: 1.5,
-  /** the share of the night's strength it keeps by day */
-  day: 0.35,
-  /** one puff in this many stands in front of the body, the rest behind it */
+/** Its twin about the elf: pale, light and slow. It rises a little, stands round the whole of her and not only the upper part, follows her softly and leaves no trail; nothing of it by day. */
+export const HALO: AirRules = {
+  puffs: 48,
+  tint: 0xc9d8f4,
+  alpha: 0.17,
+  life: 2400,
+  fall: -5,
+  out: 3,
+  across: [13, 18],
+  sway: 2,
+  tilt: 0,
+  turns: 5200,
+  day: 0,
   front: 3,
-  /** the share of its darkness a puff in front keeps: the bones stay readable */
   frontShare: 0.3,
-  /** Shares of the body's height above its soles: none is born under the second, and what sinks thins from there to nothing at the first, about the knee. */
-  knee: [0.2, 0.42],
-  /** ms of the body's move a puff lies behind it: hardly any, the smoke stays on the body */
-  lag: 25,
-  /** ms in which a lag and a trail are drawn out, and in again after a stop (all but a seventh in twice as long) */
-  draw: 140,
-  /** Going sideways, the share of its way off the body's middle a puff keeps: arms swing, and one born at the end of a stride hung in the clear as a dark spot. */
-  close: 0.7,
-  /** the speed, world px a second, from which a body counts as going */
-  going: 24,
-  /** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
-  jump: 32,
-} as const;
+  low: [0.02, 0.14],
+  lag: 60,
+  draw: 220,
+  close: 0.8,
+};
 
-/** The trails behind a body that goes, one a height: joined to the body, narrowing, bending slowly, gone when it stands. Each is a chain of `links` small drawings with a firm edge. */
-export const TRAIL_RULES = {
-  /** where each begins, as a share of the body's height above its soles: shoulder, elbow, hip */
-  at: [0.76, 0.58, 0.42],
-  links: 6,
-  /** ms of the body's move each is long, */
-  lag: 95,
-  /** of which this share up or down the screen (a trail that stood up over the shoulders read as a horn), */
-  tall: 0.5,
-  /** and the art px its end hangs, being heavy, and leans out from the body when that goes up or down the screen */
-  droop: 6,
-  lean: 2,
-  /** art px of it that lie inside the body's edge, so that it is never seen to begin beside it */
-  root: 4,
-  /** art px across at the body and at its end */
-  across: [6.5, 2],
-  /** the darkness of a link at the body and at the end, 0 to 1 */
-  dark: [0.55, 0.14],
-  /** the share of its darkness it keeps when the body goes up or down the screen and it lies along the body */
-  upright: 0.6,
-  /** ms of one slow wave along it, how far its end goes to a side, art px, and how much of its length comes and goes with it */
-  wave: 1500,
-  bend: 2.5,
-  breath: 0.15,
-  /** ms in which its root follows the body's edge from one drawing to the next */
-  root_ms: 90,
-} as const;
+/** The air a race has in the trial, if any. */
+export function airOf(race: string, fx: RaceFx): AirRules | undefined {
+  if (fx === 0) return undefined;
+  if (race === 'core/skeleton') return SMOKE;
+  return race === 'core/elf' && (fx === 'b' || fx === 'c') ? HALO : undefined;
+}
+
+/** the share of its life a puff takes to come in */
+const COME = 0.2;
+/** the speed, world px a second, from which a body counts as going */
+const GOING = 24;
+/** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
+export const AIR_JUMP = 32;
 
 /** The two drawings the smoke is made of, as a darkness 0 to 1 at `r` of the half width: a soft round puff, */
 export function puffTexel(r: number): number {
@@ -106,9 +160,9 @@ export function linkTexel(r: number): number {
   return Math.max(0, Math.min(1, (1 - r) / 0.35));
 }
 
-/** How dark the smoke is at a night of `night` (0 by day to 1): some by day, whole in the dark. */
-export function smokeHour(night: number): number {
-  return SMOKE_RULES.day + (1 - SMOKE_RULES.day) * Math.max(0, Math.min(1, night));
+/** The share of its strength an air has at a night of `night` (0 by day to 1): its row's by day, whole in the dark. */
+export function airHour(air: AirRules, night: number): number {
+  return air.day + (1 - air.day) * Math.max(0, Math.min(1, night));
 }
 
 /** The pixels a puff may be born on in one frame of a sheet, in the frame's own pixels, top row first. */
@@ -151,7 +205,7 @@ function draw(a: number, b: number): number {
 
 /** A puff's darkness over its life, 0 to 1: in over `come`, then out in a straight line. */
 export function puffFade(age: number): number {
-  return age < SMOKE_RULES.come ? age / SMOKE_RULES.come : (1 - age) / (1 - SMOKE_RULES.come);
+  return age < COME ? age / COME : (1 - age) / (1 - COME);
 }
 
 /**
@@ -179,8 +233,10 @@ export class SmokeFlight {
   private readonly side: Int8Array;
   private readonly cycle: Int32Array;
   /** each trail's root on the body, eased */
-  private readonly rootX = new Float32Array(TRAIL_RULES.at.length);
-  private readonly rootY = new Float32Array(TRAIL_RULES.at.length);
+  private readonly rootX: Float32Array;
+  private readonly rootY: Float32Array;
+  /** how many puffs come before the trails' links */
+  readonly puffs: number;
   /** the body's speed, world px a ms, eased */
   private vx = 0;
   private vy = 0;
@@ -188,8 +244,12 @@ export class SmokeFlight {
   private atX = NaN;
   private atY = NaN;
 
-  constructor(readonly puffs: number, private readonly seed = 0) {
-    this.count = puffs + TRAIL_RULES.at.length * TRAIL_RULES.links;
+  constructor(readonly air: AirRules, private readonly seed = 0) {
+    const puffs = (this.puffs = air.puffs);
+    const trails = air.trail?.at.length ?? 0;
+    this.count = puffs + trails * (air.trail?.links ?? 0);
+    this.rootX = new Float32Array(trails);
+    this.rootY = new Float32Array(trails);
     this.x = new Float32Array(this.count);
     this.y = new Float32Array(this.count);
     this.long = new Float32Array(this.count);
@@ -216,10 +276,10 @@ export class SmokeFlight {
    * body's place (`ox`, `oy` its origin in the frame's pixels, `sx` negative when it is mirrored). `art` the art px of a world px.
    */
   step(now: number, bx: number, by: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number): void {
-    const R = SMOKE_RULES;
+    const R = this.air;
     let mx = bx - this.atX;
     let my = by - this.atY;
-    const fresh = !(Math.hypot(mx, my) <= R.jump);
+    const fresh = !(Math.hypot(mx, my) <= AIR_JUMP);
     if (fresh) {
       this.cycle.fill(-1);
       mx = my = this.vx = this.vy = 0;
@@ -234,8 +294,8 @@ export class SmokeFlight {
       this.vx = this.vx * stay + (mx / dt) * (1 - stay);
       this.vy = this.vy * stay + (my / dt) * (1 - stay);
     }
-    const aside = Math.min(1, (Math.abs(this.vx) * 1000) / R.going);
-    const pace = Math.min(1, (Math.hypot(this.vx, this.vy) * 1000) / R.going);
+    const aside = Math.min(1, (Math.abs(this.vx) * 1000) / GOING);
+    const pace = Math.min(1, (Math.hypot(this.vx, this.vy) * 1000) / GOING);
     const rows = points.rows.length - 1;
     if (rows <= 0) {
       this.shade.fill(0);
@@ -245,12 +305,13 @@ export class SmokeFlight {
     const soles = (points.ys[points.rows[rows]! - 1]! + 0.5 - oy) * sy;
     const tall = Math.max(1e-6, soles - top);
     this.stepPuffs(now, points, ox, oy, sx, sy, art, soles, tall, 1 - aside * (1 - R.close));
-    this.stepTrails(now, points, ox, oy, sx, sy, art, fresh ? 1 : 1 - Math.exp(-dt / TRAIL_RULES.root_ms), aside, pace);
+    if (R.trail) this.stepTrails(R.trail, now, points, ox, oy, sx, sy, art, fresh ? 1 : 1 - Math.exp(-dt / R.trail.root_ms), aside, pace);
   }
 
   private stepPuffs(now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, soles: number, tall: number, close: number): void {
-    const R = SMOKE_RULES;
-    const born = Math.max(1, Math.ceil((points.rows.length - 1) * (1 - R.knee[1])));
+    const R = this.air;
+    const born = Math.max(1, Math.ceil((points.rows.length - 1) * (1 - R.low[1])));
+    const tilt = (Math.sin((now / R.turns) * Math.PI * 2) * R.tilt) / 2 / art;
     for (let i = 0; i < this.puffs; i++) {
       const t = now / R.life + i / this.puffs;
       const cycle = Math.floor(t);
@@ -277,12 +338,13 @@ export class SmokeFlight {
       this.y[i] = this.bornY[i]! - this.vy * R.lag + (R.fall / art) * age * (0.4 + 0.6 * age);
       this.long[i] = this.wide[i] = (R.across[0] + (R.across[1] - R.across[0]) * age) / art;
       const up = (soles - this.y[i]!) / tall;
-      this.shade[i] = puffFade(age) * Math.max(0, Math.min(1, (up - R.knee[0]) / (R.knee[1] - R.knee[0]))) * (i % R.front === 0 ? R.frontShare : 1);
+      // the thinning goes by the height before the tilt, so a side that hangs lower also ends lower
+      this.y[i] += this.side[i]! * tilt;
+      this.shade[i] = puffFade(age) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (i % R.front === 0 ? R.frontShare : 1);
     }
   }
 
-  private stepTrails(now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, follow: number, aside: number, pace: number): void {
-    const T = TRAIL_RULES;
+  private stepTrails(T: TrailRules, now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, follow: number, aside: number, pace: number): void {
     const rows = points.rows.length - 1;
     for (let j = 0; j < T.at.length; j++) {
       // behind a body that goes sideways; on its two sides in turn when it goes up or down the screen
@@ -291,10 +353,11 @@ export class SmokeFlight {
       const end = side * Math.sign(sx) < 0 ? points.rows[row]! : points.rows[row + 1]! - 1;
       this.rootX[j] = this.rootX[j]! + ((points.xs[end]! + 0.5 - ox) * sx - this.rootX[j]!) * follow;
       this.rootY[j] = this.rootY[j]! + ((points.ys[end]! + 0.5 - oy) * sy - this.rootY[j]!) * follow;
-      const wave = now / T.wave + j * 0.37;
+      // a third of a wave apart, so they never all reach out at once
+      const wave = now / T.wave + j / T.at.length;
       const breath = 1 - T.breath + T.breath * Math.sin(wave * Math.PI * 2);
-      const lx = (-this.vx * T.lag + ((side * T.lean) / art) * pace * (1 - aside)) * breath;
-      const ly = -this.vy * T.lag * T.tall * breath;
+      const lx = (-this.vx * T.lag[j]! + ((side * T.lean) / art) * pace * (1 - aside)) * breath;
+      const ly = -this.vy * T.lag[j]! * T.tall * breath;
       const hang = (T.droop / art) * pace;
       const flat = Math.max(1e-6, Math.hypot(lx, ly + hang));
       const px = -(ly + hang) / flat;

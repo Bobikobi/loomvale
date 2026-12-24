@@ -76,7 +76,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { ELF_LIGHT, SMOKE, elfShare, raceFxOf } from '../race-fx';
+import { ELF_LIGHT, SMOKE, airOf, elfShare, raceFxOf } from '../race-fx';
 import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
@@ -6318,19 +6318,25 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** the race effects' trial strength (`racefx=1|2`), 0 off */
+  /** the race effects' trial (race-fx.ts RaceFx), 0 off */
   readonly raceFx = raceFxOf(window.location.search);
   private raceSmoke?: RaceSmoke;
   /** a rig's lever: more bodies that smoke, beside hers */
   smokers: SmokeSource[] = [];
+  /** the bodies with air this frame, one list filled anew */
+  private readonly airBodies: SmokeSource[] = [];
 
-  /** The skeleton's smoke, laid once the frame's moves and sheets are set (PRE_RENDER), so it is born on the frame that is drawn. */
+  /** Her race's air, the skeleton's smoke or the elf's halo, laid once the frame's moves and sheets are set (PRE_RENDER), so it is born on the frame that is drawn. */
   private syncSmoke(): void {
-    if (!SMOKE[this.raceFx].puffs || !app.painted || !this.session) return;
-    const hers = this.session.state.player.race === 'core/skeleton' && !this.falling;
-    if (!hers && !this.smokers.length && !this.raceSmoke) return;
+    if (!this.raceFx || !app.painted || !this.session) return;
+    const air = this.falling ? undefined : airOf(this.session.state.player.race, this.raceFx);
+    if (!air && !this.smokers.length && !this.raceSmoke) return;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
-    (this.raceSmoke ??= new RaceSmoke(this, this.raceFx, (f) => alphas.of(f))).update(hers ? [this.player, ...this.smokers] : this.smokers, this.time.now, this.night);
+    const bodies = this.airBodies;
+    bodies.length = 0;
+    if (air) bodies.push(this.player);
+    bodies.push(...this.smokers);
+    (this.raceSmoke ??= new RaceSmoke(this, (f) => alphas.of(f))).update(bodies, air ?? SMOKE, this.time.now, this.night);
   }
 
   /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second. */

@@ -1,5 +1,5 @@
 /**
- * The skeleton's smoke on the screen (race-fx.ts has its rules and numbers): soft puffs, most just behind the body and some just in front, and the trails' links behind it, all of one texture.
+ * A race's air on the screen, the skeleton's smoke or the elf's halo (race-fx.ts has the rules and numbers): soft puffs, most just behind the body and some just in front, and the trails' links behind it, all of one texture.
  *
  * The puffs stand in two layers a body, at the body's own depth, as the people's twins do (body-twins.ts): they are in no list the scene keeps of its children, so nothing casts, lights,
  * masks or picks them, and a crown in front of the body covers them with it. No filter, no framebuffer, no upload after the one texture is baked: two draws a body.
@@ -7,7 +7,7 @@
 import * as Phaser from 'phaser';
 
 import type { TwinSource } from './body-twins';
-import { type BirthPoints, SMOKE, SMOKE_RULES, SmokeFlight, type RaceFx, birthPoints, linkTexel, puffTexel, smokeHour } from './race-fx';
+import { type AirRules, type BirthPoints, SmokeFlight, airHour, birthPoints, linkTexel, puffTexel } from './race-fx';
 
 const KEY = 'fx-race-puff';
 /** each of its two drawings across, px: the puff, then the trail's link, with a clear column between them */
@@ -40,7 +40,6 @@ export class RaceSmoke {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly fx: RaceFx,
     /** a frame's own alpha, read once (normal-maps.ts FrameAlpha) */
     private readonly alphaOf: (frame: Phaser.Textures.Frame) => { alpha: Uint8Array; w: number; h: number } | undefined,
   ) {}
@@ -50,24 +49,25 @@ export class RaceSmoke {
     return this.smokes.get(src)?.flight;
   }
 
-  /** One frame: smoke for each of `bodies`, at the scene's clock `now` and the night's depth; a body gone from the list loses its smoke. */
-  update(bodies: readonly SmokeSource[], now: number, night: number): void {
+  /** One frame: `air` about each of `bodies`, at the scene's clock `now` and the night's depth; a body gone from the list loses its smoke. */
+  update(bodies: readonly SmokeSource[], air: AirRules | undefined, now: number, night: number): void {
     for (const [src, s] of this.smokes) {
-      if (bodies.includes(src) && src.active) continue;
+      if (air === s.flight.air && src.active && bodies.includes(src)) continue;
       s.back.destroy();
       s.fore.destroy();
       this.smokes.delete(src);
     }
+    if (!air) return;
     for (const src of bodies) {
       if (!src.active) continue;
       let s = this.smokes.get(src);
-      if (!s) this.smokes.set(src, (s = this.make()));
+      if (!s) this.smokes.set(src, (s = this.make(air)));
       this.lay(s, src, now, night);
     }
   }
 
   destroy(): void {
-    this.update([], 0, 0);
+    this.update([], undefined, 0, 0);
   }
 
   private pointsOf(frame: Phaser.Textures.Frame): BirthPoints | undefined {
@@ -78,7 +78,7 @@ export class RaceSmoke {
     return this.points.get(frame);
   }
 
-  private make(): Smoke {
+  private make(air: AirRules): Smoke {
     if (!this.scene.textures.exists(KEY)) {
       const tex = this.scene.textures.createCanvas(KEY, SIZE * 2 + 2, SIZE)!;
       const g = tex.getContext();
@@ -98,11 +98,11 @@ export class RaceSmoke {
       tex.refresh();
       tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
-    const flight = new SmokeFlight(SMOKE[this.fx].puffs, this.made++);
+    const flight = new SmokeFlight(air, this.made++);
     const imgs: Phaser.GameObjects.Image[] = [];
     // made loose, then put into a layer: the scene's list gains the two layers only
-    for (let i = 0; i < flight.count; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY, i < flight.puffs ? 0 : 1).setTint(0x000000));
-    const front = (i: number): boolean => i < flight.puffs && i % SMOKE_RULES.front === 0;
+    for (let i = 0; i < flight.count; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY, i < flight.puffs ? 0 : 1).setTint(air.tint));
+    const front = (i: number): boolean => i < flight.puffs && i % air.front === 0;
     return {
       flight,
       back: this.scene.add.layer(imgs.filter((_, i) => !front(i))),
@@ -113,12 +113,14 @@ export class RaceSmoke {
   }
 
   private lay(s: Smoke, src: SmokeSource, now: number, night: number): void {
-    const points = this.pointsOf(src.frame);
-    const shown = src.visible && src.alpha > 0 && points !== undefined && points.xs.length > 0;
+    const f = s.flight;
+    const hour = airHour(f.air, night) * src.alpha;
+    const points = hour > 0 ? this.pointsOf(src.frame) : undefined;
+    const shown = src.visible && hour > 0 && points !== undefined && points.xs.length > 0;
     s.back.setVisible(shown);
     s.fore.setVisible(shown);
     if (!shown) {
-      s.flight.reset();
+      f.reset();
       return;
     }
     // setting a depth has the scene sort its whole list again, the same depth too
@@ -127,13 +129,11 @@ export class RaceSmoke {
       s.back.setDepth(src.depth - BEHIND);
       s.fore.setDepth(src.depth + BEFORE);
     }
-    const f = s.flight;
     const w = src.frame.cutWidth;
     // the origin in the frame's pixels; a mirrored frame is mirrored about its own middle, so its origin is read from the other side
     const ox = src.flipX ? w - src.originX * w : src.originX * w;
     f.step(now, src.x, src.y, points, ox, src.originY * src.frame.cutHeight, src.flipX ? -src.scaleX : src.scaleX, src.scaleY, ART);
-    const hour = smokeHour(night) * src.alpha;
-    const dark = SMOKE[this.fx].alpha * hour;
+    const dark = f.air.alpha * hour;
     for (let i = 0; i < f.count; i++) {
       const alpha = f.shade[i]! * (i < f.puffs ? dark : hour);
       const img = s.imgs[i]!.setVisible(alpha > 0);

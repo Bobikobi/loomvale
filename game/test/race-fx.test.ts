@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ELF_LIGHT, SMOKE, SMOKE_RULES, SmokeFlight, TRAIL_RULES, birthPoints, ELF_OUT, elfShare, linkTexel, puffFade, puffTexel, raceFxOf, smokeHour } from '../src/race-fx';
+import { AIR_JUMP, ELF_LIGHT, ELF_OUT, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfShare, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
@@ -10,15 +10,21 @@ const body = Uint8Array.from({ length: W * H }, (_, k) => {
   const x = k % W;
   return (x >= 3 && x <= 5) || (x >= 10 && x <= 12) ? 255 : 0;
 });
+const TRAILS = SMOKE.trail!;
 const FRAME = 1000 / 60;
 /** world px a frame at the approved pace, 364 ms a tile of 16 world px */
 const PACE = (16 * FRAME) / 364;
 
 describe('the trial is off unless it is asked for', () => {
-  test('two strengths by the query, nothing else', () => {
-    expect([raceFxOf(''), raceFxOf('?racefx=1'), raceFxOf('?debug&racefx=2'), raceFxOf('?racefx=3')]).toEqual([0, 1, 2, 0]);
+  test('by the query, nothing else', () => {
+    expect([raceFxOf(''), raceFxOf('?racefx=1'), raceFxOf('?debug&racefx=2'), raceFxOf('?racefx=b'), raceFxOf('?racefx=3')]).toEqual([0, 1, 2, 'b', 0]);
     expect(ELF_LIGHT[0]).toBe(0);
-    expect(SMOKE[0].puffs).toBe(0);
+    for (const race of ['core/elf', 'core/skeleton', 'core/human']) expect(airOf(race, 0)).toBeUndefined();
+  });
+  test('each race has its own air, the human none; the elf has hers only where it is asked for', () => {
+    expect([1, 2, 'a', 'b', 'c'].map((fx) => airOf('core/skeleton', fx as 1))).toEqual(Array(5).fill(SMOKE));
+    expect([1, 2, 'a', 'b', 'c'].map((fx) => airOf('core/elf', fx as 1))).toEqual([undefined, undefined, undefined, HALO, HALO]);
+    expect(airOf('core/human', 'c')).toBeUndefined();
   });
 });
 
@@ -51,7 +57,7 @@ describe('the skeleton smoke', () => {
 
   for (const flip of [false, true]) {
     test(`starts inside the outline in every frame of a walk${flip ? ', mirrored' : ''}`, () => {
-      const f = new SmokeFlight(SMOKE[2].puffs);
+      const f = new SmokeFlight(SMOKE);
       const s = 0.25;
       for (let k = 0; k < 600; k++) {
         f.step(k * FRAME, k * PACE, 0, points, 8, 32, flip ? -s : s, s, 4);
@@ -82,28 +88,29 @@ describe('the skeleton smoke', () => {
   const links = (f: SmokeFlight): number[] => Array.from({ length: f.count - f.puffs }, (_, i) => f.puffs + i);
 
   test('sinks: a puff lies lower at the end of its life than where it was born, and is gone about the knee', () => {
-    const f = new SmokeFlight(SMOKE[2].puffs);
+    const f = new SmokeFlight(SMOKE);
     let sunk = 0;
     go(f, 300, 0, 0, undefined, () => {
       for (let i = 0; i < f.puffs; i++) {
         if (f.age[i]! > 0.95) {
-          expect(f.y[i]! - f.bornY[i]!).toBeGreaterThan((SMOKE_RULES.fall / 4) * 0.8);
+          expect(f.y[i]! - f.bornY[i]!).toBeGreaterThan(((SMOKE.fall - SMOKE.tilt / 2) / 4) * 0.8);
           sunk++;
         }
-        if (up(f, i) <= SMOKE_RULES.knee[0]) expect(f.shade[i]).toBe(0);
+        // a side may hang half the tilt lower
+        if (up(f, i) * H <= SMOKE.low[0] * H - SMOKE.tilt / 2) expect(f.shade[i]).toBe(0);
       }
     });
     expect(sunk).toBeGreaterThan(0);
   });
 
   test('stands about as thick on one side of the body as on the other, at every moment', () => {
-    const f = new SmokeFlight(SMOKE[2].puffs);
+    const f = new SmokeFlight(SMOKE);
     const at = go(f, 60, 0, 0);
     go(f, 300, 0, 0, at, () => {
       let left = 0;
       let all = 0;
       for (let i = 0; i < f.puffs; i++) {
-        if (i % SMOKE_RULES.front === 0) continue;
+        if (i % SMOKE.front === 0) continue;
         all += f.shade[i]!;
         if (f.x[i]! < 0) left += f.shade[i]!;
       }
@@ -113,7 +120,7 @@ describe('the skeleton smoke', () => {
   });
 
   test('has no trail on a body that stands', () => {
-    const f = new SmokeFlight(SMOKE[2].puffs);
+    const f = new SmokeFlight(SMOKE);
     go(f, 120, 0, 0, undefined, () => {
       for (const i of links(f)) expect(f.shade[i]).toBe(0);
     });
@@ -121,15 +128,15 @@ describe('the skeleton smoke', () => {
 
   test('draws its trails behind a body that goes, joined to it link by link, each fainter and narrower than the last', () => {
     for (const vx of [1, -1]) {
-      const f = new SmokeFlight(SMOKE[2].puffs);
+      const f = new SmokeFlight(SMOKE);
       const at = go(f, 120, vx, 0);
       go(f, 60, vx, 0, at, () => {
-        for (let j = 0; j < TRAIL_RULES.at.length; j++) {
-          const own = links(f).slice(j * TRAIL_RULES.links, (j + 1) * TRAIL_RULES.links);
-          // the first lies on the body (its bones' ends are 5 px off its middle, a px being one art px here), the last behind it, no further out than a trail is long
+        for (let j = 0; j < TRAILS.at.length; j++) {
+          const own = links(f).slice(j * TRAILS.links, (j + 1) * TRAILS.links);
+          // the first lies on the body (its bones' ends are 5 px off its middle, a px being one art px here), the last past its edge, no further out than a trail is long
           expect(Math.abs(f.x[own[0]!]! * 4)).toBeLessThan(6);
-          expect(-vx * f.x[own.at(-1)!]! * 4).toBeGreaterThan(9);
-          expect(-vx * f.x[own.at(-1)!]! * 4).toBeLessThan(5 + (TRAIL_RULES.lag * 16 * 4) / 364);
+          expect(-vx * f.x[own.at(-1)!]! * 4).toBeGreaterThan(5);
+          expect(-vx * f.x[own.at(-1)!]! * 4).toBeLessThan(5 + (TRAILS.lag[j]! * 16 * 4) / 364);
           own.slice(1).forEach((i, k) => {
             const before = own[k]!;
             expect(Math.hypot(f.x[i]! - f.x[before]!, f.y[i]! - f.y[before]!)).toBeLessThan((f.long[i]! + f.long[before]!) / 2);
@@ -144,7 +151,7 @@ describe('the skeleton smoke', () => {
   test('its trails are as long at any frame rate, come and go without a jump, and are gone 0.4 s after a stop', () => {
     const reach: number[] = [];
     for (const fps of [30, 60, 120]) {
-      const f = new SmokeFlight(SMOKE[2].puffs);
+      const f = new SmokeFlight(SMOKE);
       let shade = links(f).map(() => 0);
       const calm = (): void => {
         const now = links(f).map((i) => f.shade[i]!);
@@ -162,7 +169,7 @@ describe('the skeleton smoke', () => {
 
   test('nothing dark lies at or under the soles, and nothing stands up over the head, whichever way it goes', () => {
     for (const [vx, vy] of [[0, 0], [1, 0], [0, 1], [0, -1], [0.7, 0.7]] as const) {
-      const f = new SmokeFlight(SMOKE[2].puffs);
+      const f = new SmokeFlight(SMOKE);
       go(f, 240, vx, vy, undefined, () => {
         for (let i = 0; i < f.count; i++) {
           if (f.shade[i]! < 0.05) continue;
@@ -174,10 +181,21 @@ describe('the skeleton smoke', () => {
     }
   });
 
+  test('its trails never all reach out at once, and the longest is 15 art px', () => {
+    const f = new SmokeFlight(SMOKE);
+    const ends = (): number[] => TRAILS.at.map((_, j) => Math.abs(f.x[f.puffs + (j + 1) * TRAILS.links - 1]! * 4) - 5);
+    const at = go(f, 120, 1, 0);
+    const seen: number[][] = [];
+    go(f, 240, 1, 0, at, () => seen.push(ends()));
+    const most = TRAILS.at.map((_, j) => Math.max(...seen.map((e) => e[j]!)));
+    expect(Math.max(...most)).toBeLessThan(15);
+    for (const e of seen) expect(e.every((v, j) => v > most[j]! * 0.95)).toBe(false);
+  });
+
   test('starts over after a jump, and leaves no trail across the land', () => {
-    const f = new SmokeFlight(24);
+    const f = new SmokeFlight(SMOKE);
     const at = go(f, 60, 1, 0);
-    f.step(at.t + FRAME, at.x + SMOKE_RULES.jump * 4, 0, points, 8, 32, 0.25, 0.25, 4);
+    f.step(at.t + FRAME, at.x + AIR_JUMP * 4, 0, points, 8, 32, 0.25, 0.25, 4);
     for (let i = 0; i < f.count; i++) if (f.shade[i]! > 0) expect(Math.abs(f.x[i]!)).toBeLessThan(4);
   });
 
@@ -188,8 +206,9 @@ describe('the skeleton smoke', () => {
   });
 
   test('is whole at night and a share of it by day', () => {
-    expect(smokeHour(1)).toBe(1);
-    expect(smokeHour(0)).toBe(SMOKE_RULES.day);
+    expect(airHour(SMOKE, 1)).toBe(1);
+    expect(airHour(SMOKE, 0)).toBe(SMOKE.day);
+    expect(airHour(HALO, 0)).toBe(0);
     expect(puffFade(0)).toBe(0);
     expect(puffFade(1)).toBe(0);
   });
