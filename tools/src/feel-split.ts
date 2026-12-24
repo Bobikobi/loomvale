@@ -64,7 +64,7 @@ export const LEVERS: readonly { id: string; removes: string }[] = [
   // from the speed sweep's pull request (not in #1486): the band of pieces, trees, people and her; the night's pools whole
   { id: 'nofootrow', removes: 'the foot-row band: painted pieces, trees, kit props, people, creatures, her, with the rows 18 to 25 of the layer map that lie in it (see-through windows, strips and cuts, contact, rim, circle...)' },
   { id: 'nopools', removes: 'the night pools whole (map and passes), and the night shadows the pools lay' },
-  { id: 'fogflat', removes: 'not a layer: the fog drawn with its noise as one fixed number (what the noise itself costs, against `nofog`)' },
+  { id: 'fogflat', removes: 'not a layer: the lit fog drawn with its noise as one fixed number (what the noise itself costs, against `nofog`; the valley draws the mist in its place, so there it reads zero)' },
   // the ceilings of two designs of the speed sweep (game/src/hold-rows.ts): the ground lit once and kept, the still water's shader baked
   { id: 'groundflat', removes: 'not a layer: the ground drawn unlit, without its relief and the meadow\'s program (the most a kept, lit-once ground could save)' },
   { id: 'waterstale', removes: 'not a layer: the still water\'s cells worked out on the first frame only (the per-frame shader, clears and targets: the most a bake of the shader could save)' },

@@ -16,7 +16,7 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, SUN_PATCH_FAR, glowCrop, nightBox, roomShade, shadeUnder, windowLight } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
 import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
@@ -387,7 +387,7 @@ export class RoomScene extends Phaser.Scene {
       this.motes = this.add
         .particles(0, 0, 'fx-mote', {
           x: { min: 6, max: 40 },
-          y: { min: 52, max: 96 },
+          y: { min: 52, max: SUN_PATCH_FAR },
           speedX: { min: 1, max: 3 },
           speedY: { min: -2, max: 2 },
           lifespan: { min: 2500, max: 4500 },
@@ -536,7 +536,7 @@ export class RoomScene extends Phaser.Scene {
       this.motes = this.add
         .particles(0, 0, 'fx-mote', {
           x: { min: 6, max: 40 },
-          y: { min: 52, max: 96 },
+          y: { min: 52, max: SUN_PATCH_FAR },
           speedX: { min: 1, max: 3 },
           speedY: { min: -2, max: 2 },
           lifespan: { min: 2500, max: 4500 },
@@ -572,19 +572,20 @@ export class RoomScene extends Phaser.Scene {
     const look = `${hour}:${Math.round(night * 10)}`;
     if (this.light && look !== this.lastLight) {
       this.lastLight = look;
-      // morning light falls steep and long to the right, evening light short; the window's four panes, each soft at its edge: the same shape laid five times, a little smaller each time
-      const lean = (6 + Math.max(0, Math.min(14, 18 - hour))) / 38;
+      // each shape is laid five times, a little smaller each time, so its edge is soft; the beam goes out toward the floor (the canvas renderer has no gradient, so no beam)
       const g = this.light.clear();
-      const alpha = 0.04 * (1 - night);
-      if (alpha > 0.001) {
-        g.fillStyle(CREAM, alpha);
-        const at = (x: number, y: number) => new Phaser.Math.Vector2(x + lean * (y - 3 * T - 2), y);
+      const day = 1 - night;
+      if (0.04 * day > 0.001) {
+        const beams = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer | undefined)?.type === Phaser.WEBGL;
         for (const grow of [1.5, 0.9, 0.3, -0.3, -0.9]) {
-          for (const x of [6, 14.5]) {
-            for (const y of [3 * T + 3.5, 3 * T + 16.5]) {
-              g.fillPoints([at(x - grow, y - grow), at(x + 7 + grow, y - grow), at(x + 7 + grow, y + 11 + grow), at(x - grow, y + 11 + grow)], true);
-            }
-          }
+          const { panes, beam } = windowLight(hour, grow);
+          g.fillStyle(CREAM, 0.04 * day);
+          for (const p of panes) g.fillPoints(p.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+          if (!beams) continue;
+          const [tl, tr, br, bl] = beam;
+          const a = 0.022 * day;
+          g.fillGradientStyle(CREAM, CREAM, CREAM, CREAM, a, a, 0, 0).fillTriangle(...tl, ...tr, ...bl);
+          g.fillGradientStyle(CREAM, CREAM, CREAM, CREAM, a, 0, 0, 0).fillTriangle(...tr, ...br, ...bl);
         }
       }
     }

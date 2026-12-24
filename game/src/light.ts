@@ -23,8 +23,9 @@ export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const
 /**
  * The night's layers over the painted land, back to front: the pool's lift (the scene's glow depth) and the fog over it. The fog is a light added on screen; under the
  * pool it was lifted with the ground (x4.8 left of the camp fire), and where a bank drifted in it burnt the animals there white (#1204, 4b, 08.12). Over the pool it adds its own light only.
+ * A wolf's red eye stands over both: the mist hides the wolf's body and never its eye (GAME_RULES G31).
  */
-export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5 } as const;
+export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5, eye: 9600.6 } as const;
 
 /** The depth of every painted fog quad (the land's own, the lit one and each map unit's): over the night's pool. */
 export function paintedFogDepth(): number {
