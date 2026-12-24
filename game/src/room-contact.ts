@@ -21,6 +21,11 @@ export function contactSize(tall: number): { w: number; h: number } {
   return { w: 2 * WIDE * tall, h: 2 * HIGH * tall };
 }
 
+/** How far over its sheet's bottom edge a figure's soles are drawn, world units, at `scale` units a sheet pixel. */
+export function solesUp(rows: { bottom: number; h: number }, scale: number): number {
+  return (rows.h - 1 - rows.bottom) * scale;
+}
+
 /** The share of the full darkness at `r` of the way from the middle (0) to the edge (1). */
 export function contactFall(r: number): number {
   const t = Math.min(1, Math.max(0, (r - CORE) / (1 - CORE)));
