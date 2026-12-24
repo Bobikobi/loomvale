@@ -13,7 +13,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
   push:
-    branches: [main, develop]
+    branches: [trial/repeat-differs]
 
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
   # full run. On a pull request and on main the job is skipped and takes no machine, so main always runs in full.
   proven:
     name: Did a pull request prove this tree
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/trial/repeat-differs'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     # a runner that is lost here costs a full run, never a red one
@@ -42,8 +42,8 @@ jobs:
       - id: ask
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.sha }}
-          BEFORE: ${{ github.event.before }}
+          SHA: 87ed6a03a5c6990701c81cebc43065215c830e0f
+          BEFORE: b0ba9bf4cfafe8a27be303d0335bdb3508dd5776
         run: |
           full() { echo "Full run: $1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
           # gh prints the error's body when a call fails, so an answer counts only with its exit code
