@@ -71,8 +71,8 @@ export async function valley(b: Bundle): Promise<Valley> {
           const [cx, cy] = [Math.floor(px - CELL - c.x), Math.floor(py - CELL - c.y)];
           return c.foot + CELL > y + 2 && cx >= 0 && cy >= 0 && cx < c.w && cy < c.h && c.opaque(cx, cy);
         });
-        // a tree of the kit: its crown as an ellipse over its foot
-        if (byPiece || trees.some(({ at: [tx, ty] }) => { const foot = (ty + 1) * CELL - 20; return foot > y && ((px - (tx + 0.5) * CELL) / 150) ** 2 + ((py - (foot - 190)) / 115) ** 2 < 1; })) n++;
+        // a tree of the kit: its crown as an ellipse over its foot, as the oak is drawn (104 px high; 100 px wide and 76 high over 28 px of trunk, read off a still)
+        if (byPiece || trees.some(({ at: [tx, ty] }) => { const foot = (ty + 1) * CELL - 24; return foot > y && ((px - (tx + 0.5) * CELL) / 50) ** 2 + ((py - (foot - 66)) / 38) ** 2 < 1; })) n++;
       }
       return n / 25;
     },
