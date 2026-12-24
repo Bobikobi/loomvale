@@ -645,7 +645,7 @@ export class WorldScene extends Phaser.Scene {
   private flies!: Emitter;
   private butterflies: Emitter | undefined;
   private leaves: Emitter | undefined;
-  /** the pack's effects (effects.ts): a spark on a hit, a starburst on a bite, dust on a landing, the camp fire's flame */
+  /** the pack's effects (effects.ts): a spark on a hit, a starburst on a critical blow, dust on a landing, the camp fire's flame */
   effects!: EffectLayer;
   private fightWords!: FightWordLayer;
   /** the small health bar under each fighting creature, with its number (#866) */
@@ -5153,10 +5153,10 @@ export class WorldScene extends Phaser.Scene {
     else this.faceFrame();
   }
 
-  /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a bite or a critical blow. Motion only. */
+  /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a critical blow. Motion only. */
   private fightEffects(events: readonly GameEvent[]): void {
     if (!RICH.motion || !this.session) return;
-    for (const spawn of spawnsOf(events, this.session.pos)) {
+    for (const spawn of spawnsOf(events)) {
       const spr = this.effects.playSpawn(spawn, this.time.now, app.painted ? this.overBodies((spawn.tile[1] + 1) * T) : undefined, app.painted ? LAY_PAINTED : LAY);
       if (app.painted) glowsInPainted(spr);
     }

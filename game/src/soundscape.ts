@@ -12,7 +12,7 @@ import { seedOf } from './flicker';
 
 /** [near, far] in tiles: full volume inside near, silent beyond far. */
 export const FIRE_RANGE = [1.5, 12] as const;
-export const STREAM_RANGE = [3, 12] as const;
+export const STREAM_RANGE = [1.5, 6] as const;
 export const DREAD_RANGE = [0, 6] as const;
 /** A burning fire crackles within six tiles of it, louder nearer, and not at all once it is out. */
 export const CRACKLE_RANGE = [1.5, 6] as const;
