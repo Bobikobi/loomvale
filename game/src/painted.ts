@@ -43,7 +43,7 @@ import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { riseOf, type Rise } from './grass-rise';
 import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
-import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
+import { cutFoot, cutThin, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -2811,7 +2811,7 @@ export class PaintedMount {
   private herSheetAsked = '';
 
   /**
-   * Whether the alpha of the sheet she is drawn from is in, for the deep grass's cut (cutStrips); never reads it here. When her sheet changes, it and the walking sheets of the same figure that are
+   * Whether the alpha of the sheet she is drawn from is in, for the grass's cut (cutFoot, cutThin); never reads it here. When her sheet changes, it and the walking sheets of the same figure that are
    * loaded are asked for, one sheet an idle callback, so a sheet is read before she shows it in a patch.
    */
   private herSheetRead(p: Phaser.GameObjects.Sprite): boolean {
@@ -6798,8 +6798,11 @@ export class PaintedMount {
       ctx.fillStyle = '#fff';
       const flip = p.flipX && !GRASSCUT_FLIP_IN_FRAME;
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, flip);
-      const body = e.deep && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
-      if (body && body.w === w && body.h === h) cutFoot(rows, body.d, h, left, sx, sy, flip);
+      const body = rows.some((r) => r < h) && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
+      if (body && body.w === w && body.h === h) {
+        if (e.deep) cutFoot(rows, body.d, h, left, sx, sy, flip);
+        else cutThin(rows, body.d, h, sx);
+      }
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
   }

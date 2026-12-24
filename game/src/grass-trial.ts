@@ -149,6 +149,55 @@ export function cutFoot(rows: Int32Array, body: Uint8Array, h: number, left: num
   cutRims(rows, body, w, h, Math.ceil(1 / sx));
 }
 
+/** the px of a body that are not its drawn line: those with the body on all four sides, by its mask (kept with it, one a frame of a sheet) */
+const flesh = new WeakMap<Uint8Array, Uint8Array>();
+export function fleshOf(body: Uint8Array, w: number, h: number): Uint8Array {
+  let out = flesh.get(body);
+  if (!out) {
+    out = new Uint8Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let c = 1; c < w - 1; c++) {
+      const i = y * w + c;
+      if (body[i] && body[i - 1] && body[i + 1] && body[i - w] && body[i + w]) out[i] = 1;
+    }
+    flesh.set(body, out);
+  }
+  return out;
+}
+
+/**
+ * Ends the line round a leg where the leg ends: between two cut legs the lines of both met in one black post under them. In a column the grass cuts, the line is seen no further than `rim` px under
+ * the lowest px of the leg itself in view within `rim` + 1 columns. A column with no such px beside it (the line's own outer side) keeps its cut.
+ */
+export function cutPosts(rows: Int32Array, body: Uint8Array, w: number, h: number, rim: number): void {
+  const leg = fleshOf(body, w, h);
+  let from = h;
+  for (let c = 0; c < w; c++) from = Math.min(from, rows[c]!);
+  if (from >= h) return;
+  const reach = rim + 1;
+  if (lows.length < w) lows = new Int32Array(w);
+  const low = lows.fill(-1, 0, w);
+  // a cut takes no more than a shin: no leg in view this far over it is another part of the body
+  const top = Math.max(0, from - Math.ceil(h / 8));
+  for (let c = 0; c < w; c++) for (let y = Math.min(rows[c]!, h) - 1; y >= top; y--) if (leg[y * w + c]) {
+    low[c] = y;
+    break;
+  }
+  for (let c = 0; c < w; c++) {
+    if (rows[c]! >= h) continue;
+    let end = -1;
+    for (let k = Math.max(0, c - reach); k <= Math.min(w - 1, c + reach); k++) end = Math.max(end, low[k]!);
+    if (end >= 0) rows[c] = Math.min(rows[c]!, end + rim + 1);
+  }
+}
+let lows = new Int32Array(0);
+
+/** A figure's cut outside deep grass, in place: no crumb of a foot alone, no line left where its leg is hidden. `rows` and `body` as `cutFoot` takes them. */
+export function cutThin(rows: Int32Array, body: Uint8Array, h: number, sx: number): void {
+  const w = rows.length;
+  cutCrumbs(rows, body, w, h, Math.ceil(DEEP_CRUMB / sx));
+  cutPosts(rows, body, w, h, Math.ceil(1 / sx));
+}
+
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;
 

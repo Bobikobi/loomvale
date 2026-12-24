@@ -610,6 +610,55 @@ export function grassBefore(threads: Iterable<Seed>, body: { ax: number; ay: num
   return sum / (FILL.rows * (2 * body.hw + 1));
 }
 
+/**
+ * How high a tall thread may hide a walker's leg at a column: the row up to which the blades drawn round it, `side` px either way, fill `share` of the place, looked at `rows` px up. Over the short
+ * grass's own line two columns beside each other lie `step` px apart at the most. A deep patch keeps its own cut (`DEEP_HIDE`).
+ */
+export const COVER = { side: 3, rows: 20, share: 0.6, step: 2 } as const;
+
+let coverPx = new Uint8Array(0);
+let coverSum = new Int32Array(0);
+let edgeDeep = new Uint8Array(0);
+/** how often the blades' cover was worked out, for a measure: once a cut of a walker by tall threads, never for a creature */
+export const coverRuns = { n: 0 };
+
+/** Per column from `x0`, `w` of them, the highest row the threads fill as `COVER` asks, px over the foot row `ay`; written into `out`. */
+function coverRows(threads: readonly Seed[], x0: number, w: number, ay: number, out: Float64Array): void {
+  coverRuns.n++;
+  const { side, rows, share } = COVER;
+  const wide = w + 2 * side;
+  if (coverPx.length < wide * rows) coverPx = new Uint8Array(wide * rows);
+  if (coverSum.length < w) coverSum = new Int32Array(w);
+  const px = coverPx.fill(0, 0, wide * rows);
+  const sum = coverSum.fill(0, 0, w);
+  const list = shapes().list;
+  // a sole can stand between two rows: a blade's px cannot
+  const foot = Math.floor(ay);
+  for (const t of threads) {
+    const at = t.x - x0 + side;
+    const up = foot - t.y;
+    for (const { d, r } of list[t.shape]!.px) {
+      const c = at + d;
+      const y = up + r;
+      if (c >= 0 && c < wide && y >= 0 && y < rows) px[y * wide + c] = 1;
+    }
+  }
+  out.fill(0, 0, w);
+  const need = share * (2 * side + 1);
+  for (let y = 0; y < rows; y++) {
+    const row = y * wide;
+    let near = 0;
+    for (let c = 0; c < 2 * side; c++) near += px[row + c]!;
+    for (let c = 0; c < w; c++) {
+      near += px[row + c + 2 * side]!;
+      sum[c]! += near;
+      near -= px[row + c]!;
+      if (sum[c]! >= need * (y + 1)) out[c] = y + 1;
+    }
+  }
+}
+
+let edgeCover = new Float64Array(64);
 let edgeAt = new Float64Array(256);
 let edgeHid = new Float64Array(256);
 let edgeVals = new Float64Array(1024);
@@ -623,6 +672,12 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
   return out;
 };
 
+/** Lowers the cut at column `c` to `COVER.step` px over its neighbour `by`'s, but never under the short grass's own line there. */
+function stepDown(tips: Float32Array, c: number, by: number, ay: number, low: number): void {
+  if (edgeDeep[c] || tips[c]! >= ay - low) return;
+  tips[c] = Math.max(tips[c]!, Math.min(ay - low, Math.min(tips[by]!, ay) - COVER.step));
+}
+
 /**
  * Where the threads cut a body standing at (ax, ay) with half feet `hw`: per art column from `x0`, the first hidden row, Infinity where no grass stands. The line is the threads' own: per column
  * the middle height of the threads that stand beside the feet there (a short thread counts for three quarters of its height: the short grass hides about 4 px, the tall about 11). A creature's
@@ -630,7 +685,7 @@ const grown = <T extends Int32Array | Float64Array>(a: T, to: number): T => {
  * not show through one); with grass on one side only, as at a path's rim, it stays bare. undefined where no thread stands by the feet. `stood`: the threads that stand in front of a wall or a
  * tree, each with that piece's ground row: over that row the piece lies behind a cut, not grass, so beside such a thread no cut reaches over it, whatever stands to its sides, nor higher than the short grass's.
  * Tall threads hide a walker's leg by as much of their height as grass fills the place (`grassBefore`): two of them alone, or a field's hole round a flower, hide no shin, for the bare ground
- * stood under the cut. For that the threads rooted up to `TALL_H` before the feet are asked too.
+ * stood under the cut. For that the threads rooted up to `TALL_H` before the feet are asked too. Nor does one hide more than the blades drawn there cover (`COVER`).
  * `deep`: the body stands in deep grass: its ground point lies in a patch, or a blade of one is among those that cut the feet (at a rim one may hold without the other).
  */
 export function threadEdge(
@@ -646,6 +701,9 @@ export function threadEdge(
   let n = 0;
   let full = capH === undefined ? -1 : 1;
   let deep = false;
+  let held = false;
+  if (edgeDeep.length < w) edgeDeep = new Uint8Array(w);
+  edgeDeep.fill(0, 0, w);
   for (const t of threads) {
     if (Math.abs(t.y - body.ay) > EDGE.band) continue;
     const tall = t.h > SHORT_H[1];
@@ -655,6 +713,8 @@ export function threadEdge(
     if (hid < 1) continue;
     const at = t.x + tipDx(t.shape) - x0;
     if (at < -EDGE.side || at >= w + EDGE.side) continue;
+    if (inDeep) edgeDeep.fill(1, Math.max(0, at - EDGE.side), Math.max(0, at + EDGE.side + 1));
+    else if (tall && capH === undefined) held = true;
     if (inDeep && Math.abs(at + x0 - body.ax) <= body.hw + EDGE.side) deep = true;
     if (n === edgeAt.length) {
       edgeAt = grown(edgeAt, n * 2);
@@ -717,14 +777,25 @@ export function threadEdge(
     }
     last = c;
   }
+  // tall threads hide a leg only where blades are seen before it, and a hole between two of them is no slot in the cut (never for a creature, nor beside a deep patch's blade)
+  const low = SHORT_H[1] * EDGE.short;
+  if (held) {
+    if (edgeCover.length < w) edgeCover = new Float64Array(w);
+    coverRows(threads, x0, w, body.ay, edgeCover);
+    for (let c = 0; c < w; c++) if (!edgeDeep[c] && hides[c]! > low) hides[c] = Math.max(low, Math.min(hides[c]!, edgeCover[c]!));
+  }
   for (let c = 0; c < w; c++) {
     if (Number.isNaN(hides[c]!)) continue;
     // at the foot of a wall or a tree a tall thread stands alone, not in a field: it hides no more than the short grass does
-    const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, SHORT_H[1] * EDGE.short) : hides[c]!;
+    const hidden = ground[c]! > -Infinity ? Math.min(hides[c]!, low) : hides[c]!;
     tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
     tips[c] = Math.max(tips[c]!, ground[c]!);
-    high = Math.min(high, tips[c]!);
   }
+  if (held) {
+    for (let c = 1; c < w; c++) stepDown(tips, c, c - 1, body.ay, low);
+    for (let c = w - 2; c >= 0; c--) stepDown(tips, c, c + 1, body.ay, low);
+  }
+  for (let c = 0; c < w; c++) high = Math.min(high, tips[c]!);
   return Number.isFinite(high) ? { x0, tips, high, deep: deep || deepAt(body.ax, body.ay) } : undefined;
 }
 
