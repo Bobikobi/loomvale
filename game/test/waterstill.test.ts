@@ -174,6 +174,13 @@ describe('the outline at the waterline', () => {
     expect(at(4)).toContain('up += mix(4.0, 4.0, soft)');
   });
 
+  test('the foam\'s two noises run only within its reach, and the sun\'s sweep only while there is a sun: both are 0 past that', () => {
+    expect(STILL_FS).toMatch(/float foam = 0\.0;\n  if \(dS < width \+ 1\.0\) \{\n    float nf = [\s\S]*?smoothstep\(width - 0\.2, width \+ 1\.0, dS\)/);
+    const sweep = STILL_FS.slice(STILL_FS.indexOf('if (uDash > 0.0) {'));
+    expect(sweep.match(/^  add \+= .*$/gm)).toHaveLength(2);
+    for (const line of sweep.match(/^  add \+= .*$/gm)!) expect(line).toContain('* uDash *');
+  });
+
   test('a small body of water carries no foam, and the still pool no dashes of light; the stream keeps the dashes, the river and the lake both', () => {
     // the strengths the valley's ramp holds, 0 to 255: the beach pool 25, the small stream 32, the river and the lake 179
     expect(32 / 255).toBeLessThan(STILL.small[0]);

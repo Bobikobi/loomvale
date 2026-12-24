@@ -271,9 +271,13 @@ void main () {
   float swell = 0.5 + 0.5 * sin(TAU * (t / ${S.foam.period.toFixed(2)} + dot(a, vec2(1.0, 0.8)) * ${S.foam.wave.toFixed(4)}));
   float width = ${S.foam.lo.toFixed(2)} + ${(S.foam.hi - S.foam.lo).toFixed(2)} * swell;
   // a coarse noise places the patches and a fine one tears them; the edges are soft and cut into three tones, so a patch is not a block
-  float nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
-  float foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
-  foam = floor(foam * 3.0 + 0.5) / 3.0;
+  // past the foam's reach it is 0 whatever the noises say, so they are worked out only within it
+  float foam = 0.0;
+  if (dS < width + 1.0) {
+    float nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
+    foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
+    foam = floor(foam * 3.0 + 0.5) / 3.0;
+  }
   float strength = uRamp > 0.5 ? texture2D(uBody, uvA).g : 1.0;
   float open = smoothstep(${S.small[0].toFixed(2)}, ${S.small[1].toFixed(2)}, strength); // on a narrow bank the foam reads as crumbs
   float flow = smoothstep(${S.flow[0].toFixed(3)}, ${S.flow[1].toFixed(3)}, strength);
@@ -400,6 +404,7 @@ ${DARK}
   }
   add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid;
   add += uSun * uWarm * road * 0.03 * dim * sMid;
+  if (uDash > 0.0) { // no sun, no sweep: every term below is times uDash
   // One short dash to a cell, drifting as it fades. Its phase follows the camera relative to the cell's centre, with y counted down from the top of the plate.
   vec2 dashSize = vec2(30.0, 16.0);
   vec2 dc = floor(a / dashSize);
@@ -418,6 +423,7 @@ ${DARK}
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
   add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  }
   gl_FragColor = vec4(add, 1.0);
 }`;
 }
