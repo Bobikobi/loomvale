@@ -37,7 +37,7 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { DEEP_STRIP, cutStrips, deepNow, grassTrialOf, setDeep, tipRows, type GrassTrial } from './grass-trial';
+import { DEEP_CRUMB, DEEP_STRIP, cutCrumbs, cutStrips, deepNow, grassTrialOf, setDeep, tipRows, type GrassTrial } from './grass-trial';
 import { PaintedThreads } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -6557,6 +6557,7 @@ export class PaintedMount {
       const body = e.deep && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
       if (body && body.w === w && body.h === h) {
         cutStrips(rows, body.d, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
+        cutCrumbs(rows, body.d, w, h, Math.ceil(DEEP_CRUMB / sx));
         tipRows(rows, left, sx, sy, h, flip);
       }
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);

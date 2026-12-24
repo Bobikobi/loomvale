@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -7,9 +7,9 @@ afterEach(() => setDeep('off'));
 
 const field = { meadow: () => true, bare: () => false, colour: (): Pick<Thread, 'mean' | 'span'> => ({ mean: [90, 120, 40], span: [20, 20, 10] }) };
 
-describe('the deep grass and the wave are off unless the address asks', () => {
-  it('reads the address, and nothing else turns them on', () => {
-    expect(grassTrialOf('')).toEqual({ deep: 'off' });
+describe('the deep patches are in the game, the wave is off unless the address asks', () => {
+  it('reads the address: `deepgrass=0` takes the patches out, and nothing but `grasswave` turns the wave on', () => {
+    expect(grassTrialOf('')).toEqual({ deep: 'places' });
     expect(grassTrialOf('?deepgrass=0&grasswave=0&grasstone=0.1')).toEqual({ deep: 'off' });
     expect(grassTrialOf('?deepgrass=1&grasswave=1')).toEqual({ deep: 'places', wave: { rest: 0, tone: 0 } });
     expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
@@ -245,5 +245,32 @@ describe('the wave of wind', () => {
   it('keeps to the three rows the shader sums', () => {
     expect(waveRows(0)).toHaveLength(GUST_WAVES.length);
     expect(waveRows(WAVE_REST)).toHaveLength(GUST_WAVES.length);
+  });
+});
+
+describe('a crumb of a foot at a patch\'s rim', () => {
+  const W = 24;
+  const H = 20;
+  // a leg 6 px wide in columns 4 to 9, and a foot from it to column 20 on the rows 14 to 17
+  const body = new Uint8Array(W * H);
+  for (let y = 0; y < 18; y++) for (let c = 4; c <= (y >= 14 ? 20 : 9); c++) body[y * W + c] = 1;
+  const cut = (hidden: (c: number) => boolean): Int32Array => Int32Array.from({ length: W }, (_, c) => (hidden(c) ? 10 : H));
+
+  it('is hidden with the leg the grass has cut', () => {
+    const rows = cut((c) => c < 17);
+    cutCrumbs(rows, body, W, H, 6);
+    expect([...rows.slice(17, 21)]).toEqual([14, 14, 14, 14]);
+    expect([...rows.slice(0, 17)]).toEqual(new Array(17).fill(10));
+  });
+
+  it('stays when it is wider than a crumb, or when the leg above it is in view', () => {
+    const wide = cut((c) => c < 12);
+    const was = [...wide];
+    cutCrumbs(wide, body, W, H, 6);
+    expect([...wide]).toEqual(was);
+    const joined = cut((c) => c < 6);
+    const before = [...joined];
+    cutCrumbs(joined, body, W, H, 6);
+    expect([...joined]).toEqual(before);
   });
 });
