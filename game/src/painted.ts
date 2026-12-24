@@ -81,7 +81,7 @@ import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitte
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
-import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, ShadeShare, pointInShade } from './painted-foot-shade';
 import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
@@ -5711,7 +5711,15 @@ export class PaintedMount {
 
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {
-    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
+    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground), (x, y) => this.shadedAt((x - this.x0 * T) * ART, (y - this.y0 * T) * ART)));
+  }
+
+  /** Whether the ground at an art px lies in a crown's or a standing piece's shade at the hour's light: the shade the pieces' feet read (shadeObjects), for one point. */
+  private shadedAt(ax: number, ay: number): boolean {
+    if (this.coverShadeOf(ax, ay) >= 0.5) return true;
+    const { lit, shadeMass } = this;
+    const objs = this.scene.objects;
+    return !!lit && !!shadeMass && this.hasAlpha() && pointInShade(objs, lit, shadeMass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128, ax, ay);
   }
 
   private stepAir(time: number): void {

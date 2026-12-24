@@ -383,6 +383,8 @@ export class PaintedAir {
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
     covered: (x: number, y: number, ground: number) => boolean,
+    /** whether the ground at the world point lies in shade now: asked when a speck of the haze is born, about 14 times a second at most */
+    private readonly shaded: (x: number, y: number) => boolean = () => false,
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
@@ -481,7 +483,10 @@ export class PaintedAir {
     const dry = wet < 0.5;
     this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
     if (haze > 0 || this.hazeMote.imgs.length) {
-      const spot = (): [number, number] => [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
+      const spot = (): readonly [number, number] | undefined => {
+        const [x, y] = [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
+        return this.shaded(x, y) ? undefined : [x, y];
+      };
       this.draw(this.hazeMote, time, haze > 0, spot, undefined, haze);
     }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
@@ -555,7 +560,7 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1, drift = 0, steam = 0): void {
+  private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0): void {
     flight.step(time, emitting, spot, drift, 1 + steam * FIRE_ANSWER_LOOK.steamRise);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)

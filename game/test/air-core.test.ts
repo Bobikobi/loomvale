@@ -155,6 +155,10 @@ describe('a flight', () => {
     flight.step(1000, false, () => [0, 0]);
     expect(flight.slots.filter(Boolean)).toHaveLength(1);
     flight.step(MOTE.life[1] + 1, false, () => [0, 0]);
+    // a place that gives none (a speck of the haze over a shaded ground) takes its turn and puts nothing in the air
+    const none = new AirFlight(HAZE_MOTE, FULL.motes, seeded(3));
+    none.step(0, true, () => undefined);
+    expect(none.slots.filter(Boolean)).toHaveLength(0);
     expect(flight.slots.filter(Boolean)).toHaveLength(0);
   });
 });

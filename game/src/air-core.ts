@@ -100,7 +100,7 @@ export const MOTE: AirSpec = {
 
 /**
  * The soft specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
- * strong, sorted by the tile row so they draw together.
+ * strong, sorted by the tile row so they draw together. They are born where light falls, none in a piece's or a crown's shade, as in that picture.
  */
 export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };
 
@@ -486,12 +486,13 @@ export class AirFlight {
     private readonly rng: () => number,
   ) {}
 
-  /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?], drift = 0, riseScale = 1): void {
+  /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from; none, and this turn gives no piece. A kind that stops emitting lets its pieces live out. */
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1): void {
     this.sweep(now);
     if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
     this.next = now + this.rate.every;
-    this.put(this.free_, now, spot(), drift, riseScale);
+    const at = spot();
+    if (at) this.put(this.free_, now, at, drift, riseScale);
   }
 
   /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
