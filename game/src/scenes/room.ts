@@ -15,7 +15,7 @@ import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/ker
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
-import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
+import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall, standOf } from '../room-native';
 import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
@@ -665,7 +665,7 @@ export class RoomScene extends Phaser.Scene {
     }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
     const info = drawn(found.key);
-    const { scale, origin } = clipLay(info, this.zoom);
+    const { scale, origin } = clipLay(info, standOf(this.b.sprites, s.state.player.race)?.sole, this.zoom);
     retexAt(p, found.key, found.frame, scale).setOrigin(0.5, origin).setFlipX(found.flip);
     return true;
   }
