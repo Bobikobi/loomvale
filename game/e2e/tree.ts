@@ -324,12 +324,13 @@ async function desktop(page: Page, url: string): Promise<void> {
 
   // the wheel zooms where the pointer is; a drag pans
   const view = await viewBox(page);
-  const centre = await clearOfCard(page);
   // from the whole tree, where the wheel has room to zoom in (the keys above zoomed in on a node)
   await page.eval(`document.querySelector('.tree-view').focus()`);
   await key(page, '0');
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) * 1.5 < 2.5`, 'the key 0 to show the whole tree');
   const z0 = Number((await dataset(page)).zoom);
+  // the card moves with the camera, so its place is read after the whole tree is shown
+  const centre = await clearOfCard(page);
   await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: centre.x, y: centre.y, deltaX: 0, deltaY: -400 });
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) > ${z0 * 1.2}`, `the wheel to zoom in from ${z0}`);
   const before = await nodeBox(page, facts.root);
