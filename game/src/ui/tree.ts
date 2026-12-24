@@ -21,7 +21,7 @@ import type { GameSession } from '../session-surface';
 import { ATTRIBUTE_MAX, attributeName } from '../text';
 import { TREE_GAP, TRUNK_RADIUS, layoutTree, type Box, type PlacedNode, type TreeLayout } from '../treelayout';
 import { COMBAT_SPOKES } from '../treeplanned';
-import { HUB_AT, HUB_RADIUS, SPOKE_LENGTH, TRUNK_FADE, lookOf, nodeState, sceneFor, schoolArc, spokeAngles, type NodeState } from '../treelook';
+import { HUB_AT, HUB_RADIUS, SPOKE_LENGTH, TRUNK_FADE, iconScale, lookOf, nodeState, sceneFor, schoolArc, spokeAngles, type NodeState } from '../treelook';
 import { boxesMeet } from '../signature';
 import { button, h, sprite } from './dom';
 import { paintCentre, paintGhost, paintHub, paintLine, paintLock, paintMedallion, readColours } from './tree-paint';
@@ -305,8 +305,8 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       if (ctx && col) {
         paintMedallion(ctx, col, at.x, at.y, Math.max(4, size / 2), { size: p.node.size, look: lookOf(state), tint: tintOf(p.school), touched: memo.touched === p.key, inBuild: build.includes(p.key) });
       }
-      // the item's picture inside, at the largest whole scale that fits
-      const scale = size >= 40 ? 2 : size >= 22 ? 1 : 0;
+      // the item's picture inside, at the largest scale that stays off the ring
+      const scale = iconScale(size);
       if (entry.icon !== scale) {
         entry.icon = scale;
         const item = p.node.icon ? b.items[p.node.icon] : undefined;
