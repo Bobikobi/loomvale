@@ -286,6 +286,22 @@ export function poolGain(base: readonly number[], strength: number, lamp: readon
 }
 
 /**
+ * How a lamp's light falls on still water, against its own green: at most `red` of it in red, at least `blue` of it in blue. A flame has next to no blue, so blue water by a torch or a lantern came
+ * out green; the water keeps its own colour in the light and only grows brighter. A light that is already within the two is left as it is.
+ */
+export const WATER_LAMP = { red: 1.7, blue: 0.75 } as const;
+
+/** The gain a light of `gain` (poolGain over the ground light `base`) gives still water: WATER_LAMP's bounds on the light the whole stack of passes adds. */
+export function waterGain(gain: readonly number[], base: readonly number[]): [number, number, number] {
+  const b = base.map((v) => Math.max(0.02, v));
+  const added = gain.map((g, c) => b[c]! * ((1 + g) ** PAINTED_POOL.passes - 1));
+  const of = (c: number, light: number): number => Math.min(1, (1 + light / b[c]!) ** (1 / PAINTED_POOL.passes) - 1);
+  const red = WATER_LAMP.red * added[1]!;
+  const blue = WATER_LAMP.blue * added[1]!;
+  return [added[0]! > red ? of(0, red) : gain[0]!, gain[1]!, added[2]! < blue ? of(2, blue) : gain[2]!];
+}
+
+/**
  * The 0..1 value the pool's texture holds for a step of share `f` of the core's light, shaped so the stack's lift (the lift of the picture's light over the night's)
  * keeps `f` of the core's lift on the green channel at the night's own light: ((1 + f x (F - 1))^(1/passes) - 1) / ((F)^(1/passes) - 1), F the core's ratio there.
  */

@@ -71,6 +71,31 @@ export function inSmoothBox(r: WaterReach, px: number, py: number): boolean {
 
 const wet = (r: WaterReach, tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < r.gw && ty < r.gh && r.alpha[ty * r.gw + tx]! >= 128;
 
+/**
+ * Writes `value` into a mask of the scene's pixels (its width x height) wherever it is 0 and the pixel's own texel is water; what is in the mask already stays. In slices: a yield about every
+ * 60,000 pixels written.
+ */
+export function* markWater(r: WaterReach, mask: Uint8Array, value: number): Generator<void, void, void> {
+  // the first pixel of each texel column, one more for the end: the columns' order is the pixels'
+  const col = new Int32Array(r.gw + 1).fill(r.width);
+  for (let px = r.width - 1; px >= 0; px--) col[texelColOf(r, px)] = px;
+  for (let t = r.gw - 1; t >= 0; t--) if (col[t]! > col[t + 1]!) col[t] = col[t + 1]!;
+  let n = 0;
+  for (let py = 0; py < r.height; py++) {
+    const texels = texelRowOf(r, py) * r.gw;
+    const row = py * r.width;
+    for (let t = 0; t < r.gw; t++) {
+      if (r.alpha[texels + t]! < 128) continue;
+      for (let i = row + col[t]!; i < row + col[t + 1]!; i++) if (mask[i] === 0) mask[i] = value;
+      n += r.cell;
+    }
+    if (n >= 60_000) {
+      n = 0;
+      yield;
+    }
+  }
+}
+
 /** Whether the shader can write a non-identity colour at this scene pixel: its texel is water, or, inside the smooth box, one of the texels the spline reaches is. */
 export function canWrite(r: WaterReach, px: number, py: number): boolean {
   const tx = texelColOf(r, px);

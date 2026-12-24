@@ -28,7 +28,7 @@ import { type BoxCard, BoxGl, cardOf } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -648,11 +648,11 @@ export class PaintedPool {
   }
 
   /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing (pool-box.ts; `oldBox` the whole loop). */
-  private fill(b: Box, R: number, lut: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false): void {
+  private fill(b: Box, R: number, lut: Uint8Array, water: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false): void {
     const size = this.size;
     const [ux, uy] = towardOf(size);
     const c = size / 2;
-    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), lut, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
+    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), lut, water, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
     if (b.card) {
       // given up in this very drawing: the next one starts over on the processor (freshCard)
       if (this.boxGlOff || !this.boxGl) return;
@@ -735,7 +735,7 @@ export class PaintedPool {
   }
 
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
-  private layBox(k: number, l: PoolLight, R: number, gain: readonly number[], own: readonly { key: string; sh: HerShade }[], standing: PoolWorld['standing'], landOx: number, landOy: number): Box {
+  private layBox(k: number, l: PoolLight, R: number, gain: readonly number[], base: readonly number[], own: readonly { key: string; sh: HerShade }[], standing: PoolWorld['standing'], landOx: number, landOy: number): Box {
     const b = this.boxFor(k);
     const artX = Math.round((l.x - landOx) * ART);
     const artY = Math.round((l.y - landOy) * ART);
@@ -755,7 +755,8 @@ export class PaintedPool {
     const shown = `${l.kind},${R},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${artX},${artY}` : 0};${shareKey}`;
     if (shown !== b.shown) {
       b.shown = shown;
-      this.fill(b, R, lutOf(gain), standing, artX, artY, l.brief);
+      // still water's table follows the light's gain and the ground's light, which the gain is made of: it is worked out at a fill and asks for none of its own
+      this.fill(b, R, lutOf(gain), lutOf(waterGain(gain, base)), standing, artX, artY, l.brief);
     }
     return b;
   }
@@ -806,7 +807,7 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
       const gain = poolGain(world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? world.noon : undefined);
-      this.layBox(k, l, rows[k]!.radius, gain, shades.filter((e) => e.li === k), standing, landOx, landOy);
+      this.layBox(k, l, rows[k]!.radius, gain, world.base, shades.filter((e) => e.li === k), standing, landOx, landOy);
       if (spent()) return false;
     }
     return true;
@@ -941,7 +942,7 @@ export class PaintedPool {
     this.counters.shadeMs += tA - t0;
     for (let k = 0; k < lights.length; k++) {
       // the pieces' shadows in this light, laid into it as it is filled: from the steady lights, so a flame's step fills the box again but composes no shadow (the manager, 13.12)
-      this.layBox(k, lights[k]!, radii[k]!, gains[k]!, shades.filter((e) => e.li === k && e.of !== her), faceOn ? world.standing : undefined, landOx, landOy).at = at[k]!;
+      this.layBox(k, lights[k]!, radii[k]!, gains[k]!, world.base, shades.filter((e) => e.li === k && e.of !== her), faceOn ? world.standing : undefined, landOx, landOy).at = at[k]!;
     }
     this.counters.boxMs += performance.now() - tA;
     // black only where the passes will read the map (their crop below), an art px round it to spare: outside it an earlier drawing's light may stay, and nothing reads it

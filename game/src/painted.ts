@@ -93,7 +93,7 @@ import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
-import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
+import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
 import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
@@ -103,7 +103,7 @@ import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
-import { type WaterReach, reachOf, unitRects } from './water-rects';
+import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
@@ -1248,6 +1248,8 @@ export class PaintedMount {
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
   /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
   private waterReach?: WaterReach;
+  /** the water the standing field was last marked with (standingSlices): a field made before the water was read is marked once when it is */
+  private standingWater?: WaterReach;
   /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
   private ground?: GroundKinds;
   private waterMask?: WaterMask;
@@ -3870,6 +3872,7 @@ export class PaintedMount {
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
           if (!this.hold.has('fullwater')) this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
+          this.standingStale = true;
           [keys.fieldKey, keys.baseKey, keys.rampKey].forEach((k, i) => this.bitmapTex(k, imgs[i]!));
           const baked: StillBaked = { grid: still.grid, seam: still.seam, ...keys };
           const [x, y] = this.origin;
@@ -5098,7 +5101,15 @@ export class PaintedMount {
       rects = this.standingDirty;
       this.standingDirty = [];
     }
-    if (!rects.length || !this.standingMask) return;
+    if (!rects.length || !this.standingMask) {
+      // no piece came or went: only the water may have been read since. It has no facing, so it is written into the field that serves, which is then a new one to whoever keeps a copy
+      const had = this.standingField;
+      if (!had || !this.waterReach || this.standingWater === this.waterReach) return;
+      this.standingWater = this.waterReach;
+      yield* markWater(this.waterReach, had.data.mask, WATER);
+      this.standingField = { ...had, data: { ...had.data } };
+      return;
+    }
     this.standingTurn ^= 1;
     const set = (this.standingSets[this.standingTurn] ??= { mask: new Uint8Array(px), nx: new Int8Array(px), ny: new Int8Array(px) });
     set.mask.set(this.standingMask);
@@ -5117,6 +5128,10 @@ export class PaintedMount {
     for (const [x0, y0, x1, y1] of this.glassRects()) {
       for (let y = Math.max(0, y0); y < Math.min(height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(width, x1); x++) if (set.mask[y * width + x]) set.mask[y * width + x] = 2;
     }
+    // still water where nothing stands, after the facing is made (it is no piece, so nothing faces it). The copy starts from the pieces alone, so a piece that went gives its water back
+    const water = this.waterReach;
+    if (water) yield* markWater(water, set.mask, WATER);
+    this.standingWater = water;
     this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }

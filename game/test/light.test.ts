@@ -5,7 +5,10 @@ import { describe, expect, test } from 'vitest';
 import {
   BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
   lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, sunDustAt, tableOf, washAt, warmth, wearsBodyLight,
+  PAINTED_LIGHT_KINDS,
   PAINTED_POOL,
+  WATER_LAMP,
+  waterGain,
   NIGHT_LAYERS,
   paintedFogDepth,
   paintedPoolTexel,
@@ -858,5 +861,29 @@ describe('a body in the dark is brighter than its ground by one named number (BO
     expect(bodyMean(1.3)).toBeCloseTo(CASTER_LIGHT.mean / 1.3, 9);
     expect(CASTER_LIGHT.mean).toBe(0.5);
     expect(CASTER_LIGHT.high).toBe(1.5);
+  });
+});
+
+describe('a lamp on still water (waterGain)', () => {
+  const night = [0.1732, 0.1955, 0.3963];
+  const lit = (gain: readonly number[], base: readonly number[]): number[] => gain.map((g, c) => base[c]! * ((1 + g) ** PAINTED_POOL.passes - 1));
+  test('the light of every lamp keeps within the bounds of its own green, and its green is not touched', () => {
+    for (const kind of PAINTED_LIGHT_KINDS) for (const base of [night, [0.45, 0.4, 0.42], [0.8, 0.78, 0.75]]) for (const strength of [0.3, 1]) {
+      const gain = poolGain(base, strength, lampOf(kind));
+      const water = waterGain(gain, base);
+      const was = lit(gain, base);
+      const now = lit(water, base);
+      expect(water[1]).toBe(gain[1]);
+      expect(now[0]!).toBeLessThanOrEqual(WATER_LAMP.red * was[1]! + 1e-9);
+      expect(now[2]!).toBeGreaterThanOrEqual(WATER_LAMP.blue * was[1]! - 1e-9);
+      // only ever less red and more blue
+      expect(now[0]!).toBeLessThanOrEqual(was[0]! + 1e-9);
+      expect(now[2]!).toBeGreaterThanOrEqual(was[2]! - 1e-9);
+    }
+  });
+  test('a light within the bounds is left as it is, and no light stays none', () => {
+    const gain = poolGain(night, 1, [0.5, 0.5, 0.5]);
+    expect(waterGain(gain, night)).toEqual(gain);
+    expect(waterGain([0, 0, 0], night)).toEqual([0, 0, 0]);
   });
 });
