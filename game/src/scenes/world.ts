@@ -4723,7 +4723,11 @@ export class WorldScene extends Phaser.Scene {
     for (const m of this.rainMarks) {
       m.zone.refresh(view);
       const perSecond = landingsPerSecond(alive, m.zone.count, viewTiles);
-      if (perSecond > 0) m.emitter.frequency = 1000 / perSecond;
+      if (perSecond > 0) {
+        m.emitter.frequency = 1000 / perSecond;
+        // the wait already counting was set by a weaker rain
+        m.emitter.flowCounter = Math.min(m.emitter.flowCounter, m.emitter.frequency);
+      }
       this.setEmitting(m.emitter, perSecond > 0);
     }
   }
@@ -5702,7 +5706,7 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
-  /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, so it changes only with the clock. */
+  /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
     const minute = Math.floor(minuteOfDay(this.b, s.tick));
     const air = this.air.read(s, this.skyForce, this.cloudForce);
@@ -5711,7 +5715,7 @@ export class WorldScene extends Phaser.Scene {
     const { width, height } = this.b.map;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: air.rain, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */

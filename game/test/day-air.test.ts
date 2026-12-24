@@ -79,6 +79,19 @@ describe('the air over the player', () => {
     expect(storms).toBeLessThan(95);
   });
 
+  test('one front passes over every region it rains in: a step across a border does not change the rain', () => {
+    const D = b.params.day_length_ms;
+    const { width, height } = b.map;
+    const here = new DayAir(b);
+    const there = new DayAir(b);
+    for (let n = 0; n < 20; n++) {
+      for (let at = 0; at < D; at += 60_000) {
+        const { rain, charge } = here.read({ ...under('rain', [1, 1], n * D + at) });
+        expect(there.read({ ...under('rain', [width - 2, height - 2], n * D + at) })).toMatchObject({ rain, charge });
+      }
+    }
+  });
+
   test('the banks take the region\'s share on a day of fog and none of it on another', () => {
     const day = new DayAir(twoCards());
     day.read(under('fog', COAST));

@@ -2,7 +2,7 @@
  * The air over the player now, for whichever door is open: one object the readers share. It is filled on the scene's own slow beat; the
  * region's dials are read from its card once and kept, so a beat makes nothing new.
  */
-import { cardAt, dayOf, regionAt, worldSky, type Bundle, type State } from '@game/kernel';
+import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
 import { airCard, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type Spell, type SteadyAir, type SteadyCard } from './air';
@@ -12,7 +12,7 @@ export interface UnderSky {
   readonly tick: number;
   readonly pos: readonly number[];
   sky(): WeatherName | undefined;
-  /** the number of the player's day 0 in the world's sky: with the day and the region it gives the draw that plans the rain, the same for every player */
+  /** the number of the player's day 0 in the world's sky: with the day it gives the draw that plans the rain, the same for every player */
   readonly state: Pick<State, 'sky'>;
 }
 
@@ -29,7 +29,7 @@ export class DayAir {
   /** the whole cards, for the rain's plan; none on a map whose cards write no `air` */
   private readonly airs = new Map<RegionCardDef | undefined, AirCard | undefined>();
   /** the plan of the last rain day read, and what it was made from */
-  private plan?: { day: number; region: ReturnType<typeof regionAt>; sky: number | undefined; card: AirCard; draw: number; spells: readonly Spell[] };
+  private plan?: { day: number; sky: number | undefined; card: AirCard; draw: number; spells: readonly Spell[] };
 
   constructor(private readonly b: Bundle) {}
 
@@ -49,14 +49,12 @@ export class DayAir {
     const card = this.airOf(this.region);
     if (!card) return;
     const length = this.b.params.day_length_ms;
-    const x = s.pos[0]!;
-    const y = s.pos[1]!;
-    const region = regionAt(this.b.map, x, y);
     const { sky } = s.state;
     let plan = this.plan;
-    if (!plan || plan.day !== day || plan.region !== region || plan.sky !== sky) {
-      const { draw } = worldSky(this.b, s.state, x, y, day);
-      this.plan = plan = { day, region, sky, card, draw, spells: spellsOf({ word: 'rain', draw }, card, length) };
+    if (!plan || plan.day !== day || plan.sky !== sky || plan.card !== card) {
+      // one draw for the whole map: the same front passes over every region it rains in, so a step across a border does not jump into another rain
+      const { draw } = worldSky(this.b, s.state, 0, 0, day);
+      this.plan = plan = { day, sky, card, draw, spells: spellsOf({ word: 'rain', draw }, card, length) };
     }
     rainNow(plan.spells, card, plan.draw, s.tick - day * length, length, this.now);
   }

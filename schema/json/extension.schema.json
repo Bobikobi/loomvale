@@ -29675,7 +29675,7 @@
                           "from": {
                             "minimum": 0,
                             "maximum": 1000,
-                            "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000.",
+                            "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.",
                             "type": "integer"
                           },
                           "share": {
