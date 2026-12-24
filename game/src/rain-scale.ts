@@ -1,3 +1,4 @@
+import { POUR_B } from './rain-core';
 /**
  * The scale of the painted rain (the owner, 24.12): one line from nothing to a downpour, read from the air's own rain number (0 to 1) and never a switch. Three points on it are looks the owner
  * has seen or asked for, the rest is the straight way between them:
@@ -16,7 +17,7 @@ type Line = readonly [none: number, light: number, full: number, pour: number];
 
 export const RAIN_SCALE = {
   /** the drops in the air, in shares of the band's own count (`RAIN_LOOK.screenDrops`); the downpour's is just under the cap of the pool on a full screen (rain-core.ts ALIVE_MAX) */
-  drops: { night: [0, 1, 1, 1.77], day: [0, 1.15, 1.4, 1.77] },
+  drops: { night: [0, 1, 1, POUR_B ? 2.4 : 1.77], day: [0, 1.15, 1.4, POUR_B ? 2.4 : 1.77] },
   /** a streak's opacity, in shares of its drop's own: at night away from every light, and by day or in a light's pool (held at 1 on its texture) */
   streak: { night: [0.55, 0.67, 1, 1.4], day: [1.1, 1.6, 2.6, 2.6] },
   /** the streak's width scale: at the day's 1.5 the whole streak is 3 px, the most a drop's trail may be */

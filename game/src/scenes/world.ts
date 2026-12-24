@@ -556,6 +556,8 @@ const GAZE_ASK_MS = 250;
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+const TRIAL_RAIN = ((q) => (q === null ? undefined : Number(q)))(new URLSearchParams(location.search).get('rain'));
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -4165,6 +4167,9 @@ export class WorldScene extends Phaser.Scene {
    * door's emitters, `buildRain`, which stay cut on that page).
    */
   rainAir(): number {
+    // trial only: `?rain=0.65` holds the strength, `window.__rain` moves it for a film
+    const asked = (globalThis as { __rain?: number }).__rain ?? TRIAL_RAIN;
+    if (asked !== undefined) return this.room ? 0 : asked;
     return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
   }
 

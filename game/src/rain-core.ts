@@ -94,8 +94,9 @@ export const TAIL_MS = RAIN_LOOK.streakMs;
  * The drops the pool holds, the drops a view asks for at most (a little under it: a pool with no free slot loses births, and the rain would thin in pulses), and the marks alive at most.
  * A full screen's downpour asks for just under ALIVE_MAX, the landings spread past its sides with it.
  */
-export const DROPS_MAX = 1800;
-export const ALIVE_MAX = 1700;
+export const POUR_B = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pour') === 'b';
+export const DROPS_MAX = POUR_B ? 2400 : 1800;
+export const ALIVE_MAX = POUR_B ? 2300 : 1700;
 export const MARKS_MAX = 450;
 export const SCREEN_DROPS = RAIN_LOOK.screenDrops;
 /** the landings a second inside a full screen at full strength */
