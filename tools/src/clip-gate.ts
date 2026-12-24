@@ -77,6 +77,7 @@ import { PNG } from 'pngjs';
 
 import { FIGURE_ART_H, KIT_ART_PX } from '../../game/src/contact';
 import { SQUASH } from '../../game/src/ring';
+import { presenceOf } from '../../game/src/painted-presence';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
@@ -336,6 +337,28 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
   const frozen = TICK_HOLDS.filter((h) => named.has(h));
   if (frozen.length === 0) return [];
   return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
+}
+
+/**
+ * A film must be recorded in the game a player has. A page that names `painted=` keeps its own query whole and loses the game's defaults
+ * (`paintedQuery`, game/src/trial.ts), so it has to carry `seethrough=1` and `base=1` itself; any other page gets them, unless its own
+ * `seethrough` comes first and turns it off. A meta with neither `query` nor `url` says nothing about its page: a notice, no fail.
+ */
+export function checkPlayerDefaults(meta: ClipMeta | undefined): Check[] {
+  if (!meta) return [];
+  const texts = [meta.query, meta.url].filter((t): t is string => typeof t === 'string');
+  const source = `${at('game/src/trial.ts', 'export const PAINTED_DEFAULT')}, presenceOf`;
+  const bar = 'the page a player has: the see-through on, and on a painted= page the valley as the land (base=1)';
+  if (texts.length === 0) return [{ id: 'player-defaults', pass: true, info: true, value: 'no query or url in the meta: the page was not checked', bar, source }];
+  const add = new Set<string>();
+  for (const text of texts) {
+    const search = text.includes('?') ? text.slice(text.indexOf('?')) : text;
+    const q = new URLSearchParams(search);
+    const { seeThrough, base } = presenceOf(search);
+    if (!seeThrough && (q.has('painted') || q.has('seethrough'))) add.add('seethrough=1');
+    if (!base && q.has('painted')) add.add('base=1');
+  }
+  return [{ id: 'player-defaults', pass: add.size === 0, value: add.size === 0 ? 'as a player has it' : `add ${[...add].join(' and ')} to the page's query (before any other value of the same key)`, bar, source }];
 }
 
 /** A figure whose planted feet are read from the frames (`step-slip`), not from the meta's drift: seen from the side, on the ground. */
@@ -989,7 +1012,7 @@ export function main(argv: string[]): number {
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
+    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), ...checkPlayerDefaults(meta), checkFraming(meta, info, body),
     ...compared, ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
