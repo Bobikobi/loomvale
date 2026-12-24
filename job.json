@@ -1,0 +1,12 @@
+{
+  "id": "fix-a-step-ends-any-work-20261224T230506-1e1f",
+  "kind": "test",
+  "ref": "fix/a-step-ends-any-work",
+  "sha": "94217f4158e3ce24b33c4b056939a4831d8f2a69",
+  "steps": [
+    "typecheck",
+    "test"
+  ],
+  "files": [],
+  "stage": "handover"
+}
