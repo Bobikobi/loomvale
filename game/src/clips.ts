@@ -603,7 +603,15 @@ export const FELL_NEARER: Readonly<Record<string, readonly [along: number, up: n
 };
 /** The tree the measures are read off; a fallen log is chopped by the same work and lies elsewhere. */
 export const FELL_TREE = 'core/base-kit:props/tree_oak';
-/** The figure goes there and back at this many game px a second: from any place in the tile it is there before the first blow. */
+/** The races that stand so near the trunk from the side that the oak's crown hides them; the others keep clear of it there (tools/test/fell-seen.test.ts reads it off the pictures). */
+const UNDER_CROWN: ReadonlySet<string> = new Set(['core/elf']);
+
+/** Whether the crown of the tree a figure fells stands before it: from the tile above for everyone, from the side for `UNDER_CROWN`, never from below. */
+export function crownOver(thing: string | undefined, race: string, facing: Dir): boolean {
+  return thing === FELL_TREE && (facing === 'down' || (facing !== 'up' && UNDER_CROWN.has(race)));
+}
+
+/** The drawn figure goes what the walk left it (work-walk.ts `LIFT_SHIFT`), and back after the work, at this many game px a second: it is there before the first blow. */
 export const NEARER_PX_S = 32;
 const IN_PLACE: readonly [number, number] = [0, 0];
 

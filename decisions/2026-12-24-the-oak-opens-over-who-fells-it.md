@@ -1,0 +1,7 @@
+## 2026-12-24 ✅ The oak that is being felled opens over who fells it, from the last steps of the walk to the end of the work
+- **Rule:** where the oak's crown stands before the figure that fells it (`crownOver`, clips.ts), the see-through opens in that one tree: round the body, and a round over it that holds both hands through the whole swing (`CHOP_ROUND`, see-chop.ts). It stays open until the work ends, so it never opens and shuts within a blow. The tree is still drawn over the figure; its trunk and the rest of its crown stay whole.
+- **Why:** nearer to the trunk the elf stood under the crown: 16 to 37 percent of the body was covered in the pictures of the chop, and most or all of the head at the lift. From the tile above the tree every race was covered whole. The see-through reads the painting's own pieces and the painted woods; an oak that can be felled is a thing of the world and was never thinned.
+- **Where it stays shut:** from below, and from the side for the human and the skeleton, whose heads the crown does not hide.
+- **Cost:** one mask on one tree while somebody fells it, the tree known from the work; no search and no test a frame.
+- **Not here:** a figure that only stands behind such an oak is still hidden; its own change.
+- **Retry when:** a fell sheet, a race's spot by the trunk or the oak's picture changes (`tools/test/fell-seen.test.ts` fails then). Model: Claude Opus 5.6. Link: #1988.
