@@ -73,6 +73,8 @@ describe('the valley\'s mist (public #1307)', () => {
       expect(bank(minute), `the bank at ${minute}`).toBeLessThan(90);
       expect(bank(minute), `the bank at ${minute}`).toBeGreaterThan(55);
     }
+    // whatever the grade of a row does to a pale colour: the rows refitted on 23.12 showed 20:30 at 95
+    for (let minute = 1230; minute < 1440; minute += 10) expect(bank(minute), `the limit at ${minute}`).toBeLessThan(MIST.night.most * 255 + 1);
     // it goes down with the evening's light, no ten minutes of the clock take a third of it
     for (let minute = 1170; minute < 1350; minute += 10) {
       expect(bank(minute + 10), `after ${minute}`).toBeLessThan(bank(minute) + 0.5);

@@ -72,8 +72,10 @@ export const MIST = {
   /**
    * The night takes the mist's light; how thick it is by night is a value of its own (MIST_NIGHT). Of the light (the look lead, 22.12): the fog's floor (look.ts FOG_FLOOR) keeps a thin fog pale, and this mist, which hides the land, read under it as a
    * grey day. While the hour's light on it falls from `from` to `to`, its brightness on the screen falls to `left` of what the floor gives; at 19:30 all of it is there, from 20:30 it is `left`.
+   * `most` is the brightest a bank shows once it is dark. The grade is fitted to the land's own colours, and the mist is paler than any of them: the evening rows refitted on 23.12.2026 kept the land at 20:30
+   * as light as it was and made the mist there an eighth lighter.
    */
-  night: { from: 0.32, to: 0.12, left: 0.6 },
+  night: { from: 0.32, to: 0.12, left: 0.6, most: 0.33 },
 } as const;
 
 /**
@@ -122,14 +124,16 @@ const luma = (c: readonly number[]): number => c[0]! * LUMA[0] + c[1]! * LUMA[1]
 
 /**
  * The mist's two tones at an hour, as colours to draw before the grade: a bank's lit side is as bright as the hour's sky (fogSkyOf), its shade as bright as the hour's light on the fog (fogColour), and
- * both take their hue from that light as the screen shows it, with `keep` of its chroma and `dim` of its brightness. Once at an hour's step, never in a frame.
+ * both take their hue from that light as the screen shows it, with `keep` of its chroma and `dim` of its brightness, less where the lit side would show brighter than `most`. Once at an hour's step, never in a frame.
  */
-export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep, dim = 1): { light: [number, number, number]; shade: [number, number, number] } {
+export function mistTones(light: readonly [number, number, number], sky: readonly [number, number, number], g: GradeRow, keep: number = MIST.keep, dim = 1, most = 1): { light: [number, number, number]; shade: [number, number, number] } {
   const shown = applyGrade(light, g);
   const y = luma(shown);
+  const bank = luma(applyGrade(sky, g));
+  const share = Math.min(dim, most / Math.max(bank, 1e-3));
   const tone = (at: number): [number, number, number] =>
-    throughGrade(shown.map((v) => Math.min(1, Math.max(0, at * dim * (1 + (keep * (v - y)) / Math.max(y, 1e-3))))) as [number, number, number], g);
-  return { light: tone(luma(applyGrade(sky, g))), shade: tone(y) };
+    throughGrade(shown.map((v) => Math.min(1, Math.max(0, at * share * (1 + (keep * (v - y)) / Math.max(y, 1e-3))))) as [number, number, number], g);
+  return { light: tone(bank), shade: tone(y) };
 }
 
 /**
@@ -139,8 +143,10 @@ export function mistTones(light: readonly [number, number, number], sky: readonl
  */
 export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours = false, graded = rows): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
-  const { left } = MIST.night;
-  return mistTones(light, fogSkyOf(light), gradeAt(graded, minute), MIST.keep, left + (1 - left) * mistDayAt(rows, minute, twohours));
+  const { left, most } = MIST.night;
+  const day = mistDayAt(rows, minute, twohours);
+  // by day there is no such limit: it comes down with the light, and is `most` once the night is whole
+  return mistTones(light, fogSkyOf(light), gradeAt(graded, minute), MIST.keep, left + (1 - left) * day, most / Math.max(1 - day, most));
 }
 
 /** How much of the day the mist has at a minute: 1 by day to 19:30, 0 from 20:30 through the night (MIST.night). */
