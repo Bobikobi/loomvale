@@ -23,7 +23,7 @@ import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTo
 import { type Outside, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
-import { roomContact } from '../room-contact';
+import { roomContact, solesUp } from '../room-contact';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
 import { roomFigure } from '../figure-base';
@@ -711,6 +711,8 @@ export class RoomScene extends Phaser.Scene {
     if (frames === 1) retex(this.player, key);
     else retex(this.player, key, Math.min(frames - 1, frame ?? standingFrame(info, frames >= 3 ? 1 : 0)));
     this.player.setFlipX(flip);
+    // the walk sheets of the worn sets have not all the same room under the soles: the patch lies under the ones drawn
+    this.contact?.setY(this.player.y - solesUp(standingRows(this.player.texture), this.player.scaleY));
   }
 
   /** Inside the walls, off the counter and the goods. */
