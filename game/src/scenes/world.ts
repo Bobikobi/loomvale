@@ -4468,7 +4468,7 @@ export class WorldScene extends Phaser.Scene {
     this.liveWalker(time);
     for (const f of this.fires.values()) if (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
     for (const f of this.ringFires.values()) if (this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
-    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion, this.rainAir());
+    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion, this.fireAnswers ? this.rainAir() : 0);
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {

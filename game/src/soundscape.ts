@@ -121,20 +121,20 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
     scape.dread = { level: falloff(near, DREAD_RANGE[0], DREAD_RANGE[1]) * dusk, pan: 0 };
   }
 
-  // a fire prop crackles while the kernel says it burns, and silent once out, and a stone fire bowl at every hour: the nearest alone is heard, so two never add up
+  // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b): the nearest alone
+  // is heard, by its distance and not its level (inside the near ring every level is 1), so two never add up
+  let closest: number = CRACKLE_RANGE[1];
+  const hear = (cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+    const d = Math.hypot(cx - x, cy - y);
+    if (d >= closest) return;
+    closest = d;
+    scape.crackle = { level: falloff(d, CRACKLE_RANGE[0], CRACKLE_RANGE[1]), pan: panFor(cx - x, CRACKLE_RANGE[1]), ...who };
+  };
   for (const p of b.map.props) {
-    const bowl = p.sprite in BOWL_FLAMES;
-    if (!bowl && (p.fire !== true || p.id === undefined || !fireBurns(state, p.id, tick))) continue;
-    const [cx, cy] = [p.x + p.w / 2, p.y + p.h / 2];
-    const level = falloff(Math.hypot(cx - x, cy - y), CRACKLE_RANGE[0], CRACKLE_RANGE[1]);
-    if (level > scape.crackle.level) scape.crackle = { level, pan: panFor(cx - x, CRACKLE_RANGE[1]), ...(bowl ? { bowl } : { id: p.id }) };
+    if (p.sprite in BOWL_FLAMES) hear(p.x + p.w / 2, p.y + p.h / 2, { bowl: true });
+    else if (p.fire === true && p.id !== undefined && fireBurns(state, p.id, tick)) hear(p.x + p.w / 2, p.y + p.h / 2, { id: p.id });
   }
-  // and the one the player kindled, on its own tile (NEXT 21b)
   const own = state.player.own;
-  if (own !== null && fireBurns(state, OWN_FIRE, tick)) {
-    const [cx, cy] = [own.at[0] + 0.5, own.at[1] + 0.5];
-    const level = falloff(Math.hypot(cx - x, cy - y), CRACKLE_RANGE[0], CRACKLE_RANGE[1]);
-    if (level > scape.crackle.level) scape.crackle = { level, pan: panFor(cx - x, CRACKLE_RANGE[1]), id: OWN_FIRE };
-  }
+  if (own !== null && fireBurns(state, OWN_FIRE, tick)) hear(own.at[0] + 0.5, own.at[1] + 0.5, { id: OWN_FIRE });
   return scape;
 }

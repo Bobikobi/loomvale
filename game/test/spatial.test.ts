@@ -1,7 +1,7 @@
 /** Sound by position: the falloff never rises with distance, a voice keeps its pitch, the places sound where they stand. */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, campTile, newState } from '@game/kernel';
+import { type Bundle, campTile, newState, OWN_FIRE } from '@game/kernel';
 import { falloff, panFor, voicePitch } from '../src/audio/spatial';
 import { CRACKLE_RANGE, DREAD_RANGE, FIRE_RANGE, STREAM_RANGE, soundscape } from '../src/soundscape';
 import { BOWL_CRACKLE, BOWL_FLAMES, bowlHiss } from '../src/bowl-flames';
@@ -166,6 +166,14 @@ describe('soundscape', () => {
       expect(near).toMatchObject({ id: 'core/test-fire', level: falloff(2, ...CRACKLE_RANGE) });
       expect(near.bowl).toBeUndefined();
     }
+    // two inside the near ring, where both levels are 1: a fire of her own under her feet is heard, not the bowl a step away
+    const alone = { ...b, map: { ...b.map, props: [bowl] } };
+    state.player.own = { at: [bowl.x - 1, bowl.y], lit: 0, until: 100_000, log: 66_666 };
+    const onOwn = soundscape(alone, state, 0, bowl.x - 0.5, bowl.y + 0.5).crackle;
+    expect(onOwn.level).toBe(1);
+    expect(onOwn.id).toBe(OWN_FIRE);
+    expect(onOwn.bowl).toBeUndefined();
+    expect(soundscape(alone, state, 0, bowl.x + 0.5, bowl.y + 1).crackle).toMatchObject({ level: 1, bowl: true });
   });
 
   test("a fire of the player's own crackles on its tile while it burns, and not once out (NEXT 21b)", () => {
