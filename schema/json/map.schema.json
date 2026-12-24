@@ -3363,10 +3363,10 @@
                     "description": "Which rain is a storm.",
                     "type": "object",
                     "properties": {
-                      "rain": {
+                      "from": {
                         "minimum": 0,
-                        "maximum": 2000,
-                        "description": "The rain it takes to thunder.",
+                        "maximum": 1000,
+                        "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000.",
                         "type": "integer"
                       },
                       "share": {

@@ -4107,7 +4107,7 @@ export class WorldScene extends Phaser.Scene {
       this.showSignatures(s);
       this.hearPlace(s);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.rainNow, this.room !== undefined, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
     else {
