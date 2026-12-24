@@ -47,3 +47,12 @@ test('a leaf in shade is as dark as the ground and keeps no more red than green 
   expect(lr).toBeLessThan(lg);
   for (const c of leafShadeTint(l, 1)) expect(c).toBeCloseTo(1, 9);
 });
+
+test('the picked colour of a crown in full shade in the river evening, 18:30 and 19:30', () => {
+  const want: [number, [number, number, number]][] = [[1110, [0.659, 0.714, 0.675]], [1170, [0.798, 0.865, 0.869]]];
+  for (const [m, rgb] of want) {
+    const l = litAt(river, m);
+    const got = leafShadeTint(l, 1 - l.al);
+    for (const c of [0, 1, 2] as const) expect(got[c], `${m}, channel ${c}`).toBeCloseTo(rgb[c], 2);
+  }
+});
