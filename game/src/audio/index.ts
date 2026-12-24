@@ -7,7 +7,7 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_RAIN, type NatureFrame } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
@@ -109,7 +109,7 @@ export interface SoundApi {
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
-  storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
+  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
   readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
@@ -465,17 +465,17 @@ function rain(level: number, sheltered: boolean): void {
   }
 }
 
-function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
     return 0;
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, thunder } = lightning.update(seed, tick, rain, performance.now(), sheltered, reduced, audible !== undefined);
+  const { lift, thunder } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, audible !== undefined);
   audible?.updateThunder(thunder, sheltered);
   const next = lightning.nextStrike;
-  if (next && rain >= THUNDER_RAIN && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  if (next && charge >= THUNDER_CHARGE && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
   return lift;
 }
 

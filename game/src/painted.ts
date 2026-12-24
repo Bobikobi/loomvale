@@ -53,7 +53,7 @@ import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
-import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
+import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
@@ -82,11 +82,11 @@ import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
 import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
-import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
+import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
-import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
+import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
@@ -109,7 +109,7 @@ import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, typ
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, GROWN, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -212,8 +212,12 @@ export interface LightRow extends PaintedHour {
   shift: number;
   /** the depth of the cover's shade at this hour (the power the shadow's tint is taken to, painted-cover.ts `coverDeep`); none: the engine's rule of the sun's height. The painted hour of a world names the number that gives the painting's own floor back. */
   cover?: number;
-  /** the warmth of the shadows at this hour (private #44 B, rule L3): per channel, what a full shadow's tint is multiplied by, so a sunset's shadow turns red-brown instead of cool. Read only by the shadow's tint (`shadeTint`), never by the ambient (V5c: warming the ambient broke the water's hue). none: [1, 1, 1] */
+  /** the warmth of the shadows at this hour (private #44 B, rule L3): per channel, what a full shadow's tint is multiplied by, so a sunset's shadow turns red-brown instead of cool. Read only by the shadow's tint (`shadeTint`, and `leafShadeTint`, which stops a leaf's red at its green), never by the ambient (V5c: warming the ambient broke the water's hue). none: [1, 1, 1] */
   warm?: [number, number, number];
+  /** the valley's mist as the screen shows it at this hour, its lit side and its shade, 0..1 (mist-form.ts `mistTonesAt`); none: worked out from the row's own light */
+  mist?: { light: [number, number, number]; shade: [number, number, number] };
+  /** what the day's light gives back to the still water at this hour, per channel, in place of `waterHoldTwilight` (look.ts); the night's own hold stays worked out beside it. none: worked out from the row's own light */
+  waterTwilight?: [number, number, number];
   /** the wind at this hour, a column per season: [x, y, speed (tiles a second), k] (wind.ts); none: the engine's own */
   wind?: Record<string, [number, number, number, number]>;
 }
@@ -234,6 +238,8 @@ export interface Lit {
   cover?: number;
   /** the shadow's warmth now (the table's `warm`, [1, 1, 1] when a row names none) */
   warm: [number, number, number];
+  /** the still water's twilight hold now when a row beside this minute names one, else none (worked out from the light: waterstill.ts `stillLightOf`) */
+  waterTwilight?: [number, number, number];
   /** the wind now (the table's `wind`, its season column) */
   wind: Wind;
   fog?: FogData;
@@ -343,7 +349,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rest: import('./cast').Rest } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -4851,7 +4857,9 @@ export class PaintedMount {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
     this.bark?.stepCarried(this.world.player.texture.key);
-    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key))) this.seatOnStone(o);
+    // one new shade picture a beat, so a land with several drawings in view never bakes them all in one frame; a tree whose picture is there already is seated at once
+    let mayBake = true;
+    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key)) && this.seatOnStone(o, mayBake)) mayBake = false;
   }
 
   /**
@@ -4860,7 +4868,7 @@ export class PaintedMount {
    */
   private stoneSkin(key: string, x: number, y: number): { key: string; from: number; open: number[] } | undefined {
     if (this.hold.has('noseat') || !seatsOnStone(familyOf(this.bundle, key))) return undefined;
-    if (!this.onStone(x, y)) return undefined;
+    if (this.onStone(x, y) !== true) return undefined;
     const plain = key.replace(/^stone:/, '');
     const nk = `stone:${plain}`;
     const had = this.seated.get(nk);
@@ -4891,28 +4899,58 @@ export class PaintedMount {
     return made;
   }
 
-  /** Whether the painting is stone under a trunk's foot (world units), read from the ground plate once a place: the map's own ground chars call painted grass ruin floor. */
-  private onStone(x: number, y: number): boolean {
+  /** Whether the painting is stone under a trunk's foot (world units), undefined while the ground there has not come; read from the ground plate once a place: the map's own ground chars call painted grass ruin floor. */
+  private onStone(x: number, y: number): boolean | undefined {
     const at = `${x},${y}`;
     let is = this.stoneAt.get(at);
     if (is === undefined) {
       const { w, h, px } = this.plate();
       // the root tips lie at y - 3; the window starts there and lies in front of them, where the joint shows (with its middle on the tips, half of it was the ground behind the trunk)
       const share = pavingShare(px, w, h, Math.round((x - this.x0 * T) * ART), Math.round((y - 3 - this.y0 * T) * ART) + SEAT_WINDOW.up);
-      if (share === undefined) return false;
+      if (share === undefined) return undefined;
       is = share >= PAVED;
       this.stoneAt.set(at, is);
     }
     return is;
   }
 
-  private seatOnStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+  /** Seats a kit tree; true when that baked a new shade picture. Without `mayBake` a tree that needs a new one waits for a later beat. */
+  private seatOnStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, mayBake: boolean): boolean {
+    if (!mayBake && this.onStone(o.x, o.y) === true && !this.seated.has(`stone:${o.texture.key.replace(/^stone:/, '')}`)) return false;
     const s = this.stoneSkin(o.texture.key, o.x, o.y);
-    if (!s || !this.blades) return;
+    if (!this.blades) return false;
+    if (!s) return this.seatOnEarth(o, mayBake);
     const { scaleX, scaleY, originX, originY } = o;
     o.setTexture(s.key);
     o.setOrigin(originX, originY).setScale(scaleX, scaleY);
-    this.blades.seat(o, { from: s.from, open: s.open });
+    const fresh = this.blades.seat(o, { from: s.from, open: s.open }, mayBake);
+    this.rootCast(o);
+    return fresh;
+  }
+
+  /** A grown oak on grass or earth takes the same shade along its own roots, with its drawing untouched: without it the roots end in the air (owner 24.12). `noearthseat` holds it off for a before. */
+  private seatOnEarth(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, mayBake: boolean): boolean {
+    if (this.hold.has('noseat') || this.hold.has('noearthseat') || !this.blades || !seatsOnEarth(familyOf(this.bundle, o.texture.key))) return false;
+    if (this.onStone(o.x, o.y) !== false) return false;
+    const key = o.texture.key;
+    let from = this.rootTop.get(key);
+    if (from === undefined) {
+      const m = this.blades.maskOf(o.frame);
+      from = (m && rootBand(m.d, m.w, m.h)?.top) ?? -1;
+      this.rootTop.set(key, from);
+    }
+    if (from < 0) return false;
+    const fresh = this.blades.seat(o, { from, open: [] }, mayBake);
+    // the shade and the cast change together: a tree that waits for its picture keeps its old shadow
+    if (this.blades.seated(o)) this.rootCast(o);
+    return fresh;
+  }
+
+  /** A seated oak's roots cast from where each of them lies (cast.ts ROOTS), not from the lowest one's row. */
+  private rootCast(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    if (this.hold.has('noearthseat') || !seatsOnEarth(familyOf(this.bundle, o.texture.key))) return;
+    const c = this.world.cast?.of(o);
+    if (c?.rest === 'standing') c.rest = 'rooted';
   }
 
   /**
@@ -5076,10 +5114,10 @@ export class PaintedMount {
     return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
-  /** The painted houses' chimney tops in world px, each with its house's ground row (its emitters' 'chimney' rows; a land with none has none). */
-  private chimneys(): { x: number; y: number; ground: number }[] {
+  /** The painted houses' chimney tops in world px, each with its house's ground row and the house (its emitters' 'chimney' rows; a land with none has none). */
+  private chimneys(): { x: number; y: number; ground: number; house: string }[] {
     const [ox, oy] = this.origin;
-    return chimneyTops(this.emitters, this.pictureIds, this.scene.objects).map(([x, y, foot]) => ({ x: ox + x / ART, y: oy + y / ART, ground: oy + foot / ART }));
+    return chimneyTops(this.emitters, this.pictureIds, this.scene.objects).map(([x, y, foot, house]) => ({ x: ox + x / ART, y: oy + y / ART, ground: oy + foot / ART, house }));
   }
 
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */
@@ -5373,7 +5411,7 @@ export class PaintedMount {
       }
       const spr = this.sprites[i];
       if (spr) {
-        const rgb = packRgb(shadeTint(l, v));
+        const rgb = packRgb((LEAFY.has(o.kind) ? leafShadeTint : shadeTint)(l, v));
         spr.setTint(rgb);
         // a bush drawn as a mesh takes the same tint, whenever the sprite's is set (the hour, a caster that moved)
         this.meshes.get(spr)?.setTint(rgb);
@@ -5673,7 +5711,7 @@ export class PaintedMount {
 
   private air?: PaintedAir;
   /** the land's chimneys as sources of smoke, listed once per land (none until its emitters file has 'chimney' rows) */
-  private chimneyRising?: AirSource[];
+  private chimneyRising?: { source: AirSource; house: string }[];
   /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
   private readonly airActors: Phaser.GameObjects.Sprite[] = [];
   private airActorsAt = -Infinity;
@@ -5698,14 +5736,15 @@ export class PaintedMount {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
-    this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney)) : [];
+    this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => ({ source: chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney), house: c.house })) : [];
+    for (const c of this.chimneyRising) smokeChimney(c.source, this.windows?.smokeOf(c.house, this.minuteNow()) ?? 1);
     this.airOf().step({
       time,
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.sunDustLine,
-      sources: [...w.airSources(), ...this.chimneyRising],
+      sources: [...w.airSources(), ...this.chimneyRising.map((c) => c.source)],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.wet ?? 0),
@@ -7251,6 +7290,8 @@ export class PaintedMount {
   }
 
   private readonly stoneAt = new Map<string, boolean>();
+  /** the first root row of a drawing, by key (-1: none) */
+  private readonly rootTop = new Map<string, number>();
   private readonly kitTrees: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
   private seatsAt = 0;
   /** the stone-seated copies made so far, by key */

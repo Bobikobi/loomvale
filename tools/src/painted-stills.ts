@@ -111,7 +111,7 @@ export const solidOn = (at: readonly [number, number]): string => `window.__game
 export function notTaken(s: Still, f: Facts): string | undefined {
   const off = (m: number) => Math.min(Math.abs(m - minuteOf(s.hour)), 1440 - Math.abs(m - minuteOf(s.hour)));
   if (off(f.minute) > 6 || off(f.lit) > 6) return `the hour is minute ${Math.round(f.minute)} and the light minute ${Math.round(f.lit)}, not ${s.hour}`;
-  if (s.sky === 'rain' ? !(f.rain > 0.9) : f.rain > 0.01) return `the rain is at ${f.rain}`;
+  if (s.sky === 'rain' ? !(f.rain > 0.6) : f.rain > 0.01) return `the rain is at ${f.rain}`;
   if (s.sky === 'fog' && !f.overcast) return 'the sky is not overcast, as fog makes it';
   if (f.cloud !== s.cloud) return `the clouds weigh ${f.cloud}, not ${s.cloud}`;
   if (s.day !== undefined && f.day !== s.day) return `the day is ${f.day}, not ${s.day}`;

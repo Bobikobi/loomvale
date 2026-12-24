@@ -36,6 +36,7 @@ import { app, type WorldView } from '../app';
 import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
+import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
@@ -48,6 +49,7 @@ import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { firesideAt, musicLevel, wolvesAtRest } from '../fireside';
+import { rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
 import { nearestHunter, type Spot, type Threat } from '../telegraph';
@@ -235,7 +237,6 @@ export class World3D implements WorldView {
   private zoom = 11;
   private first = true;
   private ambientTime = 0;
-  private stormRain = 0;
 
   private readonly nodes = new Map<string, NodeView>();
   private readonly nodeAt = new Map<string, string>();
@@ -930,13 +931,12 @@ export class World3D implements WorldView {
       void this.refreshNodes();
       this.showSignatures(s);
       const air = this.air.read(s);
-      this.stormRain = air.rain;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
       this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
-      sound.weather(air.rain, wind, false, nature);
+      sound.weather(rainAnswer(air.rain), wind, false, nature);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
@@ -980,7 +980,7 @@ export class World3D implements WorldView {
     this.fell = false;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(input, delta, gaitStepMs(this.b, s.state, gait), (x, y, from) => this.canWalk(s, x, y, from));
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     this.moveRate = delta > 0 ? ((this.body.walked - walked) * this.b.params.load.light_step_ms) / (ART_PX * delta) : 0;
     for (const tile of tiles) {
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk

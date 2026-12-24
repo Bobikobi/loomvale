@@ -4744,7 +4744,7 @@
             "fall_from": 550
           },
           "storm": {
-            "rain": 1000,
+            "from": 500,
             "share": 333
           },
           "night": {

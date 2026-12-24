@@ -29,7 +29,7 @@ describe('every house agrees with its painting outside', () => {
 });
 
 describe('the character at home', () => {
-  test.each(Object.entries(HOUSES))('%s: stands on open floor, off the way in, and every thing and every floor cell can still be reached beside them', (_id, h) => {
+  test.each(Object.entries(HOUSES).filter(([, h]) => !h.keeper))('%s: stands on open floor, off the way in, and every thing and every floor cell can still be reached beside them', (_id, h) => {
     const taken = cellsOf(h.host);
     const open = houseReach(h);
     for (const c of taken) expect(open.has(c), `cell ${c}`).toBe(true);
@@ -41,6 +41,34 @@ describe('the character at home', () => {
     const [x, y, w, d] = h.host;
     expect(houseReach(home).has(`${x},${y + d}`)).toBe(true);
     expect(houseReach(home).has(`${x - 1},${y}`) || houseReach(home).has(`${x + w},${y}`)).toBe(true);
+  });
+});
+
+describe('the keeper of a shop', () => {
+  test.each(Object.entries(HOUSES).filter(([, h]) => h.keeper))('%s: stands behind the counter where nobody comes, and is talked to across it from every cell before it', (_id, h) => {
+    const open = houseReach(h);
+    for (const c of cellsOf(h.host)) expect(open.has(c), `cell ${c}`).toBe(false);
+    const counter = h.pieces.find((p) => p.act === 'talk')!;
+    const [x, y, w, d] = counter.body!;
+    // the ends of the counter are the keeper's to walk to: the whole row behind it is their floor
+    for (let i = x; i < x + w; i++) expect(open.has(`${i},${y}`), `behind the counter at ${i}`).toBe(false);
+    const faces = houseFaces(h);
+    for (let i = x; i < x + w; i++) {
+      expect(open.has(`${i},${y + d}`), `before the counter at ${i}`).toBe(true);
+      expect(faces.get(`${i},${y + d - 1}`)).toBe('talk');
+    }
+    // the feet are covered by the counter, the head is over it
+    const feet = (h.host[1] + h.host[3]) * CELL;
+    expect(feet).toBeLessThan(counter.box[1] + counter.box[3]);
+    expect(feet - BODY).toBeLessThan(counter.box[1]);
+  });
+
+  test("Pell's shop: everything but what is built in can be walked to, and past the staffs there is room for a body", () => {
+    const pell = HOUSES['core/trader']!;
+    const open = houseReach(pell);
+    const free = pell.cols * (pell.rows - pell.wall) - cellsOf([3, 5, 5, 3]).length - pell.pieces.filter((p) => p.body && p.act !== 'talk').reduce((n, p) => n + cellsOf(p.body!).length, 0);
+    expect(open.size).toBe(free);
+    expect(open.has('8,6') && open.has('9,6')).toBe(true);
   });
 });
 
