@@ -32,6 +32,10 @@ import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still }
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
+/** a rig: seconds the scene runs in real time before its picture is taken, in place of the wait for a calm picture; 0, the default, waits for calm */
+const RUN_S = Number(process.env.STILLS_RUN_S) || 0;
+/** a rig: what each scene still had at work when its picture was taken */
+const runNotes: Record<string, unknown>[] = [];
 /** frames between two looks at the picture, and how far its mean (of 255) may lie outside what the last looks saw, twice in a row */
 const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
@@ -192,6 +196,36 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
   }
 }
 
+/** A rig: the land in first (at most two minutes), then RUN_S seconds of real time with the player and the light in place, whatever still waits for its light then. */
+async function runOn(page: Page, s: Still, before: number): Promise<void> {
+  const ready = async (): Promise<boolean> => (await page.eval<boolean>(SETTLED)) && (await page.eval<number>(BUSY)) === 0;
+  const step = async (): Promise<void> => {
+    await frames(page, CALM_FRAMES, before);
+    await closeBoxes(page);
+    if (!burns(s)) await page.eval(PUT_OUT);
+  };
+  const t0 = Date.now();
+  await step();
+  while (!(await ready()) && Date.now() - t0 < 120_000) await step();
+  const land = await ready();
+  const from = Date.now();
+  const frame0 = await page.eval<number>('window.__game.world.game.loop.frame');
+  while (Date.now() - from < RUN_S * 1000) await step();
+  const read = `(() => { const c = window.__game.world.pool?.counters; return { waits: c?.steadyWait ?? 0, fills: c?.steadyFill ?? 0, pieces: window.__painted.pieceMapsOf?.size ?? 0, frame: window.__game.world.game.loop.frame }; })()`;
+  type Read = { waits: number; fills: number; pieces: number; frame: number };
+  const a = await page.eval<Read>(read);
+  await frames(page, CALM_FRAMES, before);
+  const b = await page.eval<Read>(read);
+  const n = Math.max(1, b.frame - a.frame);
+  const note = {
+    name: s.name, landIn: land, landSeconds: Math.round((from - t0) / 1000), ranSeconds: Math.round((Date.now() - from) / 1000), ranFrames: b.frame - frame0,
+    piecesWaitingAFrame: Number(((b.waits - a.waits) / n).toFixed(1)), piecesLitAFrame: Number(((b.fills - a.fills) / n).toFixed(1)), pieceMapsRead: b.pieces,
+    viewHeld: await page.eval<boolean>(VIEW_HELD), busy: await page.eval<number>(BUSY),
+  };
+  runNotes.push(note);
+  console.log(`RUN ${JSON.stringify(note)}`);
+}
+
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
@@ -226,7 +260,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  await settle(page, s, before);
+  if (RUN_S > 0) await runOn(page, s, before);
+  else await settle(page, s, before);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
@@ -269,7 +304,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const missed: string[] = [];
   let renderer = '';
   const report = { size: [view.width, view.height], renderer, scenes: stills, rows, differs: [] as { name: string; pixels: number; share: number; where: string }[] };
-  const save = () => writeFileSync(join(out, 'stills.json'), `${JSON.stringify({ ...report, renderer }, null, 1)}\n`);
+  const save = () => writeFileSync(join(out, 'stills.json'), `${JSON.stringify({ ...report, renderer, ...(RUN_S > 0 ? { run: runNotes } : {}) }, null, 1)}\n`);
   for (const b of builds) mkdirSync(join(out, b.id), { recursive: true });
   const browser = await Browser.launch();
   try {

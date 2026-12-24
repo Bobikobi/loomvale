@@ -1,0 +1,21 @@
+[
+ {
+  "name": "dead-25-6-fire-west",
+  "at": [
+   23,
+   7
+  ],
+  "hour": "22:30",
+  "sky": "clear",
+  "fire": [
+   24,
+   6
+  ],
+  "race": "human",
+  "wake": "west-bank",
+  "facing": "right",
+  "hold": [
+   "nomist"
+  ]
+ }
+]

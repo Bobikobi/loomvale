@@ -1,0 +1,15 @@
+[
+ {
+  "name": "maru-torch",
+  "at": [
+   14,
+   3
+  ],
+  "hour": "22:00",
+  "facing": "down",
+  "hold": [
+   "nomist"
+  ],
+  "light": "torch"
+ }
+]
