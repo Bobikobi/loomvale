@@ -105,6 +105,11 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   return undefined;
 }
 
+/** How far `at` (art px) lies from the middle of `tile`, in tiles. */
+export function offMiddle(at: Point, tile: readonly [number, number]): [number, number] {
+  return [at[0] / ART_PX - tile[0] - 0.5, at[1] / ART_PX - tile[1] - 0.5];
+}
+
 /** Her place `gone` ms into a flight. */
 export function flightAt(f: Pick<Flight, 'from' | 'to' | 'ms'>, gone: number): Point {
   const k = Math.min(1, gone / f.ms);

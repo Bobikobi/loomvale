@@ -321,3 +321,40 @@ describe('a jump pressed again in the air, 100 ms before the landing', () => {
     expect(shares.at(-1)).toBeLessThan(0.8);
   });
 });
+
+test('the ground answers a landing under her soles, off the tile\'s middle too, and from standing at the middle as before', async () => {
+  const b = land(OPEN);
+  const T = ART_PX;
+  for (const runs of [true, false]) {
+    const world = rig(b, [4.3 * ART_PX, 12.3 * ART_PX], 'right');
+    const dust: (readonly number[])[] = [];
+    const moments: { id: string; tile: readonly number[]; off: readonly number[] }[] = [];
+    delete (world as unknown as { dustAt?: unknown }).dustAt;
+    Object.assign(world, {
+      b: { ...b, map: { ...b.map, legend: { ...b.map.legend, '.': { ...b.map.legend['.'], tag: 'path' } } } },
+      effects: { has: () => true, playSpawn: (m: { tile: readonly number[] }) => { dust.push(m.tile); } },
+      playMoment: (m: { id: string; at: { tile: readonly number[]; off?: readonly number[] } }) => { moments.push({ id: m.id, tile: m.at.tile, off: m.at.off ?? [0, 0] }); },
+    });
+    hold(runs ? [1, 0] : [0, 0], 'run');
+    for (let i = 0; i < 30; i++) world.frame();
+    const leaves = [world.body.x, world.body.y];
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    const hop = world.hop as { to: [number, number]; harm: number };
+    // as a fall of two levels has it
+    hop.harm = 1;
+    while (world.hop) world.frame();
+    const px = (t: readonly number[], off: readonly number[] = [0, 0]) => [(t[0]! + off[0]! + 0.5) * T, (t[1]! + off[1]! + 0.5) * T];
+    const hard = moments.find((m) => m.id === 'hard-landing')!;
+    const off = moments.find((m) => m.id === 'jump-off')!;
+    for (const at of [px(dust[0]!), px(hard.tile, hard.off)]) {
+      expect(Math.abs(at[0]! - hop.to[0])).toBeLessThanOrEqual(1);
+      expect(Math.abs(at[1]! - hop.to[1])).toBeLessThanOrEqual(1);
+    }
+    if (runs) {
+      expect(Math.abs((hop.to[1] / ART_PX) % 1 - 0.5)).toBeGreaterThan(0.1);
+      expect(px(off.tile, off.off).map(Math.round)).toEqual(leaves.map(Math.round));
+    } else expect(dust[0]).toEqual([5, 12]);
+  }
+});
