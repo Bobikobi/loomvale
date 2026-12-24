@@ -14,7 +14,7 @@ pnpm remote stills --scenes list.json --beside develop --wait   the same scenes 
 pnpm remote get <run id> --wait                           the result of a run sent without --wait
 ```
 
-The first line says how many runs wait on GitHub now: remote jobs and pull requests share its machines. Commit and push first: the job runs the commit that is on `origin`. With `--wait` run it in the background; it asks GitHub every 30 seconds. The files land in `.scratch/remote/<job>` (`--out DIR` for another, new folder): `result.json`, one log a step, and the game's build with the painted ground in `game-dist/`, ready for any tool that takes a `<dist>`. The build is about 50 MB to bring: a run that needs only the answer says `--steps typecheck,test`.
+The first line says how many runs wait on GitHub now: remote jobs and pull requests share its machines. Commit and push first: the job runs the commit that is on `origin`. With `--wait` run it in the background; it asks GitHub every 30 seconds. The files land in `.scratch/remote/<job>` (`--out DIR` for another, new folder; without it only the two results of a branch that were brought last are kept, and a folder named with `--out` is never removed): `result.json`, one log a step, and the game's build with the painted ground in `game-dist/`, ready for any tool that takes a `<dist>`. The build is about 50 MB to bring: a run that needs only the answer says `--steps typecheck,test`.
 
 Measured on 2026-12-22: 38 seconds from the machine's start to the first step, a minute for the bundle, the typecheck and the builds, and 17 minutes for every test of the repository, the widest `test:changed` there is (CI spreads the same tests over four machines).
 
@@ -40,9 +40,9 @@ A machine's pace varies a lot (measured on 2026-12-22): the first picture of a p
 | Woods, her lantern | 2.6% | 28.4 33.3 18.3 and 28.1 33.1 18.2 |
 | Town, rain | 5.6% | 82.6 77.8 36.8 and 82.6 77.8 36.8 |
 
-What differs is where the grass blades stand, her breath and the flicker of a flame: two software runs of one build differ as much (noon: 6.8%). One difference is open: beside her lantern in the woods a tree's crown was lit on the GPU and dark in software. Until a second GPU run says whether that is chance, look twice at which crowns a light reaches. So:
+What differs is where the grass blades stand, her breath and the flicker of a flame: two software runs of one build differ as much (noon: 6.8%). Two differences are real: two GPU runs agree with each other and not with software (2026-12-22, same commit, the mean colour of 24 x 24 px blocks, the worst block, of 255). Beside her lantern in the woods the light reaches the tree crowns differently (software against GPU 70 and 70, GPU against GPU 18), and beside the built camp's fire a log is lit much brighter in software (112 and 112, GPU against GPU 8). Why is not looked into. A large block difference at a flame is chance (the two GPU runs differ there by 129). So:
 
-- **Good for** what stands where, depth and overlap, a seam, a shadow's place and shape, colour and light, what reads at night, a composition for the owner.
+- **Good for** what stands where, depth and overlap, a seam, a shadow's place and shape, colour and light (but not how strongly one crown or log is lit by a lantern or a fire: look at that on a GPU), what reads at night, a composition for the owner.
 - **Not good for** speed, anything that moves, the exact place of a blade or a flame, and a claim that two builds draw the same picture (that is `pnpm pixel:compare`).
 - **Two pictures that are compared come from one machine**: `--beside`. The share of differing pixels it prints includes the moving grass, so look at the pictures.
 

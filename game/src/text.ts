@@ -18,6 +18,7 @@ import {
   minuteOfDay,
   nightEnds,
   nightFalls,
+  nodeVerb,
   offeredTo,
   questShut,
   powerCap,
@@ -26,10 +27,12 @@ import {
   riddleKey,
   rareFindPermille,
   searchDawn,
+  searchStands,
   salePrice,
   hpCap,
   slotsFor,
   treeNode,
+  verbLevel,
   workSpeedPermille, type PublicState } from '@game/kernel';
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
@@ -52,6 +55,28 @@ export function nodeAction(b: Bundle, r: Bundle['resources'][string]): string {
   if (r.tool === 'axe') return 'Fell tree';
   if (r.tool === 'rod') return 'Fish';
   return r.work === 'mine' ? `Mine ${itemName(b, r.output)}` : `Gather ${itemName(b, r.output)}`;
+}
+
+/** What each node above the first level says to the player of this session, and the xp it was worked out for: the prompt asks on every frame. */
+const locks = new Map<string, { xp: number; label: string | undefined }>();
+
+/** Another session's xp can read the same under other rules: begin with nothing kept. */
+export function forgetLocks(): void {
+  locks.clear();
+}
+
+/** The prompt on a node above the player's level ("Forest mushroom: Foraging level 2"), by the kernel's own rule; undefined when the level is met. */
+export function nodeLock(b: Bundle, s: PublicState, r: Bundle['resources'][string]): string | undefined {
+  if (r.level <= 1) return undefined;
+  const verb = nodeVerb(r);
+  const xp = s.player.xp[b.verbs[verb]] ?? 0;
+  let kept = locks.get(r.id);
+  if (kept?.xp !== xp) {
+    const met = verbLevel(b, s, verb) >= r.level;
+    kept = { xp, label: met ? undefined : `${itemName(b, r.output)}: ${b.professions[b.verbs[verb]]?.name ?? 'gathering'} level ${r.level}` };
+    locks.set(r.id, kept);
+  }
+  return kept.label;
 }
 
 /** milli-gold as whole coins, rounded down, for what is held or got: 2500 -> "2" (the owner, 08.12: no decimals) */
@@ -466,8 +491,8 @@ export function searchableOn(b: Bundle, propId: string): string | undefined {
 }
 
 /** The searchable that hangs in a character's home (a desk in the room), by the character's id. */
-export function searchableInHome(b: Bundle, npcId: string): string | undefined {
-  return Object.values(b.searchables).find((sr) => sr.place.home === npcId)?.id;
+export function searchableInHome(b: Bundle, npcId: string, piece?: string): string | undefined {
+  return Object.values(b.searchables).find((sr) => sr.place.home === npcId && sr.place.piece === piece)?.id;
 }
 
 /** What an empty searchable's window says: one line (G14). */
@@ -487,7 +512,7 @@ export interface SearchRow {
 /** The rows a searchable holds now: those drawn for today's dawn and not yet taken, in the order the kernel keeps them. */
 export function searchRows(b: Bundle, s: PublicState, tick: number, spotId: string): SearchRow[] {
   const held = s.searched?.[spotId];
-  if (!held || held.dawn !== searchDawn(b, tick)) return [];
+  if (!searchStands(b.searchables[spotId], held, searchDawn(b, tick))) return [];
   return held.rows.map((item, index) => ({ index, item, name: itemName(b, item), sprite: b.items[item]?.sprite }));
 }
 

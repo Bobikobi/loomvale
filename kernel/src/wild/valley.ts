@@ -195,7 +195,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   for (let p = world.pulse + 1; p <= target; p++) {
     const now = p * tickMs;
     chooseStepped(bundle, world, state, now, player, wake, w.awake_max);
-    world.noises = world.noises.filter((n) => n.until > now);
+    world.noises = world.noises.filter((n) => n.until >= now);  // to the end of its think step: an animal that thought at the same moment, before the sound, thinks again just then
     const phase = p % round;
     const hour = hourOf(bundle, now);
     const dayMs = bundle.params.day_length_ms;

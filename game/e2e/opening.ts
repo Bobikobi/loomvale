@@ -32,7 +32,7 @@ const DIST = join(GAME_DIR, 'dist');
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
 /** In a shop's room (scenes/room.ts): the tile of the counter the keeper stands behind, and the door in the bottom row. */
 const COUNTER: readonly [number, number] = [3, 4];
-const DOOR_TILE: readonly [number, number] = [3, 8];
+const DOOR_TILE: readonly [number, number] = [2, 8];
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -623,6 +623,9 @@ class Player {
   async leaveShop(): Promise<void> {
     // the tile above the door is the last one inside the room that is not the door itself
     await this.walkTo({ x: DOOR_TILE[0], y: DOOR_TILE[1], w: 1, h: 1 }, 'the door');
+    // the door has open floor beside it, so the walk may end there with the door at the side (3,8 on the desktop): the push down needs the tile above
+    const above: [number, number] = [DOOR_TILE[0], DOOR_TILE[1] - 1];
+    if ((await this.state()).pos.join(',') !== above.join(',')) await this.walk.holdTo(above, 'the tile above the door');
     await this.walk.pushUntil('down', '!!(__game.world.room && __game.world.room.leaving) || !__game.world.room', 'the door to open');
     await this.page.waitFor('!__game.world.room && !__e2e.state().moving', 'the valley to come back', 5000);
     await this.idle('leaving the shop');

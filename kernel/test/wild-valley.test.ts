@@ -9,6 +9,7 @@ import {
   type State,
   type WildSense,
   type WildWorld,
+  THINK_MS,
   hourOf,
   newState,
   step,
@@ -116,6 +117,23 @@ describe('the valley animals', () => {
     wildNoise(w, [6, 7], ms + 100);
     run(w, s, ms + 100, ms + 800, asleep, 100);
     expect(roe.c).toMatchObject({ state: 'FLEE', src: [6, 7], from: [6, 8] });
+  });
+
+  test('a stone that lands at any moment between two thinks is heard at the next, one landing as the animal thinks too', () => {
+    const s = started();
+    const asleep: WildSense = { ...STILL, asleep: true };
+    const deaf: number[] = [];
+    for (let late = 0; late < THINK_MS; late += 100) {
+      const w = wildWorld(bundle);
+      const lands = 60_000 + late;
+      run(w, s, 0, lands, asleep, 100);
+      const animal = w.animals.find((a) => a.stepped)!;
+      expect(animal.c.state).not.toBe('FLEE');
+      wildNoise(w, [animal.c.at[0], animal.c.at[1]], lands);
+      run(w, s, lands + 100, animal.last + THINK_MS, asleep, 100);
+      if (animal.c.state !== 'FLEE') deaf.push(late);
+    }
+    expect(deaf).toEqual([]);
   });
 
   test('two runs with the same seed give the same drinking path', () => {

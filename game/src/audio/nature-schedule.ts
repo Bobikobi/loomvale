@@ -66,6 +66,7 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
 export const THUNDER_RAIN = 1;
 export const NEAR_STRIKE_METRES = 900;
 export const STRIKE_DISTANCE = [450, 2_200] as const;
+/** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
 export const THUNDER_KINDS = ['crack-roll', 'peals', 'rolling-rumble', 'distant-grumble'] as const;
 export type ThunderKind = (typeof THUNDER_KINDS)[number];

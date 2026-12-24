@@ -93,9 +93,9 @@ export interface RoomPicture {
   wall: number;
 }
 
-/** The floor kinds drawn: the owner picks one, and this one value is the pick. */
+/** The floor kinds drawn. The door shows the room inside, and both rooms stand on boards (scenes/room.ts lays `tiles/planks`); a test holds the two together. */
 export type DoorFloor = 'tiles' | 'boards';
-export const DOOR_FLOOR: DoorFloor = 'tiles';
+export const DOOR_FLOOR: DoorFloor = 'boards';
 
 /** The columns of a box `w` wide an open door frees at its widest, and the rows of the opening (the threshold stone below them stays the piece's own). */
 export function openingCols(w: number): number {

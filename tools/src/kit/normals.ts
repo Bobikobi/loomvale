@@ -20,6 +20,28 @@ import { PNG } from 'pngjs';
 
 /** The generator's settings and their version: a change to either makes every map stale until `pnpm kit:normals` runs again. */
 export const NORMALS = { version: 3, lumK: 0.5, lumSigma: 4, smooth: 2, strength: 0.8 } as const;
+export interface Relief {
+  lumK: number;
+  lumSigma: number;
+  smooth: number;
+  strength: number;
+  /** no dome over the outline: the height is the lightness's fine part alone */
+  flat?: true;
+}
+/**
+ * A crown in the painting's manner. The painting's own trees carry a map of their leaves alone: over any band of rows it faces the viewer (docs in decisions/2026-12-23-crown-maps-without-a-dome.md).
+ * The noon sun stands on the viewer's side, so a dome's top turns away from it and a crown loses about 20 L* there, where the painted oak beside it loses none.
+ */
+export const LEAF_RELIEF: Relief = { lumK: 1, lumSigma: 1, smooth: 0, strength: 2, flat: true };
+/** What a leaf map's row in the lock ends with: raise the number with any change to LEAF_RELIEF, and every such map is stale until `pnpm kit:normals` runs again. */
+export const LEAF_MARK = '+leaf1';
+/**
+ * The generator's settings for a picture, read from the picture itself: a prop green on half its opaque pixels is a crown of leaves (`isCrown`), unless its old map still waits (`DOMED_CROWNS`).
+ * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
+ */
+export function reliefOf(key: string, pic: PNG): Relief {
+  return isCrown(key, pic) && !DOMED_CROWNS.has(key) && !DOMED_CROWNS.has(key.replace(/#.*$/, '')) ? LEAF_RELIEF : NORMALS;
+}
 
 const INF = 1e20;
 
@@ -64,6 +86,70 @@ export function normalsCover(kitId: string, name: string): boolean {
 export function mapClash(spriteFile: string, files: ReadonlySet<string>): string | undefined {
   const nf = normalFileOf(spriteFile);
   return files.has(nf) ? `its normal map would be written over the sprite ${nf}: rename that sprite (a sprite's name may not end in _n beside one of the same name without it)` : undefined;
+}
+
+/** A picture whose opaque pixels are green on this share or more is a crown of leaves. */
+export const CROWN_GREEN = 0.5;
+/** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): the figs' old domes read 0.43 to 0.49, the painting's own oak 0.0. */
+export const CROWN_LEAN = 0.25;
+
+/**
+ * The crowns that still carry the old generator's map (23.12): a list that only gets shorter (tools/test/kit-normals.test.ts). A kit sprite by `<kit>:<name>`, a painted land's sheet by its key,
+ * or one kind of a sheet by `<key>#<kind>`.
+ */
+export const DOMED_CROWNS: ReadonlySet<string> = new Set([
+  'core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'core/base-kit:props/bush_berry', 'core/base-kit:props/bush_berry_c', 'core/base-kit:props/bush_empty',
+  'core/base-kit:props/grass_tall', 'core/base-kit:props/grass_tall_c', 'core/base-kit:props/grass_tall_b', 'core/base-kit:props/herb_plant_b', 'core/base-kit:props/herb_plant_c',
+  'core/base-kit:props/flowers_white',
+  'painted:valley-v1.woods', 'painted:valley-v1.cuts#props/bush_berry', 'painted:valley-v1.cuts#props/bush_empty', 'painted:valley-v1.cuts#props/reeds',
+]);
+/** Green pictures that are no crown of leaves. */
+const GREEN_NO_CROWN = /:props\/counter_/;
+
+/** Whether a picture is a crown of leaves: a prop, or a piece of a painted land's sheet, green on half its opaque pixels. */
+export function isCrown(key: string, pic: PNG): boolean {
+  if (!/:props\/|^painted:/.test(key) || GREEN_NO_CROWN.test(key)) return false;
+  let green = 0;
+  let opaque = 0;
+  for (let i = 0; i < pic.data.length; i += 4) {
+    if (pic.data[i + 3]! < 128) continue;
+    opaque++;
+    if (pic.data[i + 1]! > pic.data[i]! && pic.data[i + 1]! > pic.data[i + 2]!) green++;
+  }
+  return opaque > 0 && green >= CROWN_GREEN * opaque;
+}
+
+/** How far up a map faces on the mean over the top quarter of its picture's opaque rows. `map` may be half the picture's size. */
+export function crownLean(pic: PNG, map: PNG): number {
+  const rows: { opaque: number; up: number }[] = [];
+  const kx = map.width / pic.width;
+  const ky = map.height / pic.height;
+  for (let y = 0; y < pic.height; y++) {
+    const row = { opaque: 0, up: 0 };
+    for (let x = 0; x < pic.width; x++) {
+      if (pic.data[(y * pic.width + x) * 4 + 3]! < 128) continue;
+      row.opaque++;
+      row.up += map.data[(Math.min(map.height - 1, Math.floor(y * ky)) * map.width + Math.min(map.width - 1, Math.floor(x * kx))) * 4 + 1]! / 127.5 - 1;
+    }
+    if (row.opaque > 0) rows.push(row);
+  }
+  const top = rows.slice(0, Math.max(1, Math.round(rows.length / 4)));
+  return rows.length === 0 ? 0 : top.reduce((n, r) => n + r.up, 0) / top.reduce((n, r) => n + r.opaque, 0);
+}
+
+/** One piece of a sheet as a picture of its own. */
+export function pieceOf(sheet: PNG, r: { sx: number; sy: number; w: number; h: number }): PNG {
+  const out = new PNG({ width: r.w, height: r.h });
+  PNG.bitblt(sheet, out, r.sx, r.sy, r.w, r.h, 0, 0);
+  return out;
+}
+
+/** What is wrong with a crown's map: a dome over the outline, which the noon sun leaves dark on top. Undefined for a map without one, for a picture that is no crown and for the listed ones. */
+export function domeProblem(key: string, pic: PNG, map: PNG): string | undefined {
+  if (reliefOf(key, pic) !== LEAF_RELIEF) return undefined;
+  const lean = crownLean(pic, map);
+  if (lean <= CROWN_LEAN) return undefined;
+  return `is a crown of leaves whose normal map is a dome over its outline: the top quarter faces up by ${lean.toFixed(2)} (at most ${CROWN_LEAN}; the painting's own oaks read 0), so the noon sun leaves it dark on top: run "pnpm kit:normals --force"`;
 }
 
 /** The first 16 hex of the sha256 of a file's bytes. */
@@ -204,7 +290,7 @@ function maskedBlur(v: Float64Array, mask: Uint8Array, w: number, h: number, s: 
 }
 
 /** The normal map of one frame: `rgba` is w x h x 4 bytes; the result is the same size. */
-export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: typeof NORMALS = NORMALS, open?: OpenEdges): Uint8Array {
+export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: Relief = NORMALS, open?: OpenEdges): Uint8Array {
   const N = w * h;
   const out = new Uint8Array(N * 4);
   const mask = new Uint8Array(N);
@@ -226,12 +312,12 @@ export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: 
   const lum = new Float64Array(N);
   for (let i = 0; i < N; i++) lum[i] = mask[i] ? (0.2126 * rgba[i * 4]! + 0.7152 * rgba[i * 4 + 1]! + 0.0722 * rgba[i * 4 + 2]!) / 255 : 0;
   const near = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma) : undefined;
-  const wide = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma * 4) : undefined;
+  const wide = o.lumK > 0 ? maskedBlur(lum, mask, w, h, o.lumSigma * (o.flat ? 2 : 4)) : undefined;
   let hgt = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     if (!mask[i]) continue;
     const t = Math.min(1, d[i]! / R);
-    let v = R * Math.sqrt(1 - (1 - t) * (1 - t));
+    let v = o.flat ? 0 : R * Math.sqrt(1 - (1 - t) * (1 - t));
     if (near && wide) v += o.lumK * Math.min(R, 8) * (near[i]! - wide[i]!);
     hgt[i] = v;
   }
@@ -239,11 +325,17 @@ export function normalFrame(rgba: Uint8Array | Buffer, w: number, h: number, o: 
     const sm = maskedBlur(hgt, mask, w, h, o.smooth);
     for (let i = 0; i < N; i++) hgt[i] = mask[i] ? sm[i]! : 0;
   }
-  const at = (x: number, y: number) => hgt[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))]!;
+  // the height past the outline: nothing for a dome, whose rim falls there; the pixel's own for a crown without one, which has no rim
+  let own = 0;
+  const at = (x: number, y: number) => {
+    const q = Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x));
+    return o.flat && !mask[q] ? own : hgt[q]!;
+  };
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (!mask[i]) continue;
+      own = hgt[i]!;
       const gx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1))) / 8;
       const gy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1))) / 8;
       // image y runs down, the normal's y up: a height rising downward faces up
@@ -310,7 +402,7 @@ export function normalSizeOf(w: number, h: number): { width: number; height: num
  * the mean of the normals of the opaque sheet pixels under it, renormalised (the flat normal where none is opaque). RGB only: the sprite's own
  * alpha says where the body is.
  */
-export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: OpenEdges): PNG {
+export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: OpenEdges, relief: Relief = NORMALS): PNG {
   const full = new Uint8Array(src.width * src.height * 4);
   const frame = new Uint8Array(fw * fh * 4);
   for (let y0 = 0; y0 < src.height; y0 += fh) {
@@ -318,7 +410,7 @@ export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: Op
       const w = Math.min(fw, src.width - x0);
       const h = Math.min(fh, src.height - y0);
       for (let y = 0; y < h; y++) frame.set(src.data.subarray(((y0 + y) * src.width + x0) * 4, ((y0 + y) * src.width + x0 + w) * 4), y * w * 4);
-      const n = open ? openFrame(frame.subarray(0, w * h * 4), w, h, open) : normalFrame(frame.subarray(0, w * h * 4), w, h);
+      const n = open ? openFrame(frame.subarray(0, w * h * 4), w, h, open) : normalFrame(frame.subarray(0, w * h * 4), w, h, relief);
       for (let y = 0; y < h; y++) full.set(n.subarray(y * w * 4, (y + 1) * w * 4), ((y0 + y) * src.width + x0) * 4);
     }
   }
@@ -387,12 +479,17 @@ export function mapHash(spriteAbs: string, partnerAbs?: string): string {
 }
 
 /** One covered sprite's map against the lock: undefined when current, else what is wrong. */
+/** The end of a sprite's row in the lock: the leaf relief's own version for a crown, nothing for the rest. */
+export function leafMark(key: string, spriteAbs: string): string {
+  return key.includes(':props/') && reliefOf(key, PNG.sync.read(readFileSync(spriteAbs))) === LEAF_RELIEF ? LEAF_MARK : '';
+}
+
 export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {
   if (!existsSync(normalAbs)) return `has no normal map ${normalRel}: run "pnpm kit:normals"`;
   if (lock.version !== NORMALS.version) return `its normal map was made by generator v${lock.version}, the generator is v${NORMALS.version}: run "pnpm kit:normals"`;
   const was = lock.maps[key];
   if (was === undefined) return `its normal map is not in tools/src/kit/normals.lock.json: run "pnpm kit:normals"`;
-  if (was !== mapHash(spriteAbs, partnerAbs)) return `the sprite${partnerAbs ? ' or the piece beside it' : ''} changed after its normal map was made: run "pnpm kit:normals"`;
+  if (was !== mapHash(spriteAbs, partnerAbs) + leafMark(key, spriteAbs)) return `the sprite${partnerAbs ? ' or the piece beside it' : ''} changed after its normal map was made: run "pnpm kit:normals"`;
   if (sheet) {
     const n = PNG.sync.read(readFileSync(normalAbs));
     const want = normalSizeOf(sheet.width, sheet.height);
@@ -403,15 +500,14 @@ export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string,
 
 /**
  * The normal map of a painted land's sheet of standing pieces cut from its plate (the woods' trees, game/painted/<scene>.woods.png; #1204 step 4c): each piece's rectangle
- * its own frame, from its own outline and lightness, at the sheet's size (a plate pixel is one art pixel, so no halving); flat where no piece lies.
+ * its own frame, from its own outline and lightness (a crown of leaves with no dome: reliefOf, by the sheet's `key`), at the sheet's size (a plate pixel is one art pixel, so no halving); flat where no piece lies.
  */
-export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; w: number; h: number }[]): PNG {
+export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; w: number; h: number; kind?: string }[], key = ''): PNG {
   const out = new PNG({ width: src.width, height: src.height });
   for (let i = 0; i < src.width * src.height; i++) out.data.set([128, 128, 255, 255], i * 4);
   for (const r of rects) {
-    const frame = new Uint8Array(r.w * r.h * 4);
-    for (let y = 0; y < r.h; y++) frame.set(src.data.subarray(((r.sy + y) * src.width + r.sx) * 4, ((r.sy + y) * src.width + r.sx + r.w) * 4), y * r.w * 4);
-    const n = normalFrame(frame, r.w, r.h);
+    const piece = pieceOf(src, r);
+    const n = normalFrame(piece.data, r.w, r.h, key ? reliefOf(`${key}#${r.kind ?? ''}`, piece) : NORMALS);
     for (let y = 0; y < r.h; y++) {
       for (let x = 0; x < r.w; x++) {
         const k = (y * r.w + x) * 4;
@@ -423,12 +519,12 @@ export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; 
   return out;
 }
 
-/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` beside its `<scene>.woods.json` in game/painted/. Key `painted:<scene>.woods` in the lock. */
+/** The painted lands' sheets of plate pieces that carry a map: `<scene>.woods.png` and `<scene>.cuts.png`, each beside its `.json`, in game/painted/. Keys `painted:<scene>.woods` and `painted:<scene>.cuts` in the lock. */
 export function paintedSheetsOf(root: string): { key: string; sheet: string; data: string; map: string }[] {
   const dir = join(root, 'game', 'painted');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((f) => f.endsWith('.woods.json') && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
+    .filter((f) => /\.(woods|cuts)\.json$/.test(f) && existsSync(join(dir, f.replace(/\.json$/, '.png'))))
     .map((f) => {
       const base = f.replace(/\.json$/, '');
       return { key: `painted:${base}`, sheet: join(dir, `${base}.png`), data: join(dir, f), map: join(dir, `${base}_n.png`) };

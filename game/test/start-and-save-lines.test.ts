@@ -78,6 +78,39 @@ test.each(['before', 'after'])('a save that fails %s the valley opens is told on
 test('a tap goes through the loading strip to the title button under it, and the failed line takes its own', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   // `#ui > *` turns taps on for every child of the page: only a rule that names #ui too can turn them off again
-  const strip = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
-  expect(strip.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([['#ui > .loading.behind:not(.failed)', 'pointer-events: none;']]);
+  const taps = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) => sel!.includes('.loading') && body!.includes('pointer-events'));
+  expect(taps.map(([, sel, body]) => [sel!.trim(), body!.trim()])).toEqual([
+    // the waking box's own layer lies over a failed line: it lets the press on Try again through
+    ['#ui:has(> .loading.failed) > .dialog-behind', 'pointer-events: none;'],
+    ['#ui > .loading.behind:not(.failed)', 'pointer-events: none;'],
+  ]);
+});
+
+test('a view whose picture was lost says the valley loads, and the clock and the buttons wait until the line is gone', async () => {
+  ui.worldReady();
+  await Promise.resolve();
+  const session = Session.fresh(bundle, 0);
+  ui.begin(session);
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
+  if (!start.ok) throw new Error(start.error);
+  const uncover = ui.coverView();
+  // beside the page's own windows, not among them: whatever opens in there later is inert too
+  const line = (document.body as unknown as MiniElement).querySelector('.loading');
+  expect(line?.textContent).toBe('Loading the valley');
+  expect(loading()).toBeUndefined();
+  expect((root as unknown as HTMLElement).inert).toBe(true);
+  expect(session.paused).toBe(true);
+  const interact = vi.fn();
+  app.world = { interact } as unknown as NonNullable<typeof app.world>;
+  expect(ui.handle('a')).toBe(true);
+  expect(interact).not.toHaveBeenCalled();
+  delete app.world;
+  // a game begun under the line waits as well
+  const other = Session.fresh(bundle, 0);
+  ui.begin(other);
+  expect(other.paused).toBe(true);
+  uncover();
+  expect(line?.isConnected).toBe(false);
+  expect((root as unknown as HTMLElement).inert).toBe(false);
+  expect(other.paused).toBe(false);
 });

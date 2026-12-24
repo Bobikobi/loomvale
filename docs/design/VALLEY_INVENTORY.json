@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "772 rows (712 with art, 60 n/a): 1 16px, 306 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "774 rows (714 with art, 60 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 306,
-    "drawn clip": 302,
-    "code-drawn": 103,
+    "rich": 308,
+    "drawn clip": 301,
+    "code-drawn": 104,
     "missing": 0,
     "n/a": 60
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 193,
-      "code-drawn": 47,
+      "drawn clip": 192,
+      "code-drawn": 48,
       "missing": 0,
       "n/a": 0
     },
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 6,
+      "rich": 8,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -4863,11 +4863,11 @@
       "id": "core/skeleton:run:front",
       "kind": "figure clip",
       "where": "-",
-      "state": "drawn clip",
-      "frames": 4,
-      "note": "core/base-kit:chars/skeleton_run_front",
+      "state": "code-drawn",
+      "frames": null,
+      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
       "source": "content/core/races/skeleton.json",
-      "sheet": "content/kit/core/chars/skeleton_run_front.png"
+      "sheet": null
     },
     {
       "id": "core/skeleton:run:left",
@@ -5762,12 +5762,12 @@
     {
       "id": "ceosisrael/glade-figs#0",
       "kind": "node",
-      "where": "3,13",
+      "where": "1,11",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree.png"
     },
     {
       "id": "ceosisrael/glade-figs#1",
@@ -5775,9 +5775,9 @@
       "where": "2,12",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree_b",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree_b.png"
     },
     {
       "id": "ceosisrael/glade-figs#2",
@@ -5785,9 +5785,9 @@
       "where": "4,12",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree_c",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree_c.png"
     },
     {
       "id": "core/bank-herbs#0",
@@ -6132,7 +6132,7 @@
     {
       "id": "core/oak-trees#2",
       "kind": "node",
-      "where": "2,10",
+      "where": "3,20",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6152,7 +6152,7 @@
     {
       "id": "core/oak-trees#4",
       "kind": "node",
-      "where": "5,11",
+      "where": "2,8",
       "state": "rich",
       "frames": null,
       "note": "gives core/log; core/base-kit:props/tree_oak",
@@ -6355,9 +6355,29 @@
       "where": "3 nodes",
       "state": "rich",
       "frames": null,
-      "note": "ceosisrael/kit:props/fig_bush_empty",
+      "note": "ceosisrael/kit:props/fig_tree_empty",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush_empty.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree_empty.png"
+    },
+    {
+      "id": "ceosisrael/glade-figs:empty 2",
+      "kind": "node stage",
+      "where": "3 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "ceosisrael/kit:props/fig_tree_empty_b",
+      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
+      "sheet": "content/kit/ceosisrael/props/fig_tree_empty_b.png"
+    },
+    {
+      "id": "ceosisrael/glade-figs:empty 3",
+      "kind": "node stage",
+      "where": "3 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "ceosisrael/kit:props/fig_tree_empty_c",
+      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
+      "sheet": "content/kit/ceosisrael/props/fig_tree_empty_c.png"
     },
     {
       "id": "core/bell-bushes:empty",
@@ -6572,7 +6592,7 @@
     {
       "id": "core/hollow-log",
       "kind": "prop",
-      "where": "36,6",
+      "where": "35,5",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/log_mossy",
@@ -6970,9 +6990,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@25,10",
+      "id": "props/dead_tree@22,15",
       "kind": "prop",
-      "where": "25,10",
+      "where": "22,15",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -6980,9 +7000,9 @@
       "sheet": "content/kit/core/props/dead_tree.png"
     },
     {
-      "id": "props/dead_tree@26,5",
+      "id": "props/dead_tree@25,6",
       "kind": "prop",
-      "where": "26,5",
+      "where": "25,6",
       "state": "rich",
       "frames": null,
       "note": "core/base-kit:props/dead_tree",
@@ -7740,9 +7760,9 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@38,12",
+      "id": "core/large-stone@38,11",
       "kind": "stone",
-      "where": "38,12",
+      "where": "38,11",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7758,16 +7778,6 @@
       "note": "core/large-stone; core/base-kit:items/stone",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/items/stone.png"
-    },
-    {
-      "id": "core/stone@1,12",
-      "kind": "stone",
-      "where": "1,12",
-      "state": "rich",
-      "frames": null,
-      "note": "core/stone; core/base-kit:items/stone_small",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/items/stone_small.png"
     },
     {
       "id": "core/stone@11,13",
@@ -7793,6 +7803,16 @@
       "id": "core/stone@17,11",
       "kind": "stone",
       "where": "17,11",
+      "state": "rich",
+      "frames": null,
+      "note": "core/stone; core/base-kit:items/stone_small",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/items/stone_small.png"
+    },
+    {
+      "id": "core/stone@2,14",
+      "kind": "stone",
+      "where": "2,14",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",
