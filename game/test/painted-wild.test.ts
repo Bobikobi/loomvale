@@ -9,10 +9,12 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type State, SHELTER_RAIN, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
 
+import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { DRINK_MUZZLE } from '../src/clips';
-import { type DrawnWater, FISH_REACH, FISH_ROOM, SHELTER_TREE, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { LEASH } from '../src/wild-motion';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
@@ -182,56 +184,46 @@ describe('a drinking animal\'s ring', () => {
   });
 });
 
-describe('the tiles with a drawn tree over them, where the animals shelter from the rain', () => {
-  const W = 10;
-  /** a tree whose foot stands `below` scene px under the foot of tile (x, y), its middle `aside` px beside the tile's */
-  const tree = (x: number, y: number, over: Partial<{ kind: string; w: number; h: number; below: number; aside: number }> = {}) => {
-    const { kind = 'oak', w = 80, h = 100, below = 0, aside = 0 } = over;
-    const fy = (y + 1) * 64 + below;
-    return { kind, w, h, x0: (x + 0.5) * 64 + aside - w / 2, y0: fy + 1 - h, fy };
-  };
-  const over = (...t: ReturnType<typeof tree>[]) => [...crownTiles(t, 64, 0, 0, W, W).keys()].sort((a, b) => a - b);
+describe('the trees the animals shelter at from the rain', () => {
+  const file = JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', 'valley-v1.shelter.json'), 'utf8'));
+  const row = { cell: [3, 4], stand: [230, 330], crown: [220, 250], foot: 315, piece: 'oak #1' };
 
-  test('an animal stands before the trunk with the leaves over it: not behind it, not beside the crown, not at a bush', () => {
-    const here = 4 * W + 3;
-    expect(over(tree(3, 4))).toEqual([here]);
-    // the band is one tile deep, so a trunk belongs to one tile, and to both on its very edge
-    expect(SHELTER_TREE.front + SHELTER_TREE.behind).toBe(64);
-    expect(over(tree(3, 4, { below: 1 - SHELTER_TREE.front }))).toEqual([here]);
-    expect(over(tree(3, 4, { below: SHELTER_TREE.behind - 1 }))).toEqual([here]);
-    expect(over(tree(3, 4, { below: SHELTER_TREE.behind }))).toEqual([here, here + W]);
-    expect(over(tree(3, 4, { below: SHELTER_TREE.behind + 1 }))).toEqual([here + W]);
-    expect(over(tree(3, 4, { aside: 32 }))).toEqual([here, here + 1]);
-    expect(over(tree(3, 4, { aside: 32, w: 60 }))).toEqual([]);
-    expect(over(tree(3, 4, { kind: 'bush' }), tree(5, 5, { h: SHELTER_TREE.tall - 1 }))).toEqual([]);
+  test('a tree of the file lies where the map says, with its crown, its foot and the place before its trunk', () => {
+    const crowns = crownTiles({ format: 1, scene: 'land', from: {}, trees: [row] }, 'land', 64, 1, 2, 10);
+    expect([...crowns.keys()]).toEqual([6 * 10 + 4]);
+    const crown = crowns.get(64)!;
+    expect(crown.x).toBeCloseTo(1 + 220 / 64);
+    expect(crown.y).toBeCloseTo(2 + 250 / 64);
+    expect(crown.foot).toBeCloseTo(2 + 315 / 64);
+    // the tile's own point is (224, 320) of the land
+    expect(crown.lean![0]).toBeCloseTo(6 / 64);
+    expect(crown.lean![1]).toBeCloseTo(10 / 64);
   });
 
-  test('the crown is the tallest tree over the tile, its foot the row the tree is drawn by, and the scene lies where the map says', () => {
-    const [low, high] = [tree(3, 4, { h: 70, aside: 10 }), tree(3, 4, { h: 120, below: -10 })];
-    for (const pieces of [[low, high], [high, low]]) {
-      const crown = crownTiles(pieces, 64, 1, 2, W, W).get(6 * W + 4)!;
-      expect(crown.x).toBeCloseTo(4.5);
-      expect(crown.foot).toBeCloseTo(2 + (high.fy + 1) / 64);
-      expect((crown.foot - crown.y) * 64).toBeCloseTo(120 * SHELTER_TREE.middle);
-    }
+  test('a land without the file, or with another land\'s, has none', () => {
+    for (const none of [undefined, null, {}, { format: 2, scene: 'land', trees: [row] }, { format: 1, scene: 'other', trees: [row] }, { format: 1, scene: 'land' }]) expect(crownTiles(none, 'land', 64, 1, 1, 10).size).toBe(0);
   });
 
-  test('a tree at the edge of the land names no tile off the map', () => {
-    for (const t of [tree(0, 0, { w: 400 }), tree(9, 9, { w: 400 }), tree(-3, 2), tree(4, 12)]) {
-      for (const i of over(t)) {
-        expect(i).toBeGreaterThanOrEqual(0);
-        expect(i).toBeLessThan(W * W);
-        expect(Math.abs((i % W) - 4.5)).toBeLessThan(5);
-      }
-    }
-    expect(over(tree(0, 0, { w: 400 }))).toEqual([0, 1, 2]);
-  });
-
-  test('the painted valley: enough grove tiles have one, and in the rain the animals that shelter are at them', () => {
+  test('every tree of the valley stands on an open tile of the land, and its animal less than half a tile from the tile\'s own point', () => {
     const { width, height } = bundle.map;
-    const crowns = crownTiles(scene.objects, scene.cell, 1, 1, width, height);
-    const grove = [...crowns.keys()].filter((i) => tagAt(bundle.map, i % width, Math.floor(i / width)) === 'grove');
-    expect(grove.length).toBeGreaterThan(30);
+    const shut = new Set(shutTiles(scene, 1, 1, width, height));
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    expect(crowns.size).toBe(file.trees.length);
+    for (const [i, c] of crowns) {
+      expect(shut.has(i), `tile ${i % width},${Math.floor(i / width)}`).toBe(false);
+      expect(Math.hypot(...c.lean!)).toBeLessThanOrEqual(LEASH);
+      // the animal is drawn over its tree, and the leaves are over it
+      const foot = Math.floor(i / width) + 1 + c.lean![1];
+      expect(foot).toBeGreaterThan(c.foot);
+      expect(c.y).toBeLessThan(foot - 0.5);
+    }
+  });
+
+  test('the painted valley: in the rain the animals that shelter are at its drawn trees, in the grove and in the meadow', () => {
+    const { width, height } = bundle.map;
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    const tag = (i: number) => tagAt(bundle.map, i % width, Math.floor(i / width));
+    for (const [ground, least] of [['grove', 12], ['meadow', 12]] as const) expect([...crowns.keys()].filter((i) => tag(i) === ground).length, ground).toBeGreaterThan(least);
     const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
     if (!r.ok) throw new Error(r.error);
     const s: State = r.state;
@@ -243,13 +235,12 @@ describe('the tiles with a drawn tree over them, where the animals shelter from 
       for (const a of world.animals) {
         if (!a.stepped || !a.c.cover) continue;
         expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
-        expect(grove).toContain(a.c.at[1] * width + a.c.at[0]);
+        expect(crowns.has(a.c.at[1] * width + a.c.at[0])).toBe(true);
         housed.set(a.spot, a.kind);
       }
     }
     const count = (kind: string) => [...housed.values()].filter((k) => k === kind).length;
-    // counted on 24.12: 9 of the 9 crows, 6 of the 7 deer, 7 of the 10 hares and 4 of the 10 sparrows. A deer and a hare find every tree in reach taken, and the rest have no grove tree in their roam;
-    // the bounds leave room for a tree that moves
-    for (const [kind, least] of [['core/crow', 7], ['core/roe', 5], ['core/hare', 5], ['core/sparrow', 3]] as const) expect(count(kind), kind).toBeGreaterThanOrEqual(least);
+    // counted on 24.12: 9 of the 9 crows, 5 of the 7 deer, 10 of the 10 hares and 8 of the 10 sparrows; the other four have no drawn tree in reach or find it taken. The bounds leave room for a tree that moves
+    for (const [kind, least] of [['core/crow', 7], ['core/roe', 4], ['core/hare', 7], ['core/sparrow', 6]] as const) expect(count(kind), kind).toBeGreaterThanOrEqual(least);
   });
 });

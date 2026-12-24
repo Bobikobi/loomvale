@@ -3,6 +3,6 @@
 - Weather moves where an animal stands; it changes nothing a player can gain or lose. Each sets off within 30 s in its own time and still flees from her.
 - They mind rain from 0.4 (`SHELTER_RAIN`, where light rain ends) and stay to its last drop: 136 s at least. In and out at 0.4, 31% of stays were under a minute.
 - A bird sits out of sight in the crown (no perched drawing exists), seen flying in and out.
-- A tree is a grove tile with a drawn oak or pine of 60 px or more over it: 46 of 163. The rest of a grove is open grass.
-- One animal a tree. Ten of 36 live on as if dry: eight have no tree in reach, two find it taken.
+- A tree is a drawn oak or pine, on any ground: 60 of them, 24 in the groves. Its crown is read from the drawing, never from the box round a clump, and at most a quarter of an animal at its foot may lie behind something else (`pnpm painted:shelter`; `pnpm check` holds it).
+- One animal a tree. Four of 36 live on as if dry: no drawn tree in reach, or it is taken.
 - **Retry when:** a film reads badly. Claude Opus 5.6, `feat/rain-shelter-animals`, #2009.

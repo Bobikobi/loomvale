@@ -57,8 +57,8 @@ export interface WildWorld {
    */
   dry?: number[];
   /**
-   * Tiles (y * width + x) the caller's land draws a tree over (the painted valley's oaks and pines, game/src/painted-wild.ts). The map's grove is whole fields with a tree here and there, so where
-   * it is given an animal shelters from the rain on these grove tiles alone. Absent for a map whose every grove tile is a tree.
+   * Tiles (y * width + x) the caller's land draws a tree over (the painted valley's oaks and pines, game/src/painted-wild.ts). The map's grove is whole fields with a tree here and there, and a
+   * tree stands in the open meadow too, so where it is given an animal shelters from the rain on these tiles alone, whatever the map calls them. Absent for a map whose every grove tile is a tree.
    */
   crowns?: number[];
   /** whether the rain is one to shelter from (`SHELTER_RAIN`), and the game ms since when it is so; absent until it first is */
@@ -192,13 +192,13 @@ function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
   return rain.on ? now - rain.since >= own : !!c.cover && now - rain.since < own;
 }
 
-/** The tree tiles free for an animal: the map's grove, where the land draws a tree over it, less those another that shelters the same way has. */
+/** The tree tiles free for an animal: every tree the land draws, the map's grove for a land that names none, less those another that shelters the same way has. */
 function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnimal): (x: number, y: number) => boolean {
   const { map } = bundle;
   // worked out only when it looks for a tree, which one that has its own does not
   let had: Tile[] | undefined;
   return (x, y) => {
-    if (tagAt(map, x, y) !== 'grove' || (world.crowns && !world.crowns.includes(y * map.width + x))) return false;
+    if (world.crowns ? !world.crowns.includes(y * map.width + x) : tagAt(map, x, y) !== 'grove') return false;
     had ??= world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
     return !had.some((t) => t[0] === x && t[1] === y);
   };

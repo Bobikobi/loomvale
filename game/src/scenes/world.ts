@@ -1094,7 +1094,7 @@ export class WorldScene extends Phaser.Scene {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
-      app.painted?.baseMode ? crownTiles(app.painted.scene.objects, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined);
+      app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined);
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
