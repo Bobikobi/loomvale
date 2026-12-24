@@ -1,6 +1,6 @@
 /** Food on the fire (#2009, item 14): which try is food, how it ends, and what the camp's fire, its plume and the one hiss do meanwhile. */
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { type Bundle, type GameEvent, OWN_FIRE, campTile } from '@game/kernel';
+import { type Bundle, type GameEvent, OWN_FIRE, campTile, craftChanceBp, drawBasisPoints } from '@game/kernel';
 import { BURNT, CAMP_SMOKE_EVERY, SMOKE_EVERY, campAir } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
@@ -135,10 +135,11 @@ function camp(rain = 0) {
   const [x, y] = campTile(b, 'fire')!;
   const p = s.state.player;
   p.camp = [CAMP];
-  p.bag = { 'core/berry': 12, 'core/herb': 40, 'core/mushroom': 40 };
+  p.bag = { 'core/berry': 12, 'core/herb': 12, 'core/mushroom': 12 };
   p.recipes = [MASH, STEW];
-  p.at = [x, y + 1];
-  s.pos = [x, y + 1];
+  // beside the fire: the tile under it is no place to stand
+  p.at = [x + 1, y];
+  s.pos = [x + 1, y];
   const pv = {
     x: 32, y: 32, scaleX: 1, scaleY: 1, visible: true,
     setScale(w: number, h = w) { this.scaleX = w; this.scaleY = h; return this; },
@@ -148,7 +149,7 @@ function camp(rain = 0) {
   const world = Object.assign(Object.create(WorldScene.prototype), {
     session: s, b, fireAnswers: true, rainNow: rain, rainHeard: rain, windAtFire: () => 0,
     fires: new Map(), campLit: new Set([CAMP]), campFireAir: new Map([[CAMP, air]]), ringFires: new Map([[CAMP, { spr: { x: 32, y: 32 }, pv, phase: 0, fit: 1 }]]), embers: new Map(), glintSpots: [],
-    effects: { scale: 1 }, player: { x: (x + 0.5) * 16, y: (y + 1.9) * 16 }, hearThreats: () => undefined, crackleGain: () => 1, time: { now: 0 },
+    effects: { scale: 1 }, player: { x: (x + 1.5) * 16, y: (y + 1) * 16 }, hearThreats: () => undefined, crackleGain: () => 1, time: { now: 0 },
     cameras: { main: { worldView: { x: 0, y: 0, right: 64, bottom: 64 } } },
   });
   s.on('busy', ({ recipe }) => world.startCook(s, recipe));
@@ -163,14 +164,19 @@ function camp(rain = 0) {
     }
   };
   const smoke = () => world.airSources()[0]!;
-  return { s, world, run, smoke, pv, air };
+  const cook = (recipe: string) => {
+    const res = s.act({ t: 'craft', recipe, at: s.pos });
+    if (!res.ok) throw new Error(res.error);
+    return res.events;
+  };
+  return { s, world, run, smoke, cook, pv, air };
 }
 
 describe('the scene’s camp fire', () => {
   test('jumps, thickens and hisses while it cooks, gives a last pale puff, and is as it was', () => {
     const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
-    const { s, world, run, smoke, pv } = camp();
+    const { s, world, run, smoke, cook, pv } = camp();
     run(800);
     const cap = smoke().rate.cap;
     expect([smoke().steam, smoke().gain, smoke().rate.every]).toEqual([0, 1, CAMP_SMOKE_EVERY]);
@@ -178,7 +184,7 @@ describe('the scene’s camp fire', () => {
     expect(hiss).toHaveBeenLastCalledWith(0, expect.any(Number));
     const rest = pv.scaleY;
 
-    expect(s.act({ t: 'craft', recipe: MASH, at: s.pos })).toMatchObject({ ok: true });
+    cook(MASH);
     expect(sfx.mock.calls).toEqual([['sizzle']]);
     let top = 0;
     run(2000, () => (top = Math.max(top, pv.scaleY)));
@@ -206,9 +212,9 @@ describe('the scene’s camp fire', () => {
 
   test('broken off, the steam eases off and no puff goes up; cooked again at once, it jumps again and gives one', () => {
     vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
-    const { s, world, run, smoke, air } = camp();
+    const { s, world, run, smoke, cook, air } = camp();
     run(200);
-    s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    cook(MASH);
     run(1500);
     expect(s.cancelWork()).toBe(true);
     run(16);
@@ -216,7 +222,7 @@ describe('the scene’s camp fire', () => {
     expect(smoke().burst).toBeUndefined();
     const left = smoke().steam;
     expect(left).toBeGreaterThan(0);
-    s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    cook(MASH);
     let low = 1;
     let top = 0;
     run(1000, () => { low = Math.min(low, air.answer.steam); top = Math.max(top, air.answer.flare); });
@@ -228,32 +234,34 @@ describe('the scene’s camp fire', () => {
 
   test('a try the rules lose ends in dark puffs, and the next good one in pale ones', () => {
     vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
-    const { s, run, smoke } = camp();
+    const { s, run, smoke, cook } = camp();
     run(200);
-    const ends: (number | undefined)[] = [];
-    const lost: boolean[] = [];
-    s.on('events', (events: GameEvent[]) => lost.push(events.some((e) => e.e === 'miss')));
-    for (let i = 0; i < 400 && !(lost.includes(true) && lost.at(-1) === false); i++) {
-      Object.assign(s.state.player.bag, { 'core/berry': 12, 'core/herb': 12, 'core/mushroom': 12 });
-      delete s.state.player.bag[STEW];
-      expect(s.act({ t: 'craft', recipe: STEW, at: s.pos })).toMatchObject({ ok: true });
+    const chance = craftChanceBp(b, s.state, STEW);
+    expect(chance).toBeLessThan(10_000);
+    const loses = (n: number) => drawBasisPoints(s.state.seed, `craft:${STEW}`, n) >= chance;
+    for (const lost of [true, false]) {
+      let n = 0;
+      while (loses(n) !== lost) n++;
+      const p = s.state.player;
+      p.tries[STEW] = n;
+      // one dish already teaches her enough to lose none
+      p.xp = {};
+      expect(cook(STEW).some((e) => e.e === 'miss')).toBe(lost);
       run(b.recipes[STEW]!.active_ms + 100);
-      ends.push(smoke().burst!.tint);
+      expect(smoke().burst).toEqual({ seq: lost ? 1 : 2, n: LOOK.cookPuffs, ...(lost && { tint: BURNT }) });
     }
-    expect(lost).toContain(true);
-    expect(ends).toEqual(lost.map((miss) => (miss ? BURNT : undefined)));
   });
 
   test('in a heavy rain it steams no more than the rain’s own ceiling, and there is one hiss', () => {
     const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
-    const { s, world, run, smoke } = camp(1);
+    const { s, world, run, smoke, cook } = camp(1);
     run(800);
     expect(smoke().steam).toBe(LOOK.steam.full);
     world.hearPlace(s);
     // the camp's own fire is not heard to hiss in the rain, so the sizzle says that the food is on
     expect(hiss).toHaveBeenLastCalledWith(0, expect.any(Number));
-    s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    cook(MASH);
     expect(sfx.mock.calls).toEqual([['sizzle']]);
     run(1500);
     expect(smoke().steam).toBe(LOOK.steam.full);
@@ -264,15 +272,15 @@ describe('the scene’s camp fire', () => {
   test('beside a fire the rain is heard on, no sizzle goes on top and the hiss stays one, at the ceiling', () => {
     const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
-    const { s, world } = camp(1);
+    const { s, world, cook } = camp(1);
     const wet = newFireAnswer();
     fireAnswer(wet, 'full', 0, 1, Infinity, Infinity);
-    const own = { at: s.pos, lit: s.tick - 1000, until: s.tick + 1e8, log: 100000 };
+    const own = { at: [s.pos[0] + 1, s.pos[1]], lit: s.tick - 1000, until: s.tick + 1e8, log: 100000 };
     s.state.player.own = own as typeof s.state.player.own;
     world.fires.set(OWN_FIRE, { stage: 'full', answer: wet });
     world.hearPlace(s);
     expect(hiss.mock.lastCall![0]).toBeCloseTo(LOOK.rainHiss, 1);
-    s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    cook(MASH);
     expect(sfx).not.toHaveBeenCalled();
     world.hearPlace(s);
     expect(hiss.mock.lastCall![0]).toBeLessThanOrEqual(LOOK.rainHiss);
@@ -281,19 +289,19 @@ describe('the scene’s camp fire', () => {
   test('a window holds it, and then it goes on from where it stood; with motion reduced it is heard and nothing moves', () => {
     vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
-    const { s, world, run, air } = camp();
+    const { s, world, run, cook, air } = camp();
     run(200);
-    s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    cook(MASH);
     run(160);
     const steam = air.answer.steam;
     expect(steam).toBeLessThan(LOOK.cookSteam);
     s.pause();
-    app.ui.blocking = true;
+    app.ui = { blocking: true } as typeof app.ui;
     run(3000);
     world.hearPlace(s);
     expect(hiss).toHaveBeenLastCalledWith(0, expect.any(Number));
     s.resume();
-    app.ui.blocking = false;
+    app.ui = { blocking: false } as typeof app.ui;
     run(16);
     expect(air.answer.steam).toBeLessThan(steam + 0.05);
     expect(world.cook).toBeDefined();
