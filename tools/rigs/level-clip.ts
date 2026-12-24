@@ -30,6 +30,8 @@ try {
     await page.eval(`(() => { __game.world.game.loop.wake(); return 1; })()`);
     const out = join(dir, `level-${s.name}-${label}.mp4`);
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(frames, '%04d.png'), '-vf', 'format=yuv420p', '-c:v', 'libx264', '-crf', '16', out]);
+    // the clip is encoded (ffmpeg threw otherwise): of its frames only the first level's stay
+    for (let n = 0; n < FRAMES; n++) if (n < 40 || n > 85) rmSync(join(frames, `${String(n).padStart(4, '0')}.png`));
     writeFileSync(`${out}.log.json`, JSON.stringify(log));
     const feet = (log as { sx: number; sy: number }[]).map((e, frame) => ({ frame, x: Math.round(e.sx), y: Math.round(e.sy) })).filter((_, k) => k % 10 === 0);
     writeFileSync(`${out}.meta.json`, JSON.stringify({ body: 'none', elev_deg: 30, art_px_scale: 1, facings: 4, subject_feet_px: feet, compare: `today's game at the same place and hour: level-${s.name}-today.mp4` }, null, 1));
