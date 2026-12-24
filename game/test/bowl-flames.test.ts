@@ -31,7 +31,7 @@ function texture(key: string, frames: Record<string, [number, number, number, nu
 function sprite(tex: ReturnType<typeof texture>, x: number, y: number, scale: number, flipX = false) {
   const s = {
     texture: tex, frame: tex.get('__BASE') ?? tex.get(0), x, y, scaleX: scale, scaleY: scale, flipX, depth: 7, visible: true, originY: 1,
-    setFrame(n: string) { s.frame = tex.get(n); return s; },
+    setFrame(n: string) { s.frame = s.texture.get(n); return s; },
     setOrigin(_: number, oy: number) { s.originY = oy; return s; },
     setFlipX(f: boolean) { s.flipX = f; return s; },
     setScale(a: number, b: number) { s.scaleX = a; s.scaleY = b; return s; },
