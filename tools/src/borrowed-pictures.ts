@@ -41,6 +41,7 @@ export interface Borrowed extends Shown {
 }
 
 const tail = (ref: string): string => ref.slice(ref.lastIndexOf('/') + 1);
+const creatorOf = (ref: string): string => ref.slice(0, ref.indexOf('/'));
 
 /** Every item that shows a picture of another, in the order of the ids. */
 export function borrowedOf(items: readonly Shown[], shows: typeof SHOWS = SHOWS): Borrowed[] {
@@ -48,8 +49,8 @@ export function borrowedOf(items: readonly Shown[], shows: typeof SHOWS = SHOWS)
   for (const it of items) byPicture.set(it.sprite, [...(byPicture.get(it.sprite) ?? []), it]);
   const out: Borrowed[] = [];
   for (const [sprite, group] of byPicture) {
-    // the owner of the picture is the core's own item when a creator's has the same name
-    const owner = group.filter((it) => tail(it.id) === tail(sprite)).sort((a, b) => Number(b.id.startsWith('core/')) - Number(a.id.startsWith('core/')))[0];
+    // the picture's own item has its name and its creator: a creator's `maru/raw-meat` does not own the core's raw meat
+    const owner = group.find((it) => tail(it.id) === tail(sprite) && creatorOf(it.id) === creatorOf(sprite));
     for (const it of group) {
       if (group.length === 1 || it === owner || shows[sprite]?.items.includes(it.id)) continue;
       out.push({ ...it, others: owner ? [owner.id] : group.filter((o) => o !== it).map((o) => o.id).sort() });

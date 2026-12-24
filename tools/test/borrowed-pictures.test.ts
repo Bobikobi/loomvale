@@ -50,6 +50,12 @@ describe('a borrowed picture', () => {
   it("is a warning on a creator's item, which may have the picture's name and still not own it", () => {
     const theirs = { id: 'maru/branch', sprite: BRANCH };
     expect(checkBorrowed([theirs, branch], {}, {}).map((i) => [i.where, i.level])).toEqual([['maru/branch.sprite', 'warning']]);
+    // no core item has this name, and the picture is still the core's
+    const meat = 'core/base-kit:items/raw-meat';
+    const all = checkBorrowed([{ id: 'maru/raw-meat', sprite: meat }, { id: 'core/hare-meat', sprite: meat }], {}, { [meat]: { items: ['core/hare-meat'], why: 'x' } });
+    expect(all.map((i) => [i.where, i.level])).toEqual([['maru/raw-meat.sprite', 'warning']]);
+    const own = 'maru/kit:items/plum';
+    expect(borrowedOf([{ id: 'maru/plum', sprite: own }, { id: 'maru/plum-jam', sprite: own }], {}).map((b) => b.id)).toEqual(['maru/plum-jam']);
   });
 
   it('a SHOWS row the content left fails', () => {
