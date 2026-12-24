@@ -1427,8 +1427,8 @@ function build(ctx: Ctx, campId: string, at: Tile): void {
   const tile = campTile(b, camp.slot);
   if (!tile) refuse('The camp is missing from the map.');
   checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
-  // a built part blocks its tile, so building under your own feet would strand you
-  if (at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
+  // a first part would rise under your own feet; an upgrade replaces the part the painted walk already keeps the feet off, inside the tile or beside it
+  if (base === undefined && at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
   // and what lies there would be shut in for good: it is picked up only from its own tile
   if (walkableFor(b)(tile[0], tile[1], s.player) && s.player.ground?.[groundKey(tile)]) refuse('Something is already there.');
   for (const input of camp.inputs) {
@@ -1880,6 +1880,16 @@ function gradeEvents(ctx: Ctx, from: readonly [number, number]): void {
 
 // ------------------------------------------------------------------ danger
 
+/** Tiles a walk makes in `elapsedMs` at `stepMs` a tile, two of them free: the one formula of both reach checks. */
+export function stepReach(elapsedMs: number, stepMs: number): number {
+  return 2 + idiv(elapsedMs, stepMs);
+}
+
+/** The reach a live report is held to (G56): `stepReach`, never for less than no time and never past `move_reach_max`. The relay reads it too. */
+export function moveReach(params: Pick<Bundle['params'], 'move_reach_max'>, elapsedMs: number, stepMs: number): number {
+  return Math.min(stepReach(Math.max(0, elapsedMs), stepMs), params.move_reach_max);
+}
+
 /** A position report (DECISIONS.md, 2026-10-10): the tile the player stands on now. It is the one place travel is checked. */
 function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'): void {
   if (!GAITS.includes(gait)) refuse('That is not a way to walk.');
@@ -1892,7 +1902,8 @@ function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'
   const { b, s } = ctx;
   if (!Array.isArray(at) || at.length !== 2 || !Number.isSafeInteger(at[0]) || !Number.isSafeInteger(at[1])) refuse('Where are you?');
   if (!walkableFor(b, true)(at[0], at[1], s.player)) refuse('You cannot stand there.');
-  const reach = 2 + idiv(ctx.tick - s.player.movedAt, gaitStepMs(b, s, gait));
+  // the logged path: no cap and no floor on the elapsed time, unlike `moveReach` below, so old logs replay
+  const reach = stepReach(ctx.tick - s.player.movedAt, gaitStepMs(b, s, gait));
   if (Math.max(Math.abs(at[0] - s.player.at[0]), Math.abs(at[1] - s.player.at[1])) > reach) refuse('That is further than a walk goes in that time.');
   arrive(ctx, at, gait);
 }
@@ -1950,9 +1961,8 @@ function checkTravel(ctx: Ctx, target: Tile, gait: Gait = 'walk'): void {
   const { b, s, tick } = ctx;
   const from = s.player.at;
   if (!Array.isArray(target) || target.length !== 2 || !target.every(Number.isSafeInteger)) refuse('Where are you?');
-  const elapsed = Math.max(0, tick - s.player.movedAt);
   // the pace the load allows (DECISIONS.md, 2026-10-23): a heavy player cannot report a light walk
-  const reach = Math.min(2 + idiv(elapsed, gaitStepMs(b, s, gait)), b.params.move_reach_max);
+  const reach = moveReach(b.params, tick - s.player.movedAt, gaitStepMs(b, s, gait));
   const dx = target[0] - from[0];
   const dy = target[1] - from[1];
   if (Math.abs(dx) > reach || Math.abs(dy) > reach) refuse('That is further than a walk goes in that time.');

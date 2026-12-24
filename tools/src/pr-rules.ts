@@ -9,7 +9,7 @@
  *   `Source:`       where a picture added under content/kit/ came from (docs/art/PROP_FROM_REF.md). Nothing else
  *                   checks that: `pnpm check` tests a sprite's size and palette, not where it came from.
  *   `Player eye:`  (a warning, never a failure) the one-line verdict of the player-eye skill (pass, fail or unsure), asked when an interaction clip
- *                   (lift, carry, throw, push: a clip with hand or held-object data) is added or changed, or a new
+ *                   (lift, carry, throw, push, fell: a clip with hand or held-object data) is added or changed, or a new
  *                   object (a prop or an item) is added under content/kit/ (issue #878);
  *   `Privacy review:` (a warning, never a failure) the one-line verdict of the privacy-keeper skill (pass, fail or unsure), asked when
  *                   a file that takes, stores or sends personal data, or the pages that describe it, changes (docs/legal/DATA_INVENTORY.md, issue #995);
@@ -63,7 +63,7 @@ export const KIT_PICTURES = /^content\/kit\/.+\.png$/;
  * An interaction clip: a character sheet whose verb carries hand or held-object data (`clip.hand` in kit.json), core's
  * or an extension's. A new held verb is added to the list here; a test holds it to the core kit's clips.
  */
-export const PLAYER_EYE_CLIPS = /^content\/kit\/[^/]+\/chars\/.+_(?:lift|carry|throw|push)_[a-z]+\.png$/;
+export const PLAYER_EYE_CLIPS = /^content\/kit\/[^/]+\/chars\/.+_(?:lift|carry|throw|push|fell)_[a-z]+\.png$/;
 
 /** A new object a player sees or holds: a prop or an item (ground and characters are not objects). */
 export const PLAYER_EYE_OBJECTS = /^content\/kit\/[^/]+\/(?:props|items)\/.+\.png$/;
@@ -87,9 +87,10 @@ export const PRIVACY_PATHS = new RegExp(
       'game/src/net/.+',
       'game/src/(?:remote|feedback-payload)\\.ts',
       'game/src/ui/signup\\.ts',
-      'game/src/audio/storage\\.ts',
+      'game/src/audio/(?:storage|source)\\.ts',
       'schema/src/s1\\.ts',
       'server/(?:src|migrations)/.+',
+      'relay/src/.+',
       'deploy/.+',
       'vercel\\.json',
       '\\.github/workflows/(?:cla|loop|deploy)\\.yml',

@@ -19,7 +19,7 @@ Two rules stand over all of it:
 | The light is one module with an hour table in `params.json`; the hour's tints wait for the L2 pick | ART_SYSTEM 2, #234, #241 |
 | Ramps per material and per region, declared and checked; a region's look is a table, not a redraw | ART_SYSTEM 3, #230 |
 | The valley's year is the real year; days stay short (20 min); a season of content adds and never removes | DECISIONS 2026-10-09 |
-| Weather is one value per region per game day: clear, rain or fog, decided from the seed a day ahead | REACTIONS phase B, #215 |
+| Weather is one value per region per game day: clear, rain or fog, decided from the world's public key a day ahead | REACTIONS phase B, #215 |
 | Weather never touches a fire | G48, DECISIONS 2026-10-19 |
 | Ambient creatures are map data the client draws; the kernel never reads them | #205 |
 
@@ -89,7 +89,7 @@ The year is the real year (decided). A season changes the climate's table, never
 
 ## 4. Weather: one sky per region per day
 
-REACTIONS phase B decides the day's weather from the seed, a day ahead, shown in the morning toast. This section says what each weather looks like and adds three kinds to the closed list (#215: clear, rain, fog).
+REACTIONS phase B decides the day's weather from the world's public key, a day ahead, shown in the morning toast. This section says what each weather looks like and adds three kinds to the closed list (#215: clear, rain, fog).
 
 | Weather | Ambient light | Cast shadows | Sky layer (sky.ts) | Ground | Motion | Sound | Fire |
 |---|---|---|---|---|---|---|---|

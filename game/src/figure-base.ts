@@ -3,9 +3,9 @@
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, PublicState } from '@game/kernel';
-import { clipFor, viewOf, type Found } from './clips';
+import { type ClipSprites, clipFor, gaitPose, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
-import { wornSetSheet } from './walking';
+import { poseSheet, wornSetSheet } from './walking';
 
 /** The frame of a base sheet that is the standing body (bases.json `base_frame`). */
 export const BASE_FRAME = 0;
@@ -65,6 +65,47 @@ export function restSheet(
   const base = standSheet(legacy, facing);
   return base && base.key in bundle.sprites && available(base.key) ? base : undefined;
 }
+
+const FACINGS: readonly Dir[] = ['down', 'left', 'right', 'up'];
+
+/**
+ * The sheets the player's own figure needs before anything else, in the order they are wanted: how they stand, every way round, and how they walk while the race's clips are drawn on them.
+ * The world asks for these first (the title's race card or saved game, then the waking; a room draws from the same textures): until they are here only the race's retired walk sheet could stand in, a figure in other clothes seen from above.
+ */
+export function figureSheets(bundle: Bundle, state: PublicState, search: string): string[] {
+  const keys = FACINGS.map((dir) => restSheet(bundle, state, dir, search, (key) => key in bundle.sprites)?.key);
+  if (isBaseFigure(bundle, state, search)) keys.push(...FACINGS.map((dir) => clipFor(bundle.sprites as ClipSprites, 'jog', state.player.race, dir)?.key));
+  return [...new Set(keys.filter((key) => key !== undefined))];
+}
+
+/**
+ * The sheets whose light maps are fetched before she can show them (normal-maps.ts `ahead`): the walk every way round, the stands, then her other gaits. The other look of a race
+ * and a set drawn whole walk and stand on their own walk sheets, one a facing (`poseSheet`).
+ */
+export function litSheets(bundle: Bundle, state: PublicState, search: string): string[] {
+  const own = figureSheets(bundle, state, search);
+  if (!isBaseFigure(bundle, state, search)) {
+    const look = walkLookSheet(bundle, state, search);
+    return [...new Set([...FACINGS.map((dir) => poseSheet(bundle.sprites, look, 'walk', dir).key), ...own])];
+  }
+  const gaits = raceClips(bundle.sprites as ClipSprites, state.player.race).filter(([, info]) => isGaitSheet(info)).map(([key]) => key);
+  return [...new Set([...own.filter((key) => gaits.includes(key)), ...own, ...gaits])];
+}
+
+/** The figure as it shows in a room, by the valley's own rule: the look's idle standing, the race's walk at the distance walked. Undefined where only a walk sheet can show (a set or a look with no such sheet, or one not here). */
+export function roomFigure(
+  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean, at: { moving: boolean; walked: number; now: number },
+): { key: string; frame: number; flip: boolean } | undefined {
+  if (at.moving) {
+    const walk = isBaseFigure(bundle, state, search) ? gaitPose(bundle.sprites as ClipSprites, 'walk', state.player.race, facing, at.walked) : undefined;
+    return walk && available(walk.key) ? { key: walk.key, frame: walk.frame, flip: walk.flip } : undefined;
+  }
+  const rest = restSheet(bundle, state, facing, search, available);
+  return rest && { key: rest.key, frame: 'frames' in rest && rest.frames > 1 ? loopFrame(at.now, rest) : BASE_FRAME, flip: rest.flip };
+}
+
+/** The longest the waking stays dark for the figure's own sheets, ms: past it she wakes as she is and each sheet comes in when it lands. */
+export const WAKE_HOLD_MS = 2000;
 
 /**
  * The player as they stand facing the viewer, the sheet and the frame: what the world draws at rest, for a window that shows the player's own figure.

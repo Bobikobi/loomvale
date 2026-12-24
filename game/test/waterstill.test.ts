@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 
 import { STILL, STILL_CELL, STILL_FS, RIM, nightOf, stillFs, type StillNumbers } from '../src/waterstill.js';
-import { StillWater } from '../src/waterstill-layers.js';
+import { SHADE_AHEAD, shadeUploads, StillWater, type ShadeUp } from '../src/waterstill-layers.js';
 
-vi.mock('phaser', () => ({ BlendModes: { MULTIPLY: 1, ADD: 2 } }));
+vi.mock('phaser', () => ({
+  BlendModes: { MULTIPLY: 1, ADD: 2 },
+  GameObjects: { Shader: class { setOrigin() { return this; } setPosition() { return this; } setSize() { return this; } destroy() { /* off the list */ } } },
+  Cameras: { Scene2D: { Events: { FOLLOW_UPDATE: 'followupdate' } } },
+  Scenes: { Events: { PRE_RENDER: 'prerender', SHUTDOWN: 'shutdown' } },
+}));
 
 test('both streamed painted water passes draw one effect cell on each pixel of the plate', () => {
   type ShaderConfig = { setupUniforms: (set: (name: string, value: unknown) => void) => void };
@@ -34,6 +40,140 @@ test('both streamed painted water passes draw one effect cell on each pixel of t
     expect(uniforms.get('uGrid')).toEqual([6, 3]);
     expect(uniforms.get('uDashView')).toBe(0.5);
   }
+});
+
+describe('the shadows on the water go to the card only for the units whose water is seen', () => {
+  const at = (x: number, y: number, w = 100, h = 100) => ({ r: { x, y, w, h } });
+  const view = { x0: 1000, y0: 1000, x1: 1640, y1: 1360 };
+  const card = {};
+  const on = (): unknown => card;
+
+  test('a unit in view and behind goes now; one out of view, a dry one and one already up do not', () => {
+    const units = new Map([['seen', [at(0, 0), at(1100, 1100)]], ['up', [at(1200, 1200)]], ['away', [at(0, 0)]], ['dry', []]]);
+    const up = new Map<string, ShadeUp>([['up', { on: card, drawn: 3 }]]);
+    expect(shadeUploads(units, view, 3, up, on)).toEqual({ now: ['seen'], inView: 2 });
+    // the canvases drawn once more: both that are seen are behind
+    expect(shadeUploads(units, view, 4, up, on)).toEqual({ now: ['seen', 'up'], inView: 2 });
+    // no view to go by (the screen route): every unit that has water
+    expect(shadeUploads(units, undefined, 3, up, on)).toEqual({ now: ['seen', 'away'], inView: 3 });
+  });
+
+  test('a picture made again on the card (a new unit, a context that came back) counts as not uploaded', () => {
+    const up = new Map<string, ShadeUp>([['u', { on: card, drawn: 3 }]]);
+    const units = new Map([['u', [at(1100, 1100)]]]);
+    expect(shadeUploads(units, view, 3, up, on).now).toEqual([]);
+    expect(shadeUploads(units, view, 3, up, () => ({})).now).toEqual(['u']);
+  });
+
+  test('a walk that brings two units in at once: every unit seen is up to date in its first frame, and no frame uploads more than one', () => {
+    const units = new Map([['top', [at(0, 1000, 600, 180)]], ['bottom', [at(0, 1180, 600, 180)]]]);
+    const up = new Map<string, ShadeUp>();
+    let entered = 0;
+    let before = 0;
+    for (let x = 1000; x > 400; x -= 3) {
+      const v = { x0: x, y0: 1000, x1: x + 640, y1: 1360 };
+      const { now, ahead, inView } = shadeUploads(units, v, 7, up, on);
+      const sent = ahead === undefined ? now : [ahead];
+      expect(sent.length).toBeLessThanOrEqual(1);
+      for (const k of sent) up.set(k, { on: card, drawn: 7 });
+      if (inView > before) entered += inView - before;
+      before = inView;
+      if (inView) expect([...units.keys()].filter((k) => up.get(k)?.drawn !== 7)).toEqual([]);
+      if (x - SHADE_AHEAD > 600) expect(up.size).toBe(0);
+    }
+    expect(entered).toBe(2);
+  });
+
+  /** A streamed land on the cell route: one unit's water at scene px 2000, a camera 640 x 360 scene px wide, and a log of what happens on the card in order. */
+  const mount = () => {
+    const log: string[] = [];
+    const heard = new Map<string, () => void>();
+    const hear = { on: (e: string, f: () => void, c: unknown) => void heard.set(e, f.bind(c)), once: () => undefined, off: () => undefined };
+    const quad: Record<string, unknown> = {};
+    for (const k of ['setOrigin', 'setDepth', 'setBlendMode', 'setVisible', 'setPosition', 'setSize', 'setTextures', 'destroy']) quad[k] = () => quad;
+    const cam = { ...hear, _follow: {}, panEffect: { isRunning: false }, shakeEffect: { isRunning: false }, useBounds: false, scrollX: 0, scrollY: 0, width: 1920, height: 1080, zoom: 12, visible: true, alpha: 1 };
+    // the scroll is that of a zoomed camera: its middle stays put, so its left edge is at scrollX + 960 - 80 world px
+    const look = (left: number): void => { cam.scrollX = left / 4 - 960 + 80; cam.scrollY = -540 + 45; };
+    const source = { glTexture: { webGLTexture: {} } };
+    const shade = { source: [source], refresh: () => void log.push('upload') };
+    const world = {
+      add: { shader: () => quad },
+      cameras: { main: cam, cameras: [cam] },
+      events: hear,
+      renderer: { getMaxTextureSize: () => 8192, contextLost: false },
+      textures: { get: () => shade, remove: () => undefined, addDynamicTexture: (key: string, width: number, height: number) => ({ key, width, height, clear: () => undefined, draw: () => void log.push('draw'), render: () => undefined }) },
+    };
+    const scene = { width: 4000, height: 1000, objects: [], sheet: { w: 1, h: 1 } };
+    const baked = { grid: { w: 1000, h: 250 }, seam: 0, fieldKey: 'field', baseKey: 'base', rampKey: 'ramp' };
+    const water = new StillWater(world as never, 0, 0, scene as never, 4, () => 0, '', 2.6, undefined, undefined, undefined, undefined, baked);
+    water.cell = true;
+    water.addUnit('1,0', { x: 1280, y: 0, w: 1280, h: 896, plateKey: 'plate', toneKey: 'tone', shadeKey: 'shade', rects: [{ x: 2000, y: 0, w: 100, h: 300 }] });
+    const frame = (left: number): string[] => {
+      log.length = 0;
+      look(left);
+      heard.get('followupdate')!();
+      return [...log];
+    };
+    return { water, frame, source };
+  };
+
+  test('the choice is made after the camera has moved, and the upload lies before the water that reads it', () => {
+    const { water, frame } = mount();
+    water.shadeDrawn();
+    expect(frame(0)).toEqual([]);
+    expect(water.shades).toEqual({ inView: 0, uploads: 0 });
+    // the shadows move while the water is out of view, then one camera move brings it in: its first frame has them
+    water.shadeDrawn();
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+    expect(water.shades).toEqual({ inView: 1, uploads: 1 });
+    expect(frame(1900)).toEqual(['draw', 'draw']);
+    water.shadeDrawn();
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+  });
+
+  test('water that comes in between two paintings of the shadows is uploaded in its first frame: a unit out of view is never taken for sent', () => {
+    // the shadows are painted again at each tile the view moves (cast-layer.ts SNAP), so a missed upload lasts less than a tile and the walks compared on a card (24.12) did not show the fault planted here: this counts it
+    const { water, frame } = mount();
+    water.shadeDrawn();
+    for (let i = 0; i < 3; i++) expect(frame(0)).toEqual([]);
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+    expect(water.shades).toEqual({ inView: 1, uploads: 1 });
+    // out again and back with nothing painted between: the picture on the card is still the right one
+    expect(frame(0)).toEqual([]);
+    expect(frame(1900)).toEqual(['draw', 'draw']);
+  });
+
+  test('hidden water uploads nothing until it shows, and a context that came back or a unit laid again is uploaded', () => {
+    const { water, frame, source } = mount();
+    water.shadeDrawn();
+    water.setVisible(false);
+    expect(frame(1900)).toEqual([]);
+    water.setVisible(true);
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+    source.glTexture.webGLTexture = {};
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+    water.addUnit('1,0', { x: 1280, y: 0, w: 1280, h: 896, plateKey: 'plate', toneKey: 'tone', shadeKey: 'shade', rects: [{ x: 2000, y: 0, w: 100, h: 300 }] });
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+  });
+
+  test('every other reader of a unit\'s shadows reads its canvas, never the picture on the card', () => {
+    const src = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
+    // the threads' shade (bladeShadeOf), the shade reader's ask (askShade) and the cover's (sampleShadeUnits): each takes the texture for its canvas
+    const reads = src.split(/this\.waterUnits\.get\([^)]*\)\?\.shade;/);
+    expect(reads.length - 1).toBe(3);
+    const users = [...src.matchAll(/this\.waterUnits\.get\([^)]*\)\?\.shade;/g)].map((m) => src.slice(m.index, src.indexOf('\n  }\n', m.index)));
+    for (const u of users) {
+      expect(u).toMatch(/tex\.(getContext\(\)\.getImageData|canvas)\b/);
+      expect(u).not.toMatch(/glTexture|setTexture|tex\.key/);
+    }
+    // and the picture on the card is named to the still water alone
+    expect(src.match(/shadeKey: shade\.key/g)).toHaveLength(1);
+    expect(src.match(/painted:water-shade@/g)).toHaveLength(1);
+    // the other ways to a unit's texture: a loop over the units (streamWater's drop and copyShadeUnits), another name for it. One more of either is a new reader: it asks for its own upload
+    expect(src.match(/ of this\.waterUnits\b/g)).toHaveLength(2);
+    expect(src.match(/waterUnits\.(values|entries|forEach)\b/g)).toHaveLength(1);
+    expect(src.match(/painted:water-shade\b/g)).toHaveLength(4);
+  });
 });
 
 describe('the still water numbers (v10)', () => {

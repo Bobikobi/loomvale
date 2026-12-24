@@ -26,6 +26,8 @@ export const EVENT_SOUNDS = {
   discover: { sfx: 'journal' },
   riddle: { jingle: 'found' },
   learn: { sfx: 'perfect', detune: 200 },
+  // a node of the tree is learning too, so it says the same
+  node: { sfx: 'perfect', detune: 200 },
   restore: { jingle: 'quest' },
   build: { jingle: 'quest' },
   eat: { sfx: 'pluck', detune: -400 },

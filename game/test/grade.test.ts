@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureBody, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
+import { eveningRowsOf } from '../src/painted-table';
+import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
  * The grade (valley step F3): the identity changes no colour, a row with no `grade` fades the pass out without sliding its colour, the table's grade is one line through the day, and the shader's text names
  * the uniforms the filter sets.
  */
 const SAMPLE: [number, number, number][] = [[0, 0, 0], [1, 1, 1], [0.5, 0.5, 0.5], [0.2, 0.6, 0.3], [0.9, 0.4, 0.1], [0.05, 0.1, 0.8]];
-const WARM: GradeRow = { k: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
+const WARM: GradeRow = { k: 1, own: 1, mat: [1.05, 0, 0, 0, 1, 0, 0, 0, 0.92], gamma: 1.15, contrast: 0.3, sat: 1.1, shadow: [-0.02, 0, 0.03], light: [0.03, 0.01, -0.02], pool: 0.1, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
 
 describe('the identity and the strength', () => {
   test('k 0 returns every colour unchanged, whatever the other numbers say', () => {
@@ -158,8 +159,10 @@ describe('the hue-band secondary (round 2)', () => {
   });
   test('no hue family is crossed: in every row that has a secondary the hue map keeps its order and moves a hue by at most 15 degrees', () => {
     const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
+    // no row carries a secondary since 23.12.2026: the old sunrise's stands here, so the sums of the map stay held for the next row that takes one
+    const SUNRISE = { minute: -1, grade: { k: 1, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941] } as Partial<GradeRow> };
     let seen = 0;
-    for (const r of rows) {
+    for (const r of [...rows, SUNRISE]) {
       const g = gradeOf(r);
       if (!g || (g.hue.every((h) => h === 0) && g.chroma.every((c) => c === 1))) continue;
       seen++;
@@ -173,7 +176,7 @@ describe('the hue-band secondary (round 2)', () => {
         last = out;
       }
     }
-    expect(seen, 'the two sunrise rows carry a secondary').toBeGreaterThanOrEqual(2);
+    expect(seen, 'the old sunrise at least was read').toBeGreaterThanOrEqual(1);
   });
   test('the rows carry the secondary and a row without one is the identity', () => {
     expect(gradeOf({ grade: { k: 1 } })!.hue).toEqual([0, 0, 0]);
@@ -239,13 +242,13 @@ describe('the sunset rows are one soft light', () => {
   });
 });
 
-describe('the figure keeps her own colour through the grade', () => {
+describe('by day the figure keeps her own colour through the grade', () => {
   const worlds = lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>;
   // the warm skin of the base body B as the engine draws it (the sheet's ramp (237,168,58) and (184,102,31), lit: stills of the town door, grade off)
   const SKIN: [number, number, number][] = [[252, 174, 59], [196, 106, 32], [217, 131, 65], [172, 90, 49]].map((c) => c.map((v) => v / 255) as [number, number, number]);
   const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
   const GRASS: [number, number, number] = [0.35, 0.55, 0.2];
-  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 1110].map((m) => [id, m] as const))) {
+  for (const [w, minute] of Object.entries(worlds).flatMap(([id]) => [780, 960].map((m) => [id, m] as const))) {
     const g = gradeAt(worlds[w]!.rows, minute);
     if (g.k <= 0) continue;
     test(`world ${w} at ${minute}: on her body the skin comes out within 6 of 255 per channel of the engine's own, and stone and grass still take the grade`, () => {
@@ -253,22 +256,96 @@ describe('the figure keeps her own colour through the grade', () => {
       for (const c of [STONE, GRASS]) expect(applyGrade(c, g, 1, 1), 'a colour that is not skin is graded on her body too').toEqual(applyGrade(c, g, 1, 0));
     });
   }
-  test('off her body nothing is kept, and the body weight is 1 at her middle and 0 well outside', () => {
+  test('off her body nothing is kept', () => {
     const g = gradeAt(worlds.river!.rows, 780);
     for (const c of SKIN) expect(applyGrade(c, g, 0, 0)).toEqual(applyGrade(c, g));
-    expect(figureBody(0, 0)).toBe(1);
-    expect(figureBody(0.2, 0)).toBe(0);
-    expect(figureBody(0, 0.2)).toBe(0);
   });
-  test('the shader reads the same body and the same skin window', () => {
-    expect(GRADE_FS).toContain('uFig.y +');
-    expect(GRADE_FS).toContain('smoothstep');
+  // the camera of the 19:30 square: 160 x 90 world units on 1920 x 1080, her ground point in the middle; the front idle sheet's frame of 128 at the size she is drawn at (1.563 screen px a row)
+  const CAM = [12, 0, 0, 12, 0, 0];
+  const SCALE = 1.563 / 12;
+  const spr = { x: 80, y: 45, scaleX: SCALE, scaleY: SCALE, flipX: false, displayOriginX: 64, displayOriginY: 92.54 };
+  const part = { x: 0, y: 0, width: 128, height: 128, u0: 0.25, v0: 1, u1: 0.5, v1: 0.5 };
+  const sheetAt = (box: number[], cut: number[], px: number, py: number): [number, number] => [cut[0]! + (px / 1920 - box[0]!) * box[2]! * cut[2]!, cut[1]! + (py / 1080 - box[1]!) * box[3]! * cut[3]!];
+  test('her frame lies on the screen where it is drawn: rows 22 to 118 of the sheet at 430 to 580, legs and all', () => {
+    const box = [0, 0, 0, 0];
+    const cut = [0, 0, 0, 0];
+    figureRect(box, cut, CAM, 1920, 1080, spr, part, 128);
+    const y = (row: number): number => (box[1]! + row / 128 / box[3]!) * 1080;
+    expect(y(22)).toBeCloseTo(429.7, 0);
+    expect(y(118)).toBeCloseTo(579.8, 0);
+    // the sheet's middle column and its top row
+    expect(sheetAt(box, cut, 960, 540 - 92.54 * 1.563)[0]).toBeCloseTo(0.375, 6);
+    expect(sheetAt(box, cut, 960, 540 - 92.54 * 1.563)[1]).toBeCloseTo(1, 6);
+  });
+  test('flipped, a point right of her middle reads the sheet as far left of it; a trimmed frame and a moved camera keep their place', () => {
+    const [box, cut, back, backCut] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    figureRect(box, cut, CAM, 1920, 1080, spr, part, 128);
+    figureRect(back, backCut, CAM, 1920, 1080, { ...spr, flipX: true }, part, 128);
+    expect(sheetAt(back, backCut, 990, 500)[0]).toBeCloseTo(sheetAt(box, cut, 930, 500)[0], 6);
+    expect(sheetAt(back, backCut, 990, 500)[1]).toBeCloseTo(sheetAt(box, cut, 930, 500)[1], 6);
+    // the same sheet cut to columns 32 to 96: the same point of the screen reads the same point of the sheet, flipped or not
+    const trimmed = { ...part, x: 32, width: 64, u0: 0.3125, u1: 0.4375 };
+    for (const flipX of [false, true]) {
+      figureRect(back, backCut, CAM, 1920, 1080, { ...spr, flipX }, part, 128);
+      figureRect(box, cut, CAM, 1920, 1080, { ...spr, flipX }, trimmed, 128);
+      expect(sheetAt(box, cut, 940, 500)[0]).toBeCloseTo(sheetAt(back, backCut, 940, 500)[0], 6);
+    }
+    figureRect(box, cut, CAM, 1920, 1080, spr, part, 128);
+    figureRect(back, backCut, [12, 0, 0, 12, -24, 36], 1920, 1080, spr, part, 128);
+    expect((back[0]! - box[0]!) * 1920).toBeCloseTo(-24, 6);
+    expect((back[1]! - box[1]!) * 1080).toBeCloseTo(36, 6);
+  });
+  test('nothing to show leaves an empty rect', () => {
+    const box = [1, 1, 1, 1];
+    figureRect(box, [0, 0, 0, 0], CAM, 1920, 1080, spr, { ...part, height: 0 }, 128);
+    expect(box).toEqual([0, 0, 0, 0]);
+  });
+  test('the shader reads her frame inside its rect only', () => {
+    expect(GRADE_FS).toContain('if (uBox.w > 0.0)');
+    expect(GRADE_FS.match(/texture2D\(uBody/g)).toHaveLength(1);
+  });
+});
+
+describe("in the evening the figure takes the hour's light", () => {
+  const sets = eveningRowsOf({ id: 'valley-v1' });
+  const SKIN = [[222, 124, 45], [167, 74, 21], [110, 45, 18]].map((c) => c.map((v) => v / 255) as [number, number, number]);
+  const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
+  /** the most any channel moves from the minute before to `m`, of 255, over the pool's two ends */
+  const step = (rows: Parameters<typeof gradeAt>[0], c: [number, number, number], m: number): number => {
+    let most = 0;
+    for (const pool of [0, 1]) {
+      const was = applyGrade(c, gradeAt(rows, (m + 1439) % 1440), pool, 1);
+      applyGrade(c, gradeAt(rows, m), pool, 1).forEach((v, i) => (most = Math.max(most, Math.abs(v - was[i]!) * 255)));
+    }
+    return most;
+  };
+  for (const [name, rows] of Object.entries(sets)) {
+    test(`${name}: from 17:30 to 21:30 her skin is graded as the ground is, and from 23:00 to 16:00 it is held back as before`, () => {
+      for (const c of SKIN) {
+        for (let m = 1050; m <= 1290; m++) expect(applyGrade(c, gradeAt(rows, m), 0, 1), `${c} at ${m}`).toEqual(applyGrade(c, gradeAt(rows, m), 0, 0));
+        for (let m = 1380; m <= 1440 + 960; m++) expect(gradeAt(rows, m % 1440).own, `at ${m % 1440}`).toBe(1);
+      }
+    });
+    test(`${name}: no minute of the day moves her skin by a step`, () => {
+      for (const c of SKIN) {
+        for (let m = 0; m < 1440; m++) {
+          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she may pass 3, up to 4.1, but only with the pale stone beside her
+          const turns = name === 'cold' && m > 1170 && m <= 1200;
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.1, step(rows, STONE, m) + 0.3)) : 3);
+        }
+      }
+    });
+  }
+  test('a row that does not name it holds her colour back whole, and a fade to an ungraded row keeps the share', () => {
+    expect(gradeOf({ grade: { k: 1 } })!.own).toBe(1);
+    expect(gradeBetween({ ...WARM, own: 0 }, undefined, 0.5).own).toBe(0);
+    expect(gradeBetween({ ...WARM, own: 0 }, { ...WARM, own: 1 }, 0.25).own).toBeCloseTo(0.25, 9);
   });
 });
 
 describe('the shader text', () => {
   test('reads the uniforms the filter sets', () => {
-    for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
+    for (const u of ['uMainSampler', 'uMat', 'uCurve', 'uShadow', 'uLight', 'uFig', 'uBody', 'uBox', 'uCut', 'uSecA', 'uSecB']) expect(GRADE_FS).toContain(u);
   });
 });
 
@@ -312,8 +389,8 @@ describe('the brightest channel through the grade, with no array made (the night
 describe("the water's band", () => {
   const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
   const at = (minute: number): GradeRow => gradeAt(rows, minute);
-  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows no longer need a band; the morning's still do. */
-  const STRONG: GradeRow = { k: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
+  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows and the morning rows no longer need a band; the night's still do. */
+  const STRONG: GradeRow = { k: 1, own: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
   const plain = (g: GradeRow): GradeRow => ({ ...g, water: [0, 0, 1, 200, 0] });
   /** the source colours of the engine's own stills at 19:30 with `hold=grade` (the river under the bridge, the lake's deep and its shallows, the foam in the shade and on the sun's side) */
   const WATER: [number, number, number][] = [[0.127, 0.294, 0.254], [0.096, 0.278, 0.229], [0.067, 0.251, 0.268], [0.065, 0.241, 0.238]];
@@ -353,7 +430,13 @@ describe("the water's band", () => {
     }
   });
   test('every row whose matrix turns the water green carries the band (a refit that drops it fails here)', () => {
-    for (const m of [390, 450, 1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+    for (const m of [1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+  });
+  test('the morning carries no band and needs none: from 05:30 to 08:30 no water is greener than it was painted', () => {
+    for (const c of WATER) for (let m = 330; m <= 510; m++) {
+      const o = applyGrade(c, at(m));
+      expect(o[2] / o[1], `${c} at ${m}`).toBeGreaterThan(c[2]! / c[1]! - 0.02);
+    }
   });
   test('between 19:30 and 20:30 the water never goes greener than at the greener end: the band is whole before the night matrix is', () => {
     const blue = (c: readonly [number, number, number], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };

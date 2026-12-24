@@ -272,6 +272,8 @@
 
 .kit-bar i {
   display: block;
+  /* a load past what the bag carries fills the track and stops there, not through the words beside it */
+  max-width: 100%;
   height: 100%;
   background: var(--kit-brass-dark);
 }
@@ -629,6 +631,70 @@
   flex-direction: column;
 }
 
+/* a phone on its side: the stall shows its title and a whole first row, the bag keeps one row under it */
+@media (max-height: 520px) and (orientation: landscape) {
+  .panel.split-window.stall > .panel-body {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .panel.split-window.stall .window-top {
+    padding-block: 4px 0;
+  }
+
+  .panel.split-window.stall .window-bottom {
+    padding-top: 4px;
+  }
+
+  .panel.split-window.stall .kit-grid-room {
+    flex: none;
+    height: calc(var(--cell-h) + 2 * var(--grid-pad));
+  }
+
+  /* the window's cross stands in the top right corner: the title's band stays up there, so nothing tappable scrolls under it */
+  .panel.split-window .window-top .window-band {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    flex: none;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    background-color: var(--ui-gold-2);
+  }
+
+  /* the stall's places run to the right edge: they start under the cross's foot */
+  .panel.split-window.stall .window-top .window-band {
+    min-height: 48px;
+  }
+
+  /* what the band took comes back between the rows, so the line under them stays whole */
+  .panel.split-window.stall .shop-slots {
+    row-gap: 4px;
+  }
+
+  .panel.split-window:is(.shop, .stall) .window-top .cell-title {
+    display: inline-flex;
+    min-height: 32px;
+    margin: 0;
+    padding-block: 2px;
+  }
+
+  .panel.shop .shop-jump {
+    top: 40px;
+  }
+
+  .panel.shop .shop-group {
+    scroll-margin-top: 88px;
+  }
+}
+
+/* on a desk the title stands as it did: the band is not a box of its own */
+.window-band {
+  display: contents;
+}
+
 .panel.dock-window .btn.tab {
   color: var(--ui-gold-6);
 }
@@ -644,6 +710,26 @@
 
 .shop-stall > .kit-caption {
   margin-bottom: 6px;
+}
+
+/* the bag's row and the stall's note go on below their edge (ui/more-below.ts): the mark stands in the window's
+   side margin, over no cell and no word */
+.kit-grid-room,
+.panel.stall > .panel-body {
+  position: relative;
+}
+
+.kit-grid-room > .window-more,
+.panel.stall > .panel-body > .window-more {
+  right: -16px;
+  padding: 0 2px;
+}
+
+/* all four lines: with an end left open it would run to the window's foot */
+.panel.stall > .panel-body > .window-more {
+  grid-area: 1 / 1 / 2 / 2;
+  /* the bag's cell is inset 4px more than this area: the two arrows stand one under the other */
+  right: -12px;
 }
 
 /* the item's card beside the window, framed and headed in the colour of its rarity */
@@ -1302,8 +1388,8 @@ body:has(.panel.dock-window) #game canvas {
   flex-wrap: wrap;
   gap: 4px 12px;
   padding: 0 2px;
-  color: var(--ui-paper-soft);
-  font: 400 var(--ui-group) / 1.2 var(--font);
+  color: var(--ui-paper);
+  font: 400 var(--ui-text) / 1.2 var(--font);
 }
 
 .map-key span {
@@ -1313,8 +1399,8 @@ body:has(.panel.dock-window) #game canvas {
 }
 
 .map-key i {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   display: inline-block;
   border: 1px solid var(--ui-gold-2);
 }
@@ -1610,5 +1696,145 @@ body:has(.panel.dock-window) #game canvas {
 @media (min-width: 900px) and (min-height: 961px) {
   .panel.split-window .worn-figure .sprite {
     transform: translateY(-34px) scale(3);
+  }
+}
+
+/* ------------------------------------------------------------ a phone on its side: the thing the window is for is seen first */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  /* the counter: the goods take the height, the bag keeps one row of its own under them */
+  .panel.split-window.shop > .panel-body {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .panel.split-window.shop .window-top {
+    padding-block: 2px 0;
+  }
+
+  .panel.split-window.shop .window-bottom {
+    padding-top: 4px;
+  }
+
+  .panel.split-window.shop .kit-grid-room {
+    flex: none;
+    height: calc(var(--cell-h) + 2 * var(--grid-pad));
+  }
+
+  /* whose counter it is, then the two sides and the purse on one line */
+  .panel.shop .trader-stock {
+    flex-flow: row wrap;
+    align-content: flex-start;
+    column-gap: 10px;
+  }
+
+  .panel.shop .trader-stock > * {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  .panel.split-window.shop .window-top .cell-title {
+    order: -2;
+    display: inline-flex;
+    flex: 0 0 auto;
+    min-height: 32px;
+    margin: 0 auto;
+    padding-block: 2px;
+  }
+
+  /* the title keeps a line of its own: this empty one breaks the row after it */
+  .panel.shop .trader-stock::after {
+    content: '';
+    order: -1;
+    flex: 0 0 100%;
+  }
+
+  .panel.shop .trader-stock > .tabs {
+    flex: 0 0 auto;
+    margin: 0;
+    border-bottom: 0;
+  }
+
+  .panel.shop .trader-stock > .wallet {
+    flex: 1 1 150px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin: 0;
+    text-align: end;
+  }
+
+  .panel.shop .shop-jump {
+    padding-block: 0;
+  }
+
+  .panel.shop .shop-group-name {
+    margin-block: 2px 0;
+  }
+
+  /* a long line of what the thing does wraps three times here: the row stays short enough to open whole */
+  .panel.shop .row {
+    padding-block: 2px;
+  }
+
+  .panel.shop .row .grow .muted {
+    line-height: 1.15;
+  }
+
+  /* the map: the land stands at the window's full height, the words beside it */
+  .panel.map {
+    display: grid;
+    /* the valley is wider than it is tall, so its height on the screen comes from the column's width */
+    grid-template-columns: 52vw minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(96px, 1fr) auto;
+    gap: 4px 10px;
+    padding: 8px 10px;
+    overflow-y: auto;
+  }
+
+  .panel.map > header {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 44px;
+    padding-block: 4px;
+  }
+
+  .panel.map > .panel-body {
+    display: contents;
+  }
+
+  .panel.map .map-chart {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    aspect-ratio: auto;
+    min-height: 0;
+    height: 100%;
+    max-height: calc(100dvh - var(--window-bar) - 24px);
+  }
+
+  .panel.map .map-strip {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .panel.map .map-key {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .panel.map :is(.map-list, .map-empty) {
+    grid-column: 2;
+    grid-row: 4;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* rows that reach the foot of the list fade there: the sign that it goes on; the padding lets the last one scroll clear */
+  .panel.map .map-list {
+    padding-bottom: 20px;
+    mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+  }
+
+  .panel.map .map-foot {
+    grid-column: 2;
+    grid-row: 5;
   }
 }

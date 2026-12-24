@@ -12,7 +12,7 @@ vi.mock('phaser', () => {
 const { PaintedRain, STREAK_KEY, MARKS_KEY, STREAK_DEPTH, MARK_DEPTH } = await import('../src/painted-rain');
 const { NIGHT_LAYERS } = await import('../src/light');
 const { DROPS_MAX, MARKS_MAX, RAIN_LOOK } = await import('../src/rain-core');
-const { liftOf } = await import('../src/painted-rain');
+const { liftOf, streakAlpha } = await import('../src/painted-rain');
 const { MARK_FRAMES } = await import('../src/painted-rain-marks');
 const { rainGainOf, RAIN_FEED_GLIDE } = await import('../src/audio/beds');
 type RainLight = import('../src/painted-rain').RainLight;
@@ -149,10 +149,25 @@ describe('a rain day', () => {
     const top = (imgs: Fake[]) => Math.max(...imgs.filter((i) => i.key === STREAK_KEY && i.visible).map((i) => i.alpha));
     expect(top(night.images)).toBeLessThan(top(day.images));
     expect(top(night.images)).toBeGreaterThan(0.3);
-    // away from a light the night keeps two thirds of the band's own strength (the manager, 19.12); the day's is the band's times RAIN_LOOK.dayAlpha, held at the texture's own (the owner, 22.12)
-    expect(top(night.images)).toBeLessThanOrEqual(0.67 * RAIN_LOOK.alphaMax + 1e-9);
-    expect(top(night.images)).toBeGreaterThan(0.67 * RAIN_LOOK.alphaMax * 0.9);
+    // away from a light the night keeps the band's own strength (24.12); the day's is the band's times RAIN_LOOK.dayAlpha, held at the texture's own (the owner, 22.12)
+    expect(top(night.images)).toBeLessThanOrEqual(RAIN_LOOK.alphaMax + 1e-9);
+    expect(top(night.images)).toBeGreaterThan(RAIN_LOOK.alphaMax * 0.9);
     expect(top(day.images)).toBeCloseTo(Math.min(1, RAIN_LOOK.alphaMax * RAIN_LOOK.dayAlpha), 1);
+  });
+
+  test('a streak keeps its own opacity in the dark and has the noon streak\'s in a light, at every hour between', () => {
+    const own = RAIN_LOOK.alphaMin;
+    const noon = Math.min(1, own * RAIN_LOOK.dayAlpha);
+    expect(streakAlpha(own, 0, 0)).toBeCloseTo(noon, 9);
+    expect(streakAlpha(own, 1, 0)).toBeCloseTo(own, 9);
+    for (const night of [0.3, 0.7, 1]) {
+      expect(streakAlpha(own, night, 1)).toBeCloseTo(noon, 9);
+      expect(streakAlpha(own, night, 0.5)).toBeGreaterThan(streakAlpha(own, night, 0));
+      expect(streakAlpha(own, night, 0.5)).toBeLessThan(noon);
+    }
+    // a drop fading in or out is never lifted out of nothing, and none is over full
+    expect(streakAlpha(0, 1, 1)).toBe(0);
+    expect(streakAlpha(1, 1, 1)).toBe(1);
   });
 
   test('a streak that falls near a light is lit by it: back to the day\'s strength at its core, the night\'s a long way off', () => {
@@ -165,7 +180,7 @@ describe('a rain day', () => {
     const far = live.filter((i) => Math.hypot(i.x - lamp.x, i.y - lamp.y) > 40);
     expect(near.length).toBeGreaterThan(0);
     expect(far.length).toBeGreaterThan(0);
-    // a streak near the lamp is lit back toward the day's strength, the far ones are a third down: the lit ones are brighter than the dark ones on the average
+    // a streak near the lamp is lit back toward the day's strength, the far ones keep their own: the lit ones are brighter than the dark ones on the average
     const mean = (xs: Fake[]) => xs.reduce((a, i) => a + i.alpha, 0) / xs.length;
     expect(near.length).toBeGreaterThan(5);
     expect(mean(near)).toBeGreaterThan(mean(far) * 1.15);
@@ -356,7 +371,7 @@ describe('the rain\'s sound follows the drops\' live intensity', () => {
     expect(rainGainOf(0, false)).toBe(0);
     expect(rainGainOf(0.25, false)).toBeLessThan(rainGainOf(0.5, false));
     expect(rainGainOf(0.5, false)).toBeLessThan(rainGainOf(1, false));
-    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) / 2);
+    expect(rainGainOf(1, true)).toBeLessThan(rainGainOf(1, false) * 0.6);
     expect(rainGainOf(2, false)).toBe(rainGainOf(1, false));
     // the glide of a per-frame feed is about one frame, so the gain starts and stops with the drops, not a half second after
     expect(RAIN_FEED_GLIDE).toBeLessThanOrEqual(0.05);

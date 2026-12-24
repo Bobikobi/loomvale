@@ -98,14 +98,19 @@ export function foamEdge(t: number, along: number): number {
   return FOAM.base + FOAM.amp * Math.sin((2 * Math.PI * t) / FOAM.period + along * FOAM.wave * 2 * Math.PI);
 }
 
+/** The light that falls on the fog at this hour, before the floor (fogColour). */
+export function lightOnFog(l: HourLight): [number, number, number] {
+  const k = 0.45 * l.elev;
+  return [l.amb[0] * 0.55 + l.sun[0] * k, l.amb[1] * 0.55 + l.sun[1] * k, l.amb[2] * 0.55 + l.sun[2] * k];
+}
+
 /**
  * The fog's colour at this hour, 0..1 per channel: the light that falls on it (the sky's ambient and a share of the sun, in the sun's own colour),
  * never darker than a floor, so a dark hour's fog is a pale haze with the hour's hue and not a black veil (the owner's "just looks dark", 10.11).
  */
 export const FOG_FLOOR = 0.3;
 export function fogColour(l: HourLight): [number, number, number] {
-  const k = 0.45 * l.elev;
-  const c: [number, number, number] = [l.amb[0] * 0.55 + l.sun[0] * k, l.amb[1] * 0.55 + l.sun[1] * k, l.amb[2] * 0.55 + l.sun[2] * k];
+  const c = lightOnFog(l);
   const y = luma(c);
   const gain = y < FOG_FLOOR ? FOG_FLOOR / Math.max(y, 1e-3) : 1;
   return [clamp(c[0] * gain), clamp(c[1] * gain), clamp(c[2] * gain)];

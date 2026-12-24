@@ -66,6 +66,8 @@ export interface Sun {
    * its own and its rows fall one band softer. Without it a light level with a post laid the post's lowest rows as a black slab with ruled edges round the base (manager, #1277).
    */
   soft?: boolean;
+  /** the feet are hidden (deep grass): no contact band is laid, and every other row keeps its own band */
+  bare?: boolean;
 }
 
 /**
@@ -364,7 +366,7 @@ export interface Shadow {
 const DOWN: Sun = { up: false, sx: 0, sy: 0, length: 0, alpha: 0 };
 
 /** Rounds half away from zero, so a shear left and a shear right mirror each other. */
-function roundHalf(v: number): number {
+export function roundHalf(v: number): number {
   return v < 0 ? -Math.round(-v) : Math.round(v);
 }
 
@@ -463,7 +465,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
     if (!row || row.length === 0) continue;
     const z = mask.feet - y;
     // a soft sun leaves the contact band to the pool's contact, and its rows lie a band softer
-    if (soft && z <= FALLOFF.bands[0].to) continue;
+    if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
     const zb = soft ? z + FALLOFF.bands[1].to : z;
     const dy = roundHalf(z * sun.sy);
     const dx = roundHalf(z * sun.sx);

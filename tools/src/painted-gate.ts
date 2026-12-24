@@ -59,7 +59,7 @@ export const LAND = `(async () => {
 })()`;
 
 /** In the page: the units in view are lit and nothing that changes their pictures is still on its way (the cover's bake follows the clock and never rests, so it is not waited for). */
-export const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.stream && p.stream.standingLit() && p.settled() && !p.bandJobs.size && !p.windJob && !p.alphaJob && !p.standingJob && !p.alphaQueue.length && !p.shadeQueue.length; })()`;
+export const SETTLED = `(() => { const p = window.__game.painted; return !!p && !!p.stream && p.stream.standingLit() && p.settled() && !p.bandJobs.size && !p.windJob && !p.alphaJob && !p.standingJob && !p.alphaQueue.length && !p.shadeQueue.length && !p.grassArriving?.(); })()`;
 
 const fromBase64 = (s: string, w: number, h: number): Luma => ({ w, h, data: Float32Array.from(Buffer.from(s, 'base64')) });
 

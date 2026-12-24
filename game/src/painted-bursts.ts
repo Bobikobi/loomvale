@@ -18,6 +18,8 @@ export interface BitSpec extends FlightSpec {
   cuts: readonly (readonly [number, number, number, number])[];
   /** the outline of each cut, a row of `x` (kept) and `.` (left out) for each of its rows: a bit cut square reads as a tile. A cut without one is kept whole */
   shapes?: readonly (readonly string[])[];
+  /** cut from the piece as the land draws it (painted.ts `skinOf`), not from the kit's own picture */
+  skinned?: boolean;
   /** quarter turns a second while it is in the air; it lies still once it is down */
   spin: number;
 }
@@ -32,6 +34,7 @@ const SAND = RAMPS[2]![3]!;
 const CREAM = RAMPS[2]![4]!;
 const WATER = RAMPS[3]![3]!;
 const WATER_PALE = RAMPS[3]![4]!;
+const GOLD_DEEP = RAMPS[5]![0]!;
 const GOLD = RAMPS[5]![1]!;
 const YELLOW = RAMPS[5]![2]!;
 
@@ -79,6 +82,13 @@ const motes = (style: BurstStyle): AirSpec => ({
   tints: style === 'part' ? [YELLOW, GOLD] : [PAPER, CREAM],
   ...(style.startsWith('part') && { spread: [0.9, 0.6] }),
 });
+/**
+ * A new level's sparks and motes by day, over the light it lays: lit grass comes up to the plain spark's own yellow and hid it. As wide as the plain ones; a white heart in deep gold holds against it, by its colour and not by its
+ * brightness.
+ */
+const LIT_GLOW: AirSpec['glow'] = { ...SPARK_GLOW, core: 0.6, ink: [GOLD, GOLD_DEEP], heart: { across: 1.5, ink: PAPER } };
+const litSpark = (style: BurstStyle): AirSpec => ({ ...spark('rise'), ...flightOf(style), key: 'fx-air-lit-spark', glow: LIT_GLOW, tints: undefined });
+const litMotes = (style: BurstStyle): AirSpec => ({ ...motes('rise'), ...flightOf(style), key: 'fx-air-lit-mote', glow: { ...LIT_GLOW, across: 3.5, heart: { across: 1.1, ink: PAPER } }, tints: undefined });
 const drops = (style: BurstStyle): AirSpec => ({
   ...flightOf(style), key: 'fx-air-drop', glow: { across: 3, core: 0.55, ink: [WATER_PALE, WATER], add: false, heart: { across: 0.7, ink: PAPER } }, alpha: [1, 1, 0.6], lit: false, spread: [2, 0.5],
 });
@@ -114,7 +124,7 @@ const chip = bit('fx-air-splinter', 'fallen_branches', [5, 3], [[13, 24, 5, 2], 
 /** the sandstone crumbs a foot sends off a ruin's floor */
 const grit = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-grit', 'rubble', [4, 3], [[97, 53, 3, 3], [81, 21, 4, 3], [96, 51, 2, 2]], 6)(style), shapes: [['.xx', 'xxx', 'xx.'], ['.xx.', 'xxxx', '.xx.'], ['xx', '.x']] });
 /** the chips a pick strikes off a stone, in the stone's own greys */
-const stoneChip = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-stone-chip', 'rock_stones', [4, 3], [[39, 44, 4, 3], [7, 42, 3, 3], [52, 41, 3, 2]], 6)(style), shapes: [['.xx.', 'xxxx', 'xxx.'], ['.xx', 'xxx', 'x..'], ['xx.', '.xx']] });
+const stoneChip = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-stone-chip', 'rock_stones', [4, 3], [[39, 44, 4, 3], [7, 42, 3, 3], [52, 41, 3, 2]], 6)(style), skinned: true, shapes: [['.xx.', 'xxxx', 'xxx.'], ['.xx', 'xxx', 'x..'], ['xx.', '.xx']] });
 /** what a hand strips off a plant: a long pointed straw leaf with no dark ring (the grove's own leaf, in a handful, reads as nuts) */
 const blade = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-blade', 'log_fallen', [7, 3], [[8, 41, 7, 3], [11, 57, 7, 3]], 4)(style), ay: 22, life: [600, 1000], shapes: [['....xx.', '..xxxxx', 'xxxx...'], ['.xxx...', 'xxxxxx.', '....xxx']] });
 const clod = bit('fx-air-clod', 'dig_spot', [4, 3], [[13, 23, 4, 3], [13, 27, 3, 3]], 4);
@@ -123,8 +133,8 @@ const LOOKS: Readonly<Record<BurstTexture, (style: BurstStyle) => BurstLook>> = 
   'fx-puff': (s) => ({ kind: 'medium', spec: puff(s, 1) }),
   'fx-dust': (s) => ({ kind: 'medium', spec: s === 'fan' ? rockDust(s) : dust(s) }),
   'fx-smoke': () => ({ kind: 'medium', spec: smoke() }),
-  'fx-spark': (s) => ({ kind: 'medium', spec: spark(s) }),
-  'fx-mote': (s) => ({ kind: 'medium', spec: motes(s) }),
+  'fx-spark': (s) => ({ kind: 'medium', spec: s === 'rise-lit' ? litSpark(s) : spark(s) }),
+  'fx-mote': (s) => ({ kind: 'medium', spec: s === 'rise-lit' ? litMotes(s) : motes(s) }),
   'fx-drop': (s) => ({ kind: 'medium', spec: drops(s) }),
   'fx-leaf': (s) => ({ kind: 'body', spec: s === 'fan' ? blade(s) : leaf(s) }),
   'fx-chip': (s) => ({ kind: 'body', spec: chip(s) }),

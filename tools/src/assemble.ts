@@ -5,7 +5,8 @@
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { drawingsOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
+import { walkMissing } from '../../game/src/home-hours';
 import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
@@ -75,6 +76,12 @@ type RecordKey =
   | 'reactions';
 /** The longest note a home may carry, in characters: one box of two short lines (GAME_RULES G14). */
 export const HOME_NOTE_MAX = 80;
+
+/**
+ * The homes whose owner's walk is still being drawn: told as a warning until it is in the kit, then the build asks for the line here to go. Maru (`core/elder`) had his house before anyone
+ * walked home; his part of public #1521 lands with his sheets.
+ */
+export const WALK_AWAITED: ReadonlySet<string> = new Set(['core/elder']);
 
 const KEY_OF: Record<string, RecordKey | undefined> = {
   resource: 'resources',
@@ -303,6 +310,7 @@ export function flattenParams(p: ParamsBody): Params {
       town_keep_night: p.wild.town_keep_night.value,
     },
     starting_gold_mg: p.starting_gold_mg.value,
+    attribute_names: p.attribute_names,
     per_point: {
       might: p.per_point.might.value,
       senses: p.per_point.senses.value,
@@ -735,6 +743,7 @@ function expandTemplates(
 function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issue[]): void {
   const err = (id: string, where: string, message: string) =>
     issues.push({ file: origin[id] ?? b.items[id]?.file ?? 'content', where, message, level: 'error' });
+  const warn = (id: string, where: string, message: string) => issues.push({ file: origin[id] ?? 'content', where, message, level: 'warning' });
   const item = (owner: string, where: string, id: string) => {
     if (!b.items[id]) err(owner, where, `no item "${id}" exists`);
   };
@@ -773,7 +782,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (d === res.sprite || res.sprite_more!.indexOf(d) < i) return err(id, where, `"${d}" is already a drawing of this node: name each picture once, "sprite" is the first of them`);
       // a picture is known by its node (nodedrawing.ts): one that is also a stage, another node's look, a camp part or a mended thing would answer for two
       const other = [
-        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [o.sprite_empty, ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...emptiesOf(o), ...(o.growth ?? []), ...(o.sprite === res.sprite ? [] : drawingsOf(o))] })),
         ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
         ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
       ].find((o) => o.looks.includes(d));
@@ -783,6 +792,25 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
+    if (res.sprite_empty_more) {
+      const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
+      if (!res.sprite_empty) err(id, 'node.sprite_empty_more', 'the gathered pictures of the further drawings come after "sprite_empty": name the first drawing\'s one first');
+      if (want !== have) err(id, 'node.sprite_empty_more', `${have} gathered picture(s) for ${want} further drawing(s): name one for each entry of "sprite_more", in the same order`);
+    }
+    res.sprite_empty_more?.forEach((e, i) => {
+      const where = `node.sprite_empty_more.${i}`;
+      sprite(id, where, e);
+      if (e === res.sprite_empty) return;
+      // known by its node's first gathered picture (nodedrawing.ts), so it may be no other look
+      const other = [
+        ...Object.values(b.resources).map((o) => ({ id: o.id, looks: [...drawingsOf(o), ...(o.growth ?? []), ...(o.sprite_empty === res.sprite_empty ? [] : emptiesOf(o))] })),
+        ...Object.values(b.camps).map((c) => ({ id: c.id, looks: [c.sprite] })),
+        ...Object.values(b.restores).map((r) => ({ id: r.id, looks: [r.before, r.after] })),
+      ].find((o) => o.looks.includes(e));
+      if (other) err(id, where, `"${e}" is already the look of "${other.id}": a gathered picture belongs to one node, and is no standing drawing or young stage`);
+      const [own, first] = [e, res.sprite_empty ?? e].map((ref) => litSide(ref.split('/').pop()!));
+      if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${e}" is lit another way than "${res.sprite_empty}" (game/src/plantlook.ts): a gathered picture takes its light from the same side as the first`);
+    });
     res.growth?.forEach((g, i) => sprite(id, `node.growth.${i}`, g));
     if (res.growth && !res.sprite_empty) err(id, 'node.growth', 'growth stages come after "sprite_empty": name the stump or the bare ground first');
     res.opens_after?.forEach((w, i) => {
@@ -862,8 +890,17 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (n.home.when) when(id, 'npc.home.when', n.home.when);
       // the line fits one box (G14)
       if (n.home.note !== undefined && [...n.home.note].length > HOME_NOTE_MAX) err(id, 'npc.home.note', `the note is ${[...n.home.note].length} characters: at most ${HOME_NOTE_MAX} (one box, G14)`);
+      const hours = n.home.hours;
+      if (hours && hours[0] === hours[1]) err(id, 'npc.home.hours', `from ${hours[0]} to ${hours[1]} is no time at all: leave "hours" out for 20 to 5`);
+      // nobody is seen to change place with no walk: a home waits for its owner's three walk sheets and their pace (public #1521)
+      const missing = walkMissing(n.sprite, (ref) => b.sprites[ref] !== undefined);
+      if (missing.length > 0) (WALK_AWAITED.has(id) ? warn : err)(id, 'npc.home', `they have no walk to their door yet, missing: ${missing.join(', ')}`);
+      else if (WALK_AWAITED.has(id)) err(id, 'npc.home', 'their walk is in the kit: take them off WALK_AWAITED (tools/src/assemble.ts)');
       const [hx, hy] = n.home.door;
       if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      // inside, the session keeps the player on the step, and the kernel takes and gives work beside the owner's place (checkAt): the step has to be there
+      const own = npcTile(b, id);
+      if (own && (Math.abs(own[0] - hx) > 1 || Math.abs(own[1] - (hy + 1)) > 1)) err(id, 'npc.home.door', `the step (${hx}, ${hy + 1}) is not beside their place (${own[0]}, ${own[1]}): work could not be given or taken inside`);
       if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
       // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
       for (const [other, o] of Object.entries(b.npcs)) {
@@ -1067,18 +1104,33 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {
-    if (!slot.tiles) return;
     const at = `map.slots.${n}.tiles`;
+    const mine = slot.tiles_for;
+    if (mine !== undefined && !slot.tiles) return err(`${at}_for`, `"${slot.id}" says whose its tiles are, and names no tiles`);
+    if (mine?.startsWith('core/')) return err(`${at}_for`, `"${mine}" is the core's: only an extension's node or treasure is named here`);
+    if (!slot.tiles) return;
     // a slot that only takes one of a scattered node has one tile's work to give
     const fill = [...Object.values(b.resources), ...Object.values(b.treasures)]
       .flatMap((o) => [...(o.place.slot === slot.id ? [{ id: o.id, count: o.count }] : []), ...('scatter' in o.place ? (o.place.scatter ?? []) : []).filter((x) => x === slot.id).map(() => ({ id: o.id, count: 1 }))]);
+    // tiles named for an extension's node wait while it is not here: the slot is any creator's then
+    if (mine !== undefined && !fill.some((o) => o.id === mine)) {
+      // its creator is here and the id is not in this slot: a slip or an old name, which would lay the node by itself without a word
+      const creator = `${mine.split('/')[0]}/`;
+      if ([...Object.keys(b.resources), ...Object.keys(b.treasures)].some((id) => id.startsWith(creator))) err(`${at}_for`, `no node or treasure called "${mine}" fills "${slot.id}"`);
+      return;
+    }
     const t = fill[0];
     if (!t) return err(at, `"${slot.id}" names tiles, and no node or treasure fills it`);
     if (fill.length > 1) return err(at, `"${slot.id}" names tiles and is filled by ${fill.map((o) => o.id).join(' and ')}: named tiles belong to one of them`);
     if (slot.tiles.length !== t.count) err(at, `names ${slot.tiles.length} tiles for the ${t.count} spots of ${t.id}: one tile for each of its "count"`);
     slot.tiles.forEach((p, i) => {
       const where = `${at}.${i}`;
-      if (!inRect(p.x, p.y, slot)) err(where, `the tile ${p.x},${p.y} lies outside the slot "${slot.id}"`);
+      const edge = mine === undefined ? 0 : 1;
+      // the margin reaches ground that may be another slot's: its person, camp or building stands there
+      const next = edge && !inRect(p.x, p.y, slot) ? m.slots.find((o) => o !== slot && inRect(p.x, p.y, o)) : undefined;
+      if (p.x < 0 || p.y < 0 || p.x >= m.width || p.y >= m.height) err(where, `the tile ${p.x},${p.y} lies off the map`);
+      else if (!inRect(p.x, p.y, { x: slot.x - edge, y: slot.y - edge, w: slot.w + 2 * edge, h: slot.h + 2 * edge })) err(where, `the tile ${p.x},${p.y} lies ${edge ? 'more than a tile ' : ''}outside the slot "${slot.id}"`);
+      else if (next) err(where, `the tile ${p.x},${p.y} lies in the slot "${next.id}"`);
       else if (shut[p.y * m.width + p.x] || tagAt(m, p.x, p.y) === 'path') err(where, `the tile ${p.x},${p.y} is a path or shut ground: a spot lies on open ground beside the road`);
       const twice = slot.tiles!.findIndex((o) => o.x === p.x && o.y === p.y) < i;
       if (twice) err(where, `the tile ${p.x},${p.y} is named twice`);
