@@ -11,7 +11,7 @@ vi.mock('phaser', () => {
   return new Proxy(known as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
 const shown: (number | undefined)[] = [];
-vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), retex: (_s: unknown, _k: string, frame?: number) => void shown.push(frame), kitSprite: () => ({ setOrigin() { /* the figure */ } }) }));
+vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), retex: (_s: unknown, _k: string, frame?: number) => void shown.push(frame), kitSprite: () => ({ x: 0, y: 0, setOrigin() { return this; } }) }));
 const opened = vi.fn(() => new Promise<void>(() => undefined));
 vi.mock('../src/ui/panels', async (real) => ({ ...(await real<object>()), openDaySummary: () => opened() }));
 vi.mock('@game/kernel', async (real) => ({ ...(await real<object>()), isSafe: () => true, walkStepMs: () => 364 }));
@@ -65,7 +65,7 @@ test('lightning seen in a room does not stop the game at the next door: a closed
   };
   app.ui = { setPrompt() { /* not looked at */ } } as unknown as UI;
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
-    b: { npcs: { keeper: { shop: 'shop' } }, shops: { shop: { interior: 'bare' } } }, npcId: 'keeper', world: { playerFrame: () => ({ key: 'walk', flip: false }) }, came: 'door', player: { x: 0, y: 0 },
+    b: { npcs: { keeper: { shop: 'shop' } }, shops: { shop: { interior: 'bare' } } }, npcId: 'keeper', world: { playerFrame: () => ({ key: 'walk', flip: false }) }, came: 'door',
     grid: { cols: 7, rows: 9, cell: 16, door: 3 }, body: { place() { /* stands */ } }, rings: { reset() { /* none */ } }, cameras: { main: { setBackgroundColor() { /* ink */ }, fadeIn() { /* lit */ } } },
     scale: { width: 100, height: 50, on() { /* resize */ }, off() { /* resize */ } }, events: { once: (_name: string, run: () => void) => void (close = run) }, add: { rectangle },
     textures: { exists: () => false }, shell() { /* walls */ }, drawBody() { /* figure */ }, faceFrame() { /* figure */ }, fit() { /* view */ },
