@@ -167,16 +167,22 @@ describe('the skeleton smoke', () => {
     for (const r of reach) expect(r / reach[1]!).toBeCloseTo(1, 1);
   });
 
-  test('nothing dark lies at or under the soles, and nothing stands up over the head, whichever way it goes', () => {
+  test('the ground at the soles stays clear (4% dark at most), and nothing stands up over the head, whichever way it goes', () => {
     for (const [vx, vy] of [[0, 0], [1, 0], [0, 1], [0, -1], [0.7, 0.7]] as const) {
       const f = new SmokeFlight(SMOKE);
       go(f, 240, vx, vy, undefined, () => {
-        for (let i = 0; i < f.count; i++) {
-          if (f.shade[i]! < 0.05) continue;
-          const half = (f.long[i]! * Math.abs(Math.sin(f.turn[i]!)) + f.wide[i]! * Math.abs(Math.cos(f.turn[i]!))) / 2;
-          expect(-(f.y[i]! + half) * 4, `${vx} ${vy}`).toBeGreaterThan(0);
-          expect(up(f, i), `${vx} ${vy}`).toBeLessThan(1.05);
+        for (let x = -14; x <= 14; x += 2) {
+          let clear = 1;
+          for (let i = 0; i < f.count; i++) {
+            const puff = i < f.puffs;
+            // a link is taken as round and as wide as it is long: more than it lays
+            const half = (puff ? f.wide[i]! : Math.abs(f.long[i]! * Math.sin(f.turn[i]!)) + f.wide[i]!) / 2;
+            const r = Math.hypot(f.x[i]! - x / 4, f.y[i]!) / half;
+            clear *= 1 - f.shade[i]! * (puff ? SMOKE.alpha * puffTexel(r) : linkTexel(r));
+          }
+          expect(1 - clear, `${vx} ${vy}`).toBeLessThanOrEqual(0.04);
         }
+        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) expect(up(f, i), `${vx} ${vy}`).toBeLessThan(1.05);
       });
     }
   });

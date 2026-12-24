@@ -339,7 +339,7 @@ export class SmokeFlight {
       this.long[i] = this.wide[i] = (R.across[0] + (R.across[1] - R.across[0]) * age) / art;
       const up = (soles - this.y[i]!) / tall;
       // the thinning goes by the height before the tilt, so a side that hangs lower also ends lower
-      this.y[i] += this.side[i]! * tilt;
+      this.y[i] = this.y[i]! + this.side[i]! * tilt;
       this.shade[i] = puffFade(age) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (i % R.front === 0 ? R.frontShare : 1);
     }
   }
