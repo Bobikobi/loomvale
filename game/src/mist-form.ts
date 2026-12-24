@@ -256,6 +256,7 @@ ${kept ? 'uniform vec4 uBox; // the land the fields cover: x, y of its top left 
 uniform float uShow;
 uniform float uRise; // 0 to 1 as the trees of a land that has just opened rise out of it
 uniform vec3 uForce; // how thick the hour has it (mistForce)
+uniform float uHaze; // the haze's share of its own in heavy rain (rain-scale.ts), 1 in every other weather
 uniform vec3 uLight; // the mist's lit side
 uniform vec3 uShade; // its shaded side
 varying vec2 outTexCoord;
@@ -275,7 +276,7 @@ void main () {
   // the painting's trees are cut up to 3 px short of the land's edge: the strip outside them reads the height just inside, or it stands as a straight grey line
   float high = texture2D(uHigh, clamp(p, vec2(3.5), uSize - 3.5) / uSize).r * 255.0 * uRise;
   float thin = smoothstep(${n(MIST.thin[0], 1)}, ${n(MIST.thin[1], 1)}, high);
-  float a = ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p));
+  float a = min(1.0, uHaze * ${n(MIST.haze.peak)} * smoothstep(${n(MIST.haze.from)}, ${n(MIST.haze.to)}, away(p)));
   float t = a * ${n(MIST.haze.tone)};
   ${kept ? KEPT_READ : ''}
   ${MIST.sheets.map((l, i) => sheet(l, kept ? `float raw = field.${'xyz'[i]};` : rawOf(l, wind, texels))).join('\n  ')}

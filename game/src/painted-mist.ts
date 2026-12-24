@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { paintedFogDepth } from './light';
 import { MIST, fieldKept, mistForce, mistShader } from './mist-form';
+import { scaleAt } from './rain-scale';
 import { PLANTS, type StandingPiece, TALL, TILE, groundLines } from './mist-heights';
 import { type AlphaCut, HeightMap, type MapAsk, type MapMade, type PictureAsk, type PictureRead, type UnitRead, alphaCut } from './mist-map';
 import { MistField } from './painted-mist-field';
@@ -41,6 +42,8 @@ export interface MistLand {
   lit(): boolean;
   coming(): readonly number[];
   hold: ReadonlySet<string>;
+  /** the live strength of the falling rain, 0 to 1 (painted-rain.ts `wet`) */
+  rain(): number;
 }
 
 /** A piece of the land's sheet as the scene file gives it. */
@@ -135,6 +138,7 @@ export class PaintedMist {
           set('uShow', land.hold.has('fogmap') ? 1 : 0);
           set('uRise', this.risen());
           set('uForce', this.force);
+          set('uHaze', scaleAt('haze', land.rain(), 1));
           set('uLight', this.tones.light);
           set('uShade', this.tones.shade);
         },

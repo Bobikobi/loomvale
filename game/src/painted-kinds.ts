@@ -30,7 +30,7 @@ export interface Steps {
   fronts: [number, number][];
 }
 
-/** how far from a front's edges a landing stays, art px: the widest mark reaches this far up and down (painted-rain-marks.ts SPRAY_REACH on the ground's ellipse) */
+/** how far from a front's edges a landing stays, art px: the smallest splash reaches this far up and down (painted-rain-marks.ts SPRAY_REACH on the ground's ellipse), and a step takes no larger one (`onSteps`) */
 export const FRONT_CLEAR = 2;
 /** how deep the ground under the lowest front is that takes its drops, art px: a step's own top */
 const FOOT = 7;
@@ -54,6 +54,12 @@ export function restOn(steps: readonly Steps[] | undefined, sx: number, sy: numb
     }
   }
   return sy;
+}
+
+/** Whether a scene px lies on a flight of steps, its lowest front's foot included. */
+export function onSteps(steps: readonly Steps[] | undefined, sx: number, sy: number): boolean {
+  if (steps) for (const s of steps) if (sx >= s.x[0] && sx < s.x[1] && sy >= s.fronts[0]![0] - FOOT - FRONT_CLEAR && sy < s.fronts.at(-1)![1] + FRONT_CLEAR + FOOT) return true;
+  return false;
 }
 
 /** The still water's mask: alpha per texel, `scale` art px to a texel. */

@@ -383,7 +383,7 @@ describe('the rain\'s sound follows the drops\' live intensity', () => {
 });
 
 describe('the scale of the rain', () => {
-  const looks = ['drops', 'streak', 'width', 'marks'] as const;
+  const looks = ['drops', 'streak', 'width', 'splash', 'spread', 'damp'] as const;
 
   test('nothing falls at 0, the owner\'s rain stands at FULL, and nothing on the way to the downpour ever goes down or jumps', () => {
     for (const night of [0, 0.5, 1]) {
@@ -399,8 +399,8 @@ describe('the scale of the rain', () => {
       }
     }
     // what he took on 24.12: the band's count and strength at night, 1.4 and 2.6 times them by day
-    expect(looks.map((l) => scaleAt(l, FULL, 1))).toEqual([1, 1, 1, 1]);
-    expect(looks.map((l) => scaleAt(l, FULL, 0))).toEqual([1.4, 2.6, 1.5, 2.3]);
+    expect(looks.map((l) => scaleAt(l, FULL, 1))).toEqual([1, 1, 1, 0.67, 1, 0.67]);
+    expect(looks.map((l) => scaleAt(l, FULL, 0))).toEqual([1.4, 2.6, 1.5, 2.3, 1, 2.3]);
     expect(scaleAt('streak', LIGHT, 1)).toBeCloseTo(0.67, 9);
     expect(scaleAt('drops', 1, 1)).toBeGreaterThan(1.7);
   });
@@ -420,6 +420,29 @@ describe('the scale of the rain', () => {
       expect(pour.wide).toBeLessThanOrEqual(3 + 1e-9);
       expect(pour.made).toBeLessThan(DROPS_MAX);
     }
+  });
+
+  test('in the downpour a splash is larger and at night far stronger than in the rain he took, a damp spot stays as quiet, and on steps no splash grows', () => {
+    const look = (rain: number, steps: boolean) => {
+      const { s, images } = scene();
+      const seen = { spray: [0, 0], damp: [0, 0], ring: [0, 0], leaf: [0, 0] };
+      const field = new PaintedRain(s as never, () => 'ring', () => false, undefined, () => steps);
+      for (let t = 0; t < 9000; t += 16) {
+        field.step({ time: t, view: VIEW, rain, windX: 0.97, gust: 0.61, darkness: 1, lights: [] });
+        if (t > 6000) for (const i of images) {
+          if (i.key !== MARKS_KEY || !i.visible) continue;
+          const of = seen[MARK_FRAMES[i.frame]!.shape.t];
+          of[0] = Math.max(of[0]!, i.alpha);
+          of[1] = Math.max(of[1]!, i.sx);
+        }
+      }
+      return seen;
+    };
+    const [full, pour, step] = [look(FULL, false), look(1, false), look(1, true)];
+    expect(pour.spray[0]! / full.spray[0]!).toBeGreaterThan(1.4);
+    expect(pour.spray[1]! / full.spray[1]!).toBeCloseTo(1.5, 1);
+    expect(pour.damp[0]).toBeCloseTo(full.damp[0]!, 1);
+    expect(step.spray[1]).toBeCloseTo(full.spray[1]!, 6);
   });
 
   test('a light passed over by its square would have given nothing', () => {

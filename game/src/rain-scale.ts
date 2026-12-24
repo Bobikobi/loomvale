@@ -22,8 +22,15 @@ export const RAIN_SCALE = {
   streak: { night: [0.55, 0.67, 1, 1.4], day: [1.1, 1.6, 2.6, 2.6] },
   /** the streak's width scale: at the day's 1.5 the whole streak is 3 px, the most a drop's trail may be */
   width: { night: [1, 1, 1, 1.4], day: [1.2, 1.3, 1.5, 1.5] },
-  /** the ground marks' opacity */
-  marks: { night: [0.9, 1, 1, 1.25], day: [1.2, 1.6, 2.3, 2.6] },
+  /** the opacity of a mark that shows by being pale (a splash, a ring on water, a leaf's flick); in a light's pool at night NIGHT_MARK is taken off it (painted-rain.ts). Up to FULL it is quieter
+   *  than the streaks; in the downpour the ground answers as clearly as the drops fall */
+  splash: { night: [0.6, 0.67, 0.67, 1.7], day: [1.2, 1.6, 2.3, 2.6] },
+  /** how large a splash is, in shares of its own size: it grows only toward the downpour */
+  spread: { night: [1, 1, 1, 1.5], day: [1, 1, 1, 1.5] },
+  /** a damp spot's opacity: quiet at every strength */
+  damp: { night: [0.6, 0.67, 0.67, 0.67], day: [1.2, 1.6, 2.3, 2.3] },
+  /** the mist's haze far from her, in shares of its own: heavy rain hides the far ground; exactly 1 up to FULL, so every other weather draws its own picture */
+  haze: { night: [1, 1, 1, 1.5], day: [1, 1, 1, 1.5] },
 } as const satisfies Record<string, { night: Line; day: Line }>;
 
 const at = (line: Line, s: number): number => {
