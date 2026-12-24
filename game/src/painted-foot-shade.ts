@@ -126,28 +126,31 @@ export class ShadeShare {
     this.ring = Array.from({ length: SHADE_MINUTES }, () => new Uint8Array(count));
   }
 
-  /** The clock is at `minute` (whole, 0 to 1,439) and the pieces are as `state` says (any number that moves when a silhouette comes or goes). */
+  /**
+   * The clock is at `minute` (whole, 0 to 1,439) and the pieces are as `state` says (any number that moves when a silhouette comes or goes). Pieces that change while minutes are still waiting do not
+   * void them: that round is finished and shown first, then a new one begins, so a land that streams in piece by piece cannot hold the shade back.
+   */
   set(minute: number, state: number): void {
+    if (minute === this.minute && state === this.state && this.waiting === 0) return;
     const jumped = this.minute < 0 || apart(minute, this.minute) > HALF;
-    if (minute === this.minute && state === this.state) return;
-    let kept = 0;
+    const anew = state !== this.state && (jumped || this.waiting === 0);
+    if (anew) this.state = state;
+    this.minute = minute;
+    this.waiting = 0;
     for (let k = 0; k < SHADE_MINUTES; k++) {
       const m = this.minuteOf[k]!;
-      if (m < 0) continue;
-      if (state === this.state && apart(m, minute) <= HALF) kept++;
-      else this.drop(k);
+      if (m >= 0 && !anew && apart(m, minute) <= HALF) continue;
+      if (m >= 0) this.drop(k);
+      this.waiting++;
     }
-    this.minute = minute;
-    this.state = state;
-    this.waiting = SHADE_MINUTES - kept;
     if (jumped) {
-      if (this.minuteOf[minute % SHADE_MINUTES] !== minute) this.make(minute);
+      this.make(minute);
       const own = this.ring[minute % SHADE_MINUTES]!;
       for (let i = 0; i < own.length; i++) this.shown[i] = own[i]! / this.foot.points;
-    } else if (this.waiting === 1) this.next();
+    } else if (!anew) this.next();
   }
 
-  /** Works out one minute that is waiting; true when it was the last and `shown` is the mean again. */
+  /** Works out one minute that is waiting; true when it was the last and `shown` is the mean again (call `set` then: the pieces may have changed on the way). */
   next(): boolean {
     if (this.waiting === 0) return false;
     for (let d = -HALF; d <= HALF; d++) {

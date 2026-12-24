@@ -201,9 +201,31 @@ describe('the shade of the minutes round this one', () => {
     expect([asked.length, share.waiting]).toEqual([n, 0]);
     share.set(1100, 1);
     expect([share.waiting, share.shown[0]]).toEqual([SHADE_MINUTES, shown]);
-    share.next();
-    share.set(1100, 2);
-    expect([share.waiting, settle(share), share.shown[0]]).toEqual([SHADE_MINUTES, SHADE_MINUTES, shown]);
+    expect([settle(share), share.shown[0]]).toEqual([SHADE_MINUTES, shown]);
+  });
+
+  test('a piece that arrives on every frame does not hold the shade back: the round under way is finished, then a new one begins', () => {
+    // piece 0 is there from the start, piece 1 is read on frame 30 of 60
+    let frame = 0;
+    const foot = new FootShade([0, 20].map((x0) => ({ x0, w: 10, h: 10, fx: x0 + 5, fy: 10 })), 5);
+    let made = 0;
+    const share = new ShadeShare(foot, 2, () => (made++, Uint8Array.of(frame > 0 ? 31 : 0, frame >= 30 ? 31 : 0)));
+    share.set(1100, 0);
+    let first = 0;
+    for (frame = 1; frame <= 60; frame++) {
+      const n = made;
+      share.set(1100, frame);
+      expect(made - n).toBeLessThanOrEqual(1);
+      if (!first && share.shown[0]! > 0.8) first = frame;
+    }
+    expect(first).toBe(8);
+    expect(share.shown[1]).toBe(1);
+    // the arrivals end: the last round is made with every piece as it stands
+    share.set(1100, 60);
+    let calls = 0;
+    while (share.waiting) if (calls++, share.next()) share.set(1100, 60);
+    expect(calls).toBeLessThanOrEqual(2 * SHADE_MINUTES);
+    expect([share.waiting, ...share.shown]).toEqual([0, 1, 1]);
   });
 });
 
