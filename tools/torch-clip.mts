@@ -1,6 +1,6 @@
 // a lit torch thrown by a race and burning where it fell, one take after another, on its own clock (a trial rig, never merged):
-// E2E_GPU=1 tsx tools/torch-clip.mts <built game> <out folder> elf,left,780 skeleton,back,1260 ...   (race, view left|back, minute of the day, charge in ms if not the view's own)
-import { execFileSync } from 'node:child_process';
+// E2E_GPU=1 tsx tools/torch-clip.mts <built game> <out folder> elf,left,780 skeleton,back,1260 ...   (race, view left|back|front, minute of the day, charge in ms if not the view's own)
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -26,7 +26,7 @@ const MINUTE = Number(minute);
 const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}${charge ? `-${charge}` : ''}`);
 // open ground outside the town (the kernel's own flight says so): the end of the road below the town, thrown west; the south heath, thrown north. `held` is the charge in ms: 3 tiles to the
 // side and 2 away from the viewer, so the torch comes to rest inside the frame (a full throw goes 5 tiles, past the edge of a 1920 x 1080 frame)
-const { spots, facing, held: usual } = { left: { spots: [[30, 7], [37, 10], [38, 10], [37, 8]], facing: 'left', held: 350 }, back: { spots: [[33, 27], [38, 10], [38, 11], [32, 15]], facing: 'up', held: 100 } }[VIEW]!;
+const { spots, facing, held: usual } = { left: { spots: [[30, 7], [37, 10], [38, 10], [37, 8]], facing: 'left', held: 350 }, back: { spots: [[33, 27], [38, 10], [38, 11], [32, 15]], facing: 'up', held: 100 }, front: { spots: [[37, 10], [37, 8], [38, 10]], facing: 'down', held: 100 } }[VIEW]!;
 // a fourth part of the take is its own charge in ms (a short one comes down inside the day mist's clear circle)
 const held = Number(charge ?? usual);
 mkdirSync(join(out, 'frames'), { recursive: true });
@@ -50,7 +50,7 @@ const dt = 1000 / FPS;
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&hold=cloud&sky=clear&cloud=0`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&hold=cloud,nofog&sky=clear&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -112,16 +112,21 @@ try {
   };
   const hold = async (label: string, secs: number) => { for (let i = 0; i < Math.round(FPS * secs); i++) await shot(label); };
   const last = () => rows[rows.length - 1] as { feet: number[]; flame: boolean; air: { at: number[] }[]; lying: { px: number[] }[]; burning: number; band: string[] };
-  await hold('the torch burns in the hand', 3);
+  // the film begins at the throw's first picture (the look, 24.12): the held torch is a view of another size until its own pictures are drawn
+  await shot('the torch burns in the hand');
   if (!last().flame) throw new Error('no flame in the hand: ' + JSON.stringify(last()));
   await page.eval(`(void __game.world.throwPress(), 1)`);
-  await hold('the throw is charged', held / 1000);
+  for (let i = 0; i < Math.round((FPS * held) / 1000); i++) await page.eval(`window.__step(${dt})`);
+  rmSync(join(out, 'frames'), { recursive: true, force: true });
+  mkdirSync(join(out, 'frames'), { recursive: true });
+  rows.length = 0;
+  n = 0;
   await page.eval(`(void __game.world.throwRelease(), 1)`);
   // to the picture in which nothing is in the hand or in the air any more and the torch lies
   let flew = false;
   for (let i = 0; i < FPS * 6; i++) { await shot('the throw'); if (last().air.length > 0) flew = true; else if (flew) break; }
   if (!flew || last().lying.length !== 1) throw new Error('the torch did not fly or does not lie: ' + JSON.stringify(last()));
-  await hold('it burns where it fell', 6);
+  await hold('it burns where it fell', 9.5);
   const end = last();
   const seen = [end.feet, end.lying[0]!.px];
   if (seen.some(([x, y]) => x! < 100 || x! > 1820 || y! < 60 || y! > 1020)) throw new Error('the thrower or the torch is outside the frame: ' + JSON.stringify(seen));
@@ -132,5 +137,8 @@ try {
   const got = Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', join(out, 'clip.mp4')], { encoding: 'utf8' }).trim().replace(/,$/, ''));
   if (got === n) rmSync(join(out, 'frames'), { recursive: true, force: true });
   else console.error(`the clip holds ${got} of ${n} pictures: frames/ is kept`);
+  // the gate on the clip just written, beside it; its verdict never changes the film's own code
+  const gate = spawnSync('pnpm', ['-s', 'clip:gate', join(out, 'clip.mp4'), '--meta', join(out, 'meta.json')], { encoding: 'utf8', timeout: 900_000 });
+  writeFileSync(join(out, 'gate.log'), `${gate.stdout ?? ''}${gate.stderr ?? ''}\nexit ${gate.status}\n`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
