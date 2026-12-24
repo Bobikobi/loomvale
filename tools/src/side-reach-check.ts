@@ -118,7 +118,7 @@ export function checkSideReach(a: Assembled): Issue[] {
       const fault = reachFault(r);
       if (fault !== null) {
         issues.push({
-          file: `content/kit/${kitId}/${s.file}`,
+          file: `${kit.rel}/${s.file}`,
           where: `art.sidereach.${kitId}:${name}`,
           message: `${fault}. A side gait needs a leg pushing off behind the body (the shipped human jog: 0.16 ahead, 0.22 behind).`,
           level: 'error',

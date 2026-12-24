@@ -134,7 +134,13 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     const refs = [standing];
     const empty = emptyOf(resource, standing);
     if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
-    const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
+    const stages = new Map(refs.map((ref) => {
+      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite);
+      // a small plant (a herb, a mushroom patch) has a foot of a quarter tile at most: she leans past it. A trunk, a rock and a wide bush stop her as before.
+      const [first, last] = [feet[0], feet.at(-1)];
+      const small = !resource.solid && first && last && last.x - first.x + 2 * first.r <= ART_PX / 4;
+      return [ref, small ? [{ ...first, lean: last.x }, ...feet.slice(1)] : feet];
+    }));
     return [{ id, resource, standing, stages }];
   });
   // the list is joined again only when the trunks, a node's foot or the camp's pieces changed: the walker takes the same list as the same feet, and it is not made anew every frame

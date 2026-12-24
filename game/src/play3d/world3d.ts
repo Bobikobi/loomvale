@@ -43,7 +43,7 @@ import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, pickOf } from '../lore';
-import { emptySlots, slotContent } from '../places';
+import { emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
@@ -1409,7 +1409,7 @@ export class World3D implements WorldView {
     if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile, top };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
-    if (fog && x === faced[0] && y === faced[1]) {
+    if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
     }
     return undefined;

@@ -22,6 +22,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FeelLog } from './clip-gate-feel';
@@ -47,6 +48,12 @@ export interface Figures {
   /** the frame interval: p99 and the share of intervals over 33.3 ms, per cent (the hitch check, not a bar) */
   interval: { p50: number; p99: number; over_33ms_pct: number };
   counters?: Counters;
+  /** what the night history keeps of a run (tools/src/night-rows.ts) */
+  load_end?: number;
+  power?: string;
+  start_tile?: [number, number];
+  worst_ms?: number;
+  over50?: number;
 }
 
 const clock3 = (xs: readonly number[]): Clock3 => ({ p50: pct(xs, 0.5), p90: pct(xs, 0.9), p99: pct(xs, 0.99) });
@@ -71,6 +78,8 @@ export function figuresOf(scene: string, log: FeelLog): Figures {
     ...(gpu.length > 0 ? { gpu: clock3(gpu) } : {}),
     interval: { p50: pct(dt, 0.5), p99: pct(dt, 0.99), over_33ms_pct: dt.length ? (100 * dt.filter((v) => v > 33.3).length) / dt.length : 0 },
     ...(counters ? { counters } : {}),
+    ...(log.power ? { power: log.power } : {}),
+    ...(dt.length ? { worst_ms: Math.max(...dt), over50: dt.filter((v) => v > 50).length } : {}),
   };
 }
 
@@ -244,13 +253,17 @@ export async function main(argv: readonly string[]): Promise<number> {
   console.log(`power: ${powerSource()}; scenes: ${a.scenes.map((s) => s.name).join(', ')}; ${a.anyLoad ? 'any load (milliseconds withheld above load 3)' : 'waits for a 1-minute load of 3 or less'}`);
   const rows: Row[] = [];
   const verdicts: Verdict[] = [];
+  const each: Figures[] = [];
   for (const scene of a.scenes) {
     const runs: Figures[] = [];
     let failed: string | undefined;
     for (let n = 1; n <= a.runs && !failed; n++) {
       try {
         const log = await recordFeel({ dist: a.dist, scene: scene.name, b6: true, ...(a.anyLoad ? { anyLoad: true } : {}), label: `${scene.name} ${n}/${a.runs}` });
-        runs.push(figuresOf(scene.name, log));
+        const start = (log as { meta?: { start_tile?: [number, number] } }).meta?.start_tile;
+        const figures: Figures = { ...figuresOf(scene.name, log), load_end: Number(loadavg()[0]!.toFixed(2)), ...(start ? { start_tile: start } : {}) };
+        runs.push(figures);
+        each.push(figures);
       } catch (err) {
         if (!(err instanceof FeelRunError)) throw err;
         failed = err instanceof LoadRefused ? `the laptop was not quiet: ${err.message}` : err.message;
@@ -273,7 +286,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (a.out) {
     mkdirSync(a.out, { recursive: true });
     writeFileSync(join(a.out, 'speed-lines.md'), `${lines.join('\n')}\n`);
-    writeFileSync(join(a.out, 'speed-lines.json'), `${JSON.stringify({ stamp, note: a.note, dist: a.dist, rows, verdicts, code }, null, 2)}\n`);
+    writeFileSync(join(a.out, 'speed-lines.json'), `${JSON.stringify({ stamp, note: a.note, dist: a.dist, rows, runs: each, verdicts, code }, null, 2)}\n`);
   }
   const pending = a.pending ? pendingLine(verdicts, rows, a.note, stamp) : undefined;
   if (pending) sendPending(pending);
