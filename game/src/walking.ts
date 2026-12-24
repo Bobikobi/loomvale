@@ -1029,7 +1029,7 @@ function faceAhead(p: Point, held: Point, open: Open, shape: Outline, faces: rea
 }
 
 /**
- * One piece of the walk among round feet. `motion` is the held way times the piece's length and never changes inside the piece. Four rules:
+ * One piece of the walk among round feet. `motion` is the held way, or its lean before a small plant (`leanAside`), times the piece's length and never changes inside the piece. Four rules:
  * 1. She travels along the projection of the HELD motion (never of what an earlier contact left of it) onto everything she touches now: the tile walls the held motion
  *    presses on, the feet she touches, the flats of the joined pairs. When nothing forward is left she stands. A slide never steps back.
  * 2. A LONE foot the slide cannot pass (met nearly head-on, or met while a wall turns her onto it): the first time, she looks which way round it is open (the side she

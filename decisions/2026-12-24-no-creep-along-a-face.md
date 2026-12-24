@@ -1,0 +1,6 @@
+## 2026-12-24 ✅ The walk goes along a face it meets almost square at half her pace, or stands; it never inches
+- **The rule:** where a slide keeps under half the pace, the same slide is run 40 art px ahead (`faceAhead`, `game/src/walking.ts`). The face ends there: she goes along it at half her pace to its end. No end near and under 0.32 of the pace: she stands, and walks on from 0.36.
+- **Evidence:** the pose turns by the distance walked (11 art px a pose from the side), so a slide 3 degrees off square held one pose for up to 209 frames. On 1,200 walks of the valley with keys, walks with a pose held over 12 frames fell from 106 to 0; 1,139 end where they did.
+- **Not taken:** a least speed for the pose alone: her legs would step on the spot. A sidestep along the face stays refused (2026-12-16, the held-key freeze).
+- **What it costs:** a stick held a few degrees off a long wall stands where it used to inch along. Up to 0.1 ms a frame while she stands against a face.
+- **Retry when:** a stick's small angle along a long wall is felt as being caught. On open tile walls with no foot near the older tile slide still inches (3 of 1,800 stick walks). **Model:** Claude Opus 5.6. **Test:** `game/test/walk-creep.test.ts`.
