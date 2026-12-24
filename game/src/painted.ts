@@ -81,7 +81,7 @@ import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitte
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
-import { FootShade, Kept } from './painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
 import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
@@ -1085,8 +1085,9 @@ export class PaintedMount {
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
   private rows: LightRow[] = [];
-  /** which pieces' feet lie in another piece's shadow (shadeObjects), and the cast sun of the minute asked for last (castSun) */
-  private footShade?: FootShade;
+  /** how much of each piece's foot lies in another piece's shadow (shadeObjects), which piece is the wood's mass, and the cast sun of the minute asked for last (castSun) */
+  private shadeShare?: ShadeShare;
+  private shadeMass?: boolean[];
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
   private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
@@ -5242,7 +5243,11 @@ export class PaintedMount {
     const minute = Math.floor(this.minuteNow());
     // the day's evening may be chosen, or a new sky may change it, within a minute: the mist takes its tones from that evening's grade
     const graded = this.world.gradedRows;
-    if (!force && minute === this.litMinute && graded === this.litGraded) return;
+    if (!force && minute === this.litMinute && graded === this.litGraded) {
+      // the minutes round this one, one a frame after a jump of the clock or a new piece; the tints are laid again once all are in
+      if (this.lit && this.shadeShare?.next()) this.shadeObjects(this.lit);
+      return;
+    }
     this.litMinute = minute;
     this.litGraded = graded;
     const table = sunTableOf(this.bundle.params.light?.sun as never);
@@ -5330,13 +5335,22 @@ export class PaintedMount {
     return l.cover === undefined || this.hold.has('oldcover') ? coverDeep(l.elev) : l.cover;
   }
 
-  /** How much of another piece's shadow lies on each piece's foot, the standard's rule, as a tint that takes that share of the sun away. */
+  /** How much of another piece's shadow lies on each piece's foot (painted-foot-shade.ts ShadeShare), as a tint that takes that share of the sun away. */
   private shadeObjects(l: Lit): void {
     const objs = this.scene.objects;
     if (!this.hasAlpha()) return;
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
-    const mass = objs.map((o) => this.massOf(o));
-    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128);
+    const mass = (this.shadeMass ??= objs.map((o) => this.massOf(o)));
+    let shaded: Float32Array | undefined;
+    if (!this.hold.has('shadow')) {
+      if (!this.shadeShare) {
+        const foot = new FootShade(objs, FOOT_POINTS.points);
+        const solid = (j: number, r: number, c: number): boolean => this.alphaAt(objs[j]!, r, c) >= 128;
+        this.shadeShare = new ShadeShare(foot, objs.length, (m) => foot.at(litAt(this.rows, m, this.hold.has('twohours')), mass, solid));
+      }
+      this.shadeShare.set(((this.litMinute % 1440) + 1440) % 1440, this.piecesVersion);
+      shaded = this.shadeShare.shown;
+    }
     objs.forEach((o, i) => {
       const s = shaded?.[i] ?? 0;
       let v = 1 - s * l.al * this.sunWeather * 0.85;
@@ -7201,6 +7215,9 @@ export class PaintedMount {
       if (l.cover) l.cover.push = 0;
       l.spr.setFrame(`${l.o.i}:0`);
     }
+    // which pieces shade and which hours they are read at hang on the levers: worked out anew
+    this.shadeMass = undefined;
+    this.shadeShare = undefined;
     this.litMinute = -1;
   }
 

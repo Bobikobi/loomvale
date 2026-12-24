@@ -252,7 +252,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
       sunWeather: 1,
       pieceAlpha: new Map([[0, new Uint8Array(1)]]),
       tiles: {},
-      footShade: { at: () => [1] },
+      shadeShare: { set: () => undefined, shown: [1] },
       massOf: () => false,
       alphaAt: () => 255,
       meshes: new Map([[spr, m]]),
