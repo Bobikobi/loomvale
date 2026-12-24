@@ -28,6 +28,8 @@ import {
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
+import { MANY_POSES_PER_S_MAX, checkDrawings } from './clip-gate-many';
+import { CLIP_LIMITS } from './standards/clip-score';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
 import { readBoard } from './board';
@@ -1218,6 +1220,29 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
   return undefined;
 }
 
+/** The joints file of a sheet: beside it, under its name. */
+export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
+
+/**
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for, and at most 60 drawings a
+ * second at the pace of its gait (a jog's poses are laid `WALK_POSE_STRETCH` further apart, which only lowers it). A walk sheet over 30 a second that names none is refused too.
+ */
+export function shortHoldProblem(s: { w: number; h: number; frames: number; clip?: { view: string; verb: string; hold_ms?: number; travel_mpx?: number; fit_permille?: number } }, abs: string): string | undefined {
+  if (!s.clip || (!['jog', 'slow_walk'].includes(s.clip.verb) && s.clip.hold_ms === undefined)) return undefined;
+  const rate = s.clip.travel_mpx === undefined ? undefined : (s.clip.verb === 'jog' ? CLIP_LIMITS.PACE_WALK : CLIP_LIMITS.PACE_SLOW_WALK) / ((s.clip.travel_mpx * (s.clip.fit_permille ?? 1000)) / 1e6);
+  if (s.clip.hold_ms === undefined) {
+    if (rate === undefined || rate <= CLIP_LIMITS.POSES_PER_S_MAX) return undefined;
+    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk of close drawings may show more, and it names its hold_ms`;
+  }
+  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  if (rate === undefined) return 'a hold_ms is for a walk drawn for the distance: the clip names no travel_mpx';
+  if (rate > MANY_POSES_PER_S_MAX) return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${MANY_POSES_PER_S_MAX}`;
+  const joints = jointsFileOf(abs);
+  const bad = checkDrawings({ sheet: readFileSync(abs), cellWidth: s.w, cellHeight: s.h, ...(existsSync(joints) ? { joints: readFileSync(joints, 'utf8') } : {}) }, s.frames).filter((c) => !c.pass);
+  return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
+}
+
 /**
  * V-1: every sprite exists, has the published size, and uses the core palette and its own declared ramps;
  * and it is drawn rich at 64 px per tile unless the core kit still waits to redraw it (DECISIONS.md, 2026-10-23).
@@ -1294,6 +1319,8 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       } else {
+        const hold = shortHoldProblem(s, abs);
+        if (hold) issues.push({ file: kitFile, where: `${where}.clip.hold_ms`, message: hold, level: 'error' });
         const cut = ownCellProblem(name, s, png);
         if (cut) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: cut, level: 'error' });
       }

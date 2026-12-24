@@ -2198,6 +2198,13 @@ export const ClipBody = Type.Object(
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
     lead: Type.Optional(Int(1, 63, 'How many first frames play once on entering painted rest before the idle loops. Less than the sheet\'s frames. Left out, the whole sheet loops.')),
     travel_mpx: Type.Optional(Int(1, 384000, 'Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.')),
+    hold_ms: Type.Optional(
+      Int(
+        12,
+        32,
+        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+      ),
+    ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(
       Int(
