@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { nightAt, poolHour } from '../src/light';
+import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
 
@@ -48,7 +49,7 @@ function town() {
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
     lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
-    poolCasters: vi.fn(() => []), townCasters: () => [],
+    poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
   });
   const at = (minute: number): void => {
     w['night'] = nightAt(minute);
@@ -147,7 +148,7 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   const frame = (minute: number): void => {
     at(minute);
     const scene = w as unknown as { refreshFires(s: unknown): void; flamesOverPool(): void };
-    scene.refreshFires({ state: { player: { camp: [...campLit] } } });
+    scene.refreshFires({ tick: tickOf(minute), state: { player: { camp: [...campLit] } } });
     scene.flamesOverPool();
   };
   frame(1350);
@@ -164,6 +165,11 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   expect([shown.has(spr), spr.visible]).toEqual([false, true]);
   expect(casts).toHaveBeenLastCalledWith(spr, true);
   expect(seen.at(-1), 'shown when the pool is asked to take it').toBe(true);
+  // a built ring is a body for as long as a fire lights the ground, not from the night's strength at 19:18: at 18:30 the pool lifted its grey stones as ground, to white
+  for (const [minute, body] of [[720, false], [989, false], [990, true], [1110, true], [1170, true], [449, true], [450, false]] as const) {
+    frame(minute);
+    expect(casts, `at ${minute}`).toHaveBeenLastCalledWith(spr, body);
+  }
 });
 
 test('a camp fire in the painted ring is no body of the night: the mark, then the burning loop, stand over the pools as copies, and only in view', () => {

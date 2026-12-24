@@ -126,6 +126,41 @@ async function counter(page: Page): Promise<Counter> {
   return page.waitFor<Counter>(COUNTER, 'the counter');
 }
 
+/** The counter as it opens: what of the first row is in the goods' window without a scroll, and any title or heading its edge cuts. */
+const AS_OPENED = `(() => {
+  const top = document.querySelector('.panel.shop .window-top');
+  const view = top.getBoundingClientRect();
+  const foot = Math.min(view.bottom, innerHeight);
+  const inside = (el) => { const r = el.getBoundingClientRect(); return r.top >= view.top - 0.5 && r.bottom <= foot + 0.5; };
+  const row = top.querySelector('.shop-group .row');
+  const buy = row.querySelector('button');
+  const b = buy.getBoundingClientRect();
+  return {
+    scrolled: top.scrollTop,
+    row: inside(row),
+    price: inside(row.querySelector('.price')),
+    button: inside(buy) && buy.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)),
+    spare: Math.round(foot - row.getBoundingClientRect().bottom),
+    cut: [...top.querySelectorAll('.cell-title, .shop-group-name')].filter((el) => el.getBoundingClientRect().top < foot && !inside(el)).map((el) => el.textContent),
+  };
+})()`;
+
+async function opensOnGoods(page: Page, where: string): Promise<void> {
+  const s = await page.eval<{ scrolled: number; row: boolean; price: boolean; button: boolean; spare: number; cut: string[] }>(AS_OPENED);
+  if (s.scrolled || !s.row || !s.price || !s.button || s.cut.length) throw new Error(`${where} does not open on a whole row of goods: ${JSON.stringify(s)}`);
+  // and at the foot of the goods the group strip is still at their top
+  const stays = await page.eval<boolean>(`(() => {
+    const top = document.querySelector('.panel.shop .window-top');
+    top.scrollTop = top.scrollHeight;
+    const jump = top.querySelector('.shop-jump').getBoundingClientRect();
+    const view = top.getBoundingClientRect();
+    top.scrollTop = 0;
+    return jump.top >= view.top - 0.5 && jump.top < view.top + 60;
+  })()`);
+  if (!stays) throw new Error(`${where}: the group strip scrolls away with the goods`);
+  console.log(`${where} opens on a whole row, ${s.spare} px to spare under it`);
+}
+
 /** Talks to a keeper through the page's own dialog and picks Trade. */
 async function trade(page: Page, viewport: Viewport, npc: string): Promise<Counter> {
   await page.eval(`window.__game.ui.closeAll(); void window.__game.ui.talk(${JSON.stringify(npc)})`);
@@ -187,7 +222,14 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   // Pell's shop: the stock in named groups, every offer in one, drawn, priced and saying what it does
   let c = await trade(page, viewport, 'core/trader');
   if (!c.title.includes("Pell's shop")) throw new Error(`the counter is titled "${c.title}"`);
-  if (c.plaqueVisible === viewport.mobile) throw new Error(`the counter plaque should be ${viewport.mobile ? 'hidden' : 'visible'}`);
+  if (!c.plaqueVisible) throw new Error('the counter does not show whose it is');
+  if (viewport.mobile) {
+    const ownLine = await page.eval<boolean>(`(() => {
+      const band = document.querySelector('.panel.shop .window-band'), stock = band.parentElement, pad = getComputedStyle(stock);
+      return band.getBoundingClientRect().width >= stock.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 1;
+    })()`);
+    if (!ownLine) throw new Error('the counter title does not keep a line of its own');
+  }
   expectGroups(
     c,
     [
@@ -200,6 +242,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   );
   if (c.jump.length !== 4 || !c.jump[0]!.startsWith('Tools')) throw new Error(`the strip reads ${JSON.stringify(c.jump)}`);
   await shot('pell');
+  if (viewport.mobile) await opensOnGoods(page, "Pell's shop");
   log(`Pell: ${c.groups.map((g) => `${g.name} ${g.rows.length}`).join(', ')}`);
 
   // the strip jumps to a group, and a buy from it works

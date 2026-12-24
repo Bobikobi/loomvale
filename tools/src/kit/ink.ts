@@ -4,7 +4,8 @@
  * the border of its frame, becomes ink. The pass recolours the sprite's own edge pixels: it adds no ring
  * outside the silhouette and never changes the size. It is idempotent.
  *
- * `pnpm kit:ink` applies it in place to the density 4 sprites of the core kit (not the ground tiles).
+ * `pnpm kit:ink <kit folder>` applies it in place to that kit's density 4 sprites (not the ground tiles). The folder
+ * is asked for: a bare run used to repaint the core kit under a creator who meant their own.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -183,8 +184,12 @@ export function inkKit(kitDir: string, root = ROOT): string[] {
 }
 
 function runCli(args: readonly string[]): void {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const dir = resolve(args[0] ?? join(here, '../../../content/kit/core'));
+  if (args[0] === undefined) {
+    process.stderr.write('Name the kit folder: pnpm kit:ink content/kit/<your-handle> (content/kit/core for the core art). Nothing was changed.\n');
+    process.exitCode = 2;
+    return;
+  }
+  const dir = resolve(args[0]);
   const changed = inkKit(dir);
   process.stdout.write(`${changed.length} sprite(s) changed${changed.length > 0 ? `: ${changed.join(', ')}` : ''}\n`);
 }
