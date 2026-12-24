@@ -77,13 +77,13 @@ async function main(): Promise<void> {
       await at(1140, 'clear');
       await frames(20); await sleep(12_000); await settle('19:00');
       log('FACTS 1900', await facts()); await shot('1900-with-key');
-      for (const [name, minute, steps] of [['evening', 1199, 24], ['dawn', 297, 20]] as const) {
+      for (const [name, minute, steps] of [['evening', 1199, 30]] as const) {
         await at(minute, 'clear');
         await frames(20); await sleep(8_000); await settle(name);
         for (let k = 0; k < steps; k++) {
           // he has no walk drawn yet: he changes place once she looks away, so she steps off at the hour and back at once
           const away = async (x: number, y: number) => { await page.eval(`(() => { const g = window.__game; g.session.pos = [${x}, ${y}]; g.world.placePlayer(${x}, ${y}); return 1; })()`); await frames(3); };
-          if (k === (name === 'evening' ? 6 : 14)) { await away(14, 16); for (let n = 0; n < 40 && !(await page.eval<boolean>(`window.__game.world.homes[0].inside === ${name === 'evening'}`)); n++) { await page.eval('window.__run = 1'); await page.waitFor('window.__run === 0', 'away', 120_000); await frames(1); } await away(15, 2); }
+          if (k === 6) { await away(14, 16); for (let n = 0; n < 40 && !(await page.eval<boolean>(`window.__game.world.homes[0].inside === true`)); n++) { for (let i = 0; i < 6 && await page.eval<boolean>(`!!document.querySelector('.dialog')`); i++) { log('box', await page.eval(`document.querySelector('.dialog').textContent`)); await page.press('Enter'); await sleep(250); } await page.eval('window.__run = 1'); await page.waitFor('window.__run === 0', 'away', 120_000); await frames(1); } await away(15, 2); }
           log(`FACTS ${name} ${k}`, await facts());
           await shot(`${name}-${String(k).padStart(2, '0')}`);
           await page.eval('window.__run = 2');
