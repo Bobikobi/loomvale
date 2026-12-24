@@ -42,11 +42,11 @@ export const SCALE_KINDS: readonly ScaleKind[] = [
   { kind: 'horse', floor: 1.25, words: [['horse']] },
   // trees and plants (STYLE 1b; pines and palms NATURE 1)
   // a sapling is no young tree: it reaches a person's height, no more (NATURE 1 gives it no row; the owner may set it)
-  { kind: 'sapling', floor: 1, words: [['sapling']] },
+  { kind: 'sapling', floor: 1, words: [['sapling']], not: ['pine'] },
   { kind: 'young tree', floor: 2, words: [['young', 'tree']] },
   { kind: 'dead tree', floor: 2.5, words: [['dead', 'tree']] },
-  // a stage of a pine on its way up, its stump and its cut end are no grown pine: object-sizes.ts holds their heights
-  { kind: 'pine', floor: 4, ceil: 5, words: [['pine'], ['fir']], not: ['young', 'stump', 'cut'] },
+  // a pine on its way up and a pine's stump are no grown pine: object-sizes.ts holds their heights, beside the painting's own small pines; a cut end is a part of a trunk, as wide as the trunk it lies on
+  { kind: 'pine', floor: 4, ceil: 5, words: [['pine'], ['fir']], not: ['young', 'sapling', 'stump', 'cut'] },
   { kind: 'palm', floor: 3, ceil: 4, words: [['palm'], ['cypress']] },
   // the glade fig is a tree to the owner (31.10: "the fig tree is the size of the character"), and a small one: a fig kept low for picking is 2.8 m,
   // which the size table of 19.12 (object-sizes.ts, newer than the grown tree's floor) draws at 80 art px, 1.6 of today's figure of 50. A floor here is

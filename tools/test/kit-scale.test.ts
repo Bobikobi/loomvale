@@ -43,8 +43,8 @@ describe('which kind a sprite is', () => {
   });
 
   test("a pine's young stages, its stump and a cut end are held to no grown tree's floor", () => {
-    expect(['props/young_pine', 'props/pine_stump', 'props/pine_cut', 'props/pine_cut_small', 'props/oak_cut', 'props/oak_cut_small'].map((n) => scaleKindOf(n))).toEqual(Array(6).fill(undefined));
-    expect(scaleKindOf('props/pine_sapling')?.kind).toBe('sapling');
+    expect(['props/young_pine', 'props/pine_sapling', 'props/pine_stump', 'props/pine_cut', 'props/pine_cut_small', 'props/oak_cut', 'props/oak_cut_small'].map((n) => scaleKindOf(n))).toEqual(Array(7).fill(undefined));
+    expect(scaleKindOf('props/sapling')?.kind).toBe('sapling');
     expect(scaleKindOf('props/pine_b')?.kind).toBe('pine');
   });
 
