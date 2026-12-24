@@ -307,6 +307,8 @@ interface WorldShape extends Phaser.Scene {
   noCast: Set<Phaser.GameObjects.GameObject>;
   /** the tiles of the land's doors into a room (world.ts roomDoorTiles); absent on a scene without rooms */
   roomDoorTiles?(): readonly (readonly [number, number])[];
+  /** lights the windows that follow the one who lives there (world.ts lightHomes): asked once as the windows are made */
+  lightHomes?(): void;
   /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
@@ -5258,7 +5260,14 @@ export class PaintedMount {
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
       this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows')) ?? 0;
+      this.world.lightHomes?.();
     }
+  }
+
+  /** The windows of the house whose room door stands on `door` follow the one who lives there (home-hours.ts homeLamp); undefined gives them back their house's own minutes. A change is a fade, one step a call, unless it is `atOnce`. */
+  lightHome(door: readonly [number, number], share: number | undefined, atOnce: boolean): void {
+    const house = this.doors?.houseOf(door);
+    if (house !== undefined) this.windows?.follow(house, share, this.minuteNow(), atOnce);
   }
 
   /** Every window's glass of the land's pieces, [x0, y0, x1, y1] in scene px (a scene px is an art px of the standing mask). */

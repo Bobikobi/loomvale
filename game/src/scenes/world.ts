@@ -142,7 +142,7 @@ import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakR
 import { hitstopMs } from '../feel';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
-import { JUMP_MS, LEFT_OUTSIDE, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
+import { JUMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
 import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
@@ -176,7 +176,7 @@ import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, Wa
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
-import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
+import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
@@ -443,6 +443,9 @@ interface Alive {
   walking?: boolean;
 }
 
+/** the share of a latch's level a character's own door sounds at, beside hers */
+const HOME_LATCH = 0.6;
+
 /** A character with a house (home-hours.ts): drawn at their place, or at home and not in the valley at all. */
 interface Homebody {
   id: string;
@@ -460,6 +463,9 @@ interface Homebody {
   walk: { way: readonly Point[]; pace: WalkPace; walked: number; home: boolean; wait: number } | undefined;
   /** the tile they are spoken to on while she stands in their way (`npcAt`) */
   stopped: string | undefined;
+  /** the tick they came in at, -Infinity for whoever a jump of the clock put there; and the ms their door still needs to fall into its latch behind them */
+  cameIn: number;
+  shuts: number;
 }
 
 /** A standing figure's chest (feel.ts): its images (the fire's cut-out copy too), its id, its height in art px and the lift now showing. */
@@ -2605,7 +2611,7 @@ export class WorldScene extends Phaser.Scene {
       this.tops.set(key(t[0], t[1]), drawn);
       if (npc.home) {
         const left = this.has(LEFT_OUTSIDE) ? kitImage(this, cx, bottom, LEFT_OUTSIDE).setOrigin(0.5, 1).setDepth(bottom).setVisible(false) : undefined;
-        this.homes.push({ id, img, alive: own ? this.alive.at(-1) : undefined, tile: key(t[0], t[1]), x: cx, y: bottom, door: npc.home.door, left, inside: false, walk: undefined, stopped: undefined });
+        this.homes.push({ id, img, alive: own ? this.alive.at(-1) : undefined, tile: key(t[0], t[1]), x: cx, y: bottom, door: npc.home.door, left, inside: false, walk: undefined, stopped: undefined, cameIn: -Infinity, shuts: 0 });
       }
     }
   }
@@ -2618,6 +2624,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s?.started || this.homes.length === 0) return;
     if (this.homeDoor) this.walkHomes(delta);
+    this.shutHomes(delta);
     const minute = minuteOfDay(this.b, s.tick);
     // while she is in a room or on her way into one nobody moves, and the look after it finds a clock that jumped
     if (minute === this.homesMinute || this.room || this.entering) return;
@@ -2628,9 +2635,14 @@ export class WorldScene extends Phaser.Scene {
     if (held && jumped) return;
     this.homesMinute = minute;
     this.homesTick = s.tick;
-    if (held) return;
+    if (held) {
+      // the clock runs on under a box, and a window with it: one that closes after his hours finds him leaving a dark house
+      this.lightHomes(false);
+      return;
+    }
     for (const h of this.homes) {
       const want = homeNow(this.b, s.state, h.id, s.tick);
+      if (jumped) h.cameIn = -Infinity;
       if (h.walk) {
         if (jumped) this.placeHome(h, want);
         continue;
@@ -2647,15 +2659,45 @@ export class WorldScene extends Phaser.Scene {
         // one door swings for one character at a time: the next one waits their turn
         clear: !this.homeDoor && !onWay(way, [this.player.x, this.player.y], T * 0.6),
       });
-      if (move === 'place') this.placeHome(h, want);
-      else if (move === 'walk' && pace) {
+      if (move === 'place') {
+        this.placeHome(h, want);
+        // out of her view and not over a jump of the clock: she hears the door behind her, and the lamp takes its moment
+        if (!jumped) {
+          if (want) h.cameIn = s.tick;
+          this.latchHome(h);
+        }
+      } else if (move === 'walk' && pace) {
         h.walk = { way: want ? way : way.reverse(), pace, walked: 0, home: want, wait: want ? 0 : OPEN_MS + DOOR_BEAT_MS };
         this.homeDoor = h.door;
         this.npcAt.delete(h.tile);
         if (h.alive) h.alive.walking = true;
         this.castAs(h.img, 'moving');
+        if (!want) this.latchHome(h);
       }
     }
+    this.lightHomes(jumped);
+  }
+
+  /** The windows of every house whose owner goes home for this player: looked at once a game minute, and as the land's windows are made. */
+  lightHomes(atOnce = true): void {
+    const s = this.session;
+    if (!s?.started) return;
+    for (const h of this.homes) app.painted?.lightHome(h.door, homeLamp(this.b, s.state, h.id, s.tick, h.inside, h.cameIn), atOnce);
+  }
+
+  /** A door a character walked in through falls into its latch once it has swung shut. */
+  private shutHomes(delta: number): void {
+    for (const h of this.homes) {
+      if (!(h.shuts > 0)) continue;
+      h.shuts -= Math.min(100, delta);
+      if (h.shuts <= 0 && !this.room && !this.entering) this.latchHome(h);
+    }
+  }
+
+  /** The latch of a character's door, softer than her own, from where the door is. */
+  private latchHome(h: Homebody): void {
+    const [x, y] = [(h.door[0] + 0.5) * T, (h.door[1] + 1) * T];
+    sound.sfx('latch', { gain: HOME_LATCH, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / (10 * T))), heard: this.heardAt(x, y, 'world') });
   }
 
   /** The way from a character's place to the sill of their door, through the middle of the drawn opening where the land draws one. */
@@ -2683,6 +2725,10 @@ export class WorldScene extends Phaser.Scene {
       this.speakOnWay(h, ahead ? key(Math.floor(at.x / T), Math.floor((at.y - 1) / T)) : undefined);
       if (at.done) {
         this.placeHome(h, w.home);
+        if (w.home) {
+          h.cameIn = this.session?.tick ?? -Infinity;
+          h.shuts = CLOSE_MS;
+        }
         continue;
       }
       const ref = `${h.alive.prefix}${sheetPath(h.alive.spec.person, ahead ? 'idle' : 'walk', at.view)}`;
@@ -2732,6 +2778,8 @@ export class WorldScene extends Phaser.Scene {
   /** At home, or back at their place, at once. */
   private placeHome(h: Homebody, inside: boolean): void {
     h.inside = inside;
+    h.cameIn = -Infinity;
+    h.shuts = 0;
     this.speakOnWay(h, undefined);
     if (h.walk) this.homeDoor = undefined;
     h.walk = undefined;

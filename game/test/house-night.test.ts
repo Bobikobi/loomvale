@@ -242,3 +242,41 @@ describe("the valley's windows light one by one at dusk and go out one by one at
     expect(turns(20 * 60, 26 * 60 + 5, false)).toEqual(turns(20 * 60, 26 * 60 + 5, false));
   });
 });
+
+describe('a house whose windows follow the one who lives there (public #2009)', () => {
+  const house = 'aaaaaaaaaaaa';
+  const win = { house, obj: 0, piece: 0, box: [0, 0, 8, 8] as const, lamp: { x: 50, y: 50, head: 10 } };
+  const land = () => new PaintedWindows({} as never, [win, { ...win, house: 'bbbbbbbbbbbb' }], [{ visible: true, texture: { key: 'p' } } as never], 7, 390);
+  const view = { x: 0, y: 0, width: 100, height: 100 };
+  const NIGHT = 21 * 60;
+
+  it('is dark when it is told so, pane and pool, and the house beside it keeps its own minutes', () => {
+    const w = land();
+    expect(w.shareOf(house, NIGHT)).toBe(1);
+    w.follow(house, 0, NIGHT, true);
+    expect(w.shareOf(house, NIGHT)).toBe(0);
+    expect(w.shareOf('bbbbbbbbbbbb', NIGHT)).toBe(1);
+    expect(houseWindowLights(w.lamps(), NIGHT, view, 7, 390)).toHaveLength(1);
+  });
+
+  it('is lit when it is told so, past the hour it would have gone dark at', () => {
+    const w = land();
+    w.follow(house, 1, 4 * 60 + 30, true);
+    expect(w.shareOf(house, 4 * 60 + 30)).toBe(1);
+  });
+
+  it('fades to it in the steps of a house, never at a stroke, and goes back to its own minutes', () => {
+    const w = land();
+    const seen = [0, 0, 0].map(() => {
+      w.follow(house, 0, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(seen.map((v) => Math.round(v * 3))).toEqual([2, 1, 0]);
+    const back = [0, 0, 0].map(() => {
+      w.follow(house, undefined, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(back.map((v) => Math.round(v * 3))).toEqual([1, 2, 3]);
+    expect(w.own.has(house)).toBe(false);
+  });
+});
