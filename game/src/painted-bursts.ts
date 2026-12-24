@@ -18,6 +18,8 @@ export interface BitSpec extends FlightSpec {
   cuts: readonly (readonly [number, number, number, number])[];
   /** the outline of each cut, a row of `x` (kept) and `.` (left out) for each of its rows: a bit cut square reads as a tile. A cut without one is kept whole */
   shapes?: readonly (readonly string[])[];
+  /** cut from the piece as the land draws it (painted.ts `skinOf`), not from the kit's own picture */
+  skinned?: boolean;
   /** quarter turns a second while it is in the air; it lies still once it is down */
   spin: number;
 }
@@ -114,7 +116,7 @@ const chip = bit('fx-air-splinter', 'fallen_branches', [5, 3], [[13, 24, 5, 2], 
 /** the sandstone crumbs a foot sends off a ruin's floor */
 const grit = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-grit', 'rubble', [4, 3], [[97, 53, 3, 3], [81, 21, 4, 3], [96, 51, 2, 2]], 6)(style), shapes: [['.xx', 'xxx', 'xx.'], ['.xx.', 'xxxx', '.xx.'], ['xx', '.x']] });
 /** the chips a pick strikes off a stone, in the stone's own greys */
-const stoneChip = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-stone-chip', 'rock_stones', [4, 3], [[39, 44, 4, 3], [7, 42, 3, 3], [52, 41, 3, 2]], 6)(style), shapes: [['.xx.', 'xxxx', 'xxx.'], ['.xx', 'xxx', 'x..'], ['xx.', '.xx']] });
+const stoneChip = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-stone-chip', 'rock_stones', [4, 3], [[39, 44, 4, 3], [7, 42, 3, 3], [52, 41, 3, 2]], 6)(style), skinned: true, shapes: [['.xx.', 'xxxx', 'xxx.'], ['.xx', 'xxx', 'x..'], ['xx.', '.xx']] });
 /** what a hand strips off a plant: a long pointed straw leaf with no dark ring (the grove's own leaf, in a handful, reads as nuts) */
 const blade = (style: BurstStyle): BitSpec => ({ ...bit('fx-air-blade', 'log_fallen', [7, 3], [[8, 41, 7, 3], [11, 57, 7, 3]], 4)(style), ay: 22, life: [600, 1000], shapes: [['....xx.', '..xxxxx', 'xxxx...'], ['.xxx...', 'xxxxxx.', '....xxx']] });
 const clod = bit('fx-air-clod', 'dig_spot', [4, 3], [[13, 23, 4, 3], [13, 27, 3, 3]], 4);
