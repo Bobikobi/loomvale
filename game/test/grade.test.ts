@@ -230,12 +230,11 @@ describe('the sunset rows are one soft light', () => {
     const stone = applyGrade([189 / 255, 122 / 255, 85 / 255], at(1050));
     expect(stone[0]).toBeGreaterThan(stone[1] + 0.15);
   });
-  test('the afternoon keeps its look until 16:00: the held row lies on the line the table drew before', () => {
-    const noon = at(780);
-    // the 17:30 row until 23.12.2026
-    const before: GradeRow = { ...noon, mat: [1.325, -0.327, -0.203, 0.248, 1.225, -0.649, 0.317, -0.26, 0.553], gamma: 0.96, contrast: 0.484, sat: 1.004, shadow: [0.061, 0.112, 0.118], light: [-0.032, 0.028, 0.15], pool: 0.05, water: [1, 0, 0.75, 203, 0.5] };
-    for (const m of [840, 900, 960]) {
-      const was = gradeBetween(noon, before, (m - 780) / 270);
+  test('from 17:00 on the afternoon is as it was: the held row lies on the line the table drew before 24.12.2026', () => {
+    // the 16:00 row until 24.12.2026
+    const before: GradeRow = { ...IDENTITY_GRADE, k: 1, mat: [1.306, -0.32067, -0.09767, 0.24133, 1.14233, -0.45267, 0.26833, -0.189, 0.69533], gamma: 0.98033, contrast: 0.43667, sat: 1.04667, shadow: [0.035, 0.069, 0.08067], light: [-0.01, 0.003, 0.076], pool: 0.05, water: [0.66667, 0, 0.75, 203, 0.5] };
+    for (const m of [1020, 1030, 1040, 1050]) {
+      const was = gradeBetween(before, at(1050), (m - 960) / 90);
       for (const c of SAMPLE) applyGrade(c, at(m)).forEach((v, i) => expect(Math.abs(v - applyGrade(c, was)[i]!), `${c} at ${m}`).toBeLessThan(1 / 255));
     }
   });
