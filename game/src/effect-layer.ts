@@ -70,6 +70,9 @@ export interface LevelPicture {
   weight: number;
 }
 
+/** A level's picture at this share of its strength or more is the day's: from there down the night's pool has the light and the sparks stay as they are. */
+const DAY_WEIGHT = 0.5;
+
 /** The ring's colour (the core palette's paper, as `splashAt` drew it). */
 const RING_RGB = 0xf5f4ef;
 
@@ -253,11 +256,14 @@ export class EffectLayer {
   /** Lays a moment's parts on its spot and returns the ones it laid: a `ground` part on water, a flash with no body, a texture not made lay nothing. */
   moment(id: MomentId, spot: MomentSpot, now: number, motion: boolean): Part['fx'][] {
     const laid: Part['fx'][] = [];
+    // the row its bursts stand on, and what rises there: a level's light by day washes them out, so they lie over it and wear their look for it (painted-bursts.ts `litSpark`)
+    let row = spot.row ?? spot.y;
+    let overLight = false;
     for (const part of MOMENTS[id].parts) {
       // a burst and a ring are motion: with the motion group off only the light and the flash play
       if (!motion && (part.fx === 'burst' || part.fx === 'ground' || part.fx === 'ring')) continue;
       if (part.fx === 'burst') {
-        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, part.style, this.depth, (spot.row ?? spot.y) + 0.5)) laid.push('burst');
+        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, overLight && part.style === 'rise' ? 'rise-lit' : part.style, this.depth, row + 0.5)) laid.push('burst');
       } else if (part.fx === 'ground') {
         if (spot.ground && this.thrown(spot.ground, spot.x, spot.y, part.n, part.style, this.depth, spot.y + 0.5)) laid.push('ground');
       } else if (part.fx === 'ring') {
@@ -267,7 +273,13 @@ export class EffectLayer {
         const own = id === 'level' ? this.levelLight?.(spot.x, spot.y) : undefined;
         if (!own) {
           if (this.light(spot.x, spot.y - part.up, part.scale)) laid.push('light');
-        } else if (own.weight <= 0 || this.light(spot.x, spot.y - part.up, part.scale * own.scale, own.key, own.weight)?.setDepth(own.depth)) laid.push('light');
+        } else if (own.weight <= 0 || this.light(spot.x, spot.y - part.up, part.scale * own.scale, own.key, own.weight)?.setDepth(own.depth)) {
+          laid.push('light');
+          if (own.weight >= DAY_WEIGHT) {
+            row = Math.max(row, own.depth);
+            overLight = true;
+          }
+        }
       } else if (spot.body) {
         this.flash(spot.body, part.ms, now);
         laid.push('flash');
