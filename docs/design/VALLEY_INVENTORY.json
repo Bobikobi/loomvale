@@ -2472,7 +2472,7 @@
     {
       "id": "core/bridge-glint#0",
       "kind": "dig spot",
-      "where": "6,9",
+      "where": "5,9",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/axe",
