@@ -182,6 +182,8 @@ export interface PoolCaster {
   at?: readonly [number, number];
   /** while a gait's sheet shows: how many art px under her foot row (`view.footY`) the ground lies, the lowest row of her standing feet (painted.ts gaitGround). Her shades and her contact lie there */
   below?: number;
+  /** how many art px grass that cuts its legs lifts its shades and its contact over its ground (grass-rise.ts); left out, none. Never a part of its place: the body is not lit again for it */
+  rise?: number;
   /** shown at its drawn colours, not darkened by the hour (a light's own piece: kitart.ts selfLit, unlit by the pipeline): the knee reads its light from white, not from the night's */
   drawn?: boolean;
   /** its night lift by its twin (light.ts twinLift, body-twins.ts): the knee holds it under white from the base times this, and the pool's light takes over it (bodyMean); left out, 1 */
@@ -732,7 +734,7 @@ export class PaintedPool {
     const r = ct.raster!;
     // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
     const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART);
-    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', 0, cs.roots);
+    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', cs.rise ? -cs.rise : 0, cs.roots);
   }
 
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
@@ -881,7 +883,8 @@ export class PaintedPool {
     const brief = b0 < lights.length ? `;m${at[b0]!.join(',')},${radii[b0]},${gains[b0]!.map((g) => Math.round(g * 255)).join('.')}:${unlit.map((u) => `${u.key}#${u.frame}@${u.x},${u.y},${u.scaleX},${u.scaleY},${u.rotation}`).join('|')}` : '';
     // the ground's row under her gait: her idle may arrive in the middle of a walk and move it under the same frame
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
-    const key = `${casterKeys.join('|')}${lifts}${ground}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
+    const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
+    const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     if (key === this.drawn) {
       // a frame with nothing to draw makes the box a moment's light will take (`prepare` did, unless the page began at night or more lights came)
       if (!brief && !this.boxes[lights.length]) this.boxFor(lights.length);
@@ -923,7 +926,7 @@ export class PaintedPool {
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
     const herRaster = her >= 0 ? this.rasterFor(slots[her]!, casters[her]!, casterKeys[her]!, landOx, landOy) : undefined;
     const herDrop = herRaster ? this.dropOf(herRaster, casters[her]!) : 0;
-    if (herRaster && suns.length) for (const e of this.herShadesOf(herRaster, suns, world.shadowBlur ?? 0, true, undefined, false, herDrop)) shades.push({ ...e, of: her });
+    if (herRaster && suns.length) for (const e of this.herShadesOf(herRaster, suns, world.shadowBlur ?? 0, true, undefined, false, herDrop - (casters[her]!.rise ?? 0))) shades.push({ ...e, of: her });
     if (!this.noPieceShade) {
       const pl = this.pieceLights(lasting);
       for (let c = 0; c < casters.length; c++) {
@@ -1197,7 +1200,7 @@ export class PaintedPool {
           bc[3]! += performance.now() - tc;
         }
         if (cn && cs.her) this.herContact = true;
-        if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (c === her ? herDrop : 0) + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
+        if (cn) map.stamp(cn.key, undefined, (cn.at[0] + (landOx - ox) * ART) * up, (cn.at[1] + (c === her ? herDrop : 0) - (cs.rise ?? 0) + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0, blendMode: Phaser.BlendModes.MULTIPLY });
       }
       takeOut();
       const last = laid.find((e) => e.cs.over)?.ct;

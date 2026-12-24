@@ -2050,6 +2050,7 @@ export const ParamsBody = Type.Object(
         bolt_max_tiles: { ...Bounded, description: 'The farthest a den\'s bolt hole lies from its mouth, by the squared distance.' },
         throw_ms: { ...Bounded, description: 'Game milliseconds a thrown stone takes to leave the hand (HUNTING section 5, T0).' },
         strike_noise: { ...Bounded, description: 'Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9).' },
+        work_noise: { ...Bounded, description: 'Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal\'s ear added (HUNTING section 4). Over a weapon\'s strike and always under 8, the noise that starts a flight: the trunk coming down makes that one.' },
         fire_keep_day: { ...Bounded, description: 'Tiles a prey kind keeps from a burning fire on the ground by day (CREATURE_BEHAVIOUR section 2).' },
         fire_keep_night: { ...Bounded, description: 'The same by night: a lit circle nothing grazes in. At least the fire\'s safe ring and one tile more (the check).' },
         town_keep_day: { ...Bounded, description: 'Tiles a wild kind keeps from the town\'s cobbles by day (CREATURE_BEHAVIOUR section 2).' },

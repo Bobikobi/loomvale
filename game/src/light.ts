@@ -612,10 +612,10 @@ export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x
 
 /**
  * A painted land's lit windows now (track #1204, L13): each window is its house's, and its pool takes the hour's window gate times its house's own share (houseLit), in steps of
- * 1/20, so a house going dark fades its pool with its pane. None for a dark house, by day, or for a window whose pool cannot reach the view.
+ * 1/20, so a house going dark fades its pool with its pane. A house lit by the one who lives there brings its share itself (`own`, home-hours.ts homeLamp). None for a dark house, by day, or for a window whose pool cannot reach the view.
  */
 export function houseWindowLights(
-  windows: readonly (Lamp & { house: string; rank?: HouseRank; piece?: number; glass?: readonly [number, number] })[],
+  windows: readonly (Lamp & { house: string; rank?: HouseRank; own?: number; piece?: number; glass?: readonly [number, number] })[],
   minute: Minute,
   view: { x: number; y: number; width: number; height: number },
   seed: number,
@@ -626,7 +626,7 @@ export function houseWindowLights(
   const reach = lightNow(PAINTED_LIGHTS.window, FLAME_LEVELS).radius / 4;
   const out: ReturnType<typeof lampLights> = [];
   for (const [k, l] of windows.entries()) {
-    const share = Math.round(houseShare(l.house, minute, seed, l.rank, dawn, storm) * 20) / 20;
+    const share = Math.round(houseShare(l.house, minute, seed, l.rank, dawn, storm, l.own) * 20) / 20;
     if (share <= 0) continue;
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
     // `of`: the house that draws the window, which its light lights as its own, bounded (pool-casters.ts readyLights), below its glass's top (`glass`, its half size)
@@ -761,10 +761,10 @@ export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseR
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
 }
 
-/** What a house's windows show at a minute: the hour's window gate times the house's own share, and in a dark storm by day (`storm`) every house's at least that, whatever its own minutes. */
-export function houseShare(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn, storm: number = 0): number {
+/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) every house's at least that, whatever its own minutes. */
+export function houseShare(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn, storm: number = 0, own?: number): number {
   const gate = poolAt(minute, 'window');
-  return Math.max(storm, gate > 0 ? gate * houseLit(id, minute, seed, rank, dawn) : 0);
+  return Math.max(storm, gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
 }
 
 /** The game minutes a sleeping house's fire takes to burn down, and to draw again at the land's dawn (30 are 25 s of play). */

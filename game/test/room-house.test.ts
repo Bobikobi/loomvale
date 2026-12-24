@@ -57,8 +57,9 @@ describe('the keeper of a shop', () => {
       expect(open.has(`${i},${y + d}`), `before the counter at ${i}`).toBe(true);
       expect(faces.get(`${i},${y + d - 1}`)).toBe('talk');
     }
-    // the feet are covered by the counter, the head is over it
-    const feet = (h.host[1] + h.host[3]) * CELL;
+    // the feet are covered by the counter, and enough above them that nobody seems to stand on its edge; the head is over it
+    const feet = (h.host[1] + h.host[3]) * CELL + (h.hostDown ?? 0);
+    expect(feet - counter.box[1]).toBeGreaterThan(0.25 * BODY);
     expect(feet).toBeLessThan(counter.box[1] + counter.box[3]);
     expect(feet - BODY).toBeLessThan(counter.box[1]);
   });

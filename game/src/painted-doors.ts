@@ -89,6 +89,11 @@ export class PaintedDoors {
     }
   }
 
+  /** The house (piece id) the room door on `tile` belongs to; undefined when no leaf is drawn there. */
+  houseOf(tile: readonly [number, number]): string | undefined {
+    return this.entries.find((q) => q.door.room && q.door.tile[0] === tile[0] && q.door.tile[1] === tile[1])?.door.house;
+  }
+
   /** The opening of the room door on `tile`, in world px: its two edges and its sill; undefined when no leaf is drawn there. */
   opening(tile: readonly [number, number]): { left: number; right: number; sill: number } | undefined {
     const e = this.entries.find((q) => q.door.room && q.door.tile[0] === tile[0] && q.door.tile[1] === tile[1]);

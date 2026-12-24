@@ -123,4 +123,10 @@ describe('the storm by day', () => {
       for (const b of rects.slice(i + 1)) expect(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y).toBe(true);
     }
   });
+
+  test('a house whose people are out lights its windows in the storm too, and follows them without one', () => {
+    expect(houseShare('mill', at(20), 7, undefined, undefined, 0, 0)).toBe(0);
+    expect(houseShare('mill', at(20), 7, undefined, undefined, 0, 1)).toBe(poolAt(at(20), 'window'));
+    expect(houseShare('mill', NOON, 7, undefined, undefined, 0.8, 0)).toBe(0.8);
+  });
 });

@@ -6,7 +6,7 @@
  * In a storm by day a second image lies over each pane in the storm's colours (storm-light.ts STORM_PANE), as strong as the storm is dark. All of them are cut into one texture while the storm gathers.
  */
 import * as Phaser from 'phaser';
-import { houseRanks, houseShare, houseSmoke, type HouseRank, type Lamp } from './light';
+import { HOUSE_NIGHT, houseLit, houseRanks, houseShare, houseSmoke, type HouseRank, type Lamp } from './light';
 import { STORM_PANE } from './storm-light';
 import { paneGlow, type PaintedWindow, type PaneLook } from './window-glow';
 
@@ -52,6 +52,8 @@ export class PaintedWindows {
   readonly entries: Entry[] = [];
   /** the depth a pane lies at on a piece that is drawn row by row (painted-stand-draw.ts `over`); nothing for a piece drawn by its sprite */
   depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
+  /** the houses whose windows follow the one who lives there (home-hours.ts homeLamp), 0 to 1, in place of the house's own minutes */
+  readonly own = new Map<string, number>();
   /** each house's place among the land's houses, so the land holds the night's profile (light.ts HouseRank) */
   private readonly ranks: Map<string, HouseRank>;
   private stormTex?: { tex: Phaser.Textures.CanvasTexture; cells: [number, number][] };
@@ -72,13 +74,29 @@ export class PaintedWindows {
   }
 
   /** The windows' pools and lights, world px, each with its house for the night pool's share. */
-  lamps(): (Lamp & { house: string; rank?: HouseRank; piece: number; glass: readonly [number, number] })[] {
-    return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), piece: e.win.piece, glass: [(e.win.box[2] - e.win.box[0]) / 2, (e.win.box[3] - e.win.box[1]) / 2] as const }));
+  lamps(): (Lamp & { house: string; rank?: HouseRank; own?: number; piece: number; glass: readonly [number, number] })[] {
+    return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), own: this.own.get(e.win.house), piece: e.win.piece, glass: [(e.win.box[2] - e.win.box[0]) / 2, (e.win.box[3] - e.win.box[1]) / 2] as const }));
+  }
+
+  /** Brings a house's windows to the share the one who lives there gives them: at once, or one step of a house's own fade nearer, so a house lit by its minutes does not snap dark as they take it over, nor back. An undefined share gives the house back to its own minutes the same way. */
+  follow(house: string, share: number | undefined, minute: number, atOnce: boolean): void {
+    const now = this.own.get(house);
+    if (now === undefined && share === undefined) return;
+    const from = now ?? this.minutesOf(house, minute);
+    const to = share ?? this.minutesOf(house, minute);
+    const by = 1 / HOUSE_NIGHT.fade;
+    if (!atOnce && Math.abs(to - from) > by + 1e-6) this.own.set(house, from + Math.sign(to - from) * by);
+    else if (share === undefined) this.own.delete(house);
+    else this.own.set(house, share);
+  }
+
+  private minutesOf(house: string, minute: number): number {
+    return houseLit(house, minute, this.seed, this.ranks.get(house), this.dawn);
   }
 
   /** How lit a house's windows are at `minute` (0-1): the hour's window gate times the house's own share, as `step` shows its panes; 0 when `on` is false. A door's room light reads it. */
   shareOf(house: string, minute: number, on = true, storm = 0): number {
-    return on ? houseShare(house, minute, this.seed, this.ranks.get(house), this.dawn, storm) : 0;
+    return on ? houseShare(house, minute, this.seed, this.ranks.get(house), this.dawn, storm, this.own.get(house)) : 0;
   }
 
   /** How much smoke the chimney on a house's piece gives at `minute` (light.ts houseSmoke). A piece with no window on record has no hour to sleep by: it smokes on. */
