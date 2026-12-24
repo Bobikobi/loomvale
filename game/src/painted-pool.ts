@@ -490,6 +490,8 @@ export class PaintedPool {
   /** the map's texels to an art pixel: the camera's screen pixels to one (contact.ts PAINTED_SCREEN_PX_PER_ART_PX), so the ground's light is smooth at screen resolution while the bodies keep their art pixels (night-pool-smooth) */
   private up = 1;
   private drawn = '';
+  /** the steady pieces the last drawing left for the next frames (STEADY_FILLS): 0 when the pool shows all it was given */
+  waiting = 0;
   /** the last `update` had a light to lay */
   private live = false;
   /** a proof rig's tally per body (its sheet): [fills, fill ms, contact calls, contact ms] */
@@ -823,6 +825,7 @@ export class PaintedPool {
     for (const img of this.images) img.setVisible(on && !this.noPasses);
     if (!on) {
       this.drawn = '';
+      this.waiting = 0;
       this.herContact = false;
       this.herShadow = false;
       this.laid.clear();
@@ -879,6 +882,7 @@ export class PaintedPool {
       return;
     }
     this.drawn = key;
+    this.waiting = 0;
     if (this.why) {
       // a proof rig's tally of what moved in the key since the last drawing (a part can move together with another)
       const parts = [
@@ -1056,6 +1060,7 @@ export class PaintedPool {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
             this.drawn = '';
             this.counters.steadyWait++;
+            this.waiting++;
             ct = had?.raster?.count && had.place === casterKeys[c] && had.shown !== undefined ? had : undefined;
           } else {
             if (!fresh) {

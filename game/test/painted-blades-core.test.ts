@@ -422,6 +422,46 @@ describe("the grass's copies of the shadows", () => {
     copies.put('b', 'late', 2);
     expect(ask('b', 4000)).toBe('b first');
   });
+  it('after an hour behind a room every copy is old: the units in the view are asked for first, and the grass there is told before the rest are in', () => {
+    const copies = new ShadeCopies<string>();
+    const units = ['a', 'b', 'c', 'd', 'e', 'f'];
+    units.forEach((u, k) => copies.held(u, 1, k, () => 'old'));
+    // the two around the door are the ones read last, so by age alone they would come last
+    const seen = (u: string) => u === 'e' || u === 'f';
+    const order: string[] = [];
+    let told = 0;
+    for (let now = 60_000; order.length < units.length; now += 16) {
+      const u = copies.due(2, now, seen)!;
+      order.push(u);
+      copies.put(u, 'new', 2);
+      if (!told && !copies.owed(2, now, seen)) told = order.length;
+    }
+    expect(order).toEqual(['e', 'f', 'a', 'b', 'c', 'd']);
+    expect(told).toBe(2);
+  });
+  it('a unit in the view that is on its way is still owed; one outside it is not waited for', () => {
+    const copies = new ShadeCopies<string>();
+    for (const u of ['in', 'out']) copies.held(u, 1, 0, () => 'old');
+    const seen = (u: string) => u === 'in';
+    expect(copies.due(2, 5000, seen)).toBe('in');
+    expect(copies.owed(2, 5000, seen)).toBe(true);
+    copies.put('in', 'new', 2);
+    expect(copies.due(2, 5016, seen)).toBe('out');
+    expect([copies.owed(2, 5016, seen), copies.waiting()]).toEqual([false, true]);
+  });
+  it('just back from a room a unit drawn twice in the first frames is asked again at once, and is owed until its last drawing is in', () => {
+    const copies = new ShadeCopies<string>();
+    copies.held('in', 1, 0, () => 'old');
+    const seen = () => true;
+    expect(copies.due(2, 60_000, seen, 0)).toBe('in');
+    copies.put('in', 'first', 2);
+    // the second drawing comes 16 ms later: the usual second between two readings would hold the old hour's shade that long
+    expect([copies.due(3, 60_016, seen), copies.owed(3, 60_016, seen)]).toEqual([undefined, false]);
+    expect(copies.owed(3, 60_016, seen, 0)).toBe(true);
+    expect(copies.due(3, 60_016, seen, 0)).toBe('in');
+    copies.put('in', 'second', 3);
+    expect([copies.owed(3, 60_032, seen, 0), copies.peek('in')]).toEqual([false, 'second']);
+  });
   it('keeps a copy for a second, and as long as the sheets are the same', () => {
     const copies = new ShadeCopies<number>();
     let reads = 0;

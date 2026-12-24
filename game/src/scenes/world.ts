@@ -192,6 +192,8 @@ import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 const SMOKE_INSET = 30;
 /** How many frames the lamps' prepared step rests before the view is read again (preparePools). */
 const PREPARE_EVERY = 15;
+/** Updates the valley needs after a rest behind a room before it shows the hour as it is: the shadows, then the pool, then the shadows it leaves to the pool and their copies on the water and the grass. */
+const VALLEY_WAKE = 3;
 /** How far up the map a room's window looks, in tiles: past its own house, to the ground the back wall faces. */
 const WINDOW_VIEW = 9;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
@@ -842,6 +844,8 @@ export class WorldScene extends Phaser.Scene {
   private lastAt: Tile | undefined;
   private attractT = 0;
   private night = 0;
+  /** updates the valley still owes after a room hid it (VALLEY_WAKE); 0 when nothing was missed */
+  private wakeOwed = 0;
   /** the person's night lift by a twin now (light.ts twinLift: 1 while BODY_NIGHT is off) and the twins that draw it (body-twins.ts) */
   private twinLiftNow = 1;
   /** each person's lift now (twinLiftNow faded by the pool's level at his feet): what its twin takes; its caster takes it in steps of 0.05 (a refill of its texels and a pool redraw each change) */
@@ -4363,7 +4367,7 @@ export class WorldScene extends Phaser.Scene {
     const herCast = app.painted && this.cast?.of(this.player);
     if (herCast) herCast.ground = app.painted!.gaitGround(this.player);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
-    else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
+    else if (!this.valleyRests) this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
     if (this.light) {
       this.light.noShade = removed(app.painted?.hold, 'hourShade');
       this.light.whole = app.painted?.hold.has('wholelights') === true;
@@ -4378,6 +4382,7 @@ export class WorldScene extends Phaser.Scene {
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
     this.placeLantern(s);
+    this.wakeOwed = this.valleyRests ? VALLEY_WAKE : Math.max(0, this.wakeOwed - 1);
     this.flamesOverPool();
     if (RICH.motion && !app.painted) this.idle(s, time);
     this.workTick(s);
@@ -6926,6 +6931,19 @@ export class WorldScene extends Phaser.Scene {
   private flameCount = 0;
   private readonly bowlBox = new Phaser.Geom.Rectangle();
 
+  /**
+   * A room hides the valley and nobody is on the way out: the valley's shadows and its night pool stand still, since nothing of them is seen and each of their paintings is a whole canvas
+   * sent to the card. The clock, the people, the weather and the sound go on. Not while the room is ready alone: the stairs to the cellar build the room again behind a hidden valley.
+   */
+  get valleyRests(): boolean {
+    return !!this.room && !this.room.goingOut && this.cameras.main.visible === false;
+  }
+
+  /** Whether the valley shows this hour's shadows and lights again after a rest: its owed updates have run and the pool has no piece left to light. */
+  get valleyReady(): boolean {
+    return !(this.wakeOwed > 0) && !this.pool?.waiting;
+  }
+
   private placeLantern(s: GameSession): void {
     const painted = app.painted;
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
@@ -6977,6 +6995,15 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
+      if (this.valleyRests) {
+        // no twin may stand for a person who goes while nobody looks; they are made again on the way out
+        this.twinLifts?.clear();
+        if (given.length) return;
+        // no light has its hour: the pool is put out as ever, and what the lamps' first frame needs is still made ahead
+        this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, clock: 0 });
+        this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
+        return;
+      }
       // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
       const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
       if (still) this.holdLevelPicture(still.up, still.scale);

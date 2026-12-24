@@ -47,16 +47,24 @@ export class ShadeCopies<T> {
     return data;
   }
 
-  /** the unit that has waited longest among those behind the drawing and not asked for in the last second, marked as asked; none, or one still on its way: undefined */
-  due(drawn: number, now: number): string | undefined {
+  /**
+   * The next unit to ask for, marked as asked: among those behind the drawing and not asked for in the last second, one in the view (`seen`) before any other, then the one that has waited
+   * longest. None, or one still on its way: undefined. After a time in a room every unit is behind at once, and the player looks at the few around the door. `gap`: how long a unit asked for
+   * waits before it is asked again, in ms; 0 just after a rest, when the first frames draw the shadows more than once.
+   */
+  due(drawn: number, now: number, seen: (unit: string) => boolean = () => true, gap = 1000): string | undefined {
     let unit: string | undefined;
     let oldest: { at: number; asked?: boolean } | undefined;
+    let near = false;
     for (const [u, c] of this.of) {
       // a reply that never came is given up after five seconds
       if (c.asked && now - c.at < 5000) return undefined;
-      if (c.drawn === drawn || now - c.at <= 1000 || (oldest && c.at >= oldest.at)) continue;
+      if (c.drawn === drawn || (gap > 0 && now - c.at <= gap)) continue;
+      const here = seen(u);
+      if (oldest && (here === near ? c.at >= oldest.at : near)) continue;
       unit = u;
       oldest = c;
+      near = here;
     }
     if (oldest) {
       oldest.asked = true;
@@ -68,6 +76,12 @@ export class ShadeCopies<T> {
   /** whether a copy is still on its way */
   waiting(): boolean {
     for (const c of this.of.values()) if (c.asked) return true;
+    return false;
+  }
+
+  /** whether a unit in the view is still on its way or has its turn to come: until then the grass there would show two hours at once */
+  owed(drawn: number, now: number, seen: (unit: string) => boolean, gap = 1000): boolean {
+    for (const [u, c] of this.of) if ((c.asked || (c.drawn !== drawn && (gap <= 0 || now - c.at > gap))) && seen(u)) return true;
     return false;
   }
 

@@ -59,6 +59,8 @@ const SKIRT_BASE = 0.88;
 const SHADE_K = 0.5;
 /** a shadows' copy may be this much older than the version it is read under (ShadeCopies), ms */
 const SHADE_SETTLE = 3100;
+/** how many slots of the view are tinted again a frame just after a rest behind a room, where a frame takes one: some 200 lie in a view of 1920 x 1080 */
+const HURRY = 12;
 /** the bend away from the walker: its reach, art px */
 const BEND = { rx: 64, ry: 40 } as const;
 /** the box round the walker's feet whose threads are drawn once more over it, art px: half its width, and how far below the foot row it reaches */
@@ -91,6 +93,8 @@ export interface ThreadsHost {
   shade(x: number, y: number): number;
   /** moves when the shadows were drawn again */
   shadeVersion(): number;
+  /** the valley came back a moment ago from behind a room: the whole view is behind */
+  hurry?(): boolean;
   wind(): Wind;
   /** the wave one can see (a trial, absent by default) */
   wave?: GrassTrial['wave'];
@@ -440,6 +444,8 @@ export class PaintedThreads {
   /** coverOver's answers, a standing thing's place each: it is asked every frame of the night, and only a chunk placed or filled changes it */
   private readonly covers = new Map<string, (CasterCover & { key: string }) | undefined>();
   private stale: number[] = [];
+  /** how many of `stale` lie out of the view: they are taken last, one a frame */
+  private far = 0;
   private flowers?: (x: number, y: number) => boolean;
   private readonly trail = new Trail();
   private readonly bend = new Float32Array(MAX_BENDS * 4);
@@ -1179,15 +1185,23 @@ export class PaintedThreads {
     s.layer.setDepth(world.player.depth + 0.001);
   }
 
-  /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame; only a slot that changed is written. */
+  /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame, those in the view first; only a slot that changed is written.
+   * Just back from a room (`hurry`) the view is a whole visit behind: the pass starts at once and takes HURRY slots of the view a frame. */
   private shade(time: number): void {
     const fresh = this.host.shadeVersion() !== this.shadeSeen;
-    if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || (this.settle > 0 && time > this.settle))) {
+    const hurry = this.host.hurry?.() === true;
+    if ((hurry && fresh) || (!this.stale.length && time - this.shadeAt > 1000 && (fresh || (this.settle > 0 && time > this.settle)))) {
       this.settle = fresh ? time + SHADE_SETTLE : 0;
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
       this.passes++;
-      this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
+      const { vx, vy, vw, vh } = this.view();
+      const seen: number[] = [];
+      this.stale = [];
+      this.slots.forEach((c, n) => { if (c) (inView(c.i, c.j, vx, vy, vw, vh) ? seen : this.stale).push(n); });
+      // taken from the end
+      this.far = this.stale.length;
+      this.stale.push(...seen);
       for (const s of this.skirt) {
         const tint = this.tint(s.t as Thread, SKIRT_BASE);
         if (tint[0] === s.tint[0] && tint[1] === s.tint[1]) continue;
@@ -1195,7 +1209,12 @@ export class PaintedThreads {
         this.relit(s);
       }
     }
-    const n = this.stale.pop();
+    let left = hurry ? HURRY : 1;
+    do this.retint(this.stale.pop()); while (--left > 0 && this.stale.length > this.far);
+  }
+
+  /** One slot's tints again. */
+  private retint(n: number | undefined): void {
     if (n === undefined) return;
     const c = this.slots[n];
     if (!c) return;

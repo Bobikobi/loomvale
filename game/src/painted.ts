@@ -334,6 +334,8 @@ interface WorldShape extends Phaser.Scene {
   rainLights(): readonly import('./painted-rain').RainLight[];
   /** the room a door opened on, while one is open */
   readonly room: unknown;
+  /** whether a room hides the valley, so its shadows and night pool stand still (world.ts) */
+  readonly valleyRests?: boolean;
   lights: Phaser.GameObjects.LightsManager;
   cast?: {
     add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: 'under' | 'standing', mode: 'drawn' | 'rest' | 'moving', body?: boolean, rest?: import('./cast').Rest): { castless?: readonly import('./cast').CastBox[] };
@@ -406,6 +408,8 @@ const FRONT_BOX = { w: 48, pad: 6, slack: 14 } as const;
  * points on a 3 x 5 grid left a piece over her chest at 2 points, and the window shut: old wood 12,6 on bar V). */
 const SEE_SAMPLE = 3;
 const IDLE_MS = 625;
+/** how long the grass catches up without its usual waits after the valley was hidden behind a room, ms */
+const BACK_MS = 1500;
 const IDLE_POSES = 4;
 
 const ANIMAL_MS = 520;
@@ -1394,6 +1398,10 @@ export class PaintedMount {
   /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
   private shadeArrived = 0;
   private shadeNew = false;
+  /** the shadows' drawing the grass in the view was last told of */
+  private shadeTold = -1;
+  /** when the valley last stood hidden behind a room (world.ts valleyRests) */
+  private restedAt = -1e9;
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1590,6 +1598,7 @@ export class PaintedMount {
       ground: (x, y, w, h) => drawnOver('ground', x, y, w, h),
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
       shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
+      hurry: () => this.justBack(),
       wind: () => this.wind,
       wave: this.grassWave,
       people: () => this.world.people ?? [],
@@ -1655,11 +1664,32 @@ export class PaintedMount {
     this.litMinute = -1;
   }
 
-  /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
+  /** Whether the valley came back a moment ago from behind a room: its grass is then a whole visit behind, and catches up without its usual waits. */
+  private justBack(): boolean {
+    return performance.now() - this.restedAt < BACK_MS;
+  }
+
+  /** Hands the reader one sheet a frame whose copy the grass holds is behind it, those in the view first (ShadeCopies.due). */
   private askShade(): void {
     const reader = this.shadeReader;
     if (!reader) return;
-    const unit = this.bladeShade.due(this.waterShadeAt, performance.now());
+    const now = performance.now();
+    const v = this.world.cameras.main.worldView;
+    const seen = (key: string): boolean => {
+      const u = this.waterUnits.get(key)?.unit;
+      if (!u) return false;
+      const x = this.x0 * T + u.x / ART;
+      const y = this.y0 * T + u.y / ART;
+      return x < v.right && x + u.w / ART > v.x && y < v.bottom && y + u.h / ART > v.y;
+    };
+    const gap = this.justBack() ? 0 : 1000;
+    const unit = this.bladeShade.due(this.waterShadeAt, now, seen, gap);
+    // the grass is told once the view's units are in, and once more when the rest are
+    if (this.shadeNew && this.shadeTold !== this.waterShadeAt && !this.bladeShade.owed(this.waterShadeAt, now, seen, gap)) {
+      this.shadeTold = this.waterShadeAt;
+      this.shadeNew = false;
+      this.shadeArrived++;
+    }
     if (unit === undefined) {
       if (this.shadeNew && !this.bladeShade.waiting()) {
         this.shadeNew = false;
@@ -5637,8 +5667,11 @@ export class PaintedMount {
     this.still?.setVisible(!this.hold.has('nowater'));
     if (!this.hold.has('water')) this.waterTime += delta / 1000;
     if (!this.hold.has('fog')) this.fogTime += delta / 1000;
-    this.copyShade();
-    this.copyShadeUnits();
+    // a room hides the valley: its shadows stand still (world.ts valleyRests), and their copies are made again on the way out
+    if (!this.world.valleyRests) {
+      this.copyShade();
+      this.copyShadeUnits();
+    } else this.restedAt = performance.now();
     this.askShade();
     this.stepWind(time);
     this.stepCover(time, delta);
