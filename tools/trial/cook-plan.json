@@ -1,0 +1,8 @@
+[
+  { "name": "night-mash", "hour": "22:30", "sky": "clear", "recipe": "core/berry-mash", "film": true },
+  { "name": "night-lost", "hour": "22:30", "sky": "clear", "recipe": "core/herb-stew", "lost": true, "film": true },
+  { "name": "noon-rain", "hour": "13:00", "sky": "rain", "recipe": "core/berry-mash", "film": true },
+  { "name": "noon-mash", "hour": "13:00", "sky": "clear", "recipe": "core/berry-mash" },
+  { "name": "noon-lost", "hour": "13:00", "sky": "clear", "recipe": "core/herb-stew", "lost": true },
+  { "name": "night-rain", "hour": "22:30", "sky": "rain", "recipe": "core/berry-mash" }
+]
