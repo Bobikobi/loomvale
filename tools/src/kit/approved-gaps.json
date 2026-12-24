@@ -1,0 +1,17 @@
+{
+ "core/base-kit:chars/elf_reed-walker_down": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/elf_reed-walker_left": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/elf_reed-walker_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/human_digger-leathers_down": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14); no item in the content belongs to this set yet",
+ "core/base-kit:chars/human_digger-leathers_left": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14); no item in the content belongs to this set yet",
+ "core/base-kit:chars/human_digger-leathers_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14); no item in the content belongs to this set yet",
+ "core/base-kit:chars/human_hardened-leathers_down": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14); no item in the content belongs to this set yet",
+ "core/base-kit:chars/human_hardened-leathers_left": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14); no item in the content belongs to this set yet",
+ "core/base-kit:chars/human_hardened-leathers_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14); no item in the content belongs to this set yet",
+ "core/base-kit:chars/human_reed-walker_down": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/human_reed-walker_left": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/human_reed-walker_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/skeleton_reed-walker_down": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/skeleton_reed-walker_left": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
+ "core/base-kit:chars/skeleton_reed-walker_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)"
+}

@@ -102,7 +102,7 @@ function harness({ omitAltSide = false } = {}) {
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'hopFrame', 'releaseStones', 'chargeFrame', 'placeShaft', 'dimInCover', 'playSong',
+    'hopFrame', 'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
     'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
@@ -124,7 +124,7 @@ function harness({ omitAltSide = false } = {}) {
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})) },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here
-    renderer: {}, campArt: new Map(),
+    renderer: {}, campArt: new Map(), bowls: [],
   });
   const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
   const tick = (time: number, dir: [number, number] = [0, 0]): void => {

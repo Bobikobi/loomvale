@@ -27,6 +27,7 @@ import {
   riddleKey,
   rareFindPermille,
   searchDawn,
+  searchStands,
   salePrice,
   hpCap,
   slotsFor,
@@ -490,8 +491,8 @@ export function searchableOn(b: Bundle, propId: string): string | undefined {
 }
 
 /** The searchable that hangs in a character's home (a desk in the room), by the character's id. */
-export function searchableInHome(b: Bundle, npcId: string): string | undefined {
-  return Object.values(b.searchables).find((sr) => sr.place.home === npcId)?.id;
+export function searchableInHome(b: Bundle, npcId: string, piece?: string): string | undefined {
+  return Object.values(b.searchables).find((sr) => sr.place.home === npcId && sr.place.piece === piece)?.id;
 }
 
 /** What an empty searchable's window says: one line (G14). */
@@ -511,7 +512,7 @@ export interface SearchRow {
 /** The rows a searchable holds now: those drawn for today's dawn and not yet taken, in the order the kernel keeps them. */
 export function searchRows(b: Bundle, s: PublicState, tick: number, spotId: string): SearchRow[] {
   const held = s.searched?.[spotId];
-  if (!held || held.dawn !== searchDawn(b, tick)) return [];
+  if (!searchStands(b.searchables[spotId], held, searchDawn(b, tick))) return [];
   return held.rows.map((item, index) => ({ index, item, name: itemName(b, item), sprite: b.items[item]?.sprite }));
 }
 

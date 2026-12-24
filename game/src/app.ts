@@ -16,7 +16,11 @@ import type { Trim } from './render-trim';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
 export interface WorldView {
+  /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
+  readonly room?: { readonly sleeping: boolean } | undefined;
   bind(session: GameSession): void;
+  /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
+  askFigure?(race: string, look: number): void;
   interact(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;
@@ -53,6 +57,8 @@ export interface App {
   /** the running Phaser game, for the frame cap */
   game?: Pick<Phaser.Game, 'loop'>;
   world?: WorldView;
+  /** who the title says will wake (a picked race card, the saved game), kept for a world that is not built yet: it asks for the figure's sheets when it is (`WorldView.askFigure`) */
+  picked?: { race: string; look: number };
   session?: GameSession;
   /** a trial mount of a painted ground, only behind `?debug&painted=` (painted.ts) */
   painted?: PaintedMount;
