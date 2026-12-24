@@ -7,7 +7,7 @@
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
- * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
+ * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, or up to its own number for a sheet a decision entry names (`clip-gate-known.ts`), and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).

@@ -420,7 +420,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
         const passes = readable && !lost(read) && slid.worst <= STEP_SLID_MAX_ART_PX + 1e-9;
         // only a take that is read well: a sheet's number says nothing of feet that were not told apart
         const named = passes || !readable || lost(read) ? undefined : known?.(read.tex);
-        const allowed = named !== undefined && slid.worst <= named.at_most + 1e-9;
+        const allowed = named !== undefined && cut(slid).worst <= named.at_most; // the number the gate prints is the one an entry copies
         const beside = passes || allowed || !readable || !today ? undefined : besideToday(read, today, cells, perCycle);
         if (allowed) {
           checks.push({ id: 'step-slip', pass: true, value: seen, bar: slipBar, source,

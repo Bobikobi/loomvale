@@ -53,7 +53,7 @@ describe('step-slip of a sheet a decision entry names', () => {
 });
 
 describe('the line of a decision entry', () => {
-  const entry = (text: string, path = 'decisions/a.md') => ({ path, text: `## a heading\n\n- **What:** something.\n${text}\n- **Retry when:** never.\n` });
+  const entry = (text: string, path = 'decisions/a.md') => ({ path, heading: '2026-12-24 ✅ a heading', lines: ['- **What:** something.', ...text.split('\n'), '- **Retry when:** never.'] });
 
   test('names each sheet with its ceiling', () => {
     const known = knownSlips([entry('- **Known slip:** `human_slow_walk_left` at most 1.5 art px, `human_sneak_left` at most 2.5 art px.')]);
@@ -67,6 +67,24 @@ describe('the line of a decision entry', () => {
 
   test('a line that cannot be read stops the gate', () => {
     for (const bad of ['a_left at most 2 art px', '`a_left` 2 art px', '`a_left` at most 2', '`a_left` at most 1.5.2 art px']) expect(() => knownSlips([entry(`- **Known slip:** ${bad}`)]), bad).toThrow('is not');
+  });
+
+  test('a sheet with a hyphen, and one of another creator, can be named', () => {
+    expect([...knownSlips([entry('- **Known slip:** `elf_reed-walker_left` at most 2 art px, `someone/a_left` at most 3 art px.')]).keys()]).toEqual(['elf_reed-walker_left', 'someone/a_left']);
+  });
+
+  test('a line that means to name a slip in another form stops the gate too', () => {
+    for (const bad of ['* **Known slip:** `a_left` at most 2 art px', '  - **Known slip:** `a_left` at most 2 art px', '- **Known slips:** `a_left` at most 2 art px', '- **Known slip**: `a_left` at most 2 art px']) expect(() => knownSlips([entry(bad)]), bad).toThrow('is not');
+  });
+
+  test('an example in a fenced block names nothing', () => {
+    expect(knownSlips([entry('```\n- **Known slip:** `a_left` at most 2 art px\n```')]).size).toBe(0);
+  });
+
+  test('an entry that failed or was superseded has withdrawn its sheets', () => {
+    const stands = entry('- **Known slip:** `a_left` at most 2 art px');
+    expect(knownSlips([stands]).size).toBe(1);
+    for (const sign of ['❌', '⏸ superseded', '🔁']) expect(knownSlips([{ ...stands, heading: `2026-12-24 ${sign} a heading` }]).size, sign).toBe(0);
   });
 
   test('words about a slip elsewhere in an entry name nothing', () => {
@@ -117,7 +135,7 @@ describe('the cells of an exception', () => {
   mkdirSync(join(root, 'content/kit/core/chars'), { recursive: true });
   mkdirSync(join(root, 'decisions'));
   writeFileSync(join(root, 'content/kit/core/chars/human_jog_left.png'), cells);
-  writeFileSync(join(root, 'decisions/a.md'), '- **Known slip:** `human_jog_left` at most 3.1 art px.\n');
+  writeFileSync(join(root, 'decisions/a.md'), '## 2026-12-24 ✅ a heading\n\n- **Known slip:** `human_jog_left` at most 3.1 art px.\n');
 
   test("are the kit's own picture, byte for byte", () => {
     expect(line(knownSlipOf(root, cells))).toMatchObject({ pass: true, note: expect.stringContaining('decisions/a.md') });
