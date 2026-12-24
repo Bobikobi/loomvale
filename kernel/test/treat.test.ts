@@ -71,7 +71,8 @@ describe('a free dish', () => {
   });
 
   test('waits for a player whose save is from v0.1.22', () => {
-    const { state } = JSON.parse(readFileSync(new URL('./fixtures/fallen-pack-kernel-0.53.0.json', import.meta.url), 'utf8')) as { state: State };
+    const file = JSON.parse(readFileSync(new URL('./fixtures/fallen-pack-kernel-0.53.0.json', import.meta.url), 'utf8')) as { state: string };
+    const state = JSON.parse(file.state) as State;
     expect('treated' in state.player).toBe(false);
     const s = adaptState(b, state)!;
     expect(s).toBeDefined();
