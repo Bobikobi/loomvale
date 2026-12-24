@@ -881,6 +881,19 @@ describe('a lamp on still water (waterGain)', () => {
       expect(now[2]!).toBeGreaterThanOrEqual(was[2]! - 1e-9);
     }
   });
+  test('a lamp held to noon: the blue given back stops at noon too, and never takes away what the light gives', () => {
+    for (const base of [[0.6, 0.58, 0.65], [0.45, 0.4, 0.42], night, [0.9, 0.87, 0.9]]) for (const strength of [0.3, 0.75, 1]) {
+      const noon = [0.907, 0.877, 0.838];
+      const gain = poolGain(base, strength, lampOf('lamp'), noon);
+      const water = waterGain(gain, base, noon);
+      expect(base[2]! + lit(water, base)[2]!).toBeLessThanOrEqual(Math.max(base[2]!, noon[2]!) + 1e-9);
+      expect(water[2]).toBeGreaterThanOrEqual(gain[2]! - 1e-12);
+    }
+    // the case that passed noon before the bound: 0.92 of 0.838
+    const evening = [0.6, 0.58, 0.65];
+    const gain = poolGain(evening, 0.75, lampOf('lamp'), [0.907, 0.877, 0.838]);
+    expect(evening[2]! + lit(waterGain(gain, evening), evening)[2]!).toBeGreaterThan(0.838);
+  });
   test('a light within the bounds is left as it is, and no light stays none', () => {
     const gain = poolGain(night, 1, [0.5, 0.5, 0.5]);
     expect(waterGain(gain, night)).toEqual(gain);
