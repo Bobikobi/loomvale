@@ -20,8 +20,8 @@ const SPLASH_FRAMES = 5;
 const SPLASH_MS = 460;
 const PRINT_FRAME = SPLASH_FRAMES;
 export const MIRROR_MS = 250;
-/** how strong a fresh print is, and how strong the splash */
-const PRINT_ALPHA = 0.8;
+/** how much of the ground's light a fresh print takes: pure black, so the stone's grain and its own hue stay (seat 23, 24.12: 0.65 to 0.75 of the ground on the screen, no bluer), and how strong the splash */
+const PRINT_DARK = 0.25;
 const SPLASH_ALPHA = 0.8;
 
 function bakeMarks(scene: Phaser.Scene): void {
@@ -42,13 +42,13 @@ function bakeMarks(scene: Phaser.Scene): void {
       g.fillRect(x, y, 1, d.big && u < 0.6 ? 2 : 1);
     }
   }
-  // a bare sole, toes to the right: the ground under it dark and wet, the water's light in its middle
+  // a bare sole, toes to the right: the ground under it darker and wet, a little of the sky in its heel
   const sole = (rows: readonly string[], ink: string): void => {
     g.fillStyle = ink;
     rows.forEach((row, y) => [...row].forEach((c, x) => c === '#' && g.fillRect(PRINT_FRAME * CELL + CELL / 2 - 4 + x, CELL / 2 - 2 + y, 1, 1)));
   };
-  sole(['.##.####.', '#########', '.########', '.....###.'], 'rgba(20,24,38,0.85)');
-  sole(['.........', '.....##..', '.........', '.........'], 'rgba(150,176,198,0.4)');
+  sole(['.##.####.', '#########', '.########', '.....###.'], `rgba(0,0,0,${PRINT_DARK})`);
+  sole(['.........', '.....##..', '.........', '.........'], 'rgba(176,180,180,0.1)');
   tex.refresh();
   for (let k = 0; k <= SPLASH_FRAMES; k++) tex.add(k, 0, k * CELL * TEXELS, 0, CELL * TEXELS, CELL * TEXELS);
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
@@ -98,8 +98,8 @@ export class PuddleMarks {
       return img.setFrame(frame).setPosition(this.origin[0] + x / ART, this.origin[1] + y / ART).setTint(tint).setVisible(true);
     };
     for (const p of prints) {
-      const a = printAlpha(p, time) * PRINT_ALPHA;
-      if (a <= 0.01) continue;
+      const a = printAlpha(p, time);
+      if (a <= 0.02) continue;
       put(p.x, p.y, PRINT_FRAME).setOrigin(0.5).setRotation(Math.atan2(p.dy, p.dx)).setFlipY(p.left).setScale(1 / (ART * TEXELS)).setAlpha(a).setDepth(this.depth);
     }
     for (let i = this.splashes.length - 1; i >= 0; i--) {
