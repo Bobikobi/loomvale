@@ -455,7 +455,7 @@ export class UI {
     this.putNotice(NO_GRAPHICS, 'Try again');
   }
 
-  /** The valley's frame threw again and again and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
+  /** The valley's frame threw and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
   valleyBroke(): void {
     this.putNotice(VALLEY_BROKE, 'Reload');
   }

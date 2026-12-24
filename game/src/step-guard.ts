@@ -1,21 +1,18 @@
-/** A valley that stopped is never silent: a frame that throws this many times in a row ends in words (ui/notice.ts). */
-export const BROKEN_AFTER = 30;
-
 /**
- * The engine's frame, kept running over a throw: Phaser asks for the next frame only once this one has returned, so one throw would end
- * the loop with nothing said and the last picture standing. A frame that passes costs nothing more. `broken` is told once.
+ * A valley that stopped is never silent. Phaser asks for its next frame only once this one has returned, so one throw ends the loop with
+ * nothing said and the last picture standing: the frame is caught here, and the first throw ends in words (ui/notice.ts). A frame that
+ * passes costs nothing more. After a throw no frame runs again, should the engine ask for one.
  */
-export function guardStep<A extends unknown[]>(step: (...args: A) => void, broken: () => void, after = BROKEN_AFTER): (...args: A) => void {
-  let thrown = 0;
+export function guardStep<A extends unknown[]>(step: (...args: A) => void, broken: () => void): (...args: A) => void {
+  let stopped = false;
   return (...args) => {
+    if (stopped) return;
     try {
       step(...args);
-      thrown = 0;
     } catch (e) {
-      thrown += 1;
-      // the first and the last are enough: the ones between are the same words, sixty a second
-      if (thrown === 1 || thrown === after) console.error(e);
-      if (thrown === after) broken();
+      stopped = true;
+      console.error(e);
+      broken();
     }
   };
 }

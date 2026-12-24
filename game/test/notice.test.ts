@@ -20,24 +20,22 @@ describe('a browser with no graphics engine', () => {
 });
 
 describe('a frame that throws', () => {
-  test('the engine goes on over it, and after thirty in a row the player is told once', () => {
+  test('the first throw stops the frames and is told once', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const broken = vi.fn();
-    let fails = true;
+    let fails = false;
     let frames = 0;
     const step = guardStep(() => { frames += 1; if (fails) throw new Error('x'); }, broken);
-    for (let i = 0; i < 29; i++) step();
-    // a good frame starts the count again
-    fails = false;
     step();
-    fails = true;
-    for (let i = 0; i < 29; i++) step();
     expect(broken).not.toHaveBeenCalled();
+    fails = true;
+    expect(() => step()).not.toThrow();
+    expect(broken).toHaveBeenCalledTimes(1);
+    // an engine that wakes its loop again draws nothing and says nothing more
+    step();
     step();
     expect(broken).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 40; i++) step();
-    expect(broken).toHaveBeenCalledTimes(1);
-    expect(frames).toBe(29 + 1 + 30 + 40);
+    expect(frames).toBe(2);
     quiet.mockRestore();
   });
 

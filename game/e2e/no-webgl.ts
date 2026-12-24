@@ -6,6 +6,7 @@
  * A normal browser wakes a new game and keeps its save. A browser started with WebGL off (`--disable-3d-apis`) then opens the game with no
  * save and with that one: each time the title's frame says what is off, offers neither New game nor Continue, its button loads the page
  * again, and the save is left as it was. Where the game is offered all the same, the script presses on and prints what the page throws.
+ * In the browser that draws, one frame is made to throw: the valley says that it stopped and offers a reload.
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -37,14 +38,38 @@ async function open(page: Page, url: string): Promise<void> {
   await until(page, `location.href === ${JSON.stringify(url)} && document.querySelector('.title-screen button')`, `the title at ${url}`);
 }
 
-/** The save of a game woken in a browser that draws. */
-async function savedGame(url: string): Promise<Record<string, string>> {
+/** A frame made to throw once, with the valley drawn and nothing open over it. Returns what is wrong, if anything. */
+async function stopped(page: Page): Promise<string | undefined> {
+  page.errors.length = 0;
+  await page.eval(`(window.__game.game.events.once('step', () => { throw new Error('thrown on purpose'); }), 1)`);
+  try {
+    await until(page, NOTICE, 'words over the valley', 20_000);
+  } catch {
+    const frame = () => page.eval<number>('window.__game.game.loop.frame');
+    const before = await frame();
+    await sleep(2000);
+    return `a frame threw and nothing was said; the engine's frame went from ${before} to ${await frame()}`;
+  }
+  const words = await page.eval<string>(`${NOTICE}.textContent`);
+  if (!words.includes('Something broke') || !words.includes('your save is safe')) return `the words over a stopped valley: ${JSON.stringify(words)}`;
+  if (!page.errors.some((e) => e.includes('thrown on purpose'))) return 'what was thrown is not in the console';
+  await page.screenshot(join(OUT, 'valley-broke.png'));
+  await page.eval('window.__before = 1');
+  await page.tap('.title-screen button', 'Reload');
+  await until(page, `window.__before === undefined && document.querySelector('.title-screen button')`, 'the title again after Reload');
+  return undefined;
+}
+
+/** In a browser that draws: a game woken and saved, then a frame that throws. */
+async function drawn(url: string): Promise<{ save: Record<string, string>; wrong: string[] }> {
   const browser = await Browser.launch();
   try {
     const page = await browser.newPage(DESKTOP);
     await wake(page, url);
     await page.eval('window.__game.session.save()');
-    return await page.eval<Record<string, string>>('Object.fromEntries(Object.entries(localStorage))');
+    const save = await page.eval<Record<string, string>>('Object.fromEntries(Object.entries(localStorage))');
+    const broke = await stopped(page);
+    return { save, wrong: broke ? [broke] : [] };
   } finally {
     await browser.close();
   }
@@ -110,11 +135,11 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const { server, url } = await serve(DIST);
   try {
-    const save = await savedGame(url);
+    const { save, wrong } = await drawn(url);
     if (Object.keys(save).length === 0) throw new Error('the new game left nothing in the browser: Continue would not be offered anyway');
-    const wrong = [...await visit(url, DESKTOP_1080, save), ...await visit(url, PHONE, save)];
+    wrong.push(...await visit(url, DESKTOP_1080, save), ...await visit(url, PHONE, save));
     if (wrong.length > 0) throw new Error(wrong.join('\n'));
-    console.log('no-webgl: with WebGL off the title says why, offers no game, and leaves the save as it was (1920x1080 and 844x390)');
+    console.log('no-webgl: a frame that throws is told; with WebGL off the title says why, offers no game, and leaves the save as it was (1920x1080 and 844x390)');
   } finally {
     server.close();
   }
