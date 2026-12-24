@@ -58,12 +58,12 @@ describe('the stored still water grown to the painted shore', () => {
   });
 
   test('grey wood behind a dark drawn line stands in the water, wet sand of the same size does not', () => {
-    // a post 8 x 8 px inside a line one px wide, and a patch of wet sand as large, open to dry sand on one side; both joined the water
+    // the top of a post, 8 x 8 px inside a dark line with one gap, on its dark shaft, and a patch of wet sand as large, open to dry sand on one side; both joined the water
     const w = 40;
-    const h = 20;
+    const h = 40;
     const paint = (x: number, y: number): readonly number[] => {
       if (x >= 6 && x < 14 && y >= 6 && y < 14) return [150, 146, 138, 255];
-      if (x >= 5 && x < 15 && y >= 5 && y < 15) return [24, 22, 30, 255];
+      if (x >= 5 && x < 15 && y >= 5 && !(x === 5 && y === 10)) return [24, 22, 30, 255];
       if (x >= 26 && x < 34 && y >= 6 && y < 14) return [170, 164, 152, 255];
       return x >= 34 ? [226, 190, 120, 255] : [40, 110, 150, 255];
     };
