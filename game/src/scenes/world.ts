@@ -76,7 +76,8 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
+import { MomentLight, momentPicture, momentPool } from '../moment-light';
+import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
@@ -98,14 +99,14 @@ import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels }
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
-import { EffectLayer } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { EffectLayer, type LevelPicture } from '../effect-layer';
+import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
 import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
-import { emptySlots, slotContent } from '../places';
+import { emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -125,7 +126,7 @@ import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLAN
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
-import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
+import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
@@ -156,28 +157,28 @@ import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
 import { eveningOf, eveningShows } from '../evening';
-import { eveningRowsOf } from '../painted-table';
+import { type GradedRow, eveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
-import { blinking, bob, breath, jogBobAt, walkBob } from '../feel';
+import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
-import { FIGURE_ART_H, behindTrunk } from '../contact';
+import { FIGURE_ART_H, beforePiece, behindTrunk, footRow } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
@@ -523,6 +524,9 @@ interface NearRec {
   bh: number;
 }
 
+/** How long the answer to whether something covers a wolf's eye is kept while nothing it was asked for has changed, in ms (gazeCovered). */
+const GAZE_ASK_MS = 250;
+
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
@@ -533,6 +537,8 @@ export class WorldScene extends Phaser.Scene {
   private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   /** The lowest row she may sort at now (world units): under the foot of a trunk she stands behind; painted.ts compares with the same row. */
   sortCap = Infinity;
+  /** The row (world units) from which she is not drawn behind a kit piece's ragged foot (contact.ts `footRow`); painted.ts crops her there. */
+  footCut: number | undefined;
   private session: GameSession | undefined;
   private unbind: (() => void)[] = [];
   private ground: Phaser.GameObjects.Image | undefined;
@@ -825,6 +831,8 @@ export class WorldScene extends Phaser.Scene {
     flare?: Phaser.GameObjects.Image;
     /** the drawn wolf's eye as a red point over the dark of night (#847): the sheet's own eye is a pixel or two, and the shade takes it */
     gaze?: Phaser.GameObjects.Image;
+    /** the last answer to whether something in front covers that eye, and what it was asked for (`gazeCovered`) */
+    over?: { x: number; y: number; depth: number; pieces: number; at: number; yes: boolean };
     run?: Run;
     /** the drawn creature this hazard shows when its sheets loaded (#847): its id, where its feet stand when it stands, and what it plays now */
     creature?: string;
@@ -982,6 +990,13 @@ export class WorldScene extends Phaser.Scene {
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
+    if (app.painted) this.effects.levelLight = (x, foot) => {
+      const light = this.levelPicture(foot);
+      // at night the level lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays
+      if (!light || !this.pool || !(this.night > 0)) return light;
+      this.momentGlow.start(x, foot);
+      return { ...light, weight: momentPicture(this.night) };
+    };
     yield;
     const read = this.b.params.light?.read;
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
@@ -1696,7 +1711,7 @@ export class WorldScene extends Phaser.Scene {
         // a wolf with all its drawn sheets is drawn from them (#847) and keeps a red point on its own eye; with any sheet missing it stays the 16 px still and its pair
         const creature = p.hazard.kind === 'predator' ? this.drawnCreature(p.sprite) : undefined;
         const eyes = rule?.round && !creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eyes').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(DEPTH.glow).setVisible(false) : undefined;
+        const gaze = rule && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(NIGHT_LAYERS.eye).setVisible(false) : undefined;
         const halo = rule?.round && !creature ? glow('fx-wolf-halo', DEPTH.glow - 0.5) : undefined;
         const flare = rule?.round && !creature ? glow('fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
         // its den and its tracks stay by day (denMarks): flat on the ground under everything that walks
@@ -3021,6 +3036,11 @@ export class WorldScene extends Phaser.Scene {
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
   }
 
+  /** The rows whose grade the frame goes through now, the day's own evening's; undefined until the first frame has chosen them. */
+  get gradedRows(): readonly GradedRow[] | undefined {
+    return this.gradeRows;
+  }
+
   /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
   private stepGrade(): void {
     const g = this.grade;
@@ -3176,6 +3196,7 @@ export class WorldScene extends Phaser.Scene {
     this.packs?.destroy();
     this.packs = undefined;
     this.effects.clear();
+    this.momentGlow.clear();
     this.fightWords.clear();
     this.foeBars.clear();
     this.stillReports.reset();
@@ -3324,8 +3345,12 @@ export class WorldScene extends Phaser.Scene {
     // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
     const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
-    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1);
+    // and before a kit piece she stands against from the south, also with a rock's foot beside her
+    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
+    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
+    const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
+    this.footCut = row === undefined ? undefined : row * (T / ART_PX);
   }
 
   /**
@@ -3340,20 +3365,47 @@ export class WorldScene extends Phaser.Scene {
     const info = this.b.sprites[k];
     const st = info?.stride;
     // art px, down is positive: the bob is negative or zero
-    const dy =
-      (!st
-        ? (info as ClipSprite | undefined)?.clip
-          ? this.jogBob(k, info as ClipSprite)
-          : walkBob(RICH.motion, this.body.moving, this.body.walked, ART_PX, STRIDE)
-        : st.bob === false
-          ? 0
-          : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000)) - this.lift;
+    const clip = (info as ClipSprite | undefined)?.clip;
+    const lift = !st
+      ? clip
+        ? this.jogBob(k, info as ClipSprite)
+        : walkBob(RICH.motion, this.body.moving, this.body.walked, ART_PX, STRIDE)
+      : st.bob === false
+        ? 0
+        : bob(RICH.motion, this.body.moving, this.body.walked, ((info.frames - 1) * st.travel_mpx) / 2000);
+    const dy = this.bobEnds.at(this.time.now, bobGait(this.body.moving, this.gaitNow, k), lift) - this.lift;
     // a bite's flinch moves the drawn player only, never where the body stands
     const [fx0, fy0] = this.flinch;
     const fx = fx0;
     const fy = fy0;
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
+
+  /**
+   * How far under her place the ground lies while a gait's sheet shows, world units: the drawn sole of the sheet she rests on in this view. The walk's bob is
+   * not in it; a leap's lift and a bite's flinch are, as they are in the drawing. While a step's lift still runs out after a stop (BobEnds) it is the row of the sheet she
+   * stands on already, so the ground does not go up with the body for those frames. undefined on every other sheet, and while her rest sheet is not here yet.
+   */
+  gaitBelow(): number | undefined {
+    const s = this.session;
+    if (!s) return undefined;
+    const drawn = this.flinch[1] - this.lift * (T / ART_PX);
+    if (!showsGait(this.player.texture.key)) return this.bobEnds.running ? feetBelow(this.player) + drawn : undefined;
+    // asked once a frame, not kept with the gait's sheet: her idle may arrive in the middle of a walk that began on the base body's sheet
+    const frame = this.game.loop.frame;
+    if (this.restRow?.frame !== frame || this.restRow.facing !== s.facing) {
+      const rest = this.restStand(s);
+      this.restRow = { frame, facing: s.facing, below: rest && feetBelowSheet(rest.key, this.textures.get(rest.key)) };
+    }
+    const { below } = this.restRow;
+    return below === undefined ? undefined : below + drawn;
+  }
+
+  /** the row she stands on as this frame read it (gaitBelow): the ring, the contact patch, the cast shadow and the night's light all ask for it */
+  private restRow: { frame: number; facing: GameSession['facing']; below: number | undefined } | undefined;
+
+  /** the jog's lift as it runs out at a stop and comes in at a start */
+  private readonly bobEnds = new BobEnds();
 
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
@@ -4027,6 +4079,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.hopFrame(s);
     this.walk(s, real);
+    // she stands already, and the walk draws her no more: the jog's lift runs out by itself
+    if (this.bobEnds.running && !this.falling) this.standOnFeet();
     this.releaseStones(this.time.now);
     this.stones?.frame(this.time.now);
     this.packs?.frame(this.time.now);
@@ -4034,6 +4088,9 @@ export class WorldScene extends Phaser.Scene {
     if (this.fireAnswers && RICH.motion) this.answerFires(s.tick, time);
     app.painted?.stepAirAndRain?.(time);
     if (app.painted) this.drawPaintedRest(s, time);
+    // a gait's shadow lies on the row she stands on, not under a foot in the air
+    const herCast = app.painted && this.cast?.of(this.player);
+    if (herCast) herCast.ground = app.painted!.gaitGround(this.player);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
     if (this.light) {
@@ -4697,6 +4754,28 @@ export class WorldScene extends Phaser.Scene {
    */
   private overBodies(foot: number): number {
     return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
+  }
+
+  /** A new level's light on a painted land: the smooth light a thing just made has, over the body at `foot`. undefined when its texture could not be made. */
+  private levelPicture(foot: number): LevelPicture | undefined {
+    const key = madeLight(this);
+    // the span is the disc's at the doubled size a thing just made is given
+    return key ? { key, scale: MADE_LIGHT_SPAN / 2 / this.textures.get(key).getSourceImage().width, depth: this.overBodies(foot), weight: 1 } : undefined;
+  }
+
+  /** the light of a new level on the ground at night */
+  private readonly momentGlow = new MomentLight();
+  /** `testmoment`'s picture, held for a still */
+  private stillGlow: Phaser.GameObjects.Image | undefined;
+
+  /** What is left at this hour of a new level's picture, held over her at its fullest (`testmoment=level`). */
+  private holdLevelPicture(up: number, scale: number): void {
+    if (!this.stillGlow) {
+      const light = this.levelPicture(this.player.y);
+      if (!light) return;
+      this.stillGlow = this.add.image(0, 0, light.key).setBlendMode(Phaser.BlendModes.ADD).setDepth(light.depth).setScale(scale * light.scale);
+    }
+    this.stillGlow.setPosition(this.player.x, this.player.y - up).setAlpha(SUCCESS_LIGHT.alpha * momentPicture(this.night));
   }
 
   /** what was earned in the window now open, waiting for it to close */
@@ -5382,15 +5461,23 @@ export class WorldScene extends Phaser.Scene {
       const at = this.labelLayer.pageOf(spot.label, view, k);
       if (!at) continue;
       // the label gives way while she stands under it (signature.ts)
-      if (!figure) {
-        const feet = this.worldToPage(this.player.x, this.player.y);
-        const head = this.worldToPage(this.player.x, this.player.y - FIGURE_ART_H / ART_PX);
-        figure = figureBox({ x: feet.x, y: feet.y }, head.y);
-      }
+      figure ??= this.outdoorFigure();
       const key = `${window.innerWidth}x${k}`;
       if (spot.size?.key !== key) spot.size = { w: spot.label.offsetWidth, h: spot.label.offsetHeight, key };
       spot.label.classList.toggle('yield', boxesMeet(labelBox(at, spot.size.w, spot.size.h), figure));
     }
+  }
+
+  private outdoorFigure(): Box {
+    const feet = this.worldToPage(this.player.x, this.player.y);
+    const head = this.worldToPage(this.player.x, this.player.y - (FIGURE_ART_H * T) / ART_PX);
+    return figureBox({ x: feet.x, y: feet.y }, head.y);
+  }
+
+  /** Where the player's figure stands on the page (CSS px), indoors in the room's own view: what a box or a label leaves in sight. */
+  figureOnPage(): Box | undefined {
+    if (this.room) return this.room.figureOnPage();
+    return this.player ? this.outdoorFigure() : undefined;
   }
 
   /** A building's name shows while she is near it: the nearest within NEAR_TILES, and it stays to FAR_TILES (building-names.ts). */
@@ -5556,7 +5643,8 @@ export class WorldScene extends Phaser.Scene {
         // a wolf that keeps its den stands where it was put, in its idle, looking the way its place says, and at her while it hunts her (`denHeading`)
         if (h.art && h.home) {
           const den: Spot = [rule?.rect.x ?? 0, rule?.rect.y ?? 0];
-          this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+          const found = this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+          this.placeGaze(h, found, rule !== undefined && windowOpen(this.b, rule, s.tick), hunting && flareAt(since) > 0);
         }
         this.snarl(h);
         continue;
@@ -5585,20 +5673,7 @@ export class WorldScene extends Phaser.Scene {
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
         this.snarl(h);
-        // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
-        const inBiteSheet = h.art.bite !== undefined || h.art.sidePose === true || (h.art.feint !== undefined && found === h.art.feint.found);
-        const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
-        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y + (h.art.sunk ?? 0), found, eye, baseOf(spr)) : undefined;
-        if (!head || !found) {
-          h.gaze?.setVisible(false);
-          continue;
-        }
-        // one red point on the side wolf's eye, one on each of the front wolf's two; none from behind; larger as it sees the player
-        const seen = awake && hunting && flareAt(since) > 0;
-        h.gaze
-          ?.setTexture(`fx-wolf-${seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
-          .setPosition(Math.round(head.x * 4) / 4, Math.round(head.y * 4) / 4)
-          .setVisible(wolfGlowShown(awake, false));
+        this.placeGaze(h, found, awake, hunting && flareAt(since) > 0);
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));
@@ -5615,6 +5690,52 @@ export class WorldScene extends Phaser.Scene {
       this.flinch = flinch;
       if (!this.falling) this.standOnFeet();
     }
+  }
+
+  /**
+   * The red point on a drawn wolf's own eye (one from the side, one on each of the two from the front, none from behind), larger as it sees the player. Every wolf has it, the ones
+   * that keep a den too, and it stands over the valley's mist (`NIGHT_LAYERS.eye`): the body is hidden in there and the eye is the one hint of it. That depth is over the trees
+   * as well, so an eye behind a crown, a wall or a body is put out (`gazeCovered`).
+   */
+  private placeGaze(h: (typeof this.hazards)[number], found: FoundCreature | undefined, awake: boolean, seen: boolean): void {
+    const { art, gaze, spr } = h;
+    // in the leap and the feint's crouch the sheet's own red eye shows, beside her on clear ground, and the point waits
+    const leaping = art?.bite !== undefined || (art?.feint !== undefined && found === art.feint.found);
+    const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
+    if (!found || !eye || !art?.foot || found.view === 'back' || !wolfGlowShown(awake, leaping)) {
+      gaze?.setVisible(false);
+      return;
+    }
+    const head = creaturePoint(art.foot.x, art.foot.y + (art.sunk ?? 0), found, eye, baseOf(spr));
+    const x = Math.round(head.x * 4) / 4;
+    const y = Math.round(head.y * 4) / 4;
+    gaze
+      ?.setTexture(`fx-wolf-${awake && seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
+      .setPosition(x, y)
+      .setVisible(!this.gazeCovered(h, x, y));
+  }
+
+  /**
+   * Whether something that stands in front of the wolf has a pixel over its eye (from the front, over the middle between the two). An eye out of view asks nothing. The answer is
+   * kept while the eye, the wolf's row and the land's pieces are the same, and GAZE_ASK_MS at the longest, so a tree that is felled or a body that walks by is seen too. It starts no
+   * read of a picture (`standsOver`).
+   */
+  private gazeCovered(h: (typeof this.hazards)[number], x: number, y: number): boolean {
+    const painted = app.painted;
+    if (!painted?.baseMode) return false;
+    const view = this.cameras.main.worldView;
+    if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) return false;
+    const depth = h.spr.depth;
+    const now = this.time.now;
+    const pieces = painted.piecesVersion;
+    const o = (h.over ??= { x: NaN, y: NaN, depth: 0, pieces: 0, at: 0, yes: false });
+    if (o.x === x && o.y === y && o.depth === depth && o.pieces === pieces && now - o.at < GAZE_ASK_MS) return o.yes;
+    o.x = x;
+    o.y = y;
+    o.depth = depth;
+    o.pieces = pieces;
+    o.at = now;
+    return (o.yes = painted.standsOver(x, y, depth, true));
   }
 
   /**
@@ -6020,6 +6141,22 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
+  /** The sprites a new level's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. A deck and a fire's ring lie on the ground and take the light as it does. */
+  private unlitBodies(brief: PoolLight, lasting: readonly PoolLight[]): UnlitBody[] {
+    const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...this.kitCasters().filter((g) => !LYING_PIECES.test(g.texture.key)), ...(app.painted?.woodsCasters()?.sprites ?? [])]
+      .filter((spr) => spr.active && spr.visible && spr.alpha > 0)
+      .map((spr) => {
+        const b = spr.getBounds();
+        return { x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr };
+      });
+    const reached = bodiesInReach(near, [brief], POOL_ART);
+    const lit = new Set(bodiesInReach(reached, lasting, POOL_ART));
+    return reached
+      .filter((b) => !lit.has(b))
+      // a flip turns the frame about its middle, a negative scale about the origin
+      .map(({ spr: p }) => ({ key: p.texture.key, frame: p.frame.name, x: p.x, y: p.y, originX: p.flipX ? 1 - p.originX : p.originX, originY: p.originY, scaleX: p.flipX ? -p.scaleX : p.scaleX, scaleY: p.scaleY, rotation: p.rotation }));
+  }
+
   /**
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
@@ -6055,11 +6192,17 @@ export class WorldScene extends Phaser.Scene {
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below: this.rowsBelow(p as Phaser.GameObjects.Sprite) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
     return all.sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
+  }
+
+  /** Art px from her place down to the ground under her gait, for the night's light (`PoolCaster.below`); undefined while no gait's sheet shows. */
+  private rowsBelow(p: Phaser.GameObjects.Sprite): number | undefined {
+    const ground = app.painted?.gaitGround(p);
+    return ground && Math.round((ground[1] - p.y) * POOL_ART);
   }
 
   /**
@@ -6551,6 +6694,10 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
+      // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
+      const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
+      if (still) this.holdLevelPicture(still.up, still.scale);
+      const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player)) : this.momentGlow.at(this.time.now);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();
       const noonLight = painted.noonLight();
@@ -6569,7 +6716,7 @@ export class WorldScene extends Phaser.Scene {
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
       const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
@@ -7676,7 +7823,7 @@ export class WorldScene extends Phaser.Scene {
     if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
-    if (fog && x === faced[0] && y === faced[1]) {
+    if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
     }
     // a building's card: its name, its words and who built it; whatever a press already does here (talk, trade, a door, mending) came first
