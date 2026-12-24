@@ -89,6 +89,22 @@ function evening(share?: number): unknown[] {
 const ahead = (share?: number) => evening(share) as Parameters<PaintedPool['update']>;
 const work = (p: PaintedPool) => ({ box: p.counters.fill, shade: p.counters.herCast, contact: p.counters.contactFill, size: p.counters.resize });
 
+describe('the ground under her gait', () => {
+  it('a new ground row alone draws the pool again, the same one does not', () => {
+    const { pool } = rig();
+    const draw = (below: number | undefined): number => {
+      const [view, lights, world] = ahead(1) as unknown as [never, never, { casters: unknown[] }];
+      const she = { key: 'her', maps, view: viewAt(100, 70), her: true, at: [105, 80], rest: 'standing', below };
+      pool.update(view, lights, { ...world, casters: [she] } as never);
+      return pool.counters.redraw;
+    };
+    const first = draw(2);
+    expect(draw(2)).toBe(first);
+    expect(draw(5)).toBe(first + 1);
+    expect(draw(undefined)).toBe(first + 2);
+  });
+});
+
 describe('the lamps\' first step, made ahead', () => {
   it('leaves the first drawing no box, shade or contact to make, and the picture is the unprepared one', () => {
     const r = rig();

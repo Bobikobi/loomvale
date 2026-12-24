@@ -150,11 +150,12 @@ function serverWalk(b: Bundle, start: State, body: Walker, open: Open, discs: re
 
 test.each([FIG, SIGN, OAK])('the server accepts the reported steps past and around %s', (kind) => {
   const { b, s, body, open, discs } = rig(kind);
-  for (const offset of [-ART_PX / 4, 0]) {
+  for (const offset of [-ART_PX / 4, 0, ART_PX / 4]) {
     body.place(s.pos);
     body.y = discs[0]!.y + offset;
     const steps = serverWalk(b, s.state, body, open, discs, [1, 0]);
-    expect(steps).toContainEqual(AT);
+    // a quarter tile north of a raised foot she passes behind it, on the tile before
+    expect(steps).toContainEqual([AT[0], Math.floor((discs[0]!.y + offset) / ART_PX)]);
     expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
   }
 });

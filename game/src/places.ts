@@ -23,6 +23,12 @@ export function slotContent(b: Bundle, slotId: string): PlaceInfo | undefined {
   );
 }
 
+/**
+ * A townsperson's place that nobody fills yet: nothing stands there, so it shows no name, takes no press and puts no pin on
+ * the map. A reserved corner (the player's stall, the ember camp) is not waiting for a townsperson and keeps what it has.
+ */
+export const isVacantPost = (b: Bundle, slot: Slot): boolean => slot.kind === 'npc' && slot.reserved === undefined && slotContent(b, slot.id) === undefined;
+
 /** Slots nothing fills yet: fog, and a sign that invites a creator. */
 export function emptySlots(b: Bundle): Slot[] {
   return b.map.slots.filter((s) => s.kind !== 'camp' && s.kind !== 'area' && !slotContent(b, s.id));
@@ -55,6 +61,7 @@ export function chunkKey(x: number, y: number): string {
  * trader is not a landmark.
  */
 export function mapPlaceLabel(b: Bundle, slot: Slot): string | undefined {
+  if (isVacantPost(b, slot)) return undefined;
   if (slot.label) return slot.label;
   if (slot.kind === 'resource' || slot.kind === 'npc') return undefined;
   return slotContent(b, slot.id)?.title;

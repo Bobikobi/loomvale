@@ -550,7 +550,8 @@
     position: static;
     flex-direction: column;
     align-self: start;
-    margin: 0;
+    /* under the window's cross, which stands in the top right corner over this column */
+    margin: 52px 0 0;
     gap: 4px;
   }
 
