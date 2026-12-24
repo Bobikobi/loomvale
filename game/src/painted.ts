@@ -5269,7 +5269,7 @@ export class PaintedMount {
       this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
-    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps);
+    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps, this.stormNext);
     if (!this.doors && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const rooms = this.world.roomDoorTiles?.() ?? [];
       const pieceAt = (i: number) => pieceOf(this.pictureIds, i);
@@ -5771,9 +5771,9 @@ export class PaintedMount {
     return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground), (x, y) => this.shadedAt((x - this.x0 * T) * ART, (y - this.y0 * T) * ART)));
   }
 
-  /** Whether the ground at an art px lies in a crown's or a standing piece's shade at the hour's light: the shade the pieces' feet read (shadeObjects), for one point. */
+  /** Whether the ground at an art px lies in a crown's, a cloud's or a standing piece's shade at the hour's light: the shade the pieces' feet read (shadeObjects), for one point. */
   private shadedAt(ax: number, ay: number): boolean {
-    if (this.coverShadeOf(ax, ay) >= 0.5) return true;
+    if (this.coverShadeOf(ax, ay) >= 0.5 || (this.cloudShade?.depthAt(this.x0 * T + ax / ART, this.y0 * T + ay / ART) ?? 0) >= 0.5) return true;
     const { lit, shadeMass } = this;
     const objs = this.scene.objects;
     return !!lit && !!shadeMass && this.hasAlpha() && pointInShade(objs, lit, shadeMass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128, ax, ay);

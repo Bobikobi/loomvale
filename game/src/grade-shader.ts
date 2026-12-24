@@ -37,6 +37,8 @@ export interface GradeRow {
   water: readonly [number, number, number, number, number];
   /** how much of the figure's own skin colour is held back from the grade (FIGURE_KEEP): 1 by day, 0 in the evening, when the hour's light falls on her as on the ground and the trees */
   own: number;
+  /** how far the skin held back goes to its own grey: a storm's paler colour (storm-light.ts stormGrade); none in any row of the table */
+  pale?: number;
 }
 
 export const IDENTITY_MAT: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -271,7 +273,9 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   const pw = clamp01(pool);
   v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
   const keep = figureKeep(c, body) * g.own;
-  return [mix(mix(c[0], v[0]!, g.k), c[0], keep), mix(mix(c[1], v[1]!, g.k), c[1], keep), mix(mix(c[2], v[2]!, g.k), c[2], keep)];
+  const grey = c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2];
+  const own = (x: number): number => mix(x, grey, g.pale ?? 0);
+  return [mix(mix(c[0], v[0]!, g.k), own(c[0]), keep), mix(mix(c[1], v[1]!, g.k), own(c[1]), keep), mix(mix(c[2], v[2]!, g.k), own(c[2]), keep)];
 }
 
 /**
@@ -361,6 +365,7 @@ uniform float uFlash;
 uniform float uHaze;
 uniform vec4 uFig;
 uniform float uOwn;
+uniform float uPale;
 uniform sampler2D uBody;
 uniform vec4 uBox;
 uniform vec4 uCut;
@@ -439,7 +444,7 @@ void main () {
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
   float keep = uOwn * body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
-  vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
+  vec3 graded = mix(mix(c, v, uCurve.w), mix(c, vec3(dot(c, LUMA)), uPale), keep);
   if (uHaze > 0.0) graded = mix(graded, vec3(${HAZE.sky.map((x) => x.toFixed(3)).join(', ')}), uHaze * outTexCoord.y * clamp((1.0 - dot(graded, LUMA)) * ${HAZE.spare.toFixed(3)}, 0.0, 1.0));
   gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
 }

@@ -1,8 +1,13 @@
 /** The dark storm by day (game/src/storm-light.ts, light.ts poolAt): the land's light, its grade, and the lamps and windows that come on with it. */
 import { describe, expect, test } from 'vitest';
-import { IDENTITY_GRADE } from '../src/grade-shader';
-import { GATES, PAINTED_POOL, houseLit, houseShare, houseWindowLights, lampLights, lampOf, nightAt, poolAt, poolGain, poolHour, windowLights } from '../src/light';
-import { STORM_LIGHT, dayGloom, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
+import { IDENTITY_GRADE, applyGrade, gradeAt } from '../src/grade-shader';
+import lightTables from '../src/painted-light.json';
+import { glassTexel } from '../src/pool-casters';
+import { washVeil } from '../src/rain';
+import { paneCells } from '../src/painted-windows';
+import { PANE_GLOW } from '../src/window-glow';
+import { GATES, cloudAt, PAINTED_POOL, houseLit, houseShare, houseWindowLights, lampLights, lampOf, nightAt, poolAt, poolGain, poolHour, windowLights } from '../src/light';
+import { STORM_GLASS, STORM_LIGHT, STORM_PANE, dayGloom, stormGlass, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
 
 const VIEW = { x: 0, y: 0, width: 400, height: 300 };
 const LAMP = [{ x: 100, y: 100, head: 20 }];
@@ -61,6 +66,61 @@ describe('the storm by day', () => {
       for (const kind of Object.keys(GATES) as (keyof typeof GATES)[]) expect(poolAt(minute, kind, 0.5)).toBe(Math.max(0.5, poolAt(minute, kind)));
       const share = stormShare(1, nightAt(minute));
       if (minute >= at(21) || minute < at(4)) expect(houseShare('mill', minute, 7, undefined, undefined, share)).toBe(poolAt(minute, 'window') * houseLit('mill', minute, 7));
+    }
+  });
+
+  /** A colour drawn unlit, as the screen shows it in the darkest storm of an hour: under the rain's wash, then the hour's grade. */
+  const shown = (rgb: readonly number[], minute: number, body = 0): number[] => {
+    const rows = (lightTables.worlds as unknown as { river: { rows: Parameters<typeof gradeAt>[0] } }).river.rows;
+    const night = nightAt(minute);
+    const veil = washVeil(cloudAt(night));
+    return applyGrade([0, 1, 2].map((c) => (rgb[c]! / 255) * veil[c]!) as [number, number, number], stormGrade(gradeAt(rows, minute), dayGloom(1, night)), 0, body).map((x) => x * 255);
+  };
+
+  test('a lit pane is warm and bright through the rain and the day, where the night\'s own turns green', () => {
+    for (const minute of [at(10), NOON, at(14), at(15, 30)]) {
+      for (const c of STORM_PANE.glass) {
+        const [r, g, b] = shown(c, minute) as [number, number, number];
+        expect(r).toBeGreaterThanOrEqual(140);
+        expect(r - b).toBeGreaterThan(60);
+        expect(g / r).toBeLessThan(1.01);
+      }
+    }
+    const [r, g] = shown(PANE_GLOW.glass[2], at(15, 30)) as [number, number];
+    expect(g / r).toBeGreaterThan(1.01);
+  });
+
+  test('a lamp\'s glass takes the storm\'s colour by its dark, and none without it', () => {
+    const tint = [1, 0.74, 0.38];
+    expect(stormGlass(tint, 0)).toEqual({ tint });
+    expect(stormGlass(tint, 1).heart).toEqual([...STORM_GLASS.heart]);
+    stormGlass(tint, 1).tint.forEach((v, c) => expect(v).toBeCloseTo(STORM_GLASS.tint[c]!, 9));
+    const c = Float32Array.from([0.9, 0.85, 0.7]);
+    // a heart with no storm is the painted colour, as it was
+    expect(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true)).toBe(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true, [1, 1, 1]));
+    expect(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true, STORM_GLASS.heart) >>> 16 & 0xff).toBeLessThan(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true) >>> 16 & 0xff);
+  });
+
+  test('the skin the grade leaves alone pales with the storm, at its own light', () => {
+    const skin: [number, number, number] = [0.6, 0.38, 0.13];
+    const dry = applyGrade(skin, { ...IDENTITY_GRADE, k: 1 }, 0, 1);
+    expect(dry).toEqual(skin);
+    const wet = applyGrade(skin, stormGrade({ ...IDENTITY_GRADE, k: 1 }, 1), 0, 1);
+    const luma = (v: readonly number[]): number => 0.299 * v[0]! + 0.587 * v[1]! + 0.114 * v[2]!;
+    expect(luma(wet)).toBeCloseTo(luma(skin), 6);
+    const sat = (Math.max(...wet) - Math.min(...wet)) / Math.max(...wet);
+    expect(sat).toBeGreaterThan(0.55);
+    expect(sat).toBeLessThan(0.67);
+  });
+
+  test('the storm\'s panes lie in one texture, none over another', () => {
+    const boxes = Array.from({ length: 40 }, (_, i) => [0, 0, 9 + (i % 5) * 6, 8 + (i % 3) * 7] as const);
+    const { cells, high } = paneCells(boxes);
+    const rects = boxes.map(([, , w, h], i) => ({ x: cells[i]![0], y: cells[i]![1], w: w + 2, h: h + 2 }));
+    for (const [i, a] of rects.entries()) {
+      expect(a.x + a.w).toBeLessThanOrEqual(256);
+      expect(a.y + a.h).toBeLessThanOrEqual(high);
+      for (const b of rects.slice(i + 1)) expect(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y).toBe(true);
     }
   });
 });

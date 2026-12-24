@@ -23,6 +23,13 @@ export const PANE_GLOW = {
   spillAlpha: 70,
 } as const;
 
+/** The colours of a lit pane: the night's (PANE_GLOW) or a storm's by day (storm-light.ts STORM_PANE). */
+export interface PaneLook {
+  readonly glass: readonly (readonly number[])[];
+  readonly bar: readonly number[];
+  readonly spill: readonly number[];
+}
+
 const luma = (d: ArrayLike<number>, i: number): number => 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
 
 /** The warmth that best parts a box's pixels in two (Otsu's threshold over whole values), or undefined when their spread is under PANE_GLOW.warmSpread. */
@@ -61,7 +68,7 @@ function warmCut(warm: Int16Array): number | undefined {
  * The lit pane for a window's box: `rgba` is the box's painted pixels, `w` by `h`. The result is `w + 2` by `h + 2` rgba (the box and its one px spill ring), opaque over the box.
  * Same pixels in, same pane out.
  */
-export function paneGlow(rgba: ArrayLike<number>, w: number, h: number): { w: number; h: number; data: Uint8ClampedArray } {
+export function paneGlow(rgba: ArrayLike<number>, w: number, h: number, look: PaneLook = PANE_GLOW): { w: number; h: number; data: Uint8ClampedArray } {
   const n = w * h;
   const L = new Float32Array(n);
   for (let p = 0; p < n; p += 1) L[p] = luma(rgba, p * 4);
@@ -88,12 +95,12 @@ export function paneGlow(rgba: ArrayLike<number>, w: number, h: number): { w: nu
     out[o + 3] = a;
   };
   for (let x = -1; x <= w; x += 1) {
-    put(x, -1, PANE_GLOW.spill, PANE_GLOW.spillAlpha);
-    put(x, h, PANE_GLOW.spill, PANE_GLOW.spillAlpha);
+    put(x, -1, look.spill, PANE_GLOW.spillAlpha);
+    put(x, h, look.spill, PANE_GLOW.spillAlpha);
   }
   for (let y = 0; y < h; y += 1) {
-    put(-1, y, PANE_GLOW.spill, PANE_GLOW.spillAlpha);
-    put(w, y, PANE_GLOW.spill, PANE_GLOW.spillAlpha);
+    put(-1, y, look.spill, PANE_GLOW.spillAlpha);
+    put(w, y, look.spill, PANE_GLOW.spillAlpha);
   }
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
@@ -101,11 +108,11 @@ export function paneGlow(rgba: ArrayLike<number>, w: number, h: number): { w: nu
       if (bar[p]) {
         // the bar keeps the painting's grain: its own luma against the bars' mean, held near the warm brown
         const k = Math.min(1.2, Math.max(0.7, L[p]! / barMean));
-        put(x, y, PANE_GLOW.bar.map((c) => Math.round(c * k)), 255);
+        put(x, y, look.bar.map((c) => Math.round(c * k)), 255);
         continue;
       }
       const rim = x === 0 || y === 0 || x === w - 1 || y === h - 1 || bar[p - 1] || bar[p + 1] || (y > 0 && bar[p - w]) || (y < h - 1 && bar[p + w]);
-      put(x, y, PANE_GLOW.glass[rim ? 0 : L[p]! >= glassMid ? 2 : 1]!, 255);
+      put(x, y, look.glass[rim ? 0 : L[p]! >= glassMid ? 2 : 1]!, 255);
     }
   }
   return { w: W, h: H, data: out };

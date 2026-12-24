@@ -7,6 +7,8 @@
 import type { GradeRow } from './grade-shader';
 import { gloomShare } from './air';
 
+const left = (whole: number, k: number): number => 1 + (whole - 1) * k;
+
 export const STORM_LIGHT = {
   /** what the darkest storm leaves of the light, per channel */
   light: [0.665, 0.713, 0.8],
@@ -14,13 +16,35 @@ export const STORM_LIGHT = {
   sat: 0.69,
 } as const;
 
+/**
+ * The lit windows and lamps of a storm by day. The rain's day wash (rain.ts washRgb) lies over them and the day's grade turns yellow toward green, both made for a land the sun lights; at night
+ * neither is there. So a storm's glass is painted redder and brighter, to come out of the two as the night's lit glass does, a tenth darker (the picture picked on card one-air-b-1224).
+ * Read through both at 10:00 to 17:45: the glass's middle 171 to 213, 143 to 181, 90 to 111.
+ */
+export const STORM_PANE = {
+  glass: [
+    [190, 130, 60],
+    [250, 175, 80],
+    [255, 205, 95],
+  ],
+  bar: [130, 65, 5],
+  spill: [235, 140, 45],
+} as const;
+
+/** A lamp's glass in the darkest storm: the colour its painted lightness shows at, and what its palest heart is multiplied by (light.ts GLASS). */
+export const STORM_GLASS = { tint: [1.13, 0.66, 0.22], heart: [1, 0.85, 0.6] } as const;
+
+/** A lamp's glass between its own `tint` and the storm's, at `k` (dayGloom). */
+export function stormGlass(tint: readonly number[], k: number): { tint: readonly number[]; heart?: readonly number[] } {
+  if (k <= 0) return { tint };
+  return { tint: tint.map((v, c) => v + (STORM_GLASS.tint[c]! - v) * k), heart: STORM_GLASS.heart.map((v) => left(v, k)) };
+}
+
 /** The storm as the light by day sees it: the air's gloom less the night, which has its own dark and its own hours. In twentieths, so the light is laid again a few times as a storm comes and not each beat. */
 export const dayGloom = (gloom: number, night: number): number => Math.round(gloom * (1 - night) * 20) / 20;
 
 /** The share the lamps and the lit windows burn with for a storm by day, beside their own hours (light.ts poolAt `storm`). */
 export const stormShare = (gloom: number, night: number): number => gloomShare(dayGloom(gloom, night));
-
-const left = (whole: number, k: number): number => 1 + (whole - 1) * k;
 
 /** The hour's light in a storm of `k` (dayGloom): its ambient and its sun, nothing else of the row. The same row at 0. */
 export function stormLit<L extends { amb: readonly number[]; sun: readonly number[] }>(l: L, k: number): L {
@@ -35,5 +59,5 @@ export function stormLit<L extends { amb: readonly number[]; sun: readonly numbe
  */
 export const stormTop = (noon: readonly number[], dry: readonly number[]): [number, number, number] => [0, 1, 2].map((c) => Math.max(noon[c]!, dry[c]!)) as [number, number, number];
 
-/** The hour's grade in a storm of `k`. The same row at 0. */
-export const stormGrade = (row: GradeRow, k: number): GradeRow => (k <= 0 ? row : { ...row, sat: row.sat * left(STORM_LIGHT.sat, k) });
+/** The hour's grade in a storm of `k`: less saturation, on the skin the grade leaves alone (FIGURE_KEEP) too. The same row at 0. */
+export const stormGrade = (row: GradeRow, k: number): GradeRow => (k <= 0 ? row : { ...row, sat: row.sat * left(STORM_LIGHT.sat, k), pale: 1 - left(STORM_LIGHT.sat, k) });

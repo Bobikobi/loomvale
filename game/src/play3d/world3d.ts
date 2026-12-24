@@ -49,8 +49,6 @@ import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { rainAnswer } from '../air';
-import { morningHaze } from '../morning-haze';
-import { dayGloom } from '../storm-light';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
 import { nearestHunter, type Threat } from '../telegraph';
@@ -280,9 +278,6 @@ export class World3D implements WorldView {
   /** slots the player stands in now, so a riddle's slot is tried once per entry */
   private inside = new Set<string>();
   private nightMix = 0;
-  /** the dark storm by day the lights show now, eased like the night's */
-  private stormMix = 0;
-  private haze = 0;
   private attractT = 0;
 
   private constructor(b: Bundle, renderer: THREE.WebGLRenderer, scenery: Scenery, lite: boolean) {
@@ -1039,13 +1034,9 @@ export class World3D implements WorldView {
     sound.playBegan();
     this.showHazards(s);
     this.placeLantern(s);
-    const storm = dayGloom(this.air.now.gloom, night);
-    const haze = morningHaze(this.air.word, Math.floor(m * 60));
-    if (Math.abs(night - this.nightMix) < 0.002 && Math.abs(storm - this.stormMix) < 0.002 && haze === this.haze) return;
-    this.haze = haze;
+    if (Math.abs(night - this.nightMix) < 0.002) return;
     this.nightMix += (night - this.nightMix) * Math.min(1, dt * 2.5);
-    this.stormMix += (storm - this.stormMix) * Math.min(1, dt * 2.5);
-    this.scenery.setNight(this.nightMix, this.stormMix, haze);
+    this.scenery.setNight(this.nightMix);
   }
 
   /** The wolves as the player hears them (telegraph.ts): out while their eyes show, by night. */

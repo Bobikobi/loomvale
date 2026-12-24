@@ -3,12 +3,38 @@
  * keyed by piece id) gets one image over its glass, cut from the piece's own sprite and lit by window-glow.ts paneGlow, shown at its house's share of the night (light.ts houseLit).
  * The image is unlit by the renderer, as a lamp's glass is: it is the light. A dark house shows the painting as it is. The pool each lit window throws is the night pool's
  * (light.ts houseWindowLights, read by the world from `lamps`).
+ * In a storm by day a second image lies over each pane in the storm's colours (storm-light.ts STORM_PANE), as strong as the storm is dark. All of them are cut into one texture while the storm gathers.
  */
 import * as Phaser from 'phaser';
 import { houseRanks, houseShare, houseSmoke, type HouseRank, type Lamp } from './light';
-import { paneGlow, type PaintedWindow } from './window-glow';
+import { STORM_PANE } from './storm-light';
+import { paneGlow, type PaintedWindow, type PaneLook } from './window-glow';
 
 const ART = 4;
+/** The one texture of the land's storm panes, and its width: the panes stand in rows, one empty texel between two. */
+const STORM_TEX = 'painted:window:storm';
+const STORM_WIDE = 256;
+
+/** Where each pane (its box and the ring round it) lies in the storm's texture, row by row in the windows' order, and the texture's height. */
+export function paneCells(boxes: readonly (readonly [number, number, number, number])[], wide = STORM_WIDE): { cells: [number, number][]; high: number } {
+  let x = 0;
+  let y = 0;
+  let row = 0;
+  const cells = boxes.map(([x0, y0, x1, y1]): [number, number] => {
+    const w = x1 - x0 + 2;
+    const h = y1 - y0 + 2;
+    if (x > 0 && x + w > wide) {
+      x = 0;
+      y += row + 1;
+      row = 0;
+    }
+    const at: [number, number] = [x, y];
+    x += w + 1;
+    row = Math.max(row, h);
+    return at;
+  });
+  return { cells, high: Math.max(1, y + row) };
+}
 
 interface Entry {
   win: PaintedWindow;
@@ -17,6 +43,8 @@ interface Entry {
   /** the texture the pane was cut from, or '' */
   built: string;
   img?: Phaser.GameObjects.Image;
+  /** the storm's pane over it, once a storm by day has gathered */
+  storm?: Phaser.GameObjects.Image;
   failed?: boolean;
 }
 
@@ -26,6 +54,7 @@ export class PaintedWindows {
   depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
   /** each house's place among the land's houses, so the land holds the night's profile (light.ts HouseRank) */
   private readonly ranks: Map<string, HouseRank>;
+  private stormTex?: { tex: Phaser.Textures.CanvasTexture; cells: [number, number][] };
 
   constructor(
     private readonly world: Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> },
@@ -58,18 +87,33 @@ export class PaintedWindows {
     return rank ? houseSmoke(house, minute, this.seed, rank, this.dawn) : 1;
   }
 
-  /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all, `storm` lights every house (houseShare). */
-  step(minute: number, on = true, storm = 0): void {
+  /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all, `storm` lights every house (houseShare).
+   * `dark` is the storm itself (dayGloom): from its first step the panes are made, one a frame until they are wanted, and the storm's pane covers the night's as far as it is dark. */
+  step(minute: number, on = true, storm = 0, dark = 0): void {
+    let ahead = on && dark > 0 && storm <= 0;
     for (const e of this.entries) {
       const a = this.shareOf(e.win.house, minute, on, storm);
       const key = e.spr.visible ? e.spr.texture.key : '';
-      if (a > 0 && key !== e.built) this.rebuild(e, key);
+      if ((a > 0 || ahead) && key !== e.built) {
+        this.rebuild(e, key);
+        ahead = false;
+      }
+      if (dark > 0 && (a > 0 || ahead) && e.img && !e.storm && !e.failed) {
+        this.addStorm(e);
+        ahead = false;
+      }
       if (!e.img) continue;
       const show = a > 0 && !!key && e.spr.visible;
-      e.img.setVisible(show);
+      const over = show && !!e.storm && dark > 0;
+      // the storm's pane whole over the night's: the one under it is not drawn
+      e.img.setVisible(show && !(over && a * dark >= 1));
+      e.storm?.setVisible(over);
       const [x0, y0, x1, y1] = e.win.box;
       // the pane's ring is one art px outside its box, and lies over what is there too
-      if (show) e.img.setAlpha(a).setDepth((this.depthOver?.(e.win.obj, x0 - 1, y0 - 1, x1 + 1, y1 + 1) ?? e.spr.depth) + 0.03);
+      if (!show) continue;
+      const depth = (this.depthOver?.(e.win.obj, x0 - 1, y0 - 1, x1 + 1, y1 + 1) ?? e.spr.depth) + 0.03;
+      e.img.setAlpha(a).setDepth(depth);
+      if (over) e.storm!.setAlpha(a * dark).setDepth(depth + 0.001);
     }
   }
 
@@ -78,46 +122,90 @@ export class PaintedWindows {
     e.built = key;
     this.drop(e);
     if (!key || key === '__DEFAULT' || e.failed) return;
-    const [x0, y0, x1, y1] = e.win.box;
-    const w = x1 - x0;
-    const h = y1 - y0;
-    const frame = e.spr.frame;
-    const src = frame.source?.image as CanvasImageSource | undefined;
-    if (!src || w < 1 || h < 1) return;
     try {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(src, frame.cutX + x0, frame.cutY + y0, w, h, 0, 0, w, h);
-      const pane = paneGlow(ctx.getImageData(0, 0, w, h).data, w, h);
+      const pane = this.paneOf(e);
+      if (!pane) return;
       const out = document.createElement('canvas');
-      out.width = pane.w;
-      out.height = pane.h;
-      out.getContext('2d')!.putImageData(new ImageData(pane.data as unknown as Uint8ClampedArray<ArrayBuffer>, pane.w, pane.h), 0, 0);
+      out.width = pane.width;
+      out.height = pane.height;
+      out.getContext('2d')!.putImageData(pane, 0, 0);
       const t = this.world.textures.addCanvas(e.tex, out)!;
       t.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      const o = e.spr;
-      // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there; the pane's ring is one art px outside the box
-      const left = o.x - o.displayWidth / 2 + (x0 - 1) / ART;
-      const top = o.y - o.displayHeight + (y0 - 1) / ART;
-      e.img = this.world.add.image(left, top, e.tex).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false).setData('laidOn', o);   // the night pool's covers read it (world.ts coversOf)
-      this.world.noCast.add(e.img);
+      e.img = this.lay(e, e.tex);
     } catch (err) {
       e.failed = true;
       console.warn('painted: a window pane could not be cut', err);
     }
   }
 
+  /** The storm's pane of a window, in its cell of the one texture all of them share. */
+  private addStorm(e: Entry): void {
+    try {
+      const pane = this.paneOf(e, STORM_PANE);
+      if (!pane) return;
+      const s = (this.stormTex ??= this.makeStormTex());
+      const k = this.entries.indexOf(e);
+      const [x, y] = s.cells[k]!;
+      s.tex.getContext().putImageData(pane, x, y);
+      s.tex.refresh();
+      if (!s.tex.has(`${k}`)) s.tex.add(`${k}`, 0, x, y, pane.width, pane.height);
+      e.storm = this.lay(e, STORM_TEX, `${k}`);
+    } catch (err) {
+      e.failed = true;
+      console.warn("painted: a storm's window pane could not be cut", err);
+    }
+  }
+
+  private makeStormTex(): { tex: Phaser.Textures.CanvasTexture; cells: [number, number][] } {
+    const { cells, high } = paneCells(this.entries.map((e) => e.win.box));
+    if (this.world.textures.exists(STORM_TEX)) this.world.textures.remove(STORM_TEX);
+    const tex = this.world.textures.createCanvas(STORM_TEX, STORM_WIDE, high)!;
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    return { tex, cells };
+  }
+
+  /** A window's lit pane from the painting its piece shows now, the ring of spill round it. */
+  private paneOf(e: Entry, look?: PaneLook): ImageData | undefined {
+    const [x0, y0, x1, y1] = e.win.box;
+    const w = x1 - x0;
+    const h = y1 - y0;
+    const frame = e.spr.frame;
+    const src = frame.source?.image as CanvasImageSource | undefined;
+    if (!src || w < 1 || h < 1) return undefined;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(src, frame.cutX + x0, frame.cutY + y0, w, h, 0, 0, w, h);
+    const pane = paneGlow(ctx.getImageData(0, 0, w, h).data, w, h, look);
+    return new ImageData(pane.data as unknown as Uint8ClampedArray<ArrayBuffer>, pane.w, pane.h);
+  }
+
+  /** An image of a pane where its window stands, hidden. */
+  private lay(e: Entry, key: string, frame?: string): Phaser.GameObjects.Image {
+    const o = e.spr;
+    // the piece's top-left in the world: its sprite stands at (the middle of its frame, the frame's bottom) with the origin there; the pane's ring is one art px outside the box
+    const left = o.x - o.displayWidth / 2 + (e.win.box[0] - 1) / ART;
+    const top = o.y - o.displayHeight + (e.win.box[1] - 1) / ART;
+    const img = this.world.add.image(left, top, key, frame).setOrigin(0, 0).setScale(1 / ART).setDepth(o.depth + 0.03).setVisible(false).setData('laidOn', o);   // the night pool's covers read it (world.ts coversOf)
+    this.world.noCast.add(img);
+    return img;
+  }
+
   private drop(e: Entry): void {
     if (e.img) this.world.noCast.delete(e.img);
     e.img?.destroy();
     e.img = undefined;
+    if (e.storm) this.world.noCast.delete(e.storm);
+    e.storm?.destroy();
+    e.storm = undefined;
     if (this.world.textures.exists(e.tex)) this.world.textures.remove(e.tex);
   }
 
   destroy(): void {
     for (const e of this.entries) this.drop(e);
+    if (this.stormTex && this.world.textures.exists(STORM_TEX)) this.world.textures.remove(STORM_TEX);
+    this.stormTex = undefined;
     this.entries.length = 0;
   }
 }

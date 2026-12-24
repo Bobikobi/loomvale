@@ -74,13 +74,13 @@ export function flameBase(base: readonly number[], veil: readonly number[] | und
 /**
  * The texel of a lamp's lit glass while its light burns (the owner 13.12 23:0x; the manager's glass bars of 14.12): the glass shows its painted lightness at the light's colour,
  * `tint` (the light's colour over its brightest channel, times how far it burns, 0 to 1), never a flat fill, so its panes, bars and frame keep their drawing; at 0 it is the
- * night's colour as any surface. A pixel of the flame's heart (`heart`, GLASS.core) shows its painted colour instead. The lift per channel that turns the drawn colour `c` (three from `ci`) under the night's light `base` into that colour, as far as the map can.
+ * night's colour as any surface. A pixel of the flame's heart (`heart`, GLASS.core) shows its painted colour instead, times `ember` in a storm by day (storm-light.ts STORM_GLASS). The lift per channel that turns the drawn colour `c` (three from `ci`) under the night's light `base` into that colour, as far as the map can.
  */
-export function glassTexel(c: Float32Array, ci: number, base: readonly number[], tint: readonly number[], burn: number, passes: number, heart = false): number {
+export function glassTexel(c: Float32Array, ci: number, base: readonly number[], tint: readonly number[], burn: number, passes: number, heart = false, ember?: readonly number[]): number {
   const luma = 0.299 * c[ci]! + 0.587 * c[ci + 1]! + 0.114 * c[ci + 2]!;
   const b = (k: number) => {
     const night = c[ci + k]! * base[k]!;
-    const lit = heart ? c[ci + k]! : Math.min(1, luma * GLASS.gain * tint[k]!);
+    const lit = heart ? c[ci + k]! * (ember ? ember[k]! : 1) : Math.min(1, luma * GLASS.gain * tint[k]!);
     const want = night + (lit - night) * burn;
     return backLift(want, 1 / Math.max(1e-3, night), passes);
   };
@@ -798,7 +798,7 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
  * light's colour at the body's share (casterTexel, her shade's `keep`), a lamp's lit glass (`lit`: glassTexel, warmerTexel), then held under white (kneeTexel over `kneeBase`,
  * the evening's grade `top`) where the sheet's colours are known. `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
  */
-export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array; flame?: readonly number[] }, out: Uint32Array, stride: number): void {
+export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number; heart?: readonly number[] }; keep?: Float32Array; flame?: readonly number[] }, out: Uint32Array, stride: number): void {
   const { rim, lit, keep } = more;
   const n = body.n;
   let glow: number | undefined;
@@ -813,7 +813,7 @@ export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint
         t = casterTexel(body.share[k]!, body.levels, n, luts, lutMax, k * n, keep);
         // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
         if (lit && r.glass![k]) {
-          const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, passes, r.glass![k] === 2);
+          const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, passes, r.glass![k] === 2, lit.heart);
           t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, lift);
         }
       }

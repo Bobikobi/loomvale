@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -383,18 +383,18 @@ export class PaintedAir {
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
     covered: (x: number, y: number, ground: number) => boolean,
-    /** whether the ground at the world point lies in shade now: asked when a speck of the haze is born, about 14 times a second at most */
+    /** whether the ground at the world point lies in shade now: asked for both ends of its way when a speck of the haze is born, about 14 births a second at most */
     private readonly shaded: (x: number, y: number) => boolean = () => false,
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
-    const kind = (spec: AirSpec, rate: { every: number; cap: number }, rng = this.rng): Kind => {
+    const kind = (spec: AirSpec, rate: { every: number; cap: number }, rng = this.rng, keep?: (p: AirPiece) => boolean): Kind => {
       bake(scene, spec);
       const crowd = spec.crowd ?? 1;
-      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, rng), imgs: [] };
+      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, rng, keep), imgs: [] };
     };
     this.mote = kind(MOTE, amb.motes);
-    this.hazeMote = kind(HAZE_MOTE, amb.motes, this.hazeRng);
+    this.hazeMote = kind(HAZE_MOTE, amb.motes, this.hazeRng, (p) => bothEndsLit(p, this.shaded));
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
@@ -483,10 +483,7 @@ export class PaintedAir {
     const dry = wet < 0.5;
     this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
     if (haze > 0 || this.hazeMote.imgs.length) {
-      const spot = (): readonly [number, number] | undefined => {
-        const [x, y] = [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
-        return this.shaded(x, y) ? undefined : [x, y];
-      };
+      const spot = (): readonly [number, number] => [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
       this.draw(this.hazeMote, time, haze > 0, spot, undefined, haze);
     }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);

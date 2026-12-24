@@ -4,7 +4,7 @@
 
 **No layer and no pass of its own.** The storm takes its share of the ambient and the sun when the clock lays a new minute, so a lamp's pool rises over it, and its paler colour is the hour's grade with less saturation. The haze is one mix inside that same grade. Its soft specks are the day's pollen motes, more of them and half as strong, not a new kind; none is born in a tree's or a wall's shade.
 
-**How bright a storm's lamp may make the ground.** A street lamp and a lit window stay under the ground's noon light, as at night. In a storm by day they may also reach the same hour's own light without the storm: the afternoon's dry ground is brighter than noon's, and under noon alone the lamps at 15:30 raised the ground by 12% on red and could hardly be seen in the first stills.
+**What a lit thing needs.** The rain's day wash and the day's grade are made for a land the sun lights; over a pane or a lamp's glass they turn it dim and green. So in a storm both are painted in colours made for that way (`STORM_PANE`, `STORM_GLASS`). The figure's skin, which the day's grade leaves alone, takes the storm's paler colour too.
 
 **One number.** All of it reads the air's `gloom`: 0 on any other day or rain, half as the thunder begins, 1 at the storm's darkest. `gloomShare` turns it into a light's share, so lamps, windows and torch come on together. It is a look alone: a dark storm is no night, and no rule about danger or sleep reads it. A held rain has none.
 
