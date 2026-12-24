@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { weatherOf, WEATHER_ODDS, widenSeed, type Seed } from '@game/kernel';
 import { EVENINGS, EVENING_SHOWS, eveningOf, eveningShows, type Evening } from '../src/evening';
-import { gradeAt } from '../src/grade-shader';
-import { eveningRowsOf, lightRowsOf } from '../src/painted-table';
+import lightTables from '../src/painted-light.json';
+import { type GradeRow, applyGrade, gradeAt } from '../src/grade-shader';
+import { YEAR_EVENINGS, eveningRowsOf, lightRowsOf, yearEveningRowsOf } from '../src/painted-table';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 
 const HEAVY = CLOUD_BUCKETS.length - 1;
@@ -74,4 +75,49 @@ describe('the rows of an evening', () => {
     const undead = eveningRowsOf({ id: 'generated-undead', hourset: 'undead' });
     for (const e of others) expect(undead[e]).toBe(undead.calm);
   });
+});
+
+describe('the eight evenings of a year', () => {
+  const river = { id: 'valley-v1' };
+  const calm = lightRowsOf(river);
+  const at = (name: (typeof YEAR_EVENINGS)[number], m: number): GradeRow => gradeAt(yearEveningRowsOf(river, name), m);
+  const px = (...c: number[]): [number, number, number] => [c[0]! / 255, c[1]! / 255, c[2]! / 255];
+  test('the table holds the eight and no other', () => {
+    expect(Object.keys(lightTables.worlds.river.evenings.year).filter((k) => k !== 'note')).toEqual([...YEAR_EVENINGS]);
+  });
+  test('they are no evening of a day yet: the four a day can have do not know them', () => {
+    expect(Object.keys(eveningRowsOf(river))).toEqual(['calm', 'cold', 'rain', 'haze']);
+  });
+  test('a world with no evenings of its own keeps its rows', () => {
+    const undead = { id: 'generated-undead', hourset: 'undead' };
+    expect(yearEveningRowsOf(undead, 'summer-dry')).toEqual(lightRowsOf(undead));
+  });
+  for (const name of YEAR_EVENINGS) {
+    test(`${name}: only the grade of 18:30 and 19:30 is its own, one picture held between them, and the rest of the day is the calm one's`, () => {
+      const rows = yearEveningRowsOf(river, name);
+      expect(rows.map((r) => ({ ...r, grade: 0 }))).toEqual(calm.map((r) => ({ ...r, grade: 0 })));
+      for (let m = 1110; m <= 1170; m += 10) expect(at(name, m), `at ${m}`).toEqual(at(name, 1110));
+      for (let m = 0; m < 1440; m += 10) if (!eveningShows(m)) expect(at(name, m), `at ${m}`).toEqual(gradeAt(calm as never, m));
+    });
+    test(`${name}: it keeps the soft sunset's bars (decisions 2026-12-23)`, () => {
+      const g = at(name, 1110);
+      const sum = (row: number): number => g.mat[row * 3]! + g.mat[row * 3 + 1]! + g.mat[row * 3 + 2]!;
+      expect(sum(0), 'red row').toBeLessThanOrEqual(1.201);
+      expect(sum(1), 'green row').toBeLessThanOrEqual(1.031);
+      expect(sum(2), 'blue row').toBeLessThanOrEqual(1.101);
+      for (const v of g.mat) expect(v, 'a negative term').toBeGreaterThanOrEqual(0);
+      expect(g.gamma).toBeGreaterThanOrEqual(1.1);
+      expect(g.gamma).toBeLessThanOrEqual(1.25);
+      expect(g.contrast).toBeLessThanOrEqual(0.3);
+      expect([g.hue, g.chroma, g.water[0], g.own]).toEqual([[0, 0, 0], [1, 1, 1], 0, 0]);
+      // the lit pane, the sand and the path stay warm, a teal stays blue, the shade does not fall to black
+      for (const c of [px(237, 168, 58), px(248, 222, 98), px(195, 120, 70), px(160, 85, 45)]) {
+        const o = applyGrade(c, g);
+        expect(o[0], `${c}`).toBeGreaterThan(o[1]);
+      }
+      const teal = applyGrade(px(15, 95, 105), g);
+      expect(teal[2], 'teal').toBeGreaterThan(teal[1]);
+      expect(Math.max(...applyGrade(px(35, 35, 20), g)), 'shade').toBeGreaterThan(35 / 255);
+    });
+  }
 });

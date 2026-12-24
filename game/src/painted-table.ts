@@ -92,6 +92,18 @@ export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<E
   return { calm, cold: of('cold'), rain: of('rain'), haze: of('haze') };
 }
 
+/** The eight evenings of a year, by season and weather (painted-light.json `evenings.year`). */
+export const YEAR_EVENINGS = ['spring-dry', 'spring-after-rain', 'summer-dry', 'summer-still-warm', 'autumn-broken-cloud', 'autumn-overcast', 'winter-clear-cold', 'winter-broken-cloud'] as const;
+export type YearEvening = (typeof YEAR_EVENINGS)[number];
+
+/** The rows of a land on one evening of the year: its own rows, with that evening's one grade on 18:30 and 19:30. A world with no such evenings keeps its own rows. Nothing calls it for a player yet. */
+export function yearEveningRowsOf(scene: { id: string; hourset?: string }, name: YearEvening): GradedRow[] {
+  const rows = lightRowsOf(scene) as GradedRow[];
+  const worlds = lightTables.worlds as unknown as Record<string, { evenings?: { year: Record<YearEvening, { grade: Partial<GradeRow> }> } }>;
+  const grade = (worlds[worldOf(scene)] ?? worlds['river']!).evenings?.year[name].grade;
+  return grade ? rows.map((r) => (r.at === '18:30' || r.at === '19:30' ? { ...r, grade } : r)) : rows;
+}
+
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
 export function litAt(rows: readonly LightRow[], minute: number, hold = false, season: string = WIND_SEASON): Lit {
   const n = rows.length;

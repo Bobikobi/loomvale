@@ -2017,6 +2017,265 @@
        "pool": 0.08
       }
      }
+    },
+    "year": {
+     "note": "eight evenings of a year, picked 24.12: the one grade each holds from 18:30 to 19:30, and the reason a player sees it. Set by hand and not to be refitted. No day has one yet: what chooses between them by season, weather and air is still to come",
+     "spring-dry": {
+      "why": "a dry spring evening, a mild low sun",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        1.13,
+        0.05,
+        0.01,
+        0.05,
+        0.96,
+        0.02,
+        0.1,
+        0.05,
+        0.95
+       ],
+       "gamma": 1.25,
+       "contrast": 0.05,
+       "sat": 0.86,
+       "shadow": [
+        0.11,
+        0.05,
+        0.11
+       ],
+       "light": [
+        0.04,
+        0.02,
+        0
+       ],
+       "pool": 0.08
+      }
+     },
+     "spring-after-rain": {
+      "why": "a spring evening after rain",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.966,
+        0.051,
+        0.036,
+        0.13,
+        0.824,
+        0.05,
+        0.151,
+        0.049,
+        0.89
+       ],
+       "gamma": 1.245,
+       "contrast": 0.004,
+       "sat": 0.823,
+       "shadow": [
+        0.053,
+        -0.01,
+        0.15
+       ],
+       "light": [
+        -0.072,
+        -0.016,
+        0.101
+       ],
+       "pool": 0.08
+      }
+     },
+     "summer-dry": {
+      "why": "a dry summer evening, after a long day of sun",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        1.083,
+        0.005,
+        0.005,
+        0.079,
+        0.946,
+        0.0,
+        0.036,
+        0.029,
+        0.797
+       ],
+       "gamma": 1.221,
+       "contrast": 0.294,
+       "sat": 0.93,
+       "shadow": [
+        -0.082,
+        -0.07,
+        0.041
+       ],
+       "light": [
+        -0.132,
+        0.15,
+        0.097
+       ],
+       "pool": 0.08
+      }
+     },
+     "summer-still-warm": {
+      "why": "a still, warm summer evening, haze in the air",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        1.0,
+        0.06,
+        0,
+        0.05,
+        0.98,
+        0,
+        0.03,
+        0.05,
+        0.9
+       ],
+       "gamma": 1.23,
+       "contrast": 0.04,
+       "sat": 0.75,
+       "shadow": [
+        0.09,
+        0.09,
+        0.065
+       ],
+       "light": [
+        -0.02,
+        0.03,
+        -0.035
+       ],
+       "pool": 0.08
+      }
+     },
+     "autumn-broken-cloud": {
+      "why": "an autumn evening, the sun under broken cloud",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        1.12,
+        0.04,
+        0,
+        0.03,
+        0.88,
+        0,
+        0.06,
+        0.02,
+        0.86
+       ],
+       "gamma": 1.2,
+       "contrast": 0.3,
+       "sat": 0.88,
+       "shadow": [
+        0.06,
+        -0.01,
+        0.04
+       ],
+       "light": [
+        0.02,
+        -0.04,
+        -0.05
+       ],
+       "pool": 0.08
+      }
+     },
+     "autumn-overcast": {
+      "why": "an overcast autumn evening",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.577,
+        0.091,
+        0.041,
+        0,
+        0.824,
+        0.12,
+        0,
+        0.054,
+        1.04
+       ],
+       "gamma": 1.234,
+       "contrast": 0.23,
+       "sat": 0.824,
+       "shadow": [
+        0,
+        0.036,
+        0.1
+       ],
+       "light": [
+        -0.001,
+        -0.029,
+        -0.03
+       ],
+       "pool": 0.08
+      }
+     },
+     "winter-clear-cold": {
+      "why": "a clear, cold winter evening",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.74,
+        0.05,
+        0.05,
+        0.05,
+        0.74,
+        0.12,
+        0.12,
+        0.1,
+        0.88
+       ],
+       "gamma": 1.2,
+       "contrast": 0.2,
+       "sat": 0.88,
+       "shadow": [
+        0.05,
+        -0.01,
+        0.17
+       ],
+       "light": [
+        0.0,
+        -0.04,
+        0.09
+       ],
+       "pool": 0.08
+      }
+     },
+     "winter-broken-cloud": {
+      "why": "a winter evening, a low red sun under cloud",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.81,
+        0.07,
+        0.001,
+        0.012,
+        0.74,
+        0.032,
+        0.151,
+        0.032,
+        0.78
+       ],
+       "gamma": 1.212,
+       "contrast": 0.295,
+       "sat": 0.879,
+       "shadow": [
+        0.06,
+        -0.013,
+        0.06
+       ],
+       "light": [
+        -0.027,
+        0.098,
+        -0.047
+       ],
+       "pool": 0.08
+      }
+     }
     }
    }
   }
