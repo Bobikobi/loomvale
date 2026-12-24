@@ -43,8 +43,8 @@ const DT = 1000 / 60;
 type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
-  lateOf: [] as string[], zeroWalkLines: [] as string[],
-  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, late: 0, judged: 0 },
+  zeroWalkLines: [] as string[],
+  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, judged: 0 },
 };
 
 /** A new body that takes over the outline already made of its land: the game makes it once, and these walks make thousands of bodies, which without this run for hours. */
@@ -516,13 +516,8 @@ describe('sliding along a line', () => {
         for (let f = 0; f < 12; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
         const moved = Math.hypot(w.x - mx, w.y - my);
         const pace = (ART_PX * 12 * DT) / LIGHT_STEP_MS;
-        const free = new Walker();
-        free.x = mx;
-        free.y = my;
-        // only judge the run if she is still within the line's length: past its end she is free anyway
+        // a run past the line's end is judged like any other: she is free there, so she keeps the pace, or something of this line holds her
         const [fx, fy] = feetOf(w);
-        const t = ((fx - a[0]) * ux + (fy - a[1]) * uy) / len;
-        if (t < 0.05 || t > 0.95) { tally.slide.late++; tally.lateOf.push(line.id); continue; }
         tally.slide.judged++;
         if (moved < 0.2 * pace) {
           // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
@@ -685,18 +680,16 @@ describe('what the walk tests left unjudged', () => {
   // add 7 starts, 2 judged and 5 that lean back past the line's start or run past the 40 px post. Those 5 are theirs by name; the 19 stays for the rest of the land
   // (decisions/2026-12-24-south-ruin-north-wall-stops-a-body.md).
   // With both on one land the walk along one outline keeps its 21 for the rest of the land, and the ruin's 5 stay by name.
-  // Judged: at least 13, the 11 of the walk along one outline and the ruin's 2.
+  // 24.12: a run past the line's end is no longer left unjudged, it owes the same pace, so the counts of those runs (21, and the ruin's 5) are gone and every start is judged
+  // but the 8 exempt ones: at least 39 of 47 (decisions/2026-12-24-painted-things-get-a-line-at-her-soles.md).
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
-    const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
+    const { candidates, judged, inside, corner, narrow, scene } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
-    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
+    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
     expect(corner).toBeLessThanOrEqual(2);
-    const ruinWall = tally.lateOf.filter((id) => id === 'ruin-gate-w' || id === 'ruin-north-wall').length;
-    expect(ruinWall, "past the line's end at the south ruin's north wall and its west post").toBeLessThanOrEqual(5);
-    expect(late - ruinWall, `past the line's end on the rest of the land: ${tally.lateOf.join(', ')}`).toBeLessThanOrEqual(21);
   });
 
   test('no node to gather stands in a closed ring, laid or made to appear', () => {

@@ -15,7 +15,7 @@
       "kind": "fence",
       "height": 17,
       "why": "The L of rail fence round the well's north and east sides (scene x1852-1991, y1190-1294), open on the west and south. The line lies 12 px above the posts' ground: her soles are drawn 12 px under the feet that stop, so from inside they stay behind the rail and from the road they stay before it.",
-      "pts": [[1854, 1217], [1877, 1205], [1901, 1190], [1921, 1202], [1971, 1229], [1991, 1244], [1968, 1258], [1944, 1270], [1922, 1282]]
+      "pts": [[1854, 1217], [1877, 1205], [1901, 1190], [1991, 1244], [1968, 1258], [1944, 1270], [1922, 1282]]
     },
     {
       "id": "well-ring",
@@ -650,6 +650,90 @@
       "height": 28,
       "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
       "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
+    },
+    {
+      "id": "branch-meadow-nw",
+      "kind": "branch",
+      "height": 12,
+      "why": "Dead branch in the north-west heather, painted into the ground (scene x37-83, y1267-1300).",
+      "pts": [[43, 1260], [76, 1286]]
+    },
+    {
+      "id": "branch-ruin-west",
+      "kind": "log",
+      "height": 12,
+      "why": "Fallen timber at the south-west corner of the lakeside ruin, painted into the ground (scene x89-124, y1232-1257).",
+      "pts": [[95, 1240], [119, 1225]]
+    },
+    {
+      "id": "branch-ruin-east",
+      "kind": "log",
+      "height": 12,
+      "why": "Fallen timber at the south-east corner of the lakeside ruin, painted into the ground (scene x139-171, y1229-1251).",
+      "pts": [[143, 1222], [167, 1236]]
+    },
+    {
+      "id": "branch-reeds",
+      "kind": "branch",
+      "height": 12,
+      "why": "Forked dead branch west of the reeds, painted into the ground (scene x92-154, y1558-1592).",
+      "pts": [[98, 1571], [146, 1550], [124, 1560], [150, 1563]]
+    },
+    {
+      "id": "branch-south",
+      "kind": "branch",
+      "height": 12,
+      "why": "Forked dead branch north of the south wood, painted into the ground (scene x91-154, y1640-1687).",
+      "pts": [[102, 1668], [146, 1633], [124, 1650], [150, 1651], [124, 1650], [96, 1661]]
+    },
+    {
+      "id": "branch-lake",
+      "kind": "branch",
+      "height": 14,
+      "why": "Forked dead branch south of the lake's east shore, painted into the ground (scene x596-646, y1629-1674).",
+      "pts": [[611, 1657], [643, 1619], [624, 1642], [600, 1648]]
+    },
+    {
+      "id": "log-west",
+      "kind": "log",
+      "height": 16,
+      "why": "Lying log at the west edge, painted into the ground (scene x22-53, y1427-1468).",
+      "pts": [[29, 1424], [49, 1453]]
+    },
+    {
+      "id": "trunk-west",
+      "kind": "log",
+      "height": 22,
+      "why": "The dead trunk's end at the west edge, painted into the ground (scene x0-44, y1371-1417).",
+      "pts": [[2, 1370], [22, 1380], [33, 1396]]
+    },
+    {
+      "id": "planks-shore",
+      "kind": "planks",
+      "height": 14,
+      "why": "The heap of planks on the lake's east shore, painted into the ground (scene x575-640, y1541-1580).",
+      "pts": [[598, 1551], [634, 1565]]
+    },
+    {
+      "id": "post-hut",
+      "kind": "post",
+      "height": 55,
+      "why": "The lantern post east of the hut, painted into the ground (scene x2060-2077, foot y657).",
+      "pts": [[2064, 641], [2071, 641]]
+    },
+    {
+      "id": "terr-low",
+      "kind": "terrace wall",
+      "height": 28,
+      "why": "The lowest terrace wall's faced corner (scene x2175-2252, y1495-1552), painted into the ground; its one-course run to the north is stepped over.",
+      "pts": [[2179, 1494], [2198, 1513], [2216, 1526], [2250, 1526]]
+    },
+    {
+      "id": "terr-mid",
+      "kind": "terrace wall",
+      "height": 28,
+      "why": "The middle terrace wall's faced corner (scene x2211-2278, y1447-1500), painted into the ground; its one-course run to the north is stepped over.",
+      "pts": [[2216, 1451], [2236, 1470], [2252, 1476], [2277, 1476]]
     }
   ]
 }
