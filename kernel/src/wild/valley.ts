@@ -289,12 +289,12 @@ export function wildNoise(world: WildWorld, at: Tile, now: number): void {
 }
 
 /**
- * One blow of an axe on a tree or a pick on a rock (public #2009): heard within `wild.strike_noise` and the animal's ear, below the
+ * One blow of an axe on a tree or a pick on a rock (public #2009): heard within `wild.work_noise` and the animal's ear, below the
  * noise that starts a flight. The first at a tree or a rock lifts a head; the blows that follow there are known work (`WILD.workKnown`). What comes down at the
  * end, the trunk or the broken rock, is a `wildNoise`, as a stone is. Called once a blow, never by the frame.
  */
 export function wildBlow(bundle: Bundle, world: WildWorld, at: Tile, now: number): void {
-  world.noises.push({ at: [at[0], at[1]], r: bundle.params.wild.strike_noise, until: now + THINK_MS, by: 0, work: true });
+  world.noises.push({ at: [at[0], at[1]], r: bundle.params.wild.work_noise, until: now + THINK_MS, by: 0, work: true });
 }
 
 /** The animal standing for a spot, or none. */

@@ -61,8 +61,8 @@ Quoted from `content/core/params.json` (the `gait` group, read by the kernel's `
 | Sneaking | 3 | `gait.noise_sneak` |
 | Walking | 5 | `gait.noise_walk` |
 | Running | 8 | `gait.noise_run` |
-| A strike that lands | 4 | a new row of the gait group ([COMBAT.md](COMBAT.md) 4.9) |
-| A blow of the axe or the pick | 4 | `wild.strike_noise` |
+| A strike that lands | 4 | `wild.strike_noise` ([COMBAT.md](COMBAT.md) 4.9); not read until the fight reads it |
+| A blow of the axe or the pick | 6 | `wild.work_noise`: over a strike, under the trunk that comes down |
 | A trunk or a rock coming down, a stone landing | 8 | `WILD.loud` (`kernel/src/wild/types.ts`) |
 | Digging | 5 | a new row of the gait group (COMBAT.md 4.9), not built |
 

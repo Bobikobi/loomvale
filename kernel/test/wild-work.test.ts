@@ -9,6 +9,7 @@ import { think } from '../src/wild/brain';
 import { d2 } from '../src/wild/senses';
 import { type Creature, type Noise, type Tile, type WildKind, type WildView, THINK_MS, WILD } from '../src/wild/types';
 import { HARE, ROE, creature, field, grid, lcg, player, view } from './wild-fixtures';
+import params from '../../content/core/params.json';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
 let b: Bundle;
@@ -19,10 +20,10 @@ const HOME: Tile = [20, 20];
 /** A crow's senses: hears a noise as far as it carries, flies, calls and looks back. */
 const CROW: WildKind = { ...ROE, id: 'core/crow', sight: 7, ear: 0, flight: 'fly', group: 'flock', alarm: 5, hours: [5, 20], small: true };
 const KINDS = [ROE, HARE, CROW];
-/** The loudest a blow can be set to (content/core/params.json `wild.strike_noise`: 2 to 6, today 4). */
-const LOUDEST_BLOW = 6;
+/** What a blow can be set to (content/core/params.json `wild.work_noise`). */
+const { value: BLOW, max: LOUDEST_BLOW } = params.params.wild.work_noise;
 
-const blow = (at: Tile, r = 4): Noise => ({ at, r, work: true });
+const blow = (at: Tile, r = BLOW): Noise => ({ at, r, work: true });
 /** An animal that stands still between its reactions, so what moves it is the noise. */
 const calm = (over: Partial<Creature> = {}) => creature({ at: [20, 20], anchor: 'core/x@20,20', left: 10_000, ...over });
 /** No tile to wander to, so it never leaves the earshot of the work and hears every blow. */
@@ -34,7 +35,7 @@ describe('one animal and a blow', () => {
     for (let dx = 1; dx <= 10; dx++) {
       const c = calm({ face: [0, 1] });
       const out = think(kind, c, seen(0, [blow([20 + dx, 20])]));
-      const hears = dx <= 4 + kind.ear;
+      const hears = dx <= BLOW + kind.ear;
       expect(c.state, `${dx} tiles`).toBe(hears ? 'ALERT' : 'IDLE');
       expect(out.events.map((e) => e.e)).toEqual(hears ? ['alert'] : []);
       if (hears) expect(c.face).toEqual([1, 0]);
@@ -43,6 +44,7 @@ describe('one animal and a blow', () => {
   });
 
   test('the loudest blow the numbers allow starts no flight; a trunk coming down does', () => {
+    expect(LOUDEST_BLOW).toBeLessThan(WILD.loud);
     for (const kind of KINDS) {
       const c = calm();
       for (let i = 0; i < 40; i++) {
@@ -107,7 +109,7 @@ describe('one animal and a blow', () => {
     const c = calm();
     for (let i = 0; i < 5; i++) think(ROE, c, seen(i * THINK_MS, [blow([22, 20])]));
     expect(c.state).toBe('IDLE');
-    think(ROE, c, seen(5 * THINK_MS, [blow([22, 20], 5), { at: [16, 20], r: 4 }]));
+    think(ROE, c, seen(5 * THINK_MS, [blow([22, 20]), { at: [16, 20], r: 4 }]));
     expect(c).toMatchObject({ state: 'ALERT', src: [16, 20] });
   });
 
@@ -223,7 +225,7 @@ describe('at every tree and rock of the valley', () => {
   test('blows lift a head once within earshot and change nothing beyond it; the crash sends off every animal that hears it; all come down on ground they can stand on, come home and are calm', () => {
     const s = started();
     const walk = walkableFor(b);
-    const strike = b.params.wild.strike_noise;
+    const carries = b.params.wild.work_noise;
     const seenAt = { lifted: 0, far: 0, ran: 0, flew: 0, landed: 0 };
     const jobs = works();
     expect(jobs.length).toBeGreaterThan(20);
@@ -235,7 +237,7 @@ describe('at every tree and rock of the valley', () => {
       play(silent, s, NOON_DAY, NOON_DAY + 3_000);
 
       // nine seconds of work, a blow every half second
-      const near = new Set(w.animals.filter((a) => wildShown(a) && within(a, at, strike)).map((a) => a.spot));
+      const near = new Set(w.animals.filter((a) => wildShown(a) && within(a, at, carries)).map((a) => a.spot));
       const heard = new Set(near);
       const lifts = new Map<number, number>();
       for (let ms = NOON_DAY + 3_000; ms < NOON_DAY + 12_000; ms += 100) {
@@ -245,7 +247,7 @@ describe('at every tree and rock of the valley', () => {
           if (e.e === 'alert') lifts.set(e.id - 1, (lifts.get(e.id - 1) ?? 0) + 1);
         }
         wildStep(b, silent, s, ASLEEP, ms);
-        for (const a of w.animals) if (within(a, at, strike)) heard.add(a.spot);
+        for (const a of w.animals) if (within(a, at, carries)) heard.add(a.spot);
       }
       for (const a of w.animals) {
         if (near.has(a.spot)) expect(lifts.get(a.spot), `${id}: ${a.kind} ${a.spot}`).toBe(1);
