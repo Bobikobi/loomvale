@@ -243,6 +243,12 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 const JOG_RATE_IN_RUN = 0.5;
 
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
+const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+
+/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
+export function isGaitSheet(info: ClipSprite | undefined): boolean {
+  return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
+}
 
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance

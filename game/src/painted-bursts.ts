@@ -34,6 +34,7 @@ const SAND = RAMPS[2]![3]!;
 const CREAM = RAMPS[2]![4]!;
 const WATER = RAMPS[3]![3]!;
 const WATER_PALE = RAMPS[3]![4]!;
+const GOLD_DEEP = RAMPS[5]![0]!;
 const GOLD = RAMPS[5]![1]!;
 const YELLOW = RAMPS[5]![2]!;
 
@@ -81,6 +82,13 @@ const motes = (style: BurstStyle): AirSpec => ({
   tints: style === 'part' ? [YELLOW, GOLD] : [PAPER, CREAM],
   ...(style.startsWith('part') && { spread: [0.9, 0.6] }),
 });
+/**
+ * A new level's sparks and motes by day, over the light it lays: lit grass comes up to the plain spark's own yellow and hid it. As wide as the plain ones; a white heart in deep gold holds against it, by its colour and not by its
+ * brightness.
+ */
+const LIT_GLOW: AirSpec['glow'] = { ...SPARK_GLOW, core: 0.6, ink: [GOLD, GOLD_DEEP], heart: { across: 1.5, ink: PAPER } };
+const litSpark = (style: BurstStyle): AirSpec => ({ ...spark('rise'), ...flightOf(style), key: 'fx-air-lit-spark', glow: LIT_GLOW, tints: undefined });
+const litMotes = (style: BurstStyle): AirSpec => ({ ...motes('rise'), ...flightOf(style), key: 'fx-air-lit-mote', glow: { ...LIT_GLOW, across: 3.5, heart: { across: 1.1, ink: PAPER } }, tints: undefined });
 const drops = (style: BurstStyle): AirSpec => ({
   ...flightOf(style), key: 'fx-air-drop', glow: { across: 3, core: 0.55, ink: [WATER_PALE, WATER], add: false, heart: { across: 0.7, ink: PAPER } }, alpha: [1, 1, 0.6], lit: false, spread: [2, 0.5],
 });
@@ -125,8 +133,8 @@ const LOOKS: Readonly<Record<BurstTexture, (style: BurstStyle) => BurstLook>> = 
   'fx-puff': (s) => ({ kind: 'medium', spec: puff(s, 1) }),
   'fx-dust': (s) => ({ kind: 'medium', spec: s === 'fan' ? rockDust(s) : dust(s) }),
   'fx-smoke': () => ({ kind: 'medium', spec: smoke() }),
-  'fx-spark': (s) => ({ kind: 'medium', spec: spark(s) }),
-  'fx-mote': (s) => ({ kind: 'medium', spec: motes(s) }),
+  'fx-spark': (s) => ({ kind: 'medium', spec: s === 'rise-lit' ? litSpark(s) : spark(s) }),
+  'fx-mote': (s) => ({ kind: 'medium', spec: s === 'rise-lit' ? litMotes(s) : motes(s) }),
   'fx-drop': (s) => ({ kind: 'medium', spec: drops(s) }),
   'fx-leaf': (s) => ({ kind: 'body', spec: s === 'fan' ? blade(s) : leaf(s) }),
   'fx-chip': (s) => ({ kind: 'body', spec: chip(s) }),
