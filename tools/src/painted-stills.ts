@@ -14,7 +14,7 @@
  * A scene that did not take (the hour, the weather, a fire, her light, her in the view) is left out and the run ends with 1: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
- * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
+ * STILLS_SETTLE_MS (900000) is how long the land may take to settle. STILLS_LIT_COUNT (seconds) first counts how often the painted pieces are lit again. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -32,6 +32,8 @@ import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still }
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
+/** seconds to count the pieces lit again (countLit); 0, the default, counts nothing */
+const COUNT_S = Number(process.env.STILLS_LIT_COUNT) || 0;
 /** frames between two looks at the picture, and how far its mean (of 255) may lie outside what the last looks saw, twice in a row */
 const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
@@ -162,17 +164,41 @@ export function holds(seen: readonly number[], mean: number): boolean {
   return last.length > 0 && mean > Math.min(...last) - CALM_MEAN && mean < Math.max(...last) + CALM_MEAN;
 }
 
-/** Waits until the land is lit, nothing is on its way, no fade runs and the picture's light holds. */
-async function settle(page: Page, s: Still, before: number): Promise<void> {
+/**
+ * In the page: how far the night's light on the painted pieces has come: the pieces read so far (painted.ts pieceMaps, two a frame) and the turns waited for so far
+ * (painted-pool.ts STEADY_FILLS, two a frame). While either still moves, a piece in view stands without its own light: a lamp's glass is pale. '' by day, with no pool made.
+ */
+export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + c.steadyWait : ''; })()`;
+
+/**
+ * In the page: which pieces were lit again since the last call and what of their key moved (painted-pool.ts steadyWas), with the pool's own tally of why. Read twice, some frames
+ * apart, when the wait does not end: it names what keeps the pieces busy.
+ */
+export const LIT_AGAIN = `(() => { const P = window.__game.world.pool; if (!P) return ''; const c = P.counters, was = window.__litWas ?? new Map(), now = new Map([...P.steadyWas].map(([k, v]) => [k, { ...v }])); window.__litWas = now;
+  const cut = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; const at = Math.max(0, i - 24); return a.slice(at, i + 60) + ' > ' + b.slice(at, i + 60); };
+  const out = []; for (const [k, v] of now) { const w = was.get(k); if (!w) continue; for (const f of ['place', 'light', 'shade']) if (w[f] !== v[f]) out.push(v.place.split(',')[0] + ' ' + f + ': ' + cut(w[f], v[f])); }
+  return 'fills ' + c.steadyFill + ', waits ' + c.steadyWait + ', why new ' + c.whyNew + ' place ' + c.whyPlace + ' light ' + c.whyLight + ' shade ' + c.whyShade + ' other ' + c.whyOther + '; covers ' + JSON.stringify(P.coverWho) + '; pieces known ' + now.size + ' | ' + out.slice(0, 10).join(' | '); })()`;
+
+/** Waits until the land is lit, every piece in view has its light, nothing is on its way, no fade runs and the picture's light holds. */
+async function settle(page: Page, s: Still, before: number): Promise<number> {
   const what = s.name;
   const lit = burns(s);
   const end = Date.now() + SETTLE_MS;
   let calm = 0;
   let seen: number[] = [];
   let fades = 0;
+  let litSoFar = '';
+  // looks in a row that found pieces still waiting for their light
+  let litLeft = 0;
   await frames(page, CALM_FRAMES, before);
   await page.eval(NOTE_FADES);
   while (calm < 2) {
+    if (Date.now() > end && litLeft > 0) {
+      await page.eval(LIT_AGAIN);
+      await frames(page, CALM_FRAMES, before);
+      console.log(`${what}: lit again in ${CALM_FRAMES} frames: ${await page.eval<string>(LIT_AGAIN)}`);
+      throw new Error(`${what}: after ${SETTLE_MS / 1000} s painted pieces still wait for their night light (${litLeft} looks in a row found the count moving; pieces read and turns waited: ${litSoFar})`);
+    }
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || (fades > 0 ? `none, ${fades} fades still ran` : 'none, the land was still at work')}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
@@ -186,10 +212,63 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
       seen = [];
       continue;
     }
+    // the pieces take the night's light two a frame, too few to move the picture's mean past CALM_MEAN: asked by name, or a still shows lamps that do not burn
+    const now = await page.eval<string>(LIT_SO_FAR);
+    if (now !== litSoFar) {
+      litSoFar = now;
+      litLeft++;
+      calm = 0;
+      seen = [];
+      continue;
+    }
+    litLeft = 0;
     const mean = meanOf(rgba(await shot(page)).data);
     calm = holds(seen, mean) ? calm + 1 : 0;
     seen.push(mean);
   }
+  return Number(litSoFar.split(' ')[0] || 0);
+}
+
+/**
+ * How often the painted pieces are lit again while nothing is asked of the land: a minute after the scene began, over STILLS_LIT_COUNT seconds of real time. A piece at rest is lit
+ * once, so a land that stands still reads 0. Needs a real GPU to say anything about a player's machine.
+ */
+async function countLit(page: Page, name: string): Promise<void> {
+  await page.eval(`(() => { window.__long = [0, 0, 0]; let last = performance.now(); const on = () => { const n = performance.now(), d = n - last; last = n; const L = window.__long; L[0]++; if (d > L[1]) L[1] = d; if (d > 50) L[2]++; window.__longAt = requestAnimationFrame(on); }; cancelAnimationFrame(window.__longAt ?? 0); requestAnimationFrame(on); return 1; })()`);
+  // each filling of a steady piece's texture seen from outside: whose, how many pixels, and whether it came out as it was
+  await page.eval(`(() => { const P = window.__game.world.pool; if (!P || window.__fills) return 0; window.__fills = []; const f = P.fillCaster;
+    P.fillCaster = function (c, cs, ...a) { if (!cs.steady) return f.call(this, c, cs, ...a); const had = this.casterTex[c], was = had && had.u32 ? had.u32.slice() : undefined;
+      const ct = f.call(this, c, cs, ...a); const u = ct && ct.u32, same = !!u && !!was && u.length === was.length && u.every((v, i) => v === was[i]);
+      window.__fills.push([cs.key, ct ? ct.raster.w : 0, ct ? ct.raster.h : 0, ct ? ct.raster.count : 0, same ? 1 : 0]); return ct; };
+    return 1; })()`);
+  const read = `(() => { const w = window.__game.world, c = w.pool?.counters; return [performance.now(), w.game.loop.frame, c?.steadyFill ?? 0, c?.steadyWait ?? 0, c?.coverSkip ?? 0]; })()`;
+  await sleep(60_000);
+  // counted over 180 frames first: a frame is the same thing on every machine
+  await page.eval(`(() => { const g = window.__game.world.game, from = g.loop.frame; window.__fills.length = 0; window.__of180 = undefined;
+    const on = () => { if (g.loop.frame - from >= 180) { window.__of180 = { frames: g.loop.frame - from, fills: window.__fills.slice() }; g.events.off('postrender', on); } }; g.events.on('postrender', on); return 1; })()`);
+  const until = Date.now() + 120_000;
+  while (!(await page.eval<boolean>('window.__of180 !== undefined')) && Date.now() < until) await sleep(250);
+  const of = await page.eval<{ frames: number; fills: [string, number, number, number, number][] } | null>('window.__of180 ?? null');
+  if (!of) console.log(`${name}: 180 frames were not drawn in 120 s`);
+  else {
+    const by = new Map<string, { n: number; same: number; size: string }>();
+    for (const [key, w, h, count, same] of of.fills) {
+      const r = by.get(key) ?? { n: 0, same: 0, size: '' };
+      by.set(key, { n: r.n + 1, same: r.same + same, size: `${w}x${h} (${count} of it painted)` });
+    }
+    const px = of.fills.reduce((n, f) => n + f[1] * f[2], 0);
+    console.log(`${name}: over ${of.frames} frames ${of.fills.length} fillings of painted pieces, ${(of.fills.length / of.frames).toFixed(2)} a frame, ${of.fills.filter((f) => f[4]).length} came out the same, ${px} art px in all; zoom ${await page.eval<number>('window.__game.world.cameras.main.zoom')}`);
+    for (const [key, r] of [...by].sort((x, y) => y[1].n - x[1].n)) console.log(`${name}:   ${key} ${r.n} times, ${r.same} the same, ${r.size}`);
+  }
+  await page.eval(LIT_AGAIN);
+  const a = await page.eval<number[]>(read);
+  await sleep(COUNT_S * 1000);
+  const b = await page.eval<number[]>(read);
+  const s = (b[0]! - a[0]!) / 1000;
+  const rate = (k: number): string => ((b[k]! - a[k]!) / s).toFixed(1);
+  console.log(`${name}: over ${s.toFixed(0)} s, a second: ${rate(1)} frames, ${rate(2)} pieces lit again, ${rate(3)} turns waited, ${rate(4)} kept behind a moved cover`);
+  console.log(`${name}: ${await page.eval<string>(LIT_AGAIN)}`);
+  console.log(`${name}: since the scene began ${await page.eval<string>(`(() => { const L = window.__long, t = window.__game.world.pool.casterTex.filter((c) => c), lit = t.filter((c) => c.shown !== undefined && c.raster && c.raster.count > 0); return L[0] + ' frames, the longest ' + L[1].toFixed(1) + ' ms, ' + L[2] + ' over 50 ms; ' + t.length + ' piece and body textures, ' + t.reduce((n, c) => n + c.w * c.h * 4, 0) + ' bytes; ' + lit.length + ' of them lit'; })()`)}`);
 }
 
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
@@ -226,7 +305,10 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  await settle(page, s, before);
+  if (COUNT_S > 0) await countLit(page, s.name);
+  // the rig's picture is of the land as a player has it after a minute and a half, settled or not
+  const pieces = COUNT_S > 0 ? 0 : await settle(page, s, before);
+  if (pieces > 0) console.log(`${s.name}: waited for the night light of ${pieces} painted pieces`);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
