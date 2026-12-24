@@ -156,7 +156,7 @@ import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
 import { eveningOf, eveningShows } from '../evening';
-import { eveningRowsOf } from '../painted-table';
+import { type GradedRow, eveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
@@ -523,6 +523,9 @@ interface NearRec {
   bh: number;
 }
 
+/** How long the answer to whether something covers a wolf's eye is kept while nothing it was asked for has changed, in ms (gazeCovered). */
+const GAZE_ASK_MS = 250;
+
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
@@ -827,6 +830,8 @@ export class WorldScene extends Phaser.Scene {
     flare?: Phaser.GameObjects.Image;
     /** the drawn wolf's eye as a red point over the dark of night (#847): the sheet's own eye is a pixel or two, and the shade takes it */
     gaze?: Phaser.GameObjects.Image;
+    /** the last answer to whether something in front covers that eye, and what it was asked for (`gazeCovered`) */
+    over?: { x: number; y: number; depth: number; pieces: number; at: number; yes: boolean };
     run?: Run;
     /** the drawn creature this hazard shows when its sheets loaded (#847): its id, where its feet stand when it stands, and what it plays now */
     creature?: string;
@@ -1698,7 +1703,7 @@ export class WorldScene extends Phaser.Scene {
         // a wolf with all its drawn sheets is drawn from them (#847) and keeps a red point on its own eye; with any sheet missing it stays the 16 px still and its pair
         const creature = p.hazard.kind === 'predator' ? this.drawnCreature(p.sprite) : undefined;
         const eyes = rule?.round && !creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eyes').setOrigin(0.5).setDepth(DEPTH.glow).setVisible(false) : undefined;
-        const gaze = rule?.round && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(DEPTH.glow).setVisible(false) : undefined;
+        const gaze = rule && creature ? this.add.image(cx, bottom - unit.h / 2, 'fx-wolf-eye1').setOrigin(0.5).setScale(DRAWN_EYE.unit).setDepth(NIGHT_LAYERS.eye).setVisible(false) : undefined;
         const halo = rule?.round && !creature ? glow('fx-wolf-halo', DEPTH.glow - 0.5) : undefined;
         const flare = rule?.round && !creature ? glow('fx-wolf-flare', DEPTH.glow - 0.25) : undefined;
         // its den and its tracks stay by day (denMarks): flat on the ground under everything that walks
@@ -3021,6 +3026,11 @@ export class WorldScene extends Phaser.Scene {
     this.vignette = this.add.image(0, 0, '__DEFAULT').setScrollFactor(0).setDepth(DEPTH.fog + 2).setVisible(frameShown(window.location.search));
     this.uncut = this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.fog + 3);
     this.add.stencil(0, 0, [], { stencilLayerMode: 'clear' }).setDepth(DEPTH.glow + 1);
+  }
+
+  /** The rows whose grade the frame goes through now, the day's own evening's; undefined until the first frame has chosen them. */
+  get gradedRows(): readonly GradedRow[] | undefined {
+    return this.gradeRows;
   }
 
   /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
@@ -5602,7 +5612,8 @@ export class WorldScene extends Phaser.Scene {
         // a wolf that keeps its den stands where it was put, in its idle, looking the way its place says, and at her while it hunts her (`denHeading`)
         if (h.art && h.home) {
           const den: Spot = [rule?.rect.x ?? 0, rule?.rect.y ?? 0];
-          this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+          const found = this.dressWolf(h, now, den, denHeading(den, h.art.rest, hunting ? s.state.player.at : undefined), h.home.x, h.home.y);
+          this.placeGaze(h, found, rule !== undefined && windowOpen(this.b, rule, s.tick), hunting && flareAt(since) > 0);
         }
         this.snarl(h);
         continue;
@@ -5631,20 +5642,7 @@ export class WorldScene extends Phaser.Scene {
         const found = this.dressWolf(h, now, drawn.at, drawn.heading, px, py);
         spr.setDepth(h.art.foot?.y ?? py).setVisible(this.wolfShown(h, s));
         this.snarl(h);
-        // in the leap the head is not where the stand's eye is: the sheet's own red eye shows and the glow waits
-        const inBiteSheet = h.art.bite !== undefined || h.art.sidePose === true || (h.art.feint !== undefined && found === h.art.feint.found);
-        const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
-        const head = eye && !inBiteSheet && found.view !== 'back' && h.art.foot ? creaturePoint(h.art.foot.x, h.art.foot.y + (h.art.sunk ?? 0), found, eye, baseOf(spr)) : undefined;
-        if (!head || !found) {
-          h.gaze?.setVisible(false);
-          continue;
-        }
-        // one red point on the side wolf's eye, one on each of the front wolf's two; none from behind; larger as it sees the player
-        const seen = awake && hunting && flareAt(since) > 0;
-        h.gaze
-          ?.setTexture(`fx-wolf-${seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
-          .setPosition(Math.round(head.x * 4) / 4, Math.round(head.y * 4) / 4)
-          .setVisible(wolfGlowShown(awake, false));
+        this.placeGaze(h, found, awake, hunting && flareAt(since) > 0);
         continue;
       }
       spr.setPosition(px, py).setDepth(py).setVisible(this.wolfShown(h, s));
@@ -5661,6 +5659,52 @@ export class WorldScene extends Phaser.Scene {
       this.flinch = flinch;
       if (!this.falling) this.standOnFeet();
     }
+  }
+
+  /**
+   * The red point on a drawn wolf's own eye (one from the side, one on each of the two from the front, none from behind), larger as it sees the player. Every wolf has it, the ones
+   * that keep a den too, and it stands over the valley's mist (`NIGHT_LAYERS.eye`): the body is hidden in there and the eye is the one hint of it. That depth is over the trees
+   * as well, so an eye behind a crown, a wall or a body is put out (`gazeCovered`).
+   */
+  private placeGaze(h: (typeof this.hazards)[number], found: FoundCreature | undefined, awake: boolean, seen: boolean): void {
+    const { art, gaze, spr } = h;
+    // in the leap and the feint's crouch the sheet's own red eye shows, beside her on clear ground, and the point waits
+    const leaping = art?.bite !== undefined || (art?.feint !== undefined && found === art.feint.found);
+    const eye = found?.head && (DRAWN_EYE_AT[found.key.split('/').pop() ?? '']?.[Number(spr.frame.name)] ?? found.head);
+    if (!found || !eye || !art?.foot || found.view === 'back' || !wolfGlowShown(awake, leaping)) {
+      gaze?.setVisible(false);
+      return;
+    }
+    const head = creaturePoint(art.foot.x, art.foot.y + (art.sunk ?? 0), found, eye, baseOf(spr));
+    const x = Math.round(head.x * 4) / 4;
+    const y = Math.round(head.y * 4) / 4;
+    gaze
+      ?.setTexture(`fx-wolf-${awake && seen ? 'seen' : 'eye'}${found.view === 'front' ? 2 : 1}`)
+      .setPosition(x, y)
+      .setVisible(!this.gazeCovered(h, x, y));
+  }
+
+  /**
+   * Whether something that stands in front of the wolf has a pixel over its eye (from the front, over the middle between the two). An eye out of view asks nothing. The answer is
+   * kept while the eye, the wolf's row and the land's pieces are the same, and GAZE_ASK_MS at the longest, so a tree that is felled or a body that walks by is seen too. It starts no
+   * read of a picture (`standsOver`).
+   */
+  private gazeCovered(h: (typeof this.hazards)[number], x: number, y: number): boolean {
+    const painted = app.painted;
+    if (!painted?.baseMode) return false;
+    const view = this.cameras.main.worldView;
+    if (x < view.x - T || x > view.right + T || y < view.y - T || y > view.bottom + T) return false;
+    const depth = h.spr.depth;
+    const now = this.time.now;
+    const pieces = painted.piecesVersion;
+    const o = (h.over ??= { x: NaN, y: NaN, depth: 0, pieces: 0, at: 0, yes: false });
+    if (o.x === x && o.y === y && o.depth === depth && o.pieces === pieces && now - o.at < GAZE_ASK_MS) return o.yes;
+    o.x = x;
+    o.y = y;
+    o.depth = depth;
+    o.pieces = pieces;
+    o.at = now;
+    return (o.yes = painted.standsOver(x, y, depth, true));
   }
 
   /**
