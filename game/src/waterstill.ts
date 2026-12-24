@@ -139,42 +139,60 @@ export type WaterState = {
   grain: V4;
   /** rain's rings: the share of cells that carry one, a cell's size, a ring's widest radius, its life in seconds */
   rain: V4;
+  /** the weave, thin wisps on a slant that ride the drift (step 0 = none; a row with it has no patches' look): a wisp's length and thickness, its step on the ramp, its slant in radians */
+  weave: V4;
+  /** the second set that crosses the first: length, thickness, slant; and the fine mottle's step */
+  weave2: V4;
+  /** a second tone at the first one's brightness that takes turns with it in wide soft fields, and how much of it */
+  tint: V4;
+  /** chains of small specks instead of the level dashes (0 = the dashes): the share of places that carry one, half its length, its slant, its light */
+  chain: V4;
+  /** the rolling line broken (0 = as before): a gap's length, the share of a stretch that shows, how far the line strays from the bank's own curve, the share of the bank that has a line at all */
+  broke: V4;
+  /** the lighter threads where two wisps meet: their step on the ramp; three spare */
+  thread: V4;
 };
 export const WATER_STATES: Readonly<Record<string, WaterState>> = {
-  /** the valley's lake on a still day: the tones of the 25.10 frame (DECISIONS 2026-10-31) as today's noon shows them, the bed's drop near the bank as that frame has it, flat slow patches of close tones with clean edges, a faint ripple net, the marks in clusters on the light patches */
+  /** the valley's lake on a still day: the tones of the 25.10 frame (DECISIONS 2026-10-31) as today's noon shows them, the bed's drop near the bank as that frame has it, a body woven of thin slanting wisps in two near tones, a few chains of specks in groups, a shore line that breaks */
   calm: {
-    shal: [0.426, 0.584, 0.542, 0.35], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 7], depth: [2, 8, 4, 11], ramp: [0.42, 0.74, 3, 0.5],
-    body: [170, 0.18, 0.1, 2.2], patch: [52, 30, 8, 0.22], net: [14, 7, 0.24, 0.05], net2: [0.05, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
-    shore: [1, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.6, 10, 0.8, 3], flow: [0, 0, 0, 1], grain: [0.12, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    shal: [0.426, 0.584, 0.542, 0.25], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 16], depth: [6, 22, 4, 11], ramp: [0.42, 0.75, 3, 1],
+    body: [170, 0.04, 0.05, 2.2], patch: [52, 30, 8, 0.05], net: [14, 7, 0.24, 0], net2: [0, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
+    shore: [1.2, 22, 10, 2], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.6, 1, 0.6, 3], flow: [0, 0, 0.9, 1], grain: [0.12, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    weave: [19, 3, 0.15, 0.42], weave2: [12, 2.5, -0.3, 0.16], tint: [0.285, 0.4, 0.395, 0.8], chain: [1, 8, 0.45, 1.6], broke: [37, 0.55, 5, 0.6], thread: [0.2, 0, 0, 0],
   },
   /** the same lake under a wind: a little deeper and bluer, a swell in trains, crests as arcs with foam on some, lines rolling in to the bank */
   waves: {
     shal: [0.4, 0.57, 0.57, 0.45], mid: [0.23, 0.43, 0.44, 1], deep: [0.115, 0.32, 0.345, 6], depth: [2, 12, 14, 40], ramp: [0.14, 0.62, 9, 0.7],
     body: [170, 0.14, 0.1, 5], patch: [64, 34, 8, 0.18], net: [16, 8, 0.22, 0.06], net2: [0.06, 5, 1.6, 0.14], top: [0.8, 0.92, 0.92, 0],
     shore: [1.3, 18, 9, 6], wave: [24, 9, 40, 1.2], swell: [0.4, 0.4, 0.9, 0.18], marks: [1.2, 6, 0.75, 2], flow: [1, 0.25, 0.8, 1], grain: [0.15, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    weave: [15, 3, 0, 0.42], weave2: [12, 2.5, -0.3, 0], tint: [0.28, 0.4, 0.4, 0], chain: [0, 8, 0.45, 1.6], broke: [0, 0.5, 5, 0.6], thread: [0, 0, 0, 0],
   },
   /** a stormy sea: slate and dark, a heavy swell, long foamed crests, rain rings; few marks (no sun) */
   storm: {
     shal: [0.4, 0.49, 0.5, 0.6], mid: [0.27, 0.37, 0.38, 1], deep: [0.15, 0.24, 0.26, 6], depth: [2, 10, 10, 30], ramp: [0.2, 0.66, 10, 1],
     body: [150, 0.16, 0.14, 9], patch: [80, 40, 6, 0.2], net: [18, 9, 0.24, 0.06], net2: [0.08, 6, 1.6, 0.2], top: [0.8, 0.86, 0.88, 0],
     shore: [1.6, 18, 10, 10], wave: [44, 16, 84, 2.4], swell: [0.6, 0.4, 0.65, 0.6], marks: [0.3, 5, 0.7, 1.5], flow: [1, 0.2, 1, 1], grain: [0.2, 0.38, 0.7, 1.6], rain: [0.55, 16, 5, 0.7],
+    weave: [15, 3, 0, 0.42], weave2: [12, 2.5, -0.3, 0], tint: [0.28, 0.4, 0.4, 0], chain: [0, 8, 0.45, 1.6], broke: [0, 0.5, 5, 0.6], thread: [0, 0, 0, 0],
   },
   /** a swamp: olive murk that hides the bed at once, almost still, ragged mats of scum on the patches' tops, no foam, hardly a mark */
   swamp: {
     shal: [0.42, 0.4, 0.21, 0.85], mid: [0.3, 0.3, 0.145, 1], deep: [0.18, 0.2, 0.12, 5], depth: [1, 6, 8, 24], ramp: [0.25, 0.62, 5, 0.8],
     body: [110, 0.1, 0.12, 0.35], patch: [56, 34, 7, 0.1], net: [14, 7, 0.22, 0], net2: [0.1, 5, 1.6, 0.05], top: [0.43, 0.43, 0.22, 0.24],
     shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0.15, 5, 0.72, 1], flow: [0, 0, 0, 1], grain: [0.4, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    weave: [15, 3, 0, 0.42], weave2: [12, 2.5, -0.3, 0], tint: [0.28, 0.4, 0.4, 0], chain: [0, 8, 0.45, 1.6], broke: [0, 0.5, 5, 0.6], thread: [0, 0, 0, 0],
   },
   /** two probes of the trial, never a look: the calm ramp and a grey ramp as flat tones by the bank's distance, to read what the hour's light and the grade make of a colour */
   probe: {
     shal: [0.426, 0.584, 0.542, 1], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 6], depth: [0.1, 0.2, 0, 150], ramp: [0, 1, 0, 0],
     body: [170, 0, 0, 0], patch: [52, 30, 8, 0], net: [14, 7, 0.24, 0], net2: [0, 5, 1.6, 0], top: [0.34, 0.6, 0.6, 0],
     shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0, 5, 0.72, 1], flow: [0, 0, 0, 0], grain: [0, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    weave: [15, 3, 0, 0.42], weave2: [12, 2.5, -0.3, 0], tint: [0.28, 0.4, 0.4, 0], chain: [0, 8, 0.45, 1.6], broke: [0, 0.5, 5, 0.6], thread: [0, 0, 0, 0],
   },
   grey: {
     shal: [0.9, 0.9, 0.9, 1], mid: [0.5, 0.5, 0.5, 1], deep: [0.1, 0.1, 0.1, 8], depth: [0.1, 0.2, 0, 150], ramp: [0, 1, 0, 0],
     body: [170, 0, 0, 0], patch: [52, 30, 8, 0], net: [14, 7, 0.24, 0], net2: [0, 5, 1.6, 0], top: [0.5, 0.5, 0.5, 0],
     shore: [0, 0, 9, 0], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [0, 5, 0.72, 1], flow: [0, 0, 0, 0], grain: [0, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    weave: [15, 3, 0, 0.42], weave2: [12, 2.5, -0.3, 0], tint: [0.28, 0.4, 0.4, 0], chain: [0, 8, 0.45, 1.6], broke: [0, 0.5, 5, 0.6], thread: [0, 0, 0, 0],
   },
 };
 
@@ -185,7 +203,7 @@ export const STATE_ON = Object.prototype.hasOwnProperty.call(WATER_STATES, LOOK)
 export function waterStateNow(): WaterState {
   return (globalThis as unknown as { __waterLook?: WaterState }).__waterLook ?? WATER_STATES[LOOK]!;
 }
-export const STATE_UNIFORMS = ['shal', 'mid', 'deep', 'depth', 'ramp', 'body', 'patch', 'net', 'net2', 'top', 'shore', 'wave', 'swell', 'marks', 'flow', 'grain', 'rain'] as const;
+export const STATE_UNIFORMS = ['shal', 'mid', 'deep', 'depth', 'ramp', 'body', 'patch', 'net', 'net2', 'top', 'shore', 'wave', 'swell', 'marks', 'flow', 'grain', 'rain', 'weave', 'weave2', 'tint', 'chain', 'broke', 'thread'] as const;
 const uName = (k: string): string => `uW${k[0]!.toUpperCase()}${k.slice(1)}`;
 export const stateUniformName = uName;
 
@@ -399,7 +417,7 @@ ${STATE_ON ? `  float deepP = 0.0;
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2${STATE_ON ? '' : ' * smoothstep(0.30, 0.40, litD)'}), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-${STATE_ON ? `  // THE STATE (trial, version 5): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
+${STATE_ON ? `  // THE STATE (trial, version 7): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
   vec2 wWd = dot(uWFlow.xy, uWFlow.xy) > 0.0001 ? normalize(uWFlow.xy) : normalize(W);
   vec2 wXd = vec2(-wWd.y, wWd.x);
   vec2 wDrift = wWd * uWBody.w * t;
@@ -427,6 +445,24 @@ ${STATE_ON ? `  // THE STATE (trial, version 5): the water's own colour as one r
   float wZ = mix(uWRamp.x, uWRamp.y, wDrop)
     + (uWNet2.x * (2.0 * wM - 1.0) - uWNet.w * wRidge + uWBody.y * (2.0 * wBasin - 1.0) - uWPatch.w * clamp((wPn - 0.5) * uWPatch.z, -0.5, 0.5) + uWBody.z * (2.0 * nf - 1.0)) * wIn
     - uWGrain.x * (clamp(dot(wOwn, vec3(0.2126, 0.7152, 0.0722)) / uWGrain.y, uWGrain.z, uWGrain.w) - 1.0);
+  // the weave: two sets of thin wisps that cross on a slant, one with the drift and one a little against it, and a fine mottle; three small lookups
+  float wN2 = 0.5;
+  float wN3 = 0.5;
+  if (uWWeave.z > 0.0) {
+    vec2 wB1 = a - wDrift;
+    vec2 wC1 = vec2(cos(uWWeave.w), sin(uWWeave.w));
+    vec2 wV1 = vec2(dot(wB1, wC1), wB1.y * wC1.x - wB1.x * wC1.y);
+    wV1.y += 2.2 * sin(wV1.x / uWWeave.x * 1.7 + 1.5 * TAU * wPn);
+    float wN1 = vnoise(wV1 / uWWeave.xy + vec2(11.3, 5.9 + 0.10 * t));
+    vec2 wB2 = a + 0.35 * wDrift;
+    vec2 wC2 = vec2(cos(uWWeave2.z), sin(uWWeave2.z));
+    vec2 wV2 = vec2(dot(wB2, wC2), wB2.y * wC2.x - wB2.x * wC2.y);
+    wV2.y += 1.8 * sin(wV2.x / uWWeave2.x * 1.9 + 1.1 * TAU * wPn + 2.0);
+    wN2 = vnoise(wV2 / uWWeave2.xy + vec2(37.1, 21.7 - 0.08 * t));
+    wN3 = vnoise(wB1 / vec2(2.1, 1.5) + vec2(3.3, 8.1));
+    float wThread = smoothstep(0.80, 1.0, 1.0 - abs(2.0 * wN1 - 1.0)) * smoothstep(0.45, 0.75, wN2);
+    wZ -= (2.0 * uWWeave.z * (wN1 - 0.5 + 0.8 * (wN2 - 0.5)) + 2.0 * uWWeave2.w * (wN3 - 0.5) + uWThread.x * wThread) * wIn;
+  }
   // open-water waves: short arcs in trains. Each has a light back behind its front and a dark trough before it; some carry foam: a white front and a ragged trail
   float wLine = 0.0;
   float wCap = 0.0;
@@ -469,6 +505,11 @@ ${STATE_ON ? `  // THE STATE (trial, version 5): the water's own colour as one r
   // the tone: the place on the ramp cut into the row's few tones, the cut grained
   float wQt = clamp(floor(wZ * uWDeep.a + (wG - 0.5) * uWRamp.w + 0.5) / uWDeep.a, 0.0, 1.0);
   vec3 wCol = wQt < 0.5 ? mix(uWShal.rgb, uWMid.rgb, wQt * 2.0) : mix(uWMid.rgb, uWDeep.rgb, wQt * 2.0 - 1.0);
+  if (uWTint.a > 0.0) {
+    float wHue = smoothstep(0.30, 0.70, 0.55 * wPn + 0.45 * wN2 + 0.10 * (wG - 0.5));
+    vec3 wLw = vec3(0.2126, 0.7152, 0.0722);
+    wCol = mix(wCol, uWTint.rgb * (dot(wCol, wLw) / max(dot(uWTint.rgb, wLw), 0.001)), uWTint.a * wHue * wIn);
+  }
   if (uWTop.a > 0.0) {
     float wMat = smoothstep(1.0 - uWTop.a - 0.02, 1.0 - uWTop.a + 0.02, wPn + 0.30 * (nf - 0.5) + (wG - 0.5) * 0.10) * step(0.22, wG3) * smoothstep(0.0, 6.0, wDS);
     wCol = mix(wCol, uWTop.rgb * (0.9 + 0.2 * wG3), 0.85 * wMat);
@@ -480,13 +521,21 @@ ${STATE_ON ? `  // THE STATE (trial, version 5): the water's own colour as one r
   wCv = mix(max(wCv, uWMid.a * smoothstep(0.0, uWDepth.x + 4.0, wDS)), wCv, smoothstep(-0.02, 0.10, wOwn.r - wOwn.b));
   float wCover = clamp(floor(wCv * 4.0 + fract(wGs * 5.3 + 0.31)) / 4.0, 0.0, 1.0) * smoothstep(0.0, 0.75, dS) * (1.0 - uNightK); // by night the approved shore stays as it is
   // the marks gather on the patches' tops and ride them
-  float wGather = mix(0.05, uWMarks.y, smoothstep(uWMarks.z - 0.08, uWMarks.z + 0.08, wPn));
+  float wGather = uWChain.x > 0.0 ? mix(0.04, uWMarks.y, smoothstep(uWMarks.z - 0.05, uWMarks.z + 0.05, 0.5 * wPn + 0.5 * wBasin)) : mix(0.05, uWMarks.y, smoothstep(uWMarks.z - 0.08, uWMarks.z + 0.08, wPn));
   // lines that roll in to the bank (a state with waves), from the bank's own smooth distance inside the rim
   float wCrest = 0.0;
   if (uWShore.y > 0.0) {
     float wDb = dS * uFieldCell / uArt;
     float wRp = fract(wDb / uWShore.z + t * uWShore.w / uWShore.z + 0.3 * (nf - 0.5));
-    wCrest = (wRp < 1.3 / uWShore.z ? 1.0 : 0.0) * (1.0 - smoothstep(0.35 * uWShore.y, uWShore.y, wDb)) * smoothstep(3.0, 7.0, wDb) * smoothstep(${(S.foam.cut - 0.24).toFixed(2)}, ${(S.foam.cut - 0.06).toFixed(2)}, nf);
+    if (uWBroke.x > 0.0) {
+      // broken: two bent sines of unlike length cut the gaps, a wide lookup leaves whole stretches of the bank without a line, and the line strays from the bank's curve
+      float wG1 = sin(TAU * (a.x * 0.9 + a.y * 1.1) / uWBroke.x + 5.0 * wPn);
+      float wG2 = sin(TAU * (a.y - a.x * 0.7) / (0.43 * uWBroke.x) + 1.7 + 9.0 * wPn);
+      float wSt = wDb >= uWShore.y ? 0.0 : smoothstep(0.96 - uWBroke.w, 1.04 - uWBroke.w, vnoise(a / vec2(46.0, 30.0) + vec2(71.0, 13.0)));
+      wRp = fract((wDb + uWBroke.z * (2.0 * wPn - 1.0) + 1.2 * wG1) / uWShore.z + t * uWShore.w / uWShore.z);
+      wCrest = (wRp < 1.3 / uWShore.z && 0.6 * wG1 + 0.4 * wG2 > 1.0 - 2.0 * uWBroke.y && wN3 > 0.36 ? 0.55 + 0.45 * step(0.5, wG3) : 0.0) * wSt
+        * (1.0 - smoothstep(0.35 * uWShore.y, uWShore.y, wDb)) * smoothstep(3.0, 7.0, wDb);
+    } else wCrest = (wRp < 1.3 / uWShore.z ? 1.0 : 0.0) * (1.0 - smoothstep(0.35 * uWShore.y, uWShore.y, wDb)) * smoothstep(3.0, 7.0, wDb) * smoothstep(${(S.foam.cut - 0.24).toFixed(2)}, ${(S.foam.cut - 0.06).toFixed(2)}, nf);
   }
   vec2 dq = vec2(a.x - wDrift.x, a.y - floor(wDrift.y + 0.5));
 ` : `  vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
@@ -497,7 +546,34 @@ ${STATE_ON ? `  // THE STATE (trial, version 5): the water's own colour as one r
   float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
   float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
   float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK${STATE_ON ? ' * uWMarks.x * wGather' : ''} && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow;
-  float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
+${STATE_ON ? `  if (uWChain.x > 0.0) {
+    // chains: a few specks of 1 and 2 cells along a short slanting arc, as the back of one ripple catches the sun; two sets of places, each chain with its own life
+    dash = 0.0;
+    vec2 wCs = vec2(34.0, 22.0);
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      vec2 wCp = a - floor(wDrift + 0.5) + fi * 0.5 * wCs;
+      vec2 wCc = floor(wCp / wCs);
+      float wCt = t / 5.0 + 7.0 * hash(wCc + vec2(5.5 + 31.0 * fi, 5.5));
+      float wCk = floor(wCt);
+      if (hash(wCc + vec2(wCk * 1.3 + 31.0 * fi, wCk * 2.1 + 3.1)) >= uWChain.x * wGather) continue;
+      float wCh = hash(wCc + vec2(wCk * 1.7 + 9.7, 9.7 + 31.0 * fi));
+      vec2 wCd = wCp - wCc * wCs - floor((0.5 + vec2(0.24 * (wCh - 0.5), 0.2 * (fract(wCh * 17.0) - 0.5))) * wCs);
+      wCd = floor(wCd + 0.5);
+      float wCl = uWChain.y * (0.45 + 0.55 * fract(wCh * 41.0));
+      float wCm = uWChain.z * (1.7 * fract(wCh * 7.3) - 0.35);
+      float wCn = floor(wCd.x * 0.5);
+      float wCq = hash(vec2(wCn + wCc.x * 13.0 + 1.1, wCc.y * 7.0 + wCk + 31.0 * fi));
+      float wCy = floor(wCm * wCd.x - 0.035 * wCd.x * wCd.x + 0.5 + 1.6 * (wCq - 0.5));
+      float wCo = wCd.x - 2.0 * wCn; // 0 or 1: the left or the right cell of a pair
+      float wCv2 = pow(max(sin(3.14159 * fract(wCt)), 0.0), 0.5) * (0.45 + 0.75 * fract(wCq * 91.0));
+      if (abs(wCd.x) <= wCl && wCd.y == wCy && fract(wCq * 23.0) < 0.62 && !(fract(wCq * 57.0) < 0.55 && wCo > 0.5)) dash = max(dash, wCv2);
+      // a fainter speck two cells beside the chain here and there
+      if (abs(wCd.x + 1.0) <= 1.2 * wCl && wCd.y == wCy + (fract(wCh * 63.0) > 0.4 ? -2.0 : 2.0) && fract(wCq * 131.0) < 0.30 && wCo < 0.5) dash = max(dash, 0.42 * wCv2);
+    }
+    dash *= sMid * flow * uWChain.w;
+  }
+` : ''}  float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
   float rip = ${STATE_ON ? '0.0' : 'ripple(a, t, W)'} * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
   if (rip < 0.0 && litD * dim < ${S.floor.toFixed(3)}) rip = -rip; // the floor forbids darkening this water: that piece is a lighter one
@@ -592,7 +668,7 @@ ${STATE_ON ? `  foam *= uWShore.x;
       }
     }
   }
-  add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid${STATE_ON ? ' * min(wGather, 1.5)' : ''};
+  add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid${STATE_ON ? ' * (uWChain.x > 0.0 ? 0.0 : min(wGather, 1.5))' : ''};
   add += uSun * uWarm * road * 0.03 * dim * sMid;
   // One short dash to a cell, drifting as it fades. Its phase follows the camera relative to the cell's centre, with y counted down from the top of the plate.
   vec2 dashSize = vec2(30.0, 16.0);
@@ -611,7 +687,7 @@ ${STATE_ON ? `  foam *= uWShore.x;
   vec2 into = vec2(texture2D(uField, uvA + vec2(near.x, 0.0)).r - texture2D(uField, uvA - vec2(near.x, 0.0)).r, texture2D(uField, uvA + vec2(0.0, near.y)).r - texture2D(uField, uvA - vec2(0.0, near.y)).r);
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
-  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001))${STATE_ON ? ' * uWMarks.x * min(wGather, 1.5)' : ''};
+  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001))${STATE_ON ? ' * (uWChain.x > 0.0 ? 0.0 : uWMarks.x * min(wGather, 1.5))' : ''};
 ${STATE_ON ? `  add += wCol * wCover * uLight * dim; // the state's own colour, lit as the ground beside it and shaded as the water is` : ''}
   gl_FragColor = vec4(add, 1.0);
 }`;
