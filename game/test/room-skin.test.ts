@@ -1,17 +1,14 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { madeLightAt } from '../src/made-light';
-import { SHADE_NEAR, type RoomLight, shadeUnder } from '../src/room-shade';
-import { SKIN_CAP, SKIN_RED, type RoomGlow, glowAt, shareTint, skinShare } from '../src/room-skin';
+import { type RoomGlow, type RoomLight, SHADE_NEAR, glowUnder, roomGlow, shadeUnder } from '../src/room-shade';
+import { SKIN_CAP, SKIN_RED, shareTint, skinShare } from '../src/room-skin';
 
-// made-light.ts loads the engine for its texture; only its fall is read here
-vi.mock('phaser', () => ({ default: {} }));
-
-/** Maru's fire as the room draws it: 72 units across, 0.55 of the made light's warm yellow (scenes/room.ts) */
+/** Maru's fire as the room draws it (house-room.ts) */
 const FIRE = { x: 112, y: 54 };
-const lights: RoomLight[] = [{ ...FIRE, heart: 14, reach: 104 }];
-const glows: RoomGlow[] = [{ ...FIRE, r: 36, red: (244 / 255) * madeLightAt(0) }];
-const NIGHT = { dark: 1, glow: 0.55, adds: false };
+const lights: RoomLight[] = [{ ...FIRE, heart: 12, reach: 68 }];
+const glows: RoomGlow[] = [roomGlow(FIRE.x, FIRE.y, 50, 0.86)];
+const NIGHT = { dark: 1, glow: 1, adds: false };
+const glowAt = (g: readonly RoomGlow[], x: number, y: number): number => glowUnder(g, x, y)[0];
 /** a person whose soles stand at (x, y): a body's 24 units */
 const body = (x: number, y: number) => ({ x: x - 6, y: y - 24, w: 12, h: 24 });
 
@@ -29,10 +26,6 @@ function shown(x: number, y: number, share: number, red = SKIN_RED): number {
 }
 
 describe("a person's skin by a room's fire", () => {
-  test('the glow is the picture the room lays: the made light, by its own fall', () => {
-    for (const r of [0, 0.25, 0.5, 0.9, 1, 1.4]) expect(glowAt(glows, FIRE.x + r * 36, FIRE.y)).toBeCloseTo((244 / 255) * madeLightAt(r), 6);
-  });
-
   test('without the limit the skin burns by the fire; with it no place in the room does', () => {
     expect(shown(104, 64, 1)).toBeGreaterThan(1);
     for (let x = 6; x <= 114; x += 4) {
@@ -58,9 +51,10 @@ describe("a person's skin by a room's fire", () => {
   });
 
   test('a glow that is added keeps the skin under white too', () => {
-    const share = skinShare(body(112, 64), lights, glows, { ...NIGHT, adds: true });
+    const ADDED = { dark: 1, glow: 0.42, adds: true };
+    const share = skinShare(body(112, 64), lights, glows, ADDED);
     expect(share).toBeLessThan(1);
-    expect(SKIN_RED * share * SHADE_NEAR[0] + NIGHT.glow * glowAt(glows, FIRE.x, FIRE.y)).toBeLessThanOrEqual(SKIN_CAP + 1e-9);
+    expect(SKIN_RED * share * SHADE_NEAR[0] + ADDED.glow * glowAt(glows, FIRE.x, FIRE.y)).toBeLessThanOrEqual(SKIN_CAP + 1e-9);
   });
 
   test('the tint is one grey', () => {

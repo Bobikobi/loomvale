@@ -1,4 +1,4 @@
-import { type RoomBox, type RoomLight, shadeUnder } from './room-shade';
+import { type RoomBox, type RoomGlow, type RoomLight, glowUnder, shadeUnder } from './room-shade';
 
 /**
  * A person by a room's fire at night. The fire's glow lies over everything in the room and multiplies it, with no limit at white: wood and stone are dark enough to take it, but skin is
@@ -10,24 +10,6 @@ import { type RoomBox, type RoomLight, shadeUnder } from './room-shade';
 export const SKIN_RED = 238 / 255;
 /** The brightest the light may make it: a few steps under white, for the rounding on the way to the screen. */
 export const SKIN_CAP = 250 / 255;
-
-/** A round glow: full at its heart, nothing at `r` units from it, level at both ends (made-light.ts `madeLightAt`). `red` is what it adds to red at the heart, before the night's alpha. */
-export interface RoomGlow {
-  x: number;
-  y: number;
-  r: number;
-  red: number;
-}
-
-/** What the glows give red at a place: the strongest of them, never their sum. */
-export function glowAt(glows: readonly RoomGlow[], x: number, y: number): number {
-  let most = 0;
-  for (const g of glows) {
-    const t = Math.min(1, Math.hypot(x - g.x, y - g.y) / g.r);
-    most = Math.max(most, g.red * (1 - t * t * (3 - 2 * t)));
-  }
-  return most;
-}
 
 /** The point of a body nearest to a light: where that light is strongest on it. */
 const nearest = (body: RoomBox, at: { x: number; y: number }): [number, number] => [
@@ -51,7 +33,7 @@ export function skinShare(body: RoomBox, lights: readonly RoomLight[], glows: re
   for (const l of lights) shade = Math.max(shade, shadeUnder(lights, ...nearest(body, l))[0]);
   const kept = lights.length ? 1 - night.dark * (1 - shade) : 1;
   let glow = 0;
-  for (const g of glows) glow = Math.max(glow, glowAt(glows, ...nearest(body, g)));
+  for (const g of glows) glow = Math.max(glow, glowUnder(glows, ...nearest(body, g))[0]);
   glow *= night.glow;
   if (glow <= 0) return 1;
   const share = night.adds ? (SKIN_CAP - glow) / (SKIN_RED * kept) : SKIN_CAP / (SKIN_RED * kept * (1 + glow));

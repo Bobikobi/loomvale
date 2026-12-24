@@ -93,7 +93,9 @@
    "on": "candle",
    "stand": "maru_desk",
    "at": [166, 125],
-   "frame": [690, 385, 16, 5]
+   "frame": [690, 385, 16, 5],
+   "light": {"at": [168, 132], "heart": 8, "reach": 38},
+   "glow": [{"at": [168, 130], "r": 28, "strength": 0.36}]
   },
   {
    "on": "candle:low_wall",

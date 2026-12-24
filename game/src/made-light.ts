@@ -20,9 +20,6 @@ export function madeLightAt(r: number): number {
   return 0.42 * (1 - t * t * (3 - 2 * t));
 }
 
-/** What its heart gives the red channel, of 1. */
-export const MADE_LIGHT_RED = (RGB[0] / 255) * madeLightAt(0);
-
 /** The light's texture, made once a scene's texture store. */
 export function madeLight(scene: Phaser.Scene): string | undefined {
   if (scene.textures.exists(MADE_LIGHT)) return MADE_LIGHT;
