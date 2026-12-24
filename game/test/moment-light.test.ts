@@ -66,6 +66,20 @@ describe("a new level's light on a painted land", () => {
     for (let n = 0; n <= 1; n += 0.05) expect(momentPicture(n) + depth(n)).toBeLessThanOrEqual(1.0001);
   });
 
+  it('by day the sparks and motes lie over it in their look for it; at night, and at every other moment, they are as they were', () => {
+    const thrown = (weight: number, id: MomentId = 'level') => {
+      const { layer } = painted(weight);
+      const out: [string, string, number][] = [];
+      layer.thrower = (texture, style, _x, _y, ground) => (out.push([texture, style, ground]), true);
+      layer.moment(id, { x: 50, y: 100 }, 0, true);
+      return out;
+    };
+    // the light lies at 101 in this layer
+    expect(thrown(momentPicture(0))).toEqual([['fx-spark', 'rise-lit', 101.5], ['fx-mote', 'rise-lit', 101.5]]);
+    for (const night of [0.15, 0.5, 1]) expect(thrown(momentPicture(night)), `night ${night}`).toEqual([['fx-spark', 'rise', 100.5], ['fx-mote', 'rise', 100.5]]);
+    expect(thrown(1, 'quest-done')).toEqual([['fx-spark', 'rise', 100.5]]);
+  });
+
   it('is laid at a new level and at no other moment on a painted land', () => {
     const SOFT = 'fx-air-made';
     const lit = (Object.keys(MOMENTS) as MomentId[]).filter((id) => {
