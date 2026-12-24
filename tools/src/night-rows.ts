@@ -13,8 +13,10 @@ export interface NightRow {
   job: string;
   /** speed:lines, counter:gate, feel:split, frame:gate, or a lane's script */
   rig: string;
-  /** two rows are compared only when this matches: a hash of what measured them */
+  /** the commit of the checkout that ran the tool (`commit` is the build's) */
   rig_version: string;
+  /** two rows are compared only when this matches: a hash of what measured them */
+  series: string;
   /** the build's full commit id, or `unknown`: never guessed */
   commit: string;
   /** `develop`, or the pull request's number as `#n` */

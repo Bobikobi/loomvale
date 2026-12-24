@@ -97,11 +97,11 @@ const json = <T>(file: string): T | undefined => (existsSync(file) ? (JSON.parse
  */
 export const standingFault = (recorder: string): string | undefined => (recorder.includes('viewFault') ? undefined : 'the recorder left the view at the waking place (before #1930)');
 
-export interface NightOf { night: string; dir: string; commit: string; pr?: string; job?: string; counters?: boolean }
+export interface NightOf { night: string; dir: string; commit: string; rigVersion?: string; pr?: string; job?: string; counters?: boolean }
 
 /** The rows of a night's folder: every timed run of speed-lines.json, every counted run of counter-gate.json. */
 export function rowsOf(o: NightOf, defs: Definitions, placeFault = standingFault(readFileSync(RECORDER, 'utf8'))): NightRow[] {
-  const base = (rig: string, scene: string) => ({ night: o.night, job: o.job ?? 'nightly-speed', rig, commit: o.commit, pr: o.pr ?? 'develop', scene, side: 'night' });
+  const base = (rig: string, scene: string) => ({ night: o.night, job: o.job ?? 'nightly-speed', rig, rig_version: o.rigVersion ?? 'unknown', commit: o.commit, pr: o.pr ?? 'develop', scene, side: 'night' });
   const rows: NightRow[] = [];
   const linesFile = join(o.dir, 'speed-lines.json');
   const lines = json<SpeedLines>(linesFile);
@@ -110,7 +110,7 @@ export function rowsOf(o: NightOf, defs: Definitions, placeFault = standingFault
     const why = timesVoid({ load_start: f.load, ...(f.load_end === undefined ? {} : { load_end: f.load_end }), ...(f.power ? { power: f.power } : {}) });
     rows.push({
       ...base('speed:lines', f.scene),
-      rig_version: defs.ms(f.scene),
+      series: defs.ms(f.scene),
       run: (seen[f.scene] = (seen[f.scene] ?? 0) + 1),
       ...(f.start_tile ? { start_tile: f.start_tile.join(',') } : {}),
       ...numbers({ load_start: f.load, load_end: f.load_end, frames: f.frames, main_p50: f.main.p50, main_p90: f.main.p90, main_p99: f.main.p99, gpu_p50: f.gpu?.p50, gpu_p90: f.gpu?.p90, gpu_p99: f.gpu?.p99, worst_ms: f.worst_ms, over33_pct: f.interval.over_33ms_pct, over50: f.over50 }),
@@ -124,7 +124,7 @@ export function rowsOf(o: NightOf, defs: Definitions, placeFault = standingFault
   // a scene that could not be walked has no run: it is kept as void with its reason, so it never reads as a pass
   for (const v of lines?.verdicts ?? []) {
     if (seen[v.scene]) continue;
-    rows.push({ ...base('speed:lines', v.scene), rig_version: defs.ms(v.scene), run: 0, times: 'void', counters: 'void', times_why: v.reason ?? 'no run', counters_why: v.reason ?? 'no run', source: linesFile });
+    rows.push({ ...base('speed:lines', v.scene), series: defs.ms(v.scene), run: 0, times: 'void', counters: 'void', times_why: v.reason ?? 'no run', counters_why: v.reason ?? 'no run', source: linesFile });
   }
   const gateFile = join(o.dir, 'counter-gate.json');
   const gate = o.counters === false ? undefined : json<CounterGate>(gateFile);
@@ -132,8 +132,9 @@ export function rowsOf(o: NightOf, defs: Definitions, placeFault = standingFault
     (gate!.each?.[scene] ?? [median]).forEach((counted, i) => {
       rows.push({
         ...base('counter:gate', scene),
-        rig_version: defs.count(scene, gate!.frames),
-        run: i + 1,
+        series: defs.count(scene, gate!.frames),
+        // a gate file without each run gives its median alone, marked run 0
+        run: gate!.each?.[scene] ? i + 1 : 0,
         frames: gate!.frames,
         ...numbers({ ...counted }),
         times: 'none',
@@ -165,7 +166,7 @@ export function pointOf(rows: readonly NightRow[], m: Measure): Point | undefine
   const counted = of.filter((r) => r[state] === 'counted').map((r) => r[m.key]).filter((v): v is number => v !== undefined);
   const enough = counted.length >= (m.rig === 'speed:lines' ? MIN_TIMED_RUNS : 1);
   const why = of.map((r) => r[`${state}_why`]).find(Boolean) ?? (counted.length ? `${counted.length} counted run` : undefined);
-  return { night: first.night, scene: first.scene, commit: first.commit, series: first.rig_version, ...(enough ? { value: median(counted) } : why ? { why } : {}) };
+  return { night: first.night, scene: first.scene, commit: first.commit, series: first.series, ...(enough ? { value: median(counted) } : why ? { why } : {}) };
 }
 
 export interface Note {
@@ -342,7 +343,13 @@ export function main(argv: readonly string[]): number {
     console.error(`night history: ${(err as Error).message}`);
   }
   const night = basename(dir);
-  const history = addToHistory(historyFile(said, dirname(dir)), rowsOf({ night, dir, commit, counters: !flags.has('--no-counters') }, definitions()));
+  let rigVersion = 'unknown';
+  try {
+    rigVersion = run('git', ['rev-parse', 'HEAD']).trim();
+  } catch {
+    // a tool outside a checkout
+  }
+  const history = addToHistory(historyFile(said, dirname(dir)), rowsOf({ night, dir, commit, rigVersion, counters: !flags.has('--no-counters') }, definitions()));
   try {
     run('git', ['fetch', '--quiet', 'origin', 'develop']);
   } catch {

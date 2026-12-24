@@ -257,7 +257,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
   }
   const measured: Record<string, Row> = Object.fromEntries(a.scenes.map((sc) => [sc, medianRow(runs[sc]!)]));
-  if (a.json) writeFileSync(a.json, `${JSON.stringify({ frames: a.frames, runs: a.runs, scenes: measured, each: runs }, null, 2)}\n`);
+  if (a.json) writeFileSync(a.json, `${JSON.stringify({ frames: a.frames, runs: a.runs, scenes: measured }, null, 2)}\n`);
   if (a.update) {
     const old = readBaseline(a.baseline);
     const next: Baseline = { note: `taken ${new Date().toISOString().slice(0, 10)} on build ${process.env.GIT_COMMIT ?? 'of the working tree'}, ${a.runs} run${a.runs === 1 ? '' : 's'} a scene, median`, scenes: { ...(old?.scenes ?? {}), ...measured } };

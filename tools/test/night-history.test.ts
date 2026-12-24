@@ -10,10 +10,10 @@ const B = 'b'.repeat(40);
 const defs: Definitions = { ms: () => 'ms1', count: () => 'c1' };
 const temp = (): string => mkdtempSync(join(tmpdir(), 'night-'));
 type Over = Partial<NightRow>;
-const row = (night: string, over: Over): NightRow => ({ night, job: 'nightly-speed', rig: 'speed:lines', rig_version: 'ms1', commit: night === 'n1' ? A : B, pr: 'develop', scene: 'meadow-wind', side: 'night', run: 1, times: 'counted', counters: 'counted', source: 'f', ...over });
+const row = (night: string, over: Over): NightRow => ({ night, job: 'nightly-speed', rig: 'speed:lines', rig_version: 'r', series: 'ms1', commit: night === 'n1' ? A : B, pr: 'develop', scene: 'meadow-wind', side: 'night', run: 1, times: 'counted', counters: 'counted', source: 'f', ...over });
 /** A night's timed runs: two of one GPU p90. */
 const timed = (night: string, gpu_p90: number, over: Over = {}): NightRow[] => [1, 2].map((run) => row(night, { run, gpu_p90, ...over }));
-const draws = (night: string, draws_p50: number, over: Over = {}): NightRow[] => [row(night, { rig: 'counter:gate', rig_version: 'c1', times: 'none', draws_p50, ...over })];
+const draws = (night: string, draws_p50: number, over: Over = {}): NightRow[] => [row(night, { rig: 'counter:gate', series: 'c1', times: 'none', draws_p50, ...over })];
 const kinds = (history: NightRow[], night: string) => compare(history, night).map((n) => `${n.what}: ${n.kind}`);
 
 describe('two nights', () => {
@@ -42,7 +42,7 @@ describe('two nights', () => {
     expect(kinds([...timed('n1', 5, { commit: 'unknown' }), ...timed('n2', 14)], 'n2')).toEqual(['GPU p90: first']);
   });
   test('a changed definition starts a new series and says so, then compares within it', () => {
-    const history = [...draws('n1', 100), ...draws('n2', 500, { rig_version: 'c2' }), ...draws('n3', 505, { rig_version: 'c2' })];
+    const history = [...draws('n1', 100), ...draws('n2', 500, { series: 'c2' }), ...draws('n3', 505, { series: 'c2' })];
     expect(kinds(history, 'n2')).toEqual(['draw calls a frame, p50: new series']);
     expect(kinds(history, 'n3')).toEqual(['draw calls a frame, p50: ok']);
   });
