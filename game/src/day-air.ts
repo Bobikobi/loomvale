@@ -36,6 +36,11 @@ export class DayAir {
     return steadyAir(this.word, dayOf(this.b, s.tick), card, this.now, cloud ?? undefined);
   }
 
+  /** The rain a day's word brings over a tile, by its region's dials: what `now.rain` is there on such a day (the wet ground asks it of days gone by). */
+  rainOf(word: WeatherName, x: number, y: number): number {
+    return word === 'rain' ? this.cardOf(cardAt(this.b, x, y))['look.rain'] : 0;
+  }
+
   private cardOf(own: RegionCardDef | undefined): SteadyCard {
     let card = this.cards.get(own);
     if (!card) {

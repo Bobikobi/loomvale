@@ -541,6 +541,11 @@ export class Session implements GameSession {
     return word;
   }
 
+  /** The weather of any game day over a tile: the wet ground reads back over the days it rained (painted-wet.ts). */
+  skyOn(day: number, [x, y]: readonly [number, number] = this.pos): WeatherName {
+    return weatherOn(this.bundle, this.state, x, y, day);
+  }
+
   /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
   private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
 

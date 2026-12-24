@@ -21,6 +21,7 @@ import {
   type Slot,
   appearSlots,
   campTile,
+  regionOf,
   coverAt,
   findSlot,
   OWN_FIRE,
@@ -4171,6 +4172,20 @@ export class WorldScene extends Phaser.Scene {
    */
   rainAir(): number {
     return RICH.motion && !this.room ? Math.max(0, this.rainNow) : 0;
+  }
+
+  /** The clock the wet ground reads the rain by (painted-wet.ts). */
+  rainTick(): number {
+    return app.session?.tick ?? 0;
+  }
+
+  /** The rain's strength on a game day over a tile's region, for the wet ground; undefined where and when nobody knows it (a server tells only today's sky over the player). */
+  rainOn(day: number, x: number, y: number): number | undefined {
+    const s = app.session;
+    if (!s) return undefined;
+    const here = day === Math.floor(s.tick / this.b.params.day_length_ms) && regionOf(this.b, x, y) === regionOf(this.b, s.pos[0], s.pos[1]);
+    const sky = this.skyForce ?? s.skyOn?.(day, [x, y]) ?? (here ? s.sky() : undefined);
+    return sky === undefined ? undefined : this.air.rainOf(sky, x, y);
   }
 
   /**

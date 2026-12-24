@@ -50,6 +50,15 @@ describe('the air over the player', () => {
     expect(day.fogLook).toBe(1);
   });
 
+  test('the rain a word brings over a tile is what a read there gives, and leaves the read as it was', () => {
+    const day = new DayAir(twoCards());
+    for (const word of ['rain', 'clear', 'fog'] as const) for (const at of [COAST, SOUTH]) {
+      const rain = day.read(under(word, at)).rain;
+      expect(day.rainOf(word, at[0], at[1])).toBe(rain);
+      expect(day.now.rain).toBe(rain);
+    }
+  });
+
   test('a held sky and a held cloud win over the day\'s own', () => {
     const day = new DayAir(b);
     expect(day.read(under('clear'), 'rain', 0)).toMatchObject({ cloud: 0, light: OVERCAST });

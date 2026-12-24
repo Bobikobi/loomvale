@@ -130,11 +130,20 @@ export interface WetPatch {
 
 const between = ([a, b]: readonly [number, number], u: number): number => a + (b - a) * u;
 
+/** A low spot set by hand, beside those drawn from the seed: its middle and its radius in patches, and why it lies there. */
+export interface SetSpot {
+  x: number;
+  y: number;
+  r: number;
+  why: string;
+}
+
 /** How deep a patch lies in the low spot it is part of, 1 at the middle to 0 at the edge and outside. No height map exists: the spots are drawn from the seed. */
-export function lowAt(seed: number, x: number, y: number): number {
+export function lowAt(seed: number, x: number, y: number, set: readonly SetSpot[] = []): number {
   const cx = Math.floor(x / LOW_CELL);
   const cy = Math.floor(y / LOW_CELL);
   let low = 0;
+  for (const s of set) low = Math.max(low, 1 - Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) / s.r);
   for (let j = cy - 1; j <= cy + 1; j++) {
     for (let i = cx - 1; i <= cx + 1; i++) {
       if (hash(i, j, seed + 11) >= LOW_SHARE) continue;
@@ -147,7 +156,7 @@ export function lowAt(seed: number, x: number, y: number): number {
 }
 
 /** The patch at patch column `x`, row `y` (tiles x PATCHES_PER_TILE). `cover`: 0 under the open sky to 1 under a closed crown or a roof. Undefined on water. */
-export function patchAt(seed: number, kind: WetKind, x: number, y: number, cover = 0): WetPatch | undefined {
+export function patchAt(seed: number, kind: WetKind, x: number, y: number, cover = 0, set: readonly SetSpot[] = []): WetPatch | undefined {
   if (kind === 'water') return undefined;
   const k = WET_KINDS[kind];
   const c = Math.max(0, Math.min(1, cover));
@@ -161,7 +170,7 @@ export function patchAt(seed: number, kind: WetKind, x: number, y: number, cover
     steps,
     through: 1 - (1 - COVER_THROUGH) * c,
     // water stands only where the ground gets fully wet, so never under a cover that keeps it paler
-    low: k.puddles && steps === WET_STEPS ? lowAt(seed, x, y) : 0,
+    low: k.puddles && steps === WET_STEPS ? lowAt(seed, x, y, set) : 0,
   };
 }
 
@@ -238,12 +247,13 @@ export class WetField {
     kindAt: (x: number, y: number) => WetKind,
     coverAt: (x: number, y: number) => number,
     private readonly rain: RainDays,
+    set: readonly SetSpot[] = [],
   ) {
     const n = rect.w * rect.h;
     for (let i = 0; i < n; i++) {
       const x = rect.x + (i % rect.w);
       const y = rect.y + Math.floor(i / rect.w);
-      this.patches.push(patchAt(seed, kindAt(x, y), x, y, coverAt(x, y)));
+      this.patches.push(patchAt(seed, kindAt(x, y), x, y, coverAt(x, y), set));
     }
     this.wetness = new Uint8Array(n);
     this.puddle = new Uint8Array(n);
