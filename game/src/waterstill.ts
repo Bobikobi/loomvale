@@ -157,8 +157,8 @@ export const WATER_STATES: Readonly<Record<string, WaterState>> = {
   calm: {
     shal: [0.426, 0.584, 0.542, 0.25], mid: [0.256, 0.451, 0.429, 1], deep: [0.127, 0.339, 0.345, 16], depth: [6, 22, 4, 11], ramp: [0.42, 0.75, 3, 1],
     body: [170, 0.04, 0.05, 2.2], patch: [52, 30, 8, 0.05], net: [14, 7, 0.24, 0], net2: [0, 5, 1.6, 0.11], top: [0.34, 0.6, 0.6, 0],
-    shore: [1.2, 22, 10, 2], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.6, 1, 0.6, 3], flow: [0, 0, 0.9, 1], grain: [0.12, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
-    weave: [19, 3, 0.15, 0.42], weave2: [12, 2.5, -0.3, 0.16], tint: [0.285, 0.4, 0.395, 0.8], chain: [1, 8, 0.45, 1.6], broke: [37, 0.55, 5, 0.6], thread: [0.2, 0, 0, 0],
+    shore: [1.2, 22, 10, 2], wave: [0, 0, 18, 1], swell: [0, 2, 0, 0], marks: [1.6, 1, 0.65, 3], flow: [0, 0, 0.9, 0], grain: [0.12, 0.38, 0.7, 1.6], rain: [0, 16, 5, 0.7],
+    weave: [19, 3, 0.15, 0.42], weave2: [12, 2.5, -0.3, 0.16], tint: [0.258, 0.39, 0.412, 0.75], chain: [1, 8, 0.45, 1.6], broke: [37, 0.55, 5, 0.6], thread: [0.2, 0, 0, 0],
   },
   /** the same lake under a wind: a little deeper and bluer, a swell in trains, crests as arcs with foam on some, lines rolling in to the bank */
   waves: {
@@ -417,7 +417,7 @@ ${STATE_ON ? `  float deepP = 0.0;
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2${STATE_ON ? '' : ' * smoothstep(0.30, 0.40, litD)'}), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-${STATE_ON ? `  // THE STATE (trial, version 7): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
+${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
   vec2 wWd = dot(uWFlow.xy, uWFlow.xy) > 0.0001 ? normalize(uWFlow.xy) : normalize(W);
   vec2 wXd = vec2(-wWd.y, wWd.x);
   vec2 wDrift = wWd * uWBody.w * t;
@@ -431,10 +431,13 @@ ${STATE_ON ? `  // THE STATE (trial, version 7): the water's own colour as one r
   // patches: one lookup that rides the drift, cut near its middle into a crisp light side and dark side
   vec2 wPa = a - wDrift;
   float wPn = vnoise(wPa / uWPatch.xy + 61.3 + 1.7 * vec2(wBasin, -wBasin));
-  // the ripple net: the ridge of a second, small lookup on a bent plane; it runs ahead of the patches and changes shape slowly
-  vec2 wQ = a - wDrift * uWNet2.z;
-  vec2 wQ2 = vec2(wQ.x + 0.45 * wQ.y + uWNet2.y * sin(TAU * wQ.y / (uWNet.y * 3.7) + 2.0 * TAU * wPn), wQ.y + 0.5 * uWNet2.y * sin(TAU * wQ.x / (uWNet.x * 2.9) + 1.3));
-  float wM = vnoise(wQ2 / uWNet.xy + vec2(7.7, 3.3 + uWNet2.w * t));
+  // the ripple net: the ridge of a second, small lookup on a bent plane; it runs ahead of the patches and changes shape slowly; a row without a net reads nothing
+  float wM = 0.5;
+  if (uWNet2.x > 0.0 || uWNet.w > 0.0) {
+    vec2 wQ = a - wDrift * uWNet2.z;
+    vec2 wQ2 = vec2(wQ.x + 0.45 * wQ.y + uWNet2.y * sin(TAU * wQ.y / (uWNet.y * 3.7) + 2.0 * TAU * wPn), wQ.y + 0.5 * uWNet2.y * sin(TAU * wQ.x / (uWNet.x * 2.9) + 1.3));
+    wM = vnoise(wQ2 / uWNet.xy + vec2(7.7, 3.3 + uWNet2.w * t));
+  }
   float wRidge = smoothstep(1.0 - uWNet.z, 1.0, 1.0 - abs(2.0 * wM - 1.0));
   // the bank's distance in art px; beyond the smooth rim the field is one texel to 4 art px, so its steps are grained
   float wDS = (dS + (wGs - 0.5) * 1.2 * smoothstep(${(RIM - 1).toFixed(1)}, ${(RIM + 1).toFixed(1)}, dA)) * uFieldCell / uArt;
@@ -552,14 +555,14 @@ ${STATE_ON ? `  if (uWChain.x > 0.0) {
     vec2 wCs = vec2(34.0, 22.0);
     for (int i = 0; i < 2; i++) {
       float fi = float(i);
-      vec2 wCp = a - floor(wDrift + 0.5) + fi * 0.5 * wCs;
+      vec2 wCp = a - wDrift + fi * 0.5 * wCs;
       vec2 wCc = floor(wCp / wCs);
       float wCt = t / 5.0 + 7.0 * hash(wCc + vec2(5.5 + 31.0 * fi, 5.5));
       float wCk = floor(wCt);
       if (hash(wCc + vec2(wCk * 1.3 + 31.0 * fi, wCk * 2.1 + 3.1)) >= uWChain.x * wGather) continue;
       float wCh = hash(wCc + vec2(wCk * 1.7 + 9.7, 9.7 + 31.0 * fi));
-      vec2 wCd = wCp - wCc * wCs - floor((0.5 + vec2(0.24 * (wCh - 0.5), 0.2 * (fract(wCh * 17.0) - 0.5))) * wCs);
-      wCd = floor(wCd + 0.5);
+      // the chain's middle rides the drift and falls on whole cells by its own fraction, so no two chains step on the same frame
+      vec2 wCd = a - floor((wCc - fi * 0.5 + 0.5 + vec2(0.24 * (wCh - 0.5), 0.2 * (fract(wCh * 17.0) - 0.5))) * wCs + vec2(fract(wCh * 29.0), fract(wCh * 53.0)) + wDrift);
       float wCl = uWChain.y * (0.45 + 0.55 * fract(wCh * 41.0));
       float wCm = uWChain.z * (1.7 * fract(wCh * 7.3) - 0.35);
       float wCn = floor(wCd.x * 0.5);
