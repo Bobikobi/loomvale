@@ -123,7 +123,7 @@ export async function readWoods(base: string, off = false): Promise<WoodsLoad | 
 }
 
 /** A picture drawn onto a canvas of its size. */
-async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
+export async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = bmp.width;
@@ -179,6 +179,14 @@ export class PaintedWoods {
       this.alphas.set(s, { w: t.w, h: t.h, a });
       this.shade(world, x + t.x / this.art, y + t.y / this.art - 0.5, (t.cw / this.art) * (t.age === 'young' ? 0.9 : 0.95));
     }
+  }
+
+  /** Each tree's box in scene px and its alpha, for what lies round them (the valley's mist). */
+  boxes(): { x: number; y: number; w: number; h: number; a: Uint8Array }[] {
+    return this.sprites.map((s, k) => {
+      const t = this.feetOf[k]!;
+      return { x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, a: this.alphas.get(s)!.a };
+    });
   }
 
   /** The plate's own trees that take the shade under their crowns too (the scene's objects, by index). */

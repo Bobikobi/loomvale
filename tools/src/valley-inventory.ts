@@ -32,10 +32,11 @@ import { BED_IDS } from '../../game/src/audio/beds';
 import { CUE_LOOK } from '../../game/src/cues';
 import { DIG_SPOT_SPRITE, FOG_SPRITE } from '../../game/src/config';
 import { emptySlots } from '../../game/src/places';
-import { drawingAt } from '../../game/src/nodedrawing';
+import { drawingAt, emptiesOf } from '../../game/src/nodedrawing';
 import { canopyGroups } from '../../game/src/richground';
 import type { Assembled } from './assemble';
-import { rewardItems } from './play';
+import { itemSources } from './play';
+export { itemSources };
 import { REPO_ROOT } from './load';
 import { SIXTEEN_PX_LEFT } from './kit/rich';
 
@@ -190,26 +191,6 @@ function digSprite(b: Bundle, source: string): string {
   return t && !t.tool ? (b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE) : DIG_SPOT_SPRITE;
 }
 
-/** Items some source gives, with the sources named: found, made, bought, a quest's reward, a pocket's ground, a creature's drop. */
-export function itemSources(b: Bundle): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  const add = (item: string | undefined, how: string) => {
-    if (item === undefined) return;
-    if (!out.has(item)) out.set(item, new Set());
-    out.get(item)!.add(how);
-  };
-  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
-  for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
-  for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
-  for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');
-  for (const s of Object.values(b.shops)) for (const o of s.sells) add(o.item, 'bought');
-  for (const q of Object.values(b.quests)) for (const i of rewardItems([q.reward])) add(i, 'quest reward');
-  for (const e of Object.values(b.expeditions)) for (const i of rewardItems([e.reward])) add(i, 'expedition reward');
-  for (const p of Object.values(b.pockets)) for (const g of p.ground ?? []) add(g.item, 'wake ground');
-  for (const k of Object.values(b.map.creatures?.kinds ?? {})) for (const d of k.hunt?.drops ?? []) add(d.item, 'hunted');
-  return out;
-}
-
 function sixteenCheck(rows: Row[]): Inventory['sixteen_px_left'] {
   const reached = new Set<string>();
   for (const r of rows) {
@@ -317,8 +298,8 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   for (const r of Object.values(b.resources).sort((p, q) => (p.id < q.id ? -1 : 1))) {
     const placed = Object.values(b.instances).filter((i) => i.source === r.id).length;
     if (placed === 0) continue;
-    for (const [role, ref] of [['empty', r.sprite_empty], ...(r.growth ?? []).map((g, i) => [`growth ${i + 1}`, g] as const)] as [string, string | undefined][]) {
-      if (ref) rows.push(rowOf(`${r.id}:${role}`, 'node stage', `${placed} nodes`, art(ref), originOf(r.id)));
+    for (const [role, ref] of [...emptiesOf(r).map((e, i) => [i === 0 ? 'empty' : `empty ${i + 1}`, e] as const), ...(r.growth ?? []).map((g, i) => [`growth ${i + 1}`, g] as const)] as [string, string][]) {
+      rows.push(rowOf(`${r.id}:${role}`, 'node stage', `${placed} nodes`, art(ref), originOf(r.id)));
     }
   }
 

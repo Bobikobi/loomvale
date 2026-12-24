@@ -70,7 +70,13 @@ async function post(server: string, path: string, json: unknown): Promise<Reply>
 export function offerSignup(ui: UI): void {
   const server = gameServer();
   if (server === undefined) return;
-  const layer: Layer = { el: h('div', { class: 'layer panel-layer' }) };
+  // closed in any way, the form is answered: the address that brought the player back from a sign-in no longer opens it with every load
+  const layer: Layer = {
+    el: h('div', { class: 'layer panel-layer' }),
+    onClose: () => {
+      if (window.location.hash === '#signin=signup') window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    },
+  };
   const plaque = h('h2', { class: 'ui-plaque', hidden: true });
   const content = h('div', { class: 'panel-body signup-body' });
   const box = h('div', { class: 'panel signup ui-window', role: 'dialog', 'aria-label': 'Make an account' }, plaque, content);
@@ -93,7 +99,9 @@ export function offerSignup(ui: UI): void {
       button('Continue with Discord', () => (window.location.href = `${server}/auth/discord/start`), 'big'),
       h('label', { class: 'name-row' }, 'Or by email ', email),
       button('Send me a link', () => {
-        void post(server, '/auth/email/start', { email: email.value.trim() }).then(() => (note.textContent = 'If that address can sign in, a link is on its way.'));
+        void post(server, '/auth/email/start', { email: email.value.trim() })
+          .then((reply) => (note.textContent = reply.status < 300 ? 'If that address can sign in, a link is on its way.' : (reply.body.error ?? 'The link could not be sent.')))
+          .catch(() => (note.textContent = 'Waiting for the connection.'));
       }),
       note,
       button('Not now', close, 'small'),
@@ -141,6 +149,7 @@ export function offerSignup(ui: UI): void {
       h('label', null, agree, ' One person, one account in a world.'),
       note,
       go,
+      button('Not now', close, 'small'),
     );
   };
 

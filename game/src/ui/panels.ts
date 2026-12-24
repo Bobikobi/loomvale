@@ -9,6 +9,7 @@ import {
   DEFAULT_ITEM_SIZE,
   bagCapacity,
   bagUsed,
+  campBuilt,
   placeRoom,
   attrAt,
   characterLevel,
@@ -53,11 +54,12 @@ import type { ActResult } from '../session-surface';
 import { SEARCH_EMPTY, dayRows, doorLine, rowLine, SEARCH_LUCK_LINE, searchRows, ATTRIBUTE_MAX, activeQuests, attributeEffects, bagGroups, classLine, clock, eatLabel, gold, goldCharge, itemBenefit, itemName, journalGroups, visibleSteps, restoreHint, seconds, sellable, stacks, stationGate, stationText, stationUpgrades, toolOpens, wornAt, WORN_WORDS } from '../text';
 import { s1, s1Available } from '../net/s1';
 import { shopGroups } from '../shopstock';
-import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions } from '../places';
+import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions, stallNote } from '../places';
 import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
 import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
+import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
 import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
@@ -78,8 +80,11 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   const closeBtn = button('Close', () => ui.pop(layer), 'close small');
   const box = h('div', { class: `panel ui-window ${cls}`.trim(), role: 'dialog', 'aria-label': title, tabindex: '-1' }, header ? h('header', null, titleEl, closeBtn) : null, body);
   const el = h('div', { class: 'layer panel-layer' }, box);
+  // a press that began inside and ended outside (text selected with a drag) is no click outside
+  let pressed: EventTarget | null = el;
+  el.addEventListener('pointerdown', (e) => { pressed = e.target; });
   el.addEventListener('click', (e) => {
-    if (e.target === el) ui.pop(layer);
+    if (e.target === el && pressed === el) ui.pop(layer);
   });
   const layer: Layer = { el, windowSound: active !== undefined };
   if (app.session?.started) {
@@ -105,6 +110,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
     el.prepend(layer.menu);
   }
   ui.push(layer);
+  if (header) markMore(body, box);
   (header ? closeBtn : box).focus({ preventScroll: true });
   return { layer, body, close: () => ui.pop(layer) };
 }
@@ -633,7 +639,7 @@ function openStall(ui: UI): void {
       h(
         'section',
         { class: 'shop-stall' },
-        h('h2', { class: 'ui-plaque cell-title' }, 'Trader'),
+        h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, 'Trader')),
         h('p', { class: 'kit-caption' }, 'Drag an item to a stall slot, or tap an item and then a slot.'),
         h('div', { class: 'shop-slots' }, slots),
         h(
@@ -660,8 +666,10 @@ function itemDetail(ui: UI, p: Panel, s: GameSession, id: string, after: () => v
   if (id === SNARE_ITEM) {
     actions.push(button('Set snare', async () => {
       const r = await s.act({ t: 'set_snare', tile: s.pos, at: s.pos });
-      if (r.ok) p.close();
-      else ui.toast(r.error, 'bad');
+      if (!r.ok) return ui.toast(r.error, 'bad');
+      p.close();
+      // the kernel raises no event for it: without this line the snare only left the bag (G13)
+      ui.toast('Snare set.', 'good');
     }));
   }
   if (item.food) {
@@ -818,9 +826,28 @@ export function openJournal(ui: UI, tab: JournalTab = 'tasks'): void {
   const recipesTab = (): HTMLElement => {
     const known = s.state.player.recipes;
     const hidden = Object.keys(b.recipes).filter((id) => !known.includes(id)).length;
+    // what a camp is built of stands first: the first task asks for a campfire, and it is no recipe
+    const pieces = Object.entries(b.camps).map(([id, c]) => {
+      const base = c.upgrades === undefined ? undefined : (b.camps[c.upgrades]?.title ?? c.upgrades);
+      const art = b.sprites[c.sprite];
+      return h(
+        'div',
+        { class: 'card recipe camp-piece' },
+        // each stands as wide as an item's picture, whatever size it was drawn at
+        sprite(b, c.sprite, art ? (32 * art.density) / Math.max(art.w, art.h) : 2),
+        h(
+          'div',
+          null,
+          h('b', null, c.title),
+          h('div', { class: 'muted' }, `${stacks(b, c.inputs)}, ${seconds(c.active_ms)}`),
+          campBuilt(b, s.state, id) ? h('div', { class: 'muted' }, 'Built') : base ? h('div', { class: 'muted' }, `Built over the ${base}`) : null,
+        ),
+      );
+    });
     return h(
       'div',
       null,
+      pieces.length ? [h('h3', null, 'At a camp'), ...pieces, h('h3', null, 'Recipes')] : null,
       known.map((id) => {
         const r = b.recipes[id]!;
         return h(
@@ -924,7 +951,7 @@ export function openShop(ui: UI, npcId: string): void {
         : null;
     detail.clear();
     splitBody(p, h('section', { class: 'trader-stock' },
-      h('h2', { class: 'ui-plaque cell-title' }, title),
+      h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, title)),
       tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => {
         if (n === current) return;
         current = n as 'buy' | 'sell';
@@ -1211,12 +1238,14 @@ export function openMap(ui: UI): void {
       note = 'The empty corner is not on your map yet. Walk into town to find it.';
     }
 
+    // on a phone on its side the list is what scrolls: a tap on a low row must not throw it back to the top
+    const listAt = p.body.querySelector('.map-list')?.scrollTop ?? 0;
     p.body.replaceChildren(
       h(
         'div',
         { class: 'map-strip' },
         h('span', null, `Day ${day} · ${clock(minuteOfDay(b, s.tick))}`),
-        h('span', null, stall ? 'Your stall · the empty corner' : 'No stall placed'),
+        h('span', null, stallNote(local)),
       ),
       chart,
       h(
@@ -1230,6 +1259,8 @@ export function openMap(ui: UI): void {
       rows.length || regionRows.length ? h('div', { class: 'map-list' }, [...regionRows, ...rows]) : h('p', { class: 'map-empty' }, 'Nothing walked yet. The map draws only what you have walked; go and look.'),
       h('div', { class: 'map-foot' }, h('p', { class: 'map-status', 'aria-live': 'polite' }, note), action),
     );
+    const list = p.body.querySelector('.map-list');
+    if (list) list.scrollTop = listAt;
   };
 
   render();
@@ -1452,12 +1483,8 @@ export function openOpeningReview(ui: UI): Promise<void> {
       note,
       h('div', { class: 'actions' }, send, skip),
     );
-    // closing with the Close button or a click outside counts as a skip
-    p.layer.el.addEventListener('click', () => {
-      if (!p.layer.el.isConnected) finish();
-    });
-    const closeBtn = p.layer.el.querySelector('.close');
-    closeBtn?.addEventListener('click', () => finish());
+    // closed in any way, by its cross, a click outside, B or another window's key, it counts as a skip
+    p.layer.onClose = finish;
   });
 }
 
@@ -1575,7 +1602,9 @@ function startOver(ui: UI): void {
     { label: 'Keep playing', value: 'no' },
   ]).then((pick) => {
     if (pick !== 'yes') return;
-    Session.erase();
+    // the reload saves the game on the page as it leaves (page-life.ts): the game itself must know it is gone
+    if (app.session instanceof Session) app.session.forget();
+    else Session.erase();
     location.reload();
   });
 }

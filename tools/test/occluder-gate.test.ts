@@ -71,13 +71,17 @@ describe('the valley\'s solid props', () => {
   const rows = checkProps(land.props, land.strips, land.standing);
 
   test('the props the baseline names are read, not skipped', () => {
-    for (const name of ['dead_tree@27,3', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
+    for (const name of ['dead_tree@25,6', 'dead_tree@18,8', 'rubble@19,12']) expect(rows.map((r) => r.name), name).toContain(name);
   });
-  test('the dead tree beside the town wall (27, 3) has plate pixels in front of it and the strips cover them', () => {
-    const tree = rows.find((r) => r.name === 'dead_tree@27,3')!;
+  test('a dead tree set beside the town wall (27, 3) has plate pixels in front of it and the strips cover them', () => {
+    // the valley's own tree stood here until 22.12, when it moved to mark the opened stair (now at 25, 6); the wall and its strips are the valley's still
+    const moved = land.props.find((p) => p.sprite.endsWith('props/dead_tree') && p.x === 25 && p.y === 6)!;
+    const there = [{ ...moved, x: 27, y: 3 }];
+    const tree = checkProps(there, land.strips, land.standing)[0]!;
+    expect(tree.name).toBe('dead_tree@27,3');
     expect(tree.covered).toBeGreaterThan(100);
     // and with the strips gone (what the page drew before), every one of them would be drawn over by the tree
-    const old = checkProps(land.props, [], [...land.standing, ...land.strips]).find((r) => r.name === 'dead_tree@27,3')!;
+    const old = checkProps(there, [], [...land.standing, ...land.strips])[0]!;
     expect(old.uncovered).toBe(tree.covered + tree.uncovered);
   });
   test('no prop shows more over a plate pixel in front of its foot than its baseline', () => {

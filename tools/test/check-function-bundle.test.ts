@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
@@ -71,7 +71,7 @@ export { default } from 'missing';
     expect(failed.stderr).toContain('add it to vite.ssr.noExternal in web/astro.config.mjs');
     expect(failed.stderr).not.toMatch(/^present$|comment-only|string-only/m);
 
-    rmSync(inside);
+    unlinkSync(inside);
     write(join(inside, 'package.json'), '{"exports":"./index.mjs"}');
     write(join(inside, 'index.mjs'), 'export default 2;');
     const passed = check();

@@ -74,6 +74,13 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       resolve();
     };
 
+    // who will wake: the world brings her sheets in while the title is read, so the waking does not wait for them
+    const askFigure = (who: { race: string; look?: number } | undefined) => {
+      if (!kitFeet || !who?.race) return;
+      app.picked = { race: who.race, look: who.look ?? 0 };
+      app.world?.askFigure?.(app.picked.race, app.picked.look);
+    };
+
     // the save's note, or the line's: the drop note wears a marker so a line note never lands on it
     const note = (text: string) => {
       const box = el.querySelector('.demo-note:not([data-save-reset])');
@@ -133,6 +140,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
     const home = () => {
       leavePlay?.();
       render({ server: server !== undefined, hasSave: Session.hasSave(), signedIn: false, started: false });
+      askFigure(Session.savedFigure());
       if (server !== undefined) {
         // the line is down: the local picture stands, and the buttons ask again
         const asked = joinRemote(app.bundle, server).catch(() => undefined);
@@ -140,6 +148,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
         void asked.then((joined) => {
           if (!joined) return;
           remote = joined;
+          if (screen === 'home' && joined.started) askFigure(joined.state.player);
           if (probeRedraws(screen, el.isConnected)) render({ server: true, hasSave: Session.hasSave(), signedIn: true, started: joined.started });
         });
       }
@@ -147,8 +156,20 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       if (window.location.hash === '#signin=signup') offerSignup(ui);
     };
 
-    /** Continue: the server's game where the build names a server and the browser is signed in, else the demo's save. */
+    // one Continue at a time: a second tap while the server answers would begin a second session over the first
+    let resuming = false;
     const resume = async (event: MouseEvent) => {
+      if (resuming) return;
+      resuming = true;
+      try {
+        await join(event);
+      } finally {
+        resuming = false;
+      }
+    };
+
+    /** Continue: the server's game where the build names a server and the browser is signed in, else the demo's save. */
+    const join = async (event: MouseEvent) => {
       // the full view is asked inside the tap itself: a browser refuses it once the server's answer has outlasted the tap
       enterPlay(event);
       if (server === undefined) {
@@ -231,7 +252,9 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
 
       // as many pips as the highest number any race holds: the skeleton's stamina 4 shows whole (DECISIONS.md, 2026-10-23)
       const pipCount = Math.max(3, ...races.flatMap(([, r]) => Object.values(r.attributes)));
-      const drawCards = () =>
+      const drawCards = () => {
+        // she stands on these the moment she wakes
+        askFigure({ race: picked, look });
         cards.replaceChildren(
           ...races.map(([id, st]) => {
             // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be
@@ -263,6 +286,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
             );
           }),
         );
+      };
       drawToggle();
       drawCards();
       let starting = false;

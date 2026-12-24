@@ -26,7 +26,7 @@ export interface Ambient {
   flies: Rate;
   butterflies: Rate;
   leaves: Rate;
-  /** the sun shaft's dust */
+  /** the sun dust */
   dust: Rate;
   /** the share of the rain's drops (and so of its marks on the ground) drawn */
   rain: number;

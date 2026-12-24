@@ -96,6 +96,10 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
+  /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. */
+  rain(level: number, sheltered: boolean): void;
+  /** Ends the feed: the day's level (`day`) drives the bed again. */
+  rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
@@ -238,9 +242,11 @@ function installVisibility(): void {
 
 /**
  * The music is asked for (and its file fetched) once the first gesture made the graph, even while the context is
- * still waking. A muted game plays no piece, so it fetches none.
+ * still waking. A muted game plays no piece, so it fetches none. Nor does a tab in the background: what it asks
+ * for is played when it comes to the front.
  */
 function syncMusic(): void {
+  if (globalThis.document?.hidden) return;
   const source: MusicSource = filesAllowed ? musicSource : 'synth';
   const song = isMuted ? null : requestedSong;
   if (!graph || (appliedSong === song && appliedSource === source)) return;
@@ -404,6 +410,18 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   }
 }
 
+/** The feed from the drops ends: the bed is the day's level again (`day`), for the next weather call and for a graph built before it. */
+function rainOff(day: number): void {
+  rainRequest = Math.max(0, Math.min(1, day));
+  graph?.beds.endRain();
+}
+
+function rain(level: number, sheltered: boolean): void {
+  rainRequest = Math.max(0, Math.min(1, level));
+  shelterRequest = sheltered;
+  if (graph && context?.state === 'running') graph.beds.setRain(rainRequest, sheltered);
+}
+
 function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
@@ -545,6 +563,8 @@ export const sound: SoundApi = {
   ambience,
   bed,
   weather,
+  rain,
+  rainOff,
   storm,
   crackle,
   hiss,

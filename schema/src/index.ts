@@ -10,7 +10,7 @@
  * kinds, slot kinds). An extension only picks from these lists and fills in
  * numbers. A new verb is a core release, never an extension.
  */
-import { Type, type Static, type TSchema } from '@sinclair/typebox';
+import { Type, type Static, type TProperties, type TSchema } from '@sinclair/typebox';
 
 /** Bumped when a file written for the old format would be read differently. */
 export const FORMAT_VERSION = 1;
@@ -416,6 +416,14 @@ export const ResourceBody = Type.Object(
       }),
     ),
     sprite_empty: Type.Optional(SpriteRef),
+    sprite_empty_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
+      }),
+    ),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
@@ -535,17 +543,30 @@ export const SearchBody = Type.Object(
           description:
             'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
         }),
+        piece: Type.Optional(
+          Type.String({
+            pattern: '^[a-z][a-z0-9_]*$',
+            maxLength: 40,
+            description: 'Only beside `home`: the piece of the room it is searched at, by its name in the room\'s own data ("wood_basket"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).',
+          }),
+        ),
       },
       {
         additionalProperties: false,
         description:
-          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn, or never with `once` (docs/design/SEARCH.md).',
       },
+    ),
+    once: Type.Optional(
+      Type.Literal(true, {
+        description:
+          'A find that comes once: the rows are drawn at a player\'s first search and never again, and what is not taken stays inside. Each row then has chance_pct 100, so nobody who looks finds nothing for good. What only such a find gives is a bonus: nothing else in the content may ask for it (docs/design/GAME_RULES.md G104).',
+      }),
     ),
   },
   {
     additionalProperties: false,
-    description: 'A searchable: a table of rows drawn once a day. It takes no tool. A treasure file carries `search` or `dig`, never both.',
+    description: 'A searchable: a table of rows drawn once a day (or once a player, with `once`). It takes no tool. A treasure file carries `search` or `dig`, never both.',
   },
 );
 
@@ -820,7 +841,16 @@ export const QuestStep = Type.Union([
   Type.Object({ kind: Type.Literal('bring'), item: Id, qty: Int(1, 99) }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('make'), recipe: Id }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('restore'), restore: Id }, { additionalProperties: false }),
-  Type.Object({ kind: Type.Literal('build'), camp: Id }, { additionalProperties: false }),
+  Type.Object(
+    {
+      kind: Type.Literal('build'),
+      camp: Id,
+      where: Type.Optional(
+        Type.String({ minLength: 1, maxLength: 80, description: 'Where the camp part is built, in the words after "build a Campfire": "by the mill, south of the road". What a player can see from there, no name nobody told them.' }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
   Type.Object({ kind: Type.Literal('visit'), slot: Id }, { additionalProperties: false }),
   Type.Object(
     { kind: Type.Literal('tend'), fire: Type.Union([Id, Type.Literal('own')]) },
@@ -2371,6 +2401,26 @@ const Slot = Type.Object(
   { additionalProperties: false },
 );
 
+/** A slot of a whole map, which may name the tiles its nodes or dig spots stand on: they depend on the map's picture, so they live beside it and not in the resource or the treasure. */
+const MapSlot = Type.Object(
+  {
+    ...Slot.properties,
+    tiles: Type.Optional(
+      Type.Array(Tile('A tile inside the slot, in map tiles.'), {
+        minItems: 1,
+        maxItems: 8,
+        description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
+      }),
+    ),
+    tiles_for: Type.Optional({
+      ...Id,
+      description:
+        "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
+    }),
+  },
+  { additionalProperties: false },
+);
+
 export const CREATURE_LOOKS = ['bird', 'fish', 'rabbit', 'deer', 'canid'] as const;
 export const CREATURE_PERCHES = ['ground', 'tree', 'water'] as const;
 /** How much of an animal there is to dress (docs/design/HUNTING.md section 6): 6, 12 or 24 steps, in parts of six, one action a part. */
@@ -2849,6 +2899,11 @@ const Prop = (max: number) =>
             ),
             pace_ms: Type.Optional(Int(100, 10_000, 'A predator on a round only: game milliseconds per tile. The params hold the default.')),
             eyes: Type.Optional(Int(1, 12, 'A predator on a round only: how many tiles ahead it sees. The params hold the default.')),
+            facing: Type.Optional(
+              Type.Union((['left', 'right', 'up', 'down'] as const).map((d) => Type.Literal(d)), {
+                description: 'A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.',
+              }),
+            ),
           },
           { additionalProperties: false, description: 'Makes the prop a hazard (G30-G35). It needs an id.' },
         ),
@@ -2892,6 +2947,82 @@ const Atmosphere = Type.Object(
   { additionalProperties: false },
 );
 
+/** One dial of a region's air: a share, an hour or a strength in thousandths; each may be left out. */
+const Dial = (min: number, max: number, description: string) => Type.Optional(Int(min, max, description));
+const Dials = <P extends TProperties>(description: string, properties: P) => Type.Optional(Type.Object(properties, { additionalProperties: false, description }));
+
+/**
+ * A region's air as dials (game/src/air.ts reads them; decisions/2026-12-24-air-dials-in-the-card.md). The card the map itself names is
+ * the base and holds every dial; another region writes only what differs. Everything is in thousandths, because the bundle holds
+ * integers only. The odds and the look of rain and fog are the card's own `weather` and `look`, never written twice.
+ */
+const AirDials = Type.Object(
+  {
+    fog: Dials('The low fog of a fog day.', {
+      floor: Dial(0, 1000, 'The least a fog day\'s fog falls to, as a share of its dawn weight.'),
+    }),
+    light: Dials('The share of direct sun that reaches the ground.', {
+      overcast: Dial(0, 1000, 'The sun left under a closed deck.'),
+      deck: Dial(500, 1000, 'The cloud from which the sky is one deck with no gaps.'),
+      fall_from: Dial(0, 1000, 'The cloud from which the sun begins to weaken.'),
+    }),
+    storm: Dials('Which rain is a storm.', {
+      rain: Dial(0, 2000, 'The rain it takes to thunder.'),
+      share: Dial(0, 1000, 'The share of rain days that carry a storm.'),
+    }),
+    night: Dials('How dark the night is.', {
+      dark: Dial(0, 1000, 'How dark the night is at its deepest, with no moon.'),
+      dusk_sun: Dial(10, 1000, 'The sun\'s height under which the dark begins to fall.'),
+    }),
+    moon: Dials('What the moon gives.', {
+      lift: Dial(0, 300, 'How much of the dark a full moon takes away.'),
+    }),
+    dim: Dials('What the weather takes from the day.', {
+      cloud: Dial(0, 1000, 'What a closed deck takes.'),
+      rain: Dial(0, 1000, 'What a full rain takes.'),
+      storm: Dial(0, 1000, 'What a storm takes in place of the rain.'),
+      cap: Dial(0, 1000, 'The most they take together.'),
+    }),
+    wind: Dials('The wind: 1000 is the valley\'s gust as drawn today.', {
+      strength: Dial(0, 3000, 'The usual strength.'),
+      from: Dial(-3142, 3142, 'The way a gust travels, in thousandths of a radian, 0 to the right and rising downward.'),
+      front: Dial(0, 3000, 'The strength as a rain front arrives.'),
+      storm: Dial(0, 3000, 'The strength as a storm\'s front arrives.'),
+      gust: Dial(0, 1000, 'How uneven a calm wind blows.'),
+    }),
+    clear: Dials('What a clear day may be.', {
+      cloudless: Dial(0, 1000, 'The share of clear days with a bare sky.'),
+      grey: Dial(0, 1000, 'The share of clear days under a grey sky with no rain.'),
+      windy: Dial(0, 1000, 'The share of clear days with a strong wind.'),
+    }),
+    spell: Dials('A rain spell\'s course: every time in thousandths of a game hour.', {
+      gather: Dial(500, 6000, 'The clouds gather this long before the first drop.'),
+      wind_lead: Dial(500, 6000, 'The wind rises this long before it.'),
+      hush: Dial(100, 750, 'The hush before a storm.'),
+      onset_min: Dial(250, 3000, 'The rain takes at least this long to reach its strength.'),
+      onset_max: Dial(250, 3000, 'And at most this long.'),
+      clear_min: Dial(500, 3000, 'The sky takes at least this long to break after the rain.'),
+      clear_max: Dial(500, 3000, 'And at most this long.'),
+      dry_min: Dial(1000, 12000, 'The ground takes at least this long to dry.'),
+      dry_max: Dial(1000, 12000, 'And at most this long.'),
+      deck: Dial(800, 1000, 'The cloud over a spell, as a share of the sky.'),
+    }),
+    rain: Dials('How hard it rains.', {
+      peak_min: Dial(100, 1000, 'The weakest spell\'s peak, as a share of the card\'s own look.'),
+    }),
+    mist: Dials('The mist a rain leaves.', {
+      after_rain: Dial(0, 1000, 'How thick it lies over wet ground on a still night.'),
+    }),
+    haze: Dials('The dry haze of the far air.', {
+      max: Dial(0, 1000, 'How thick it grows after two dry days.'),
+    }),
+    warm: Dials('The warmth of the air.', {
+      day: Dial(0, 2000, 'What a high sun adds.'),
+    }),
+  },
+  { additionalProperties: false },
+);
+
 /** The ambience beds a region card may name until the owner's sound pick (#464): the day and night beds the client has. */
 export const AMBIENCE_BEDS = ['day', 'night'] as const;
 const AmbienceBed = Type.Union(AMBIENCE_BEDS.map((k) => Type.Literal(k)));
@@ -2924,6 +3055,7 @@ export const RegionCard = Type.Object(
       { additionalProperties: false, description: 'The sound bed by day and by night; the existing beds until the owner\'s sound pick (#464).' },
     ),
     atmosphere: Type.Optional({ ...Atmosphere, description: 'The region\'s air: its sun, its night and what drifts in it. Left out: the valley\'s own light, as the layer draws it today.' }),
+    air: Type.Optional({ ...AirDials, description: 'How the region\'s weather runs its course: dials in thousandths. The card the map names holds every dial; another region writes only what differs from it.' }),
   },
   { additionalProperties: false },
 );
@@ -2969,7 +3101,7 @@ export const MapBody = Type.Object(
       Type.Array(
         Type.Object(
           {
-            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
+            id: Type.String({ minLength: 1, maxLength: 160, description: 'The node or the dig spot: a laid one, e.g. "core/berry-bushes#0", or one a reaction makes appear.' }),
             x: Int(0, 1023),
             y: Int(0, 1023),
             last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the node on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
@@ -2979,7 +3111,43 @@ export const MapBody = Type.Object(
         {
           maxItems: 400,
           description:
-            'Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.',
+            'Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_props: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: { ...Id, description: 'The id of the prop, e.g. "core/hollow-log".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the prop on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_stones: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            spot: Type.Integer({ minimum: 0, maximum: 1023, description: 'The place of the spot in `stones.spots`, counted from 0: a save keeps a lifted stone by it, so the list is never sorted.' }),
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the stone on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.',
         },
       ),
     ),
@@ -3104,7 +3272,7 @@ export const MapBody = Type.Object(
     cards: Type.Optional(
       Type.Array(RegionCard, { maxItems: 32, description: 'How each region of the map weathers and sounds (FIRST_MAP\'s table, one card a row).' }),
     ),
-    slots: Type.Array(Slot),
+    slots: Type.Array(MapSlot),
   },
   { additionalProperties: false },
 );

@@ -38,12 +38,12 @@ import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
 import { BLOW_GAIN } from '../audio/heard';
-import { SONG_OF, crossfadeMs, musicState, signalsOf, type MusicState } from '../audio/state';
+import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, pickOf } from '../lore';
-import { emptySlots, slotContent } from '../places';
+import { emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
@@ -61,7 +61,7 @@ import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
 import { drawingAt, familyOf } from '../nodedrawing';
-import { hintDistance, lanternNight, nodeAction, searchableOn } from '../text';
+import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
@@ -82,6 +82,8 @@ export interface Target {
   /** the tile the marker points at, and how tall the thing standing there is, in metres */
   tile: [number, number];
   top: number;
+  /** a node above her level: a thing she can use on any tile in reach is offered before it */
+  locked?: boolean;
 }
 
 interface Hero {
@@ -266,7 +268,7 @@ export class World3D implements WorldView {
   private fell = false;
   private wasNight: boolean | undefined;
   /** the music's state asked for last (audio/state.ts) */
-  private musicNow: MusicState | undefined;
+  private readonly musicHold = new MusicHold();
   private readonly hazards: { id: string; kind: string; art: THREE.Object3D; frames: number; top: number; wolf?: { idle: THREE.AnimationAction | null; body: THREE.Object3D; eyes: THREE.Object3D } }[] = [];
   private prompt = '';
   private hinted = new Set<string>();
@@ -592,7 +594,7 @@ export class World3D implements WorldView {
     this.auto = null;
     this.held.clear();
     this.lanternFor = undefined;
-    this.musicNow = undefined;
+    this.musicHold.reset();
     this.hinted.clear();
     this.inside.clear();
     this.unbind = [
@@ -1026,12 +1028,8 @@ export class World3D implements WorldView {
       sound.ambience(dark ? 'night' : 'day');
     }
     // the music follows the state as in the pixel game (audio/state.ts); only a started session reaches here
-    const state = musicState(signalsOf(this.b, s.state, dark));
-    if (state !== this.musicNow) {
-      const from = this.musicNow;
-      this.musicNow = state;
-      sound.music(SONG_OF[state], crossfadeMs(from, state));
-    }
+    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, dark)), performance.now());
+    if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
     sound.playBegan();
     this.showHazards(s);
     this.placeLantern(s);
@@ -1343,10 +1341,13 @@ export class World3D implements WorldView {
       if (dx === fx && dy === fy) continue;
       order.push([x + dx, y + dy]);
     }
+    let locked: Target | undefined;
     for (const [tx, ty] of order) {
       const t = this.targetAt(s, tx, ty);
-      if (t) return t;
+      if (t && !t.locked) return t;
+      locked ??= t;
     }
+    if (locked) return locked;
     const prey = huntingNearby(this.b, s.state, s.tick, s.pos);
     if (prey) return { ...prey, run: () => void app.ui.hunt(prey.action), top: 0.4 };
   }
@@ -1374,7 +1375,8 @@ export class World3D implements WorldView {
         const r = b.resources[inst.source]!;
         // a gathered node is only ground until it grows back
         if (this.ready(s, nodeId)) {
-          return { label: nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16 };
+          const lock = nodeLock(b, s.state, r);
+          return { label: lock ?? nodeAction(b, r), run: () => app.ui.gather(nodeId), tile, top: heightOf(b, r.sprite, 16) / 16, locked: lock !== undefined };
         }
       } else {
         const view = this.nodes.get(nodeId);
@@ -1407,7 +1409,7 @@ export class World3D implements WorldView {
     if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile, top };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
-    if (fog && x === faced[0] && y === faced[1]) {
+    if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
     }
     return undefined;

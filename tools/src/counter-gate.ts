@@ -3,7 +3,7 @@
  *
  *   pnpm counter:gate [--dist game/dist] [--scenes town-noon,town-night] [--frames 90] [--runs 1] [--baseline tools/counter-baseline.json] [--update] [--json FILE]
  *
- * It loads the painted page ONCE and walks every scene inside it (tools/src/counter-record.ts): she is set down at the scene's place, the hour is set, and a fixed number of frames is
+ * It loads the painted page afresh for every scene (tools/src/counter-record.ts): she is set down at the scene's place, the hour is set, and a fixed number of frames is
  * recorded under the stepped clock (tools/src/stepped-clock.ts: a frame is a step of 1000/60 ms of game time, the layers that move on their own are held, `Math.random` is seeded), so the counts
  * of a frame are those of the same moment of game time on every run and do not depend on how fast the machine draws. It compares the counters a frame did (feel-counters.ts: draw calls,
  * texture binds, framebuffers made) with the committed baseline (`tools/counter-baseline.json`, one row of counters a scene).
@@ -44,13 +44,21 @@ export const GATE_SCENES = ['town-noon', 'town-night', 'camp-night', 'town-rain'
 /** Frames recorded a scene, after the recorder's own warm-up frames (WARM_FRAMES in feel-record.ts): enough for a p90, few enough for a runner at a frame a second. */
 export const GATE_FRAMES = 90;
 
+/**
+ * The smallest rise of the framebuffers made that counts, per 1000 frames. They come a few at a time and not the same number in every run: three runs of one build read 76, 174 and 185 at town-night, and
+ * camp-night reads 0 or 11 (about 15 runs a scene on the laptop's GPU, 22.12): 10% of a baseline is one framebuffer, less than chance gives. What the row is for is a framebuffer made again
+ * and again: one every tenth frame is 100, one a frame 1000. The floor holds for medians of three runs (130 to 174 there), as the night (tools/nightly-speed.sh) and the baseline take
+ * them: a single run can read low by more than the floor, so never `--update` with fewer than `--runs 3`.
+ */
+export const FBO_FLOOR = 60;
+
 /** The counters the gate holds, each per frame. `floor` is the smallest rise that counts (a count of whole things cannot rise by a fraction). */
 export const GATE_KEYS = [
   { key: 'draws_p50', label: 'draw calls a frame, p50', floor: 1 },
   { key: 'draws_p90', label: 'draw calls a frame, p90', floor: 1, tol: TOLERANCE_NOISY },
   { key: 'binds_p50', label: 'texture binds a frame, p50', floor: 1 },
   { key: 'binds_p90', label: 'texture binds a frame, p90', floor: 1, tol: TOLERANCE_NOISY },
-  { key: 'fbo_per_kframe', label: 'framebuffers made, per 1000 frames (bar 0 after warm-up)', floor: 0 },
+  { key: 'fbo_per_kframe', label: 'framebuffers made, per 1000 frames', floor: FBO_FLOOR },
 ] as const;
 /**
  * Counters printed against the baseline and never gated: they move with the frame rate. The allocations because the collector runs on time, not on frames; the uploads because the page
@@ -233,7 +241,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   process.env.E2E_GPU ??= '1';
   const runs: Record<string, Row[]> = Object.fromEntries(a.scenes.map((sc) => [sc, [] as Row[]]));
   for (let n = 1; n <= a.runs; n++) {
-    // one page load a run, every scene walked through inside it (counter-record.ts)
+    // a fresh page a scene (counter-record.ts)
     try {
       const logs = await recordCounters({ dist: a.dist, scenes: a.scenes, frames: a.frames, ...(a.warm !== undefined ? { warmSteps: a.warm } : {}), ...(a.viewport ? { viewport: a.viewport } : {}), label: `run ${n}/${a.runs}` });
       for (const scene of a.scenes) {

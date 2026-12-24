@@ -1,5 +1,6 @@
 import type { Bundle } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { BobEnds } from '../src/feel';
 import { app } from '../src/app';
 import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
 import { RICH } from '../src/config';
@@ -98,11 +99,11 @@ function harness({ omitAltSide = false } = {}) {
     hold: new Set(), afterAdvance: nothing, holdsWalk: () => false,
     woodsCasters: () => undefined, pieceCasters: empty, windowLamps: empty,
     groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined,
-    houseSeed: () => 0, houseDawn: () => undefined,
+    houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'hopFrame', 'releaseStones', 'chargeFrame', 'placeShaft', 'dimInCover', 'playSong',
+    'hopFrame', 'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
     'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
@@ -113,7 +114,7 @@ function harness({ omitAltSide = false } = {}) {
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
-    falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
+    bobEnds: new BobEnds(), falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
     auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(), fires: new Map(),
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
@@ -124,7 +125,7 @@ function harness({ omitAltSide = false } = {}) {
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
     normals: { of: vi.fn(() => ({})) },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here
-    renderer: {}, campArt: new Map(),
+    renderer: {}, campArt: new Map(), bowls: [],
   });
   const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
   const tick = (time: number, dir: [number, number] = [0, 0]): void => {

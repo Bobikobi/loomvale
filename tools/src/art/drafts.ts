@@ -2,8 +2,8 @@
  * The drafts index: every picture a draw produced is kept and cited (docs/art/PRODUCTION_LINE.md section 3,
  * docs/art/DRAWERS.md "Drafts are kept").
  *
- * - `tools/kit-gen/drafts.jsonl` is the index, in the repo, append-only: one line per draft, and the file only ever
- *   grows. A draft's id is the first 16 hex of the SHA-256 of its raw PNG, so identical bytes are one draft and every
+ * - The index is append-only: one line per draft, and it only ever grows. It is read from `tools/kit-gen/drafts.jsonl` (the rows
+ *   of before, public) and the private record repo, and written to the private one alone (`drafts-home.ts`). A draft's id is the first 16 hex of the SHA-256 of its raw PNG, so identical bytes are one draft and every
  *   place that made them is a source on it. Something learned later (where the files are stored, a review, what a
  *   wrong draw looks like, one more source) is a second line with `"amend": true` and only the changed fields; reading
  *   folds the lines by id.
@@ -22,10 +22,11 @@
  *     --strict with no --only and no ids refuses (exit 2) unless --full: it would download every draft.
  *     --only: download and hash only the drafts whose picture file sits under these folders (matched by SHA-256; a picture there
  *     with no draft is only counted: a screenshot or a crop is no draft); --listing: every other draft is checked by name and size from the release listing, no download.
- *   pnpm art:drafts annotate-wrong-draws      (the wrong-draws library, as notes on the drafts it holds)
  *   pnpm art:drafts view wrong-draws [--write]
  *   pnpm art:drafts stats
- *   pnpm art:drafts tag [--dry] | find [--subject S --verb V --view W --status T] | pages [--check]   (tags-cli.ts, public #968)
+ *   pnpm art:drafts move       (a branch that added rows to the public file: they go to the private index and the file is given back)
+ *   pnpm art:drafts in-game    (writes tools/kit-gen/in-game.jsonl, the public row of each draft that is in the game; `tag` does it too)
+ *   pnpm art:drafts tag [--dry] | find [--subject S --verb V --view W --status T] | pages [--out DIR]   (tags-cli.ts, public #968)
  *
  * Tags (`subject`, `verb`, `view`, `in_game`, `group`, `phash`, `tag_by`): what a draft shows, filled by code (`tag`) or given at the
  * push. A new draft enters tagged where the rules can read it; `pnpm check` warns for one added after the cutover that no tag covers.
@@ -39,6 +40,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { moveRows, writeInGame } from './drafts-move.js';
+import { type IndexHome, indexHome, saveAtExit } from './drafts-home.js';
+import { type HeldRow, readHeld, withHeld } from './picks-home.js';
 import { type Explicit, tagRecord } from './tags-facts.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -46,7 +50,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 export const INDEX_PATH = join(ROOT, 'tools/kit-gen/drafts.jsonl');
 export const CACHE_DIR = join(ROOT, '.scratch/art-drafts');
 export const DRAFTS_REPO = 'Bobikobi/GAME-art-drafts';
-export const WRONG_DRAWS_LIBRARY = join(ROOT, 'docs/art/wrong-draws/library.jsonl');
 
 /** REUSE.md's review states. */
 export const REVIEW_STATES = ['unreviewed', 'keep', 'reuse-parts', 'rework', 'archive'] as const;
@@ -223,14 +226,18 @@ function mergeSources(into: DraftSource[], more: readonly DraftSource[] | undefi
   return added;
 }
 
-/** Fold one line into the map: a first line is the draft, a later line (or a repeated draft) only adds. */
-export function foldLine(map: Map<string, Draft>, line: DraftLine): void {
+/**
+ * Fold one line into the map: a first line is the draft, a later line (or a repeated draft) only adds. `loose` passes over an amendment of a draft
+ * nothing introduced: the private rows are shared by every checkout, and one behind `develop` does not have each public row yet.
+ */
+export function foldLine(map: Map<string, Draft>, line: DraftLine, loose = false): void {
   const existing = map.get(line.id);
   if (!isAmendment(line)) {
     if (existing === undefined) map.set(line.id, structuredClone(line));
     else mergeSources(existing.sources, line.sources);
     return;
   }
+  if (existing === undefined && loose) return;
   if (existing === undefined) throw new Error(`an amendment names ${line.id}, which no line has introduced`);
   for (const key of AMENDABLE) {
     const value = line[key];
@@ -275,19 +282,36 @@ function endsWithoutNewline(path: string): boolean {
 export class DraftIndex {
   readonly drafts: Map<string, Draft>;
 
-  private constructor(readonly path: string, drafts: Map<string, Draft>) {
+  private constructor(readonly path: string, private readonly home: IndexHome, drafts: Map<string, Draft>) {
     this.drafts = drafts;
   }
 
+  /** `path` names the index; the repo's own is read with the private rows, which are where a write goes (`drafts-home.ts`). */
   static open(path: string = INDEX_PATH): DraftIndex {
-    return new DraftIndex(path, foldIndex(existsSync(path) ? parseIndex(readFileSync(path, 'utf8')) : []));
+    const home = indexHome(path);
+    const drafts = new Map<string, Draft>();
+    for (const file of home.read) {
+      if (existsSync(file)) for (const line of parseIndex(readFileSync(file, 'utf8'))) foldLine(drafts, line, file !== path);
+    }
+    return new DraftIndex(path, home, drafts);
+  }
+
+  /** Save what stands beside the rows as this process ends, as a new row is. */
+  save(): void {
+    if (this.writes !== this.path) saveAtExit(this.home);
+  }
+
+  /** The file a new row is appended to. */
+  get writes(): string {
+    return this.home.write;
   }
 
   private write(line: DraftLine): void {
-    mkdirSync(dirname(this.path), { recursive: true });
-    const lead = endsWithoutNewline(this.path) ? '\n' : '';
-    appendFileSync(this.path, `${lead}${JSON.stringify(line)}\n`);
+    mkdirSync(dirname(this.writes), { recursive: true });
+    const lead = endsWithoutNewline(this.writes) ? '\n' : '';
+    appendFileSync(this.writes, `${lead}${JSON.stringify(line)}\n`);
     foldLine(this.drafts, line);
+    this.save();
   }
 
   /** The drafts whose files are still in the store. A reader that lists, counts, fetches or draws drafts uses this; `drafts` also keeps the removed ones, so an id stays known. */
@@ -326,14 +350,22 @@ export class DraftIndex {
     return true;
   }
 
-  /** A fact learned later. Nothing is written when it changes nothing. */
-  amend(patch: Amendment): boolean {
+  private newSources(patch: Amendment): DraftSource[] {
+    const seen = new Set((this.drafts.get(patch.id)?.sources ?? []).map(sourceKey));
+    return (patch.sources ?? []).filter((s) => !seen.has(sourceKey(s)));
+  }
+
+  /** Whether `amend` would write a line; it writes nothing itself. */
+  wouldAmend(patch: Amendment): boolean {
     const existing = this.drafts.get(patch.id);
     if (existing === undefined) throw new Error(`no draft ${patch.id}`);
-    const same = AMENDABLE.every((k) => patch[k] === undefined || JSON.stringify(patch[k]) === JSON.stringify(existing[k]));
-    const seen = new Set(existing.sources.map(sourceKey));
-    const sources = (patch.sources ?? []).filter((s) => !seen.has(sourceKey(s)));
-    if (same && sources.length === 0) return false;
+    return this.newSources(patch).length > 0 || AMENDABLE.some((k) => patch[k] !== undefined && JSON.stringify(patch[k]) !== JSON.stringify(existing[k]));
+  }
+
+  /** A fact learned later. Nothing is written when it changes nothing. */
+  amend(patch: Amendment): boolean {
+    if (!this.wouldAmend(patch)) return false;
+    const sources = this.newSources(patch);
     this.write({ ...patch, ...(sources.length > 0 ? { sources } : {}) });
     return true;
   }
@@ -384,9 +416,10 @@ export interface Hint {
   picked?: string;
 }
 
-export function hintsFrom(text: string): Hint[] {
+/** With `held`, a picks line gets back the seed the job files keep of it. */
+export function hintsFrom(text: string, held: readonly HeldRow[] = []): Hint[] {
   return text.split('\n').filter((l) => l.trim() !== '').flatMap((l) => {
-    const j = JSON.parse(l) as Partial<Hint>;
+    const j = withHeld(JSON.parse(l) as Partial<Hint>, held);
     return typeof j.name === 'string' && typeof j.at === 'string' ? [j as Hint] : [];
   });
 }
@@ -998,7 +1031,7 @@ interface LibraryLine {
   kept?: string;
 }
 
-/** The drafts that someone wrote a `looks_like` for, as the library lists them (`docs/art/wrong-draws/library.jsonl`). */
+/** The drafts that someone wrote a `looks_like` for: the draws that came out as another thing than the one asked for. */
 export function wrongDrawsView(drafts: Iterable<Draft>): (LibraryLine & { draft: string })[] {
   const out: (LibraryLine & { draft: string })[] = [];
   for (const d of drafts) {
@@ -1018,59 +1051,6 @@ export function wrongDrawsView(drafts: Iterable<Draft>): (LibraryLine & { draft:
 
 export function wrongDrawsText(drafts: Iterable<Draft>): string {
   return wrongDrawsView(drafts).map((l) => JSON.stringify(l)).join('\n') + '\n';
-}
-
-/**
- * Write what the library says onto the drafts it describes: each listed PNG is matched by hash to an imported or raw
- * file of a draft; its `looks_like` and the owner's keep note become an amendment, and the library file becomes a
- * source of that draft. Returns the library lines no draft matched.
- */
-export function annotateWrongDraws(index: DraftIndex, libraryText: string, dir: string): { matched: number; unmatched: string[] } {
-  const library = libraryText.split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l) as LibraryLine);
-  let matched = 0;
-  const unmatched: string[] = [];
-  for (const entry of library) {
-    const png = readIf(join(dir, entry.file));
-    const hash = png === null ? null : sha256Hex(png);
-    const found = hash === null ? undefined : [...index.drafts.values()].find((d) => d.files.imported?.sha256 === hash || d.files.raw.sha256 === hash || d.files.full?.sha256 === hash);
-    if (found === undefined) {
-      unmatched.push(entry.file);
-      continue;
-    }
-    matched += 1;
-    index.amend({
-      id: found.id, amend: true, looks_like: entry.looks_like, review: 'archive', review_by: 'owner',
-      ...(entry.kept === undefined ? {} : { review_note: entry.kept }),
-      ...(found.model === null && entry.model !== undefined ? { model: entry.model } : {}),
-      ...(found.round === null && entry.round !== undefined ? { round: entry.round } : {}),
-      ...(found.seed === null && entry.seed !== undefined ? { seed: entry.seed } : {}),
-      ...(found.ramps === null && entry.ramps !== undefined ? { ramps: entry.ramps } : {}),
-      sources: [{ label: 'wrong-draws', spec: null, run: 'wrong-draws', file: entry.file, at: entry.at ?? null, provenance: 'a wrong-object draw the owner kept (DECISIONS 2026-10-23)' }],
-    });
-  }
-  return { matched, unmatched };
-}
-
-/**
- * The library's listed PNGs that no draft in the index holds (the importer ran again since, or the run folder is gone):
- * each becomes a draft of its own with the PNG as its only file, and what the library knows about it.
- */
-export function wrongDrawOrphans(index: DraftIndex, libraryText: string, dir: string): Collected[] {
-  const library = libraryText.split('\n').filter((l) => l.trim() !== '').map((l) => JSON.parse(l) as LibraryLine);
-  const held = new Set([...index.drafts.values()].flatMap((d) => [d.files.raw.sha256, d.files.full?.sha256, d.files.imported?.sha256]));
-  return library.flatMap((entry) => {
-    const path = join(dir, entry.file);
-    const png = readIf(path);
-    if (png === null || held.has(sha256Hex(png))) return [];
-    const [item] = collectPictures([path], { label: 'wrong-draws', provenance: 'the 64 px import kept in the wrong-draws library; the raw picture is not among the run folders found on disk' });
-    if (item === undefined) return [];
-    const record: Draft = {
-      ...item.record, name: entry.asked, route: entry.drawer ?? null, model: entry.model ?? null, model_version: entry.model_version ?? null,
-      seed: entry.seed ?? null, round: entry.round ?? null, ramps: entry.ramps ?? null, prompt: entry.prompt ?? null, at: entry.at ?? null,
-      sources: item.record.sources.map((s) => ({ ...s, run: 'wrong-draws', at: entry.at ?? null })),
-    };
-    return [{ record, paths: item.paths }];
-  });
 }
 
 /* ---- the command line ---- */
@@ -1136,7 +1116,7 @@ export function runCli(argv: readonly string[]): number {
       const text = (name: string): string | undefined => (typeof flags.get(name) === 'string' ? (flags.get(name) as string) : undefined);
       const provenance = text('provenance');
       const picks = text('picks');
-      const hints = picks === undefined ? [] : hintsFrom(readFileSync(picks, 'utf8'));
+      const hints = picks === undefined ? [] : hintsFrom(readFileSync(picks, 'utf8'), readHeld(ROOT));
       const base = { label, ...(provenance === undefined ? {} : { provenance }), hints, skipped, roundFromFolder: flags.has('round-from-folder') };
       const items: Collected[] = [];
       for (const target of positional) {
@@ -1218,31 +1198,28 @@ export function runCli(argv: readonly string[]): number {
       }
       return code;
     }
-    case 'annotate-wrong-draws': {
-      const library = readFileSync(WRONG_DRAWS_LIBRARY, 'utf8');
-      const dir = dirname(WRONG_DRAWS_LIBRARY);
-      const orphans = wrongDrawOrphans(index, library, dir);
-      if (orphans.length > 0) {
-        if (flags.has('no-upload')) for (const o of orphans) index.add(o.record);
-        else pushCollected(orphans, index, { tag: 'run-backfill-wrong-draws', say });
-        say(`wrong draws: ${orphans.length} listed pictures had no draft; each is now a draft of its own`);
-      }
-      const result = annotateWrongDraws(index, library, dir);
-      say(`wrong draws: ${result.matched} matched to drafts, ${result.unmatched.length} not (${result.unmatched.join(', ') || '-'})`);
-      return result.unmatched.length > 0 ? 1 : 0;
-    }
     case 'view': {
       if (positional[0] !== 'wrong-draws') throw new Error('Usage: art:drafts view wrong-draws [--write]');
       const text = wrongDrawsText(index.live());
-      if (flags.has('write')) writeFileSync(WRONG_DRAWS_LIBRARY, text);
+      if (flags.has('write')) { // beside the rows it is made of: it holds their prompts
+        const file = join(dirname(index.writes), 'wrong-draws.jsonl');
+        writeFileSync(file, text);
+        index.save();
+        say(`wrote ${file}`);
+      }
       else process.stdout.write(text);
       return 0;
     }
     case 'stats':
       say(stats(index));
       return 0;
+    case 'move':
+      return moveRows(ROOT, say);
+    case 'in-game':
+      say(writeInGame(ROOT, index));
+      return 0;
     default:
-      throw new Error('Usage: art:drafts <push|fetch|verify|annotate-wrong-draws|view|stats|tag|find|pages> ...');
+      throw new Error('Usage: art:drafts <push|fetch|verify|view|stats|move|in-game|tag|find|pages> ...');
   }
 }
 

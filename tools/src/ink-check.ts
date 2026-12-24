@@ -47,7 +47,7 @@ export function checkInk(a: Assembled): Issue[] {
       }
       if (townsperson(name) && s.density !== 4) {
         issues.push({
-          file: `content/kit/${kitId}/${s.file}`,
+          file: `${kit.rel}/${s.file}`,
           where: `art.ink.${kitId}:${name}`,
           message: `a townsperson's sheet must be a 64 px (density 4) sprite so the ink edge is measured on it (the owner's pick of 20.12.2026)`,
           level: 'error',
@@ -56,9 +56,9 @@ export function checkInk(a: Assembled): Issue[] {
       if (s.density === 4) {
         if (share < INK_MIN_SHARE) {
           issues.push({
-            file: `content/kit/${kitId}/${s.file}`,
+            file: `${kit.rel}/${s.file}`,
             where: `art.ink.${kitId}:${name}`,
-            message: `only ${(share * 100).toFixed(0)}% of its edge pixels are ink ${INK_HEX}, at least ${INK_MIN_SHARE * 100}% is needed. Run "pnpm kit:ink".${asked === null ? ` Its source (${s.source?.spec}, ${s.source?.manifest}) does not lead to its spec entry, so an "outline": false there is not seen.` : ''}`,
+            message: `only ${(share * 100).toFixed(0)}% of its edge pixels are ink ${INK_HEX}, at least ${INK_MIN_SHARE * 100}% is needed. Run "pnpm kit:ink ${kit.rel}".${asked === null ? ` Its source (${s.source?.spec}, ${s.source?.manifest}) does not lead to its spec entry, so an "outline": false there is not seen.` : ''}`,
             level: 'error',
           });
         }

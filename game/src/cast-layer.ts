@@ -25,7 +25,7 @@ import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
-import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
+import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
 import { daySun, warmEdge, warmPixel } from './day-light';
@@ -66,12 +66,16 @@ export interface Caster {
   readonly body: boolean;
   /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
   readonly rest: Rest;
+  /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
+  readonly share?: number;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
   suns?: (x: number, y: number) => readonly HerSun[];
   /** Frame centre and bottom before a fixed caster's image was re-anchored to a hinge. */
   restAt?: readonly [number, number];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
+  /** grass hides the feet now (painted.ts stepGrassCut): by day its shadow lays no sharp band at them, or the band shows as a dark box with ruled edges under a foot that is not seen */
+  feetHid?: boolean;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts, cast: false) */
@@ -79,6 +83,9 @@ export interface Caster {
   /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
   laid?: Laid;
 }
+
+/** A caster's part of its mask's key: the same picture shown at another size has another mask. */
+const shareKey = (c: Caster): string => (c.share === undefined ? '' : `*${c.share}`);
 
 /** A moving caster's own shadow: its image, its contact line, and the texture both show now. */
 interface Own {
@@ -138,6 +145,8 @@ interface Draw {
   /** the frame's left edge and the feet row (the sprite's lowest solid row, footRows), in layer pixels from the layer's corner */
   x: number;
   y: number;
+  /** how many rows under the feet everything but the contact is laid (cast.ts dropOf) */
+  drop: number;
 }
 
 /** A caster's draw in a plane, what it was made from, and its part of the plane's key. Never written to once made: a caster whose numbers move gets a new one. */
@@ -294,10 +303,29 @@ export class CastLayer {
   }
 
   /** Registers one thing that casts; the scene keeps the returned caster to turn it off. */
-  add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: CastLayerName, mode: CastMode = 'drawn', body = false, rest: Rest = 'standing'): Caster {
-    const caster: Caster = { image, layer, mode, enabled: true, body, rest };
+  add(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, layer: CastLayerName, mode: CastMode = 'drawn', body = false, rest: Rest = 'standing', share = 1): Caster {
+    const caster: Caster = { image, layer, mode, enabled: true, body, rest, ...(share === 1 ? {} : { share }) };
     this.casters.push(caster);
     return caster;
+  }
+
+  /** Takes one caster out for good, for an image the scene is about to destroy (a loose stone that changed): its own shadow pieces go with it, and a plane that showed it is painted again on the next update. Never per frame. */
+  remove(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    const at = this.casters.findIndex((c) => c.image === image);
+    if (at < 0) return;
+    const caster = this.casters[at]!;
+    this.casters.splice(at, 1);
+    const own = this.owns.get(caster);
+    if (own) {
+      own.image.destroy();
+      own.contact.destroy();
+      this.owns.delete(caster);
+    }
+    const body = this.bodies.get(caster);
+    if (body) {
+      body.destroy();
+      this.bodies.delete(caster);
+    }
   }
 
   /** The caster an image was registered as, for a node that is ready or taken. */
@@ -390,7 +418,8 @@ export class CastLayer {
         }
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
-      const [sunX, sunY] = caster.ground ?? caster.restAt ?? [img.x, img.y];
+      // (hers are looked up at her place, as the night pool does: her ground is only where the shadow lies, so its direction does not turn as a gait starts or stops)
+      const [sunX, sunY] = (caster.suns ? undefined : caster.ground) ?? caster.restAt ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);
@@ -412,12 +441,15 @@ export class CastLayer {
       const flip = img.flipX;
       const rest: Rest = this.flat ? 'standing' : caster.rest;
       if (caster.mode === 'moving') {
-        const maskKey = `${tex}#${frame.name}`;
-        const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest);
+        const maskKey = `${tex}#${frame.name}${shareKey(caster)}`;
+        // feet in deep grass: the soft sun's shadow (cast.ts Sun.soft), whose sharp band at the feet is left out, under a key of its own
+        const hid = day.up && caster.feetHid === true && !!this.multiply;
+        const from = hid ? `${own}:s` : own;
+        const shadow = this.shadowUnder(maskKey, frame, density, flip, hid ? { ...sun, soft: true } : sun, mine, from, rest);
         if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
         const added = mine ? mine[0]!.add : sun.add;
-        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
+        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${from}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
         placed.add(caster);
         continue;
       }
@@ -469,17 +501,18 @@ export class CastLayer {
     const tex = caster.image.texture.key;
     const flip = caster.image.flipX;
     const clip = caster.castless;
-    const maskKey = `${tex}#${frame.name}${clip ? '^c' : ''}`;
+    const maskKey = `${tex}#${frame.name}${shareKey(caster)}${clip ? '^c' : ''}`;
     const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest, clip);
     if (!shadow) return undefined;
     const painted = !!this.multiply;
     const x = Math.round((left - ox) * this.density);
     // the shadow's row 0 on the sprite's lowest row, not on the frame's edge under it (footRows)
-    // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density); a lying or sunk
-    // thing's shadow keeps its rows where the thing lies, so it is not moved
-    const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow + (painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0);
-    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
-    return { layer: caster.layer, shadow, x, y, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
+    const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow;
+    // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density), all but its contact, which
+    // stays on the feet (cast.ts dropOf); a lying or sunk thing's shadow keeps its rows where the thing lies, so it is not moved
+    const drop = painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0;
+    const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}${drop ? `+${drop}` : ''}`;
+    return { layer: caster.layer, shadow, x, y, drop, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
   }
 
   /** The shadow a caster lays, under its one sun or its own several; undefined when it lays nothing. */
@@ -706,7 +739,7 @@ export class CastLayer {
     // a blurred band reaches past its runs: the squares take its soft edge too
     const m = this.multiply ? bandMargin(this.multiply.blur) : 0;
     for (const d of draws) {
-      const box = shadowBox(d.shadow);
+      const box = shadowBox(d.shadow, d.drop, this.flat);
       const x0 = Math.max(0, Math.floor((d.x + box.x - m) / cell));
       const x1 = Math.min(cols - 1, Math.floor((d.x + box.x + box.w - 1 + m) / cell));
       const y0 = Math.max(0, Math.floor((d.y + box.y - m) / cell));
@@ -736,7 +769,7 @@ export class CastLayer {
    * `blur`, then laid at the band's strength. The farthest band goes first and each nearer one takes the place of what lies under it (cut out, then laid), so where two
    * bands or two casters meet the ground holds the nearer, stronger one: overlaps stay one shadow, as with the one flat cast before.
    */
-  private paintBands(ctx: CanvasRenderingContext2D, draws: readonly { x: number; y: number; shadow: Shadow }[], w: number, h: number, blur: number): void {
+  private paintBands(ctx: CanvasRenderingContext2D, draws: readonly BandDraw[], w: number, h: number, blur: number): void {
     const bands = FALLOFF.bands;
     const nb = this.flat ? 1 : bands.length;
     const runs: number[][] = [];
@@ -753,7 +786,7 @@ export class CastLayer {
         const sp = spans[i]!;
         const b = this.flat ? 0 : bandOf(zs?.[i] ?? 0);
         const x = d.x + sp.x;
-        const y = d.y + sp.y;
+        const y = d.y + sp.y + dropOf(b, d.drop ?? 0, this.flat);
         runs[b]!.push(x, y, sp.w, as?.[i] ?? 1);
         const bx = box[b]!;
         if (x < bx.x0) bx.x0 = x;
@@ -913,7 +946,7 @@ export class CastLayer {
     let want = false;
     let same = true;
     if (frame) {
-      const density = this.densityOf(img.texture.key);
+      const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
       const left = (caster.restAt?.[0] ?? img.x) - width / 2;
@@ -960,7 +993,7 @@ export class CastLayer {
   private reaches(caster: Caster, img: Caster['image'], area: Phaser.Geom.Rectangle): boolean {
     const frame = this.frameOf(caster, img);
     if (!frame) return false;
-    const density = this.densityOf(img.texture.key);
+    const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
     const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));

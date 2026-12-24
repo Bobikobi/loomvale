@@ -37,6 +37,7 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
@@ -49,18 +50,21 @@ import { checkWildNumbers, checkWildParams } from './wild-numbers';
 import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
+import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
-import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
+import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
 import { checkRegions } from './regions';
 import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
-import { checkPlay, rewardItems } from './play';
+import { checkPlay, rewardItems, itemSources } from './play';
 import { checkDeadProps } from './deadprops';
-import { checkTwins } from './twins';
+import { borrowedIssues } from './borrowed-pictures';
+import { twinIssues } from './twins';
+import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
 import { checkMapPlan } from './mapplan';
@@ -81,6 +85,7 @@ import { checkOtherGames, formatOtherGameIssue } from './other-games';
 import { RATCHETS, checkRatchets } from './decisions/ratchets';
 import { DECISIONS_DIR, DECISIONS_FILE, checkDecisionsCap, checkDecisionsPlace } from './decisions/entry-cap';
 import { checkDecisionFiles, decisionFiles } from './decisions/files';
+import { recordIssues } from './record-guard';
 
 export interface CheckResult {
   issues: Issue[];
@@ -103,6 +108,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
     issues.push(...checkWear(b));
+    issues.push(...checkUngiven(b));
     issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
     issues.push(...checkEquipment(b));
     issues.push(...checkHunt(b, assembled.origin));
@@ -119,6 +125,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
     issues.push(...checkSideReach(assembled));
+    issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
@@ -129,7 +136,10 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
-    issues.push(...checkTwins(b, assembled.origin));
+    // the list of waiting pairs is the repo's own valley's, so a test's copy or a world of its own is not held to it
+    if (root === undefined) issues.push(...twinIssues(b, assembled.origin, REPO_ROOT));
+    // so is the list of the items that still show another item's picture
+    if (root === undefined) issues.push(...borrowedIssues(b, assembled.origin, REPO_ROOT));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
@@ -170,7 +180,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   }
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
-  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
+  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE, APPROVED_FILE], repo) : null;
   const log = readHead(DECISIONS_FILE);
   const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
   issues.push(...checkDecisionsCap(log, baseLog));
@@ -185,9 +195,13 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   if (result.assembled.bundle) {
     const { map, params } = result.assembled.bundle;
     issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
+    if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
+  issues.push(...approvedIssues(readHead(APPROVED_FILE), capBase?.get(APPROVED_FILE) ?? null, repo));
   issues.push(...raceHeightIssues(repo));
+  issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
   issues.push(...otherGames.issues);
   return { ...result, issues: dedupe(issues), otherGamesSummary: otherGames.summary };
@@ -681,6 +695,27 @@ function inGameSources(b: Bundle): (id: string) => boolean {
   const sold = new Set(Object.values(b.shops).flatMap((s) => s.sells.map((o) => o.item)));
   const rewarded = rewardItems([...Object.values(b.quests), ...Object.values(b.expeditions)].map((x) => x.reward));
   return (id) => b.values[id] !== undefined || sold.has(id) || rewarded.has(id);
+}
+
+/**
+ * An extension's item that nothing gives passes every other rule and no player ever holds it. Given: what `itemSources`
+ * names, a reaction's appear node, a race's first outfit, or a finer grade of a thing given (the hunt yields it in place
+ * of the plain one).
+ */
+function checkUngiven(b: Bundle): Issue[] {
+  const given = new Set([
+    ...itemSources(b).keys(),
+    ...Object.values(b.reactions).flatMap((r) => ('appear' in r.then ? [r.then.appear.output] : [])),
+    ...Object.values(b.races).flatMap((r) => (r.outfit ?? []).map((o) => o.item)),
+  ]);
+  return Object.entries(b.items)
+    .filter(([id, it]) => it.creator !== 'core' && !given.has(id) && !(it.grade && given.has(it.grade.of)))
+    .map(([id, it]) => ({
+      file: it.file,
+      where: `items.${id}`,
+      message: 'no player can get this item: no recipe, node, find, quest or shop gives it. Give it one, or leave it out of "items" until something does',
+      level: 'warning' as const,
+    }));
 }
 
 /**
@@ -1196,6 +1231,10 @@ export function checkKits(a: Assembled): Issue[] {
         const partnerAbs = partner && kit.sprites[partner.name] ? join(kit.dir, kit.sprites[partner.name]!.file) : undefined;
         const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs), partnerAbs);
         if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
+        else {
+          const dome = domeProblem(`${kitId}:${name}`, readPng(abs), readPng(join(kit.dir, nf)));
+          if (dome) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${dome}`, level: 'error' });
+        }
       }
       let png: PNG;
       try {
@@ -1315,6 +1354,8 @@ export function formatIssues(result: CheckResult): string {
   return lines.join('\n');
 }
 
+type SheetPiece = { id: string; kind?: string; sx: number; sy: number; w: number; h: number };
+
 /** A painted land's sheet of plate pieces (the woods) carries a current normal map (tools/src/kit/normals.ts normalRects; the depth track, public #1204 step 4c). */
 export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   const lock = readNormalsLock(root);
@@ -1322,6 +1363,13 @@ export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   for (const p of paintedSheetsOf(root)) {
     const problem = paintedMapProblem(lock, p);
     if (problem) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${p.key} ${problem}`, level: 'error' });
+    if (problem || DOMED_CROWNS.has(p.key)) continue;
+    const { trees, pieces } = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: SheetPiece[]; pieces?: SheetPiece[] };
+    const [pic, map] = [readPng(p.sheet), readPng(p.map)];
+    for (const q of trees ?? pieces ?? []) {
+      const dome = domeProblem(`${p.key}#${q.kind ?? ''}`, pieceOf(pic, q), pieceOf(map, q));
+      if (dome) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${q.id} ${dome}`, level: 'error' });
+    }
   }
   return out;
 }

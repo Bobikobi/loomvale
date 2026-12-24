@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { nightAt, poolHour } from '../src/light';
+import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
 
 const made = vi.hoisted(() => [] as { lights: { kind: string }[] }[]);
@@ -18,6 +19,8 @@ vi.mock('../src/painted-pool', async (real) => ({
   ...(await real<object>()),
   PaintedPool: class {
     lights: { kind: string }[] = [];
+    ahead: { kind: string; share?: number }[][] = [];
+    prepare(_view: unknown, lights: { kind: string }[]): boolean { this.ahead.push([...lights]); return this.ahead.length > 2; }
     constructor() { made.push(this); }
     update(_view: unknown, lights: { kind: string }[]): void { this.lights = [...lights]; }
   },
@@ -44,7 +47,7 @@ function town() {
   const view = { x: 0, y: 0, width: 480, height: 270, right: 480, bottom: 270 };
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
-    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
+    lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
     poolCasters: vi.fn(() => []), townCasters: () => [],
   });
   const at = (minute: number): void => {
@@ -59,7 +62,7 @@ beforeEach(() => {
   shown.clear();
   vi.stubGlobal('window', { location: { search: '' } });
   app.painted = {
-    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
+    hold: new Set<string>(['norim']), windowLamps: () => [], houseSeed: () => 1, houseDawn: () => 390, groundLight: () => undefined, noonLight: () => undefined, lampsOnLight: () => undefined, standing: () => undefined, bodyLight: () => undefined,
   } as never;
 });
 afterEach(() => {
@@ -82,6 +85,18 @@ test('the pools are made once, at the first dusk, and none by day', () => {
   expect(made).toHaveLength(0);
   for (const m of [990, 1020, 1200, 1439, 0, 300, 449, 720, 1350]) at(m);
   expect(made).toHaveLength(1);
+});
+
+test('from 16:30 to 17:00 the lamps in reach are made ahead at the strength they come on with, laid by none, and the finished work rests', () => {
+  const { at } = town();
+  for (let i = 0; i < 40; i++) at(1000);
+  const pool = made[0] as unknown as { lights: unknown[]; ahead: { kind: string; share?: number }[][] };
+  expect(pool.lights).toEqual([]);
+  expect(pool.ahead[0]!.map((l) => [l.kind, l.share])).toEqual([['lamp', 0.5]]);
+  // three frames to the end of the work, then one look each 16 frames
+  expect(pool.ahead).toHaveLength(5);
+  for (const m of [1020, 1200, 60, 450, 900]) at(m);
+  expect(pool.ahead).toHaveLength(5);
 });
 
 test('every minute of the night, and every minute her lantern can burn, has the pools', () => {
@@ -127,12 +142,12 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   const seen: boolean[] = [];
   const casts = vi.fn((s: { visible: boolean }, _night: boolean) => (seen.push(s.visible), false));
   const campLit = new Set<string>();
-  Object.assign(w, { campArt: new Map([[id, spr]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [] });
+  Object.assign(w, { campArt: new Map([[id, spr]]), ringFires: new Map(), campLit, flamesOver: new WeakMap(), flameCount: 0, bowls: [], coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [] });
   Object.assign(app.painted!, { baseMode: 'table' });
   const frame = (minute: number): void => {
     at(minute);
     const scene = w as unknown as { refreshFires(s: unknown): void; flamesOverPool(): void };
-    scene.refreshFires({ state: { player: { camp: [...campLit] } } });
+    scene.refreshFires({ tick: tickOf(minute), state: { player: { camp: [...campLit] } } });
     scene.flamesOverPool();
   };
   frame(1350);
@@ -149,4 +164,69 @@ test('the marker of a camp fire not built is no body of the night: its copy show
   expect([shown.has(spr), spr.visible]).toEqual([false, true]);
   expect(casts).toHaveBeenLastCalledWith(spr, true);
   expect(seen.at(-1), 'shown when the pool is asked to take it').toBe(true);
+  // a built ring is a body for as long as a fire lights the ground, not from the night's strength at 19:18: at 18:30 the pool lifted its grey stones as ground, to white
+  for (const [minute, body] of [[720, false], [989, false], [990, true], [1110, true], [1170, true], [449, true], [450, false]] as const) {
+    frame(minute);
+    expect(casts, `at ${minute}`).toHaveBeenLastCalledWith(spr, body);
+  }
+});
+
+test('a camp fire in the painted ring is no body of the night: the mark, then the burning loop, stand over the pools as copies, and only in view', () => {
+  const [id] = Object.entries(bundle.camps).find(([, c]) => c.slot === 'fire' && c.upgrades === undefined)!;
+  const { w, at } = town();
+  const pic = (x = 219, y = 223) => ({
+    x, y, depth: 0, alpha: 0, visible: true, scaleX: 1, scaleY: 1, originX: 0.5, originY: 0.7, displayWidth: 10, displayHeight: 14, getBounds: () => ({}),
+    setVisible(v: boolean) { this.visible = v; return this; }, setDepth(d: number) { this.depth = d; return this; }, setPosition() { return this; }, setLighting() { return this; },
+    setOrigin() { return this; }, setCrop() { return this; }, setRotation() { return this; }, setFrame() { return this; }, setScale(s: number) { this.scaleX = this.scaleY = s; return this; },
+  });
+  const kit = pic();
+  const mark = { ...pic(), alpha: 0.3 };
+  const markLogs = { ...pic(), alpha: 0.3 };
+  const ring = { spr: mark, markLogs, logsUnder: 221.73, baseDepth: 223, phase: 0, fit: 1, flameBox: { setTo() {} } } as { spr: typeof mark; flameBox: object; pv?: ReturnType<typeof pic>; logs?: ReturnType<typeof pic> };
+  const casts = vi.fn((_s: object, _night: boolean) => false);
+  const campLit = new Set<string>();
+  Object.assign(w, { campArt: new Map([[id, kit]]), ringFires: new Map([[id, ring]]), campLit, flamesOver: new WeakMap(), flameCount: 0, coversOf: () => [], beginCovers() {}, endCovers() {}, fireCasts: casts, lampPosts: [], ensureOwnFire() {}, fireSide: [], effects: { scale: 1, make: () => pic() } });
+  Object.assign(app.painted!, { baseMode: 'table' });
+  const frame = (minute: number): void => {
+    at(minute);
+    const scene = w as unknown as { refreshFires(s: unknown): void; flamesOverPool(): void };
+    scene.refreshFires({ state: { player: { camp: [...campLit] } } });
+    scene.flamesOverPool();
+  };
+  frame(1350);
+  expect([shown.has(mark), mark.visible, markLogs.visible, shown.has(kit)]).toEqual([true, false, false, false]);
+  expect(casts).toHaveBeenLastCalledWith(kit, false);
+  // built: the pools are never asked to take the kit's fire, whose stones nobody sees
+  mark.alpha = 0;
+  campLit.add(id);
+  frame(1350);
+  expect(casts).toHaveBeenLastCalledWith(kit, false);
+  expect([shown.has(mark), shown.has(ring.pv!), ring.pv!.depth]).toEqual([false, true, 223]);
+  // the logs lie under the ring's stones, the flame before them
+  expect(ring.logs!.depth).toBe(221.73);
+  frame(720);
+  expect([shown.has(ring.pv!), ring.pv!.visible]).toEqual([false, true]);
+  // out of view the copy goes too
+  mark.x = kit.x = 9000;
+  frame(1350);
+  expect(shown.has(ring.pv!)).toBe(false);
+});
+
+/** The painting's own pieces a lamp reaches, as the scene hands them to the pool: a front, a post (the split calls a lamp post, a log and a low wall `rock`), a crown and a bush. */
+test('a house front, a stall and a post of the painting take the lamp whole; a painted crown and a bush take it as a living body does', () => {
+  const kinds = ['house', 'stall', 'rock', 'snag', 'oak', 'pine', 'bush', 'dead-tree', 'fir', 'tree', 'fern'];
+  const land = Object.create(PaintedMount.prototype) as Record<string, unknown>;
+  Object.assign(land, { spriteObj: kinds.map((kind) => ({ kind })) });
+  const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));
+  expect(built).toEqual(['house', 'stall', 'rock', 'snag']);
+  const painted = {
+    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsBuilt: (i: number) => built.includes(kinds[i]!),
+    pieceCasters: () => kinds.map((_, i) => ({ spr: { depth: i }, i, view: { bx: 200, by: 140, bw: 20, bh: 20 }, coverFrom: 0, drop: 0 })),
+  };
+  app.painted = painted as never;
+  const { w } = town();
+  Object.assign(w, { steadyCovers: () => [], coversOf: () => [] });
+  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
+  expect(plate.filter((c) => c.built).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['house', 'stall', 'rock', 'snag']);
+  expect(plate).toHaveLength(kinds.length);
 });
