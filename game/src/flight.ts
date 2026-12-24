@@ -42,12 +42,23 @@ const OVER_WATER = 2 * ART_PX + 2 * FOOT_RADIUS;
 
 const tileOf = (p: Point): Tile => [Math.floor(p[0] / ART_PX), Math.floor(p[1] / ART_PX)];
 
-/** Whether the line is free, asked in pieces of at most a foot's width: a stone face is met at a piece's end only (`segmentFree`). */
-function clear(from: Point, to: Point, open: Open, discs: readonly Disc[]): boolean {
-  const n = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (2 * LOOK)));
-  const at = (i: number): [number, number] => [from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n];
-  for (let i = 0; i < n; i++) if (!segmentFree(at(i), at(i + 1), open, discs)) return false;
-  return true;
+/**
+ * Whether the line is free as far as `far`, asked in pieces of a foot's width: a stone face is met at a piece's end only (`segmentFree`). Every landing of a
+ * plan lies on the one line, so its pieces are walked once and remembered; only the last bit of a landing is its own.
+ */
+function lineFrom(from: Point, way: Point, open: Open, discs: readonly Disc[]): (far: number) => boolean {
+  const PIECE = 2 * LOOK;
+  const at = (d: number): Point => [from[0] + way[0] * d, from[1] + way[1] * d];
+  let free = 0;
+  let shut = false;
+  return (far) => {
+    const whole = Math.floor(far / PIECE);
+    while (!shut && free < whole) {
+      if (segmentFree(at(free * PIECE), at((free + 1) * PIECE), open, discs)) free++;
+      else shut = true;
+    }
+    return free >= whole && (far === whole * PIECE || segmentFree(at(whole * PIECE), at(far), open, discs));
+  };
 }
 
 /**
@@ -62,12 +73,20 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < OVER_WATER + ART_PX && Math.abs(d.y - from[1]) < OVER_WATER + ART_PX);
   const stops = near.filter((d) => d.lean === undefined);
   const sky: Open = (x, y) => (x === start[0] && y === start[1]) || g.air(x, y);
+  const open = lineFrom(from, way, sky, stops);
+  const overIt = lineFrom(from, way, sky, []);
+  // the line crosses a handful of tiles: each is asked once
+  const hops = new Map<string, ReturnType<FlightGround['rule']> | undefined>();
+  const hopTo = (tile: Tile): ReturnType<FlightGround['rule']> | undefined => {
+    const key = tile.join();
+    if (!hops.has(key)) hops.set(key, g.land(tile[0], tile[1]) ? g.rule(start, tile) : undefined);
+    return hops.get(key);
+  };
   const landing = (far: number, overLine: boolean): { flight: Flight; across: boolean } | undefined => {
     const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
     const tile = tileOf(to);
-    if (!g.land(tile[0], tile[1]) || g.shut(to[0], to[1])) return undefined;
-    const hop = g.rule(start, tile);
-    if (!hop.ok || !boxFree(to[0], to[1], g.walk, near) || !clear(from, to, sky, overLine ? [] : stops)) return undefined;
+    const hop = hopTo(tile);
+    if (!hop?.ok || !(overLine ? overIt : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
     // over the water she is as quick as she must be to reach the far bank in the same time; short of the whole flight the time is cut and never the speed
     return { flight: { from, to, tile, ms: Math.min(air, far / speed) }, across: hop.across };
   };

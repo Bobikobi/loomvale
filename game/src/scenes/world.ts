@@ -7615,7 +7615,10 @@ export class WorldScene extends Phaser.Scene {
       discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
     };
     const from = [this.body.x, this.body.y] as const;
-    return planFlight(ground, from, [this.paceX / speed, this.paceY / speed], speed, air) ?? planFlight(ground, from, DIRS[s.facing], speed, air);
+    const way = [this.paceX / speed, this.paceY / speed] as const;
+    const facing = DIRS[s.facing];
+    const flight = planFlight(ground, from, way, speed, air);
+    return flight || way[0] * facing[0] + way[1] * facing[1] > 0.999 ? flight : planFlight(ground, from, facing, speed, air);
   }
 
   /**
