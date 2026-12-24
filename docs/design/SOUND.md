@@ -133,6 +133,8 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | `thud` / `strike` / `crack` | 17 / 7 / 8 | 11 / 7 / 8 | 11 / 7 / 8 |
 | Gaps under 1 s between two effects | 452 | 317 | 324 |
 
+**What falls silent at night** (24.12, `NightHush` in `game/src/audio/nature-schedule.ts`, both doors). A step within 4 tiles of the water silences the frogs until 3 s after the last one: the player stands still, or has gone. A wolf that is out within 6 tiles silences the frogs, the owl and the crickets until it has been farther for 4 s. Out in about 1 s, back in about 2.5. The wolf's eyes are its visible twin (G27).
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |

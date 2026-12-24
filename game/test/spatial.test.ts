@@ -101,6 +101,17 @@ describe('soundscape', () => {
     expect(DREAD_RANGE[1]).toBeGreaterThan(DREAD_RANGE[0]);
   });
 
+  test('no dread comes into a house, whatever is around its door, and the stream still does', () => {
+    const state = newState(b, 1);
+    const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
+    const at = [b.params.day_length_ms / 2, deep.x + deep.w / 2, deep.y + deep.h / 2] as const;
+    const outside = soundscape(b, state, ...at);
+    const inside = soundscape(b, state, ...at, true);
+    expect(outside.dread.level).toBeGreaterThan(0);
+    expect(inside.dread.level).toBe(0);
+    expect({ ...inside, dread: outside.dread }).toEqual(outside);
+  });
+
   test('a burning fire crackles within six tiles of it, louder nearer, and is silent once out (6b)', () => {
     // no campfire stands in the town any more: the engine rule is held on a copy of the map with one fire prop put on it (the ring `core/elder-hearth`, tile 13,3, that stood there until 20.12.2026)
     const withFire = structuredClone(b);
