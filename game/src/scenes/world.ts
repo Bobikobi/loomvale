@@ -8231,7 +8231,9 @@ export class WorldScene extends Phaser.Scene {
         }
       } else {
         const img = this.digs.get(nodeId);
-        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : 'Pick up', run: () => app.ui.dig(nodeId), tile };
+        // one of the start's own tools says its name; any other find stays unnamed until it is in the hand
+        const own = toolsLying(b, s.state).find((t) => t.id === nodeId);
+        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : own ? `Pick up ${b.items[own.item]?.name ?? own.item}` : 'Pick up', run: () => app.ui.dig(nodeId), tile };
       }
     }
     for (const [id, c] of Object.entries(b.camps)) {

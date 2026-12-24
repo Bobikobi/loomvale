@@ -755,10 +755,10 @@ export class UI {
               .slice(0, 2)
               .map((step) => step.short ?? step.text);
     }
-    const tools = lyingToolsLine(b, st);
-    if (tools) lines = [...lines, tools];
+    const tools = lyingToolLines(b, st);
+    lines = [...lines, ...tools];
     // rebuilt only when its words change, or after a fall while tools still lie where she woke, not on every tick
-    const key = JSON.stringify([ids, title, lines, tools ? st.player.falls : 0]);
+    const key = JSON.stringify([ids, title, lines, tools.length > 0 ? st.player.falls : 0]);
     if (key === this.trackerKey) return;
     this.trackerKey = key;
     this.tracker.replaceChildren(
@@ -1248,10 +1248,9 @@ export function fallLines(b: typeof app.bundle, town: string, lost: readonly { i
   ];
 }
 
-/** The tracker's line for the start's own tools while they lie on the ground: a player who fell and woke in town still reads where they are. */
-export function lyingToolsLine(b: typeof app.bundle, st: Parameters<typeof toolsLying>[1]): string | undefined {
-  const names = toolsLying(b, st).map((t) => (b.items[t.item]?.name ?? t.item).toLowerCase());
-  return names.length > 0 ? `Still in the grass where you first woke: ${names.join(', ')}` : undefined;
+/** The tracker's counts for the start's own tools while they lie on the ground, one line a tool, gone when picked up: a player who fell and woke in town still reads them. */
+export function lyingToolLines(b: typeof app.bundle, st: Parameters<typeof toolsLying>[1]): string[] {
+  return toolsLying(b, st).map((t) => `${b.items[t.item]?.name ?? t.item} 0/1`);
 }
 
 function setText(node: Text | HTMLElement, text: string): void {

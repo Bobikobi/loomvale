@@ -1,6 +1,6 @@
 /**
  * The tools a start lays on the ground (content/core/pockets, `ground`) can be found: from the wake each one has a star or is in the bag, and the
- * tracker names it while it lies there.
+ * tracker counts it while it lies there, and the button at it says its name.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, newState, step } from '@game/kernel';
 import { toolsLying } from '../src/mist';
-import { lyingToolsLine } from '../src/ui/ui';
+import { lyingToolLines } from '../src/ui/ui';
 import { loadBundle, seedFor } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -36,20 +36,20 @@ describe('the start\'s own tools', () => {
     }
   });
 
-  test('a tool picked up loses its star and its place in the tracker\'s line, the others keep theirs', () => {
+  test('a tool picked up loses its star and its count in the tracker, the others keep theirs', () => {
     let s = started('core/west-bank');
-    expect(lyingToolsLine(b, s)).toBe('Still in the grass where you first woke: basket, axe');
+    expect(lyingToolLines(b, s)).toEqual(['Basket 0/1', 'Axe 0/1']);
     s = picked(s, toolsLying(b, s)[0]!.id);
     expect(toolsLying(b, s).map((t) => t.item)).toEqual(['core/axe']);
-    expect(lyingToolsLine(b, s)).toBe('Still in the grass where you first woke: axe');
+    expect(lyingToolLines(b, s)).toEqual(['Axe 0/1']);
     s = picked(s, toolsLying(b, s)[0]!.id);
     expect(toolsLying(b, s)).toEqual([]);
-    expect(lyingToolsLine(b, s)).toBeUndefined();
+    expect(lyingToolLines(b, s)).toEqual([]);
   });
 
-  test('the line names the tools of the other two starts', () => {
-    expect(lyingToolsLine(b, started('core/north-meadow'))).toBe('Still in the grass where you first woke: walking staff');
-    expect(lyingToolsLine(b, started('core/slid-bank'))).toBe('Still in the grass where you first woke: trowel');
+  test('the other two starts count their own tool', () => {
+    expect(lyingToolLines(b, started('core/north-meadow'))).toEqual(['Walking staff 0/1']);
+    expect(lyingToolLines(b, started('core/slid-bank'))).toEqual(['Trowel 0/1']);
   });
 
   test('the scene draws the stars whatever the hour and the senses', () => {
