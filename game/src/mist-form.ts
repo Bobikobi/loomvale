@@ -153,8 +153,9 @@ export function mistTonesAt(rows: readonly LightRow[], minute: number, twohours 
   for (let k = 0; k < rows.length; k++) if (rows[k]!.minute <= minute) i = k;
   const a = rows[i];
   const b = rows[(i + 1) % rows.length];
-  if (twohours || !a || !b || (!a.mist && !b.mist)) return workedTones(rows, minute, twohours, graded);
+  if (twohours || !a || !b) return workedTones(rows, minute, twohours, graded);
   const t = (((minute - a.minute) % 1440 + 1440) % 1440) / ((b.minute - a.minute + 1440) % 1440 || 1440);
+  if (!a.mist && (!b.mist || t === 0)) return workedTones(rows, minute, twohours, graded);
   const from = a.mist ?? shownTones(rows, a.minute, graded);
   const to = b.mist ?? shownTones(rows, b.minute, graded);
   const g = gradeAt(graded, minute);

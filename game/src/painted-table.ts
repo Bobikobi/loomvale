@@ -95,7 +95,7 @@ export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<E
 }
 
 /** What a row gives the still water by its own light at its own minute, the day's look laid over it as the frame has it: the side of a line that names none. */
-const twilightOf = (r: LightRow): [number, number, number] => waterHoldTwilight(dayLit(litAt([r], r.minute), { up: true, sx: 1, sy: 0, length: 1 }, dayWeight(r.elev)));
+const twilightOf = (r: LightRow): [number, number, number] => waterHoldTwilight(dayLit(litAt([r], r.minute), { up: true, sx: 1, sy: 0, length: 1, alpha: 1 }, dayWeight(r.elev)));
 
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
 export function litAt(rows: readonly LightRow[], minute: number, hold = false, season: string = WIND_SEASON): Lit {
