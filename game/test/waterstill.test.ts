@@ -130,6 +130,18 @@ describe('the shadows on the water go to the card only for the units whose water
     expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
   });
 
+  test('water that comes in between two paintings of the shadows is uploaded in its first frame: a unit out of view is never taken for sent', () => {
+    // the shadows are painted again at each tile the view moves (cast-layer.ts SNAP), which hides a missed upload within a tile: no walk's pictures showed the fault planted here (23 and 24.12), so this counts it
+    const { water, frame } = mount();
+    water.shadeDrawn();
+    for (let i = 0; i < 3; i++) expect(frame(0)).toEqual([]);
+    expect(frame(1900)).toEqual(['upload', 'draw', 'draw']);
+    expect(water.shades).toEqual({ inView: 1, uploads: 1 });
+    // out again and back with nothing painted between: the picture on the card is still the right one
+    expect(frame(0)).toEqual([]);
+    expect(frame(1900)).toEqual(['draw', 'draw']);
+  });
+
   test('hidden water uploads nothing until it shows, and a context that came back or a unit laid again is uploaded', () => {
     const { water, frame, source } = mount();
     water.shadeDrawn();
