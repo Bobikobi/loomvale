@@ -221,6 +221,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
   await settle(page, s, before);
+  if (s.bag.includes('core/axe')) return fell(page, s);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
@@ -234,6 +235,43 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     return { png: await shot(page), facts };
   } finally {
     await page.eval(GO);
+  }
+}
+
+/** TRIAL ONLY, never merged: the oak beside her is felled on a clock stepped by hand, and the blow's own pictures of the second round are kept (`extra`); the scene's picture is the first of them. */
+const extra: { name: string; png: Buffer }[] = [];
+const BLOWS: Record<string, number[]> = { elf: [5, 20, 21], skeleton: [5, 29, 30] };
+async function fell(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
+  const facts = await page.eval<Facts>(FACTS);
+  const why = notTaken(s, facts);
+  if (why) throw new NotTaken(`${s.name} did not take: ${why}`);
+  const tree = [s.at[0] + (s.facing === 'left' ? -1 : 1), s.at[1]];
+  const id = await page.eval<string | null>(`(Object.entries(window.__game.bundle.instances).find(([, i]) => i.source === 'core/oak-trees' && i.x === ${tree[0]} && i.y === ${tree[1]}) ?? [null])[0]`);
+  if (!id) throw new NotTaken(`${s.name} did not take: no oak at ${tree.join(',')}`);
+  await page.eval(`(() => { const g = window.__game.world.game; g.loop.stop(); window.__t = g.loop.time; window.__one = () => { window.__t += 1000 / 30; g.step(window.__t, 1000 / 30); return 1; }; void window.__game.world.startWork('${id}'); return 1; })()`);
+  try {
+    const got: Buffer[] = [];
+    let round = 0;
+    let last = 99;
+    const log: string[] = [];
+    for (let i = 0; i < 220 && got.length < BLOWS[s.race]!.length; i++) {
+      await page.eval('window.__one()');
+      const now = await page.eval<{ sheet: string; cell: number; x: number; y: number; body: number[]; tool: unknown; working: boolean }>(`(() => { const w = window.__game.world, t = w.workTool && w.workTool.shown; return { sheet: w.player.texture.key, cell: Number(w.player.frame.name), x: w.player.x, y: w.player.y, body: [w.body.x, w.body.y], tool: t ? [t.x, t.y, t.angle] : null, working: w.working }; })()`);
+      if (i === 5 && !now.working) throw new NotTaken(`${s.name} did not take: the work did not start`);
+      if (!/_fell_/.test(now.sheet)) continue;
+      if (now.cell < last) round++;
+      last = now.cell;
+      if (round < 2 || !BLOWS[s.race]!.includes(now.cell)) continue;
+      log.push(JSON.stringify(now));
+      const png = await shot(page);
+      got.push(png);
+      extra.push({ name: `${s.name}-c${now.cell}`, png });
+    }
+    console.log(`${s.name} ${id} ${log.join(' ')}`);
+    if (got.length === 0) throw new NotTaken(`${s.name} did not take: no picture of the blow came`);
+    return { png: got[got.length - 1]!, facts };
+  } finally {
+    await page.eval(`(window.__game.world.dropWork(), ${GO})`);
   }
 }
 
@@ -299,6 +337,7 @@ export async function main(argv: readonly string[]): Promise<number> {
             const { png, facts } = got;
             writeFileSync(join(out, build.id, `${s.name}.png`), png);
             kept.set(`${build.id}/${s.name}`, png);
+            for (const x of extra.splice(0)) writeFileSync(join(out, build.id, `${x.name}.png`), x.png);
             const seconds = Math.round((Date.now() - t0) / 1000);
             rows.push({ build: build.id, name: s.name, seconds, facts });
             console.log(`${join(build.id, s.name)}.png  ${seconds} s`);
