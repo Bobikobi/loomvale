@@ -417,6 +417,8 @@ function smoothValueOf(R: number): Float32Array {
 
 /** Where pieceLevel reads a box, as shares of its sides (not its corners: a tree's box is empty there, and read with them its light stepped more on a walk). */
 const LEVEL_AT = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
+/** The strongest light at each of pieceLevel's points, kept between calls. */
+const LEVEL_BEST = new Float64Array(LEVEL_AT.length ** 2);
 
 /**
  * How much light the pool lays over a piece's box now, 0 to about 1: at 25 points of it what a texture holds of the strongest light there (its distance as `lightCaster` reads it, by the piece's foot row)
@@ -424,26 +426,32 @@ const LEVEL_AT = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
  * the light that falls on it now (painted-pool.ts CasterTex.level, turnOf).
  */
 export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], most: readonly number[]): { mean: number; peak: number } {
-  let sum = 0;
-  let peak = 0;
-  for (const u of LEVEL_AT) {
-    const x = b.x0 + u * (b.x1 - b.x0);
-    for (const v of LEVEL_AT) {
-      const y = b.y0 + v * (b.y1 - b.y0);
-      let best = 0;
-      for (let k = 0; k < lights.length; k++) {
-        const L = lights[k]!;
-        const px = x - L.x;
-        const ground = lying ? (y - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (y - b.foot);
+  const n = LEVEL_AT.length;
+  LEVEL_BEST.fill(0);
+  for (let k = 0; k < lights.length; k++) {
+    const L = lights[k]!;
+    const table = smoothValueOf(L.R);
+    const gain = most[k]!;
+    for (let i = 0; i < n; i++) {
+      const y = b.y0 + LEVEL_AT[i]! * (b.y1 - b.y0);
+      const ground = lying ? (y - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (y - b.foot);
+      if (Math.abs(ground) >= L.R) continue;
+      for (let j = 0; j < n; j++) {
+        const px = b.x0 + LEVEL_AT[j]! * (b.x1 - b.x0) - L.x;
         const q = Math.round(Math.sqrt(px * px + ground * ground) * 4);
-        const table = smoothValueOf(L.R);
-        if (q < table.length && table[q]! * most[k]! > best) best = table[q]! * most[k]!;
+        if (q >= table.length) continue;
+        const v = table[q]! * gain;
+        if (v > LEVEL_BEST[i * n + j]!) LEVEL_BEST[i * n + j] = v;
       }
-      sum += best;
-      if (best > peak) peak = best;
     }
   }
-  return { mean: sum / (LEVEL_AT.length * LEVEL_AT.length), peak };
+  let sum = 0;
+  let peak = 0;
+  for (let i = 0; i < LEVEL_BEST.length; i++) {
+    sum += LEVEL_BEST[i]!;
+    if (LEVEL_BEST[i]! > peak) peak = LEVEL_BEST[i]!;
+  }
+  return { mean: sum / LEVEL_BEST.length, peak };
 }
 
 /** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, its smooth level's table, and the body's mean shade under it. */
