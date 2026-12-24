@@ -885,8 +885,9 @@ export interface BodyLight {
  * light on the whole at that share, however wide it is (measured against the ground's, 22:00 beside a lamp: person x1.03, a bush x1.01; fires and the held light unmeasured). Without it a long body close to a light (a wolf beside the fire) lost up to a fifth of its light, because the fall-off across it
  * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
  * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `built`: a house, a post, a log of the painting takes the pool whole (CASTER_LIGHT.built). `into` is reused when large enough.
+ * `glow` (0 to 1): how far the body is the light itself (the elf's own light): its share goes from the one above to 1 on every texel, so skin, hair and cloth gain as the ground at the feet does, turned by nothing.
  */
-export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1, built = false): BodyLight {
+export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1, built = false, glow = 0): BodyLight {
   const n = lights.length;
   const high = bodyHigh(built);
   const size = r.w * r.h;
@@ -916,6 +917,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
   const f = sumShare.map((s, b) => (s > 1e-6 ? (sumTop[b]! / s) * (r.bodies && b === 0 ? 1 : bodyMean(twin, built)) : 1));
   if (f.some((v) => Math.abs(v - 1) > 1e-9)) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f[r.bodies ? r.body![k]! : 0]!;
+  if (glow > 0) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * (1 - glow) + glow;
   return { share, levels, n };
 }
 

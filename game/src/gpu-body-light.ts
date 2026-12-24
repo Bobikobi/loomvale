@@ -55,6 +55,7 @@ uniform vec3 uBase;
 uniform float uPasses;
 uniform vec4 uT;            // relief, gain, low, high
 uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
+uniform float uGlow1;       // how far the body is the light itself (lightBody `glow`)
 uniform vec2 uFo;           // foLow, foHigh
 uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
 uniform vec3 uGM0;
@@ -289,6 +290,7 @@ void main() {
   if (part == 0) share = top;
   vec4 sum = texelFetch(uSum, ivec2(max(part, 0), 0), 0);
   if (part != 0 && sum.y > 1e-6) share *= sum.x / sum.y * uMean;
+  if (uGlow1 > 0.0) share = share * (1.0 - uGlow1) + uGlow1;
   uint flags = uHasFlags ? texelFetch(uFlags, ivec2(px, py), 0).r : 0u;
   vec3 t;
   if ((flags & 4u) != 0u) t = uGlow;
@@ -416,6 +418,8 @@ export interface BodyMore {
   twin?: number;
   /** built or lying in the painting: it takes the pool whole (light.ts bodyMean, bodyHigh) */
   built?: boolean;
+  /** how far the body is the light itself, 0 to 1 (pool-casters.ts lightBody `glow`) */
+  glow?: number;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -705,6 +709,7 @@ export class GpuBodyLight {
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, bodyHigh(more.built));
       gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built));
+      gl.uniform1f(this.loc(m, 'uGlow1'), more.glow ?? 0);
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {

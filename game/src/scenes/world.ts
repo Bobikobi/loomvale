@@ -6038,7 +6038,7 @@ export class WorldScene extends Phaser.Scene {
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), ...(p === this.player && this.elfGlow > 0 ? { glow: this.elfGlow } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -6323,6 +6323,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly elfLight = elfLightOf(window.location.search, this.raceFx);
   /** another light had put the elf's own out in the last frame */
   private elfOut = false;
+  /** how far the elf's body takes its own light whole now, 0 to 1 in sixteenths (PoolCaster.glow) */
+  private elfGlow = 0;
   private raceSmoke?: RaceSmoke;
   /** a rig's lever: more bodies that smoke, beside hers */
   smokers: SmokeSource[] = [];
@@ -6560,9 +6562,11 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       // the elf's own white light lies where a light she holds does, never beside one, and goes out inside a stronger one: a lamp or a fire she stands by
+      this.elfGlow = 0;
       if (elfLit && !lights.some((l) => l.held)) {
         const share = elfShare(this.elfLight.share, poolLevelAt(this.player.x, this.player.y, lights, this.night, POOL_ART), this.elfOut);
         this.elfOut = share === 0;
+        this.elfGlow = share / this.elfLight.share;
         if (share > 0) lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: this.elfLight.kind, seed: 0, share });
       }
       const given = poolLightsUnder(painted.hold, lights);

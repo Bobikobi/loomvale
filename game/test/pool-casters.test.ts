@@ -317,6 +317,16 @@ describe('a long body close to a light keeps the pool\'s light on the whole (#12
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) expect(built!.share[k]!).toBeGreaterThanOrEqual(living!.share[k]!);
     expect([bodyMean(1, true), bodyHigh(true), bodyHigh()]).toEqual([1, 2, 1.5]);
   });
+  test('a body that is the light itself takes it whole and even; part of the way it lies between, and at 0 it is every body\'s', () => {
+    const ready = readyLights(r, [fires.beside]);
+    const [none, zero, half, whole] = [undefined, 0, 0.5, 1].map((g) => Float32Array.from(lightBody(r, ready, undefined, 1.3, false, g).share));
+    expect(zero).toEqual(none);
+    for (let k = 0; k < r.w * r.h; k++) {
+      if (!r.mask[k]) continue;
+      expect(whole![k]!).toBe(1);
+      expect(half![k]!).toBeCloseTo((none![k]! + 1) / 2, 5);
+    }
+  });
   test('the scale only moves the whole: the side facing the light stays brighter than the side facing away', () => {
     const b = lightBody(r, readyLights(r, [fires.beside]));
     const row = 24 * r.w;
