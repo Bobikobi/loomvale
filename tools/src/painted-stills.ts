@@ -30,6 +30,8 @@ import { GO, SETTLED, STOP } from './painted-gate';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
 import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
 import { stillSceneWrite } from './still-scene';
+import { moveExpression } from '../../game/e2e/teleport';
+import { IN_PAGE, redraw, seen, type Beast } from './felling-look';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
 /** frames between two looks at the picture, and how far its mean (of 255) may lie outside what the last looks saw, twice in a row */
@@ -243,6 +245,152 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   }
 }
 
+/** The game's clock in this script's hands: `__step(ms)` runs one frame, `__blind(n, ms)` runs n without drawing them (a drawn frame costs seconds without a GPU), with room between two for what the game awaits. `__giveBack()` undoes it. */
+const TAKE_CLOCK = `(() => { const game = window.__game.world.game, loop = game.loop, raf = window.requestAnimationFrame, own = Object.getOwnPropertyDescriptor(performance, 'now');
+  let q = [], v = performance.now();
+  performance.now = () => v; window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
+  window.__queued = () => q.length;
+  window.__step = (d) => { v += d; const cbs = q; q = []; for (const cb of cbs) cb(v); return cbs.length; };
+  window.__blind = async (n, d, stop) => { const was = loop.callback; loop.callback = game.headlessStep.bind(game); try { for (let i = 0; i < n; i++) { window.__step(d); for (let k = 0; k < 8; k++) await null; if (stop && stop()) return i + 1; } return n; } finally { loop.callback = was; } };
+  window.__giveBack = () => { if (own) Object.defineProperty(performance, 'now', own); else delete performance.now; window.requestAnimationFrame = raf; const cbs = q; q = []; for (const cb of cbs) raf.call(window, cb); return 1; };
+  return 1; })()`;
+const FRAME_MS = 1000 / 60;
+/** Frames after the first blow, and after the trunk starts to go, that are pictured. */
+const AFTER_BLOW = [12, 48];
+const AFTER_FALL = [24, 60, 120, 240, 330];
+
+type FellRow = { hits: string | null; working: boolean; beasts: Beast[] };
+interface FellShot { label: string; frame: number; png: Buffer; beasts: Beast[] }
+interface Felled { first: number; down: number; log: string[] }
+
+/** She fells a tree on a clock stepped by hand, at the game's own pace; the pictures, and what every animal in earshot did and when. */
+async function fell(page: Page, s: Still, keep: (shot: FellShot) => void): Promise<Felled> {
+  const { tree, at, wait } = s.felling!;
+  await page.eval(IN_PAGE);
+  await page.eval(TAKE_CLOCK);
+  try {
+    await page.waitFor('window.__queued() > 0', "the game's frame to come into the script's hands", 120_000);
+    await page.eval(`(() => { const g = window.__game; window.__painted.hold.delete('clock'); g.session.state.player.bag['core/axe'] = 1; g.world.dropWork(); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return 1; })()`);
+    await page.eval(moveExpression(s.at[0], s.at[1], s.facing)); // binds the session again: the animals begin at their places
+    for (let i = 0; i < wait * 6; i++) await page.eval(`window.__blind(10, ${FRAME_MS})`);
+    let n = 0;
+    const spots = (await page.eval<Beast[]>(`__film.near(${at.join(', ')})`)).map((a) => a.spot);
+    const log: string[] = [];
+    const last = new Map<number, string>();
+    const note = (r: FellRow): void => {
+      for (const b of r.beasts) {
+        const now = `${b.state}/${b.verb ?? '-'}${b.under ? ' under' : ''}`;
+        if (last.get(b.spot) !== now) log.push(`frame ${n} ${b.kind}#${b.spot} ${now} at ${b.at.join(',')} box ${b.box?.join(',') ?? 'none'}`);
+        last.set(b.spot, now);
+      }
+    };
+    const row = () => page.eval<FellRow>(`__film.row(${JSON.stringify(spots)})`);
+    const shoot = async (label: string, look = true): Promise<FellShot> => {
+      const { beasts } = await row();
+      if (look) {
+        const shows = await seen(page, spots);
+        for (const b of beasts) b.seen = shows.get(b.spot) ?? 0;
+      }
+      return { label, frame: n, png: await shot(page), beasts };
+    };
+    const blind = async (to: number, stop?: string): Promise<boolean> => {
+      while (n < to) {
+        n += await page.eval<number>(`window.__blind(${Math.min(4, to - n)}, ${FRAME_MS}${stop ? `, () => ${stop}` : ''})`);
+        note(await row());
+        if (stop && (await page.eval<boolean>(stop))) return true;
+      }
+      return false;
+    };
+    const drawn = async (): Promise<void> => {
+      await page.eval(`window.__step(${FRAME_MS})`);
+      n++;
+    };
+    await drawn();
+    note(await row());
+    keep(await shoot('00-stands'));
+    await page.eval(`(void window.__game.world.startWork(${JSON.stringify(tree)}), 1)`);
+    let before: FellShot | undefined;
+    let first = -1;
+    // the blow's frame is not known beforehand: every frame from the axe's rise is drawn, and the last one without a hit is kept
+    for (let i = 0; i < 90 && first < 0; i++) {
+      await drawn();
+      const r = await row();
+      note(r);
+      if (typeof r.hits === 'string' && !r.hits.endsWith(':0')) {
+        first = n;
+        if (before) keep(before);
+        keep(await shoot('02-the-blow'));
+      } else before = await shoot('01-tick-before-the-blow', false);
+      if (i > 30 && !r.working) throw new Error('the work stopped');
+    }
+    if (first < 0) throw new Error('no blow in 90 frames');
+    const to = async (frame: number, label: string): Promise<void> => {
+      await blind(frame - 2);
+      await drawn();
+      await drawn();
+      note(await row());
+      keep(await shoot(label));
+    };
+    for (const d of AFTER_BLOW) await to(first + d, `03-blow-plus-${String(d).padStart(3, '0')}`);
+    const out = `(() => { const g = window.__game, k = g.session.state.nodes[${JSON.stringify(tree)}]; return (k?.taken ?? 0) === 0 && (k?.readyAt ?? 0) > g.session.tick && !g.world.working; })()`;
+    if (!(await blind(first + 60 * 16, out))) throw new Error('the tree still stands');
+    const down = n;
+    for (const d of AFTER_FALL) await to(down + d, `04-goes-plus-${String(d).padStart(3, '0')}`);
+    return { first, down, log };
+  } finally {
+    await page.eval(`(() => { const g = window.__game; delete g.session.state.nodes[${JSON.stringify(tree)}]; g.world.dropWork(); window.__painted.hold.add('clock'); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return window.__giveBack(); })()`);
+  }
+}
+
+/** The rain begins and ends over animals that stand in the open, on a clock stepped by hand at the game's own pace (#2028): the pictures, and what each animal did and when. */
+async function rainOver(page: Page, s: Still, keep: (shot: FellShot) => void): Promise<Felled> {
+  const { spots, wait, rain, dry } = s.raining!;
+  await page.eval(IN_PAGE);
+  await page.eval(TAKE_CLOCK);
+  try {
+    await page.waitFor('window.__queued() > 0', "the game's frame to come into the script's hands", 120_000);
+    await page.eval(`(() => { const g = window.__game; g.world.skyForce = 'clear'; window.__painted.hold.delete('clock'); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return 1; })()`);
+    await page.eval(moveExpression(s.at[0], s.at[1], s.facing)); // binds the session again: the animals begin at their places
+    let n = 0;
+    const log: string[] = [];
+    const last = new Map<number, string>();
+    const row = () => page.eval<FellRow>(`__film.row(${JSON.stringify(spots)})`);
+    const blind = async (to: number): Promise<void> => {
+      while (n < to) {
+        n += await page.eval<number>(`window.__blind(${Math.min(6, to - n)}, ${FRAME_MS})`);
+        for (const b of (await row()).beasts) {
+          const now = `${b.state}/${b.verb ?? '-'} ${b.at.join(',')}`;
+          if (last.get(b.spot) !== now) log.push(`${(n / 60).toFixed(1)} s ${b.kind}#${b.spot} ${now} box ${b.box?.join(',') ?? 'none'}`);
+          last.set(b.spot, now);
+        }
+      }
+    };
+    const picture = async (label: string): Promise<void> => {
+      // the light of a sky that turned is worked out beside the game: the moment is drawn again until that work is home
+      for (let i = 0, calm = 0; i < 80 && calm < 2; i++) {
+        await redraw(page);
+        await sleep(150);
+        calm = (await page.eval<boolean>(SETTLED)) && (await page.eval<number>(BUSY)) === 0 ? calm + 1 : 0;
+      }
+      const { beasts } = await row();
+      const shows = await seen(page, spots);
+      for (const b of beasts) b.seen = shows.get(b.spot) ?? 0;
+      keep({ label, frame: n, png: await shot(page), beasts });
+    };
+    await blind(Math.round(wait * 60));
+    await picture('00-before-the-rain');
+    const first = n;
+    await page.eval(`(window.__game.world.skyForce = 'rain', 1)`);
+    for (const d of rain) { await blind(first + Math.round(d * 60)); await picture(`01-rain-plus-${String(d).padStart(4, '0')}s`); }
+    const down = n;
+    await page.eval(`(window.__game.world.skyForce = 'clear', 1)`);
+    for (const d of dry) { await blind(down + Math.round(d * 60)); await picture(`02-dry-plus-${String(d).padStart(4, '0')}s`); }
+    return { first, down, log };
+  } finally {
+    await page.eval(`(() => { window.__game.world.skyForce = 'clear'; window.__painted.hold.add('clock'); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return window.__giveBack(); })()`);
+  }
+}
+
 export async function main(argv: readonly string[]): Promise<number> {
   const usage = 'usage: pnpm stills --dist DIR [--beside DIR] --scenes FILE.json --out DIR [--size 1920x1080 | --phone]';
   let stills: Still[];
@@ -268,7 +416,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const kept = new Map<string, Buffer>();
   const missed: string[] = [];
   let renderer = '';
-  const report = { size: [view.width, view.height], renderer, scenes: stills, rows, differs: [] as { name: string; pixels: number; share: number; where: string }[] };
+  const report = { size: [view.width, view.height], renderer, scenes: stills, rows, differs: [] as { name: string; pixels: number; share: number; where: string }[], fellings: [] as ({ build: string; name: string; shots: Omit<FellShot, 'png'>[] } & Partial<Felled>)[] };
   const save = () => writeFileSync(join(out, 'stills.json'), `${JSON.stringify({ ...report, renderer }, null, 1)}\n`);
   for (const b of builds) mkdirSync(join(out, b.id), { recursive: true });
   const browser = await Browser.launch();
@@ -309,6 +457,23 @@ export async function main(argv: readonly string[]): Promise<number> {
             rows.push({ build: build.id, name: s.name, seconds, facts });
             console.log(`${join(build.id, s.name)}.png  ${seconds} s`);
             save();
+            if (s.felling || s.raining) {
+              const told: { build: string; name: string; shots: Omit<FellShot, 'png'>[] } & Partial<Felled> = { build: build.id, name: s.name, shots: [] };
+              report.fellings.push(told);
+              try {
+                Object.assign(told, await (s.raining ? rainOver : fell)(page, s, ({ png: picture, ...rest }) => {
+                  writeFileSync(join(out, build.id, `${s.name}-${rest.label}.png`), picture);
+                  told.shots.push(rest);
+                  save();
+                  console.log(`${s.name}-${rest.label}.png  frame ${rest.frame}  ${rest.beasts.map((q) => `${q.kind}#${q.spot} ${q.state} seen ${q.seen ?? '-'} box ${q.box?.join(',') ?? 'none'}`).join(' ; ')}`);
+                }));
+                console.log(`${s.name}: ${s.raining ? 'first drop' : 'first blow'} at ${told.first}, ${s.raining ? 'last drop' : 'the trunk goes'} at ${told.down}\n${told.log?.join('\n')}`);
+              } catch (e) {
+                missed.push(`${s.name}: ${e instanceof Error ? e.message : String(e)}`);
+                console.log(`MISSED ${missed.at(-1)}`);
+              }
+              save();
+            }
             t0 = Date.now();
           }
           page.close();

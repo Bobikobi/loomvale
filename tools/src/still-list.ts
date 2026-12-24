@@ -39,13 +39,17 @@ export interface Still {
   switches: string[];
   hold: string[];
   moving: boolean;
+  /** the trial of #2013, never merged: she fells this tree (on `at`) after `wait` seconds beside it, and pictures are taken before and after the first blow and after the fall */
+  felling?: { tree: string; at: [number, number]; wait: number };
+  /** the trial of #2028, never merged: after `wait` dry seconds the rain begins; the animals at `spots` are pictured before it, `rain` seconds after its first drop and `dry` seconds after its last (it lasts as long as the last of `rain`) */
+  raining?: { spots: number[]; wait: number; rain: number[]; dry: number[] };
 }
 
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving', 'felling', 'raining'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -106,7 +110,12 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false } as Still;
+    const felling = s.felling as Still['felling'];
+    const raining = s.raining as Still['raining'];
+    const seconds = (v: unknown, most: number): v is number[] => Array.isArray(v) && v.every((n, k) => typeof n === 'number' && n > 0 && n <= most && (k === 0 || n > v[k - 1]));
+    if (raining && !(Array.isArray(raining.spots) && raining.spots.every(Number.isInteger) && typeof raining.wait === 'number' && raining.wait > 0 && raining.wait <= 60 && seconds(raining.rain, 120) && seconds(raining.dry, 120))) throw bad('`raining` is { spots, wait, rain, dry }, seconds going up');
+    if (felling && !(typeof felling.tree === 'string' && tile(felling.at) && typeof felling.wait === 'number' && felling.wait > 0 && felling.wait <= 10)) throw bad('`felling` is { tree, at, wait }, wait up to 10 seconds');
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(felling ? { felling } : {}), ...(raining ? { raining } : {}) } as Still;
   });
 }
 
