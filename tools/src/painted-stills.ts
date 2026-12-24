@@ -238,7 +238,7 @@ async function countLit(page: Page, name: string): Promise<void> {
   await page.eval(`(() => { const P = window.__game.world.pool; if (!P || window.__seen) return 0; const S = window.__seen = { behind: 0, max: {}, sum: {}, calls: 0, most: 0 };
     const N = ['redraw', 'steadyFill', 'coverSkip', 'coverLook', 'rasterSaved', 'rasterLaid', 'keepCalls', 'steadyWait', 'steadyDark', 'steadyNone', 'whyNew', 'whyPlace', 'whyLight', 'whyShade', 'whyOther'], u = P.update;
     P.update = function (v, l, w, ...a) { const c = this.counters, was = N.map((k) => c[k] ?? 0); S.behind = (w.casters ?? []).filter((x) => x.steady && x.covers && x.covers.some((k) => String(k.key).includes('chars/'))).length;
-      const r = u.call(this, v, l, w, ...a); S.calls++; S.most = Math.max(S.most, S.behind); N.forEach((k, i) => { const d = (c[k] ?? 0) - was[i]; S.sum[k] = (S.sum[k] ?? 0) + d; S.max[k] = Math.max(S.max[k] ?? 0, d); }); return r; };
+      const r = u.call(this, v, l, w, ...a); S.calls++; S.most = Math.max(S.most, S.behind); for (const o of (this.steadyOwed instanceof Map ? this.steadyOwed.values() : [])) if (o.dark) S.max.longestNone = Math.max(S.max.longestNone ?? 0, o.waited); N.forEach((k, i) => { const d = (c[k] ?? 0) - was[i]; S.sum[k] = (S.sum[k] ?? 0) + d; S.max[k] = Math.max(S.max[k] ?? 0, d); }); return r; };
     return 1; })()`);
   const count = async (what: string): Promise<void> => {
     await page.eval(`(() => { const S = window.__seen, g = window.__game.world.game, from = g.loop.frame; Object.assign(S, { max: {}, sum: {}, calls: 0, most: 0 }); window.__of180 = undefined;
