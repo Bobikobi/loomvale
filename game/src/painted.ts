@@ -1097,7 +1097,7 @@ export class PaintedMount {
   private fadeOfWater = 0;
   private specOfWater = 0;
   private waterTime = 0;
-  private fogTime = 0;
+  private fogTime = Number(new URLSearchParams(location.search).get("fogt") ?? 0); // TRIAL ONLY: never lands
   /** where the noise turns into a bank (smoothstep edges on the layers' sum): the river world's is cut across the middle of the noise's spread so a bank and a gap both show and move; the undead world's keeps the wide cut it was measured with */
   private fogBank(): [number, number] {
     return worldOf(this.scene) === 'river' ? [0.38, 0.5] : [0.21, 0.5];
