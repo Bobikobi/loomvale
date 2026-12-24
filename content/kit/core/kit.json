@@ -927,6 +927,19 @@
         },
         "scale": 0.33
       },
+      "props/herb_plant_hours": {
+        "file": "props/herb_plant_hours.png",
+        "w": 32,
+        "h": 32,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss",
+          "grey"
+        ],
+        "scale": 0.33
+      },
       "props/house_small": {
         "file": "props/house_small.png",
         "w": 192,

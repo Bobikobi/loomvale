@@ -1222,6 +1222,8 @@ export function contactGridAll(r: CasterRaster, f: ContactFeet): ContactShade {
  * `herShade` lays one shadow on the land's art grid: her whole mask (before what stands in front of her took pixels away) cast by the light's sun (her-shadow.ts herSuns: away from
  * the light, soft, its footprint `thick`), each texel the share of that light it takes away in sixteenths (`s`, 0..SHARE_STEPS): the shadow's share, falling along its length (the
  * 12-08 fade, composeShadows). Row 0 of the shadow is her lowest row, as the cast layer lays it (cast.ts footRows). undefined for a lying body or one with no pixel.
+ * `oval`: the footprint swept along the shadow is an oval as wide as each foot in a row of the body, not a block (a `round` thing follows its own outline and is left as it was). A light level with a wide thing lays every row on the same `thick` ground rows, and a tree's
+ * roots came out as a bar with square ends (#1204, the dead trees). Only a tree on spread roots asks for it (PoolCaster.roots): under a straight front an oval let light in at the corners.
  * `blur` is the cast layer's edge blur (painted.ts edgeBlur, a Gaussian's sigma in art px): each pixel is spread by its band's share of it (FALLOFF.bands, L15), so the shadow is sharp
  * near the ground and soft away from it as every other shadow of the land; 0 lays it unblurred.
  */
@@ -1244,7 +1246,7 @@ let shareAt = new Uint8Array(0);
  * height (`fadeAlong`), and the taper at the end depends on the texel alone, so the strongest share at a texel is always its lowest height's. The heights, rows and shares are those of
  * `shadowOf` and `composeShadows` for a hard sun, to the byte: game/test/her-shade-one-pass.test.ts holds them beside that way (game/test/helpers/her-shade-spans.ts).
  */
-export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false): HerShade | undefined {
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false, oval = false): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
   const mw = r.w;
   let feet = -1;
@@ -1264,6 +1266,9 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   const thick = Math.max(0, Math.round(sun.thick ?? 0));
   const k0 = -(thick >> 1);
   const k1 = k0 + Math.max(1, thick) - 1;
+  // the share of a row's half width that each of the footprint's rows leaves off at both its ends
+  const inset: number[] = [];
+  for (let k = k0; k <= k1; k++) inset.push(oval && thick > 1 ? 1 - Math.sqrt(1 - ((2 * k - k0 - k1) / thick) ** 2) : 0);
   // a round thing casts from each column's own foot, no higher than `line`, and presses a seam into the ground along it (cast.ts ROUND)
   const line = round ? feet - Math.round((tall + 1) * ROUND.base) : feet;
   const seam = round ? Math.round((tall + 1) * ROUND.seam) : 0;
@@ -1303,16 +1308,33 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
       const dy = roundHalf(z * sun.sy);
       const row = y * mw;
       let x = 0;
+      // the part of the row this run belongs to: runs no more than twice the footprint's depth apart are one foot (a tree's roots), a table's legs are two
+      let left = 0;
+      let right = -1;
       while (x < mw) {
         while (x < mw && !mask[row + x]) x++;
         if (x === mw) break;
         const start = x;
         while (x < mw && mask[row + x]) x++;
+        if (oval && start > right) {
+          left = start;
+          right = x - 1;
+          for (let g = x; g < mw && g - right <= 2 * thick; g++) if (mask[row + g]) right = g;
+        }
         for (let k = k0; k <= k1; k++) {
           const at = (dy + k - gy0) * gw + dx - gx0;
-          low.fill(z, at + start, at + x);
+          if (!oval) {
+            low.fill(z, at + start, at + x);
+            continue;
+          }
+          const off = Math.floor(((right + 1 - left) / 2) * inset[k - k0]!);
+          const from = Math.max(start, left + off);
+          const to = Math.min(x, right + 1 - off);
+          if (from >= to) continue;
+          low.fill(z, at + from, at + to);
+          reach(from + dx, to - 1 + dx, dy + k, dy + k);
         }
-        reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
+        if (!oval) reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
       }
     }
   } else {

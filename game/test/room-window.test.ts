@@ -6,7 +6,7 @@ import { fogStrength } from '../src/sky';
 import { nightAt } from '../src/light';
 import { lightRowsOf } from '../src/painted-table';
 import { mistDensity } from '../src/mist';
-import { DROPS, type Outside, type Pane, dropAt, hazeOutside, sunPatch, windowLook } from '../src/room-window';
+import { DROPS, MOTES, type Outside, type Pane, dropAt, hazeOutside, moteAt, sunPatch, windowLook } from '../src/room-window';
 
 const airOf = (sky: 'clear' | 'rain' | 'fog') => steadyAir(sky, 0, steadyCard(undefined), newSteadyAir());
 
@@ -92,6 +92,36 @@ describe("a room's window is live", () => {
         expect(at.x + 1).toBeLessThanOrEqual(x + w);
         expect(at.y).toBeGreaterThanOrEqual(y);
         expect(at.y + at.h).toBeLessThanOrEqual(y + h);
+      }
+    }
+  });
+});
+
+describe('the dust in a shaft of sun', () => {
+  const beam = { x0: 38, x1: 70, y0: 95, y1: 276, lean: 0.16 };
+  const at = { x: 0, y: 0, a: 0 };
+  test('never leaves the shaft, and every mote comes out of the air and goes back into it', () => {
+    for (let i = 0; i < MOTES; i++) {
+      for (let ms = 0; ms < 60_000; ms += 70) {
+        moteAt(beam, i, ms, at);
+        const off = beam.lean * (at.y - beam.y0);
+        expect(at.x).toBeGreaterThanOrEqual(beam.x0 + off);
+        expect(at.x).toBeLessThanOrEqual(beam.x1 + off);
+        expect(at.y).toBeGreaterThanOrEqual(beam.y0);
+        expect(at.y).toBeLessThanOrEqual(beam.y1);
+        expect(at.a).toBeGreaterThanOrEqual(0);
+        expect(at.a).toBeLessThanOrEqual(1);
+        if (at.y < beam.y0 + 2 || at.y > beam.y1 - 2) expect(at.a).toBeLessThan(0.05);
+      }
+    }
+  });
+  test('is slow: no mote moves more than a third of an art pixel in a frame, but where it is unseen', () => {
+    const was = { x: 0, y: 0, a: 0 };
+    for (let i = 0; i < MOTES; i++) {
+      for (let ms = 0; ms < 60_000; ms += 16) {
+        moteAt(beam, i, ms, was);
+        moteAt(beam, i, ms + 16, at);
+        if (was.a > 0.02 && at.a > 0.02) expect(Math.hypot(at.x - was.x, at.y - was.y)).toBeLessThan(1 / 3);
       }
     }
   });
