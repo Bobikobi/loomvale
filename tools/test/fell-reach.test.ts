@@ -1,6 +1,6 @@
 /**
  * The axe meets the trunk (decisions/2026-12-24-axe-meets-the-trunk.md): from the side the drawn figure stands nearer to the tree it fells by its race's own
- * `FELL_NEARER`, and in the blow its blade lies on the trunk's wood. Read from the pictures as the painted land draws them: the figure at its feet in the middle of
+ * `FELL_NEARER`, and in its blow the blade lies on the trunk's wood. Read from the pictures as the painted land draws them: the figure at its feet in the middle of
  * the next tile, the axe on its grip in the hand's mark, the oak on its own tile. The work shows the clip's first second (one unit), so only those frames count.
  */
 import { readFileSync } from 'node:fs';
@@ -46,6 +46,9 @@ const wood = new Set(pixels(OAK, (_, y, r, g) => y > oak.h * 0.66 && r > g).map(
 /** the axe's iron: everything left of its shaft */
 const iron = pixels(AXE, (x) => x < 34);
 
+/** The pictures of each race's blow: the swing at its lowest reach, before the body draws back. A swing that passes before the crown is no blow. Named by eye from the clip. */
+const BLOW: Readonly<Record<string, readonly number[]>> = { 'core/elf': [20, 21], 'core/skeleton': [29, 30] };
+
 /** The px of iron on the wood in each frame of the first second, the figure on the next tile to the right and drawn `along` nearer and `up` higher. */
 function onWood(name: string, [along, up]: readonly [number, number]): number[] {
   const s = sprites[name]!;
@@ -70,7 +73,6 @@ function onWood(name: string, [along, up]: readonly [number, number]): number[] 
       const at = cell(gx + dx * Math.cos(turn) - dy * Math.sin(turn), gy + dx * Math.sin(turn) + dy * Math.cos(turn));
       if (wood.has(at)) hit.add(at);
     }
-    if (process.env.FELL_REACH) console.log(name, f, (gx + 320).toFixed(1), (gy + 112).toFixed(1), hit.size);
     out.push(hit.size);
   }
   return out;
@@ -90,10 +92,14 @@ describe('the axe meets the trunk from the side', () => {
     expect(fells.map(([, s]) => s.clip!.race).sort()).toEqual(Object.keys(FELL_NEARER).sort()));
   for (const [name, s] of fells) {
     test(`${name}: from its own place the blade misses, nearer it meets the wood`, () => {
-      const met = Math.max(...onWood(name, FELL_NEARER[s.clip!.race]!));
-      expect(Math.max(...onWood(name, [0, 0]))).toBeLessThan(MEETS);
-      expect(met).toBeGreaterThanOrEqual(MEETS);
-      expect(met).toBeLessThanOrEqual(BURIED);
+      const blow = BLOW[s.clip!.race]!;
+      const far = onWood(name, [0, 0]);
+      const near = onWood(name, FELL_NEARER[s.clip!.race]!);
+      expect(blow.map((f) => far[f])).toEqual(blow.map(() => 0));
+      for (const f of blow) {
+        expect(near[f], `frame ${f}: ${near.join(' ')}`).toBeGreaterThanOrEqual(MEETS);
+        expect(near[f], `frame ${f}: ${near.join(' ')}`).toBeLessThanOrEqual(BURIED);
+      }
     });
   }
   test('a step in the row and up the screen, mirrored; none from above, below, or at other work', () => {
