@@ -93,7 +93,7 @@ describe('soundscape', () => {
     let heard = 0;
     for (let y = 0; y < b.map.height; y += 1) {
       for (let x = 0; x < b.map.width; x += 1) {
-        if (!walk([x, y])) continue;
+        if (!walk(x, y, state.player)) continue;
         ground += 1;
         if (soundscape(b, state, 0, x + 0.5, y + 0.5).stream.level > 0) heard += 1;
       }
