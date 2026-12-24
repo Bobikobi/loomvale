@@ -844,12 +844,13 @@ describe('a night in a bed (public #1521, PR 3b)', () => {
   });
 
   test('a save from before the world had one sky keeps the weather of the day it is opened on, though its last step was days before', () => {
-    // a day on which this player's own sky and the world's differ, so the two cannot be taken for each other
-    const session = Session.fresh(bundle);
+    // a day on which this player's own sky and the world's differ, so the two cannot be taken for each other; the key is fixed, for some keys have no such day here
+    const session = Session.fresh(bundle, 1);
     expect(session.act({ t: 'start', race: 'core/human', name: 'Tester' }).ok).toBe(true);
     session.save();
     const { seed } = session.state;
     const day = [4, 5, 6, 7, 8, 9, 10, 11, 12].find((d) => weatherOn(bundle, { seed, sky: -(d + 1) }, ...session.pos, d) !== weatherOn(bundle, { seed }, ...session.pos, d))!;
+    expect(day, 'no such day: the two skies agree on days 4 to 12 under this key').toBeDefined();
     const file = JSON.parse(storage.getItem(SAVE_KEY)!) as { state: string; tick: number };
     file.state = JSON.stringify({ ...(JSON.parse(file.state) as object), kernel: '0.59.0' });
     file.tick = day * bundle.params.day_length_ms + 5000;
