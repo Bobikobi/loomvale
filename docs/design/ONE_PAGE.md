@@ -34,7 +34,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 - The valley is each player's own: nothing one player does changes the shared world for good; other players are met past its edge, silhouettes in the mist until then. DEC 2026-12-05 (the story turns from mending to sight).
 - Players can hurt each other only in a marked zone in the wild. DEC 2026-10-23 (world structure, 6).
 - The layers of play (solo, then friends in the one world, then everyone) come in the order accounts and server, presence, chat last. DEC 2026-10-17 (the order from here); MODES.md is a recommendation beyond that (see Open).
-- Player houses and plots are paused. DEC 2026-10-10. The 3D door at `/play3d/` is paused; a rule decided for the game holds in both doors in each one's own means. DEC 2026-10-30, AGENTS.md.
+- Player houses and plots are paused. DEC 2026-10-10. The 3D game at `/play3d/` is locked (the owner, 2026-12-24): nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). AGENTS.md.
 
 **Danger and combat**
 - Town, ground at danger level 0 and a burning camp are safe; the night and the mist hunt; nobody falls unwarned; health is the one bar; a death costs the outing and leaves a pack any player may take for a game day. GR G30-G33, G81.

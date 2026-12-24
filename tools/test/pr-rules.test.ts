@@ -850,3 +850,16 @@ describe('a new check names the case it fails on', () => {
     for (const path of ['tools/test/clip-gate.test.ts', 'tools/anim/creature/test_bars.py', 'tools/src/navigate.ts', 'tools/src/checkout.ts', 'tools/src/gate-data.json', 'game/src/gate.ts', 'docs/gate.md']) expect(NEW_GATE_PATHS.test(path), path).toBe(false);
   });
 });
+
+describe('the 3D door line', () => {
+  const tree = 'Tree: none: rules and docs only';
+  const door = (path: string, body: string) => decide([{ status: 'M', path }], body).warnings.filter((w) => w.includes('3D door'));
+  it('a change to the locked door with no line gets a notice', () => {
+    expect(door('game/src/play3d/world3d.ts', tree)).toHaveLength(1);
+    expect(door('game/public3d/tiles/sand.png', `3D door: <why>\n${tree}`)).toHaveLength(1);
+  });
+  it('the line quiets it, and other paths never ask', () => {
+    expect(door('game/src/play3d/world3d.ts', `3D door: a renamed kernel field, so it compiles\n${tree}`)).toEqual([]);
+    expect(door('game/src/scenes/world.ts', tree)).toEqual([]);
+  });
+});

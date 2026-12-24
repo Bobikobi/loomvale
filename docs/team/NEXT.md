@@ -125,7 +125,7 @@ a) #69 `feat/site-mcp` (daf2bd5), GRUNT 15 and 16: built, `pnpm verify` exit 0 (
 
 b) The coming-soon boxes, branch `feat/site-coming-soon`. Owner's answers are in issue #57.
 - On the hub and home, "Your card", Levels and Badges become coming-soon boxes with no sample numbers: every number on a page equals `content/board.json`.
-- The 3D version ships as a parallel version, with its own button on the home page (owner, 11.10, DECISIONS "The 3D version is a second door"). The button starts the 3D game at `/play3d/` and hides while `/play3d/` is not in the build; section 8 puts it there.
+- The 3D version ships as a parallel version, with its own button on the home page (owner, 11.10, DECISIONS "The 3D version is a second door"). The button starts the 3D game at `/play3d/` and hides while `/play3d/` is not in the build; section 8 puts it there. Locked since 2026-12-24: the page and the button stay, nothing new is built for it.
 - Measurable: no digit inside a coming-soon box; the home page has the 3D button; captures at 390x844 and 1440x900 with headless Chrome on its own port, closed by PID; `pnpm verify` green.
 
 ## 4. Game feel: walk, swing, auto-work, sound
@@ -198,6 +198,8 @@ A docs pull request: chapter 1 approved, and how the three races differ in it.
 2. Ask the owner one question if anything there contradicts a later decision, then land it.
 
 ## 8. The 3D door at /play3d/
+
+**Locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). What follows is the record of the work, not an order.
 
 Status: built (#96)
 

@@ -52,7 +52,7 @@ What the numbers show:
 
 ### 1.3 The proposal, in numbers
 
-Every visible beat keeps a sound (G24) and the found jingle becomes rare again (G25). Nothing here is built; the same numbers go to the 3D door (`play3d/world3d.ts` calls the same effects for the same beats).
+Every visible beat keeps a sound (G24) and the found jingle becomes rare again (G25). Nothing here is built; the same numbers go to the 3D door (`play3d/world3d.ts` calls the same effects for the same beats). (The 3D door is locked, 2026-12-24: nothing there is owed.)
 
 Quieter (the target is the peak at the speaker):
 

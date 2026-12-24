@@ -35,6 +35,8 @@ One scene, one difference per still, as the sets of 18.10 were made (`frames/202
 
 ## 2. The light layer: one engine module, both doors
 
+The 3D game at `/play3d/` is locked (the owner, 2026-12-24): nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). The 3D lines below wait for that.
+
 Today `game/src/scenes/world.ts` does light by hand in five places: the dusk ramp (`shadeFor`), the warm wash rectangle, the night shade with the lantern's hole, the dapple through the leaves (`buildDapple`), and the colour filter. They become one module both doors call (`game/src/light.ts`, proposal), with the decided shadows (STYLE 4) and night (STYLE 5) inside it, so the sun, the shadows and the pools agree.
 
 - **Inputs:** the hour from the session's clock; the lights (tile, radius in tiles, colour from the fire ramp or paper, flicker); the cover rects (groves and canopies today, roofs when houses return); the day's weather once #215 lands. What each weather, season and climate does to the light is [NATURE.md](NATURE.md) sections 2 to 5.
@@ -118,7 +120,7 @@ Rules for every step: its own pull request off `origin/develop`, never stacked; 
 - A 2K phone holds its frame budget with every layer on; a weaker phone falls back by `RICH` group and still plays.
 - `pnpm check` passes every kit under the ramp rule, and reports the composition and richness warnings of the valley and the first ring with counts.
 - No signal a rule needs is dimmer than today: the wolf's eyes, the player's pool, the glint, the fire's stage, measured in the e2e.
-- Both doors show the same hour, the same lights and the same shadow direction.
+- The classic game shows the hour, the lights and the shadow direction as picked (the 3D door is locked, 2026-12-24).
 
 ## Sources
 
