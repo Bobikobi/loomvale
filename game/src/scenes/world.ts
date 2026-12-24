@@ -103,6 +103,7 @@ import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
+import { type GainAt, GainFloatLayer, gainLift } from '../gain-float';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
 import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
@@ -603,6 +604,7 @@ export class WorldScene extends Phaser.Scene {
   /** the pack's effects (effects.ts): a spark on a hit, a starburst on a bite, dust on a landing, the camp fire's flame */
   effects!: EffectLayer;
   private fightWords!: FightWordLayer;
+  private gains!: GainFloatLayer;
   /** the small health bar under each fighting creature, with its number (#866) */
   private foeBars!: FoeBarLayer;
   /** the old picture's dark frame, drawn under the cut-out instead of as a filter over everything (WebGL) */
@@ -985,6 +987,7 @@ export class WorldScene extends Phaser.Scene {
     layer.className = 'label-layer';
     this.labelLayer = new LabelLayer<HTMLElement>(layer);
     this.fightWords = new FightWordLayer(this.labels, (outcome, point) => this.fightWordHead(outcome, point));
+    this.gains = new GainFloatLayer(this.b, this.labels, (at) => this.worldToPage(at.x * T, (at.y - at.lift) * T));
     this.foeBars = new FoeBarLayer(this.labels, (id, point) => this.foeBarFeet(id, point));
     this.peek = new MazePeek(this, DEPTH.mist - 1, this.labels);
     // last, as the signatures and whispers always were: they draw over the fight words, the foe bars and the peek
@@ -1098,6 +1101,7 @@ export class WorldScene extends Phaser.Scene {
     cam.on(Phaser.Cameras.Scene2D.Events.POST_RENDER, () => {
       const reduced = document.documentElement.dataset.motion === 'reduced';
       if (this.fightWords.active) this.fightWords.update(performance.now(), reduced);
+      if (this.gains.active) this.gains.update(performance.now(), reduced);
       if (this.foeBars.active) this.foeBars.update(performance.now(), this.fightOn?.foe ?? this.session?.state.player.fight?.foe, reduced);
     });
     cam.setBounds(0, 0, this.b.map.width * T, this.b.map.height * T);
@@ -1155,6 +1159,7 @@ export class WorldScene extends Phaser.Scene {
       sound.hiss(0);
       sound.weather(0, 0, false);
       this.fightWords.clear();
+      this.gains.clear();
       this.foeBars.clear();
       this.fightOn?.dispose();
       this.labels.remove();
@@ -3200,6 +3205,7 @@ export class WorldScene extends Phaser.Scene {
     this.effects.clear();
     this.momentGlow.clear();
     this.fightWords.clear();
+    this.gains.clear();
     this.foeBars.clear();
     this.stillReports.reset();
     for (const h of this.hazards) h.run = undefined;
@@ -3219,6 +3225,7 @@ export class WorldScene extends Phaser.Scene {
     this.unbind = [
       session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
       session.on('events', (events) => {
+        this.gains.play(events, performance.now());
         this.biteDrawn(events);
         this.hitBeat(events);
         this.fightClips(events);
@@ -6894,6 +6901,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
+    this.gains.begin(this.gainAt(w));
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
@@ -6910,6 +6918,18 @@ export class WorldScene extends Phaser.Scene {
   /** Whether work started by one press is under way. */
   get working(): boolean {
     return this.auto !== null;
+  }
+
+  /** Where a unit leaves the thing worked: over a low one's top, beside a tall one at the height of a head, over the figure at a spot under the feet. */
+  private gainAt(w: Auto): GainAt {
+    const inst = placedAt(this.b, w.node)!;
+    const img = this.nodes.get(w.node);
+    const lift = w.underfoot ? FIGURE_ART_H / ART_PX / T : img ? (img.displayHeight * img.originY) / T : 0;
+    return { x: inst.x + 0.5, y: inst.y + 0.9, lift: gainLift(lift) };
+  }
+
+  floated(events: readonly GameEvent[]): boolean {
+    return this.gains.has(events);
   }
 
   private workTick(s: GameSession): void {
@@ -6971,7 +6991,7 @@ export class WorldScene extends Phaser.Scene {
   /** Walked away, or something opened: the unit under way is dropped as if it had not begun; the ones before it stay. */
   private stopWork(s: GameSession, w: Auto): void {
     this.endWork(w);
-    s.cancelWork();
+    if (s.cancelWork()) this.gains.drop();
     this.faceFrame();
   }
 

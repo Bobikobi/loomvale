@@ -527,7 +527,7 @@ describe('the standard valley walk', () => {
         load: { base: 100, light_permille: 500, light_step_ms: tileMs, slow_walk_step_ms: 500 }, per_point: { might: 0 },
       } },
       player: { setVisible: noop }, cameras: { main: { startFollow: noop, fadeIn: noop } }, time: { now: 0 },
-      effects: { clear: noop }, fightWords: { clear: noop }, foeBars: { clear: noop },
+      effects: { clear: noop }, fightWords: { clear: noop }, gains: { clear: noop }, foeBars: { clear: noop },
       peek: { active: false, end: noop },
       loadClips: noop, refresh: noop, drawBody: noop, walkFrame: noop, faceFrame: noop,
       puffAt: noop, arrive: noop, canWalk: () => true,
