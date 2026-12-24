@@ -6,7 +6,7 @@
 import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
-import type { SteadyAir } from './air';
+import { rainAnswer, type SteadyAir } from './air';
 import { isOvercast } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
@@ -96,7 +96,7 @@ export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly Li
     glass: tint([1, 1, 1]),
     veil: Math.round(veilOf(o) * 100) / 100,
     veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
-    drops: Math.round(DROPS * Math.min(1, Math.max(0, o.rain))),
+    drops: Math.round(DROPS * rainAnswer(o.rain)),
     dropTint: tint(channels(RAIN_RGB)),
     sun: Math.round(sunPatch(rows, o) * 100) / 100,
   };
@@ -116,4 +116,33 @@ export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: 
   out.x = x + ((i * 5 + pass * 7) % w);
   out.y = y + Math.max(0, top);
   out.h = Math.max(0, Math.min(h, top + long) - Math.max(0, top));
+}
+
+/** A shaft of sun in a room's picture, in art pixels: its two sides at the row it leaves the window (`y0`), the row it ends on, and how far it goes right for each row it falls. */
+export interface Beam {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  lean: number;
+}
+
+/** The motes a shaft holds. */
+export const MOTES = 10;
+
+/**
+ * Where mote `i` of a shaft hangs at a time, written into `out`, and how much of it shows (0 to 1): it sinks slowly along the shaft, sways a little, comes out of the air at the top and goes back
+ * into it before the floor, and never leaves the shaft's sides. The time is all it reads: the same moment always shows the same dust.
+ */
+export function moteAt(b: Beam, i: number, ms: number, out: { x: number; y: number; a: number }): void {
+  const fall = 15000 + 2300 * (i % 4);
+  const turn = ms / fall + i * 0.618;
+  const pass = Math.floor(turn);
+  const t = turn - pass;
+  const lane = (i * 0.382 + pass * 0.29) % 1;
+  const sway = 0.06 * Math.sin(ms / 2300 + i * 1.7);
+  const y = b.y0 + t * (b.y1 - b.y0);
+  out.x = b.x0 + (b.x1 - b.x0) * (0.12 + 0.76 * lane + sway) + b.lean * (y - b.y0);
+  out.y = y;
+  out.a = Math.sin(Math.PI * t) * (0.55 + 0.3 * Math.sin(ms / 1500 + i * 2.3));
 }

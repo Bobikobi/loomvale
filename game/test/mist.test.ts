@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, MOTE_BESIDE, moteAt, moteInk } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, moteAt, moteBeside, moteFind, moteInk, motePocket } from '../src/mist';
 import { ART_PX } from '../src/walking';
 import overlay from '../src/generated/cast-scale.json';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -210,11 +210,13 @@ describe("the north meadow's mote", () => {
     expect(moteAt([10, 17], [11, 19], 5)).toEqual({ x: 11.5, y: 19.5 });
   });
 
+  const AXE = moteBeside('core/base-kit:items/axe');
+
   test('on a painted land it stands beside the find from the moment the find is within reach, and gets there without a jump', () => {
-    const at = (d: number) => moteAt([11 - d, 19], [11, 19], 5, MOTE_BESIDE);
+    const at = (d: number) => moteAt([11 - d, 19], [11, 19], 5, AXE);
     for (const d of [5, 3, 1, 0]) {
-      expect(at(d).x).toBeCloseTo(11.5 + MOTE_BESIDE[0]);
-      expect(at(d).y).toBeCloseTo(19.5 + MOTE_BESIDE[1]);
+      expect(at(d).x).toBeCloseTo(11.5 + AXE[0]);
+      expect(at(d).y).toBeCloseTo(19.5 + AXE[1]);
     }
     expect(at(7).y).toBe(19.5);
     for (let d = 7; d > 0; d -= 0.05) expect(Math.hypot(at(d).x - at(d - 0.05).x, at(d).y - at(d - 0.05).y)).toBeLessThan(0.08);
@@ -230,7 +232,7 @@ describe("the north meadow's mote", () => {
     expect(moteInk(r, 0).alpha).toBeGreaterThan(0);
   });
 
-  test('the star touches no find that lies on the ground', () => {
+  test('the star touches no find that lies on the ground, and stands within about 4 art px of it', () => {
     const finds = new Set(Object.values(b.treasures).filter((t) => !t.tool).map((t) => b.items[t.finds[0]!.item]!.sprite!));
     expect(finds.size).toBeGreaterThan(3);
     const [cos, sin] = [Math.cos((-FIND_LIES.tilt * Math.PI) / 180), Math.sin((-FIND_LIES.tilt * Math.PI) / 180)];
@@ -240,19 +242,76 @@ describe("the north meadow's mote", () => {
       const cast = (overlay as Record<string, { density?: number; ground_permille?: number }>)[ref];
       // art pixels (four a world pixel) to the picture's own pixels
       const px = (cast?.density ?? 4) / 4 / ((cast?.ground_permille ?? 1000) / 1000);
+      const beside = moteBeside(ref);
+      const inked = (artX: number, artY: number): boolean => {
+        const [ax, ay] = [artX * px, artY * px];
+        const u = Math.floor(png.width / 2 + ax * cos - ay * sin);
+        const v = Math.floor(png.height / 2 + ax * sin + ay * cos);
+        return u >= 0 && v >= 0 && u < png.width && v < png.height * FIND_LIES.shown && png.data[(v * png.width + u) * 4 + 3]! >= 8;
+      };
       const touched: string[] = [];
+      let gap = Infinity;
       for (let y = -r; y <= r; y++) {
         for (let x = -r; x <= r; x++) {
           if (moteInk(x, y).alpha === 0) continue;
-          const ax = (MOTE_BESIDE[0] * ART_PX + x) * px;
-          const ay = (MOTE_BESIDE[1] * ART_PX + y) * px;
-          const u = Math.floor(png.width / 2 + ax * cos - ay * sin);
-          const v = Math.floor(png.height / 2 + ax * sin + ay * cos);
-          if (u >= 0 && v >= 0 && u < png.width && v < png.height * FIND_LIES.shown && png.data[(v * png.width + u) * 4 + 3]! >= 8) touched.push(`${x},${y}`);
+          const [ax, ay] = [beside[0] * ART_PX + x, beside[1] * ART_PX + y];
+          if (inked(ax, ay)) touched.push(`${x},${y}`);
+          for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (inked(ax + dx, ay + dy)) gap = Math.min(gap, Math.hypot(dx, dy) - 1);
         }
       }
       expect(touched, ref).toEqual([]);
+      expect(gap, ref).toBeLessThan(5);
     }
+  });
+
+  describe('which find it leads to', () => {
+    const spots = () => Object.keys(b.instances).filter((id) => b.instances[id]!.kind === 'treasure');
+    const spotOf = (source: string) => spots().find((id) => b.instances[id]!.source === source)!;
+    const from = (pocket: string) => [b.pockets[pocket]!.wake.x, b.pockets[pocket]!.wake.y] as const;
+    const pick = (pocket: string, dark: boolean, o: { at?: readonly [number, number]; taken?: string; order?: string[] } = {}) => {
+      const s = started(pocket);
+      const state: State = o.taken === undefined ? s : { ...s, nodes: { ...s.nodes, [o.taken]: { ...s.nodes[o.taken], readyAt: 0, draws: 1 } as State['nodes'][string] } };
+      return moteFind(b, state, mistClears(b, state), o.at ?? from(pocket), dark, o.order ?? spots(), () => true);
+    };
+
+    test('only the north meadow has a mote: a find of its own lies outside its clear circle', () => {
+      expect(POCKETS.filter((p) => motePocket(b, p))).toEqual(['core/north-meadow']);
+    });
+
+    test('at the north meadow: the glint in the mist by day, the staff at her feet by dark, whatever order the finds come in', () => {
+      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
+      for (const order of [spots(), spots().reverse()]) {
+        expect(pick('core/north-meadow', false, { order })).toEqual({ id: glint, clear: false });
+        expect(pick('core/north-meadow', true, { order })).toEqual({ id: staff, clear: true });
+        expect(pick('core/north-meadow', true, { order, taken: staff })).toEqual({ id: glint, clear: false });
+      }
+    });
+
+    test('by dark the nearer of the two wins, and a find out of her sight is not marked', () => {
+      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
+      const at = b.instances[glint]!;
+      expect(pick('core/north-meadow', true, { at: [at.x, at.y - 1] })).toEqual({ id: glint, clear: false });
+      expect(pick('core/north-meadow', true, { at: [b.instances[staff]!.x + 9, b.instances[staff]!.y], taken: glint })).toBeUndefined();
+    });
+
+    test('with two finds in the mist, by dark the nearer of them is weighed against the one in the clear', () => {
+      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
+      const g = b.instances[glint]!;
+      const st = b.instances[staff]!;
+      const two = { ...b, instances: { ...b.instances, far: { ...g, x: g.x, y: g.y + 6 } } } as Bundle;
+      const s = started('core/north-meadow');
+      const at = [st.x, st.y + Math.ceil((g.y - st.y) / 2) + 1] as const;
+      expect(Math.hypot(g.x - at[0], g.y - at[1])).toBeLessThan(Math.hypot(st.x - at[0], st.y - at[1]));
+      expect(moteFind(two, s, mistClears(two, s), at, true, ['far', staff, glint], () => true)).toEqual({ id: glint, clear: false });
+    });
+
+    test.each(['core/west-bank', 'core/slid-bank'])('%s: no mote by day or by dark, as drawn', (p) => {
+      expect([pick(p, false), pick(p, true)]).toEqual([undefined, undefined]);
+    });
+
+    test('a find in the clear has its star beside it from any distance', () => {
+      expect(moteAt([4, 3], [8, 3], Infinity, moteBeside(undefined))).toEqual({ x: 8.5 + moteBeside(undefined)[0], y: 3.5 + moteBeside(undefined)[1] });
+    });
   });
 
   test('the glint hides in solid mist at wake, so the mote is its only sign', () => {
