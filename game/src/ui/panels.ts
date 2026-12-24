@@ -59,6 +59,7 @@ import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
 import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
+import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
 import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
@@ -109,6 +110,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
     el.prepend(layer.menu);
   }
   ui.push(layer);
+  if (header) markMore(body, box);
   (header ? closeBtn : box).focus({ preventScroll: true });
   return { layer, body, close: () => ui.pop(layer) };
 }
@@ -311,13 +313,15 @@ function bagFor(s: GameSession, render: () => void, options: {
         }
       },
     }, cells);
+    const gridRoom = h('div', { class: 'kit-grid-room' }, grid);
+    markMore(grid, gridRoom);
     return h('section', { class: 'kit-bag', 'aria-label': 'Bag' },
       h('div', { class: 'kit-bag-head' },
         h('div', { class: 'kit-filters' }, labels.map((label) =>
           h('button', { class: `kit-filter${filter === label ? ' on' : ''}`, type: 'button', onclick: () => { filter = label; render(); } }, label),
         )),
       ),
-      h('div', { class: 'kit-grid-room' }, grid),
+      gridRoom,
       h('div', { class: 'kit-foot' },
         loadChipFor(b, s.state),
         h('span', { class: 'kit-bar' }, h('i', { style: `width:${Math.round((used / Math.max(1, cap)) * 100)}%` })),
@@ -637,7 +641,7 @@ function openStall(ui: UI): void {
       h(
         'section',
         { class: 'shop-stall' },
-        h('h2', { class: 'ui-plaque cell-title' }, 'Trader'),
+        h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, 'Trader')),
         h('p', { class: 'kit-caption' }, 'Drag an item to a stall slot, or tap an item and then a slot.'),
         h('div', { class: 'shop-slots' }, slots),
         h(
@@ -651,6 +655,8 @@ function openStall(ui: UI): void {
       bag(),
       dialog,
     );
+    // the places and the note share one scroller: the mark stands beside it, since inside it would scroll away
+    markMore(p.body.querySelector<HTMLElement>('.window-top')!, p.body);
   };
 
   render();
@@ -897,7 +903,8 @@ export function openShop(ui: UI, npcId: string): void {
 
   const render = () => {
     const st = s.state;
-    const room = bagCapacity(b, st) - bagUsed(b, st);
+    // a bag can hold more than it has places for: it has none free, never less than none
+    const room = Math.max(0, bagCapacity(b, st) - bagUsed(b, st));
     const buyRow = (o: { item: string; price_mg: number }): HTMLElement => {
       const it = b.items[o.item];
       const opens = it?.tool ? toolOpens(b, st, it.tool.kind) : [];
@@ -949,7 +956,7 @@ export function openShop(ui: UI, npcId: string): void {
         : null;
     detail.clear();
     splitBody(p, h('section', { class: 'trader-stock' },
-      h('h2', { class: 'ui-plaque cell-title' }, title),
+      h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, title)),
       tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => {
         if (n === current) return;
         current = n as 'buy' | 'sell';
@@ -1236,6 +1243,8 @@ export function openMap(ui: UI): void {
       note = 'The empty corner is not on your map yet. Walk into town to find it.';
     }
 
+    // on a phone on its side the list is what scrolls: a tap on a low row must not throw it back to the top
+    const listAt = p.body.querySelector('.map-list')?.scrollTop ?? 0;
     p.body.replaceChildren(
       h(
         'div',
@@ -1255,6 +1264,8 @@ export function openMap(ui: UI): void {
       rows.length || regionRows.length ? h('div', { class: 'map-list' }, [...regionRows, ...rows]) : h('p', { class: 'map-empty' }, 'Nothing walked yet. The map draws only what you have walked; go and look.'),
       h('div', { class: 'map-foot' }, h('p', { class: 'map-status', 'aria-live': 'polite' }, note), action),
     );
+    const list = p.body.querySelector('.map-list');
+    if (list) list.scrollTop = listAt;
   };
 
   render();

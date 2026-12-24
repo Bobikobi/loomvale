@@ -1,15 +1,19 @@
 /** The first thing seen after waking is the race's own standing figure, never its retired walk sheet; a room shows her on the same sheets as the valley. */
+import { join } from 'node:path';
 import type { Bundle, SpriteInfo } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { readPng } from '../../tools/src/pngcache';
 import bundle from '../src/generated/bundle.json';
 import { app } from '../src/app';
 import { SAVE_KEY } from '../src/config';
 import { Session } from '../src/session';
 import { uiOriginals } from '../src/cast-scale-ui';
 import type { ClipSprite } from '../src/clips';
+import { bottomRow, topRow } from '../src/contact';
 import { WAKE_HOLD_MS, figureSheets, roomFigure } from '../src/figure-base';
 import { castScaled } from '../src/painted-scale';
-import { clipSole, nativeStep } from '../src/room-native';
+import { clipLay, clipSole, houseZoom, nativeStep, raceTall } from '../src/room-native';
+import { BODY } from '../src/room-house';
 import { WorldScene } from '../src/scenes/world';
 
 // everything of Phaser's, and every helper of the scene the test does not name, is a stand-in that takes any call
@@ -25,6 +29,7 @@ vi.mock('phaser', () => new Proxy({ default: stub } as Record<string | symbol, u
 
 const b = { ...bundle, sprites: castScaled({ ...bundle.sprites } as unknown as Record<string, SpriteInfo>) } as unknown as Bundle;
 const kit = 'core/base-kit:chars/';
+const chars = join(__dirname, '../../content/kit/core/chars');
 const player = (race: string) => ({ player: { race, look: 0, worn: {}, restored: [], bag: {}, attrs: {} } }) as unknown as Parameters<typeof figureSheets>[1];
 
 beforeEach(() => {
@@ -154,12 +159,30 @@ describe('a room', () => {
     const info = uiOriginals.get(`${kit}human_idle_front`) as ClipSprite;
     const scale = info.clip!.fit_permille! / 1000 / info.density;
     // the frame's row 118 lies 6.75 units over the origin
-    expect((clipSole(info.h, scale) * info.h - 118) * scale).toBeCloseTo(6.75, 6);
+    expect((clipSole(info.h, scale, 118) * info.h - 118) * scale).toBeCloseTo(6.75, 6);
     const key = `${kit}human_jog_left`;
     const native = (uiOriginals.get(key) as ClipSprite).clip!.travel_mpx!;
     const reduced = (b.sprites[key] as ClipSprite).clip!.travel_mpx!;
     expect(reduced).toBeLessThan(native);
     expect(nativeStep(b.sprites, uiOriginals, 'core/human', 'left')).toBeCloseTo(reduced / native, 9);
     expect(nativeStep(b.sprites, new Map(), 'core/human', 'left')).toBe(1);
+  });
+
+  test('a painted house draws the human as tall as its people and keeps every race at its height against the human, and a pose covers the ground of that size', () => {
+    const zoom = houseZoom(b.sprites, uiOriginals);
+    const tall = (race: string) => {
+      const key = roomFigure(b, player(race), 'down', '', () => true, at)!.key;
+      const info = (uiOriginals.get(key) ?? b.sprites[key]) as ClipSprite;
+      const png = readPng(join(chars, `${key.slice(kit.length)}.png`));
+      const alpha = (n: number, x: number, y: number): number => png.data[(y * png.width + n * info.w + x) * 4 + 3] ?? 0;
+      return (bottomRow(0, info.w, info.h, alpha) - topRow(0, info.w, info.h, alpha) + 1) * clipLay(info, 117, zoom).scale;
+    };
+    expect(tall('core/human')).toBeCloseTo(BODY, 1);
+    // the owner, 2026-12-14: the elf about 1.13 of the human, the skeleton about 0.81
+    expect(tall('core/elf') / BODY).toBeCloseTo(1.13, 2);
+    expect(tall('core/skeleton') / BODY).toBeCloseTo(0.81, 2);
+    expect(raceTall(b.sprites, uiOriginals, 'core/elf')).toBeCloseTo(1.13, 2);
+    expect(raceTall(b.sprites, uiOriginals, 'core/skeleton')).toBeCloseTo(0.81, 2);
+    expect(nativeStep(b.sprites, uiOriginals, 'core/human', 'left', zoom)).toBeCloseTo(nativeStep(b.sprites, uiOriginals, 'core/human', 'left') / zoom, 9);
   });
 });

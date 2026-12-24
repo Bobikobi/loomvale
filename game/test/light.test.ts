@@ -25,7 +25,8 @@ import {
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar, standSole } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
-import { skyLook } from '../src/rain';
+import { newSteadyAir, steadyAir, steadyCard } from '../src/air';
+import { isOvercast } from '../src/painted-sun';
 import { SQUASH } from '../src/ring.js';
 import lightTables from '../src/painted-light.json';
 import params from '../../content/core/params.json';
@@ -339,9 +340,10 @@ describe('the sun dust', () => {
     expect(sunDustAt(17 * 60, true, false, false)).toBe(false);
   });
 
+  const behind = (sky: 'clear' | 'rain' | 'fog') => isOvercast(steadyAir(sky, 0, steadyCard(undefined), newSteadyAir()).light);
   test('never in rain or fog, though their skies are full of cloud', () => {
-    for (const sky of ['rain', 'fog'] as const) expect(sunDustAt(17 * 60, true, true, skyLook(sky, undefined).overcast), sky).toBe(false);
-    expect(sunDustAt(17 * 60, true, true, skyLook('clear', undefined).overcast)).toBe(true);
+    for (const sky of ['rain', 'fog'] as const) expect(sunDustAt(17 * 60, true, true, behind(sky)), sky).toBe(false);
+    expect(sunDustAt(17 * 60, true, true, behind('clear'))).toBe(true);
   });
 });
 
@@ -710,6 +712,26 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
   test('the painted fog stands over the pool, and over every piece on the land', () => {
     expect(NIGHT_LAYERS.fog).toBeGreaterThan(NIGHT_LAYERS.pool);
     expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
+  });
+
+  test("a wolf's red eye stands over the mist, for every wolf: the one hint of a body the mist hides", () => {
+    expect(NIGHT_LAYERS.eye).toBeGreaterThan(paintedFogDepth());
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    // made for any predator with its drawn sheets, not only for one that walks a round, and placed for both kinds by one function
+    expect(src).toMatch(/const gaze = rule && creature \? [^\n]*setDepth\(NIGHT_LAYERS\.eye\)/);
+    expect(src.match(/this\.placeGaze\(h, found, /g)?.length).toBe(2);
+  });
+
+  test("the same eye never shows through what stands before the wolf, and asking so starts no read of a picture", () => {
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    expect(src).toMatch(/\.setVisible\(!this\.gazeCovered\(h, x, y\)\)/);
+    expect(src).toMatch(/painted\.standsOver\(x, y, depth, true\)/);
+    const painted = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
+    // each place that would read a picture gives its answer first when only what is known may be used
+    const asks = painted.slice(painted.indexOf('  standsOver(x: number'), painted.indexOf('  private stepWind('));
+    expect(asks).toMatch(/if \(known && !alphaKnown\(source\)\) return false;\n\s+const sheet = sheetAlpha\(source\)/);
+    expect(asks).toMatch(/if \(!got && known\) return false;\n\s+if \(!got\) this\.airFrames\.set/);
+    expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
   });
 
   test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {

@@ -1,0 +1,119 @@
+/**
+ * What a room's window shows, as numbers (the owner, 23.12): the hours, day and night, and the valley's weather pass in it. Pure, so a test holds the rule; house-room.ts draws it. Every number is read
+ * from where the valley reads its own: the hour's light from the land's light table (painted-light.json, painted-table.ts), its grade (grade-shader.ts), the day's sky from rain.ts
+ * and the mist from the places the valley leaves clear. No colour of an hour is written here.
+ */
+import type { LightRow } from './painted';
+import { lightRowsOf, litAt } from './painted-table';
+import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
+import type { SteadyAir } from './air';
+import { isOvercast } from './painted-sun';
+import { BANK_RGB, fogStrength } from './sky';
+import { RAIN_RGB, bankFog } from './rain';
+
+/** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
+export interface Outside {
+  minute: number;
+  /** 0 by day, 1 at night (light.ts nightAt) */
+  night: number;
+  /** the share of direct sun, 1 under a clear sky (air.ts `light`) */
+  light: number;
+  /** the rain's share of the decided look, 0 on a dry day */
+  rain: number;
+  /** how thick the banks lie, 0 to 1 */
+  fog: number;
+  /** how thick the valley's own mist lies before the window, 0 to 1 */
+  mist: number;
+}
+
+export interface WindowLook {
+  /** what the painted noon in the panes is multiplied by */
+  glass: number;
+  /** the mist over the panes: its colour, and how much of them it hides */
+  veil: number;
+  veilTint: number;
+  /** streaks of rain on the glass now, and their colour */
+  drops: number;
+  dropTint: number;
+  /** the sun's patch on the floor and on the window's own wood, 0 to 1: none at night, under an overcast sky or in thick mist */
+  sun: number;
+}
+
+type Rgb = readonly [number, number, number];
+
+/** The most streaks a window holds. */
+export const DROPS = 8;
+/** The most of the view the mist hides: the shape of the land stays. */
+const VEIL_MOST = 0.86;
+/** The hour the panes were painted at, in a clear sky. */
+const PAINTED_AT = 13 * 60;
+/** A middle tone, to read the light on. */
+const TONE = 0.55;
+
+/** The colour a middle tone of the land has at a minute, under this sky, as the valley's own light and grade give it. */
+export function landTone(rows: readonly LightRow[], minute: number, light: number): Rgb {
+  const l = litAt(rows, minute);
+  const sun = l.elev * light;
+  const lit = [0, 1, 2].map((c) => Math.min(1, TONE * (l.amb[c]! + l.sun[c]! * sun))) as [number, number, number];
+  return applyGrade(lit, gradeAt(rows as readonly { minute: number; grade?: Partial<GradeRow> }[], minute));
+}
+
+const hex = (c: readonly number[]): number => c.reduce((n, v) => n * 256 + Math.round(255 * Math.min(1, Math.max(0, v))), 0);
+const channels = (c: number): Rgb => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+
+/**
+ * The banks and the mist a window looks on. `drawn` is how thick the valley's mist lies before it, undefined where the land draws neither mist nor banks (a painted land): then only a day of fog
+ * is seen, and never the hour's banks nor the mist of the map's edge, which would stand white in the panes at noon with a clear valley outside the door.
+ */
+export function hazeOutside(minute: number, air: Pick<SteadyAir, 'mist'>, fogLook: number, drawn: number | undefined): Pick<Outside, 'fog' | 'mist'> {
+  return { fog: bankFog(drawn === undefined ? 0 : fogStrength(minute), air.mist, fogLook), mist: drawn ?? 0 };
+}
+
+/** How much of the sky before the window is hidden: a pane looks along the banks and not down through them, so the same fog lies twice in its way. */
+export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
+  const thick = Math.max(1 - (1 - o.fog) ** 2, o.mist);
+  return VEIL_MOST * Math.min(1, Math.max(0, thick));
+}
+
+/** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist. */
+export function sunPatch(rows: readonly LightRow[], o: Outside): number {
+  if (isOvercast(o.light)) return 0;
+  const most = Math.max(...rows.map((r) => r.al));
+  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST)) : 0;
+}
+
+/**
+ * The window now. `shade` is what the room's night leaves of the wall around the window (room-shade.ts), per channel: the shade lies over the panes too, so they are given back what it will
+ * take, and the night outside is dark once and not twice.
+ */
+export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly LightRow[] = lightRowsOf({ id: '' })): WindowLook {
+  const noon = landTone(rows, PAINTED_AT, 1);
+  const now = landTone(rows, o.minute, o.light);
+  const back = shade.map((s) => 1 / Math.max(0.05, 1 + (s - 1) * o.night));
+  const light = now.map((v, c) => v / noon[c]!);
+  const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
+  return {
+    glass: tint([1, 1, 1]),
+    veil: Math.round(veilOf(o) * 100) / 100,
+    veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
+    drops: Math.round(DROPS * Math.min(1, Math.max(0, o.rain))),
+    dropTint: tint(channels(RAIN_RGB)),
+    sun: Math.round(sunPatch(rows, o) * 100) / 100,
+  };
+}
+
+/** One pane of a window, in the window's art pixels. */
+export type Pane = readonly [x: number, y: number, w: number, h: number];
+
+/** Where streak `i` is at a time, written into `out`: it falls down its own pane from the top edge to the bottom one and is as long as the pane has room for, so nothing of it is outside the glass. */
+export function dropAt(panes: readonly Pane[], i: number, ms: number, out: { x: number; y: number; h: number }): void {
+  const [x, y, w, h] = panes[i % panes.length]!;
+  const long = 5;
+  const fall = 520 + 90 * (i % 3);
+  const turn = ms / fall + i * 0.37;
+  const pass = Math.floor(turn);
+  const top = Math.floor((turn - pass) * (h + long)) - long;
+  out.x = x + ((i * 5 + pass * 7) % w);
+  out.y = y + Math.max(0, top);
+  out.h = Math.max(0, Math.min(h, top + long) - Math.max(0, top));
+}

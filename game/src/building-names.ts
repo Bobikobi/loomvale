@@ -7,15 +7,10 @@
  */
 import type { Bundle, Slot } from '@game/kernel';
 
-import { slotContent } from './places';
+import { NAME_HELD, isVacantPost, slotContent } from './places';
 
 /** The slot kinds that stand as a building: a house, a stall, the bridge and the arch (houses and stalls are `npc` and `building`, the bridge and the arch `restore`). */
 export const BUILDING_KINDS: readonly Slot['kind'][] = ['npc', 'building', 'restore'];
-
-/** Slots that show nothing for now, with the reason: their houses get a use in the owner's talk (the manager, 20.12). Take a slot off this list when its use is decided. */
-export const NAME_HELD: Readonly<Record<string, string>> = {
-  'core/town-edge': 'its two houses have no decided use yet; nothing is shown, its label "Ruined house" included',
-};
 
 /**
  * A slot that is not a building (a resource, a camp, an area) and that a creator other than core filled: nobody loses their credit (the manager, 20.12). Nothing floats over it; a press on its
@@ -54,8 +49,9 @@ export interface BuildingCard {
   builtBy: string;
 }
 
-/** The name of a slot: its own label, else the title of what fills it. */
+/** The name of a slot: its own label, else the title of what fills it. A townsperson's place nobody fills has none. */
 export function nameOf(b: Bundle, slot: Slot): string | undefined {
+  if (isVacantPost(b, slot)) return undefined;
   return slot.label ?? slotContent(b, slot.id)?.title;
 }
 
@@ -71,7 +67,7 @@ export function namedBuildings(b: Bundle): NamedBuilding[] {
 export function unnamedBuildings(b: Bundle): { slot: string; kind: Slot['kind']; why: string }[] {
   return b.map.slots
     .filter((s) => BUILDING_KINDS.includes(s.kind) && !isNamedBuilding(b, s))
-    .map((s) => ({ slot: s.id, kind: s.kind, why: s.reserved !== undefined ? `reserved: ${s.reserved}` : (NAME_HELD[s.id] !== undefined ? `held: ${NAME_HELD[s.id]}` : 'no label and nothing fills it') }));
+    .map((s) => ({ slot: s.id, kind: s.kind, why: s.reserved !== undefined ? `reserved: ${s.reserved}` : (NAME_HELD[s.id] !== undefined ? `held: ${NAME_HELD[s.id]}` : (isVacantPost(b, s) ? 'vacant: no townsperson stands there yet' : 'no label and nothing fills it')) }));
 }
 
 /** Tiles between a tile and a building's footprint, the longer of the two axes; 0 inside it. */
