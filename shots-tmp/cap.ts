@@ -36,8 +36,8 @@ try {
     if (only && !only.includes(s.name)) continue;
     if (process.env.SKIP_DONE && s.shots.length && s.shots.every((x) => existsSync(join(OUT, `${x.id}.png`)))) continue;
     if (Date.now() > DEADLINE) { late = true; break; }
-    const phone = s.view === 'phone';
-    const page = await browser.newPage(phone ? { width: 844, height: 390, mobile: true, scale: 2 } : { width: 1920, height: 1080, mobile: false });
+    const phone = s.view !== 'desk' && s.view !== undefined;
+    const page = await browser.newPage(phone ? { width: 844, height: 390, mobile: true, scale: String(s.view) === 'x3' ? 3 : 2 } : { width: 1920, height: 1080, mobile: false });
     try {
       const t0 = Date.now();
       await page.send('Storage.clearDataForOrigin', { origin: new URL(local.url).origin, storageTypes: 'all' }); /* an older game kept here asks 'start anew?' */ await page.goto(`${local.url}?debug&seed=${s.seed ?? 6}${s.query ?? '&sky=clear&cloud=0'}`);
