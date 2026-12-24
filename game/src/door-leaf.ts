@@ -232,7 +232,7 @@ export function insideAt(inside: readonly [number, number, number], x: number, y
 
 /**
  * The warm light of a lit room, as an unlit image over the freed part of the opening (the manager, 19.12: at night with the house's window lit the room itself is lit, warm,
- * brightest from the foot of the back wall down and darker toward the lintel, a little spilling over the sill; with the window dark the room is dark). The image's alpha (0-255): ROOM_BASE everywhere in the opening, rising
+ * its colours darker toward the lintel, a little spilling over the sill; with the window dark the room is dark). The image's alpha (0-255): ROOM_BASE everywhere in the opening, rising
  * to ROOM_PEAK in the middle (an ellipse), the far jamb's REVEAL_COLS columns at ROOM_JAMB of that, and SPILL_UPPER / SPILL_LOWER on the two threshold rows. ROOM_PEAK stays under GLOW_FLOOR, so
  * the room is never brighter than the lit window beside the door.
  */
