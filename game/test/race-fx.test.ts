@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { AIR_JUMP, ELF_LIGHT, ELF_OUT, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfShare, glowFade, glowTexel, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
-import { FLAME_LEVELS, PAINTED_LIGHTS, lightDepth, lightNow } from '../src/light';
+import { AIR_JUMP, ELF_LIGHT, ELF_OUT, ELF_STEPS, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfLightOf, elfShare, glowFade, glowTexel, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
+import { FLAME_LEVELS, PAINTED_LIGHTS, lampOf, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
 const W = 16;
@@ -32,6 +32,22 @@ describe('the elf light', () => {
   test('is steady: its radius and strength are the same at every flame level', () => {
     for (let l = -FLAME_LEVELS; l <= FLAME_LEVELS; l++) expect(lightNow(PAINTED_LIGHTS.elf, l)).toEqual(lightNow(PAINTED_LIGHTS.elf, 0));
   });
+  test('is narrower and weaker than a torch, improved or not', () => {
+    const luma = (kind: 'elf' | 'elf_grown' | 'torch', share = 1): number => {
+      const c = lampOf(kind, true);
+      return (0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!) * PAINTED_LIGHTS[kind].strength * share;
+    };
+    for (const kind of ['elf', 'elf_grown'] as const) {
+      expect(PAINTED_LIGHTS[kind].reach).toBeLessThanOrEqual(0.8 * PAINTED_LIGHTS.torch.reach);
+      expect(luma(kind, ELF_LIGHT.a)).toBeLessThan(luma('torch') / 2);
+    }
+    expect(luma('elf_grown')).toBeGreaterThan(luma('elf'));
+  });
+  test('takes another strength for a still only where the trial has the light', () => {
+    expect(elfLightOf('?elflight=0.45&elfgrown', 'c')).toEqual({ share: 0.45, kind: 'elf_grown' });
+    expect(elfLightOf('?elflight=7', 'a')).toEqual({ share: ELF_LIGHT.a, kind: 'elf' });
+    for (const fx of [0, 'b'] as const) expect(elfLightOf('?elflight=0.45', fx).share).toBe(0);
+  });
   test('is nothing by day and its own share at night', () => {
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 0)).toBe(0);
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 1)).toBeCloseTo(ELF_LIGHT[1], 9);
@@ -42,6 +58,17 @@ describe('the elf light by another light', () => {
   test('is whole away from any, falls evenly, and is gone well before the other is full', () => {
     expect([0, ELF_OUT / 2, ELF_OUT, 1, 1.4].map((l) => elfShare(0.4, l))).toEqual([0.4, 0.2, 0, 0, 0]);
     expect(ELF_OUT).toBeLessThanOrEqual(0.5);
+  });
+  test('goes down in sixteenths, so a pool is not filled anew at every step she takes', () => {
+    const seen = new Set(Array.from({ length: 4001 }, (_, i) => elfShare(1, (i / 4000) * ELF_OUT)));
+    expect([...seen].every((v) => Number.isInteger(v * ELF_STEPS))).toBe(true);
+    expect(seen.size).toBe(ELF_STEPS + 1);
+  });
+  test('does not come and go on one spot: once out it waits for two steps', () => {
+    const edge = ELF_OUT * (1 - 1 / ELF_STEPS);
+    expect(elfShare(1, edge)).toBeCloseTo(1 / ELF_STEPS, 9);
+    expect(elfShare(1, edge, true)).toBe(0);
+    expect(elfShare(1, ELF_OUT * (1 - 2 / ELF_STEPS), true)).toBeCloseTo(2 / ELF_STEPS, 9);
   });
 });
 

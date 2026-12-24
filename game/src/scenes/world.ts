@@ -76,7 +76,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { ELF_LIGHT, SMOKE, airOf, elfShare, raceFxOf } from '../race-fx';
+import { SMOKE, airOf, elfLightOf, elfShare, raceFxOf } from '../race-fx';
 import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
@@ -6320,6 +6320,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** the race effects' trial (race-fx.ts RaceFx), 0 off */
   readonly raceFx = raceFxOf(window.location.search);
+  private readonly elfLight = elfLightOf(window.location.search, this.raceFx);
+  /** another light had put the elf's own out in the last frame */
+  private elfOut = false;
   private raceSmoke?: RaceSmoke;
   /** a rig's lever: more bodies that smoke, beside hers */
   smokers: SmokeSource[] = [];
@@ -6526,11 +6529,13 @@ export class WorldScene extends Phaser.Scene {
       const gr = 4;
       const lights: PoolLight[] = [];
       const q = new URLSearchParams(window.location.search);
+      const elfLit = this.elfLight.share > 0 && !this.falling && s.state.player.race === 'core/elf';
       if (lit) {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
         // its pool lies on the ground under it, from her feet as the sheet stands them, held while she walks: the torch out in her right hand (heldLight)
-        if (held !== 'none') lights.push({ ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
+        // the elf's own light takes a lantern's place; a torch in the hand takes the elf light's
+        if (held !== 'none' && (held === 'torch' || !elfLit)) lights.push({ ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
         const t = q.get('testlight');
         if (t) {
@@ -6554,11 +6559,11 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
-      // the elf's own white light lies where a light she holds does, and goes out inside a stronger one: a lantern of hers, a lamp or a fire she stands by
-      const own = ELF_LIGHT[this.raceFx];
-      if (own > 0 && !this.falling && s.state.player.race === 'core/elf') {
-        const share = elfShare(own, poolLevelAt(this.player.x, this.player.y, lights, this.night, POOL_ART));
-        if (share > 0) lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'elf', seed: 0, share });
+      // the elf's own white light lies where a light she holds does, never beside one, and goes out inside a stronger one: a lamp or a fire she stands by
+      if (elfLit && !lights.some((l) => l.held)) {
+        const share = elfShare(this.elfLight.share, poolLevelAt(this.player.x, this.player.y, lights, this.night, POOL_ART), this.elfOut);
+        this.elfOut = share === 0;
+        if (share > 0) lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: this.elfLight.kind, seed: 0, share });
       }
       const given = poolLightsUnder(painted.hold, lights);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)

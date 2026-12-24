@@ -293,7 +293,7 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'elf';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'elf' | 'elf_grown';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -311,8 +311,10 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
-  // the elf's own light (DECISIONS 2026-11-12, the trait of the race): steady, as wide as the lantern's, and white on the ground: added to a blue night, so blue itself, or it would lift the red and green most and turn grass yellow; how strong it burns is the light's `share` (race-fx.ts ELF_LIGHT)
-  elf: { lamp: [0.54, 0.66, 1], reach: 1, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
+  // the elf's own light (DECISIONS 2026-11-12, the trait of the race; the owner 24.12: weaker than a torch, and it can be improved): steady, narrower than any light a hand holds, and white on the ground: added to a blue night, so blue itself, or it would lift the red and green most and turn grass yellow; how strong it burns is the light's `share` (race-fx.ts ELF_LIGHT)
+  elf: { lamp: [0.54, 0.66, 1], reach: 0.7, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
+  // the same light once improved: a little wider and stronger, still under the torch. The kind is in the pool's key, so the change fills everything once
+  elf_grown: { lamp: [0.54, 0.66, 1], reach: 0.8, strength: 1.25, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /**
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).

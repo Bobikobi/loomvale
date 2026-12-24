@@ -14,17 +14,27 @@ export function raceFxOf(search: string): RaceFx {
   return v === '1' ? 1 : v === '2' ? 2 : v === 'a' || v === 'b' || v === 'c' ? v : 0;
 }
 
-/** The elf's light: the share of its row's strength at each trial strength (the lantern's is 1). */
-export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46, a: 0.46, b: 0, c: 0.23 };
+/** The elf's light on the ground: the share of its row's strength at each trial strength, about a third of what a torch adds; version c lays the same light under the glow on the body. */
+export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46, a: 0.3, b: 0, c: 0.3 };
+
+/** Another share of the elf's light for a still (`elflight=0.45`), and the improved light (`elfgrown`). */
+export function elfLightOf(search: string, fx: RaceFx): { share: number; kind: 'elf' | 'elf_grown' } {
+  const q = new URLSearchParams(search);
+  const v = Number(q.get('elflight') ?? NaN);
+  return { share: ELF_LIGHT[fx] > 0 && v > 0 && v <= 1 ? v : ELF_LIGHT[fx], kind: q.has('elfgrown') ? 'elf_grown' : 'elf' };
+}
 
 /**
  * The elf's light where other lights lie on her at `level` (0 to 1, pool-casters.ts poolLevelAt): it goes out as they come up. Two pools keep the brighter of the two colour by colour,
  * so a white light left inside a lantern's or a lamp's gave it only blue, and the ground and her skin turned pink. At a lamp's edge (level 0.27, the wall at 11,6) a fade as slow
  * as the lamp's rise still did: hue 10 on stones that are 24 today. So hers is gone from `ELF_OUT` of a full light on.
+ * It goes down in `ELF_STEPS` steps (each step fills its pool once), by the place alone; and once out it comes back only two steps up, so it does not come and go on one spot.
  */
 export const ELF_OUT = 1 / 3;
-export function elfShare(own: number, level: number): number {
-  return own * (1 - Math.max(0, Math.min(1, level / ELF_OUT)));
+export const ELF_STEPS = 16;
+export function elfShare(own: number, level: number, wasOut = false): number {
+  const step = Math.round(ELF_STEPS * (1 - Math.max(0, Math.min(1, level / ELF_OUT))));
+  return step <= 0 || (wasOut && step < 2) ? 0 : (own * step) / ELF_STEPS;
 }
 
 /** The trails behind a body that goes, one a height: joined to the body, narrowing, bending slowly, gone when it stands. Each is a chain of `links` small drawings with a firm edge. */
