@@ -164,6 +164,21 @@ export function bottomRow(f: number, w: number, h: number, alphaAt: (f: number, 
   return -1;
 }
 
+/** the highest opaque row of one frame (-1 when it is empty) */
+export function topRow(f: number, w: number, h: number, alphaAt: (f: number, x: number, y: number) => number): number {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alphaAt(f, x, y) > 32) return y;
+  return -1;
+}
+
+/**
+ * How a sheet is drawn so that its standing figure is `tall` high with its soles on the sprite's point: the scale of a sheet row and the origin's share of the frame. The sheets
+ * draw the same person at different heights (a race, a worn set), so one number for all of them made a figure grow or shrink as it stopped. undefined for an empty frame.
+ */
+export function standTall(rows: { top: number; bottom: number; h: number }, tall: number): { scale: number; origin: number } | undefined {
+  if (rows.top < 0) return undefined;
+  return { scale: tall / (rows.bottom - rows.top + 1), origin: (rows.bottom + SOLE_BELOW_BOTTOM) / rows.h };
+}
+
 /**
  * Where the drawn feet are across a frame: for each frame the middle of the opaque columns in its lowest three opaque rows, the median over
  * the frames, in art pixels from the frame's middle (negative = left). `alphaAt(frame, x, y)` reads one pixel of one frame.
