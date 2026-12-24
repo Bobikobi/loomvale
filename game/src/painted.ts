@@ -51,7 +51,7 @@ import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from '.
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
-import { PaintedRain } from './painted-rain';
+import { PaintedRain, RAIN_TRIAL } from './painted-rain';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -5672,7 +5672,7 @@ export class PaintedMount {
    */
   private stepRain(time: number): void {
     const w = this.world;
-    if (this.hold.has('air')) {
+    if (this.hold.has('air') && !RAIN_TRIAL) {
       this.rain?.hide();
       w.hearRain(-1);
       return;

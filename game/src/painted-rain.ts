@@ -161,13 +161,26 @@ export interface RainNow {
   lights: readonly RainLight[];
 }
 
+/** TRIAL: the night's opacity times `k` away from the lights, up to the noon streak's own inside one. */
+function trialAlpha(own: number, k: number, night: number, lit: number): number {
+  const noon = Math.min(1, own * RAIN_LOOK.dayAlpha);
+  const dark = Math.min(noon, own * NIGHT_ALPHA * k);
+  return noon + (dark + (noon - dark) * lit - noon) * night;
+}
+
 /** How much of a light's pool lies at a world point, 0 to 1: the pool's own ground curve at the distance in art px. */
 export function litBy(l: RainLight, x: number, y: number): number {
   return Math.min(1, l.strength * poolGroundLevel(Math.hypot(x - l.x, y - l.y) * ART, l.radius));
 }
 
+/** TRIAL, never lands: `?rainn=today|x15|x22|none` draws one frozen moment of the rain (the same drops for every value) at that night opacity. */
+export const RAIN_TRIAL = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rainn');
+const TRIAL_K: Readonly<Record<string, number>> = { x15: 1.5, x22: 2.2 };
+const SHOT_MS = 8000;
+
 export class PaintedRain {
-  private readonly field: RainField;
+  private field: RainField;
+  private shotKey = '';
   private readonly streaks: Phaser.GameObjects.Image[] = [];
   /** the image each drop slot holds now (an index of `streaks`) or -1, and the images no drop holds: an image is held only by a streak that shows, so the pool is the most streaks seen at once */
   private readonly held = new Int32Array(DROPS_MAX).fill(-1);
@@ -179,9 +192,9 @@ export class PaintedRain {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    kindAt: KindAt,
+    private readonly kindAt: KindAt,
     /** whether anything drawn over the ground has a pixel at the world point (painted.ts `standsOver`) */
-    covered: (x: number, y: number) => boolean,
+    private readonly covered: (x: number, y: number) => boolean,
   ) {
     this.field = new RainField(seeded(1307_2), kindAt, covered);
   }
@@ -234,8 +247,17 @@ export class PaintedRain {
     }
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
-    const f = this.field;
-    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: 1 + (RAIN_LOOK.dayDrops - 1) * (1 - night) });
+    let f = this.field;
+    const more = 1 + (RAIN_LOOK.dayDrops - 1) * (1 - night);
+    if (RAIN_TRIAL) {
+      const key = [view.x, view.y, view.width, view.height, zoom, night].map((v) => v.toFixed(2)).join();
+      if (key !== this.shotKey) {
+        this.shotKey = key;
+        f = this.field = new RainField(seeded(1307_2), this.kindAt, this.covered);
+        for (let t = 16; t <= SHOT_MS; t += 16) f.step({ now: t, view, zoom, target: this.share, windX, more });
+      }
+      time = SHOT_MS;
+    } else f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more });
     const dim = 1 + (NIGHT_ALPHA - 1) * night;
     const lift = liftOf(night);
     // by day the streak is wider, stronger and lighter, the drops more and the marks stronger, fading to the band's own look as the night comes (rain-core.ts RAIN_LOOK)
@@ -243,6 +265,7 @@ export class PaintedRain {
     const wideK = 1 + (RAIN_LOOK.dayWidth - 1) * day;
     const alphaK = 1 + (RAIN_LOOK.dayAlpha - 1) * day;
     const markK = 1 + (RAIN_LOOK.dayMark - 1) * day;
+    const trialK = RAIN_TRIAL ? TRIAL_K[RAIN_TRIAL] : undefined;
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
@@ -269,7 +292,7 @@ export class PaintedRain {
         .setRotation(Math.atan2(-own, 1))
         // the length is the reference length grown with the zoom (in `step`); the width stays a screen width of 1 to 2 px at any zoom, as a drop's trail is a line, not a body
         .setScale((n.width * wideK) / zoom, (n.length * n.cut) / STREAK_PX / zoom)
-        .setAlpha(Math.min(1, n.alpha * alphaK) * (dim + (1 - dim) * lit))
+        .setAlpha(RAIN_TRIAL === 'none' ? 0 : trialK ? trialAlpha(n.alpha, trialK, night, lit) : Math.min(1, n.alpha * alphaK) * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
     const marks = f.marks;
