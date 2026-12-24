@@ -5,7 +5,7 @@ import { fitFrame } from '../src/peek';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
-const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
+const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { sha256: string; w: number; h: number; rows: number[][] };
 const alpha = new Uint8Array(fix.w * fix.h);
 fix.rows.forEach((runs, y) => {
   let x = 0;
@@ -59,6 +59,11 @@ const inside = (r: PxRect, x: number, y: number): boolean => x >= r.x && x < r.x
 describe('the still water draws only where the shader can write', () => {
   const all = UNITS.map((u) => unitRects(reach, u));
 
+  it('reads the field the valley ships: a new field in the land\'s manifest needs this fixture made again', () => {
+    const ships = JSON.parse(readFileSync(new URL('../painted/valley-v1.json', import.meta.url), 'utf8')) as { files: { path: string; sha256: string }[] };
+    expect(ships.files.find((f) => f.path === 'tiles/still-field.png')?.sha256).toBe(fix.sha256);
+  });
+
   it('holds every pixel the shader can write, on the real valley, in rectangles of its own unit that do not overlap', () => {
     let writes = 0;
     UNITS.forEach((u, n) => {
@@ -105,9 +110,9 @@ describe('the still water draws only where the shader can write', () => {
     }
     console.log(lines.join('\n'));
     const whole = UNITS.reduce((s, u) => s + u.w * u.h, 0);
-    expect(all.reduce((s, rs) => s + area(rs), 0) / whole).toBeLessThan(0.14);
+    expect(all.reduce((s, rs) => s + area(rs), 0) / whole).toBeLessThan(0.15); // reads 14.2%: the water reaches the painted shore (#1898); it was 12.0% while the shore's strip stayed dry
     expect(all[3]).toEqual([]);
-    expect(share['camp']!).toBeLessThan(0.3);
+    expect(share['camp']!).toBeLessThan(0.39); // reads 37.4%, for the same reason; it was 28.8%, and most of the growth is dry ground inside the rectangles, where the shader leaves early
     expect(share['meadow']!).toBeLessThan(0.2);
     expect(share['town (tile 18,3)']!).toBeLessThan(0.05);
   });
