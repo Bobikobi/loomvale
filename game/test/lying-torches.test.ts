@@ -123,7 +123,7 @@ describe('the torch on the ground', () => {
     expect([Math.floor(pool.x / 16), Math.floor(pool.y / 16)]).toEqual(at);
     expect(lights[0]).toMatchObject({ kind: 'fire', on: true, ground: false });
     // its shadow lies under the stick, and goes with it
-    expect(shadows).toEqual([expect.objectContaining({ alive: true, x: (at[0] + 0.5) * 16 - 0.125, y: (at[1] + 0.5) * 16 + 0.625 })]);
+    expect(shadows).toEqual([expect.objectContaining({ alive: true, x: (at[0] + 0.5) * 16 - 0.125, y: (at[1] + 0.5) * 16 + 0.375 })]);
     expect(shadows[0]!.depth!).toBeLessThan(1);
     torches.frame(s, until, 0, 5, () => true);
     expect(made.filter((o) => o.alive)).toHaveLength(0);

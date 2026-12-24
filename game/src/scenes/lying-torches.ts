@@ -107,7 +107,7 @@ export class LyingTorches {
       const y = (torch.at[1] + 0.5) * T - half;
       const stick = torchImage(this.scene).setPosition(x, y).setRotation(LYING_TURN).setDepth(this.depth);
       const v = this.burn(seedOf(torch), stick);
-      v.shadow = this.scene.add.ellipse(x, y + 0.75, SHADOW[0], SHADOW[1], INK, 0.35).setDepth(this.depth - 0.01);
+      v.shadow = this.scene.add.ellipse(x, y + 0.5, SHADOW[0], SHADOW[1], INK, 0.35).setDepth(this.depth - 0.01);
       const foot = flameFoot(x, y, LYING_TURN, baseOf(stick));
       this.lay(v, foot, foot.y, 1);
       v.depth = y + half;
