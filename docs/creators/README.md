@@ -176,7 +176,7 @@ Save this as `content/extensions/<your-handle>/recipes/reed-whistle.json`, with 
 
 The item ids you can ask for are in the files of `content/core/`. Keep the recipe: an item that no recipe, node, find, quest or shop gives still passes the check, but no player can ever hold it.
 
-Run `pnpm check`. It passes with the core's reed picture. For your own picture, on a clear or plain background:
+Run `pnpm check`. It passes with the core's reed picture, and a warning says that the whistle still shows another item's picture. For your own picture, on a clear or plain background:
 
 ```bash
 pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64

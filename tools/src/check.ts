@@ -62,6 +62,7 @@ import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
 import { checkPlay, rewardItems } from './play';
 import { checkDeadProps } from './deadprops';
+import { borrowedIssues } from './borrowed-pictures';
 import { twinIssues } from './twins';
 import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
@@ -136,6 +137,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkDeadProps(b, assembled.origin));
     // the list of waiting pairs is the repo's own valley's, so a test's copy or a world of its own is not held to it
     if (root === undefined) issues.push(...twinIssues(b, assembled.origin, REPO_ROOT));
+    // so is the list of the items that still show another item's picture
+    if (root === undefined) issues.push(...borrowedIssues(b, assembled.origin, REPO_ROOT));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
