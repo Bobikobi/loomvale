@@ -135,7 +135,7 @@ describe('how he changes place', () => {
 });
 
 describe("the lamp in his window", () => {
-  const minute = () => b.params.day_length_ms / 1440;
+  const minute = () => Math.ceil(b.params.day_length_ms / 1440);
   const lamp = (tick: number, inside: boolean, cameIn = -Infinity, key = true) => homeLamp(b, player(key), MARU, tick, inside, cameIn);
 
   test('without his key his windows keep the hours every house has, by day and by night', () => {
