@@ -162,7 +162,13 @@ export function holds(seen: readonly number[], mean: number): boolean {
   return last.length > 0 && mean > Math.min(...last) - CALM_MEAN && mean < Math.max(...last) + CALM_MEAN;
 }
 
-/** Waits until the land is lit, nothing is on its way, no fade runs and the picture's light holds. */
+/**
+ * In the page: how far the night's light on the painted pieces has come: the pieces read so far (painted.ts pieceMaps, two a frame) and the turns waited for so far
+ * (painted-pool.ts STEADY_FILLS, two a frame). While either still moves, a piece in view stands without its own light: a lamp's glass is pale. '' by day, with no pool made.
+ */
+export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + c.steadyWait : ''; })()`;
+
+/** Waits until the land is lit, every piece in view has its light, nothing is on its way, no fade runs and the picture's light holds. */
 async function settle(page: Page, s: Still, before: number): Promise<void> {
   const what = s.name;
   const lit = burns(s);
@@ -170,6 +176,7 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
   let calm = 0;
   let seen: number[] = [];
   let fades = 0;
+  let litSoFar = '';
   await frames(page, CALM_FRAMES, before);
   await page.eval(NOTE_FADES);
   while (calm < 2) {
@@ -182,6 +189,14 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
       continue;
     }
     if ((await page.eval<boolean>(VIEW_HELD)) || !(await page.eval<boolean>(SETTLED)) || (await page.eval<number>(BUSY)) > 0 || (fades = await page.eval<number>(FADES_LEFT)) > 0) {
+      calm = 0;
+      seen = [];
+      continue;
+    }
+    // the pieces take the night's light two a frame, too few to move the picture's mean past CALM_MEAN: asked by name, or a still shows lamps that do not burn
+    const now = await page.eval<string>(LIT_SO_FAR);
+    if (now !== litSoFar) {
+      litSoFar = now;
       calm = 0;
       seen = [];
       continue;
