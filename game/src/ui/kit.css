@@ -947,7 +947,8 @@
 /* ------------------------------------------------------------ the carved theme (the owner's pick C of 08.12) */
 
 /* the crest, four knotted corners and a twisted cord take the place of the plain metal frame */
-.panel.split-window::after {
+.panel.split-window::after,
+.panel:is(.skills, .journal, .map, .settings)::after {
   background:
     url('/ui/window/theme-c/crest.png') center 2px / 280px 76px no-repeat,
     url('/ui/window/theme-c/tl.png') left top / 88px 84px no-repeat,
@@ -970,6 +971,35 @@
 
 .panel.split-window .window-bottom {
   padding-bottom: 22px;
+}
+
+/* the other four windows of the strip wear it too: the content stands clear inside the frame, and the title's plate, the
+   cross and the mark for more below stand in front of it */
+.panel:is(.skills, .journal, .map, .settings) {
+  padding: 0 24px 22px;
+}
+
+.panel:is(.journal, .map, .settings) > header {
+  padding-top: 44px;
+}
+
+.panel:is(.journal, .map, .settings) .panel-head {
+  position: relative;
+  z-index: 4;
+}
+
+.panel:is(.journal, .map, .settings) header .btn.close {
+  top: 44px;
+  right: 0;
+}
+
+.panel:is(.journal, .map, .settings) > .window-more {
+  right: 28px;
+  bottom: 24px;
+}
+
+.panel.ui-window.skills {
+  padding-top: 24px;
 }
 
 /* the title's plate hangs in front of the crest's threads */
@@ -1255,7 +1285,8 @@ body:has(.panel.dock-window) #game canvas {
 
 /* a short desktop and a phone wear the same frame at its own pixels, once */
 @media (max-height: 960px), (max-width: 899px) {
-  .panel.split-window::after {
+  .panel.split-window::after,
+  .panel:is(.skills, .journal, .map, .settings)::after {
     background:
       url('/ui/window/theme-c/crest.png') center 0 / 140px 38px no-repeat,
       url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
@@ -1272,6 +1303,27 @@ body:has(.panel.dock-window) #game canvas {
     padding: 0 12px;
   }
 
+  .panel:is(.skills, .journal, .map, .settings) {
+    padding: 0 12px 12px;
+  }
+
+  .panel:is(.journal, .map, .settings) > header {
+    padding-top: 18px;
+  }
+
+  .panel:is(.journal, .map, .settings) header .btn.close {
+    top: 18px;
+  }
+
+  .panel:is(.journal, .map, .settings) > .window-more {
+    right: 16px;
+    bottom: 14px;
+  }
+
+  .panel.ui-window.skills {
+    padding-top: 12px;
+  }
+
   .panel.split-window .window-top {
     padding-top: 18px;
   }
@@ -1282,6 +1334,22 @@ body:has(.panel.dock-window) #game canvas {
 
   .panel.split-window .kit-foot {
     padding-inline: 34px;
+  }
+}
+
+/* on a phone the tree's attribute bar needs the top row, and the map's title stands off centre: corners and cord, no crest */
+@media (max-height: 520px) and (orientation: landscape), (max-width: 899px) {
+  .panel.skills::after,
+  .panel.map::after {
+    background:
+      url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
+      url('/ui/window/theme-c/bl.png') left bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/br.png') right bottom / 44px 41px no-repeat,
+      url('/ui/window/theme-c/cord-h.png') left top / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-h.png') left bottom / 96px 12px repeat-x,
+      url('/ui/window/theme-c/cord-v.png') left top / 12px 96px repeat-y,
+      url('/ui/window/theme-c/cord-v.png') right top / 12px 96px repeat-y;
   }
 }
 
@@ -1786,7 +1854,8 @@ body:has(.panel.dock-window) #game canvas {
     grid-template-columns: 52vw minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(96px, 1fr) auto;
     gap: 4px 10px;
-    padding: 8px 10px;
+    /* 12 px of air between any word and the cord */
+    padding: 18px 24px 24px 12px;
     overflow-y: auto;
   }
 
@@ -1794,7 +1863,7 @@ body:has(.panel.dock-window) #game canvas {
     grid-column: 2;
     grid-row: 1;
     min-height: 44px;
-    padding-block: 4px;
+    padding-block: 18px 4px;
   }
 
   .panel.map > .panel-body {
