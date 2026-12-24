@@ -747,7 +747,8 @@
       "kind": "stall",
       "height": 44,
       "why": "The open stall by the square, piece 91 (scene x890-990, y185-248): its posts and counter; from behind she comes up to the counter.",
-      "pts": [[898, 212], [985, 212]]
+      "closed": true,
+      "pts": [[898, 212], [985, 212], [985, 225], [898, 225]]
     },
     {
       "id": "house-85",
@@ -755,14 +756,14 @@
       "height": 60,
       "closed": true,
       "why": "The small stone house by the square, piece 85 (scene x809-891, y144-227): the walls' own ground; behind the roof she passes.",
-      "pts": [[826, 186], [875, 186], [875, 202], [826, 202]]
+      "pts": [[826, 186], [875, 186], [875, 204], [826, 204]]
     },
     {
       "id": "post-94",
       "kind": "post",
       "height": 60,
       "why": "Street lamp, piece 94 (scene x1523-1541, foot y251).",
-      "pts": [[1528, 228], [1536, 228]]
+      "pts": [[1528, 229], [1536, 229]]
     },
     {
       "id": "ruin-col-1654",
