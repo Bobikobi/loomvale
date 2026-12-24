@@ -242,7 +242,7 @@ describe('the layer lays a moment\'s parts', () => {
     layer.settle(1000);
     expect(copy).toMatchObject({ x: b.x, y: b.y, frame: { name: '9' }, destroyed: false });
     // and the scene asks it once everything of the frame is placed
-    expect(WORLD).toMatch(/const syncTwins = \(\): void => \{[^}]*this\.effects\.settle\(this\.time\.now\);/);
+    expect(WORLD).toMatch(/Events\.POST_UPDATE, \(\) => \{[^}]*this\.effects\.settle\(this\.time\.now\);/);
   });
 
   it('the fish\'s rings spread and are gone after the ring\'s time, and the record keeps what played', () => {
