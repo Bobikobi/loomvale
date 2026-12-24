@@ -1,13 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
 /** The sky of a day over a region: clear, rain or fog. */
-type WeatherName = ReturnType<typeof skyAt>;
+type WeatherName = ReturnType<typeof weatherOn>;
 
 const BODY_LIMIT = 64 * 1024;
 const MOVE_LIMIT = 256;
@@ -264,7 +264,10 @@ export function isAction(value: unknown): value is Action {
     case 'push':
       return hasOnlyKeys(value, ['t', 'kind', 'at', 'target']) && typeof value.kind === 'string' && isTile(value.at) && isTile(value.target);
     case 'throw':
-      return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power));
+      // `prey` and `stands` name the small game the stone is aimed at (#923); whether it is there and in reach is the kernel's to judge
+      return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power', 'prey', 'stands']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power))
+        && (value.prey === undefined || (Number.isSafeInteger(value.prey) && (value.prey as number) >= 0))
+        && (value.stands === undefined || isTile(value.stands));
     case 'arrange':
       // two spots of the bag grid and nothing else; whether they lie on the bag, and what stands there, is the kernel's to judge (DECISIONS 2026-12-20)
       return hasOnlyKeys(value, ['t', 'from', 'to']) && isTile(value.from) && isTile(value.to);
@@ -302,9 +305,9 @@ function appearIds(bundle: Bundle, state: State): string[] {
     .sort();
 }
 
-/** The day's sky over the player's tile at this state's tick: the region's draw at its card's odds. */
+/** The day's weather over the player's tile at this state's tick. The reply says it for the day a save brought from its own weather too, which no phone can work out. */
 function skyOfState(bundle: Bundle, state: State): WeatherName {
-  return skyAt(bundle, state.seed, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
+  return weatherOn(bundle, state, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
 }
 
 interface HealthBody {
@@ -351,7 +354,8 @@ function requirePlayer(record: PlayerRecord | undefined): PlayerRecord {
 }
 
 function checkClock(tick: number, record: PlayerRecord, now: number): void {
-  const allowed = now - record.acceptedAt + TICK_SLACK_MS;
+  // a server clock set back leaves the count under zero: what takes no game time is still played, the rest waits for the clock
+  const allowed = Math.max(0, now - record.acceptedAt + TICK_SLACK_MS);
   if (tick - record.state.tick > allowed) throw new RequestError('That game time is ahead of the time elapsed.', 409, 'clock-ahead');
 }
 
@@ -469,6 +473,8 @@ async function playerIdFor(request: IncomingMessage, resolve: ApiOptions['resolv
 }
 
 async function route(request: IncomingMessage, response: ServerResponse, options: ApiOptions): Promise<void> {
+  // a path such as `//` reads as an address with no host and throws: no endpoint has it
+  if (!URL.canParse(request.url ?? '/', 'http://localhost')) throw new RequestError('Not found.', 404);
   const url = new URL(request.url ?? '/', 'http://localhost');
   // sign-in reads its own query strings (an OAuth callback, an email link) and answers before the game's rules
   if (options.signIn && (await options.signIn.handle(request, response, url))) return;

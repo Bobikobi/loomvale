@@ -103,7 +103,7 @@ function harness({ omitAltSide = false } = {}) {
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'hopFrame', 'releaseStones', 'chargeFrame', 'placeShaft', 'dimInCover', 'playSong',
+    'hopFrame', 'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
     'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));

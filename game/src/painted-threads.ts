@@ -192,6 +192,8 @@ interface Static {
   h: number;
   /** a lying thing's foot row by column: a thread is in front of it only when rooted on or below that row */
   foot?: Map<number, number>;
+  /** a rectangle of a plant whose foot is a skirt of ferns (painted-stand-draw.ts): a thread rooted on it stays under it */
+  skirt?: boolean;
   /** whether any of the sprite's px lie in a rectangle of art px */
   hits(x0: number, y0: number, x1: number, y1: number): boolean;
 }
@@ -217,6 +219,8 @@ interface Chunk {
   hits: Map<string, number[]>;
   /** the threads that stand in front of a sprite they overlap: their index and window */
   wins: [number, number, number][];
+  /** those of them in front of more than a wall's strip, by index, each with the lowest ground row of what it stands before: no cut at the walker's feet reaches over that row (`edge`) */
+  before: ReadonlyMap<number, number>;
   front: Placed[];
   /** the lying things round it (their ids), by thing which of its threads stand over it, and all of those: not drawn */
   low: string;
@@ -626,7 +630,7 @@ export class PaintedThreads {
       colour: (ax, ay) => footColour(patch, ax, ay),
     }).slice(0, SLOT);
     yield;
-    const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], front: [], low: '', under: new Map(), gone: new Set() };
+    const chunk: Chunk = { key, i, j, threads, lit: this.passes, tints: threads.map((t) => this.tint(t)), near: '', hits: new Map(), wins: [], before: new Map(), front: [], low: '', under: new Map(), gone: new Set() };
     yield;
     this.place(chunk);
     return chunk;
@@ -720,7 +724,10 @@ export class PaintedThreads {
     chunk.near = ids;
     const hits = new Map<string, number[]>();
     const wins = new Map<number, Window & { buried?: boolean }>();
+    // a wall's strip is there only while somebody stands behind that wall, and comes and goes as they walk: it says nothing of what lies behind the walker's feet
+    const solid = new Map<number, number>();
     for (const s of near) {
+      const strip = s.id.includes('painted:walls@');
       const list = chunk.hits.get(s.id) ?? this.overlaps(chunk, s);
       hits.set(s.id, list);
       for (const k of list) {
@@ -729,11 +736,17 @@ export class PaintedThreads {
         if (!win) wins.set(k, (win = { lb: -Infinity, ub: Infinity }));
         const row = s.foot?.get(t.x);
         const before = row === undefined ? s.depth < this.y + (t.y + 1) / this.art + s.slack : t.y >= row;
-        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1));
+        if (before && !strip) solid.set(k, Math.max(solid.get(k) ?? -Infinity, row ?? Math.round((s.depth - this.y) * this.art) - 1));
+        meet(win, s.depth, before, () => s.hits(t.x, t.y, t.x + 1, t.y + 1), s.skirt);
       }
     }
     chunk.hits = hits;
     chunk.wins = [...wins].filter(([, w]) => w.lb > -Infinity && !w.buried).sort((a, b) => a[0] - b[0]).map(([k, w]) => [k, w.lb, w.ub]);
+    const before = new Map(chunk.wins.flatMap(([k]) => (solid.has(k) ? [[k, solid.get(k)!] as const] : [])));
+    if (before.size !== chunk.before.size || [...before].some(([k, ground]) => chunk.before.get(k) !== ground)) {
+      chunk.before = before;
+      this.edges.clear();
+    }
     this.fronts(chunk);
     return true;
   }
@@ -829,7 +842,7 @@ export class PaintedThreads {
           }
           return false;
         };
-    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), hits };
+    return { id: look.full, depth: a.depth, slack: rowSlack(a.texture.key), ...rect, ...(log ? { foot: new Map(log.map(([x, y]) => [x, y])) } : {}), ...(a.data?.get('skirt') ? { skirt: true } : {}), hits };
   }
 
   /** The sprites standing in and round the view; a change replaces the chunks' windows. What a look starts from (the view, the people, the logs, the list) is copied, for it runs over several frames. */
@@ -1263,7 +1276,10 @@ export class PaintedThreads {
     this.cost.frame += performance.now() - t0;
   }
 
-  /** Where the threads cut a body standing on the meadow. */
+  /**
+   * Where the threads cut a body standing on the meadow. Beside a thread that stands in front of a wall or a tree the walker is cut no higher than that piece's ground row: over it
+   * the stone lies behind the cut, not grass, and a leg ended in the air before it. A creature (`capH`) is cut as in the open.
+   */
   edge(body: { ax: number; ay: number; hw: number }, capH?: number): { x0: number; tips: Float32Array; high: number } | undefined {
     const t0 = performance.now();
     const asked = `${body.ax},${body.ay},${body.hw},${capH}`;
@@ -1274,8 +1290,11 @@ export class PaintedThreads {
     }
     const reach = body.hw + EDGE.reach + EDGE.side + HALF;
     const seeds: Seed[] = [];
+    const stood: [Seed, number][] = [];
+    // a walker's cut also asks what grows before the feet, as far as a tall thread reaches back over them
+    const south = body.ay + (capH === undefined ? TALL_H[1] : EDGE.band);
     for (const c of this.slots) {
-      if (!c || body.ax + reach < c.i * CHUNK.w || body.ax - reach >= (c.i + 1) * CHUNK.w || body.ay + EDGE.band < c.j * CHUNK.h || body.ay - EDGE.band >= (c.j + 1) * CHUNK.h) continue;
+      if (!c || body.ax + reach < c.i * CHUNK.w || body.ax - reach >= (c.i + 1) * CHUNK.w || south < c.j * CHUNK.h || body.ay - EDGE.band >= (c.j + 1) * CHUNK.h) continue;
       let lo = 0;
       let hi = c.threads.length;
       while (lo < hi) {
@@ -1283,12 +1302,15 @@ export class PaintedThreads {
         if (c.threads[mid]!.y < body.ay - EDGE.band) lo = mid + 1;
         else hi = mid;
       }
-      for (let k = lo; k < c.threads.length && c.threads[k]!.y <= body.ay + EDGE.band; k++) {
+      for (let k = lo; k < c.threads.length && c.threads[k]!.y <= south; k++) {
         const t = c.threads[k]!;
-        if (!c.gone.has(k) && Math.abs(t.x - body.ax) <= reach) seeds.push(t);
+        if (c.gone.has(k) || Math.abs(t.x - body.ax) > reach) continue;
+        seeds.push(t);
+        const ground = capH === undefined ? c.before.get(k) : undefined;
+        if (ground !== undefined) stood.push([t, ground]);
       }
     }
-    const out = threadEdge(seeds, body, capH);
+    const out = threadEdge(seeds, body, capH, stood);
     if (this.edges.size >= 64) this.edges.clear();
     this.edges.set(asked, out);
     this.cost.frame += performance.now() - t0;

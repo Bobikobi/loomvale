@@ -34,6 +34,9 @@ export class MemoryAuthStore implements AuthStore {
   async countEmailLinks(email: string, since: number) {
     return [...this.links.values()].filter((link) => link.email === email && link.createdAt >= since).length;
   }
+  async dropEmailLink(tokenHash: string) {
+    this.links.delete(tokenHash);
+  }
   async useEmailLink(tokenHash: string, now: number) {
     const link = this.links.get(tokenHash);
     if (!link) return undefined;
@@ -87,7 +90,7 @@ export class MemoryAuthStore implements AuthStore {
     return { accountId };
   }
   async createSession(tokenHash: string, accountId: string, _createdAt: number, expiresAt: number, via?: { provider: ProviderId; subject: string }) {
-    if (via && this.identities.get(`${via.provider}:${via.subject}`) !== accountId) return false;
+    if (via && (this.identities.get(`${via.provider}:${via.subject}`) !== accountId || this.closedAt.has(accountId))) return false;
     this.sessions.set(tokenHash, { accountId, expiresAt });
     return true;
   }
