@@ -28,6 +28,7 @@ import type { Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
+import { toolsLying } from '../mist';
 import type { GameSession } from '../session-surface';
 import {
   activeQuests,
@@ -754,8 +755,10 @@ export class UI {
               .slice(0, 2)
               .map((step) => step.short ?? step.text);
     }
-    // rebuilt only when its words change, not on every tick
-    const key = JSON.stringify([ids, title, lines]);
+    const tools = lyingToolsLine(b, st);
+    if (tools) lines = [...lines, tools];
+    // rebuilt only when its words change, or after a fall while tools still lie where she woke, not on every tick
+    const key = JSON.stringify([ids, title, lines, tools ? st.player.falls : 0]);
     if (key === this.trackerKey) return;
     this.trackerKey = key;
     this.tracker.replaceChildren(
@@ -1243,6 +1246,12 @@ export function fallLines(b: typeof app.bundle, town: string, lost: readonly { i
     `You wake ${label ? `in the ${label.toLowerCase()}` : 'where you started'}.`,
     lost.length > 0 ? 'Your pack lies where you died.' : 'You had gathered nothing out there, so nothing is lost.',
   ];
+}
+
+/** The tracker's line for the start's own tools while they lie on the ground: a player who fell and woke in town still reads where they are. */
+export function lyingToolsLine(b: typeof app.bundle, st: Parameters<typeof toolsLying>[1]): string | undefined {
+  const names = toolsLying(b, st).map((t) => (b.items[t.item]?.name ?? t.item).toLowerCase());
+  return names.length > 0 ? `Still in the grass where you first woke: ${names.join(', ')}` : undefined;
 }
 
 function setText(node: Text | HTMLElement, text: string): void {
