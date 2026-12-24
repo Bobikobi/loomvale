@@ -131,7 +131,7 @@ describe('the shadows on the water go to the card only for the units whose water
   });
 
   test('water that comes in between two paintings of the shadows is uploaded in its first frame: a unit out of view is never taken for sent', () => {
-    // the shadows are painted again at each tile the view moves (cast-layer.ts SNAP), which hides a missed upload within a tile: no walk's pictures showed the fault planted here (23 and 24.12), so this counts it
+    // the shadows are painted again at each tile the view moves (cast-layer.ts SNAP), so a missed upload lasts less than a tile and the walks compared on a card (24.12) did not show the fault planted here: this counts it
     const { water, frame } = mount();
     water.shadeDrawn();
     for (let i = 0; i < 3; i++) expect(frame(0)).toEqual([]);
