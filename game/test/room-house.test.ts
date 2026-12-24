@@ -28,6 +28,22 @@ describe('every house agrees with its painting outside', () => {
   });
 });
 
+describe('the character at home', () => {
+  test.each(Object.entries(HOUSES))('%s: stands on open floor, off the way in, and every thing and every floor cell can still be reached beside them', (_id, h) => {
+    const taken = cellsOf(h.host);
+    const open = houseReach(h);
+    for (const c of taken) expect(open.has(c), `cell ${c}`).toBe(true);
+    expect(taken.some((c) => Number(c.split(',')[0]) === h.door)).toBe(false);
+    const home: House = { ...h, pieces: [...h.pieces, { name: 'host', box: [0, 0, 1, 1], body: h.host }] };
+    expect([...houseReach(home)].sort()).toEqual([...open].filter((c) => !taken.includes(c)).sort());
+    expect([...housePlayable(home)].sort()).toEqual([...housePlayable(h)].sort());
+    // faced from the front and from a side
+    const [x, y, w, d] = h.host;
+    expect(houseReach(home).has(`${x},${y + d}`)).toBe(true);
+    expect(houseReach(home).has(`${x - 1},${y}`) || houseReach(home).has(`${x + w},${y}`)).toBe(true);
+  });
+});
+
 describe('a piece with nothing drawn behind it never leaves its place', () => {
   test.each(Object.entries(HOUSES))('%s: no fixed piece is to be taken, moved or pushed', (_id, h) => {
     expect(houseHoles(h)).toEqual([]);

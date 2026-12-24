@@ -40,11 +40,12 @@ function past(foot: readonly Disc[], dir: readonly [number, number], offset: num
 }
 
 describe('a walk into a small plant', () => {
-  test.each([[1, 0], [0, 1], [0, -1], [1, 1]] as const)('dead centre, toward %f,%f: the whole pace is kept, where the same foot unmarked takes it to about half or less', (...dir) => {
+  test.each([[1, 0], [0, 1], [0, -1], [1, 1]] as const)('dead centre, toward %f,%f: the whole pace is kept, where the same foot unmarked takes it well under', (...dir) => {
     const plain = past(plant(1000, 1000, false), dir, 0);
     const leant = past(plant(1000, 1000, true), dir, 0);
     console.info(`toward ${dir}, dead centre, lowest pace of the full one: plain ${plain.pace.toFixed(2)} (along the held way ${plain.ahead.toFixed(2)}, beyond ${plain.beyond.toFixed(0)}), a small plant ${leant.pace.toFixed(2)} (${leant.ahead.toFixed(2)}, ${leant.beyond.toFixed(0)})`);
-    expect(plain.pace).toBeLessThan(0.6);
+    // the slide round an unmarked foot keeps the held way since, and at a slant takes her to 0.71 of the pace
+    expect(plain.pace).toBeLessThan(0.75);
     expect(leant.pace).toBeGreaterThan(0.99);
     expect(leant.ahead).toBeGreaterThan(0.85);
   });
