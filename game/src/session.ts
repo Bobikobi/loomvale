@@ -12,6 +12,7 @@ import {
   type Bundle,
   type GameEvent,
   KERNEL_VERSION,
+  ONE_SKY_KERNEL,
   OPENING_LOG_MAX,
   type OpeningUpload,
   type Seed,
@@ -23,14 +24,16 @@ import {
   hourOf,
   valleyDay,
   isSeed,
+  kernelBefore,
+  makeStepRule,
   makeWalkable,
   migrateState,
   newState,
   inRect,
   placedAt,
   serialize,
-  skyAt,
   step,
+  weatherOn,
 } from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
@@ -235,6 +238,16 @@ export class Session implements GameSession {
     return readSave() !== undefined;
   }
 
+  /** Who the saved game is, for the sheets she will stand on: read before Continue is pressed. Undefined with no save, or one that cannot be read. */
+  static savedFigure(): { race: string; look: number } | undefined {
+    try {
+      const { race, look } = (JSON.parse(readSave()?.state ?? '{}') as Partial<State>).player ?? {};
+      return race ? { race, look: look ?? 0 } : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /**
    * Drop a save of an older version, once: the new opening does not fit it
    * (DECISIONS.md, 2026-10-10: saves reset once). The demo's date is stamped
@@ -317,10 +330,11 @@ export class Session implements GameSession {
     }
     stampDemo();
     const stoodAt = state.player.at.join();
-    const adapted = state.content !== bundle.tag;
+    // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
+    const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists
-      const kept = adaptState(bundle, state);
+      const kept = adaptState(bundle, state, Math.max(file.tick, state.tick));
       if (!kept) return undefined;
       state = kept;
     }
@@ -347,7 +361,7 @@ export class Session implements GameSession {
     const walkable = makeWalkable(bundle, kitFeet);
     const [x, y] = file.pos;
     session.pos = walkable(x, y, state.player) && state.player.at.join() === stoodAt ? [x, y] : [state.player.at[0], state.player.at[1]];
-    if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = [bundle.map.spawn.x, bundle.map.spawn.y];
+    if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = besideOf(bundle, walkable, state, session.pos) ?? [bundle.map.spawn.x, bundle.map.spawn.y];
     // the map: what an older save remembers of places, plus what it has walked since; the
     // slots it visited are places it has stood in, so they are named too
     for (const id of Array.isArray(file.seen) ? file.seen : []) {
@@ -513,14 +527,14 @@ export class Session implements GameSession {
     return appears(this.bundle, this.state, id, this.tick);
   }
 
-  /** The day's weather over the player's tile, by the kernel's own draw from this game's seed (issue 581). */
+  /** The day's weather over the player's tile: the world's one sky, or this game's own on the day it was brought to it (issue 581). */
   sky(): WeatherName {
     return this.skyOn(dayOf(this.bundle, this.tick));
   }
 
   /** The weather of any game day over a tile: the wet ground reads back over the days it rained (painted-wet.ts). */
   skyOn(day: number, [x, y]: readonly [number, number] = this.pos): WeatherName {
-    return skyAt(this.bundle, this.state.seed, x, y, day);
+    return weatherOn(this.bundle, this.state, x, y, day);
   }
 
   /** Ask the kernel without changing anything: would this action be accepted? */
@@ -696,6 +710,13 @@ function storedText(): string | null | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The open tile a step from `at`, nearest to the viewer first: where a save kept on a prop's or a camp piece's own tile opens in a door that shuts the whole tile. */
+function besideOf(bundle: Bundle, walkable: ReturnType<typeof makeWalkable>, state: State, [x, y]: readonly [number, number]): [number, number] | undefined {
+  const stepOpen = makeStepRule(bundle);
+  const near: [number, number][] = [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]];
+  return near.find(([tx, ty]) => walkable(tx, ty, state.player) && stepOpen(x, y, tx, ty));
 }
 
 function readSave(): SaveFile | undefined {

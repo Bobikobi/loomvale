@@ -65,8 +65,8 @@ import { wrapTile } from './wrap.js';
 import { type DrawerId, type Drawn, type KaggleRecipe, detailWithNotes, drawWaveWithKaggle, drawWithGemini, drawWithGeminiWeb, drawWithKaggle, drawWithLocal, kagglePrompt, kaggleSettings, kaggleSubject, localPrompt, parseDrawer } from './drawers.js';
 import { importSprite, nearestPaletteIndex } from './import.js';
 import { applyInk } from './ink.js';
-import { CORE_PALETTE, CORE_RAMPS, type Rgb, hexToRgb, paletteWithRamps } from './palette.js';
-import { DEFAULT_PICKS, type PickContext, type PickLine, type PickPlan, describePick, pickPlan, readPicks } from './picks.js';
+import { CORE_PALETTE, CORE_RAMPS, type Rgb, coreRamp, hexToRgb, paletteWithRamps } from './palette.js';
+import { DEFAULT_PICKS, type PickContext, type PickLine, type PickPlan, awayText, describePick, pickPlan, readPicks } from './picks.js';
 import {
   type Motif, type ScatterEntry, motifPrompt, motifWarnings, parseMotif, renderMotif, scatterProblem, scatterTile, tileWarnings, variantsOf,
 } from './scatter.js';
@@ -109,6 +109,12 @@ export interface GenEntry extends ScatterEntry {
   style?: 'rich';
   /** PNG paths (repo root) attached after the reference as style examples; the prompt says to match their shading, hue shifts, texture and outline. */
   style_refs?: string[];
+  /** `true` when `ref` is our own plain grey render of the object at the game's camera (`tools/kit-gen/angle-ref/solids.py`): the prompt asks to paint over it and leave its view alone, instead of describing a view (docs/art/ANGLE_RULER.md). */
+  solid?: boolean;
+  /** `false` imports without the dither between neighbouring palette colours: for a small piece whose surfaces are broad steps, where the pattern reads as a checker (the pit, 22.12). */
+  dither?: boolean;
+  /** `true` imports in the steps of the entry's own `ramps` alone, without the 32 core colours: a near-black that is the ramp's own dark never turns to the core navy (the pit, 22.12). The ink edge is drawn after, as always. */
+  own_colours?: boolean;
   /** `false` for a sprite drawn with no dark outline, a flame or another piece that gives light (the owner, 21.12: a flame has no dark outline); left out, a sprite is drawn with one. A tile never has one. */
   outline?: boolean;
   /** What the picture shows, recorded on its draft (docs/art/REUSE.md, "Tags"): a body (`human`, `elf`, a creature id) or an object id; with `verb` (`walk`, `still`...) and `view` (`front`, `back`, `side`, `three-quarter`, `top`, `none`). Left out, the tagger reads what the name says. */
@@ -118,6 +124,9 @@ export interface GenEntry extends ScatterEntry {
   /** What earlier rounds learned about this entry, one clause each (`pnpm kit:notes`, or by hand): appended after `detail` in every prompt, so a prompt cut to a token window loses them first. */
   notes?: string[];
 }
+
+/** Where our own grey renders live: the only references `solid` may name, so a picture from outside never skips its own steps. */
+const SOLID_DIR = 'tools/kit-gen/angle-ref/';
 
 /** A PNG that is not a kit sprite: a picture from outside the game, drawn in our style rather than redrawn. */
 export function isOutsideReference(ref: string): boolean {
@@ -212,13 +221,18 @@ export function parseSpec(text: string): GenEntry[] {
       if (!Array.isArray(entry.ramps) || entry.ramps.length === 0 || entry.ramps.length > 4) throw new Error(`${where}.ramps names one to four shared ramps (${ids.join(', ')})`);
       for (const id of entry.ramps) if (!ids.includes(id as string)) throw new Error(`${where}.ramps: "${String(id)}" is not a shared ramp (${ids.join(', ')})`);
       if (new Set(entry.ramps).size !== entry.ramps.length) throw new Error(`${where}.ramps names a ramp twice`);
-      if (isOutsideReference(entry.ref) && entry.palette !== 'ramp-added') throw new Error(`${where}: an outside reference that draws in ramps sets palette to ramp-added (step 0b)`);
+      if (isOutsideReference(entry.ref) && entry.solid !== true && entry.palette !== 'ramp-added') throw new Error(`${where}: an outside reference that draws in ramps sets palette to ramp-added (step 0b)`);
     }
     if (entry.notes !== undefined && (!Array.isArray(entry.notes) || entry.notes.some((n) => typeof n !== 'string' || n.trim() === ''))) throw new Error(`${where}.notes must be a list of non-empty text clauses`);
     if (entry.style_refs !== undefined && (!Array.isArray(entry.style_refs) || entry.style_refs.some((p) => typeof p !== 'string' || extname(p) !== '.png'))) throw new Error(`${where}.style_refs must be PNG paths`);
     if (entry.outline !== undefined && typeof entry.outline !== 'boolean') throw new Error(`${where}.outline must be true or false`);
     if (entry.outline !== undefined && entry.kind === 'tile') throw new Error(`${where}.outline is for sprites: a tile never has one`);
-    if (isOutsideReference(entry.ref)) {
+    if (entry.dither !== undefined && typeof entry.dither !== 'boolean') throw new Error(`${where}.dither must be true or false`);
+    if (entry.own_colours !== undefined && typeof entry.own_colours !== 'boolean') throw new Error(`${where}.own_colours must be true or false`);
+    if (entry.own_colours === true && (entry.ramps ?? []).length === 0) throw new Error(`${where}.own_colours needs the ramps it names`);
+    if (entry.solid !== undefined && typeof entry.solid !== 'boolean') throw new Error(`${where}.solid must be true or false`);
+    if (entry.solid === true && (!entry.ref.startsWith(SOLID_DIR) || entry.ref.includes('..') || entry.kind === 'tile' || (entry.route ?? 'image') !== 'image')) throw new Error(`${where}.solid is for a sprite drawn over our own grey render: ref is a PNG under ${SOLID_DIR}`);
+    if (isOutsideReference(entry.ref) && entry.solid !== true) {
       if (typeof entry.seen !== 'string' || entry.seen.trim() === '') throw new Error(`${where}.seen must say what the eye saw in the outside reference, confirmed before any name (docs/art/PROP_FROM_REF.md step 0a)`);
       if (typeof entry.confirmed_by !== 'string' || entry.confirmed_by.trim() === '') throw new Error(`${where}.confirmed_by must name who confirmed "seen" against the picture (step 0a)`);
       if (entry.palette !== 'fits' && entry.palette !== 'restyle' && entry.palette !== 'ramp-added') throw new Error(`${where}.palette must be fits, restyle or ramp-added, decided before the first call (step 0b)`);
@@ -263,6 +277,18 @@ export function enlargeOnMagenta(image: Raster): PNG {
   return out;
 }
 
+/** The width and height of what is drawn in a picture, its clear margin left out. */
+export function opaqueSize(image: Raster): { width: number; height: number } {
+  let [x0, y0, x1, y1] = [image.width, image.height, -1, -1];
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      if ((image.data[(y * image.width + x) * 4 + 3] ?? 0) < 128) continue;
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    }
+  }
+  return { width: Math.max(0, x1 - x0 + 1), height: Math.max(0, y1 - y0 + 1) };
+}
+
 export function buildPrompt(entry: GenEntry, reference: Raster, file: string): string {
   const grid = `${entry.width}x${entry.height}`;
   const spelled = detailWithNotes(entry);
@@ -280,6 +306,20 @@ export function buildPrompt(entry: GenEntry, reference: Raster, file: string): s
     ? `each one about 1/${entry.width} of the drawing's width: draw no smaller pixels than that.`
     : `each one a block of ${block} x ${block} canvas pixels: draw no smaller pixels than that.`;
   const outside = isOutsideReference(entry.ref);
+  const styles = (entry.style_refs ?? []).length;
+  if (entry.solid === true) {
+    const model = opaqueSize(reference);
+    return [
+      `Use your image generation tool. The FIRST attached image is a plain grey 3D model of a ${entry.what}, seen by our game's camera and shown enlarged on flat magenta. Paint over that model: the finished drawing lies exactly on top of it.`,
+      `Keep the model's outline, its proportions (${model.width} blocks wide, ${model.height} blocks tall, a block being one pixel of the model) and the place of every part in it. The view is already right: do not turn it, do not raise or lower the camera, do not make it rounder, taller or fuller.`,
+      `Change only what it is made of: turn the plain grey into the ${entry.what}, in our limited palette${entry.ramps === undefined ? '' : ` and its ${entry.ramps.join(', ')} ramps`}${detail}.`,
+      styles > 0 ? `The other attached image${styles === 1 ? ' shows' : 's show'} the drawing style and the colours to match, never the view: where their view differs from the grey model, the grey model wins.` : '',
+      `Pixel art: every pixel is a crisp square of one flat color as large as one block of the grey model, no anti-aliasing, no smaller pixels.`,
+      entry.outline === false ? kindLine : 'Dark navy outline one pixel wide.',
+      `Painterly pixel art: every surface shifts hue as it turns from light to shadow (warm lights, cool darks), with visible material texture drawn in pixels; light from above, left and right even. Solid flat pure magenta #FF00FF background around it, no text, no shadow, no ground, no extra objects.`,
+      `Do not process the image with code afterwards; just generate it and save it as ${file} in the current directory.`,
+    ].filter((l) => l !== '').join(' ');
+  }
   const palette = entry.palette === 'restyle'
     ? 'its colours restyled into our limited palette ramps, the nearest ramps rather than the original hues'
     : entry.palette === 'ramp-added' ? `in our limited palette and its ${(entry.ramps ?? []).join(', ') || 'deeper'} ramps` : 'in our limited palette';
@@ -667,12 +707,12 @@ function generateOne(entry: GenEntry, options: Options, version: string, earlier
     } else {
       const result = importSprite(raw, {
         width: entry.width, height: entry.height, anchor: entry.anchor ?? 'center',
-        palette: importPalette(entry), dither: true,
+        palette: importPalette(entry), dither: entry.dither !== false, glows: entry.solid !== true,
       });
       // the owner's decision of 23.10 (PR #305): every rich sprite carries the one-pixel ink edge, but a flame (outline false) none (the owner, 21.12)
       writeFileSync(outPath, inkEdged(entry) ? applyInk(result.png, entry.width) : result.png);
       // its normal map beside it, the same generator the kit's covered sprites carry (normals.ts), so the gallery shows the depth it will have
-      writeNormalBeside(outPath, entry.width, entry.height);
+      writeNormalBeside(outPath, entry.width, entry.height, `gallery:props/${entry.name}`);
       line.grid = result.grid;
       line.logical = result.logical;
       line.colors = result.colors;
@@ -699,8 +739,9 @@ export function importRamps(entry: Pick<GenEntry, 'ramps' | 'kind'>): readonly s
   return entry.kind === 'tile' ? [] : CORE_RAMPS.map((r) => r.id);
 }
 
-/** The colours the importer may snap onto for an entry: the 32, plus the steps of the ramps it imports in. */
-export function importPalette(entry: Pick<GenEntry, 'ramps' | 'kind'>): readonly string[] {
+/** The colours the importer may snap onto for an entry: the 32, plus the steps of the ramps it imports in; with `own_colours` those steps alone. */
+export function importPalette(entry: Pick<GenEntry, 'ramps' | 'kind' | 'own_colours'>): readonly string[] {
+  if (entry.own_colours === true) return [...new Set(importRamps(entry).flatMap((id) => coreRamp(id)?.steps ?? []))];
   return paletteWithRamps(importRamps(entry));
 }
 
@@ -917,7 +958,9 @@ function runCli(args: readonly string[]): void {
   const version = options.dry || options.reimport || options.drawer !== 'codex' ? 'none' : codexVersion();
   const manifestPath = join(options.out, 'manifest.jsonl');
   const earlier = readManifest(manifestPath);
-  options.picks = options.picksPath === null ? [] : readPicks(options.picksPath);
+  options.picks = options.picksPath === null ? [] : readPicks(options.picksPath, ROOT);
+  const away = options.reimport ? null : awayText(entries.filter((e) => entryPlan(e, options.picks ?? [], pickContext(options))?.seedAway).map((e) => e.name));
+  if (away !== null) process.stdout.write(`${away}\n`);
   if (options.dry) {
     for (const entry of entries) {
       const plan = entryPlan(entry, options.picks, pickContext(options));
