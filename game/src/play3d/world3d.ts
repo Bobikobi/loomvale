@@ -36,6 +36,7 @@ import { app, type WorldView } from '../app';
 import { campMarkers } from '../camp-markers';
 import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
+import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
@@ -47,9 +48,11 @@ import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
+import { firesideAt, musicLevel, wolvesAtRest } from '../fireside';
+import { rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
-import { nearestHunter, type Threat } from '../telegraph';
+import { nearestHunter, type Spot, type Threat } from '../telegraph';
 import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
@@ -234,7 +237,6 @@ export class World3D implements WorldView {
   private zoom = 11;
   private first = true;
   private ambientTime = 0;
-  private stormRain = 0;
 
   private readonly nodes = new Map<string, NodeView>();
   private readonly nodeAt = new Map<string, string>();
@@ -271,6 +273,8 @@ export class World3D implements WorldView {
   private wasNight: boolean | undefined;
   /** the music's state asked for last (audio/state.ts) */
   private readonly musicHold = new MusicHold();
+  /** the burning fire that holds the night off the player, looked for four times a second (fireside.ts) */
+  private fireside: Spot | undefined;
   private readonly hazards: { id: string; kind: string; art: THREE.Object3D; frames: number; top: number; wolf?: { idle: THREE.AnimationAction | null; body: THREE.Object3D; eyes: THREE.Object3D } }[] = [];
   private prompt = '';
   private hinted = new Set<string>();
@@ -592,7 +596,11 @@ export class World3D implements WorldView {
     for (const off of this.unbind) off();
     this.fightWords.clear();
     this.session = session;
-    if (!session.started) sound.weather(0, 0, false);
+    this.fireside = undefined;
+    if (!session.started) {
+      sound.weather(0, 0, false);
+      sound.musicLevel(1);
+    }
     this.body.place(session.pos);
     this.auto = null;
     this.held.clear();
@@ -923,12 +931,12 @@ export class World3D implements WorldView {
       void this.refreshNodes();
       this.showSignatures(s);
       const air = this.air.read(s);
-      this.stormRain = air.rain;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
+      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
-      sound.weather(air.rain, wind, false, nature);
+      sound.weather(rainAnswer(air.rain), wind, false, nature);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
@@ -972,7 +980,7 @@ export class World3D implements WorldView {
     this.fell = false;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(input, delta, gaitStepMs(this.b, s.state, gait), (x, y, from) => this.canWalk(s, x, y, from));
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run', { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     this.moveRate = delta > 0 ? ((this.body.walked - walked) * this.b.params.load.light_step_ms) / (ART_PX * delta) : 0;
     for (const tile of tiles) {
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
@@ -1031,6 +1039,7 @@ export class World3D implements WorldView {
     // the music follows the state as in the pixel game (audio/state.ts); only a started session reaches here
     const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, dark)), performance.now());
     if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
+    sound.musicLevel(musicLevel(this.musicHold.playing, this.fireside));
     sound.playBegan();
     this.showHazards(s);
     this.placeLantern(s);
@@ -1042,7 +1051,8 @@ export class World3D implements WorldView {
   /** The wolves as the player hears them (telegraph.ts): out while their eyes show, by night. */
   private threats(s: GameSession): Threat[] {
     const out = isNight(this.b, s.tick);
-    return this.hazards.filter((h) => h.kind === 'predator').map((h) => ({ id: h.id, kind: 'predator', at: [h.art.position.x, h.art.position.z - WOLF_FORWARD], out }));
+    const atRest = wolvesAtRest(this.fireside, s.state);
+    return this.hazards.filter((h) => h.kind === 'predator').map((h) => ({ id: h.id, kind: 'predator', at: [h.art.position.x, h.art.position.z - WOLF_FORWARD], out, atRest }));
   }
 
   /** By day a hazard shows and can be walked around: the wolf sleeps, the pit lies plain. At night the wolf is awake and the pit is lost in the dark. The hour is the kernel's. */

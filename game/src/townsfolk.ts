@@ -1,8 +1,8 @@
 /**
- * The town's people alive where they stand (public #1523, step 1): Maru (the elder) and Pell (the trader) play their own sheets - a quiet idle loop, a turn toward the player
+ * The town's people alive where they stand (public #1523): Maru (the elder) in the valley and Pell (the trader) behind the counter of the shop (scenes/room.ts) play their own sheets - a quiet idle loop, a turn toward the player
  * who comes near, and a small action of their own when spoken to and now and then when alone - instead of one still with a breath and a blink laid over it.
  *
- * Pure: no Phaser, no clock of its own, no randomness beyond `feel.ts seed`. The scene (`scenes/world.ts`) hands `step` the time, where the player stands and what sheets the kit holds; `step`
+ * Pure: no Phaser, no clock of its own, no randomness beyond `feel.ts seed`. The scene (`scenes/world.ts`, `scenes/room.ts`) hands `step` the time, where the player stands and what sheets the kit holds; `step`
  * answers by writing what to show into the person's `Mind`. A person whose idle sheet is not in the kit is not alive at all (`aliveWith`): the scene keeps the still, the breath and the blink
  * it has today, so this code can land before the pictures. Where a sheet has its own breath and blink the scene lays neither over it, never both.
  *
@@ -13,7 +13,7 @@
  */
 import { seed } from './feel';
 
-export type Person = 'maru';
+export type Person = 'maru' | 'pell';
 export type View = 'front' | 'left' | 'back';
 
 /** What a person is: who they are by the sprite their NPC file names, and the small actions of their own (each one front sheet, `<person>_<action>_front`). */
@@ -25,7 +25,8 @@ export interface PersonSpec {
 /** By the kit path of the NPC's still (`core/base-kit:chars/elder` is `chars/elder`): the elder is Maru. */
 export const PEOPLE: Readonly<Record<string, PersonSpec>> = {
   'chars/elder': { person: 'maru', actions: ['shift', 'beard', 'sky'] },
-  // Pell (the trader) stands inside his shop, which is not an alive person of the scene (world.ts buildNpcs): his sheets wait in the drafts store for the day he stands outside
+  // the actions wait for their sheets: one the kit does not hold is skipped, so today Pell stands, breathes and turns
+  'chars/trader': { person: 'pell', actions: ['show', 'count', 'sash'] },
 };
 
 /** The kit path of a person's sheet. */

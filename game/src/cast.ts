@@ -103,7 +103,14 @@ export const SHADOW = { contact: 0.45, ink: 0x1b1a2e } as const;
  * "almost no cast shadow at the contact"): on a painted land the ground's lip and the seam under it are its contact
  * (painted-rests.ts), in the classic door its contact line.
  */
-export type Rest = 'standing' | 'lying' | 'embedded' | 'round';
+export type Rest = 'standing' | 'lying' | 'embedded' | 'round' | 'rooted';
+
+/**
+ * A tree on its spread roots ('rooted', the owner 24.12: the oaks float): its foot runs from the trunk's narrowest row down over the widest row of the lowest
+ * `search` rows. What spreads there lies on the ground, so each column of it casts from its own lowest pixel; laid from the lowest root's row they were one flat dark bar under the tree, with light ground between it and the side
+ * roots. The trunk and the crown cast as a standing thing's.
+ */
+export const ROOTS = { search: 25 } as const;
 
 /**
  * A round thing that sits on its ground (a boulder, a loose stone): its foot is a curve, not one row. Each column casts from its own lowest solid pixel, up to `base` of the thing's height
@@ -462,7 +469,9 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
   const k0 = -(thick >> 1);
   const k1 = k0 + Math.max(1, thick) - 1;
   const soft = sun.soft === true;
+  const roots = rest === 'rooted' ? rootRows(mask) : undefined;
   for (let y = 0; y <= mask.feet; y++) {
+    if (roots && y >= roots.top) break;
     const row = mask.rows[y];
     if (!row || row.length === 0) continue;
     const z = mask.feet - y;
@@ -481,7 +490,42 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
       maxX = Math.max(maxX, b + dx);
     }
   }
+  if (roots) {
+    for (let y = roots.top; y <= mask.feet; y++) {
+      for (const [a, b] of mask.rows[y] ?? []) {
+        for (let x = a; x <= b; ) {
+          const start = x;
+          const f = roots.foot[start]!;
+          while (x <= b && roots.foot[x] === f) x++;
+          const z = f - y;
+          // as over the roots: a soft or a bare sun leaves the contact band out, and nothing more
+          if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
+          const sx = start + roundHalf(z * sun.sx);
+          for (let k = k0; k <= k1; k++) {
+            const dy = f - mask.feet + roundHalf(z * sun.sy) + k;
+            spans.push({ x: sx, y: dy, w: x - start });
+            zs.push(soft ? z + FALLOFF.bands[1].to : z);
+            height = Math.max(height, dy + 1);
+          }
+          minX = Math.min(minX, sx);
+          maxX = Math.max(maxX, sx + x - start - 1);
+        }
+      }
+    }
+  }
   return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+}
+
+/** The row where a tree's trunk starts to spread into its roots (ROOTS) and the lowest solid row of each column. */
+function rootRows(mask: Mask): { top: number; foot: Int32Array } {
+  const wide = (y: number): number => (mask.rows[y] ?? []).reduce((n, [a, b]) => n + b - a + 1, 0);
+  let top = mask.feet;
+  for (let y = mask.feet; y >= Math.max(0, mask.feet - ROOTS.search); y--) if (wide(y) > wide(top)) top = y;
+  const widest = top;
+  for (let y = widest; y >= Math.max(0, mask.feet - ROOTS.search); y--) if (wide(y) > 0 && wide(y) < wide(top)) top = y;
+  const foot = new Int32Array(mask.w).fill(-1);
+  for (let y = top; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) foot[x] = y;
+  return { top, foot };
 }
 
 /** The shadow of a round thing (ROUND): a standing thing's, thrown from each column's own foot, with the seam along the foot. A soft sun (a night pool's) leaves the contact and the seam to the pool, as for a standing thing. */

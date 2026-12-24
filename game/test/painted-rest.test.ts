@@ -102,7 +102,7 @@ function harness({ omitAltSide = false } = {}) {
     hold: new Set(), afterAdvance: nothing, holdsWalk: () => false,
     woodsCasters: () => undefined, pieceCasters: empty, windowLamps: empty,
     groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined,
-    houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined,
+    houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
@@ -122,7 +122,7 @@ function harness({ omitAltSide = false } = {}) {
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    fogs: [], cloudBake: [], refreshIn: Infinity, shade: { setFillStyle: nothing },
+    fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
     momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
