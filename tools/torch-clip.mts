@@ -5,6 +5,7 @@ import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSyn
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from '../game/e2e/cdp';
+import { teleport } from '../game/e2e/teleport';
 import { SQUASH } from '../game/src/ring';
 
 const env = process.env;
@@ -25,7 +26,7 @@ const MINUTE = Number(minute);
 const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}`);
 // open ground outside the town (the kernel's own flight says so): the end of the road below the town, thrown west; the south heath, thrown north. `held` is the charge in ms: 3 tiles to the
 // side and 2 away from the viewer, so the torch comes to rest inside the frame (a full throw goes 5 tiles, past the edge of a 1920 x 1080 frame)
-const { spot, facing, held } = { left: { spot: [30, 7], facing: 'left', held: 350 }, back: { spot: [33, 27], facing: 'up', held: 100 } }[VIEW]!;
+const { spots, facing, held } = { left: { spots: [[30, 7], [37, 10], [38, 10], [37, 8]], facing: 'left', held: 350 }, back: { spots: [[33, 27], [38, 10], [38, 11], [32, 15]], facing: 'up', held: 100 } }[VIEW]!;
 mkdirSync(join(out, 'frames'), { recursive: true });
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
@@ -67,9 +68,26 @@ try {
   const frames = async (n: number) => { const f0 = await page.eval<number>(`__game.world.game.loop.frame`); for (let i = 0; i < 400; i++) { await sleep(100); if ((await page.eval<number>(`__game.world.game.loop.frame`)) - f0 >= n) break; } };
   await page.eval(`(() => { const P = __painted; P.setMinute(${MINUTE}); P.seekLook(0); return 1; })()`);
 
-  // a little west of the tile's middle, so the torch comes to rest well inside the frame
-  await page.eval(`(() => { const g = __game, p = g.session.state.player; g.session.pos = ${JSON.stringify(spot)}; p.at = ${JSON.stringify(spot)}; g.world.body.place(${JSON.stringify(spot)}); g.world.body.x -= 10;
-    p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; g.session.facing = '${facing}'; g.world.look = '${facing}'; g.world.faceFrame(); g.world.refresh(); return 1; })()`);
+  // what opens at an hour (the first dark says its line in a box) holds her until it is closed, as a player closes it
+  const free = async (why: string) => {
+    await sleep(1500);
+    let clear = 0;
+    for (let i = 0; i < 40 && clear < 3; i++) {
+      if (await page.eval<boolean>(`__game.world.canControl(__game.session)`)) clear++;
+      else { clear = 0; await page.press('Enter'); }
+      await sleep(300);
+    }
+    if (clear < 3) throw new Error(`she is held (${why}): ` + (await page.eval<string>(`JSON.stringify({ box: [...document.querySelectorAll('.dialog')].map((e) => e.innerText), busy: __game.session.busy, blocking: true })`)));
+  };
+  // the first of these places where the drawn figure stands where she is put (teleport throws where a drawn block moves her off)
+  let stood = false;
+  for (const at of spots) {
+    try { await teleport(page, at[0]!, at[1]!, { facing, tries: 200 }); stood = true; console.log('she stands at', at.join(',')); break; } catch (e) { console.log('spot', at.join(','), String(e).slice(0, 200)); }
+  }
+  if (!stood) throw new Error('no place where she stays');
+  await free('at the place');
+  await page.eval(`(() => { const g = __game, p = g.session.state.player; p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; g.session.facing = '${facing}'; g.world.look = '${facing}'; g.world.faceFrame(); g.world.refresh(); return 1; })()`);
+  await free('with the torch');
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
   await frames(30);
@@ -101,7 +119,9 @@ try {
   if (!flew || last().lying.length !== 1) throw new Error('the torch did not fly or does not lie: ' + JSON.stringify(last()));
   await hold('it burns where it fell', 6);
   const end = last();
-  writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, renderer: rend, spot, held, frames: n, rows }));
+  const seen = [end.feet, end.lying[0]!.px];
+  if (seen.some(([x, y]) => x! < 100 || x! > 1820 || y! < 60 || y! > 1020)) throw new Error('the thrower or the torch is outside the frame: ' + JSON.stringify(seen));
+  writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, renderer: rend, held, frames: n, rows }));
   writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the thrower', x: end.feet[0], y: end.feet[1] }, { name: 'the lying torch', x: end.lying[0]!.px[0], y: end.lying[0]!.px[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: 'today: no torch item and no throw of one; the held torch is a dev view only', view: VIEW === 'left' ? 'side' : VIEW }, null, 1));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]);
   // the pictures stay behind only when the encode is whole: thousands of them do not come back from a rented machine in time
