@@ -42,8 +42,8 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { DEEP_STRIP, cutStrips, deepNow, deepTip, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
-import { PaintedThreads } from './painted-threads';
+import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
+import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
@@ -92,7 +92,7 @@ import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
 import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
-import { type Stands, castlessBoxes, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
+import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
 import { decodeFootLine, footLineOk, type FootLine, type SheetPixels } from './painted-depth';
@@ -1854,6 +1854,18 @@ export class PaintedMount {
 
   // ------------------------------------------------------------ scene
 
+  /** The grass's sheet in parts, before `build` asks for it: the scene runs them a few ms at a time (scenes/world.ts). */
+  *grassSheet(world: Phaser.Scene): Generator<void> {
+    if (this.bladesLoad && this.tiles && !this.hold.has('noblades') && !this.hold.has('nothreads') && world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+      try {
+        yield* threadSheet(world.textures);
+      } catch (e) {
+        // thrown here it would end the scene's build behind the title: `sow` asks for the sheet again, and keeps the blades when it cannot be made
+        console.warn(`painted: the grass's sheet was not made ahead (${String(e)})`);
+      }
+    }
+  }
+
   build(world: unknown): void {
     this.world = world as WorldShape;
     const w = this.world;
@@ -2328,9 +2340,16 @@ export class PaintedMount {
     return pieceLean(o, this.readingOf(o.i) !== undefined);
   }
 
-  /** The reading the night's light takes for a picture (painted-stand.ts litStand); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
+  /** The reading the night's light takes for a picture (painted-stand.ts litStand, or cutCrown for a crown cut from its tree); none under `?hold=norows`, a proof's lever that lights every piece from its one foot row. */
   private litStandOf(pic: number): PieceStand | undefined {
-    return this.hold.has('norows') ? undefined : litStand(this.stands, pieceOf(this.pictureIds, pic));
+    if (this.hold.has('norows')) return undefined;
+    const id = pieceOf(this.pictureIds, pic);
+    const cut = id === undefined ? undefined : CUT_CROWNS[id];
+    if (!cut) return litStand(this.stands, id);
+    const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
+    const crown = of(id!);
+    const under = of(cut.under);
+    return crown && under && cutCrown(crown, under, cut.x1);
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
@@ -4654,7 +4673,7 @@ export class PaintedMount {
   private stepLightRows(): boolean {
     if (this.rowsLeft?.length === 0 && !this.rowsJob) return false;
     if (!this.settled()) return false;
-    this.rowsLeft ??= this.stands ? this.scene.objects.flatMap((o, i) => (this.stands!.pieces[pieceOf(this.pictureIds, o.i) ?? ''] ? [i] : [])) : [];
+    this.rowsLeft ??= this.stands ? this.scene.objects.flatMap((o, i) => (this.litStandOf(o.i) ? [i] : [])) : [];
     const t0 = performance.now();
     do {
       if (!this.rowsJob) {
@@ -6755,12 +6774,10 @@ export class PaintedMount {
       const left = (p.x - ox) * ART - p.originX * w * sx;
       const top = (p.y - oy) * ART - p.originY * h * sy;
       ctx.fillStyle = '#fff';
-      const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, p.flipX && !GRASSCUT_FLIP_IN_FRAME);
+      const flip = p.flipX && !GRASSCUT_FLIP_IN_FRAME;
+      const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, flip);
       const body = e.deep && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
-      if (body && body.w === w && body.h === h) {
-        cutStrips(rows, body.d, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
-        for (let c = 0; c < w; c++) if (rows[c]! < h) rows[c] = Math.max(0, Math.min(h, rows[c]! - Math.round(deepTip(Math.floor(left + (c + 0.5) * sx)) / sy)));
-      }
+      if (body && body.w === w && body.h === h) cutFoot(rows, body.d, h, left, sx, sy, flip);
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
   }
