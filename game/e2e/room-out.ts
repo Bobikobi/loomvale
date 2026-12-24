@@ -1,16 +1,20 @@
 /**
  * Temporary, never lands: the way out of a room.
- *   compare OUT A B   the frames after `leave()` under the frozen clock, B against A step by step, with A against itself as the control
+ *   compare OUT A B [ROOMS] [CASES]   the frames after `leave()` under the frozen clock, B against A step by step, with A against itself as the control
  *   times OUT ROUNDS CASES LABEL=DIST...   real time: the frames from `leave()` to a second outside, and how long the dark was held
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
-import { FREEZE_HOLDS, FROZEN_CLOCK, SEEDED_RANDOM, SEED_QUERY, TWEEN_PIN, WILD_PIN, BUSY, diffPixels, rgba } from '../../tools/src/pixel-compare';
-import { stillSceneWrite } from '../../tools/src/still-scene';
-import { Browser, sleep, type Page } from './cdp';
-import { closeBoxes, serve, wake } from './frame-probe';
-import { DESKTOP_1080 } from './viewports';
+import type { Page } from './cdp';
+
+// opening.ts plays by itself when it is imported without this: set before anything that may import it
+process.env.E2E_NO_MAIN = '1';
+const { FREEZE_HOLDS, FROZEN_CLOCK, SEEDED_RANDOM, SEED_QUERY, TWEEN_PIN, WILD_PIN, BUSY, diffPixels, rgba } = await import('../../tools/src/pixel-compare');
+const { stillSceneWrite } = await import('../../tools/src/still-scene');
+const { Browser, sleep } = await import('./cdp');
+const { closeBoxes, serve, wake } = await import('./frame-probe');
+const { DESKTOP_1080 } = await import('./viewports');
 
 const DOOR = { pell: `(() => { const b = window.__game.bundle, n = b.npcs['core/trader'], q = b.map.slots.find((x) => x.id === n.place.slot); return [q.x, q.y]; })()`, maru: `window.__game.bundle.npcs['core/elder'].home.door` } as const;
 const NPC = { pell: 'core/trader', maru: 'core/elder' } as const;
@@ -85,10 +89,10 @@ async function visit(dist: string, room: Room, c: { in: number; out: number }): 
   } finally { await close(); }
 }
 
-async function compare(out: string, a: string, b: string): Promise<void> {
+async function compare(out: string, a: string, b: string, inRooms = 'pell,maru', inCases = 'noon,night,hour,dusk'): Promise<void> {
   mkdirSync(out, { recursive: true });
-  const rooms = (process.env.ROOMS ?? 'pell,maru').split(',') as Room[];
-  for (const room of rooms) for (const name of (process.env.CASES ?? 'noon,night,hour,dusk').split(',')) {
+  const rooms = inRooms.split(',') as Room[];
+  for (const room of rooms) for (const name of inCases.split(',')) {
     const c = CASES[name]!;
     const A = await visit(a, room, c), A2 = await visit(a, room, c), B = await visit(b, room, c);
     const rows: Record<string, number[]> = {};
@@ -149,4 +153,4 @@ async function times(out: string, rounds: number, cases: string[], builds: [stri
 }
 
 const [mode, out, ...rest] = process.argv.slice(2);
-(mode === 'compare' ? compare(resolve(out!), rest[0]!, rest[1]!) : times(resolve(out!), Number(rest[0]), rest[1]!.split(','), rest.slice(2).map((x) => x.split('=') as [string, string]))).catch((e: unknown) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
+(mode === 'compare' ? compare(resolve(out!), rest[0]!, rest[1]!, rest[2], rest[3]) : times(resolve(out!), Number(rest[0]), rest[1]!.split(','), rest.slice(2).map((x) => x.split('=') as [string, string]))).catch((e: unknown) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
