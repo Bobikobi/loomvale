@@ -61,12 +61,19 @@ describe('the cast factor (the owner, 07.12: the kit one to one; 16.12: the figu
 
 describe('a kit picture is never reduced again on a painted land', () => {
   const generated = JSON.parse(readFileSync(fileURLToPath(new URL('../../game/src/generated/cast-scale.json', import.meta.url)), 'utf8')) as Record<string, Record<string, unknown>>;
-  test('the built overlay keeps every sheet the kit\'s own: no url, no frame size, no fit, no point of its own; only the density, a travel and an item\'s share on the ground', () => {
+  test('the built overlay keeps every sheet the kit\'s own: no url, no frame size, no fit, no point of its own; only the density, a travel, an item\'s share on the ground and the rows a race stands on', () => {
     expect(Object.keys(generated).length).toBeGreaterThan(300);
     for (const [ref, o] of Object.entries(generated)) {
-      expect(Object.keys(o).filter((k) => !['density', 'stride', 'clip', 'ground_permille'].includes(k)), ref).toEqual([]);
+      expect(Object.keys(o).filter((k) => !['density', 'stride', 'clip', 'ground_permille', 'stand_rows'].includes(k)), ref).toEqual([]);
       expect(o, ref).not.toHaveProperty('url');
     }
+  });
+  test('the rows a body stands on are read from its standing sheet from the front, and from no other sheet', () => {
+    const stand = Object.entries(generated).filter(([, o]) => o.stand_rows !== undefined);
+    expect(stand.map(([ref]) => ref).filter((ref) => !/:chars\/(human|elf|skeleton)_idle_front(_v\d+)?$/.test(ref))).toEqual([]);
+    const of = (race: string) => generated[`core/base-kit:chars/${race}_idle_front`]!.stand_rows;
+    // the woman is drawn 67 rows tall, the elf 96 and the skeleton 97 (shown smaller by their fit)
+    expect({ human: of('human'), elf: of('elf'), skeleton: of('skeleton') }).toEqual({ human: [54, 120], elf: [22, 117], skeleton: [21, 117] });
   });
   test('every sprite that follows the factor is shown at it: the camera\'s ratio is carried by the density, never by a reduced sheet', () => {
     let follow = 0;
@@ -96,7 +103,7 @@ describe('a kit picture is never reduced again on a painted land', () => {
     const ref = Object.keys(generated).find((r) => r.endsWith('chars/human_idle_front'))!;
     const was = { url: 'kit/x/idle.png', w: 128, h: 128, frames: 17, density: 4, clip: { anchor: [64, 99], fit_permille: 698 } };
     const out = castScaled({ [ref]: was } as unknown as Parameters<typeof castScaled>[0]) as unknown as Record<string, typeof was>;
-    expect(out[ref]).toEqual({ ...was, density: 4 / (KIT_ART_PX * BODY_ART_PX) });
+    expect(out[ref]).toEqual({ ...was, density: 4 / (KIT_ART_PX * BODY_ART_PX), stand_rows: generated[ref]!.stand_rows });
   });
 });
 
