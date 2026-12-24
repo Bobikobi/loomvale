@@ -6,7 +6,6 @@
  * answering the ground under it. A fog day only keeps the existing banks longer; the fog's own look is not seen
  * yet (NATURE 11), so nothing new is drawn for it. Pure, so a test reads the very pixels the scene bakes.
  */
-import type { RegionCardDef, WeatherName } from '@game/schema';
 
 /**
  * The drop's colour, and its alpha from tail to head. The 21.10 pick was 2 px at `#c4ecf8`; on the rich grid at phone
@@ -52,28 +51,12 @@ export const LANDING: Readonly<Partial<Record<string, Landing>>> = {
   riverbank: 'dimple',
 };
 
-export interface SkyLook {
-  /** the sun is behind the weather: no sun dust, and the day's cloud patches give way to one even light (21.10: 112 to 86 over the frame, no patches) */
-  overcast: boolean;
-  /** the rain's share of the decided look, 0 on a dry day */
-  rain: number;
-  /** the share of their dawn weight the banks keep all day, and how much of their weight the card gives them */
-  fogFloor: number;
-  fogScale: number;
-  /** the rain's cool, dimmed light is on */
-  wash: boolean;
-}
-
-/** The look of a day's sky over a region. No sky (an old server) and a clear day are the valley as it was. */
-export function skyLook(sky: WeatherName | undefined, card: RegionCardDef | undefined): SkyLook {
-  if (sky === 'rain') return { overcast: true, rain: (card?.look.rain ?? 1000) / 1000, fogFloor: 0, fogScale: 1, wash: true };
-  if (sky === 'fog') return { overcast: true, rain: 0, fogFloor: FOG_DAY_FLOOR, fogScale: (card?.look.fog ?? 1000) / 1000, wash: false };
-  return { overcast: false, rain: 0, fogFloor: 0, fogScale: 1, wash: false };
-}
-
-/** The banks' strength for the hour's fog curve under the day's look, 0 to 1. */
-export function bankFog(fog: number, look: SkyLook): number {
-  return Math.min(1, Math.max(fog, look.fogFloor) * look.fogScale);
+/**
+ * The banks' strength for the hour's fog curve, 0 to 1: the curve at the share `look` (a day of fog has its region's, any other day 1),
+ * never under the air's `mist` (air.ts).
+ */
+export function bankFog(fog: number, mist: number, look: number): number {
+  return Math.min(1, Math.max(fog * look, mist));
 }
 
 /** Drops alive over a view of this many square world units. */

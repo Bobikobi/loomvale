@@ -9,6 +9,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { uiOriginals } from '../src/cast-scale-ui';
+import { DayAir } from '../src/day-air';
 import { FOOD_PROPS } from '../src/room-native';
 import { RoomScene } from '../src/scenes/room';
 import { WorldScene } from '../src/scenes/world';
@@ -96,7 +97,7 @@ it('leave no listener and no texture more than the first pass did', async () => 
   const stop = () => { open = false; shop.on.events.emit('shutdown'); };
   Object.assign(room, { scene: { key: 'room', stop } });
   const world = Object.assign(Object.create(WorldScene.prototype) as object, valley.on, {
-    b: bundle, session, entering: false, rings: { hide() {} }, labels: { style: {} }, placePlayer() {}, faceFrame() {},
+    b: bundle, session, air: new DayAir(bundle), entering: false, rings: { hide() {} }, labels: { style: {} }, placePlayer() {}, faceFrame() {},
     playerFrame: () => ({ key: 'core/base-kit:chars/none', flip: false }),
     scene: { get: () => room, stop, launch: (_key: string, data: Parameters<RoomScene['init']>[0]) => { open = true; room.init(data); room.create(); } },
   }) as unknown as { enter(npc: string): void };

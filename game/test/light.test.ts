@@ -25,7 +25,8 @@ import {
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar, standSole } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
-import { skyLook } from '../src/rain';
+import { newSteadyAir, steadyAir, steadyCard } from '../src/air';
+import { isOvercast } from '../src/painted-sun';
 import { SQUASH } from '../src/ring.js';
 import lightTables from '../src/painted-light.json';
 import params from '../../content/core/params.json';
@@ -339,9 +340,10 @@ describe('the sun dust', () => {
     expect(sunDustAt(17 * 60, true, false, false)).toBe(false);
   });
 
+  const behind = (sky: 'clear' | 'rain' | 'fog') => isOvercast(steadyAir(sky, 0, steadyCard(undefined), newSteadyAir()).light);
   test('never in rain or fog, though their skies are full of cloud', () => {
-    for (const sky of ['rain', 'fog'] as const) expect(sunDustAt(17 * 60, true, true, skyLook(sky, undefined).overcast), sky).toBe(false);
-    expect(sunDustAt(17 * 60, true, true, skyLook('clear', undefined).overcast)).toBe(true);
+    for (const sky of ['rain', 'fog'] as const) expect(sunDustAt(17 * 60, true, true, behind(sky)), sky).toBe(false);
+    expect(sunDustAt(17 * 60, true, true, behind('clear'))).toBe(true);
   });
 });
 
