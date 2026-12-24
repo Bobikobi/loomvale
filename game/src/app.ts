@@ -13,6 +13,7 @@ import type { PaintedMount } from './painted';
 import type { KitAtlas } from './kit-atlas';
 import type { DepthGuard } from './depth-guard';
 import type { Trim } from './render-trim';
+import type { Box } from './signature';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
 export interface WorldView {
@@ -32,6 +33,8 @@ export interface WorldView {
   throwDrag?(dx: number, dy: number): void;
   signText(slotId: string): SignInfo;
   screenOf(x: number, y: number): { x: number; y: number };
+  /** the player's figure in the page's pixels, for what must not stand over it; a view without it is not asked */
+  figureOnPage?(): Box | undefined;
   startWork(nodeId: string, onDone?: () => void): void | Promise<void>;
   /** whether the gains of this very batch rose from the thing worked, so the toasts leave them out (gain-float.ts) */
   floated?(events: readonly GameEvent[]): boolean;

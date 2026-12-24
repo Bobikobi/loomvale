@@ -33,7 +33,7 @@ test('a house door sounds once per entry and once per exit', () => {
   app.ui = { setPrompt: vi.fn() } as unknown as typeof app.ui;
   const world = Object.assign(Object.create(WorldScene.prototype) as { enter(id: string): void }, {
     session: {},
-    b: { npcs: { house: { home: { door: [1, 2] } } }, items: {}, sprites: {} },
+    b: { npcs: { house: { sprite: 'core/base-kit:chars/house', home: { door: [1, 2] } } }, items: {}, sprites: {} },
     rings: { hide: vi.fn() },
     scene: { launch: vi.fn(), get: vi.fn(() => ({})) },
     cameras: { main: { setVisible: vi.fn() } },

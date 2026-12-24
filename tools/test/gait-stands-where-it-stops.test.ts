@@ -34,13 +34,13 @@ function soles(key: string, info: ClipSprite): number[] {
 }
 
 /** How far under the body's ground point the lowest drawn foot stands on a painted land, art px (kitart.ts footOrigin: the smaller body's origin is lifted by its standing rows). */
-function drop(key: string, anchor?: number): number {
+function drop(key: string, anchor?: number, frame?: number): number {
   const info = sprites[key]!;
   const clip = info.clip!;
   const point = anchor ?? clip.anchor[1];
   const rows = soles(key, info);
   const lift = feetBelowAnchor(rows[0]!, point) * (1 / BODY_ART_PX - 1);
-  return (feetBelowAnchor(Math.max(...rows), point) + lift) * ((clip.fit_permille ?? 1000) / 1000) * BODY_ART_PX;
+  return (feetBelowAnchor(frame === undefined ? Math.max(...rows) : rows[frame]!, point) + lift) * ((clip.fit_permille ?? 1000) / 1000) * BODY_ART_PX;
 }
 
 const races = Object.keys(bundle.races);
@@ -75,6 +75,24 @@ describe('a figure that stops stays on its spot', () => {
       expect(off).toEqual([]);
     });
   }
+
+  test(`every other move starts within ${BAR} art px of the standing feet, and no race's feet change rows on a turn from front to side by more`, () => {
+    const off: string[] = [];
+    let seen = 0;
+    for (const race of races) {
+      const state = { player: { race, look: 0, worn: {} } } as unknown as PublicState;
+      const rest = (dir: Dir): number => drop(restSheet(bundle, state, dir, '', (k) => k in sprites)!.key);
+      for (const dir of DIRS) if (Math.abs(rest(dir) - rest('down')) > BAR) off.push(`${race} stands ${(rest(dir) - rest('down')).toFixed(1)} art px off its front view when turned ${dir}`);
+      for (const [key, { clip }] of Object.entries(sprites)) {
+        if (clip?.race !== race || !key.startsWith(PREFIX)) continue;
+        seen++;
+        const by = drop(key, undefined, 0) - rest(({ front: 'down', back: 'up', left: 'left' } as Record<string, Dir>)[clip.view]!);
+        if (Math.abs(by) > BAR) off.push(`${key} starts ${by.toFixed(1)} art px off the standing feet`);
+      }
+    }
+    expect(seen).toBeGreaterThan(150);
+    expect(off).toEqual([]);
+  });
 
   test('the bar sees the fault of 23.12: a jog whose ground point is its sole', () => {
     const jog = `${PREFIX}chars/human_jog_front`;

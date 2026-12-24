@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.60.0';
+export const KERNEL_VERSION = '0.61.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -27,6 +27,9 @@ export const SMALL_CELLS_KERNEL = '0.53.0';
 
 /** The first kernel where a flame hurts on its own tile (G32): a log with a stay on a lit tile replays differently from before it (a replay break). */
 export const FLAME_TOUCH_KERNEL = '0.54.0';
+
+/** The first kernel whose weather is the world's, one sky for every player (sky.ts): before it each player's own key drew it, so a reed picked in the rain replays differently (a replay break). */
+export const ONE_SKY_KERNEL = '0.61.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -406,6 +409,8 @@ export interface State {
   /** the map frame the tiles of this state are in (`map.frame`); absent reads as 1, and `adaptState` shifts a state of an earlier frame */
   frame?: number;
   tick: number;
+  /** the number the world's sky has on this player's day 0 (sky.ts); absent reads 0, and below 0 on a day from before the world had one sky */
+  sky?: number;
   player: Player;
   nodes: Record<string, NodeState>;
   /** what each searchable the player has searched holds, by searchable id; a save from before kernel 0.17 has none and reads as empty */
