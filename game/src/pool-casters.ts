@@ -407,6 +407,34 @@ function smoothOf(R: number): Float32Array {
   return t;
 }
 
+/** Where pieceLevel reads a box, as shares of its sides. */
+const LEVEL_AT = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
+
+/**
+ * How much light the pool lays over a piece's box now: the mean over 25 points of it of the strongest light's level there (as `lightCaster` reads it, by the piece's foot row) times that light's gain.
+ * Read against the same number at the piece's last fill, it tells how far its held texture is from the light that falls on it now (painted-pool.ts `since`).
+ */
+export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], gains: readonly (readonly number[])[]): number {
+  let sum = 0;
+  for (const u of LEVEL_AT) {
+    for (const v of LEVEL_AT) {
+      const x = b.x0 + u * (b.x1 - b.x0);
+      const y = b.y0 + v * (b.y1 - b.y0);
+      let best = 0;
+      for (let k = 0; k < lights.length; k++) {
+        const L = lights[k]!;
+        const px = x - L.x;
+        const ground = lying ? (y - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (y - b.foot);
+        const q = Math.round(Math.sqrt(px * px + ground * ground) * 4);
+        const table = smoothOf(L.R);
+        if (q < table.length) best = Math.max(best, table[q]! * Math.max(...gains[k]!));
+      }
+      sum += best;
+    }
+  }
+  return sum / (LEVEL_AT.length * LEVEL_AT.length);
+}
+
 /** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, its smooth level's table, and the body's mean shade under it. */
 export interface ReadyLight {
   x: number;

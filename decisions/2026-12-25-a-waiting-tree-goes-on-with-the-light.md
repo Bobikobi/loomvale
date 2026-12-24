@@ -1,0 +1,8 @@
+## 2026-12-25 ✅ By night a tree that waits for its turn is turned to the light over it now, so its light does not jump
+- **Seen:** on a walk through the wood by night with a light in the hand, a crown went from dark to bright in one step (36 to 45 of 255 between two pictures of a recording).
+- **Cause (proven):** the painted pieces are lit two a drawing (`STEADY_FILLS`). In the wood each step changes the light of some thirty, so each held its old light for a quarter of a second and then jumped. The real pool over the grove's 68 pieces, eight walks: up to 12.2 of 255 between two pictures; with every piece lit in every picture 2.2 (one tree 5.3, which truly walks into another's shade).
+- **Not it:** the shades of other trees, taken by a whole crown at once (the same jumps without them).
+- **Chosen:** a waiting piece's texture is stamped turned as a whole by the light over its box now against the light it was filled for (`pieceLevel`, `turnOf`): darker by the stamp's tint, brighter by a second stamp of itself. The two turns go to the pieces whose light changed most, and after 20 drawings (`STEADY_WAIT`) to the longest wait. Fills stay two a drawing. Largest step on the same walks: 4.3.
+- **Not chosen:** more fills a drawing: four to five times the work.
+- **Not mended by this:** the step of light where a lit crown meets a darker one along the cut between them (trees 366 and 380: 0.35 against 0.26 of full light, the same with every piece lit and with no shades). Each crown reads the light at its own foot row, and those lie 39 art px apart; only light that differs inside a crown closes it.
+- **Retry when:** a card shows more than 16 draws a frame over the base, then only a change over 3 of 255 is turned. Model: Claude Opus 5.6. Link: #1204.
