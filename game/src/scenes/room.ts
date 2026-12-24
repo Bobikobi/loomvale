@@ -27,6 +27,7 @@ import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, st
 import { roomContact, solesUp } from '../room-contact';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
+import { FIRST_CELL } from '../figure-cell';
 import { roomFigure } from '../figure-base';
 import { standTall } from '../contact';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, retexAt, standingRows, unitOf } from '../kitart';
@@ -736,7 +737,7 @@ export class RoomScene extends Phaser.Scene {
     }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
     const info = drawn(found.key);
-    const { scale, origin } = clipLay(info, this.zoom);
+    const { scale, origin } = clipLay(info, standingRows(this.textures.get(found.key)).bottom, this.zoom);
     retexAt(p, found.key, found.frame, scale).setOrigin(0.5, origin).setFlipX(found.flip);
     return true;
   }
@@ -873,7 +874,9 @@ export class RoomScene extends Phaser.Scene {
     if (!this.player) return undefined;
     const cam = this.cameras.main;
     // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
-    const feet = this.player.y - (1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key)) * this.player.displayHeight;
+    // (a clip's sheet may be cut closer than the walk's cell: the room under the feet is the walk's all the same)
+    const cell = (this.b.sprites as Record<string, ClipSprite>)[this.player.texture.key]?.clip ? FIRST_CELL : this.player.frame.realHeight;
+    const feet = this.player.y - (1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key)) * this.player.scaleY * cell;
     const at = { x: 0, y: 0 };
     const head = { x: 0, y: 0 };
     worldToPage(cam.worldView, cam.zoom, pixelRatio(), this.player.x, feet, at);
