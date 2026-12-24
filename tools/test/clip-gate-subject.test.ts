@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { type ClipMeta, checkCompare } from '../src/clip-gate';
-import { checkSubject, sheetEntries } from '../src/clip-gate-subject';
+import { checkSubject, sheetEntries, stepsBeside } from '../src/clip-gate-subject';
 
 const JOG = { file: 'chars/human_jog_left.png', w: 128, h: 128, frames: 5, density: 4, clip: { race: 'core/human', view: 'left', verb: 'jog', frame_ms: 120, travel_mpx: 19750, anchor: [64, 118] } };
 const IDLE = { ...JOG, file: 'chars/human_idle_left.png', clip: { ...JOG.clip, verb: 'idle' } };
@@ -157,5 +157,32 @@ describe('the compare line', () => {
 
   test('a reason for no reference still fails, and the builds are not read', () => {
     expect(checkCompare(mist(), undefined, 'figure-walk', 'no reference', () => { throw new Error('read'); })).toMatchObject({ pass: false, value: 'not compared: no reference' });
+  });
+});
+
+describe('the step log of the clip beside it', () => {
+  const meta = (steps?: string): ClipMeta => ({ ...mist(), compare: { ...(mist().compare as object), steps } }) as ClipMeta;
+  const read = (steps: string | undefined, cells: Parameters<typeof stepsBeside>[3] = {}) => stepsBeside(meta(steps), join(root, 'clips/day-mist.mp4'), root, cells, 'develop');
+  const JOG_REF = 'core/base-kit:chars/human_jog_left';
+
+  test('is read from the folder of the clip; one that is not named, not there or the own one says so', () => {
+    put('clips/steps-today.json', '{"rows":[]}');
+    expect(read('steps-today.json').log).toBe('{"rows":[]}');
+    expect(read(undefined)).not.toHaveProperty('problem');
+    expect(read('gone.json').problem).toContain('gone.json');
+    expect(read('steps-today.json', { log: join(root, 'clips/../clips/steps-today.json') })).toMatchObject({ problem: expect.stringContaining('this clip itself') });
+    // two takes of one walk under a stepped clock may be the same bytes: only the same file is refused
+    put('clips/steps-mist.json', '{"rows":[]}');
+    expect(read('steps-today.json', { log: join(root, 'clips/steps-mist.json') }).log).toBe('{"rows":[]}');
+  });
+
+  test("knows develop's own picture of a sheet from a changed one, and its cells' width", () => {
+    const sheet = Buffer.from(PICTURES['chars/human_jog_left']);
+    expect(read(undefined, { sheet }).shipped(JOG_REF)).toBe(true);
+    expect(read(undefined, { sheet, width: 128 }).shipped(JOG_REF)).toBe(true);
+    expect(read(undefined, { sheet, width: 64 }).shipped(JOG_REF)).toBe(false);
+    expect(read(undefined, { sheet: Buffer.from('drawn again') }).shipped(JOG_REF)).toBe(false);
+    expect(read(undefined, { sheet }).shipped('core/base-kit:chars/elf_jog_left')).toBe(false);
+    expect(read(undefined).shipped(JOG_REF)).toBe(false);
   });
 });

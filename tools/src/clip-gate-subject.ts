@@ -5,7 +5,7 @@
  *   - a sheet the clip shows (`measured_from.sheets` of the recorder; every sheet when the meta names none, or one no build has) is `origin/develop`'s now, picture and kit entry;
  *   - any other sheet is develop's picture now or one develop held before (it moved on while the clips were made). A picture that never landed fails, whatever the meta says.
  * And the other clip of the pair is there, with a meta of the same walk: gait, view, pace, poses, cycle and headings (so a code change that lays the same sheets another way is seen).
- * A clip about a gait can never pass here. Not proved: that the two clips were filmed on the two builds named, and a painted scale changed in both.
+ * A clip about a gait can never pass here. Not proved: that the two clips (and the step log of the one beside it) were taken on the two builds named, and a painted scale changed in both.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { GAITS } from '@game/kernel';
 
+import type { StepsToday } from './clip-gate-steps.js';
 import { git } from './git.js';
 
 /** `compare` of a clip that is about something else than the walk in it. Paths are read from the clip's own folder. */
@@ -24,6 +25,8 @@ export interface SubjectComparison {
   beside: string;
   /** the folders of the two builds: today's game, and the one this clip was taken from */
   builds: { today: string; ours: string };
+  /** a side view: the 60 frames a second log of the clip beside it (its own `--steps`), for a walk that is over the bar of `step-slip` as it ships */
+  steps?: string;
 }
 
 export const SUBJECT_BAR =
@@ -213,4 +216,18 @@ export function checkSubject(meta: object & { compare?: unknown; body?: string }
     problems.push(`the clips, the builds or develop could not be read: ${(error as Error).message.split('\n')[0]}`);
   }
   return { pass: problems.length === 0, value: { about: about ?? null, beside: beside ?? null, ...read, ...(problems.length > 0 ? { problems } : {}) } };
+}
+
+/** What `step-slip` reads of the clip beside this one. Only for a clip whose `compare` line passed: its walk sheets are develop's, so the walk in it is the one the game ships. */
+export function stepsBeside(meta: { compare?: unknown }, clip: string, root: string, cells: { sheet?: Buffer; width?: number; log?: string }, develop = DEVELOP): StepsToday {
+  const named = words(record(meta.compare)?.steps);
+  const shipped = (tex: string): boolean => {
+    const live = developSheets(root, develop).get(tex);
+    return live !== undefined && cells.sheet !== undefined && live.blob === blobOf(cells.sheet) && (cells.width === undefined || cells.width === live.laid.w);
+  };
+  if (named === undefined) return { shipped };
+  const path = resolve(dirname(resolve(clip)), named);
+  if (!existsSync(path)) return { shipped, problem: `the log of the clip beside it is not there: ${named}` };
+  if (cells.log !== undefined && existsSync(cells.log) && realpathSync(path) === realpathSync(cells.log)) return { shipped, problem: 'compare.steps is the log of this clip itself' };
+  return { shipped, log: readFileSync(path, 'utf8') };
 }
