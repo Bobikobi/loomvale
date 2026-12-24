@@ -87,36 +87,41 @@ export function mistStep(r: number): number {
   return Math.round(r / MIST_STEP) * MIST_STEP;
 }
 
-/** The mote of a painted land (world.ts `placeMote`), art pixels across: the butterfly's measure (DECISIONS 2026-12-19), a small light beside a find a tile wide. */
-export const MOTE_ART_PX = 11;
+/** The mote of a painted land (world.ts `placeMote`), art pixels across: a small star beside a find a tile wide. */
+export const MOTE_ART_PX = 15;
 
-/** How strong the painted mote is `dx`, `dy` art pixels from its middle, 0 to 1: a soft round light, and the four arms of the glint fading out of it. */
-export function moteAlpha(dx: number, dy: number): number {
-  const round = Math.exp(-(dx * dx + dy * dy) / (2 * 1.5 ** 2));
-  const arm = (along: number, off: number): number => 0.7 * Math.max(0, 1 - Math.abs(along) / 6) * Math.exp(-(off * off) / 0.4);
-  const a = Math.max(round, arm(dx, dy), arm(dy, dx));
-  return a < 0.04 ? 0 : a;
+/**
+ * What the painted mote shows `dx`, `dy` art pixels from its middle: a heart of 3 x 3 white, one ring of gold round it, and four arms one art pixel wide that
+ * fade to their tips. The gold is what tells it from a white petal by day.
+ */
+export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number } {
+  const near = Math.min(Math.abs(dx), Math.abs(dy));
+  const far = Math.max(Math.abs(dx), Math.abs(dy));
+  if (far <= 1) return { gold: false, alpha: 1 };
+  if (far === 2) return { gold: true, alpha: near < 2 ? 1 : 0 };
+  return { gold: true, alpha: near === 0 && far <= 7 ? 1 - (far - 2) * 0.17 : 0 };
 }
 
-/** The painted mote's place from the middle of the find it leads to, tiles: over its right shoulder. */
-export const MOTE_BESIDE: readonly [number, number] = [0.45, -0.45];
+/** How a find picked up by hand lies in the ground (senses.ts): the share of its picture that shows, from the top, and its tilt in degrees. */
+export const FIND_LIES = { shown: 0.7, tilt: 35 } as const;
+
+/** The painted mote's place from the middle of the find it leads to, tiles: at its top right edge, clear of every find that lies on the ground (mist.test.ts). */
+export const MOTE_BESIDE: readonly [number, number] = [0.28, -0.27];
 const BESIDE_OVER = 1.5;
 
 /**
  * Where the explorer's mote of light stands (NEXT 16 c, the picked frame hook-1-explorer-cue): on the line from the
- * character to the find, `reach` tiles out (the pocket's edge when they stand at the wake), or on the find itself
- * once it is nearer than that. Tiles, a tile's centre at +0.5. `beside` is where it stands from the find's middle once
- * they are near, so it does not cover the find: it glides there over the first `BESIDE_OVER` tiles inside the reach.
+ * character to the find, `reach` tiles out (the pocket's edge when they stand at the wake), or at the find itself
+ * once it is nearer than that. Tiles, a tile's centre at +0.5. `beside` is where it stands from the find's middle, so
+ * it does not cover the find: it glides there over the last `BESIDE_OVER` tiles before the find is within reach.
  */
 export function moteAt(from: readonly [number, number], find: readonly [number, number], reach: number, beside: readonly [number, number] = [0, 0]): { x: number; y: number } {
   const dx = find[0] - from[0];
   const dy = find[1] - from[1];
   const d = Math.hypot(dx, dy);
-  if (d <= reach) {
-    const near = Math.min(1, (reach - d) / BESIDE_OVER);
-    return { x: find[0] + 0.5 + beside[0] * near, y: find[1] + 0.5 + beside[1] * near };
-  }
-  return { x: from[0] + 0.5 + (dx / d) * reach, y: from[1] + 0.5 + (dy / d) * reach };
+  const along = d <= reach ? 1 : reach / d;
+  const near = Math.max(0, Math.min(1, 1 - (d - reach) / BESIDE_OVER));
+  return { x: from[0] + dx * along + 0.5 + beside[0] * near, y: from[1] + dy * along + 0.5 + beside[1] * near };
 }
 
 /** The mist's density at a point (tiles, a tile's own corner at its whole number): 0 clear to 1 solid. */

@@ -5247,7 +5247,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * The explorer's mote (NEXT 16 c): a find picked up by hand that this start can see in the mist's thickening or
    * beyond lies hidden, so a mote of light stands on the way to it, at the pocket's edge from where the character is,
-   * and on the find itself once it is near. Gone once the find is taken, or when the find stands in the clear.
+   * and at the find once it is near: on it at the classic scale, at its top right edge on a painted land. Gone once the find is taken, or when the find stands in the clear.
    */
   private placeMote(s: GameSession, clears: Clear[], time: number): void {
     let want: { x: number; y: number } | undefined;

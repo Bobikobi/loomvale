@@ -1,6 +1,5 @@
-## 2026-12-24 ✅ On the painted valley the mote that leads to a find is 11 art px, soft, and stands beside the find
+## 2026-12-24 ✅ On the painted valley the mote that leads to a find is a small star at the find's top right edge, not a cross over it
 
-- **Found:** the mote was the classic 5 x 5 glint at scale 2: 40 art px across, a block 8 art px wide, laid over the middle of the find it leads to.
-- **Chosen:** a picture of its own drawn at the art pixel (`moteAlpha`, 11 across, the butterfly's measure of 2026-12-19), kept on the art pixel grid; near the find it stands 0.45 of a tile right of its middle and 0.45 above, and glides there over 1.5 tiles.
-- **Kept:** the place on the way to the find and the slow twinkle (the pick of 2026-10-18), and the 5 x 5 glint off a painted land. The glints from the feet are cut on a painted land already.
-- **Retry when:** the mote is missed on a phone, or hides a find. Model: Claude Opus 5.6.
+- **Rule:** a white heart of 3 x 3 art px in a ring of gold with four arms one art px wide, 15 across, 0.28 of a tile right of the find's middle and 0.27 above; it touches no find on the ground (`mist.test.ts`). Its rhythm, and the 5 x 5 glint off a painted land, stay.
+- **Tried:** the 5 x 5 glint at scale 2 hid the find; a soft light of 11 art px, 0.45 of a tile away, read as one more petal.
+- **Record:** the look lead's ruling on #1985, 24.12. **Retry when:** the star is missed on a phone, or a wider find touches it. Model: Claude Opus 5.6.
