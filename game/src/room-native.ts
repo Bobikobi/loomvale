@@ -22,28 +22,28 @@ export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map', 'shelf', 
 export const PLAYER_ROOM_ART_H = 70;
 
 /**
- * How a race's body lies in its clip sheets: how many rows tall it stands, and the row under its soles. Read from the race's own standing sheet from the front, whose rows the bundle
- * measures (body-rows.ts). Undefined for a race with no such sheet.
+ * How many rows tall a race's body stands in its clip sheets. Read from the race's own standing sheet from the front, whose rows the bundle measures (body-rows.ts). Undefined for a race
+ * with no such sheet.
  */
-export function standOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string): { rows: number; sole: number } | undefined {
+export function standRowsOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string): number | undefined {
   const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
   const rows = key === undefined ? undefined : STAND_ROWS[key];
-  return rows && { rows: rows[1] - rows[0] + 1, sole: rows[1] + 1 };
+  return rows && rows[1] - rows[0] + 1;
 }
 
 /** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */
 export const SOLE_UP = 6.75;
 
-/** The origin (share of the frame's height) that stands a clip sheet's soles where the walk sheet's stood, at `scale` world units a sheet pixel. */
-export function clipSole(h: number, scale: number, sole: number): number {
-  return (sole + SOLE_UP / scale) / h;
+/** The origin (share of the frame's height) that stands a clip sheet's soles where the walk sheet's stood, at `scale` world units a sheet pixel; `under` is the row under them in the sheet. */
+export function clipSole(h: number, scale: number, under: number): number {
+  return (under + SOLE_UP / scale) / h;
 }
 
 /** How tall a race stands in the valley, as a share of a body drawn 96 rows tall and shown as drawn: the rows its standing sheet from the front draws, at that sheet's fit. */
 function standFit(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string): number {
   const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
   const info = key === undefined ? undefined : ((originals.get(key) ?? sprites[key]) as ClipSprites[string] | undefined);
-  return ((standOf(sprites, race)?.rows ?? TALL_ROWS) / TALL_ROWS) * ((info?.clip?.fit_permille ?? 1000) / 1000);
+  return ((standRowsOf(sprites, race) ?? TALL_ROWS) / TALL_ROWS) * ((info?.clip?.fit_permille ?? 1000) / 1000);
 }
 
 /**
@@ -61,11 +61,12 @@ export function raceTall(sprites: Readonly<Record<string, SpriteInfo>>, original
 
 /**
  * How a clip sheet is laid in a room: its scale (world units a sheet pixel) and its origin. At the size the valley gives the race (`fit_permille`), the soles where the walk sheet's stood;
- * in a painted house `zoom` times that (`houseZoom`), the soles on the ground point. `sole` is the row under the race's soles (`standOf`); a race with no standing sheet stands on the frame's edge.
+ * in a painted house `zoom` times that (`houseZoom`), the soles on the ground point. `bottom` is the lowest row of the sheet's standing frame (kitart.ts standingRows): the soles
+ * stand on its lower edge, wherever they are in a sheet with a cell of its own. A gait that names its standing row (`clip.sole`) is laid by that row.
  */
-export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, sole = info.h, zoom?: number): { scale: number; origin: number } {
+export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, bottom: number, zoom?: number): { scale: number; origin: number } {
   const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
-  return zoom === undefined ? { scale, origin: clipSole(info.h, scale, sole) } : { scale: scale * zoom, origin: sole / info.h };
+  return zoom === undefined ? { scale, origin: clipSole(info.h, scale, bottom + 1) } : { scale: scale * zoom, origin: (bottom + 1) / info.h };
 }
 
 /**
@@ -81,7 +82,13 @@ export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, origin
 }
 
 /** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */
-export const KEEPER_ROWS: Readonly<Record<string, number>> = { 'core/base-kit:chars/trader': 96, 'core/base-kit:chars/trader_blink': 96 };
+export const KEEPER_ROWS: Readonly<Record<string, number>> = {
+  'core/base-kit:chars/trader': 96,
+  'core/base-kit:chars/trader_blink': 96,
+  // Maru at home (home-hours.ts): his standing sheet from the front gives the size of all his sheets, which are cut in one frame
+  'core/base-kit:chars/maru_idle_front': 65,
+  'core/base-kit:chars/elder': 88,
+};
 
 /**
  * World units a sheet pixel of the keeper stands at in a room: as tall as the player, as they are in the valley, on every ground (a painted land's own size for the town left a doll

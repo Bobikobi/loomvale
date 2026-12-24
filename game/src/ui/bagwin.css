@@ -574,6 +574,14 @@
     top: calc(50% - 8px);
   }
 
+  /* the word takes the cell's foot, so the count goes to its upper corner, over the drawing */
+  .panel.bagwin .bw-hunged .count {
+    top: 2px;
+    bottom: auto;
+    right: 3px;
+    z-index: 2;
+  }
+
   .panel.bagwin .bw-hlab {
     position: absolute;
     left: 0;

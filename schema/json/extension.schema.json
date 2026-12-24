@@ -5677,6 +5677,25 @@
                     }
                   }
                 },
+                "hours": {
+                  "description": "When the character is at home, from (inclusive) to (exclusive), game hours; a later from than to runs over midnight. In these hours they are inside while `when` holds for the player, and at their place in the open the rest of the time. Left out: 20 to 5, the night.",
+                  "type": "array",
+                  "items": [
+                    {
+                      "minimum": 0,
+                      "maximum": 23,
+                      "type": "integer"
+                    },
+                    {
+                      "minimum": 1,
+                      "maximum": 24,
+                      "type": "integer"
+                    }
+                  ],
+                  "additionalItems": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
                 "locked": {
                   "minLength": 1,
                   "maxLength": 60,
@@ -18510,6 +18529,7 @@
             "wild",
             "combat",
             "starting_gold_mg",
+            "attribute_names",
             "per_point"
           ],
           "properties": {
@@ -23420,6 +23440,39 @@
                   "minimum": 0,
                   "description": "Largest change one decision may make.",
                   "type": "integer"
+                }
+              }
+            },
+            "attribute_names": {
+              "additionalProperties": false,
+              "description": "The one name each attribute goes by on screen, everywhere: the start cards, the level window, the tree and the toasts.",
+              "type": "object",
+              "required": [
+                "might",
+                "senses",
+                "agility",
+                "luck",
+                "stamina",
+                "spirit"
+              ],
+              "properties": {
+                "might": {
+                  "type": "string"
+                },
+                "senses": {
+                  "type": "string"
+                },
+                "agility": {
+                  "type": "string"
+                },
+                "luck": {
+                  "type": "string"
+                },
+                "stamina": {
+                  "type": "string"
+                },
+                "spirit": {
+                  "type": "string"
                 }
               }
             },
