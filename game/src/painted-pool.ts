@@ -99,8 +99,23 @@ export interface PoolWorld {
   shadowBlur?: number;
   /** the most light the renderer gives a body by its map (the ambient and the whole sun, painted.bodyLight()): what the knee reads a body's drawn colour by; left out, `base` */
   bodyTop?: readonly number[];
+  /** the lit rooms seen through open doors (painted-doors.ts litRooms); left out, none */
+  rooms?: readonly PoolRoom[];
   /** what is multiplied over the bodies before the pool is laid (the rain's wash), per channel: a flame's pixel is lifted over it too; left out, nothing */
   veil?: readonly number[];
+}
+
+/**
+ * A lit room seen through an open door, world px. Its own light is drawn there already and it lies behind the wall, so a street lamp's pool on the ground outside does not light it a second
+ * time: the pool leaves `share` of its light out of the box. `of` is the house's sprite: the box is cut after the house is lit and before any body nearer than it.
+ */
+export interface PoolRoom {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  share: number;
+  of: object;
 }
 
 /** A sprite the pool lights by its normal map: `key` names its look now (texture, frame, flip), `view` where it stands, `maps` its sheet's pixels. */
@@ -794,6 +809,7 @@ export class PaintedPool {
     const landOx = world.standing?.ox ?? 0;
     const landOy = world.standing?.oy ?? 0;
     const casters = world.casters ?? [];
+    const rooms = world.rooms ?? [];
     const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
     const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lights.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')};${this.flameKey}`;
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
@@ -802,7 +818,7 @@ export class PaintedPool {
     const dark = 1;
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, dark) : [];
     const lifts = casters.some((c) => c.lift && c.lift !== 1) ? `;l${casters.map((c) => c.lift ?? 1).join(',')}` : '';
-    const key = `${casterKeys.join('|')}${lifts};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}`;
+    const key = `${casterKeys.join('|')}${lifts};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${rooms.map((r) => `;r${r.x},${r.y},${r.w},${r.h},${Math.round(r.share * 255)}`).join('')}`;
     if (key === this.drawn) return;
     this.drawn = key;
     if (this.why) {
@@ -869,6 +885,9 @@ export class PaintedPool {
       else map.fill(0x000000, 1);
     }
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
+    // a room whose house is no body of this drawing is cut first, so whatever stands before it is still lit over it
+    const cut = (r: PoolRoom): void => void map.fill(0x000000, r.share, Math.round((r.x - ox) * ART) * up, Math.round((r.y - oy) * ART) * up, Math.round(r.w * ART) * up, Math.round(r.h * ART) * up);
+    for (const r of rooms) if (!casters.some((cs) => cs.by === r.of)) cut(r);
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
       const luts = this.lutsFor(this.lutHeld, gains);
@@ -1063,7 +1082,14 @@ export class PaintedPool {
       }
       const last = laid.find((e) => e.cs.over)?.ct;
       if (last) bodies.push(...bodies.splice(bodies.indexOf(last), 1));
-      for (const ct of bodies) map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
+      // a house waiting for its turn to be lit (STEADY_FILLS) has no texture this frame: its room is cut before the bodies, as a house's that is none
+      for (const r of rooms) if (casters.some((cs) => cs.by === r.of) && !laid.some((e) => e.cs.by === r.of)) cut(r);
+      for (const ct of bodies) {
+        map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
+        if (!rooms.length) continue;
+        const by = laid.find((e) => e.ct === ct)?.cs.by;
+        for (const r of rooms) if (by === r.of) cut(r);
+      }
       this.counters.casters += casters.length;
       this.counters.casterMs += performance.now() - t0;
     }
