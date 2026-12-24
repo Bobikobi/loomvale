@@ -478,12 +478,12 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
   });
 });
 
-/** The starts at the bridge's south parapet that the sliding bar leaves to the river's own tiles: her drawn feet (scene px) and the held direction. The first ends at the river, the rest start in the slot.
+/** The starts at the bridge's south parapet that the sliding bar leaves to the river's own tiles: her drawn feet (scene px) and the held direction. Both start in the slot between the deck and the river's shut tiles.
  * This file's ground is the scene's cells, where the bridge's middle is river; on the map's own tiles nobody is trapped at any of them (painted-shore.test.ts). */
-const AT_THE_RIVER = ['408,383 1,0', '539,371 1,1', '539,371 -1,1', '539,371 -1,0', '601,406 -1,1', '601,406 0,-1'];
+const AT_THE_RIVER = ['541,372 1,1', '541,372 -1,0'];
 
 /** The starts that run on past the parapet's lean west end within the 20 frames: judged for their pace, a closed list as well. */
-const PAST_THE_PARAPET = ['408,383 -1,1', '403,438 1,1', '403,438 0,-1'];
+const PAST_THE_PARAPET = ['399,396 -1,1'];
 
 /** Whether a held walk comes as far in its direction with the lines there as without them: what stops it is the land's own shut tile, not a line. */
 const sameStop = (bx: number, by: number, dir: readonly [number, number]): boolean => {
@@ -733,7 +733,7 @@ describe('what the walk tests left unjudged', () => {
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
-    // the bridge's south parapet by name (24.12): one start that ends at the river and five in the slot its shut tiles leave, each only while the land alone makes it so; a seventh fails. That the
+    // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);

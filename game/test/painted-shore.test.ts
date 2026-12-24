@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type Bundle, makeWalkable, npcTile } from '@game/kernel';
+import { type Bundle, makeWalkable, npcTile, stepRuleFor } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
 import { TEXEL, isShore, printBlocks, shoreLines, shoreOutlines, wetMask, withShore, type WaterAlpha } from '../../tools/src/painted-shore';
@@ -174,13 +174,16 @@ describe('what stays in reach', () => {
     }
   });
 
+  /** the game's own ground: a tile's edge is not crossed where the land steps up or down */
+  const stepped: Open = (x, y, from) => open(x, y, from) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || stepRuleFor(b)(from[0], from[1], x, y));
+
   /** the keys that point at the bridge, held from these tiles' middles and 10 px beside them */
   test.each([
     ['the west bank’s waking place', [6, 7], [1, -1]],
     ['the north meadow’s waking place', [5, 3], [1, 1]],
+    ['the west bank two tiles further down', [6, 8], [1, -1]],
     ['the path on the west bank', [6, 6], [1, 0]],
     ['the path on the town side', [11, 6], [-1, 0]],
-    ['the town’s bank below the path', [11, 7], [-1, -1]],
     ['the town’s bank above it', [11, 4], [-1, 1]],
     ['the bank beside the bridge’s north-east end', [10, 5], [-1, 1]],
   ] as const)('from %s %j, holding %j brings her over the bridge', (_place, [tx, ty], dir) => {
@@ -194,13 +197,13 @@ describe('what stays in reach', () => {
       [w.x, w.y] = [x, y];
       const goal = dir[0] > 0 ? 10 * ART_PX + 32 : 7 * ART_PX;
       let f = 0;
-      for (; f < 420 && (w.x - goal) * dir[0] < 0; f++) w.frame([dir[0], dir[1]], 1000 / 60, LIGHT_STEP_MS, open, discs);
+      for (; f < 420 && (w.x - goal) * dir[0] < 0; f++) w.frame([dir[0], dir[1]], 1000 / 60, LIGHT_STEP_MS, stepped, discs);
       expect(f, `from ${x},${y}: at ${w.x.toFixed(0)},${w.y.toFixed(0)}`).toBeLessThan(420);
     }
   });
 
   // the starts painted-blocks.test.ts leaves unjudged at the south parapet (its AT_THE_RIVER), as drawn feet
-  test.each([[408, 383], [539, 371], [601, 406]])('nobody is trapped at the bridge: from feet at %i,%i a held direction walks out to open ground', (fx, fy) => {
+  test.each([[399, 396], [541, 372]])('nobody is trapped at the bridge: from feet at %i,%i a held direction walks out to open ground', (fx, fy) => {
     const [x, y] = [fx + ART_PX, fy - FOOT_DRAWN + ART_PX];
     expect(boxFree(x, y, open, discs)).toBe(true);
     const out = ([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const).filter((dir) => {
