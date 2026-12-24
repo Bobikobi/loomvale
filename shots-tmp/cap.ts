@@ -101,7 +101,7 @@ try {
           if (sh.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
           if (!sh.keep) await closeBoxes(page);
           await page.eval(HUD(sh.hud !== false));
-          if (sh.js) await page.eval(sh.js);
+          if (sh.js) { const said = await page.eval<unknown>(sh.js); if (typeof said === 'string') console.log(`${sh.id} ${said}`); }
           if (sh.wait) await page.waitFor(sh.wait, sh.id, 400_000);
           let calm = await settle(page, sh.settle ?? 700);
           // a slow machine lets the day end under the shot: its window is closed before the picture
