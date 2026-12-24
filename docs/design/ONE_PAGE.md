@@ -112,7 +112,7 @@ Source key: **GR** = [GAME_RULES.md](GAME_RULES.md) (section or rule number), **
 
 **Motion and feel**
 - Movement is free, not tile by tile; the camera follows with an ease that feels the same at any frame rate. DEC 2026-10-18, 2026-12-15.
-- She turns 45 degrees every 60 ms and stops over 120 ms ending on a contact pose; clips follow the distance walked so feet do not slide. DEC 2026-12-13; DEC 2026-12-05.
+- She turns 45 degrees every 60 ms and stops over 120 ms (a run is at rest 100 ms after the release) ending on a contact pose; clips follow the distance walked so feet do not slide. DEC 2026-12-13; DEC 2026-12-05.
 - Feel first: the game's pace and her moves go before the rest of the valley's look and atmosphere. DEC 2026-12-15 (owner, chat 15.12 22:5x, relayed by the manager).
 - Effects are drawn at full quality by default; a ring, a slash, a hit are smooth over the pixel world. DEC 2026-12-09 (owner).
 

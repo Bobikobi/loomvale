@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { type Gait, noiseRadius } from '@game/kernel';
 
 import { Controls, RUN_HOLD_MS, STICK_DEAD, STICK_FULL, WALK_TOGGLE_KEY, stickFrom } from '../src/input';
-import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
+import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_DOWN_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
 import type { GameSession } from '../src/session-surface';
 import { ART_PX, Walker, landStep } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -123,35 +123,50 @@ describe('the speed ramps', () => {
     expect(r.step([1, 0], WALK * 0.5, FRAME, WALK)).toBeGreaterThanOrEqual(WALK * 0.5);
   });
 
-  test('it stops within RAMP_DOWN_MS from any pace, keeping its way until then', () => {
-    const r = new SpeedRamp();
-    r.step([0, 1], RUN, 1000, WALK);
-    expect(r.speed).toBe(RUN);
-    let t = 0;
-    while (r.speed > 0) {
-      r.step([0, 0], 0, 1, WALK);
-      t += 1;
-      if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
-    }
-    expect(t).toBeLessThanOrEqual(RAMP_DOWN_MS + 1);
-    expect(t).toBeGreaterThanOrEqual(RAMP_DOWN_MS - 1);
-    expect(r.dir).toEqual([0, 0]);
-  });
-
-  test('a stop is 100 to 150 ms whatever the pace', () => {
-    expect(RAMP_DOWN_MS).toBeGreaterThanOrEqual(100);
-    expect(RAMP_DOWN_MS).toBeLessThanOrEqual(150);
-    for (const pace of [WALK * 0.5, WALK, RUN]) {
+  test('it stops within RAMP_DOWN_MS from the walk pace and under it, within RUN_DOWN_MS from a run, keeping its way until then', () => {
+    for (const [pace, ms] of [[WALK * 0.5, RAMP_DOWN_MS], [WALK, RAMP_DOWN_MS], [RUN, RUN_DOWN_MS]] as const) {
       const r = new SpeedRamp();
-      r.step([1, 0], pace, 1000, WALK);
+      r.step([0, 1], pace, 1000, WALK);
+      expect(r.speed).toBe(pace);
       let t = 0;
       while (r.speed > 0) {
         r.step([0, 0], 0, 1, WALK);
         t += 1;
+        if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
       }
-      expect(t).toBeGreaterThanOrEqual(100);
-      expect(t).toBeLessThanOrEqual(150);
+      expect(t).toBeLessThanOrEqual(ms + 1);
+      expect(t).toBeGreaterThanOrEqual(ms - 1);
+      expect(r.dir).toEqual([0, 0]);
     }
+  });
+
+  /** Frames from the release to rest, at a frame rate. */
+  const frames = (r: SpeedRamp, fps: number): number => {
+    let n = 0;
+    while (r.speed > 0) {
+      r.step([0, 0], 0, 1000 / fps, WALK);
+      n += 1;
+    }
+    return n;
+  };
+
+  test('on the screen a stop is 100 to 150 ms whatever the pace: a run 100, every other gait 133', () => {
+    for (const fps of [30, 60]) {
+      for (const [pace, ms] of [[WALK * 0.5, 133], [WALK, 133], [RUN, 100]] as const) {
+        const r = new SpeedRamp();
+        r.step([1, 0], pace, 1000, WALK);
+        expect(Math.round((frames(r, fps) * 1000) / fps)).toBe(ms);
+      }
+    }
+  });
+
+  test('a walk that came down from a run stops as any walk does', () => {
+    const r = new SpeedRamp();
+    r.step([1, 0], RUN, 1000, WALK);
+    for (let t = 0; t < 500; t += 1000 / 60) r.step([1, 0], WALK, 1000 / 60, WALK);
+    expect(r.speed).toBe(WALK);
+    expect(frames(r, 60)).toBe(8);
+    expect(r.fallMs).toBe(RAMP_DOWN_MS);
   });
 
   test('reset stops the body at once', () => {
@@ -219,7 +234,7 @@ describe('the speed ramps', () => {
     }
   });
 
-  test('the stop runs over RAMP_DOWN_MS: it glides half the pace times that, under 0.4 tile from a run and 0.2 from a walk', () => {
+  test('the stop glides half the pace times its fall, under 0.4 tile from a run and 0.2 from a walk', () => {
     const run = play(1, 1500).glide;
     const walk = play(0.5, 1500).glide;
     expect(run).toBeLessThan(0.4);
