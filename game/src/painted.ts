@@ -1396,6 +1396,8 @@ export class PaintedMount {
   /** the grass tints again when this rises: once all the copies asked of the reader are in, so no unit waits a second behind another */
   private shadeArrived = 0;
   private shadeNew = false;
+  /** the shadows' drawing the grass in the view was last told of */
+  private shadeTold = -1;
 
   setBlades(load: BladesLoad | undefined): void {
     this.bladesLoad = load;
@@ -1657,11 +1659,26 @@ export class PaintedMount {
     this.litMinute = -1;
   }
 
-  /** Hands the reader one sheet a frame whose copy the grass holds is behind it (ShadeCopies.due). */
+  /** Hands the reader one sheet a frame whose copy the grass holds is behind it, those in the view first (ShadeCopies.due). */
   private askShade(): void {
     const reader = this.shadeReader;
     if (!reader) return;
-    const unit = this.bladeShade.due(this.waterShadeAt, performance.now());
+    const now = performance.now();
+    const v = this.world.cameras.main.worldView;
+    const seen = (key: string): boolean => {
+      const u = this.waterUnits.get(key)?.unit;
+      if (!u) return false;
+      const x = this.x0 * T + u.x / ART;
+      const y = this.y0 * T + u.y / ART;
+      return x < v.right && x + u.w / ART > v.x && y < v.bottom && y + u.h / ART > v.y;
+    };
+    const unit = this.bladeShade.due(this.waterShadeAt, now, seen);
+    // the grass is told once the view's units are in, and once more when the rest are
+    if (this.shadeNew && this.shadeTold !== this.waterShadeAt && !this.bladeShade.owed(this.waterShadeAt, now, seen)) {
+      this.shadeTold = this.waterShadeAt;
+      this.shadeNew = false;
+      this.shadeArrived++;
+    }
     if (unit === undefined) {
       if (this.shadeNew && !this.bladeShade.waiting()) {
         this.shadeNew = false;
