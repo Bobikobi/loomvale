@@ -24,7 +24,9 @@ import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
-const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
+const whole = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
+/** the hand-drawn lines; the water's edge is made by a tool and has its own test (painted-shore.test.ts) */
+const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water') };
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
 const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
 interface Box { x: number; y: number; w: number; h: number }

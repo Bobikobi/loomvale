@@ -18,6 +18,7 @@
     "painted:origin": "tsx tools/src/painted-origin.ts",
     "painted:pieces": "tsx tools/src/painted-pieces.ts",
     "painted:crowns": "tsx tools/src/node-crowns.ts",
+    "painted:shore": "tsx tools/src/painted-shore.ts",
     "painted:walls": "tsx tools/src/painted-walls.ts",
     "values": "tsx tools/src/cli.ts values",
     "world:lock": "tsx tools/src/cli.ts lock",

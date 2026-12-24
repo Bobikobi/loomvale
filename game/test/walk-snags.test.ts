@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { STEP_MS } from '../src/config';
+import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
 import { walkableCell } from '../src/painted-link';
@@ -118,7 +119,9 @@ describe("a held direction across the painted valley's trunks", () => {
   const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
   const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
   const open: Open = (x, y) => walkableCell(scene.cells[y - ORIGIN]?.[x - ORIGIN]);
-  const discs = trunkDiscsOf(scene.feet, ORIGIN, ORIGIN);
+  // the drawn foot lines too: fences, walls, the bridge's parapets and the water's edge
+  const blocks = JSON.parse(readFileSync(join(LAND, '..', '..', '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
+  const discs = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], ORIGIN, ORIGIN);
   /** A fixed seed: the same starts on every machine, the first ones the same however many are asked for. */
   const startsOf = (count: number): [number, number][] => {
     let seed = 20261216;
