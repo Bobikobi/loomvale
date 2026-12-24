@@ -162,7 +162,9 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { rainAnswer } from '../air';
+import { HAZE, morningHaze } from '../morning-haze';
+import { dayGloom, stormGrade, stormShare } from '../storm-light';
+import { gloomShare, rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { eveningShows } from '../evening';
 import { RealDate } from '../real-date';
@@ -708,10 +710,16 @@ export class WorldScene extends Phaser.Scene {
   private cloudForce: number | null = null;
   /** a day's weather picked by `?debug&sky=clear|rain|fog`, for a still or a test; unset in play */
   private skyForce: WeatherName | null = null;
+  /** a dark storm held by a still, a test or a measure by `?debug&sky=rain&gloom=0..1`; a measure moves it from 0 to 1 by this field; unset in play */
+  private gloomForce: number | null = null;
   /** the rain (issue 581): its streaks, each landing's marks over the tiles it answers, the cool light, and how heavy it falls now */
   private rainDrops: Emitter | undefined;
   private rainMarks: { kind: Landing; zone: TileZone; emitter: Emitter }[] = [];
   private rainTiles = new Map<Landing, number[]>();
+  /** the share a dark storm by day lights the lamps, the windows and the fires with (storm-light.ts stormShare) */
+  private stormLamps = 0;
+  /** a dark storm is coming by day and no lamp burns for it yet: their first step is made ahead (preparePools) */
+  private stormAhead = false;
   private rainWash: Phaser.GameObjects.Rectangle | undefined;
   private rainNow = -1;
   /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
@@ -2165,7 +2173,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Whether a fire's light falls on the ground now (light.ts GATES.fire), from 16:30: the night's strength passes the 0.15 a fire's other pieces wait for only at 19:18. */
   private fireHour(s: GameSession): boolean {
-    return poolAt(minuteOfDay(this.b, s.tick), 'fire') > 0;
+    return poolAt(minuteOfDay(this.b, s.tick), 'fire', this.stormLamps) > 0;
   }
 
   /** the fires fireCasts lit, so it takes back only its own lighting */
@@ -2177,8 +2185,8 @@ export class WorldScene extends Phaser.Scene {
     const over = this.fireNightDepth();
     // a kit lamp's post takes the hour at night like the painted lamps and a fire's ring: its sheet is a light (`emissive`), so it stood at its drawn colours at midnight and its
     // own lamp lifted it again over its whole shaft (148,84,44 low on the shaft at 22:30 against 103,74,47 at noon; the manager's Q5, 14.12). Lit by the hour, its own light falls
-    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before. `hold=nokitpost`: the measure's before
-    const posts = this.night > 0.15 && !app.painted?.hold.has('nokitpost');
+    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before, but for a dark storm (storm-light.ts): from its first step, so the pool's prepared frames hold the posts too. `hold=nokitpost`: the measure's before
+    const posts = (this.night > 0.15 || this.stormLamps > 0 || this.stormAhead) && !app.painted?.hold.has('nokitpost');
     for (const spr of this.lampPosts) this.fireCasts(spr, posts);
     // the camp's built fire stands over the pool at night as the map's fires do, unless the pool lights it by its map (fireCasts)
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
@@ -3116,6 +3124,8 @@ export class WorldScene extends Phaser.Scene {
       if (Number.isInteger(asked) && asked >= 0 && asked < CLOUD_BUCKETS.length) this.cloudForce = asked;
       const sky = new URLSearchParams(location.search).get('sky');
       if (sky === 'clear' || sky === 'rain' || sky === 'fog') this.skyForce = sky;
+      const gloom = new URLSearchParams(location.search).get('gloom');
+      if (gloom !== null && Number(gloom) >= 0 && Number(gloom) <= 1) this.gloomForce = Number(gloom);
     }
     // three by three copies of one patch: a tile sprite drew its overlapping edge twice and doubled the shade
     for (let j = 0; j < 3; j++) {
@@ -3329,6 +3339,15 @@ export class WorldScene extends Phaser.Scene {
     return this.gradeRows;
   }
 
+  /** how much of the morning haze there is now, 0 to 1: its specks (painted-air.ts) */
+  get hazeShare(): number {
+    return this.haze / HAZE.top;
+  }
+
+  /** the morning haze's strength (morning-haze.ts), and the minute and the day's word it was read for */
+  private haze = 0;
+  private hazeMinute = -1;
+  private hazeWord: WeatherName | undefined;
   /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
   private stepGrade(): void {
     const g = this.grade;
@@ -3336,8 +3355,15 @@ export class WorldScene extends Phaser.Scene {
     if (!g || !m) return;
     const cam = this.cameras.main;
     const rows = (this.gradeRows ??= lightRowsOf(m.scene) as GradedRow[]);
-    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
+    const row = m.hold.has('grade') ? undefined : stormGrade(gradeAt(rows, Math.floor(m.minuteNow())), m.storm);
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const minute = Math.floor(m.minuteNow());
+    if (minute !== this.hazeMinute || this.air.word !== this.hazeWord) {
+      this.hazeMinute = minute;
+      this.hazeWord = this.air.word;
+      this.haze = morningHaze(this.air.word, minute);
+    }
+    g.haze = this.room ? 0 : this.haze;
     const v = cam.worldView;
     g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }
@@ -5700,13 +5726,16 @@ export class WorldScene extends Phaser.Scene {
     // the day's own sky: clear on some days, one cloud on others, heavy on a few
     const day = Math.floor(s.tick / this.b.params.day_length_ms);
     // and the region's weather over it (issue 581): under rain or fog the whole sky is cloud, drawn as one even light
-    const air = this.air.read(s, this.skyForce, this.cloudForce);
+    const air = this.air.read(s, this.skyForce, this.cloudForce, this.gloomForce);
     const sky = this.air.word;
     const k = cloudBucket(air.cloud);
     this.cloudDay = k;
     this.overcast = isOvercast(air.light);
     // the painted land takes the day's sky too: under rain or fog its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
-    app.painted?.setSky(air.light, k > 0);
+    app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night));
+    this.stormLamps = stormShare(air.gloom, this.night);
+    this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
+    if (this.light) this.light.storm = this.stormLamps;
     if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
@@ -5841,13 +5870,13 @@ export class WorldScene extends Phaser.Scene {
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
     const minute = Math.floor(minuteOfDay(this.b, s.tick));
-    const air = this.air.read(s, this.skyForce, this.cloudForce);
+    const air = this.air.read(s, this.skyForce, this.cloudForce, this.gloomForce);
     const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     const [x, y] = door ?? s.pos;
     const { width, height } = this.b.map;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
@@ -6433,7 +6462,7 @@ export class WorldScene extends Phaser.Scene {
    * the ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
    */
   private makePools(hold: ReadonlySet<string>, minute: number): void {
-    if (this.pool || !poolHour(minute)) return;
+    if (this.pool || !(this.stormAhead || poolHour(minute, this.stormLamps))) return;
     const pool = (this.pool = new PaintedPool(this, DEPTH.glow));
     pool.noContact = hold.has('nocontact');
     pool.oldBox = hold.has('oldbox');
@@ -6460,15 +6489,16 @@ export class WorldScene extends Phaser.Scene {
    */
   private preparePools(pool: PaintedPool, painted: NonNullable<typeof app.painted>, minute: number): void {
     const on = GATES.lamp.on;
-    if (minute < GATES.fire.on || minute >= on || painted.hold.has('noprepare')) return;
+    const dusk = minute >= GATES.fire.on && minute < on;
+    if (!(this.stormAhead || dusk) || painted.hold.has('noprepare')) return;
     if (this.prepareIn > 0) {
       this.prepareIn--;
       return;
     }
     const view = this.cameras.main.worldView;
-    const lights = poolLightsUnder(painted.hold, [...lampLights(this.lamps, on, view), ...windowLights(this.windows, on, view), ...houseWindowLights(painted.windowLamps(), on, view, painted.houseSeed(), painted.houseDawn())]);
+    const lights = poolLightsUnder(painted.hold, [...lampLights(this.lamps, on, view), ...windowLights(this.windows, on, view), ...houseWindowLights(painted.windowLamps(), on, view, painted.houseSeed(), painted.houseDawn(), this.stormAhead ? gloomShare(0.5) : 0)]);
     if (!lights.length) return;
-    const done = pool.prepare(view, lights, { base: painted.lampsOnLight(), night: this.night, noon: painted.noonLight(), clock: 0, standing: painted.standing(), casters: this.poolCasters(lights), shadowBlur: this.cast?.multiply?.blur });
+    const done = pool.prepare(view, lights, { base: this.stormAhead ? painted.stormOnLight(minute) : painted.lampsOnLight(), night: this.night, noon: painted.lampTop(minute), clock: 0, standing: painted.standing(), casters: this.poolCasters(lights), shadowBlur: this.cast?.multiply?.blur });
     if (done) this.prepareIn = PREPARE_EVERY;
   }
 
@@ -6487,7 +6517,7 @@ export class WorldScene extends Phaser.Scene {
   private fireLights(s: GameSession): PoolLight[] {
     const out: PoolLight[] = [];
     // a burning fire lays its pool by its own hours (light.ts GATES.fire: from 16:30, whole by 18:30), not by the night's depth (lightDepth)
-    const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire');
+    const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire', this.stormLamps);
     let seed = 21;
     for (const f of this.fires.values()) {
       // the pack's camp fire stands in for a full or steady fire's own sprite and hides it (campfireFlame): the light is the fire's, whichever picture shows it
@@ -7116,10 +7146,10 @@ export class WorldScene extends Phaser.Scene {
       }
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
       lights.push(...this.fireLights(s));
-      lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
-      lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
+      lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, undefined, undefined, this.stormLamps));
+      lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.stormLamps));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
-      lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
+      lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn(), this.stormLamps));
       const given = poolLightsUnder(painted.hold, lights);
       // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
       const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
@@ -7142,8 +7172,8 @@ export class WorldScene extends Phaser.Scene {
       }
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
-      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
+      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
