@@ -2492,7 +2492,7 @@
     {
       "id": "core/meadow-staff#0",
       "kind": "dig spot",
-      "where": "3,4",
+      "where": "3,7",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/walking-staff",
