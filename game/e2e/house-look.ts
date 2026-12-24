@@ -98,8 +98,15 @@ async function main(): Promise<void> {
         for (const [name, d] of [['maru', door], ['pell', pell]] as const) {
           await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]} + 2, ${d[1]} + 1]; s.facing = 'down'; g.world.placePlayer(${d[0]} + 2, ${d[1]} + 1); })()`);
           await frames(10);
+          // the door's first opening: the longest frame, and the most the doors' own step took (it makes the four pictures of the swing)
+          await page.eval(`(() => { const ds = window.__game.painted?.doors ?? window.__painted?.doors ?? Object.values(window.__game.painted ?? {}).concat(Object.values(window.__painted ?? {})).find((v) => v && v.entries && v.hold);
+            const O = window.__open = { frame: 0, step: 0, on: true }, step = ds.step; ds.step = (t) => { const a = performance.now(); step.call(ds, t); O.step = Math.max(O.step, performance.now() - a); };
+            O.off = () => { O.on = false; delete ds.step; }; let last = performance.now(); const f = (t) => { O.frame = Math.max(O.frame, t - last); last = t; if (O.on) requestAnimationFrame(f); }; requestAnimationFrame((t) => { last = t; requestAnimationFrame(f); }); })(), 1`);
+          await frames(60);
+          const idle = await page.eval(`(() => { const O = window.__open, r = [O.frame, O.step]; O.frame = O.step = 0; return r; })()`);
           log('DOORS', name, JSON.stringify(await page.eval(`(() => { const all = Object.values(window.__game.painted ?? {}).concat(Object.values(window.__painted ?? {})); const ds = window.__game.painted?.doors ?? window.__painted?.doors ?? all.find((v) => v && v.entries && v.hold); if (!ds) return Object.keys(window.__painted ?? {}); window.__doors = ds; ds.hold([${d[0]}, ${d[1]}], 1); return ds.entries.map((e) => [e.door.house, e.door.tile, e.t]); })()`)));
           await frames(10); await sleep(1500); await frames(4);
+          log('FIRST OPENING', name, 'longest frame ms, longest door step ms: before', JSON.stringify(idle), 'opening', JSON.stringify(await page.eval(`(() => { const O = window.__open; O.off(); return [O.frame, O.step]; })()`)));
           log('LIT', name, JSON.stringify(await page.eval(`window.__doors.entries.filter((e) => e.held).map((e) => [e.door.house, e.shown, !!e.glow?.visible, e.glow?.alpha, !!e.room, e.error])`)));
           // each hour with the lamp's pool over the lit room (today) and with the room left out of it (new), in one page
           await page.eval(`(window.__rooms = window.__doors.litRooms, 1)`);
