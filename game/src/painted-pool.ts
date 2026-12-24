@@ -1586,7 +1586,7 @@ export class PaintedPool {
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
-    // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
+    // a built piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf; a plant has none, hasRim), read before covers take their pixels out
     const rim = this.rimmed(cs) ? (this.rim = rimOf(r, this.rim)) : undefined;
     // a check counts the texels the covers take off a piece's rim: the CPU leaves the rim clear, so the GPU's own texels are the covers' less those
     const pre = gpu && rim && cs.covers?.length ? r.mask.slice(0, r.w * r.h) : undefined;

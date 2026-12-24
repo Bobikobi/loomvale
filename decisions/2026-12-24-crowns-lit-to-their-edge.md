@@ -4,4 +4,4 @@
 - **Not it:** the border of a tree's shadow in the light the player carries. Those lines would turn with the player.
 - **Chosen:** `hasRim` (pool-casters.ts) answers once for the CPU's fill, the card's and their check: a lamp, a house, a stone keep the rim, a plant has none.
 - **Check:** `game/test/crown-edge-by-night.test.ts`, the two trees of that place with their real cut (fixture `grove-cut-trees.json`).
-- **Retry when:** a pale line shows round a plant beside a light. Then the rim takes the darker of the two lights. Model: Claude Opus 5.6.
+- **Retry when:** a pale line shows round a plant beside a light. Then the rim takes the darker of the two lights. Model: Claude Opus 5.6. Link: #2051.
