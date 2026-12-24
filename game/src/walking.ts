@@ -169,6 +169,18 @@ export interface Disc {
   x: number;
   y: number;
   r: number;
+  /** the row the piece it belongs to sorts by, art px (its tile's lower edge), for a kit piece; a painted trunk has none */
+  front?: number;
+  /** the piece's drawn foot, for a kit piece: what of her would show through it from behind (contact.ts `footRow`) */
+  sill?: Sill;
+}
+
+/** The lower edge of a piece's drawn foot, art px: its lowest row, its sides, and for each column of it how far up from that row the drawing ends. */
+export interface Sill {
+  bottom: number;
+  left: number;
+  right: number;
+  gaps: readonly number[];
 }
 
 const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1];
