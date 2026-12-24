@@ -160,7 +160,9 @@ describe('a kit piece stops her at its drawn foot', () => {
     const rows = Array.from({ length: 30 }, (_, i) => footRow(45 + i, 80, 90, [{ y: 95, front: 100, sill }], SOLE_DRAWN) ?? 100);
     expect(rows[0]).toBe(88);
     expect(rows.at(-1)).toBe(100);
-    for (let i = 1; i < 27; i++) expect(rows[i]! - rows[i - 1]!).toSatisfy((d: number) => d >= 0 && d <= 1);
+    for (let i = 1; i < 27; i++) expect(rows[i]! - rows[i - 1]!).toSatisfy((d: number) => d >= 0 && d <= 2);
+    // whole from the moment one foot is seen beside it: the piece's edge 5 px from her middle
+    expect(rows.slice(10).every((r) => r === 100)).toBe(true);
   });
 
   test('behind a piece nothing of her feet shows under its drawn edge', () => {
@@ -180,9 +182,8 @@ describe('a kit piece stops her at its drawn foot', () => {
         const highest = Math.max(...gaps.slice(Math.max(0, Math.floor(x - 12 - left)), Math.ceil(x + 12 - left)));
         expect([p.at, x, at(x, y, front - 4)]).toEqual([p.at, x, highest > 0 ? p.bottom - highest : undefined]);
       }
-      // beside it a foot keeps all but 4 rows
-      expect(at(right + 1, y, front - 4) ?? p.bottom).toBeGreaterThanOrEqual(p.bottom - 4);
-      expect(at(left - 1, y, front - 4) ?? p.bottom).toBeGreaterThanOrEqual(p.bottom - 4);
+      // once one foot is seen beside it on either side, no toe is cut off
+      expect([p.at, at(right - 5, y, front - 4), at(left + 5, y, front - 4)]).toEqual([p.at, undefined, undefined]);
       // clear of it, and before it, she is whole
       expect(at(left - 13, y, front - 4)).toBeUndefined();
       expect(at(mid, meet(discs, mid, p.bottom + 90, [0, -1]).y, front + 1)).toBeUndefined();
