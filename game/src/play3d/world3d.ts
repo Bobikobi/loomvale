@@ -48,6 +48,7 @@ import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { rainAnswer } from '../air';
+import { morningHaze } from '../morning-haze';
 import { dayGloom } from '../storm-light';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
@@ -277,6 +278,7 @@ export class World3D implements WorldView {
   private nightMix = 0;
   /** the dark storm by day the lights show now, eased like the night's */
   private stormMix = 0;
+  private haze = 0;
   private attractT = 0;
 
   private constructor(b: Bundle, renderer: THREE.WebGLRenderer, scenery: Scenery, lite: boolean) {
@@ -1034,10 +1036,12 @@ export class World3D implements WorldView {
     this.showHazards(s);
     this.placeLantern(s);
     const storm = dayGloom(this.air.now.gloom, night);
-    if (Math.abs(night - this.nightMix) < 0.002 && Math.abs(storm - this.stormMix) < 0.002) return;
+    const haze = morningHaze(this.air.word, Math.floor(m * 60));
+    if (Math.abs(night - this.nightMix) < 0.002 && Math.abs(storm - this.stormMix) < 0.002 && haze === this.haze) return;
+    this.haze = haze;
     this.nightMix += (night - this.nightMix) * Math.min(1, dt * 2.5);
     this.stormMix += (storm - this.stormMix) * Math.min(1, dt * 2.5);
-    this.scenery.setNight(this.nightMix, this.stormMix);
+    this.scenery.setNight(this.nightMix, this.stormMix, haze);
   }
 
   /** By day a hazard shows and can be walked around: the wolf sleeps, the pit lies plain. At night the wolf is awake and the pit is lost in the dark. The hour is the kernel's. */

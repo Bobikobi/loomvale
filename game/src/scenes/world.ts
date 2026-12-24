@@ -157,6 +157,7 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
+import { morningHaze } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, rainAnswer } from '../air';
 import { DayAir } from '../day-air';
@@ -3272,6 +3273,10 @@ export class WorldScene extends Phaser.Scene {
     return this.gradeRows;
   }
 
+  /** the morning haze's strength (morning-haze.ts), and the minute and the day's word it was read for */
+  private haze = 0;
+  private hazeMinute = -1;
+  private hazeWord: WeatherName | undefined;
   /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
   private stepGrade(): void {
     const g = this.grade;
@@ -3281,6 +3286,13 @@ export class WorldScene extends Phaser.Scene {
     const rows = (this.gradeRows ??= (this.evenings ??= eveningRowsOf(m.scene)).calm);
     const row = m.hold.has('grade') ? undefined : stormGrade(gradeAt(rows, Math.floor(m.minuteNow())), m.storm);
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const minute = Math.floor(m.minuteNow());
+    if (minute !== this.hazeMinute || this.air.word !== this.hazeWord) {
+      this.hazeMinute = minute;
+      this.hazeWord = this.air.word;
+      this.haze = morningHaze(this.air.word, minute);
+    }
+    g.haze = this.room ? 0 : this.haze;
     const v = cam.worldView;
     g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }

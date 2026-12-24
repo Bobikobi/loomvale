@@ -715,8 +715,8 @@ function layoutSlots(scene: THREE.Scene, mists: THREE.Mesh[], places: Places): v
 export interface Scenery {
   scene: THREE.Scene;
   /** 0 is day, 1 is the middle of the night: sky, light, fog and the glowing mushrooms follow it */
-  /** `mix` 0 by day to 1 at night; `storm` is a dark storm by day (storm-light.ts dayGloom), the pixel game's rule in this door's own lights */
-  setNight(mix: number, storm?: number): void;
+  /** `mix` 0 by day to 1 at night; `storm` is a dark storm by day (storm-light.ts dayGloom), the pixel game's rule in this door's own lights, and `haze` the dry morning's (morning-haze.ts), which thickens the far fog */
+  setNight(mix: number, storm?: number, haze?: number): void;
   /** the water drifts and the mist breathes, `time` in seconds */
   tick(dt: number, time: number): void;
   /** the sun and its shadows stay with the player */
@@ -793,14 +793,14 @@ export async function createScenery(map: MapData, places: Places, renderer: THRE
   await buildInstances(scene);
 
   const stormTint = new THREE.Color();
-  const setNight = (mix: number, storm = 0): void => {
+  const setNight = (mix: number, storm = 0, haze = 0): void => {
     hemi.color.lerpColors(DAY_SKY, NIGHT_SKY, mix);
     hemi.groundColor.lerpColors(DAY_GROUND, NIGHT_GROUND, mix);
     hemi.intensity = THREE.MathUtils.lerp(2.0, 0.7, mix);
     sun.color.lerpColors(DAY_SUN, NIGHT_SUN, mix);
     sun.intensity = THREE.MathUtils.lerp(2.4, 0.35, mix);
     fog.color.lerpColors(DAY_FOG, NIGHT_FOG, mix);
-    fog.density = THREE.MathUtils.lerp(0.009, 0.03, mix);
+    fog.density = THREE.MathUtils.lerp(0.009, 0.03, mix) * (1 + 2 * haze);
     const [r, g, b] = STORM_LIGHT.light;
     stormTint.setRGB(1 + (r - 1) * storm, 1 + (g - 1) * storm, 1 + (b - 1) * storm);
     hemi.color.multiply(stormTint);

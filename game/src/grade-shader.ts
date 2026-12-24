@@ -9,6 +9,7 @@
  *
  * At `k` 0 the frame keeps its engine colours. Lightning adds light after the grade.
  */
+import { HAZE } from './morning-haze';
 
 /** A row's grade. Missing fields are the engine's own (the matrix the identity, the curve flat, the tints none). */
 export interface GradeRow {
@@ -357,6 +358,7 @@ uniform vec4 uCurve;
 uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform float uFlash;
+uniform float uHaze;
 uniform vec4 uFig;
 uniform float uOwn;
 uniform sampler2D uBody;
@@ -438,6 +440,7 @@ void main () {
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
   float keep = uOwn * body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
   vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
+  if (uHaze > 0.0) graded = mix(graded, vec3(${HAZE.sky.map((x) => x.toFixed(3)).join(', ')}), uHaze * outTexCoord.y * clamp((1.0 - dot(graded, LUMA)) * ${HAZE.spare.toFixed(3)}, 0.0, 1.0));
   gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
 }
 `;
