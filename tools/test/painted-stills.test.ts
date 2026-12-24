@@ -9,7 +9,7 @@ const one = { name: 'noon', at: [18, 3], hour: '13:00' };
 
 describe('the list of scenes', () => {
   it('fills in a clear, still day', () => {
-    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], restored: [], race: 'human', wake: 'west-bank', facing: 'down', done: false, bag: [], switches: [], hold: [], moving: false }]);
+    expect(readStills([one])).toEqual([{ ...one, sky: 'clear', cloud: 0, light: 'none', fire: undefined, hearths: [], camp: [], restored: [], race: 'human', wake: 'west-bank', facing: 'down', done: false, bag: [], carry: false, switches: [], hold: [], moving: false }]);
   });
   it.each([
     ['no list', {}, /array/],
@@ -74,7 +74,7 @@ describe('a light that holds', () => {
 
 describe('what a page shows', () => {
   const scene = readStills([{ ...one, sky: 'rain', light: 'lantern' }])[0]!;
-  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', hp: 10, chase: null, overcast: true, cloud: 0, day: 0, evening: 'calm', fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
+  const facts = { minute: 780, lit: 779, night: 0, rain: 1, light: true, pools: ['lamp'], camp: [], gone: [], restored: [], race: 'core/human', facing: 'down', sheet: 'core/base-kit:chars/human_idle_front', hp: 10, chase: null, overcast: true, cloud: 0, day: 0, evening: 'calm', fires: ['own'], at: [18, 3] as [number, number], body: [18.5, 3.5] as [number, number], zoom: 4, corner: [0, 0] as [number, number] };
   it('says when her body is not where the scene put it', () => {
     const off = readStills([{ ...one, sky: 'rain', light: 'lantern', body: [18.31, 3.81] }])[0]!;
     expect(notTaken(off, { ...facts, body: [18.31, 3.81] })).toBeUndefined();
@@ -88,6 +88,9 @@ describe('what a page shows', () => {
     expect(notTaken(scene, { ...facts, at: [17, 3] })).toMatch(/17,3/);
     expect(notTaken(scene, { ...facts, restored: ['core/arch-way'] })).toMatch(/restored is core\/arch-way/);
     expect(notTaken(scene, { ...facts, race: 'core/elf' })).toBe('she is core/elf');
+    expect(notTaken({ ...scene, carry: true }, facts)).toBe('she shows core/base-kit:chars/human_idle_front');
+    expect(notTaken({ ...scene, carry: true }, { ...facts, sheet: 'core/base-kit:chars/human_carry_front' })).toBeUndefined();
+    expect(notTaken(scene, { ...facts, sheet: 'core/base-kit:chars/human_carry_front' })).toMatch(/human_carry_front/);
     expect(notTaken(scene, { ...facts, cloud: 2 })).toMatch(/clouds weigh 2/);
     expect(notTaken({ ...scene, day: 3 }, facts)).toBe('the day is 0, not 3');
     const fog = readStills([{ ...one, sky: 'fog', light: 'lantern' }])[0]!;
