@@ -893,8 +893,8 @@ function wayRound(p: Point, d: Disc, n: Point, sign: number, held: Point, open: 
 }
 
 /**
- * Whether her straight steps across the held way have room on one side of a foot met nearly head-on: the line from where she stands to as far across as such a step can
- * ever land her (the head-on zone's edge and one piece more, at any frame rate), free of tiles, other feet and flats.
+ * Whether her straight steps across the held way have room on one side of a foot met nearly head-on: the line from where she stands to the head-on zone's edge and one
+ * piece more, free of tiles, other feet and flats. A step lands her at most ACROSS of a piece past the edge: the rest of the piece is margin, kept on purpose.
  */
 function roomAcross(p: Point, d: Disc, sign: number, offset: number, held: Point, open: Open, shape: Outline): boolean {
   let a = p;
