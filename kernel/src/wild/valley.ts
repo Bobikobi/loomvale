@@ -45,7 +45,7 @@ export interface WildWorld {
   pulse: number;
   animals: WildAnimal[];
   /** the ALERT tells made at the last think steps, heard by the others until `until` */
-  noises: { at: [number, number]; r: number; until: number; by: number }[];
+  noises: { at: [number, number]; r: number; until: number; by: number; work?: boolean }[];
   /**
    * Tiles (y * width + x) the walking animals never enter, though the kernel's map is open there: what the caller's land holds finer than the map (the painted valley's walls and stone
    * faces, game/src/painted-wild.ts). Absent for a map that holds nothing more. The player's map is not read from it.
@@ -219,7 +219,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
-        noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r })),
+        noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })),
         anchorAt,
         kin: world.animals.filter((o) => o !== a && o.kind === a.kind && o.stepped).map((o) => o.c),
         pace: { walk: bundle.params.walk_step_ms, run: idiv(bundle.params.walk_step_ms, bundle.params.gait.run_div), sneak: bundle.params.walk_step_ms * bundle.params.gait.sneak_mul },
@@ -279,12 +279,21 @@ function chooseStepped(bundle: Bundle, world: WildWorld, state: PublicState, now
 }
 
 /**
- * A stone coming down on the ground (#923): the crack of it is as loud as the noise that skips an animal straight to flight
+ * A stone coming down on the ground (#923), a felled trunk or a rock that breaks (#2009): the crack of it is as loud as the noise that skips an animal straight to flight
  * (`WILD.loud`, the same sound a hit makes), heard by every animal within that radius and its ear at their next think. It lasts
- * one think step. `now` is the game ms of the throw.
+ * one think step. `now` is the game ms it comes down.
  */
 export function wildNoise(world: WildWorld, at: Tile, now: number): void {
   world.noises.push({ at: [at[0], at[1]], r: WILD.loud, until: now + THINK_MS, by: 0 });
+}
+
+/**
+ * One blow of an axe on a tree or a pick on a rock (public #2009): heard within `wild.strike_noise` and the animal's ear, below the
+ * noise that starts a flight. It lifts a head once; the blows that follow are known work (`WILD.workKnown`). What comes down at the
+ * end, the trunk or the broken rock, is a `wildNoise`, as a stone is. Called once a blow, never by the frame.
+ */
+export function wildBlow(bundle: Bundle, world: WildWorld, at: Tile, now: number): void {
+  world.noises.push({ at: [at[0], at[1]], r: bundle.params.wild.strike_noise, until: now + THINK_MS, by: 0, work: true });
 }
 
 /** The animal standing for a spot, or none. */

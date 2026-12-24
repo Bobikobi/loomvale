@@ -10,6 +10,7 @@ import { type Field, type PreferStep, boltPath, fleeMap, homeMap, nextTile, NEIG
 import { type Notice, d2, hearsNoise, notices, threshold } from './senses';
 import {
   type Creature,
+  type Noise,
   type ThinkOut,
   type Tile,
   type WildKind,
@@ -70,6 +71,7 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.up;
   delete c.beats;
   delete c.back;
+  delete c.glance;
   delete c.runLeft;
   delete c.bolt;
   delete c.dash;
@@ -109,13 +111,14 @@ function wanderTarget(kind: WildKind, c: Creature, view: WildView, regroup: bool
   return choices.length ? choices[roll(c, view, choices.length)] : undefined;
 }
 
-function enterAlert(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut): void {
+function enterAlert(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, glance = false): void {
   enter(c, 'ALERT', view);
   c.count = 0;
   c.left = WILD.alertQuiet;
   c.src = [src[0], src[1]];
   faceToward(c, src);
-  if (kind.alarm > 0) out.alarm = kind.alarm;
+  if (glance) c.glance = true;
+  else if (kind.alarm > 0) out.alarm = kind.alarm;
   out.events.push({ e: 'alert', id: c.id });
 }
 
@@ -357,11 +360,17 @@ function canFlee(c: Creature, src: Tile): boolean {
   return !c.fleeEnd || d2(c.fleeEnd.at, src) < c.fleeEnd.dd;
 }
 
-/** The loudest sound besides the player's gait that the animal hears this step. */
-function heardNoise(kind: WildKind, c: Creature, view: WildView): { at: Tile; r: number } | undefined {
-  let best: { at: Tile; r: number } | undefined;
+/**
+ * The loudest sound besides the player's gait that the animal hears this step. A work blow counts only while the animal does not
+ * know the work (`knowsWork`); every blow it hears, that one too, keeps the work known for `WILD.workKnown` more steps.
+ */
+function heardNoise(kind: WildKind, c: Creature, view: WildView): Noise | undefined {
+  let best: Noise | undefined;
+  const known = (c.knowsWork ?? 0) > view.tick;
   for (const n of view.noises) {
-    if (hearsNoise(kind, c, n.at, n.r) && (!best || n.r > best.r)) best = n;
+    if (!hearsNoise(kind, c, n.at, n.r)) continue;
+    if (n.work) c.knowsWork = view.tick + WILD.workKnown * THINK_MS;
+    if ((!n.work || !known) && (!best || n.r > best.r)) best = n;
   }
   return best;
 }
@@ -370,7 +379,7 @@ function heardNoise(kind: WildKind, c: Creature, view: WildView): { at: Tile; r:
 function kinIn(kind: WildKind, c: Creature, view: WildView, s: WildState): Creature | undefined {
   if (kind.group === 'solitary') return undefined;
   const reach = WILD.spread * WILD.spread;
-  for (const k of view.kin) if (k.id !== c.id && !k.under && k.state === s && d2(k.at, c.at) <= reach) return k;
+  for (const k of view.kin) if (k.id !== c.id && !k.under && !k.glance && k.state === s && d2(k.at, c.at) <= reach) return k;
   return undefined;
 }
 
@@ -438,7 +447,10 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
         enterFlee(kind, c, fleeFrom, view, out);
         return out;
       }
-      if (n) c.src = [n.at[0], n.at[1]];
+      if (n) {
+        c.src = [n.at[0], n.at[1]];
+        delete c.glance;
+      }
       if (c.src) faceToward(c, c.src);
       if (c.back) {
         c.left -= 1;
@@ -497,7 +509,7 @@ function react(
   view: WildView,
   out: ThinkOut,
   n: Notice | undefined,
-  sound: { at: Tile } | undefined,
+  sound: Noise | undefined,
   loudAt: Tile | undefined,
 ): boolean {
   const fleeFrom = kinThreat(kind, c, view);
@@ -505,7 +517,7 @@ function react(
   if (loudAt) goTier(kind, c, loudAt, view, out);
   else if (fleeFrom) enterFlee(kind, c, fleeFrom, view, out);
   else if (n && (c.state === 'SLEEP' || c.count >= threshold(n.dd, n.r))) enterAlert(kind, c, n.at, view, out);
-  else if (sound) enterAlert(kind, c, sound.at, view, out);
+  else if (sound) enterAlert(kind, c, sound.at, view, out, sound.work);
   else if (alerted?.src) enterAlert(kind, c, alerted.src, view, out);
   else return false;
   return true;

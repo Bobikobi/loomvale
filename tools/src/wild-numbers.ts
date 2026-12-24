@@ -26,6 +26,7 @@ const readersByFile: Record<string, Record<string, string>> = {
     'kinds.hunt.danger': 'k.hunt?.danger',
     'params.wild.awake_max': 'w.awake_max',
     'params.wild.catchup_max_steps': 'w.catchup_max_steps',
+    'params.wild.strike_noise': 'bundle.params.wild.strike_noise',
     'params.wild.think_ms': 'w.think_ms',
     'params.wild.tick_ms': 'w.tick_ms',
     'params.wild.wake_tiles': 'w.wake_tiles',
@@ -99,7 +100,6 @@ const knownUnread = new Map([
   ['params.wild.print_fade_ms', waits],
   ['params.wild.print_ring', waits],
   ['params.wild.refill_clear_tiles', waits],
-  ['params.wild.strike_noise', waits],
   // a throw's time is read from `stones.throw_ms`
   ['params.wild.throw_ms', waits],
   ['params.wild.town_keep_day', waits],

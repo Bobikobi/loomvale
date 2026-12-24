@@ -78,6 +78,10 @@ export interface Creature {
   beats?: number;
   /** ALERT entered from FLEE's end by a kind that looks back: sight + 2, then WANDER */
   back?: boolean;
+  /** ALERT entered at a work blow it cannot place: a raised head, no call, and its group does not copy it. Gone once it senses a threat. */
+  glance?: boolean;
+  /** game ms until which it knows the work going on nearby: a blow heard before then lifts its head no more and moves this on */
+  knowsWork?: number;
   /** WANDER and RETURN target */
   target?: [number, number];
   /** the tile of what it is alert to, flees from or stalks */
@@ -102,10 +106,11 @@ export interface Creature {
   trail?: [number, number][];
 }
 
-/** A sound in the world other than the player's own: another kind's alarm, a strike. */
+/** A sound in the world other than the player's own: another kind's alarm, a strike. `work`: a blow of an axe or a pick, which comes again and again. */
 export interface Noise {
   at: Tile;
   r: number;
+  work?: boolean;
 }
 
 /** What one think step sees of the world; built by the caller, read only. */
@@ -179,6 +184,8 @@ export const WILD = {
   alertMore: 3,
   /** ALERT: blank steps before IDLE */
   alertQuiet: 4,
+  /** Think steps without a blow after which an animal has forgotten the work and lifts its head at the next one (16 s: longer than the way from one tree to the next, shorter than the time an animal that ran stays away) */
+  workKnown: 20,
   /** FLEE ends this far past its sight */
   fleeExtra: 4,
   /** FLEE ends after this many steps out of sense */
