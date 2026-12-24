@@ -30,12 +30,10 @@ const BIRDS = ['sparrow', 'crow'];
 /** A try: the tree, where she stands beside it, the minute of the first morning, and the seconds she has stood there when the axe first swings (the last `LEAD_S` of them are filmed). */
 type Plan = { tree: string; at: [number, number]; stand: [number, number]; minute: number; wait: number };
 const LEAD_S = 1;
-const TRIES: Plan[] = [
-  { tree: 'core/oak-trees#6', at: [27, 6], stand: [27, 7], minute: 720, wait: 2 }, { tree: 'core/oak-trees#6', at: [27, 6], stand: [28, 6], minute: 720, wait: 2 }, { tree: 'core/oak-trees#6', at: [27, 6], stand: [27, 7], minute: 660, wait: 2 },
-  { tree: 'core/oak-trees#8', at: [29, 6], stand: [29, 5], minute: 700, wait: 2 }, { tree: 'core/oak-trees#8', at: [29, 6], stand: [28, 6], minute: 740, wait: 2 }, { tree: 'core/oak-trees#10', at: [29, 4], stand: [29, 5], minute: 680, wait: 2 },
-];
+/** The one stand, agreed on a still first (the picture holds 10 x 5.6 tiles, and a hare and a sparrow stand open in it): the older tries were found for a picture three times as wide. */
+const TRIES: Plan[] = [{ tree: 'core/oak-trees#8', at: [29, 6], stand: [29, 7], minute: 720, wait: 2 }];
 /** The deer's own take, of the branch alone: the deer near a tree stand at the land's west edge, where the camera cannot bring the tree to the middle, so it is for the look of its head and its run and is no clip for the gate. */
-const DEER: Plan[] = [{ tree: 'core/oak-trees#2', at: [3, 20], stand: [3, 21], minute: 700, wait: 4 }, { tree: 'core/oak-trees#2', at: [3, 20], stand: [3, 21], minute: 640, wait: 4 }, { tree: 'core/oak-trees#3', at: [1, 13], stand: [1, 12], minute: 700, wait: 2 }];
+const DEER: Plan[] = [];
 const placeName = (p: Plan): string => `${p.tree.replace('core/', '')} from ${p.stand.join(',')}`;
 /** as many tries that hold on develop are enough to go to the branch with */
 const ENOUGH = 3;
@@ -185,7 +183,7 @@ async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<str
   const lacks: string[] = [];
   if (st.name === 'branch-deer') { for (const [l, w] of [[before, 'calm before the first blow'], [heads, 'with the head up in sight'], [off, 'running in sight']] as [Beast[], string][]) if (!l.some((b) => b.kind === 'roe')) lacks.push(`a deer ${w}`); }
   else if (!both(before.filter((b) => t.calm.some((c) => c.spot === b.spot)))) lacks.push('a ground animal and a bird calm on the frame before the first blow');
-  if (st.name === 'branch') { if (!both(heads)) lacks.push('a ground animal and a bird with the head up in sight'); if (!both(off)) lacks.push('a ground animal and a bird running or flying in sight'); if (!landed.length) lacks.push('a bird seen standing again after its flight'); }
+  if (st.name === 'branch') { if (!both(heads)) lacks.push('a ground animal and a bird with the head up in sight'); if (!both(off)) lacks.push('a ground animal and a bird running or flying in sight'); if (!landed.length) console.log('NO LANDING in the picture: it holds 10 x 5.6 tiles, a flight goes farther'); }
   const stills: Record<string, number> = { '01-before-the-first-blow': at(first - 1), '02-blow-plus-0.2s': at(first + 12), '03-blow-plus-0.5s': at(first + 30), '04-blow-plus-1.0s': at(first + 60), '05-blow-plus-2.0s': at(first + 120), '06-the-trunk-goes': at(down), '07-goes-plus-0.6s': at(down + 36), '08-goes-plus-1.0s': at(down + 60), '09-goes-plus-1.4s': at(down + 84), '10-goes-plus-1.8s': at(down + 108), '11-goes-plus-2.5s': at(down + 150), '12-goes-plus-4.0s': at(down + 240) };
   // a bird's landing: from a third of a second before its wings close to a third of a second after
   for (const b of landed) { const f = rows.findIndex((r, i) => i > down && rows[i - 1]!.beasts.some((q) => q.spot === b.spot && q.verb === 'run') && r.beasts.some((q) => q.spot === b.spot && q.verb !== 'run')); if (f > 0) for (const d of [-20, -10, -4, 0, 4, 10, 20]) stills[`20-${b.kind}${b.spot}-lands-${d < 0 ? 'm' : 'p'}${String(Math.abs(d)).padStart(2, '0')}`] = at(f + d); }
@@ -257,7 +255,7 @@ try {
       pair('develop-as-it-is');
     }
   }
-  if (!(await branchFilm(DEER, 'branch-deer'))) console.log('NO DEER: its own take did not pass; the pair stands without it');
+  if (DEER.length && !(await branchFilm(DEER, 'branch-deer'))) console.log('NO DEER: its own take did not pass; the pair stands without it');
   console.log('FILM-DONE');
 } catch (e) { console.error('FAILED', String(e)); process.exitCode = 1; } finally { save(); }
 process.exit(process.exitCode ?? 0);
