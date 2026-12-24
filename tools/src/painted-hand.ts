@@ -19,6 +19,9 @@ const BASE = 'core/base-kit:';
 
 /** Kept as they are: the twin each was judged beside, and the day. */
 export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
+  'core/base-kit:props/pine_stump': { twin: 'the painted dark pines of the wood', on: '2026-12-24' },
+  'core/base-kit:props/pine_sapling': { twin: 'the painted dark pines of the wood', on: '2026-12-24' },
+  'core/base-kit:props/young_pine': { twin: 'the painted dark pines of the wood', on: '2026-12-24' },
   'core/base-kit:props/standing_stone': { twin: 'the painted boulders of the heath', on: '2026-12-22' },
   'core/base-kit:props/sign_town': { twin: 'the hanging sign of the painted town, the piece it was cut from (docs/art/reuse/town-sign)', on: '2026-12-22' },
   'core/base-kit:props/sign_town_board': { twin: 'the hanging sign of the painted town, the piece it was cut from (docs/art/reuse/town-sign)', on: '2026-12-22' },

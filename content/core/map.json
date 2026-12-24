@@ -1292,6 +1292,12 @@
       ]
     },
     "props": [
+{ "sprite": "core/base-kit:props/pine_stump", "x": 24, "y": 21, "w": 1, "h": 1, "solid": false },
+{ "sprite": "core/base-kit:props/pine_sapling", "x": 25, "y": 21, "w": 1, "h": 1, "solid": false },
+{ "sprite": "core/base-kit:props/young_pine", "x": 26, "y": 21, "w": 1, "h": 1, "solid": false },
+{ "sprite": "core/base-kit:props/young_pine", "x": 29, "y": 21, "w": 1, "h": 1, "solid": false },
+{ "sprite": "core/base-kit:props/pine_sapling", "x": 30, "y": 21, "w": 1, "h": 1, "solid": false },
+{ "sprite": "core/base-kit:props/pine_stump", "x": 31, "y": 21, "w": 1, "h": 1, "solid": false },
       {
         "id": "core/town-sign",
         "sprite": "core/base-kit:props/sign_town",
