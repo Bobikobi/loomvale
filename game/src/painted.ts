@@ -5702,7 +5702,7 @@ export class PaintedMount {
       sources: [...w.airSources(), ...this.chimneyRising],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
-      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.wet ?? 0),
+      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
     });
   }
 
@@ -5744,7 +5744,7 @@ export class PaintedMount {
     this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, darkness: w.darkness, lights: w.rainLights() });
     // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
     // with motion off the drops ease out on a rainy day and the sound is the day's, not theirs (the setting is about what moves, not what is heard)
-    w.hearRain(RICH.motion ? this.rain.wet : -1);
+    w.hearRain(RICH.motion ? this.rain.heard : -1);
   }
 
   /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. */

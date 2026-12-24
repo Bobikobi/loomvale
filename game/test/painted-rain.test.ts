@@ -189,6 +189,18 @@ describe('a rain day', () => {
     expect(mean(near)).toBeGreaterThan(mean(far) * 1.15);
   });
 
+  test('the sound, the fires and the pollen answer the rain of FULL as a full rain, and the downpour no less', () => {
+    const at = (rain: number): number => {
+      const p = new PaintedRain(scene().s as never, kindAt, () => false);
+      play(p, 0, 8000, rain);
+      return p.heard;
+    };
+    expect(at(0)).toBe(0);
+    expect(at(LIGHT)).toBeCloseTo(LIGHT / FULL, 2);
+    expect(at(FULL)).toBeCloseTo(1, 2);
+    expect(at(1)).toBe(1);
+  });
+
   test('the wet share follows the rain and is 0 on a dry day', () => {
     const { s } = scene();
     const rain = new PaintedRain(s as never, kindAt, () => false);

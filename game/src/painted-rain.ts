@@ -10,7 +10,7 @@ import { NIGHT_LAYERS, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
 import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, type MarkShape } from './painted-rain-marks';
 import { RAIN_HEAD, RAIN_TAIL } from './rain';
-import { scaleAt } from './rain-scale';
+import { FULL, scaleAt } from './rain-scale';
 import { poolGroundLevel } from './light';
 import { seeded } from './flicker';
 import { AIR_PREFIX } from './idle-air';
@@ -247,9 +247,14 @@ export class PaintedRain {
     this.held[i] = -1;
   }
 
-  /** How wet the air is, 0 on a dry day to 1 at the day's full rain, easing with the rain: what pollen and fireflies rest by. */
+  /** Where the rain stands on its scale (rain-scale.ts), 0 on a dry day to 1 at the downpour, easing with the rain. */
   get wet(): number {
     return Math.min(1, this.field.level / Math.max(this.share, 1e-6));
+  }
+
+  /** What answers the rain and is not its drawing (the sound, the fires, the pollen and fireflies at rest): 1 from the rain of FULL on, as they answered it before the scale. */
+  get heard(): number {
+    return Math.min(1, this.wet / FULL);
   }
 
   step({ time, view, rain, windX, gust, darkness, lights }: RainNow): void {
@@ -261,7 +266,7 @@ export class PaintedRain {
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const f = this.field;
-    // where the rain stands on its scale now: the eased strength the sound and the fires follow too
+    // where the rain stands on its scale now: the eased strength
     const s = Math.max(1e-3, this.wet);
     f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: scaleAt('drops', s, night) / s });
     const lift = liftOf(night);
