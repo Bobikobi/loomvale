@@ -151,3 +151,42 @@ describe('a stone leaves the hand', () => {
     for (const t of [0, m.touchMs / 4, m.touchMs / 2, m.touchMs - 1]) expect(m.at(t).shrink).toBe(1);
   });
 });
+
+describe('a torch comes down', () => {
+  const PIC = 1000 / 30;
+  // where the hand lets go, from the thrower's tile: the side views let go before the body, the front and back ones on the foot line; and when, by race and view
+  const views = { left: { dir: [-1, 0], hand: [0.27, 1] }, right: { dir: [1, 0], hand: [0.73, 1] }, front: { dir: [0, 1], hand: [0.35, 1] }, back: { dir: [0, -1], hand: [0.6, 1] } } as const;
+  const throws = Object.entries(views).flatMap(([view, { dir, hand }]) => [[1, 1], [2, 1], [3, 2]].flatMap(([range, roll]) => [312, 390, 468].map((release) => ({
+    name: `${view}, ${range! + roll!} tiles, let go after ${release} ms`,
+    ev: {
+      size: 'small' as const, from: [9, 9] as [number, number], touch: [9 + dir[0] * range!, 9 + dir[1] * range!] as [number, number], at: [9 + dir[0] * (range! + roll!), 9 + dir[1] * (range! + roll!)] as [number, number],
+      ms: flightMs(700, 'throw', release), hand: { x: 9 + hand[0], y: 9 + hand[1], lift: 0.8 },
+    },
+  }))));
+  test.each(throws)('$name: it never runs faster on the ground than it flew, it only slows, and it rests where and when the kernel says', ({ ev }) => {
+    const m = stoneMotion({ ...ev, restTurn: 1 });
+    const pace = (t: number): number => Math.hypot(m.at(t + PIC).x - m.at(t).x, m.at(t + PIC).y - m.at(t).y);
+    const air = pace(m.touchMs - PIC - 1);
+    const land = Array.from({ length: Math.floor((m.ms - m.touchMs) / PIC) }, (_, k) => pace(m.touchMs + k * PIC));
+    expect(land[0]!).toBeLessThanOrEqual(air + 1e-9);
+    for (let k = 1; k < land.length; k++) expect(land[k]!).toBeLessThan(land[k - 1]!);
+    expect(m.touchMs / PIC).toBeGreaterThanOrEqual(8);
+    expect(m.at(ev.ms)).toMatchObject({ lift: 0, done: true });
+    expect(m.at(ev.ms).x).toBeCloseTo(ev.at[0] + 0.5);
+    expect(m.at(ev.ms).y).toBeCloseTo(ev.at[1] + 0.5);
+  });
+  test.each([
+    ['stops where it touched', { at: [6, 5] }],
+    ['sinks', { at: null }],
+  ] as const)('one that %s moves over the ground as a stone does', (_case, end) => {
+    const ev = { size: 'small' as const, from: [5, 5] as [number, number], touch: [6, 5] as [number, number], at: end.at as [number, number] | null, ms: 544, hand: { x: 5.7, y: 6, lift: 0.8 } };
+    const [torch, stone] = [stoneMotion({ ...ev, restTurn: 1 }), stoneMotion(ev)];
+    for (let t = 0; t <= 544; t += 8) expect({ ...torch.at(t), spin: 0 }).toEqual({ ...stone.at(t), spin: 0 });
+  });
+  test('a stone still touches where the kernel says', () => {
+    for (const { ev } of throws) {
+      const m = stoneMotion(ev);
+      expect([m.at(m.touchMs).x, m.at(m.touchMs).y]).toEqual([ev.touch[0] + 0.5, ev.touch[1] + 0.5]);
+    }
+  });
+});

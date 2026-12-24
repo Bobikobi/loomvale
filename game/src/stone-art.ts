@@ -150,6 +150,20 @@ const TURNS: Readonly<Record<StoneSize, { air: number; roll: number }>> = { smal
 /** The share of the flight spent in the air; the rest is the landing: two bounces and a slide. */
 const AIR = 0.5;
 
+/**
+ * How far along its roll (0 the kernel's touch, 1 the rest) a thing is first drawn on the ground, so that it never runs faster there than it flew: the slide begins at
+ * twice its mean speed, and air and landing last alike, so the way in the air must be twice the way on the ground. 0 where the kernel's touch is far enough on already.
+ */
+function touchOn(hand: readonly [number, number], touch: readonly [number, number], rest: readonly [number, number]): number {
+  const a = [touch[0] - hand[0], touch[1] - hand[1]] as const;
+  const v = [rest[0] - touch[0], rest[1] - touch[1]] as const;
+  const [aa, vv, av] = [a[0] ** 2 + a[1] ** 2, v[0] ** 2 + v[1] ** 2, a[0] * v[0] + a[1] * v[1]];
+  if (aa >= 4 * vv) return 0;
+  // |a + f v| = 2 (1 - f) |v|, the root between 0 and 1
+  const b = 4 * vv + av;
+  return (b - Math.sqrt(b * b - 3 * vv * (4 * vv - aa))) / (3 * vv);
+}
+
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const arch = (v: number): number => 4 * v * (1 - v);
 
@@ -159,14 +173,17 @@ const arch = (v: number): number => 4 * v * (1 - v);
  * Never flat: even a stone that rests where it touched bounces in place. Pure and fixed by the throw, so every client draws the same.
  */
 export function stoneMotion(throwEv: Throw): Motion {
-  const { size, from, touch, at, ms, hand, restTurn } = throwEv;
+  const { size, from, at, ms, hand, restTurn } = throwEv;
   const sx = hand?.x ?? from[0] + 0.5;
   const sy = hand?.y ?? from[1] + 0.5;
   const share = hand?.share ?? 1;
   const airMs = ms * AIR;
   const landMs = ms - airMs;
-  const rest = at ?? touch;
-  const dist = Math.hypot(touch[0] - from[0], touch[1] - from[1]);
+  const rest = at ?? throwEv.touch;
+  // a torch (it names the turn it lies in) meets the ground further on than the kernel's touch, and rests where and when the kernel says; a stone keeps the kernel's touch
+  const on = restTurn === undefined ? 0 : touchOn([sx - 0.5, sy - 0.5], throwEv.touch, rest);
+  const touch = [throwEv.touch[0] + (rest[0] - throwEv.touch[0]) * on, throwEv.touch[1] + (rest[1] - throwEv.touch[1]) * on] as const;
+  const dist = Math.hypot(throwEv.touch[0] - from[0], throwEv.touch[1] - from[1]);
   const peak = 0.5 + 0.13 * dist;
   const turns = restTurn === undefined ? TURNS[size] : { air: 1, roll: 0 };
   const [h1, h2] = BOUNCE[size];

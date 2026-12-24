@@ -6,4 +6,5 @@
 **Not chosen:** a flame that burns down in the hand: the decision times the ground only.
 **How it looks (24.12):** one torch, of one size for every figure, in the air and lying: as long as the one in the hand, of two sizes the smaller (record `hub:thrown-torch-1224-2:torch`).
 **In the throw (24.12):** what the hand holds lies on the drawn fist in every picture, and is hidden with it where the body hides it (`hand_hidden` beside the clip); its light stays. Where it comes down it raises no dust; a stone does. Any thing thrown leaves the forward hand, and comes down at one moment for every race and view: a hand that holds longer flies shorter (`flightMs`).
+**The landing (24.12):** the torch is first drawn on the ground two thirds of the way from the hand to its rest, not at the kernel's touch tile: from that tile it ran faster on the ground than it had flown. Its rest, its time and what the animals hear are the kernel's. A stone still has the old landing and is owed the same, with its dust.
 **Retry when:** the owner gives the held flame a time, or writes the spreading fire's rules. Link: #1715.
