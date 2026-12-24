@@ -106,8 +106,24 @@ export interface PoolWorld {
 }
 
 /**
- * A lit room seen through an open door, world px. Its own light is drawn there already and it lies behind the wall, so a street lamp's pool on the ground outside does not light it a second
- * time: the pool leaves `share` of its light out of the box. `of` is the house's sprite: the box is cut after the house is lit and before any body nearer than it.
+ * How far a pool's light reaches into a lit room behind an open door: at the sill it lifts the floor by at most `lift` (a ratio per channel), a little less each art row, none from `rows` up.
+ * The numbers lie just over what the ground's light by Maru's own door gives (1.59, 1.38, 1.16 at the sill, none 13 rows up), so a door with no lamp beside it is drawn as it was.
+ */
+export const ROOM_SPILL = { lift: [1.64, 1.44, 1.2], rows: 15 } as const;
+
+/** The most the pool's map may hold in a lit room `r` art rows above its sill, 0 to 1 per channel, when the room is lit by `share` (a room half lit holds the pool back half as much). */
+export function roomCeil(r: number, share: number): [number, number, number] {
+  const near = Math.max(0, 1 - r / ROOM_SPILL.rows);
+  const at = (c: 0 | 1 | 2): number => {
+    const t = (1 + (ROOM_SPILL.lift[c] - 1) * near) ** (1 / PAINTED_POOL.passes) - 1;
+    return t + (1 - t) * (1 - Math.min(1, Math.max(0, share)));
+  };
+  return [at(0), at(1), at(2)];
+}
+
+/**
+ * A lit room seen through an open door, world px. Its own light is drawn there already and it lies behind the wall, so a pool on the ground outside lights it no further than ROOM_SPILL.
+ * `share` is how lit the room is. `of` is the house's sprite: the box is held down after the house is lit and before any body nearer than it.
  */
 export interface PoolRoom {
   x: number;
@@ -197,21 +213,27 @@ interface ContactTex {
 interface BlendPair {
   gain: number;
   max: number;
+  min: number;
 }
 const BLENDS = new WeakMap<object, BlendPair | null>();
 
-/** The two custom blends, made once per renderer: `dst x (1 + src)` and a per-channel MAX. null where the renderer is not WebGL. (addBlendMode returns one less than the index it made.) */
+/** The three custom blends, made once per renderer: `dst x (1 + src)`, a per-channel MAX and a per-channel MIN. null where the renderer is not WebGL. (addBlendMode returns one less than the index it made.) */
 function blendsOf(renderer: Phaser.Renderer.WebGL.WebGLRenderer): BlendPair | null {
   if (BLENDS.has(renderer)) return BLENDS.get(renderer) ?? null;
   const gl = renderer.gl as WebGLRenderingContext | undefined;
   let pair: BlendPair | null = null;
   if (gl) {
-    const max = (gl as unknown as { MAX?: number }).MAX ?? (gl.getExtension('EXT_blend_minmax') as { MAX_EXT: number } | null)?.MAX_EXT;
-    if (max !== undefined) {
+    const two = gl as unknown as { MAX?: number; MIN?: number };
+    const ext = two.MAX === undefined ? (gl.getExtension('EXT_blend_minmax') as { MAX_EXT: number; MIN_EXT: number } | null) : null;
+    const max = two.MAX ?? ext?.MAX_EXT;
+    const min = two.MIN ?? ext?.MIN_EXT;
+    if (max !== undefined && min !== undefined) {
       renderer.addBlendMode([gl.DST_COLOR, gl.ONE], gl.FUNC_ADD);
       const gain = renderer.blendModes.length - 1;
       renderer.addBlendMode([gl.ONE, gl.ONE], max);
-      pair = { gain, max: renderer.blendModes.length - 1 };
+      const most = renderer.blendModes.length - 1;
+      renderer.addBlendMode([gl.ONE, gl.ONE], min);
+      pair = { gain, max: most, min: renderer.blendModes.length - 1 };
     }
   }
   BLENDS.set(renderer, pair);
@@ -885,10 +907,21 @@ export class PaintedPool {
       else map.fill(0x000000, 1);
     }
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
-    // a room whose house is no body of this drawing is cut first, so whatever stands before it is still lit over it. A stamp and not `fill`: a fill takes the blend of the stamp before it,
-    // and after a light's box (MAX) black takes nothing. '__WHITE' is the engine's own 4 x 4 texture
-    const cut = (r: PoolRoom): void =>
-      void map.stamp('__WHITE', undefined, Math.round((r.x - ox) * ART) * up, Math.round((r.y - oy) * ART) * up, { tint: 0x000000, alpha: r.share, scaleX: (Math.round(r.w * ART) * up) / 4, scaleY: (Math.round(r.h * ART) * up) / 4, originX: 0, originY: 0, blendMode: Phaser.BlendModes.NORMAL });
+    // a room whose house is no body of this drawing is held down first, so whatever stands before it is still lit over it. Stamps and not `fill`: a fill takes the blend of the stamp
+    // before it. '__WHITE' is the engine's own 4 x 4 texture
+    const cut = (r: PoolRoom): void => {
+      const x = Math.round((r.x - ox) * ART) * up;
+      const y = Math.round((r.y - oy) * ART);
+      const rows = Math.round(r.h * ART);
+      const wide = (Math.round(r.w * ART) * up) / 4;
+      const deep = Math.min(rows, ROOM_SPILL.rows);
+      const lay = (from: number, n: number, up1: number): void => {
+        const [cr, cg, cb] = roomCeil(up1, r.share).map((v) => Math.round(v * 255)) as [number, number, number];
+        map.stamp('__WHITE', undefined, x, (y + from) * up, { tint: (cr << 16) | (cg << 8) | cb, scaleX: wide, scaleY: (n * up) / 4, originX: 0, originY: 0, blendMode: this.blends.min });
+      };
+      if (rows > deep) lay(0, rows - deep, ROOM_SPILL.rows);
+      for (let k = 0; k < deep; k++) lay(rows - 1 - k, 1, k);
+    };
     for (const r of rooms) if (!casters.some((cs) => cs.by === r.of)) cut(r);
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));

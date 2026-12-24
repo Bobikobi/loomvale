@@ -3,7 +3,8 @@
  * room burned to one flat yellow. The real `update` runs here on a recorded map.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { PaintedPool } from '../src/painted-pool';
+import { PAINTED_POOL } from '../src/light';
+import { PaintedPool, ROOM_SPILL, roomCeil } from '../src/painted-pool';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -20,8 +21,8 @@ function rig() {
   const any = () => map;
   const map: Record<string, unknown> = {};
   for (const k of ['resize', 'saveTexture', 'setOrigin', 'setVisible', 'setTexture', 'setScale', 'setPosition', 'setCrop', 'setDepth', 'setBlendMode', 'render']) map[k] = any;
-  // the cut is the one stamp that says its own black: a fill would take the blend of the stamp before it
-  map.stamp = (key: string, _f: unknown, x: number, y: number, c: { tint?: number; alpha?: number; scaleX?: number; scaleY?: number }) => (log.push(key === '__WHITE' && c.tint === 0 && 'blendMode' in c ? `cut ${c.alpha} ${x},${y},${c.scaleX! * 4},${c.scaleY! * 4}` : key), map);
+  // the ceiling's stamps: `cut <colour> <x>,<y>,<w>,<h>`
+  map.stamp = (key: string, _f: unknown, x: number, y: number, c: { tint?: number; blendMode?: number; scaleX?: number; scaleY?: number }) => (log.push(key === '__WHITE' && c.blendMode === 3 ? `cut ${c.tint} ${x},${y},${c.scaleX! * 4},${c.scaleY! * 4}` : key), map);
   map.fill = any;
   const textures = {
     exists: () => false,
@@ -37,7 +38,7 @@ function rig() {
   const p = pool as unknown as { map: unknown; images: unknown[]; blends: unknown; up: number };
   p.map = map;
   p.images = [map];
-  p.blends = { gain: 1, max: 2 };
+  p.blends = { gain: 1, max: 2, min: 3 };
   const house = {};
   const body = (key: string, x: number, y: number, by: object) => ({ key, maps, view: viewAt(x, y), by });
   return {
@@ -53,25 +54,33 @@ function rig() {
 }
 const room = (of: object, share = 1) => ({ x: 72, y: 60, w: 3, h: 6, share, of });
 
+const cuts = (log: string[]) => log.map((l, i) => (l.startsWith('cut ') ? i : -1)).filter((i) => i >= 0);
+
 describe("the room behind an open door in a street lamp's pool", () => {
-  it('is cut out of the pool after its house and before a body in front of it', () => {
+  it('is held down after its house and before a body in front of it, the whole opening once', () => {
     const r = rig();
     const log = r.draw([room(r.house)]);
     const u = r.p.up;
-    const at = log.indexOf(`cut 1 ${72 * 4 * u},${60 * 4 * u},${12 * u},${24 * u}`);
-    expect(at).toBeGreaterThan(0);
-    expect(log.length - 1).toBe(at + 1);
-    // with no door open nothing is cut, and the rest of the drawing is the same
-    const bare = rig().draw(undefined);
-    expect(bare.length).toBe(log.length - 1);
+    const at = cuts(log);
+    expect(at.length).toBe(ROOM_SPILL.rows + 1);
+    expect(at.at(-1)! - at[0]!).toBe(ROOM_SPILL.rows);
+    expect(log.length - 1).toBe(at.at(-1)! + 1);
+    const boxes = at.map((i) => log[i]!.split(' ')[2]!.split(',').map(Number));
+    for (const b of boxes) expect([b[0], b[2]]).toEqual([72 * 4 * u, 12 * u]);
+    const rows = boxes.flatMap((b) => Array.from({ length: Math.round(b[3]! / u) }, (_, k) => Math.round(b[1]! / u) + k)).sort((a, b) => a - b);
+    expect(rows).toEqual(Array.from({ length: 24 }, (_, k) => 60 * 4 + k));
+    // the wall above the spill takes nothing of the pool
+    expect(log[at[0]!]!.startsWith('cut 0 ')).toBe(true);
+    // with no door open nothing is held down, and the rest of the drawing is the same
+    expect(rig().draw(undefined).length).toBe(log.length - at.length);
   });
 
-  it('is cut before every body when its house is not lit by the pool', () => {
+  it('is held down before every body when its house is not lit by the pool', () => {
     const r = rig();
     const log = r.draw([room(r.house, 0.5)], false);
-    const at = log.findIndex((l) => l.startsWith('cut 0.5 '));
-    expect(at).toBeGreaterThan(0);
-    expect(at).toBeLessThan(log.length - 1);
+    const at = cuts(log);
+    expect(at.length).toBeGreaterThan(0);
+    expect(at.at(-1)!).toBeLessThan(log.length - 1);
   });
 
   it('has the pool drawn again when its light changes, and not while it stays', () => {
@@ -80,5 +89,14 @@ describe("the room behind an open door in a street lamp's pool", () => {
     expect(r.draw([room(r.house)])).toEqual([]);
     expect(r.draw([room(r.house, 0.4)]).length).toBeGreaterThan(0);
     expect(r.draw([]).length).toBeGreaterThan(0);
+  });
+
+  it("leaves the light Maru's floor had by the sill, and holds a lamp's back; a dark room holds nothing", () => {
+    const lift = (r: number, share = 1) => roomCeil(r, share).map((t) => (1 + t) ** PAINTED_POOL.passes);
+    // measured on the built game at 22:00, art rows over the sill, per channel
+    for (const [r, had] of [[0, [1.59, 1.38, 1.16]], [4, [1.42, 1.29, 1.08]], [8, [1.24, 1.16, 1.04]]] as const) for (let c = 0; c < 3; c++) expect(lift(r)[c]).toBeGreaterThanOrEqual(had[c]! - 0.01);
+    expect(lift(0)[0]).toBeLessThan(1.7);
+    expect(roomCeil(ROOM_SPILL.rows, 1)).toEqual([0, 0, 0]);
+    expect(roomCeil(5, 0)).toEqual([1, 1, 1]);
   });
 });
