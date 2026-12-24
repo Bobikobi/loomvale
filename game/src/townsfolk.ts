@@ -170,7 +170,8 @@ function begin(m: Mind, look: Look, a: string | undefined): void {
 /** A thunder: once it has reached them they look up at the sky, once. A talk lets it pass; an action that runs ends first, and one that ends too late lets it pass too. */
 function hear(spec: PersonSpec, m: Mind, look: Look, at: number): void {
   const since = look.now - at;
-  if (look.talking || !look.motion || since > THUNDER.late) m.heard = at;
+  // a look up that already runs is the answer
+  if (look.talking || !look.motion || m.action === 'sky' || since > THUNDER.late) m.heard = at;
   else if (since >= THUNDER.delay && m.action === null) {
     m.heard = at;
     if (spec.actions.includes('sky') && look.sheets.has('sky', 'front')) begin(m, look, 'sky');

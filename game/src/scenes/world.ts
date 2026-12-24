@@ -759,6 +759,8 @@ export class WorldScene extends Phaser.Scene {
   private thunderAt: number | undefined;
   private thunders = 0;
   private talkingTo: string | undefined;
+  /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
+  private talkOver = false;
   /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
@@ -2466,12 +2468,14 @@ export class WorldScene extends Phaser.Scene {
   private talkTo(npc: string): void {
     this.spokenAt.set(npc, this.clockMs);
     this.talkingTo = npc;
-    void app.ui.talk(npc).finally(() => { if (this.talkingTo === npc) this.talkingTo = undefined; });
+    this.talkOver = false;
+    void app.ui.talk(npc).finally(() => { this.talkOver = true; });
   }
 
   /** One tick of the people who play their own sheets: decide, then change the picture only when it is another one. */
   private livePeople(time: number): void {
     const p = this.player;
+    if (this.talkOver && !app.ui?.boxed) this.talkingTo = undefined;
     for (const a of this.alive) {
       if (a.walking || !a.img.visible) continue;
       stepPerson(a.spec, a.mind, {

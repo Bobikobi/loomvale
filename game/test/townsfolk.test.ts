@@ -229,6 +229,11 @@ describe('a thunder over a person who stands outside', () => {
       expect(run(m, AT, 20_000), String(left)).toEqual(want);
     }
   });
+  it('takes the look up it already plays for the answer', () => {
+    const m = newMind('maru', 0);
+    Object.assign(m, { action: 'sky', since: AT - 300 });
+    expect(run(m, AT, 20_000)).toEqual([]);
+  });
   it('does not on coming back outside long after it, under reduced motion, or without the drawing', () => {
     expect(run(newMind('maru', 0), AT + THUNDER.late + 1, 20_000)).toEqual([]);
     expect(run(newMind('maru', 0), AT, 20_000, () => ({ motion: false }))).toEqual([]);
