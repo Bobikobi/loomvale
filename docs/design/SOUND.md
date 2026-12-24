@@ -97,7 +97,7 @@ The result on the same run, counted by replaying the log under these rules:
 | Gaps under 1 s between two effects | 452 | 324 |
 | Peak of the loudest common effect | -11.3 dBFS | -17 dBFS |
 
-What stays as it is: `click` (one per press; the e2e asserts it), `growl`, the fall's bell, `whisper`, `step`, `ui`, the beds and the night bell.
+What stays as it is: `click` (one per press; the e2e asserts it), `growl`, the fall's bell, `whisper`, `step`, `ui` and the beds. The night bell keeps its sound and has hours since 24.12: one stroke at 20:00, at midnight and at 04:00 (`BELL_HOURS`, `game/src/audio/night-bell.ts`), the same moment for every player at that hour, and none when the hour was slept through. The two old lanterns' flames dip as it rings, and the crickets hold their breath for 3 s.
 
 ### 1.4 As built, and the sound by distance
 
