@@ -5,7 +5,7 @@ export type SfxId =
   | 'strike' | 'crack' | 'snap' | 'tug' | 'rustle' | 'pluck' | 'dig' | 'thud' | 'douse'
   | 'hammer' | 'sizzle' | 'coin' | 'pickup' | 'ui' | 'back' | 'miss' | 'good'
   | 'perfect' | 'step' | 'whisper' | 'bell' | 'click' | 'voice' | 'growl' | 'safe'
-  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl' | 'latch';
+  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl' | 'latch' | 'bag';
 
 export interface SfxOptions {
   pan?: number;
@@ -83,6 +83,7 @@ export function playSfx(
     case 'wings': return wings(context, output, when);
     case 'plop': return plop(context, output, when, detune);
     case 'latch': return latch(context, output, when, detune);
+    case 'bag': return bagRustle(context, output, when);
   }
 }
 
@@ -382,6 +383,25 @@ function rustle(context: BaseAudioContext, out: AudioNode, at: number): number {
   wobble.start(at);
   wobble.stop(at + 0.2);
   return 0.2;
+}
+
+/** A full bag is pressed shut: two strokes of cloth, the second lower and longer; about a third of a second. */
+function bagRustle(context: BaseAudioContext, out: AudioNode, at: number): number {
+  for (const [after, length, from, to, peak] of [[0, 0.13, 2_400, 1_500, 0.2], [0.12, 0.22, 1_700, 800, 0.26]] as const) {
+    const start = at + after;
+    const cloth = context.createBiquadFilter();
+    cloth.type = 'bandpass';
+    cloth.Q.value = 0.7;
+    cloth.frequency.setValueAtTime(from, start);
+    cloth.frequency.exponentialRampToValueAtTime(to, start + length);
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(peak, start + length * 0.3);
+    envelope.gain.linearRampToValueAtTime(0, start + length);
+    cloth.connect(envelope).connect(out);
+    noiseSource(context, cloth, start, length);
+  }
+  return 0.34;
 }
 
 function pluck(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
