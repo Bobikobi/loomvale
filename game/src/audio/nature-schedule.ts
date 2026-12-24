@@ -10,7 +10,7 @@ export const FROG_RANGE = [0, 10] as const;
 export const GROVE_RANGE = [0.5, 6] as const;
 /** Tiles to the water inside which a step of the player silences the frogs. */
 export const FROG_SHY = 4;
-/** How long she stands still before the frogs dare again, in ms. */
+/** How long after her last step there the frogs dare again, in ms: she stood still, or she went away. */
 export const STILL_MS = 3_000;
 /** Tiles to a wolf that is out, inside which the frogs, the crickets and the owl are silent; its eyes show from farther. */
 export const WOLF_NEAR = 6;
@@ -43,7 +43,7 @@ export interface NatureFrame {
 }
 
 /**
- * What the night's voices fall silent for: a step beside the water hushes the frogs until she has stood still,
+ * What the night's voices fall silent for: a step beside the water hushes the frogs until she stands still or is gone,
  * and a wolf near hushes everything that calls at night. Sound only: the wolf's eyes are its visible twin (G27).
  */
 export class NightHush {

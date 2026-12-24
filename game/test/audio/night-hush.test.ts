@@ -28,6 +28,14 @@ describe('the rule', () => {
     expect(hush.look(look(2 * LOOK + STILL_MS, 1.5)).frogs).toBe(true);
   });
 
+  test('a player who walks off from the water leaves the frogs to start again behind them', () => {
+    const hush = new NightHush();
+    hush.look(look(0, 3));
+    expect(hush.look(look(LOOK, 3.5)).frogs).toBe(true);
+    expect(hush.look(look(2 * LOOK, FROG_SHY + 0.5)).frogs).toBe(true);
+    expect(hush.look(look(LOOK + STILL_MS, FROG_SHY + 3)).frogs).toBe(false);
+  });
+
   test('a walk away from the water leaves the frogs alone, and so does turning on the spot', () => {
     const hush = new NightHush();
     hush.look(look(0, FROG_SHY + 2));
