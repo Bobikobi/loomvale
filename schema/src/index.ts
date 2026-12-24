@@ -424,6 +424,11 @@ export const ResourceBody = Type.Object(
           'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
       }),
     ),
+    sprite_hours: Type.Optional({
+      ...SpriteRef,
+      description:
+        'A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.',
+    }),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
@@ -725,6 +730,21 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    treat: Type.Optional(
+      Type.Object(
+        {
+          item: { ...Id, description: 'The food given, one of it: a dish that heals and never hurts.' },
+          offer: { ...Text, description: 'Said while it still waits for the player: that it is free, that it is one, and that the next has a price.' },
+          given: { ...Text, description: 'Said as the player eats it.' },
+          full: { ...Text, description: 'Said in place of the offer while the player\'s health is full: it waits for them.' },
+        },
+        {
+          additionalProperties: false,
+          description:
+            'One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.',
+        },
+      ),
+    ),
     home: Type.Optional(
       Type.Object(
         {
@@ -2977,7 +2997,7 @@ const AirDials = Type.Object(
       fall_from: Dial(0, 1000, 'The cloud from which the sun begins to weaken.'),
     }),
     storm: Dials('Which rain is a storm.', {
-      rain: Dial(0, 2000, 'The rain it takes to thunder.'),
+      from: Dial(0, 1000, 'How charged the air is when it begins to thunder; a storm\'s charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.'),
       share: Dial(0, 1000, 'The share of rain days that carry a storm.'),
     }),
     night: Dials('How dark the night is.', {

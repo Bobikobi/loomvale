@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.61.0';
+export const KERNEL_VERSION = '0.62.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -274,6 +274,8 @@ export interface Player {
   camp: string[];
   rep: Record<string, number>;
   quests: Record<string, 'active' | 'done'>;
+  /** the characters whose one free dish this player has eaten (`npc.treat`, kernel 0.62), sorted; absent until the first, so an older save reads as none */
+  treated?: string[];
   /** riddle steps solved, "<quest id>#<step index>", sorted */
   solved: string[];
   /** the work clothes by place: their effects count. A worn item stays in the bag. */
