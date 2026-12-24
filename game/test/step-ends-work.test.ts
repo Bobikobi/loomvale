@@ -8,6 +8,7 @@ import { type Action, type Bundle, type State, makeWalkable, CAMP_SPOTS, placeCa
 
 import { app } from '../src/app';
 import { WorldScene } from '../src/scenes/world';
+import { KeptPress } from '../src/kept-press';
 import { Session } from '../src/session';
 import type { UI } from '../src/ui/ui';
 import { TurnPace, Walker } from '../src/walking';
@@ -250,4 +251,43 @@ test('a report of where she stands goes on under the work: a step still ends it,
   expect(r.session.state.tick).toBe(reported);
   // the log a sign-up replays holds the report and not the craft
   expect(log.map((e) => e.a.t)).toEqual(['start', 'move']);
+});
+
+test('a jump pressed during a craft and a direction 100 ms later: she is free, the work comes back, and the jump is played once, that way', async () => {
+  const r = rig();
+  const before = whole(r.session.state);
+  begin(r, 'craft');
+  r.until(700);
+  const jumps: Action[] = [];
+  const act = r.session.act.bind(r.session);
+  r.session.act = (action: Action) => {
+    if (action.t === 'jump') jumps.push(action);
+    return act(action);
+  };
+  const world = Object.assign(r.world, { kept: new KeptPress(), playClip: () => false }) as unknown as {
+    hop: unknown; keepPress(x: 'jump'): boolean; jump(): void; stepEndsWork(s: Session): void; hopFrame(s: Session, ms: number): number; walk(s: Session, ms: number): void; playKept(s: Session, ms: number): void; time: { now: number };
+  };
+  // the update's own order
+  const frame = async () => {
+    r.session.advance(17);
+    world.time.now += FRAME;
+    world.stepEndsWork(r.session);
+    world.walk(r.session, world.hopFrame(r.session, FRAME));
+    world.playKept(r.session, FRAME);
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  expect(world.keepPress('jump')).toBe(true);
+  for (let i = 0; i < 6; i++) await frame();
+  expect(jumps).toEqual([]);
+  expect(r.session.busy).toBe(true);
+  way = [-1, 0];
+  await frame();
+  expect(jumps).toEqual([{ t: 'jump', at: [HER[0] - 1, HER[1]] }]);
+  expect(world.hop).not.toBeNull();
+  expect(r.session.state.player.bag).toEqual((JSON.parse(before) as State).player.bag);
+  for (let i = 0; i < 90; i++) await frame();
+  expect(jumps).toHaveLength(1);
+  expect(r.body.x).toBeLessThan((HER[0] - 1) * 64);
+  expect(r.heard.filter((e) => ['craft', 'item', 'miss', 'xp'].includes(e))).toEqual([]);
 });
