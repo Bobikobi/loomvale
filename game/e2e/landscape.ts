@@ -141,8 +141,12 @@ async function tradeWindowsSayMore(page: Page): Promise<void> {
     return { cut: s.scrollHeight - s.clientHeight - s.scrollTop >= 2, mark: beside, why };
   })()`);
   const says = async (what: string, scroller: string, host: string): Promise<void> => {
-    await sleep(400);
-    const seen = await look(scroller, host);
+    // the mark is set when the list has its size, and a machine without a GPU draws that frame late
+    let seen = await look(scroller, host);
+    for (let i = 0; i < 40 && !(seen.cut && seen.mark); i++) {
+      await sleep(250);
+      seen = await look(scroller, host);
+    }
     if (!seen.cut || !seen.mark) throw new Error(`${what}: ${seen.cut ? 'goes on with no sign of more' : 'was meant to go on past its edge and does not'} ${seen.why}`);
   };
   await page.eval(`__game.ui.handle('menu')`);
