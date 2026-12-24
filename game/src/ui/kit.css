@@ -629,6 +629,70 @@
   flex-direction: column;
 }
 
+/* a phone on its side: the stall shows its title and a whole first row, the bag keeps one row under it */
+@media (max-height: 520px) and (orientation: landscape) {
+  .panel.split-window.stall > .panel-body {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .panel.split-window.stall .window-top {
+    padding-block: 4px 0;
+  }
+
+  .panel.split-window.stall .window-bottom {
+    padding-top: 4px;
+  }
+
+  .panel.split-window.stall .kit-grid-room {
+    flex: none;
+    height: calc(var(--cell-h) + 2 * var(--grid-pad));
+  }
+
+  /* the window's cross stands in the top right corner: the title's band stays up there, so nothing tappable scrolls under it */
+  .panel.split-window .window-top .window-band {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    flex: none;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    background-color: var(--ui-gold-2);
+  }
+
+  /* the stall's places run to the right edge: they start under the cross's foot */
+  .panel.split-window.stall .window-top .window-band {
+    min-height: 48px;
+  }
+
+  /* what the band took comes back between the rows, so the line under them stays whole */
+  .panel.split-window.stall .shop-slots {
+    row-gap: 4px;
+  }
+
+  .panel.split-window:is(.shop, .stall) .window-top .cell-title {
+    display: inline-flex;
+    min-height: 32px;
+    margin: 0;
+    padding-block: 2px;
+  }
+
+  .panel.shop .shop-jump {
+    top: 40px;
+  }
+
+  .panel.shop .shop-group {
+    scroll-margin-top: 88px;
+  }
+}
+
+/* on a desk the title stands as it did: the band is not a box of its own */
+.window-band {
+  display: contents;
+}
+
 .panel.dock-window .btn.tab {
   color: var(--ui-gold-6);
 }
@@ -1302,8 +1366,8 @@ body:has(.panel.dock-window) #game canvas {
   flex-wrap: wrap;
   gap: 4px 12px;
   padding: 0 2px;
-  color: var(--ui-paper-soft);
-  font: 400 var(--ui-group) / 1.2 var(--font);
+  color: var(--ui-paper);
+  font: 400 var(--ui-text) / 1.2 var(--font);
 }
 
 .map-key span {
@@ -1313,8 +1377,8 @@ body:has(.panel.dock-window) #game canvas {
 }
 
 .map-key i {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   display: inline-block;
   border: 1px solid var(--ui-gold-2);
 }

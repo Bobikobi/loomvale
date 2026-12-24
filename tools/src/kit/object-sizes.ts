@@ -46,6 +46,10 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/dead_tree': { m: 7, art: 95, pick: '2026-11-30', source: `a dead standing tree; ${TWIN}` },
   'props/young_tree': { m: 2.3, art: 67, source: 'a young tree a few years old' },
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
+  // the pine's stages for the felling: the painting's grown dark pine stands 59 art px, and each stage is smaller than the next (the look lead, 24.12: a young one 0.65 to 0.7 of the grown)
+  'props/young_pine': { m: 1.4, art: 40, source: 'a young pine at the chest' },
+  'props/pine_sapling': { m: 0.9, art: 25, source: 'a pine a few years old, at the hip' },
+  'props/pine_stump': { m: 0.5, art: 14, source: 'a slim pine cut at the knee' },
   // built and raised things
   'props/town_fire_low_cold': { m: 1.85, art: 52.8, pick: '2026-12-21', source: "the town's fire basket on its legs; the owner's still of 21.12" },
   'props/town_fire_low_base': { m: 1.83, art: 52.4, pick: '2026-12-21', source: 'the same basket with its coals, at the same factor' },
