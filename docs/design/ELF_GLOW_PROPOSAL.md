@@ -36,10 +36,10 @@ In the school file's format:
 - **Beside `dark_sight`.** That one lengthens any race's own sight and puts no light on the ground. This one is light on the ground. An elf may take both.
 - **The torch stays worth carrying.** It is wider, stronger and warm, and any race can take one.
 
-## 3. Open
+## 3. Settled, open and owed
 
-1. How strong the light is, and how much the node adds: the owner, on the pictures.
-2. That the improved light stays under the torch is the team's reading of "weaker"; the owner has not seen it yet.
-3. The other two corners of Survival, for the human and the skeleton. A corner for one race alone would leave the school lopsided, so all three are designed together with the school.
-4. Whether a creature of the night sees an elf sooner because of the light. Today it changes nothing in the kernel.
-5. Whether other players see an elf's light. As built, only the player's own body has it.
+1. **Open:** how strong the light is, and how much the node adds. The owner picks on the pictures.
+2. **Kept unless the owner objects:** the improved light stays under a torch. It is said on the owner's card.
+3. **Settled:** the three corners of Survival, for the human, the elf and the skeleton, are designed together with the school. No node is built before the school's file.
+4. **A candidate for the fight stage:** a creature of the night notices an elf sooner because of the light. It touches the wolves and the fight, so it waits for that stage. Today the light changes nothing in the kernel.
+5. **Owed:** other players see an elf's light, because it is one shared world. As built, only the player's own body has it. It is a step of its own after the owner's pick, and the speed guard says how many such lights one view may hold.
