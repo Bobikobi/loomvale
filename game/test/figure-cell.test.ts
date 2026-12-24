@@ -37,7 +37,10 @@ function rowsOf(s: Sheet): { soles: number[]; rows: { top: number; bottom: numbe
 /** How many rows the woman stands. */
 const HER_ROWS = 67;
 /** Her standing body in a sheet of hers (room-native.ts standingBodyOf): the soles 13 rows under the ground point, as in her standing sheet from the front. */
-const her = (s: Pick<Sheet, 'clip'>) => ({ tall: HER_ROWS, sole: s.clip!.anchor[1] + 13 });
+const her = (s: Pick<Sheet, 'clip'>) => {
+  const size = 1000 / (s.clip!.fit_permille ?? 1000);
+  return { tall: HER_ROWS * size, sole: s.clip!.anchor[1] + 13 * size };
+};
 const figures = Object.entries(kit).filter(([name, s]) => name.startsWith('chars/') && (s.clip ?? s.stride));
 const first = figures.filter(([, s]) => s.h === 128);
 const read = new Map(figures.map(([name, s]) => [name, rowsOf(s)]));
@@ -179,10 +182,11 @@ describe('a sheet with a cell of its own', () => {
       const { p } = shown(s, r, 0);
       // over the ground point, world units: one place in a view on every sheet, a gait's and a knock's too
       const word = p.y - wordRow(p, s.h, 4 / 5.36, () => r.rows, { ...her(s), facing: facing[view] });
-      const glow = s.clip.anchor[1] - glowRow(s.h, () => r.rows, her(s));
+      const glow = (s.clip.anchor[1] - glowRow(s.h, () => r.rows, her(s))) * ((s.clip.fit_permille ?? 1000) / 1000);
       for (const [what, v] of [[`word ${view}`, word], ['glow', glow]] as const) {
         if (!where.has(what)) where.set(what, v);
-        expect(v, `${what} ${name}`).toBeCloseTo(where.get(what)!, 9);
+        // the edge of a row is not scaled with a sheet's fit: 0.3 of a row for the glow, 0.07 world units (0.3 art px) for the word at most
+        expect(Math.abs(v - where.get(what)!), `${what} ${name}`).toBeLessThan(what === 'glow' ? 0.3 : 0.07);
       }
       if (at[1] === 'idle') {
         expect(r.rows.bottom - r.rows.top + 1, name).toBe(HER_ROWS);
@@ -200,6 +204,8 @@ describe('a sheet with a cell of its own', () => {
     for (const name of ['idle_front', 'jog_front', 'run_front', 'carry_left', 'hit_heavy_back']) {
       expect(standingBodyOf(sprites, 'core/human', `core/base-kit:chars/human_${name}`), name).toEqual(her(kit[`chars/human_${name}`]!));
     }
+    // the elf and the skeleton fill the first drawing's rows and keep its numbers
+    for (const race of ['elf', 'skeleton']) expect(standingBodyOf(sprites, `core/${race}`, `core/base-kit:chars/${race}_idle_front`), race).toBeUndefined();
   });
 
   test("the torch's patch is taken only from pictures of whole cells", () => {

@@ -31,20 +31,24 @@ export function standRowsOf(sprites: Readonly<Record<string, SpriteInfo>>, race:
   return rows && rows[1] - rows[0] + 1;
 }
 
-/** A race's standing body as one of its sheets shows it: the rows it stands tall, and the row of that sheet its soles stand on. */
+/** The standing body of a race drawn smaller than the first drawing, in the rows of one of its sheets: how tall it stands, and the row its soles stand on. */
 export interface StandingBody { tall: number; sole: number }
 
 /**
  * Where a race's body stands in the sheet `key`: as far under the sheet's ground point as it stands in the race's standing sheet from the front. So it is one place over the ground on every
- * sheet, whatever a pose does with its feet (a gait's first picture may put a foot 6 rows lower, a knock 5). Undefined where a sheet names no ground point.
+ * sheet, whatever a pose does with its feet (a gait's first picture may put a foot 6 rows lower, a knock 5),
+ * and at the size the sheet shows it (six knock-down sheets are still the first drawing, larger and shown smaller by their fit). Undefined for a race that fills the first drawing's rows and
+ * where a sheet names no ground point.
  */
 export function standingBodyOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string, key: string): StandingBody | undefined {
   const idle = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
   const rows = idle === undefined ? undefined : STAND_ROWS[idle];
-  const stands = idle === undefined ? undefined : (sprites as ClipSprites)[idle]?.clip?.anchor[1];
-  const ground = (sprites as ClipSprites)[key]?.clip?.anchor[1];
-  if (!rows || stands === undefined || ground === undefined) return undefined;
-  return { tall: rows[1] - rows[0] + 1, sole: ground + rows[1] - stands };
+  const stand = idle === undefined ? undefined : (sprites as ClipSprites)[idle]?.clip;
+  const clip = (sprites as ClipSprites)[key]?.clip;
+  const tall = rows ? rows[1] - rows[0] + 1 : TALL_ROWS;
+  if (!rows || !stand || !clip || tall >= TALL_ROWS) return undefined;
+  const size = (stand.fit_permille ?? 1000) / (clip.fit_permille ?? 1000);
+  return { tall: tall * size, sole: clip.anchor[1] + (rows[1] - stand.anchor[1]) * size };
 }
 
 /** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */

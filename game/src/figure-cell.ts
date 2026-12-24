@@ -20,7 +20,7 @@ const GLOW_OVER_SOLE = 23;
  * not the first drawing's.
  */
 export function glowRow(h: number, rows: () => StandingRows, body?: { tall: number; sole: number }): number {
-  if (body && body.tall < FIRST_BODY) return body.sole + SOLE_BELOW_BOTTOM - (GLOW_OVER_SOLE * body.tall) / FIRST_BODY;
+  if (body) return body.sole + SOLE_BELOW_BOTTOM - (GLOW_OVER_SOLE * body.tall) / FIRST_BODY;
   if (h === FIRST_CELL) return GLOW_ROW;
   const { top, bottom } = rows();
   if (bottom < 0) return (GLOW_ROW / FIRST_CELL) * h;
@@ -48,7 +48,7 @@ export const WORD_OVER_HAIR = { down: 14.72, left: 14.73, right: 14.73, up: 14.5
  */
 export function wordRow(at: { y: number; originY: number; displayHeight: number }, h: number, boxShare: number, rows: () => StandingRows, body?: { tall: number; sole: number; facing: keyof typeof WORD_OVER_HAIR }): number {
   const edge = at.y - (at.displayHeight * at.originY) / boxShare;
-  if (body && body.tall < FIRST_BODY && boxShare !== 1) return worldRow(at, h, body.sole + 1 - body.tall) - WORD_OVER_HAIR[body.facing];
+  if (body && boxShare !== 1) return worldRow(at, h, body.sole + 1 - body.tall) - WORD_OVER_HAIR[body.facing];
   if (h >= FIRST_CELL || boxShare === 1) return edge;
   const { bottom } = rows();
   return bottom < 0 ? edge : worldRow(at, h, bottom + SOLE_BELOW_BOTTOM) - WORD_OVER_SOLE;
