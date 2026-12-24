@@ -5461,6 +5461,7 @@ export class PaintedMount {
   bind(session: unknown): void {
     const s = session as SessionShape;
     this.session = s;
+    this.woods?.crownsStand();
     // the figure's size and silhouette are the race's: read again for the session's race
     this.figK = 0;
     this.figPts.length = 0;
