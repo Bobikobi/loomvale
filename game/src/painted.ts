@@ -5729,12 +5729,15 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.edgeLine));
   }
 
+  /** another share of the ground's colour for the figure's own line (painted-sun-edge.ts LINE_SMOKE); every figure's when left out */
+  edgeLine?: number;
+
   /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
-  private edgeNow(ground: [number, number, number]): number {
-    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
+  private edgeNow(ground: [number, number, number], line?: number): number {
+    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())), line);
   }
 
   /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */

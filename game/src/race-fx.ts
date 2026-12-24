@@ -49,10 +49,14 @@ export interface TrailRules {
   /** and the art px its end hangs, being heavy, and leans out from the body when that goes up or down the screen */
   droop: number;
   lean: number;
+  /** art px more its end hangs when the body goes up or down the screen: a trail behind it would lie over the body and hide */
+  hang?: number;
   /** art px of it that lie inside the body's edge, so that it is never seen to begin beside it */
   root: number;
   /** art px across at the body and at its end */
   across: readonly [number, number];
+  /** It begins in the gaps of the body (gapPoints) and is seen over the bones, going out from there; left out, at the body's edge and behind it. */
+  gaps?: boolean;
   /** the darkness of a link at the body and at the end, 0 to 1 */
   dark: readonly [number, number];
   /** the share of its darkness it keeps when the body goes up or down the screen and it lies along the body */
@@ -89,8 +93,13 @@ export interface AirRules {
   turns: number;
   /** the share of the night's strength it keeps by day */
   day: number;
-  /** one puff in this many stands in front of the body, the rest behind it */
+  /** of this many puffs `fore` (one, when left out) stand in front of the body, the rest behind it */
   front: number;
+  fore?: number;
+  /** Puffs are born in the dark gaps inside the body, between the ribs and in the pelvis (gapPoints), and not at its edges. */
+  gaps?: boolean;
+  /** the share of its darkness a puff keeps while the body goes, and its trails tell the way; whole when left out */
+  going?: number;
   /** the share of its darkness a puff in front keeps: the body stays readable */
   frontShare: number;
   /** Shares of the body's height above its soles: none is born under the second, and what lies lower thins from there to nothing at the first. */
@@ -108,26 +117,29 @@ export interface AirRules {
 
 /** Heavy smoke (the owner, 24.12): it sinks along the body, close to it and slowly, to nothing about the knee, and small trails with a readable edge hang behind a body that goes. */
 export const SMOKE: AirRules = {
-  puffs: 56,
+  puffs: 49,
   tint: 0x000000,
   alpha: 0.62,
   life: 1400,
-  fall: 9,
-  out: 3.5,
-  across: [9, 13],
+  gaps: true,
+  going: 0.6,
+  fall: 14,
+  out: 6,
+  across: [5, 12],
   sway: 1.5,
   tilt: 3,
   turns: 5200,
   day: 0.35,
   front: 3,
-  frontShare: 0.3,
-  low: [0.2, 0.42],
+  fore: 2,
+  frontShare: 0.5,
+  low: [0.14, 0.32],
   lag: 25,
   over: 0.25,
   draw: 140,
   close: 0.7,
-  // shoulder, elbow, hip
-  trail: { at: [0.76, 0.58, 0.42], links: 6, lag: [50, 85, 66], tall: 0.5, droop: 6, lean: 2, root: 4, across: [6.5, 2], dark: [0.55, 0.14], upright: 0.6, wave: 1500, bend: 2.5, breath: 0.2, root_ms: 90 },
+  // four between the ribs, from the collar down, and one from the pelvis
+  trail: { at: [0.72, 0.64, 0.56, 0.49, 0.41], links: 5, gaps: true, lag: [84, 112, 92, 118, 80], tall: 0.3, droop: 5, lean: 8, hang: 4, root: 4, across: [2.6, 1.1], dark: [0.62, 0.3], upright: 0.8, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
 };
 
 /** The elf's halo is the light itself, glowing a little (the owner, 24.12): brightest at her body and falling off evenly, moving slowly and always, with no puff to be seen; nothing of it by day. */
@@ -195,6 +207,9 @@ export interface BirthPoints {
   ys: Uint16Array;
   /** where each row that has any begins in the two lists, and their whole length last */
   rows: Uint32Array;
+  /** the body's own first and last row, where the points are not the whole body's (gapPoints) */
+  top?: number;
+  soles?: number;
 }
 
 /** The body's pixels that touch a clear one: the edges of the bones, the gaps between them included, so the smoke comes from between them and always starts on the body. */
@@ -214,6 +229,61 @@ export function birthPoints(alpha: ArrayLike<number>, w: number, h: number): Bir
   }
   rows.push(xs.length);
   return { xs: Uint16Array.from(xs), ys: Uint16Array.from(ys), rows: Uint32Array.from(rows) };
+}
+
+/** The part of a body whose gaps smoke comes from, as shares of its height above its soles (the hips to the collar), and how far from its middle, as a share of its height: arms and hands stay out. */
+const TRUNK = [0.38, 0.74] as const;
+const TRUNK_HALF = 0.115;
+/** a painted pixel darker than this (0 to 255) is a gap between the bones and no bone */
+const GAP_LUMA = 60;
+
+/**
+ * The gaps inside the body of one frame: the pixels of its trunk that are clear or painted dark, two or more in from its edge, so neither its outline nor an arm is one of them.
+ * `luma` is each pixel's painted lightness; without it every pixel inside the trunk counts, which is still the middle of the body.
+ */
+export function gapPoints(alpha: ArrayLike<number>, luma: ArrayLike<number> | undefined, w: number, h: number): BirthPoints {
+  const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && alpha[y * w + x]! >= 128;
+  let top = -1;
+  let soles = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!solid(x, y)) continue;
+      if (top < 0) top = y;
+      soles = y;
+      break;
+    }
+  }
+  const tall = soles - top + 1;
+  const y0 = Math.floor(soles - TRUNK[1] * tall);
+  const y1 = Math.floor(soles - TRUNK[0] * tall);
+  const across: number[] = [];
+  if (top >= 0) for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) if (solid(x, y)) across.push(x);
+  across.sort((a, b) => a - b);
+  const mid = across[across.length >> 1] ?? 0;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const rows: number[] = [];
+  const inside = (x: number, y: number): boolean => {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && !solid(x + dx, y + dy)) return false;
+    return true;
+  };
+  if (across.length) {
+    for (let y = y0; y < y1; y++) {
+      for (let x = Math.ceil(mid - TRUNK_HALF * tall); x <= mid + TRUNK_HALF * tall; x++) {
+        if (!inside(x, y) || (luma && luma[y * w + x]! >= GAP_LUMA)) continue;
+        if (ys[ys.length - 1] !== y) rows.push(xs.length);
+        xs.push(x);
+        ys.push(y);
+      }
+    }
+  }
+  rows.push(xs.length);
+  return { xs: Uint16Array.from(xs), ys: Uint16Array.from(ys), rows: Uint32Array.from(rows), top, soles };
+}
+
+/** Whether drawing `i` of an air stands in front of the body: its share of the puffs, and the trails that begin in its gaps. */
+export function inFront(air: AirRules, i: number): boolean {
+  return i < air.puffs ? i % air.front < (air.fore ?? 1) : air.trail?.gaps === true;
 }
 
 /** births after which the golden steps are counted anew (a Fibonacci number: the steps close on themselves there), so the count stays small however long the page is open */
@@ -330,16 +400,16 @@ export class SmokeFlight {
       this.shade.fill(0);
       return;
     }
-    const top = (points.ys[0]! + 0.5 - oy) * sy;
-    const soles = (points.ys[points.rows[rows]! - 1]! + 0.5 - oy) * sy;
+    const top = ((points.top ?? points.ys[0]!) + 0.5 - oy) * sy;
+    const soles = ((points.soles ?? points.ys[points.rows[rows]! - 1]!) + 0.5 - oy) * sy;
     const tall = Math.max(1e-6, soles - top);
-    this.stepPuffs(now, points, ox, oy, sx, sy, art, soles, tall, 1 - aside * (1 - R.close));
+    this.stepPuffs(now, points, ox, oy, sx, sy, art, soles, tall, 1 - aside * (1 - R.close), 1 - pace * (1 - (R.going ?? 1)));
     if (R.trail) this.stepTrails(R.trail, now, points, ox, oy, sx, sy, art, fresh ? 1 : 1 - Math.exp(-dt / R.trail.root_ms), aside, pace);
   }
 
-  private stepPuffs(now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, soles: number, tall: number, close: number): void {
+  private stepPuffs(now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, soles: number, tall: number, close: number, going: number): void {
     const R = this.air;
-    const born = Math.max(1, Math.ceil((points.rows.length - 1) * (1 - R.low[1])));
+    const born = Math.max(1, Math.ceil((points.rows.length - 1) * (R.gaps ? 1 : 1 - R.low[1])));
     const tilt = (Math.sin((now / R.turns) * Math.PI * 2) * R.tilt) / art;
     const behind = this.vy * R.lag * (this.vy > 0 ? R.over : 1);
     for (let i = 0; i < this.puffs; i++) {
@@ -355,8 +425,10 @@ export class SmokeFlight {
         const row = Math.floor(((((nth % GOLDEN_TURN) * 0.6180339887) % 1) + 1) % 1 * born);
         const last = points.rows[row + 1]! - 1;
         let k = points.rows[row]!;
-        const side = i % R.front === 0 ? 0 : (((nth % 2) + 2) % 2) * 2 - 1;
-        const spot = points.xs[k]! + (side === 0 ? draw(i + this.seed * 977, cycle) : (side + 1) / 2) * (points.xs[last]! - points.xs[k]!);
+        // Out of the gaps each in turn is born left and right of the row's middle, and goes that way.
+        const turn = (((nth % 2) + 2) % 2) * 2 - 1;
+        const side = !R.gaps && inFront(R, i) ? 0 : turn;
+        const spot = points.xs[k]! + (R.gaps ? (draw(i + this.seed * 977, cycle) + (side + 1) / 2) / 2 : side === 0 ? draw(i + this.seed * 977, cycle) : (side + 1) / 2) * (points.xs[last]! - points.xs[k]!);
         while (k < last && Math.abs(points.xs[k + 1]! - spot) <= Math.abs(points.xs[k]! - spot)) k++;
         this.bornX[i] = (points.xs[k]! + 0.5 - ox) * sx;
         this.bornY[i] = (points.ys[k]! + 0.5 - oy) * sy;
@@ -370,7 +442,7 @@ export class SmokeFlight {
       const up = (soles - this.y[i]!) / tall;
       // the thinning goes by the height before the tilt, so a side that hangs lower also ends lower
       this.y[i] = this.y[i]! + Math.max(0, this.side[i]! * tilt);
-      this.shade[i] = (R.light ? glowFade(age) : puffFade(age)) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (i % R.front === 0 ? R.frontShare : 1);
+      this.shade[i] = (R.light ? glowFade(age) : puffFade(age)) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (inFront(R, i) ? R.frontShare : 1) * going;
     }
   }
 
@@ -379,21 +451,27 @@ export class SmokeFlight {
     for (let j = 0; j < T.at.length; j++) {
       // behind a body that goes sideways; on its two sides in turn when it goes up or down the screen
       const side = aside > 0.5 ? -Math.sign(this.vx) : j % 2 ? 1 : -1;
-      const row = Math.min(rows - 1, Math.floor(rows * (1 - T.at[j]!)));
-      const end = side * Math.sign(sx) < 0 ? points.rows[row]! : points.rows[row + 1]! - 1;
+      let row = Math.min(rows - 1, Math.floor(rows * (1 - T.at[j]!)));
+      if (T.gaps) {
+        // the row of gaps nearest its height on the body
+        const want = points.soles! - T.at[j]! * (points.soles! - points.top! + 1);
+        row = 0;
+        while (row < rows - 1 && Math.abs(points.ys[points.rows[row + 1]!]! - want) <= Math.abs(points.ys[points.rows[row]!]! - want)) row++;
+      }
+      const end = T.gaps ? (points.rows[row]! + points.rows[row + 1]!) >> 1 : side * Math.sign(sx) < 0 ? points.rows[row]! : points.rows[row + 1]! - 1;
       this.rootX[j] = this.rootX[j]! + ((points.xs[end]! + 0.5 - ox) * sx - this.rootX[j]!) * follow;
       this.rootY[j] = this.rootY[j]! + ((points.ys[end]! + 0.5 - oy) * sy - this.rootY[j]!) * follow;
       // a third of a wave apart, so they never all reach out at once
       const wave = now / T.wave + j / T.at.length;
       const breath = 1 - T.breath + T.breath * Math.sin(wave * Math.PI * 2);
       const lx = (-this.vx * T.lag[j]! + ((side * T.lean) / art) * pace * (1 - aside)) * breath;
-      const ly = -this.vy * T.lag[j]! * T.tall * breath;
-      const hang = (T.droop / art) * pace;
+      const ly = -this.vy * T.lag[j]! * T.tall * breath * (T.gaps && this.vy > 0 ? this.air.over : 1);
+      const hang = ((T.droop + (T.hang ?? 0) * (1 - aside)) / art) * pace;
       const flat = Math.max(1e-6, Math.hypot(lx, ly + hang));
       const px = -(ly + hang) / flat;
       const py = lx / flat;
       // its first art px lie inside the body
-      const inside = (-side * T.root) / art;
+      const inside = T.gaps ? 0 : (-side * T.root) / art;
       // the place at `u` of the way: straight behind, hanging more the further out, and a wave that runs to its end
       let fromX = 0;
       let fromY = 0;

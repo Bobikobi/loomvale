@@ -7,6 +7,8 @@
 
 /** The line's share of the ground's own colour. */
 const LINE = 0.25;
+/** The same for the skeleton in its smoke (race-fx.ts): a near-black line all round read as too strong a drawing line (the owner, 24.12), so its line lies halfway to the ground. */
+export const LINE_SMOKE = 0.5;
 
 /** Pack an [r, g, b] triplet into a single tint number. */
 export function packTint(rgb: readonly [number, number, number]): number {
@@ -21,7 +23,7 @@ export function packTint(rgb: readonly [number, number, number]): number {
  * engine while the lantern's pool multiplies them like the ground, so without that light the line would read lighter than the ground round it.
  * `night` is the night's depth, 0 by day to 1 at full night; between the two the edge goes from one to the other. `light` is the light on a flat patch of ground.
  */
-export function edgeTint(ground: readonly [number, number, number], light: readonly [number, number, number], night: number): number {
+export function edgeTint(ground: readonly [number, number, number], light: readonly [number, number, number], night: number, line = LINE): number {
   const k = Math.max(0, Math.min(1, night));
-  return packTint([0, 1, 2].map((c) => ground[c]! * LINE * (1 + (Math.min(1, light[c]!) - 1) * k)) as [number, number, number]);
+  return packTint([0, 1, 2].map((c) => ground[c]! * line * (1 + (Math.min(1, light[c]!) - 1) * k)) as [number, number, number]);
 }

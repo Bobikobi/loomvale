@@ -163,6 +163,23 @@ export class NormalMaps {
     return this.ready.get(key);
   }
 
+  /** The painted lightness (0 to 255) of a frame's pixels from the sheet already read under exactly the frame's key; undefined until it is, and for a sheet of more colours than are kept. */
+  lumaOf(frame: Phaser.Textures.Frame): Uint8Array | undefined {
+    const s = this.ready.get(frame.texture.key);
+    const w = frame.cutWidth;
+    const h = frame.cutHeight;
+    if (!s?.colours || frame.cutX < 0 || frame.cutY < 0 || frame.cutX + w > s.aw || frame.cutY + h > s.ah) return undefined;
+    const { idx, pal } = s.colours;
+    const out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const k = idx[(frame.cutY + y) * s.aw + frame.cutX + x]! * 3;
+        out[y * w + x] = Math.round(0.2126 * pal[k]! + 0.7152 * pal[k + 1]! + 0.0722 * pal[k + 2]!);
+      }
+    }
+    return out;
+  }
+
   /** A sheet composed in the page (held-torch.ts) is never fetched: its map comes by `give`. */
   claim(key: string): void {
     this.asked.add(key);

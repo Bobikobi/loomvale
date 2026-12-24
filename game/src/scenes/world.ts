@@ -77,6 +77,7 @@ import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { SMOKE, airOf, elfLightOf, elfShare, raceFxOf } from '../race-fx';
+import { LINE_SMOKE } from '../painted-sun-edge';
 import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
@@ -6335,13 +6336,14 @@ export class WorldScene extends Phaser.Scene {
   private syncSmoke(): void {
     if (!this.raceFx || !app.painted || !this.session) return;
     const air = this.falling ? undefined : airOf(this.session.state.player.race, this.raceFx);
+    app.painted.edgeLine = air === SMOKE ? LINE_SMOKE : undefined;
     if (!air && !this.smokers.length && !this.raceSmoke) return;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     const bodies = this.airBodies;
     bodies.length = 0;
     if (air) bodies.push(this.player);
     bodies.push(...this.smokers);
-    (this.raceSmoke ??= new RaceSmoke(this, (f) => alphas.of(f))).update(bodies, air ?? SMOKE, this.time.now, this.night);
+    (this.raceSmoke ??= new RaceSmoke(this, (f) => alphas.of(f), (f) => this.normals?.lumaOf(f))).update(bodies, air ?? SMOKE, this.time.now, this.night);
   }
 
   /** What stands within a few tiles of a body, listed again when it has gone two tiles or every half second. */

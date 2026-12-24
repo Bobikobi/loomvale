@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { edgeTint, packTint } from '../src/painted-sun-edge.js';
+import { LINE_SMOKE, edgeTint, packTint } from '../src/painted-sun-edge.js';
 
 type Rgb = [number, number, number];
 const unpack = (t: number): Rgb => [(t >> 16) & 0xff, (t >> 8) & 0xff, t & 0xff];
@@ -29,6 +29,8 @@ describe('the edge by day', () => {
 
   test('the light on the ground does not touch it before the night', () => {
     expect(edgeTint([60, 72, 16], [0.2, 0.2, 0.3], 0)).toBe(packTint([15, 18, 4]));
+    // the skeleton's in its smoke lies halfway
+    expect(edgeTint([60, 72, 16], [0.2, 0.2, 0.3], 0, LINE_SMOKE)).toBe(packTint([30, 36, 8]));
   });
 });
 

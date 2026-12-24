@@ -7,7 +7,7 @@
 import * as Phaser from 'phaser';
 
 import type { TwinSource } from './body-twins';
-import { type AirRules, type BirthPoints, SmokeFlight, airHour, birthPoints, glowTexel, linkTexel, puffTexel } from './race-fx';
+import { type AirRules, type BirthPoints, SmokeFlight, airHour, birthPoints, gapPoints, glowTexel, inFront, linkTexel, puffTexel } from './race-fx';
 
 const KEY = 'fx-race-puff';
 /** each of its three drawings across, px: the puff, the trail's link, the light's glow, with two clear columns between them */
@@ -38,12 +38,18 @@ export class RaceSmoke {
   private readonly smokes = new Map<SmokeSource, Smoke>();
   /** by the frame itself: a key made of its names would be a new string a frame */
   private readonly points = new Map<Phaser.Textures.Frame, BirthPoints | undefined>();
+  /** the same for an air born in the gaps of the body: kept only once the sheet's colours are read */
+  private readonly gaps = new Map<Phaser.Textures.Frame, BirthPoints>();
+  /** a frame's gaps until then: every pixel inside its trunk */
+  private readonly inner = new Map<Phaser.Textures.Frame, BirthPoints>();
   private made = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
     /** a frame's own alpha, read once (normal-maps.ts FrameAlpha) */
     private readonly alphaOf: (frame: Phaser.Textures.Frame) => { alpha: Uint8Array; w: number; h: number } | undefined,
+    /** a frame's painted lightness, once its sheet is read (normal-maps.ts lumaOf) */
+    private readonly lumaOf: (frame: Phaser.Textures.Frame) => Uint8Array | undefined = () => undefined,
   ) {}
 
   /** Each body's puffs as they stand now (a proof rig's reading). */
@@ -72,12 +78,28 @@ export class RaceSmoke {
     this.update([], undefined, 0, 0);
   }
 
-  private pointsOf(frame: Phaser.Textures.Frame): BirthPoints | undefined {
+  private pointsOf(frame: Phaser.Textures.Frame, air: AirRules): BirthPoints | undefined {
+    const gaps = air.gaps ? this.gapsOf(frame) : undefined;
+    // a frame with no trunk to be found in it gives its smoke at its edges
+    if (gaps?.xs.length) return gaps;
     if (!this.points.has(frame)) {
       const a = this.alphaOf(frame);
       this.points.set(frame, a && birthPoints(a.alpha, a.w, a.h));
     }
     return this.points.get(frame);
+  }
+
+  private gapsOf(frame: Phaser.Textures.Frame): BirthPoints | undefined {
+    const had = this.gaps.get(frame);
+    if (had) return had;
+    const inner = this.inner.get(frame);
+    const luma = this.lumaOf(frame);
+    if (!luma && inner) return inner;
+    const a = this.alphaOf(frame);
+    if (!a) return undefined;
+    const p = gapPoints(a.alpha, luma, a.w, a.h);
+    (luma ? this.gaps : this.inner).set(frame, p);
+    return p;
   }
 
   private make(air: AirRules): Smoke {
@@ -104,7 +126,7 @@ export class RaceSmoke {
     const imgs: Phaser.GameObjects.Image[] = [];
     // made loose, then put into a layer: the scene's list gains the two layers only
     for (let i = 0; i < flight.count; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY, air.light ? 2 : i < flight.puffs ? 0 : 1).setTint(air.tint).setBlendMode(air.light ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL));
-    const front = (i: number): boolean => i < flight.puffs && i % air.front === 0;
+    const front = (i: number): boolean => inFront(air, i);
     return {
       flight,
       back: this.scene.add.layer(imgs.filter((_, i) => !front(i))),
@@ -117,7 +139,7 @@ export class RaceSmoke {
   private lay(s: Smoke, src: SmokeSource, now: number, night: number): void {
     const f = s.flight;
     const hour = airHour(f.air, night) * src.alpha;
-    const points = hour > 0 ? this.pointsOf(src.frame) : undefined;
+    const points = hour > 0 ? this.pointsOf(src.frame, f.air) : undefined;
     const shown = src.visible && hour > 0 && points !== undefined && points.xs.length > 0;
     s.back.setVisible(shown);
     s.fore.setVisible(shown);

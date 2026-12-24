@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { AIR_JUMP, ELF_LIGHT, ELF_OUT, ELF_STEPS, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfLightOf, elfShare, glowFade, glowTexel, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
+import { AIR_JUMP, ELF_LIGHT, ELF_OUT, ELF_STEPS, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfLightOf, elfShare, gapPoints, glowFade, glowTexel, inFront, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lampOf, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
@@ -10,6 +10,11 @@ const body = Uint8Array.from({ length: W * H }, (_, k) => {
   const x = k % W;
   return (x >= 3 && x <= 5) || (x >= 10 && x <= 12) ? 255 : 0;
 });
+/** A trunk 10 px across with dark gaps between its ribs, as tall as the skeleton is drawn (41 art px), and its painted lightness. */
+const TALL = 41;
+const trunk = Uint8Array.from({ length: W * TALL }, (_, k) => (k % W >= 3 && k % W <= 12 ? 255 : 0));
+const dark = (x: number, y: number): boolean => x >= 6 && x <= 9 && y % 4 !== 0;
+const ribs = Uint8Array.from({ length: W * TALL }, (_, k) => (dark(k % W, Math.floor(k / W)) ? 20 : 140));
 const TRAILS = SMOKE.trail!;
 const FRAME = 1000 / 60;
 /** world px a frame at the approved pace, 364 ms a tile of 16 world px */
@@ -72,33 +77,57 @@ describe('the elf light by another light', () => {
   });
 });
 
-describe('the skeleton smoke', () => {
-  const points = birthPoints(body, W, H);
-
-  test('is born on the body, at its edges and so in the gap between the bones', () => {
-    expect(points.xs.length).toBeGreaterThan(0);
+describe('the points an air is born on', () => {
+  test('at the edges: the gap between two bones among them', () => {
+    const points = birthPoints(body, W, H);
     for (let i = 0; i < points.xs.length; i++) expect(body[points.ys[i]! * W + points.xs[i]!]).toBe(255);
     // halfway down, each bone's two sides and not its middle: the gap's own sides, 5 and 10, among them
     expect([...points.xs].filter((_, i) => points.ys[i] === H / 2)).toEqual([3, 5, 10, 12]);
   });
+  test('in the gaps: dark pixels of the trunk only, none by its edge, none in the head or the legs', () => {
+    const p = gapPoints(trunk, ribs, W, TALL);
+    expect([p.top, p.soles]).toEqual([0, TALL - 1]);
+    expect(p.xs.length).toBeGreaterThan(20);
+    for (let i = 0; i < p.xs.length; i++) {
+      expect(dark(p.xs[i]!, p.ys[i]!)).toBe(true);
+      const up = (TALL - 1 - p.ys[i]!) / TALL;
+      expect(up).toBeGreaterThan(0.35);
+      expect(up).toBeLessThan(0.77);
+    }
+  });
+  test('in the gaps, before the sheet is read: the inside of the trunk; and none on an empty frame', () => {
+    const p = gapPoints(trunk, undefined, W, TALL);
+    expect(p.xs.length).toBeGreaterThan(gapPoints(trunk, ribs, W, TALL).xs.length);
+    expect(Math.min(...p.xs)).toBeGreaterThanOrEqual(5);
+    expect(Math.max(...p.xs)).toBeLessThanOrEqual(10);
+    expect(gapPoints(new Uint8Array(W * TALL), undefined, W, TALL).xs.length).toBe(0);
+  });
+});
+
+describe('the skeleton smoke', () => {
+  const points = gapPoints(trunk, ribs, W, TALL);
+
+  test('is as many drawings as before it came from the gaps, its trails and two puffs in three over the bones', () => {
+    const f = new SmokeFlight(SMOKE);
+    expect(f.count).toBeLessThanOrEqual(74);
+    const front = Array.from({ length: f.count }, (_, i) => inFront(SMOKE, i));
+    expect(front.slice(f.puffs).every(Boolean)).toBe(true);
+    expect(front.slice(0, f.puffs).filter(Boolean).length / f.puffs).toBeCloseTo(2 / 3, 1);
+  });
 
   for (const flip of [false, true]) {
-    test(`starts inside the outline in every frame of a walk${flip ? ', mirrored' : ''}`, () => {
+    test(`starts in a gap inside the body in every frame of a walk${flip ? ', mirrored' : ''}`, () => {
       const f = new SmokeFlight(SMOKE);
       const s = 0.25;
       for (let k = 0; k < 600; k++) {
-        f.step(k * FRAME, k * PACE, 0, points, 8, 32, flip ? -s : s, s, 4);
-        for (let i = 0; i < f.puffs; i++) {
-          const px = Math.floor(f.bornX[i]! / (flip ? -s : s) + 8);
-          const py = Math.floor(f.bornY[i]! / s + 32);
-          expect(body[py * W + px]).toBe(255);
-        }
+        f.step(k * FRAME, k * PACE, 0, points, 8, TALL, flip ? -s : s, s, 4);
+        for (let i = 0; i < f.puffs; i++) expect(dark(Math.floor(f.bornX[i]! / (flip ? -s : s) + 8), Math.floor(f.bornY[i]! / s + TALL))).toBe(true);
       }
     });
   }
 
   /** `n` frames at `fps` with the body going (`vx`, `vy`) times the approved pace, seen after each. */
-  const go = (f: SmokeFlight, n: number, vx: number, vy: number, from = { t: 0, x: 0, y: 0 }, see?: () => void, fps = 60, on = points, h = H): { t: number; x: number; y: number } => {
+  const go = (f: SmokeFlight, n: number, vx: number, vy: number, from = { t: 0, x: 0, y: 0 }, see?: () => void, fps = 60, on = points, h = TALL): { t: number; x: number; y: number } => {
     const at = { ...from };
     const move = (16 * 1000) / fps / 364;
     for (let i = 0; i < n; i++) {
@@ -111,7 +140,7 @@ describe('the skeleton smoke', () => {
     return at;
   };
   /** a drawing's height above the soles, as a share of the body's */
-  const up = (f: SmokeFlight, i: number): number => -f.y[i]! / 0.25 / H;
+  const up = (f: SmokeFlight, i: number): number => -f.y[i]! / 0.25 / TALL;
   const links = (f: SmokeFlight): number[] => Array.from({ length: f.count - f.puffs }, (_, i) => f.puffs + i);
 
   test('sinks: a puff lies lower at the end of its life than where it was born, and is gone about the knee', () => {
@@ -124,7 +153,7 @@ describe('the skeleton smoke', () => {
           sunk++;
         }
         // a side may hang the tilt lower
-        if (up(f, i) * H <= SMOKE.low[0] * H - SMOKE.tilt) expect(f.shade[i]).toBe(0);
+        if (up(f, i) * TALL <= SMOKE.low[0] * TALL - SMOKE.tilt) expect(f.shade[i]).toBe(0);
       }
     });
     expect(sunk).toBeGreaterThan(0);
@@ -137,7 +166,7 @@ describe('the skeleton smoke', () => {
       let left = 0;
       let all = 0;
       for (let i = 0; i < f.puffs; i++) {
-        if (i % SMOKE.front === 0) continue;
+        if (inFront(SMOKE, i)) continue;
         all += f.shade[i]!;
         if (f.x[i]! < 0) left += f.shade[i]!;
       }
@@ -160,10 +189,10 @@ describe('the skeleton smoke', () => {
       go(f, 60, vx, 0, at, () => {
         for (let j = 0; j < TRAILS.at.length; j++) {
           const own = links(f).slice(j * TRAILS.links, (j + 1) * TRAILS.links);
-          // the first lies on the body (its bones' ends are 5 px off its middle, a px being one art px here), the last past its edge, no further out than a trail is long
+          // the first begins at the body's middle (a px is one art px here), the last lies past its edge, no further out than a trail is long
           expect(Math.abs(f.x[own[0]!]! * 4)).toBeLessThan(6);
           expect(-vx * f.x[own.at(-1)!]! * 4).toBeGreaterThan(5);
-          expect(-vx * f.x[own.at(-1)!]! * 4).toBeLessThan(5 + (TRAILS.lag[j]! * 16 * 4) / 364);
+          expect(-vx * f.x[own.at(-1)!]! * 4).toBeLessThan(2 + (TRAILS.lag[j]! * 16 * 4) / 364);
           own.slice(1).forEach((i, k) => {
             const before = own[k]!;
             expect(Math.hypot(f.x[i]! - f.x[before]!, f.y[i]! - f.y[before]!)).toBeLessThan((f.long[i]! + f.long[before]!) / 2);
@@ -195,9 +224,6 @@ describe('the skeleton smoke', () => {
   });
 
   test('the ground at the soles stays clear (4% dark at most), and no puff has its middle 1.5 art px over the head, whichever way it goes', () => {
-    // a body as tall as the skeleton is drawn
-    const high = 41;
-    const his = birthPoints(Uint8Array.from({ length: W * high }, (_, k) => body[k % W]!), W, high);
     for (const [vx, vy] of [[0, 0], [1, 0], [0, 1], [0, -1], [0.7, 0.7]] as const) {
       const f = new SmokeFlight(SMOKE);
       let over = 0;
@@ -216,27 +242,27 @@ describe('the skeleton smoke', () => {
           }
           expect(1 - clear, `${vx} ${vy}`).toBeLessThanOrEqual(0.04);
         }
-        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) over = Math.max(over, -f.y[i]! * 4 - high);
-      }, 60, his, high);
+        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) over = Math.max(over, -f.y[i]! * 4 - TALL);
+      });
       expect(over, `${vx} ${vy}`).toBeLessThan(1.5);
     }
   });
 
-  test('its trails never all reach out at once, and the longest is 15 art px', () => {
+  test('its trails never all reach out at once, and the longest reaches 18 art px past the back', () => {
     const f = new SmokeFlight(SMOKE);
     const ends = (): number[] => TRAILS.at.map((_, j) => Math.abs(f.x[f.puffs + (j + 1) * TRAILS.links - 1]! * 4) - 5);
     const at = go(f, 120, 1, 0);
     const seen: number[][] = [];
     go(f, 240, 1, 0, at, () => seen.push(ends()));
     const most = TRAILS.at.map((_, j) => Math.max(...seen.map((e) => e[j]!)));
-    expect(Math.max(...most)).toBeLessThan(15);
+    expect(Math.max(...most)).toBeLessThan(18);
     for (const e of seen) expect(e.every((v, j) => v > most[j]! * 0.95)).toBe(false);
   });
 
   test('starts over after a jump, and leaves no trail across the land', () => {
     const f = new SmokeFlight(SMOKE);
     const at = go(f, 60, 1, 0);
-    f.step(at.t + FRAME, at.x + AIR_JUMP * 4, 0, points, 8, 32, 0.25, 0.25, 4);
+    f.step(at.t + FRAME, at.x + AIR_JUMP * 4, 0, points, 8, TALL, 0.25, 0.25, 4);
     for (let i = 0; i < f.count; i++) if (f.shade[i]! > 0) expect(Math.abs(f.x[i]!)).toBeLessThan(4);
   });
 
