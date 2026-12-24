@@ -33,7 +33,7 @@ export function homeNow(b: Bundle, state: PublicState, npcId: string, tick: numb
 export const LAMP_MS = 1000;
 
 /**
- * How lit the windows of a character's house are, 0 to 1, for a player they go home for: from a moment after they came in (`cameIn`, the tick; -Infinity when nobody saw it) until their hours end, dark
+ * How lit the windows of a character's house are, 0 to 1, for a player they go home for: from a moment after they came in (`cameIn`, the tick; -Infinity where the clock jumped over it) until their hours end, dark
  * by the minute they walk out. It comes and goes in the houses' own steps, one a game minute (light.ts houseLit). Undefined where they have no house or do not go home for this player (Maru without his
  * key): their windows then keep the hours every house has.
  */

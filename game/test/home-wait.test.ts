@@ -166,3 +166,21 @@ test('a box left open over 05:00: the window goes dark under it, and he leaves a
   expect(w.homes[0]!.inside).toBe(true);
   expect(lit.at(-1)).toBe(0);
 });
+
+test.each([20, 5])('at %i:00, out of her view: he changes place with one latch, and a jump of the clock brings none', (hour) => {
+  for (const jump of [false, true]) {
+    const { w, pass } = before(hour, { seen: false });
+    let latches = 0;
+    const lit: (number | undefined)[] = [];
+    vi.spyOn(sound, 'sfx').mockImplementation((id) => void (id === 'latch' && latches++));
+    app.painted = { lightHome: (_door: unknown, share: number | undefined) => void lit.push(share) } as unknown as typeof app.painted;
+    if (jump) w.session.tick += 60_000;
+    pass(10_000);
+    app.painted = undefined;
+    expect(w.homes[0]!.inside).toBe(hour === 20);
+    expect(latches).toBe(jump ? 0 : 1);
+    // in the evening the lamp takes its moment after the door; over a jump it burns already
+    if (hour === 20) expect(lit.find((v) => v !== undefined && v > 0)).toBeCloseTo(jump ? 1 : 1 / 3);
+    expect(lit.at(-1)).toBe(hour === 20 ? 1 : 0);
+  }
+});

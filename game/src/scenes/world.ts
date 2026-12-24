@@ -455,7 +455,7 @@ interface Homebody {
   walk: { way: readonly Point[]; pace: WalkPace; walked: number; home: boolean; wait: number } | undefined;
   /** the tile they are spoken to on while she stands in their way (`npcAt`) */
   stopped: string | undefined;
-  /** the tick they were seen to walk in at, -Infinity for whoever was put there; and the ms their door still needs to fall into its latch behind them */
+  /** the tick they came in at, -Infinity for whoever a jump of the clock put there; and the ms their door still needs to fall into its latch behind them */
   cameIn: number;
   shuts: number;
 }
@@ -2630,8 +2630,14 @@ export class WorldScene extends Phaser.Scene {
         // one door swings for one character at a time: the next one waits their turn
         clear: !this.homeDoor && !onWay(way, [this.player.x, this.player.y], T * 0.6),
       });
-      if (move === 'place') this.placeHome(h, want);
-      else if (move === 'walk' && pace) {
+      if (move === 'place') {
+        this.placeHome(h, want);
+        // out of her view and not over a jump of the clock: she hears the door behind her, and the lamp takes its moment
+        if (!jumped) {
+          if (want) h.cameIn = s.tick;
+          this.latchHome(h);
+        }
+      } else if (move === 'walk' && pace) {
         h.walk = { way: want ? way : way.reverse(), pace, walked: 0, home: want, wait: want ? 0 : OPEN_MS + DOOR_BEAT_MS };
         this.homeDoor = h.door;
         this.npcAt.delete(h.tile);
