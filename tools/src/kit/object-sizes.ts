@@ -115,14 +115,17 @@ export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], 
   maru: { height: townPerson(46), rows: 65 },
   wenna: { height: 47, rows: 65 },
   ketil: { height: 50, rows: 65 },
-  pell: { height: townPerson(50), rows: 66 },
+  pell: { height: townPerson(50), rows: 96 },
 };
+
+/** A sheet still cut at other rows than its person's idle, by its path: Pell's walk keeps the first cut (66 rows) until the walks are drawn again. */
+const OWN_ROWS: Readonly<Record<string, number>> = { 'chars/pell_walk_left': 66 };
 
 /** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
 export function townPersonFactor(path: string): number | undefined {
   const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
   const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
-  return row === undefined ? undefined : row.height / row.rows;
+  return row === undefined ? undefined : row.height / (OWN_ROWS[path] ?? row.rows);
 }
 
 /**

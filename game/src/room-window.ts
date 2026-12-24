@@ -6,17 +6,18 @@
 import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
-import { weatherStrength } from './painted-sun';
+import type { SteadyAir } from './air';
+import { isOvercast } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
-import { RAIN_RGB, type SkyLook, bankFog } from './rain';
+import { RAIN_RGB, bankFog } from './rain';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
 export interface Outside {
   minute: number;
   /** 0 by day, 1 at night (light.ts nightAt) */
   night: number;
-  /** the sun is behind the weather */
-  overcast: boolean;
+  /** the share of direct sun, 1 under a clear sky (air.ts `light`) */
+  light: number;
   /** the rain's share of the decided look, 0 on a dry day */
   rain: number;
   /** how thick the banks lie, 0 to 1 */
@@ -50,9 +51,9 @@ const PAINTED_AT = 13 * 60;
 const TONE = 0.55;
 
 /** The colour a middle tone of the land has at a minute, under this sky, as the valley's own light and grade give it. */
-export function landTone(rows: readonly LightRow[], minute: number, overcast: boolean): Rgb {
+export function landTone(rows: readonly LightRow[], minute: number, light: number): Rgb {
   const l = litAt(rows, minute);
-  const sun = l.elev * weatherStrength(overcast);
+  const sun = l.elev * light;
   const lit = [0, 1, 2].map((c) => Math.min(1, TONE * (l.amb[c]! + l.sun[c]! * sun))) as [number, number, number];
   return applyGrade(lit, gradeAt(rows as readonly { minute: number; grade?: Partial<GradeRow> }[], minute));
 }
@@ -64,8 +65,8 @@ const channels = (c: number): Rgb => [(c >> 16) / 255, ((c >> 8) & 255) / 255, (
  * The banks and the mist a window looks on. `drawn` is how thick the valley's mist lies before it, undefined where the land draws neither mist nor banks (a painted land): then only a day of fog
  * is seen, and never the hour's banks nor the mist of the map's edge, which would stand white in the panes at noon with a clear valley outside the door.
  */
-export function hazeOutside(minute: number, look: SkyLook, drawn: number | undefined): Pick<Outside, 'fog' | 'mist'> {
-  return { fog: bankFog(drawn === undefined ? 0 : fogStrength(minute), look), mist: drawn ?? 0 };
+export function hazeOutside(minute: number, air: Pick<SteadyAir, 'mist'>, fogLook: number, drawn: number | undefined): Pick<Outside, 'fog' | 'mist'> {
+  return { fog: bankFog(drawn === undefined ? 0 : fogStrength(minute), air.mist, fogLook), mist: drawn ?? 0 };
 }
 
 /** How much of the sky before the window is hidden: a pane looks along the banks and not down through them, so the same fog lies twice in its way. */
@@ -76,7 +77,7 @@ export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
 
 /** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist. */
 export function sunPatch(rows: readonly LightRow[], o: Outside): number {
-  if (o.overcast) return 0;
+  if (isOvercast(o.light)) return 0;
   const most = Math.max(...rows.map((r) => r.al));
   return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST)) : 0;
 }
@@ -86,8 +87,8 @@ export function sunPatch(rows: readonly LightRow[], o: Outside): number {
  * take, and the night outside is dark once and not twice.
  */
 export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly LightRow[] = lightRowsOf({ id: '' })): WindowLook {
-  const noon = landTone(rows, PAINTED_AT, false);
-  const now = landTone(rows, o.minute, o.overcast);
+  const noon = landTone(rows, PAINTED_AT, 1);
+  const now = landTone(rows, o.minute, o.light);
   const back = shade.map((s) => 1 / Math.max(0.05, 1 + (s - 1) * o.night));
   const light = now.map((v, c) => v / noon[c]!);
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
