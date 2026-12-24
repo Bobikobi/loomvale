@@ -26,7 +26,7 @@ import { type TexelBox, boxRound } from './light-box';
 import { PoolGl, flatTiles, poolRendererOf } from './pool-gl';
 import { type BoxCard, BoxGl, cardOf } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
-import { type HerLight, type HerSun, herSuns } from './her-shadow';
+import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
@@ -723,9 +723,12 @@ export class PaintedPool {
   /** The shades caster `cs` throws from the lights `pl` (pieceLights), its raster laid. */
   private pieceShades(ct: CasterTex, cs: PoolCaster, pl: readonly HerLight[], blur: number): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
+    // a plant narrower than a footprint is deep (a tiny bush) stands on a round foot as deep as it is wide: laid as a block it was a dark square on the ground (#1204)
+    const wide = cs.view.bw * ART;
+    const small = wide < HER_SHADOW.depth && !cs.built;
     // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
-    const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART);
-    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', 0, cs.roots);
+    const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART, wide);
+    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', 0, cs.roots || small);
   }
 
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
@@ -1000,7 +1003,7 @@ export class PaintedPool {
         let ct: CasterTex | undefined;
         // the shades its feet stand in (read from where it stands, as rasterCaster lays it), and their part of its key; never its own
         const v = cs.view;
-        const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART) + 1, foot: Math.round((v.footY - landOy) * ART) };
+        const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART) + 1, foot: Math.round((v.footY - landOy) * ART), sole: v.sole };
         const on = shades.filter((e) => e.of !== c && standsIn(at, e.sh));
         const shadeKey = on.length ? `;s${on.map((e) => `${e.li}:${e.key}`).join('+')}` : '';
         if (cs.steady && steady) {

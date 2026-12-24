@@ -108,6 +108,8 @@ export interface CasterView {
   cutH: number;
   flipX: boolean;
   footY: number;
+  /** a figure's (the player, a townsperson, an animal on the ground): art px from its foot row (`footY`) down to the soles it is drawn on standing (kitart.ts feetBelow), where it takes a shade from (standsIn) */
+  sole?: number;
   /** The x of a flying caster's registered ground point, at footY. */
   groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
@@ -153,6 +155,8 @@ export interface CasterRaster {
   w: number;
   h: number;
   foot: number;
+  /** a figure's rows from `foot` down to its standing soles (CasterView.sole) */
+  sole?: number;
   /** the texels of the parts that cast nothing (CasterView.castless), 1 each; undefined when the whole body casts */
   noCast?: Uint8Array;
   mask: Uint8Array;
@@ -215,12 +219,13 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     into && into.mask.length >= size
       ? into
       : // every field named at once and in one order, so a body of parts and a whole one stay one kind of object to the loops that read them texel by texel
-        { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
+        { x: 0, y: 0, w: 0, h: 0, foot: 0, sole: undefined, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
   r.x = x;
   r.y = y;
   r.w = w;
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
+  r.sole = v.sole;
   r.lying = v.lying === true;
   r.noCast = v.castless?.length ? new Uint8Array(size) : undefined;
   r.mask.fill(0, 0, size);
@@ -1246,7 +1251,8 @@ let shareAt = new Uint8Array(0);
  * height (`fadeAlong`), and the taper at the end depends on the texel alone, so the strongest share at a texel is always its lowest height's. The heights, rows and shares are those of
  * `shadowOf` and `composeShadows` for a hard sun, to the byte: game/test/her-shade-one-pass.test.ts holds them beside that way (game/test/helpers/her-shade-spans.ts).
  */
-export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false, oval = false): HerShade | undefined {
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false, rooted = false): HerShade | undefined {
+  const oval = rooted || sun.heel === true;
   if (r.lying || !r.count) return undefined;
   const mw = r.w;
   let feet = -1;
@@ -1264,7 +1270,8 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   // softer below, so no sharp slab of her own lies at her feet (#1277)
   const tall = feet - top;
   const thick = Math.max(0, Math.round(sun.thick ?? 0));
-  const k0 = -(thick >> 1);
+  // from her own torch the footprint ends at the soles, not half its depth before them
+  const k0 = sun.heel ? 1 - Math.max(1, thick) : -(thick >> 1);
   const k1 = k0 + Math.max(1, thick) - 1;
   // the share of a row's half width that each of the footprint's rows leaves off at both its ends
   const inset: number[] = [];
@@ -1628,11 +1635,18 @@ export function shadeGroups(shades: readonly Pick<HerShade, 'x' | 'y' | 'w' | 'h
  * so each of its texels under the shade keeps 1 - share of the light that casts it (`li`, its index in the body's lights), and every other light as it was: per texel and light the share
  * kept (`n` lights a texel, as BodyLight.levels), for casterTexel. A body whose feet lie in front of the shadow, nearer the viewer, stands between her and the viewer and keeps its own
  * light. undefined when no shade reaches the body.
+ * A figure (`r.sole` set) takes a shade by the ground under its soles alone (soleShare), the same share on its whole body: the shade lies on the ground, so its own edge drew a line across a chest (#1204).
  */
-export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 'mask'>, n: number, shades: readonly { li: number; sh: HerShade }[]): Float32Array | undefined {
+export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 'mask' | 'sole'>, n: number, shades: readonly { li: number; sh: HerShade }[]): Float32Array | undefined {
   let keep: Float32Array | undefined;
   for (const { li, sh: s } of shades) {
     if (li >= n || !standsIn(r, s)) continue;
+    if (r.sole !== undefined) {
+      const kept = 1 - soleShare(r, s) / SHARE_STEPS;
+      keep ??= new Float32Array(r.w * r.h * n).fill(1);
+      for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) keep[k * n + li] = Math.min(keep[k * n + li]!, kept);
+      continue;
+    }
     const i0 = Math.max(0, s.x - r.x);
     const j0 = Math.max(0, s.y - r.y);
     const i1 = Math.min(r.w, s.x + s.w - r.x);
@@ -1664,7 +1678,22 @@ export function keepKeyOf(keep: Float32Array | undefined): string {
   return `;k${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}.${keep.length}`;
 }
 
-/** Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. */
-export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot'>, s: Pick<HerShade, 'x' | 'y' | 'w' | 'h'>): boolean {
-  return r.foot >= s.y && r.foot < s.y + s.h && r.x < s.x + s.w && r.x + r.w > s.x;
+/**
+ * Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. A figure (`sole`: rows from its foot row down to its standing soles) is asked at
+ * its soles, and only where the shade holds a share there: the rectangle's soft margin is no shade, and a figure's place lies over the soles it is drawn on (#1204: an oak's shade behind her lay on her chest).
+ */
+export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot' | 'sole'>, s: HerShade): boolean {
+  const row = r.foot + (r.sole ?? 0);
+  if (row < s.y || row >= s.y + s.h || r.x >= s.x + s.w || r.x + r.w <= s.x) return false;
+  return r.sole === undefined || soleShare(r, s) > 0;
+}
+
+/** The share of its light a shade takes under a figure's soles, in whole sixteenths: the mean of its one ground row there over the middle half of the figure's columns, where the feet are. */
+function soleShare(r: Pick<CasterRaster, 'x' | 'w' | 'foot' | 'sole'>, s: HerShade): number {
+  const from = r.x + (r.w >> 2);
+  const to = Math.max(from + 1, r.x + r.w - (r.w >> 2));
+  const row = (r.foot + (r.sole ?? 0) - s.y) * s.w - s.x;
+  let sum = 0;
+  for (let x = Math.max(from, s.x); x < Math.min(to, s.x + s.w); x++) sum += s.s[row + x]!;
+  return Math.round(sum / (to - from));
 }
