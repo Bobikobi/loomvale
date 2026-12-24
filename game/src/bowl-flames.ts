@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { CAMPFIRE_SPLIT, EFFECTS, frameAt } from './effects';
-import { FIRE_ANSWER_LOOK } from './fire-answer';
+import { FIRE_ANSWER_LOOK, hissOf } from './fire-answer';
 import { toward } from './rain-core';
 
 /**
@@ -43,6 +43,12 @@ export interface BurningBowl {
 
 /** A bowl's flame takes this share of the camp fire's own answer to rain (FIRE_ANSWER_LOOK): at the whole of it the flame read as a bowl of embers. */
 export const BOWL_RAIN = 0.5;
+/** A bowl's crackle beside the camp fire's at the same distance: a smaller fire. */
+export const BOWL_CRACKLE = 0.5;
+
+/** The hiss of `rain` (the scene's `rainAir`, 0 to 1) on a bowl's fire, as a gain on how near it is: the camp fire's own at full wood, by the bowl's share of its answer. */
+export const bowlHiss = (rain: number): number => BOWL_RAIN * hissOf(Math.min(1, Math.max(0, rain)));
+
 /** the rows the flame loses in a full rain: it goes down a row at a time, so its pixels stay whole */
 const ROWS_LOST = Math.round(CAMPFIRE_SPLIT.row * FIRE_ANSWER_LOOK.rainHeight * BOWL_RAIN);
 /** the pressed flames' sheet: a row of the loop's frames for each row lost. `fx-` keeps it out of the night pool's bodies, as the loop's own sheet is */

@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, campTile, newState } from '@game/kernel';
 import { falloff, panFor, voicePitch } from '../src/audio/spatial';
 import { CRACKLE_RANGE, DREAD_RANGE, FIRE_RANGE, STREAM_RANGE, soundscape } from '../src/soundscape';
+import { BOWL_CRACKLE, BOWL_FLAMES, bowlHiss } from '../src/bowl-flames';
+import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 describe('falloff', () => {
@@ -130,13 +132,51 @@ describe('soundscape', () => {
     expect(CRACKLE_RANGE).toEqual([1.5, 6]);
   });
 
+  test('a stone fire bowl crackles by the same distances, under the camp fire, and hisses in a heavy rain by half of its answer (24.12)', () => {
+    const state = newState(b, 1);
+    const bowl = b.map.props.find((p) => p.sprite in BOWL_FLAMES)!;
+    const alone = { ...b, map: { ...b.map, props: [bowl] } };
+    const [cx, cy] = [bowl.x + bowl.w / 2, bowl.y + bowl.h / 2];
+    const at = (d: number) => soundscape(alone, state, 0, cx + d, cy).crackle;
+    expect(at(1)).toMatchObject({ level: 1, bowl: true });
+    expect(at(4).level).toBeCloseTo(falloff(4, ...CRACKLE_RANGE), 9);
+    expect(at(4).level).toBeGreaterThan(0);
+    expect(at(4).level).toBeLessThan(1);
+    expect(at(4).pan).toBeLessThan(0);
+    expect(at(7).level).toBe(0);
+    expect(BOWL_CRACKLE).toBeLessThan(1);
+    // the hiss, as a gain on that level: a dry day, a room and motion off are a rain of 0 (rainAir), and a light rain does not reach it
+    const hiss = (d: number, rain: number) => at(d).level * bowlHiss(rain);
+    for (const d of [1, 4, 7]) for (const rain of [0, FIRE_ANSWER_LOOK.rainHissFrom]) expect(hiss(d, rain)).toBe(0);
+    expect(hiss(1, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss / 2, 9);
+    expect(hiss(4, 1)).toBeCloseTo((FIRE_ANSWER_LOOK.rainHiss / 2) * at(4).level, 9);
+    expect(hiss(7, 1)).toBe(0);
+  });
+
+  test('of a camp fire and a bowl only the nearest is heard, so the two never add up', () => {
+    const bowl = b.map.props.find((p) => p.sprite in BOWL_FLAMES)!;
+    const fire = { ...bowl, id: 'core/test-fire', x: bowl.x + 6, fire: true, sprite: 'core/base-kit:props/campfire_lit' };
+    const state = newState(b, 1);
+    state.player.fires['core/test-fire'] = { lit: 0, until: 100_000 };
+    for (const props of [[bowl, fire], [fire, bowl]]) {
+      const both = { ...b, map: { ...b.map, props } };
+      const y = bowl.y + bowl.h / 2;
+      expect(soundscape(both, state, 0, bowl.x + bowl.w / 2 + 2, y).crackle).toMatchObject({ bowl: true });
+      const near = soundscape(both, state, 0, fire.x + fire.w / 2 - 2, y).crackle;
+      expect(near).toMatchObject({ id: 'core/test-fire', level: falloff(2, ...CRACKLE_RANGE) });
+      expect(near.bowl).toBeUndefined();
+    }
+  });
+
   test("a fire of the player's own crackles on its tile while it burns, and not once out (NEXT 21b)", () => {
     const state = newState(b, 1);
+    // the stone bowl at 29,14 is near and always burns: held off the map
+    const bare = { ...b, map: { ...b.map, props: b.map.props.filter((p) => !(p.sprite in BOWL_FLAMES)) } };
     const [cx, cy] = [27.5, 16.5];
-    expect(soundscape(b, state, 0, cx, cy).crackle.level).toBe(0);
+    expect(soundscape(bare, state, 0, cx, cy).crackle.level).toBe(0);
     state.player.own = { at: [27, 16], lit: 0, until: 100_000, log: 66_666 };
-    expect(soundscape(b, state, 0, cx, cy).crackle.level).toBe(1);
-    expect(soundscape(b, state, 0, cx + 3, cy).crackle.level).toBeGreaterThan(0);
-    expect(soundscape(b, state, 100_000, cx, cy).crackle.level).toBe(0);
+    expect(soundscape(bare, state, 0, cx, cy).crackle.level).toBe(1);
+    expect(soundscape(bare, state, 0, cx + 3, cy).crackle.level).toBeGreaterThan(0);
+    expect(soundscape(bare, state, 100_000, cx, cy).crackle.level).toBe(0);
   });
 });
