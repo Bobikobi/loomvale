@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutFoot, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutFoot, cutRims, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -272,6 +272,35 @@ describe('a crumb of a foot at a patch\'s rim', () => {
     const before = [...joined];
     cutCrumbs(joined, body, W, H, 6);
     expect([...joined]).toEqual(before);
+  });
+});
+
+describe('the edge round a hidden toe', () => {
+  const W = 24;
+  const H = 20;
+  // the same leg and foot, and which px of the edge (the body's copies one px out on every side) the cut leaves in view
+  const body = new Uint8Array(W * H);
+  for (let y = 0; y < 18; y++) for (let c = 4; c <= (y >= 14 ? 20 : 9); c++) body[y * W + c] = 1;
+  const at = (c: number, y: number): boolean => c >= 0 && c < W && y >= 0 && y < H && !!body[y * W + c];
+  const edge = (rows: Int32Array): string[] => {
+    const out: string[] = [];
+    for (let y = 0; y < H; y++) for (let c = 0; c < W; c++) if (y < rows[c]! && !at(c, y) && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => at(c + dx, y + dy)))) out.push(`${c},${y}`);
+    return out;
+  };
+
+  it('goes with the toe: no px of it stands above a cut that has just taken the toe, and the leg keeps its own', () => {
+    // the grass ends at the toe's own top, so the row over it is in view: the dash of the 24.12 take
+    const rows = Int32Array.from({ length: W }, (_, c) => (c < 10 ? 12 : 14));
+    expect(edge(rows).filter((p) => Number(p.split(',')[0]) > 10).length).toBeGreaterThan(5);
+    const leg = edge(rows).filter((p) => Number(p.split(',')[0]) <= 10 && Number(p.split(',')[1]) <= 12);
+    cutRims(rows, body, W, H, 1);
+    expect(edge(rows)).toEqual(leg);
+  });
+
+  it('is left as it was round a body no grass hides', () => {
+    const rows = new Int32Array(W).fill(H);
+    cutRims(rows, body, W, H, 1);
+    expect([...rows]).toEqual(new Array(W).fill(H));
   });
 });
 

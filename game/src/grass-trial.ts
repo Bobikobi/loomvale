@@ -119,14 +119,34 @@ export function tipRows(rows: Int32Array, left: number, sx: number, sy: number, 
 }
 
 /**
- * A figure's cut in deep grass, in place: no strip of it left hanging, then the blades' tips, and last the crumbs, for a tip can part a toe that hung on by a px or two. `rows` holds the first hidden
- * row of each column of the frame, `body` its drawn px; the rest as `tipRows` takes it.
+ * Hides the figure's edge where the body it goes round is hidden. The edge is the body's own copies, `rim` px out on every side, under this same cut: over a toe the cut had just taken, the copy's
+ * px still stood above the cut, a dark dash alone in the open. A column is seen no further down than `rim` px under the lowest body px in view beside it, so nothing the body shows loses its edge.
+ */
+export function cutRims(rows: Int32Array, body: Uint8Array, w: number, h: number, rim: number): void {
+  if (!rows.some((r) => r < h)) return;
+  const low = new Int32Array(w).fill(-1);
+  for (let c = 0; c < w; c++) for (let y = Math.min(rows[c]!, h) - 1; y >= 0; y--) if (body[y * w + c]) {
+    low[c] = y;
+    break;
+  }
+  for (let c = 0; c < w; c++) {
+    let end = -1;
+    for (let k = Math.max(0, c - rim); k <= Math.min(w - 1, c + rim); k++) end = Math.max(end, low[k]!);
+    // a column with no body in view beside it shows nothing of the edge either
+    rows[c] = Math.min(rows[c]!, end < 0 ? 0 : end + rim + 1);
+  }
+}
+
+/**
+ * A figure's cut in deep grass, in place: no strip of it left hanging, then the blades' tips, then the crumbs, for a tip can part a toe that hung on by a px or two, and last the edge round what is
+ * hidden now. `rows` holds the first hidden row of each column of the frame, `body` its drawn px; the rest as `tipRows` takes it.
  */
 export function cutFoot(rows: Int32Array, body: Uint8Array, h: number, left: number, sx: number, sy: number, flip: boolean): void {
   const w = rows.length;
   cutStrips(rows, body, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
   tipRows(rows, left, sx, sy, h, flip);
   cutCrumbs(rows, body, w, h, Math.ceil(DEEP_CRUMB / sx));
+  cutRims(rows, body, w, h, Math.ceil(1 / sx));
 }
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
