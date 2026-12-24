@@ -4979,7 +4979,7 @@ export class WorldScene extends Phaser.Scene {
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
     // the rain's hiss on the fire that crackles: the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
     const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
-    // a stone bowl's fire hisses by its own share of that answer, and is as quiet as the camp's while the answers rest (a pause, a room, motion off)
+    // a stone bowl's fire hisses as the camp's at full wood, and is as quiet as the camp's while the answers rest (a pause, a room, motion off)
     const bowl = scape.crackle.bowl && this.fireAnswers && !this.fireAnswersPaused ? bowlHiss(this.rainAir()) : 0;
     sound.hiss(scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : bowl), scape.crackle.pan);
     this.hearThreats(s);

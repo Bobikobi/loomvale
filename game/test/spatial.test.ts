@@ -132,7 +132,7 @@ describe('soundscape', () => {
     expect(CRACKLE_RANGE).toEqual([1.5, 6]);
   });
 
-  test('a stone fire bowl crackles by the same distances, under the camp fire, and hisses in a heavy rain by half of its answer (24.12)', () => {
+  test('a stone fire bowl crackles by the same distances, under the camp fire, and hisses in a heavy rain as loud as it does (24.12)', () => {
     const state = newState(b, 1);
     const bowl = b.map.props.find((p) => p.sprite in BOWL_FLAMES)!;
     const alone = { ...b, map: { ...b.map, props: [bowl] } };
@@ -148,8 +148,8 @@ describe('soundscape', () => {
     // the hiss, as a gain on that level: a dry day, a room and motion off are a rain of 0 (rainAir), and a light rain does not reach it
     const hiss = (d: number, rain: number) => at(d).level * bowlHiss(rain);
     for (const d of [1, 4, 7]) for (const rain of [0, FIRE_ANSWER_LOOK.rainHissFrom]) expect(hiss(d, rain)).toBe(0);
-    expect(hiss(1, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss / 2, 9);
-    expect(hiss(4, 1)).toBeCloseTo((FIRE_ANSWER_LOOK.rainHiss / 2) * at(4).level, 9);
+    expect(hiss(1, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss, 9);
+    expect(hiss(4, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss * at(4).level, 9);
     expect(hiss(7, 1)).toBe(0);
   });
 
