@@ -20,25 +20,27 @@ export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map', 'shelf', 
 /** How tall the player stands in a room, in art pixels: the native walk sheet in its clothes (the head's top to the soles, 140 screen pixels at 1080). */
 export const PLAYER_ROOM_ART_H = 70;
 
-/** The row the soles stand on in every clip sheet of a body (128 px a side, the body 96 rows tall). */
-const CLIP_SOLE = 118;
+/**
+ * How a race's body lies in its clip sheets (128 px a side): how many rows tall it stands, and the row under its soles. The elf's and the skeleton's are drawn 96 rows tall and shown smaller
+ * (`fit_permille`); the human woman's are drawn at the size the valley shows, 67 rows. A race not named here is taken as drawn like the first two. Held against the pictures in wake-figure.test.ts.
+ */
+const TALL_ROWS = 96;
+const DRAWN: Readonly<Record<string, { rows: number; sole: number }>> = { 'core/human': { rows: 67, sole: 121 } };
+const drawnOf = (race?: string): { rows: number; sole: number } => DRAWN[race ?? ''] ?? { rows: TALL_ROWS, sole: 118 };
 
 /** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */
 const SOLE_UP = 6.75;
 
 /** The origin (share of the frame's height) that stands a clip sheet's soles where the walk sheet's stood, at `scale` world units a sheet pixel. */
-export function clipSole(h: number, scale: number): number {
-  return (CLIP_SOLE + SOLE_UP / scale) / h;
+export function clipSole(h: number, scale: number, race?: string): number {
+  return (drawnOf(race).sole + SOLE_UP / scale) / h;
 }
 
-/** The row under the soles in a clip sheet drawn 96 art px tall (128 px a side), a share of its height. */
-const SOLE = 118 / 128;
-
-/** The fit of a race's standing sheet from the front, as drawn: what the valley's sizes hold that race's height with. 1 for a race with no such sheet. */
+/** How tall a race stands in the valley, as a share of a body drawn 96 rows tall and shown as drawn: the rows its standing sheet from the front draws, at that sheet's fit. */
 function standFit(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string): number {
   const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
   const info = key === undefined ? undefined : ((originals.get(key) ?? sprites[key]) as ClipSprites[string] | undefined);
-  return (info?.clip?.fit_permille ?? 1000) / 1000;
+  return (info ? drawnOf(race).rows / TALL_ROWS : 1) * ((info?.clip?.fit_permille ?? 1000) / 1000);
 }
 
 /**
@@ -58,9 +60,9 @@ export function raceTall(sprites: Readonly<Record<string, SpriteInfo>>, original
  * How a clip sheet is laid in a room: its scale (world units a sheet pixel) and its origin. At the size the valley gives the race (`fit_permille`), the soles where the walk sheet's stood;
  * in a painted house `zoom` times that (`houseZoom`), the soles on the ground point.
  */
-export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, zoom?: number): { scale: number; origin: number } {
+export function clipLay(info: { h: number; density: number; clip?: { race?: string; fit_permille?: number } }, zoom?: number): { scale: number; origin: number } {
   const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
-  return zoom === undefined ? { scale, origin: clipSole(info.h, scale) } : { scale: scale * zoom, origin: SOLE };
+  return zoom === undefined ? { scale, origin: clipSole(info.h, scale, info.clip?.race) } : { scale: scale * zoom, origin: drawnOf(info.clip?.race).sole / info.h };
 }
 
 /**
