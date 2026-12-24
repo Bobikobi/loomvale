@@ -329,7 +329,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/elf:hit_heavy:back | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
 | core/elf:hit_heavy:front | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
 | core/elf:hit_heavy:left | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
-| core/elf:idle:back | figure clip | - | drawn clip, 4 frames | core/base-kit:chars/elf_idle_back | content/core/races/elf.json |
+| core/elf:idle:back | figure clip | - | drawn clip, 3 frames | core/base-kit:chars/elf_idle_back | content/core/races/elf.json |
 | core/elf:idle:front | figure clip | - | drawn clip, 8 frames | core/base-kit:chars/elf_idle_front | content/core/races/elf.json |
 | core/elf:idle:left | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
 | core/elf:jog:back | figure clip | - | drawn clip, 4 frames | core/base-kit:chars/elf_jog_back | content/core/races/elf.json |

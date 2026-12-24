@@ -2964,7 +2964,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 4,
+      "frames": 3,
       "note": "core/base-kit:chars/elf_idle_back",
       "source": "content/core/races/elf.json",
       "sheet": "content/kit/core/chars/elf_idle_back.png"

@@ -7061,7 +7061,7 @@
         "file": "chars/elf_idle_back.png",
         "w": 128,
         "h": 128,
-        "frames": 4,
+        "frames": 3,
         "density": 4,
         "ramps": [
           "wood",
@@ -7072,7 +7072,7 @@
           "race": "core/elf",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 180,
+          "frame_ms": 240,
           "anchor": [
             64,
             100
