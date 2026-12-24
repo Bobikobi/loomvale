@@ -84,7 +84,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { shutTiles } from '../painted-wild';
+import { crownTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -1118,7 +1118,8 @@ export class WorldScene extends Phaser.Scene {
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
-      } : undefined);
+      } : undefined,
+      app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined);
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
@@ -4415,7 +4416,11 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
-    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false }, s.tick, this.time.now);
+    if (this.wild) {
+      // the air is read on a slower beat, after this: animals met for the first time, or after a night slept through, are where the weather of now has them, not the last one read
+      if (this.wild.behind(s.tick)) this.air.read(s, this.skyForce, this.cloudForce);
+      this.wild.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: Math.round(this.air.now.rain * 1000) }, s.tick, this.time.now);
+    }
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
       this.refreshIn = 250;
