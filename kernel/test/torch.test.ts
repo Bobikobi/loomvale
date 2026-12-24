@@ -391,22 +391,32 @@ describe('the thrown torch', () => {
     const pick: Action = { t: 'pickup', item: id, at };
     const near = structuredClone(state);
     near.player.at = at;
-    delete near.player.worn.hand;
-    delete near.player.bag[STONE];
-    near.player.bag[LOG] = 1;
-    near.player.bag['core/axe'] = 1;
+    near.player.worn = {};
+    // the axe hangs on the belt and the log fills the grid
+    near.player.bag = { [LOG]: 1, 'core/axe': 1 };
     expect(placeRoom(b, near, LOG)).toBe(0);
     const taken = apply(b, near, pick).state;
     expect(taken.player.worn.hand).toBe(TORCH);
     expect(unplacedWith(b, taken, {})).toBe(0);
     // the axe hangs on the belt, so the pick in the hand would have to go into the grid
     const armed = structuredClone(near);
-    delete armed.player.bag[LOG];
-    armed.player.bag[PICK] = 1;
-    armed.player.worn.hand = PICK;
+    armed.player.bag = { [PICK]: 1, 'core/axe': 1 };
+    armed.player.worn = { hand: PICK };
     expect(unplacedWith(b, armed, {})).toBe(0);
     expect(placeRoom(b, armed, TORCH)).toBe(1);
     expect(refusal(b, armed, pick)).toBe('No room for the torch.');
+    // a torch in the hand, unlit, and a grid with one place: the second one goes there, and the one in the hand burns
+    const two = structuredClone(near);
+    two.player.bag = { [TORCH]: 1, 'core/axe': 1 };
+    two.player.worn = { hand: TORCH };
+    const both = apply(b, two, pick).state;
+    expect([both.player.bag[TORCH], both.player.worn.hand, both.player.torchLit]).toEqual([2, TORCH, TORCH]);
+    expect(unplacedWith(b, both, {})).toBe(0);
+    // a pick with a place in the grid, but none for a torch beside it: the torch takes the hand and the pick its place
+    const wide = { ...b, params: { ...b.params, bag_grid: { ...b.params.bag_grid, rows: 6 } } };
+    const swapped = structuredClone(armed);
+    const after = apply(wide, swapped, pick).state;
+    expect([after.player.worn.hand, unplacedWith(wide, after, {})]).toEqual([TORCH, 0]);
   });
 
   test('an unlit torch in the pile underfoot is taken as asked, not the burning one beside it', () => {
