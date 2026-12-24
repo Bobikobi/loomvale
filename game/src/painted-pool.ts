@@ -203,6 +203,9 @@ function blendsOf(renderer: Phaser.Renderer.WebGL.WebGLRenderer): BlendPair | nu
   return pair;
 }
 
+/** The blend of light on a surface, `dst x (1 + src)`: what is lit brightens in its own colour and black stays black. undefined on the canvas renderer. */
+export const gainBlend = (scene: Phaser.Scene): number | undefined => blendsOf(scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer)?.gain;
+
 /** The largest box any light needs: the biggest reach and flicker of the table, round. */
 function boxSize(): number {
   let r = 0;

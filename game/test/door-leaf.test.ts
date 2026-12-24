@@ -256,6 +256,39 @@ describe('the baked rooms', () => {
     expect(DOOR_FLOOR).toBe('boards');
   });
 
+  it('every finished house shows its own room behind its door: the floor and the wall of its painting at the door`s column', async () => {
+    const { houseView, roomPicture } = await import('../src/door-room');
+    const { HOUSES } = await import('../src/room-house');
+    const { readPng } = await import('../../tools/src/pngcache');
+    const mean = (d: Uint8Array | Uint8ClampedArray, wide: number, x: number, y: number, w: number, h: number) => {
+      const sum = [0, 0, 0];
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) for (let k = 0; k < 3; k++) sum[k]! += d[(j * wide + i) * 4 + k]!;
+      return sum.map((v) => v / (w * h));
+    };
+    const apart = (a: number[], b: number[]) => Math.max(...a.map((v, k) => Math.abs(v - b[k]!)));
+    for (const h of Object.values(HOUSES)) {
+      const view = houseView(h.outside.piece)!;
+      expect([view.w, view.h], h.sheet).toEqual([15, 29]);
+      const at = join(__dirname, '../painted/rooms', h.sheet);
+      const data = JSON.parse(readFileSync(`${at}.json`, 'utf8')) as { room: number[]; inside: number[] };
+      const png = readPng(`${at}.png`);
+      const col = data.room[0]! + data.inside[0]! + h.door * 32 + 2;
+      const floorTop = data.room[1]! + data.inside[1]! + h.wall * 32;
+      const floor = mean(png.data, png.width, col, floorTop, 28, 24);
+      const seen = (p: RoomPicture) => mean(p.data, p.w, 0, p.wall + 1, p.w, p.h - p.wall - 1);
+      expect(apart(seen(view), floor), h.sheet).toBeLessThan(12);
+      // the drawn boards shown there until 23.12 fail it
+      expect(apart(seen(roomPicture('boards')), floor)).toBeGreaterThan(12);
+      // the boards run across: a row keeps its tone, and the rows differ from each other
+      const luma = (x: number, y: number) => 0.3 * view.data[(y * 15 + x) * 4]! + 0.59 * view.data[(y * 15 + x) * 4 + 1]! + 0.11 * view.data[(y * 15 + x) * 4 + 2]!;
+      const spread = (v: number[]) => Math.sqrt(v.reduce((s, q) => s + (q - v.reduce((a, b) => a + b) / v.length) ** 2, 0) / v.length);
+      const rows = Array.from({ length: 29 - view.wall }, (_, r) => Array.from({ length: 15 }, (_, x) => luma(x, view.wall + r)));
+      const across = rows.reduce((s, r) => s + spread(r), 0) / rows.length;
+      expect(spread(rows.map((r) => r.reduce((a, b) => a + b) / 15))).toBeGreaterThan(across);
+    }
+    expect(houseView('no such piece')).toBeUndefined();
+  });
+
   it('each floor kind has a picture of the opening`s size, opaque, in few colours, with a darker skirting row under a lighter wall', async () => {
     const { roomPicture } = await import('../src/door-room');
     for (const kind of ['tiles', 'boards'] as const) {
