@@ -124,6 +124,7 @@ import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
+import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, skyLook, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
@@ -191,6 +192,8 @@ import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 const SMOKE_INSET = 30;
 /** How many frames the lamps' prepared step rests before the view is read again (preparePools). */
 const PREPARE_EVERY = 15;
+/** How far up the map a room's window looks, in tiles: past its own house, to the ground the back wall faces. */
+const WINDOW_VIEW = 9;
 const DEPTH = { ground: 0, restore: 1, flat: 2, shadow: 2.5, dig: 3, puff: 3.5, mist: 8000, fog: 9000, motes: 9100, shade: 9500, glow: NIGHT_LAYERS.pool, fx: 9800 };
 /** How far over a body's foot an effect on it lies (units): the painted land's rim of a figure lies 1.5 over her. */
 const OVER_BODY = 2;
@@ -5378,6 +5381,18 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
+  /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, so it changes only with the clock. */
+  outsideNow(s: GameSession, npcId?: string): Outside {
+    const minute = Math.floor(minuteOfDay(this.b, s.tick));
+    const look = skyLook(this.skyForce ?? s.sky(), cardAt(this.b, s.pos[0], s.pos[1]));
+    const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
+    const [x, y] = door ?? s.pos;
+    const { width, height } = this.b.map;
+    // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
+    const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
+    return { minute, night: nightAt(minute), overcast: look.overcast, rain: look.rain, ...hazeOutside(minute, look, drawn) };
+  }
+
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
   get sunDustLine(): Phaser.Geom.Line | undefined {
     return this.sunDust?.on ? this.sunDust.line : undefined;
@@ -7456,7 +7471,7 @@ export class WorldScene extends Phaser.Scene {
         go();
       }
     };
-    if (queueRoomSheets(this, this.b, (d, p, l) => this.playerFrame(d, p, l))) {
+    if (queueRoomSheets(this, this.b, npcId, (d, p, l) => this.playerFrame(d, p, l))) {
       loaded = false;
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         loaded = true;
