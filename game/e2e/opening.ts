@@ -543,7 +543,10 @@ class Player {
     const met = this.wallsMet;
     for (let again = 0; !(await this.follow(plan.path)) && again < 3 + Math.min(12, this.wallsMet - met); again++) plan = await this.planTo(rect, what);
     const at = await this.state();
-    if (at.pos.join(',') !== plan.goal.join(',')) throw new Error(`walking to ${what} ended at ${at.pos.join(',')}, not ${plan.goal.join(',')}`);
+    if (at.pos.join(',') !== plan.goal.join(',')) {
+      const letGo = await this.page.eval<{ tile: [number, number]; ms: number } | null>('window.__walkLetGo ?? null').catch(() => null);
+      throw new Error(`walking to ${what} ended at ${at.pos.join(',')}, not ${plan.goal.join(',')}${letGo ? `; the page last let go on tile ${letGo.tile.join(',')} after a ${letGo.ms} ms frame` : ''}`);
+    }
     // the action reads the tile in front of the feet, so the last turn faces what was walked to
     if (at.facing !== plan.face) await this.walk.turnTo(plan.face, plan.goal, what);
   }
@@ -893,19 +896,19 @@ class Player {
    * or the quest already counted as taken by the time the test looks for it, so the confirmation is asked for
    * only while the quest is still not active, and a late one gets a second look before the run fails.
    */
-  async acceptTask(pickTitle: string, quest: string): Promise<void> {
-    await this.talkThrough(pickTitle);
+  async acceptTask(pickTitle: string, quest: string): Promise<string[]> {
+    const heard = await this.talkThrough(pickTitle);
     for (let tries = 0; tries < 2; tries++) {
-      if ((await this.quest(quest)) === 'active') return;
+      if ((await this.quest(quest)) === 'active') return heard;
       try {
-        await this.talkThrough('I will do it');
-        return;
+        return [...heard, ...(await this.talkThrough('I will do it'))];
       } catch (err) {
-        if ((await this.quest(quest)) === 'active') return;
+        if ((await this.quest(quest)) === 'active') return heard;
         if (tries === 1) throw err;
         await sleep(1000);
       }
     }
+    return heard;
   }
 
   async quest(id: string): Promise<string | undefined> {
@@ -928,6 +931,14 @@ const LATEST_HILL_MINUTE = 19 * 60 + 10;
 const STEW_ERRAND_MINUTES = 150;
 /** The latest start of the stew's errand that is back in town before dark at 20:00. */
 const LATEST_STEW_MINUTE = 20 * 60 - STEW_ERRAND_MINUTES;
+/**
+ * Pell's herbs errand in game minutes, from the last stone to the sunleaf in hand: the slow card run of 24.12 (#1856) took 120
+ * (the stones at 18:08, the sprig refused at 20:08, after the herbs close at 20:00). Half as much again is room for a slower
+ * run. Every run prints its own number.
+ */
+const HERB_ERRAND_MINUTES = 180;
+/** The latest start of Pell's herbs errand that picks them before they close. */
+const LATEST_HERB_MINUTE = 20 * 60 - HERB_ERRAND_MINUTES;
 const clock = (minute: number): string => `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`;
 
 /**
@@ -1421,7 +1432,30 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.snap('stones');
       const spot = (await page.eval<{ id: string; x: number; y: number; ready: boolean }[]>('__e2e.nodes("core/lantern-foot")'))[0];
       if (!spot) throw new Error('no dig spot under the hill lantern');
-      // the wait for dusk is filled by Pell's herbs, open from noon (OPENING_REVIEW Q2): take them, pick one, hand it in
+      // a day passed by a jump of the clock: the first dawn is checked in full, a later one only holds the feet until its summary
+      // is closed. The jumps are skips of the run, counted as waiting (criterion 8)
+      let dawnSeen = false;
+      const passDawn = async (): Promise<void> => {
+        await page.eval('__e2e.setHour(5)');
+        if (!dawnSeen) await checkFirstDawn(me, viewport, log);
+        else {
+          await page.waitFor(`!!document.querySelector('.panel.day-summary')`, 'the next day summary', 15_000);
+          await page.eval(`[...document.querySelectorAll('.panel.day-summary .btn')].find((b) => b.textContent === 'On we go').click()`);
+          await me.idle('closing the next day summary');
+        }
+        dawnSeen = true;
+        me.lantern = []; // the next night has its own warning
+      };
+      // the wait for dusk is filled by Pell's herbs, open from noon (OPENING_REVIEW Q2): take them, pick one, hand it in.
+      // They close at 20:00: a run that comes to them too late in the day waits in town for the next noon
+      let herbsFrom = await page.eval<number>(DAY_MINUTE);
+      if (herbsFrom >= LATEST_HERB_MINUTE || herbsFrom < 5 * 60) {
+        log(`WARN Pell's herbs come up at ${clock(herbsFrom)}, too late to pick them before they close: the player waits in town for the next noon`);
+        await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+        await passDawn();
+        await page.eval('__e2e.setHour(12)');
+        herbsFrom = await page.eval<number>(DAY_MINUTE);
+      }
       await me.enterShop(trader, 'walk');
       await me.expectPrompt(/^Talk to Pell/, 'the trader across the counter');
       await me.a();
@@ -1430,6 +1464,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.leaveShop();
       if ((await me.quest('core/herbs-for-pell')) !== 'active') throw new Error('herbs-for-pell was not accepted');
       await me.gather('core/sun-herbs', 'core/sunleaf', 1);
+      log(`Pell's sprig was in hand ${(((await page.eval<number>(DAY_MINUTE)) - herbsFrom + 1440) % 1440)} game minutes after the errand began at ${clock(herbsFrom)}`);
       // in again, by the A button on the door this time
       await me.enterShop(trader, 'a');
       await me.a();
@@ -1491,7 +1526,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
       await me.a();
-      await me.acceptTask('Something warm for the night', 'core/something-warm');
+      // after a dawn passed for the herbs, Maru's day-2 remark opens this talk
+      const stewAsked = await me.acceptTask('Something warm for the night', 'core/something-warm');
       await me.idle('accepting the stew');
       if ((await me.quest('core/something-warm')) !== 'active') throw new Error('something-warm was not accepted');
       // the hall's digs are a gamble: when they leave too little of the day for the stew's errand, the player stays in town for the next afternoon,
@@ -1501,10 +1537,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const lateErrand = askedAt >= LATEST_STEW_MINUTE || askedAt < 5 * 60;
       if (lateErrand) {
         log(`WARN Maru asked for the stew at ${clock(askedAt)}, too late to fetch it before dark: the player waits in town for the next afternoon`);
-        // the check jumps to the dawn by itself only from 19:00 on, and the errand is late from earlier than that
-        await page.eval('__e2e.setHour(5)');
-        await checkFirstDawn(me, viewport, log);
-        me.lantern = []; // the next night has its own warning
+        await passDawn();
         await page.eval('__e2e.setHour(17)');
       }
       const errandFrom = await page.eval<number>(DAY_MINUTE);
@@ -1557,16 +1590,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const lateStew = stewAt >= LATEST_HILL_MINUTE || stewAt < 5 * 60;
       if (lateStew) {
         log(`WARN the stew came at ${Math.floor(stewAt / 60)}:${String(stewAt % 60).padStart(2, '0')}, too late to dig before dark: the player waits in town for the next dusk`);
-        // Stop at 05:00 to see and dismiss Day 1's summary before waiting for 19:00.
-        if (!lateErrand) await checkFirstDawn(me, viewport, log);
-        // after a late errand this is day 2 already, and the next dusk lies past a dawn: its summary holds the feet until it is closed
-        if (lateErrand && stewAt >= LATEST_HILL_MINUTE) {
-          await page.eval('__e2e.setHour(5)');
-          await page.waitFor(`!!document.querySelector('.panel.day-summary')`, 'the second day summary', 15_000);
-          await page.eval(`[...document.querySelectorAll('.panel.day-summary .btn')].find((b) => b.textContent === 'On we go').click()`);
-          await me.idle('closing the second day summary');
-        }
-        me.lantern = []; // the next night has its own warning
+        // Stop at 05:00 to see and dismiss the day's summary before waiting for 19:00: the next dusk lies past a dawn
+        await passDawn();
         await page.eval('__e2e.setHour(19)');
       }
       // at dusk the hill lantern lights the tile to dig: the player waits beside it, and the wait counts.
@@ -1691,7 +1716,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log(`stepped past the threshold at night, fell, and woke in town at (${woke[0]}, ${woke[1]}) with the bag whole`);
 
       // 13. Play through the first dawn after the ruins, unless waiting in town already took us through it.
-      if (!lateStew && !lateErrand) await checkFirstDawn(me, viewport, log);
+      const waitedADay = dawnSeen;
+      if (!dawnSeen) await checkFirstDawn(me, viewport, log);
       // Maru has one line only from day 2, in a speaker's mouth
       await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
@@ -1699,7 +1725,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const second = await me.talkThrough();
       await me.talkThrough('Goodbye');
       await me.idle('Maru on day 2');
-      const day2Heard = lateStew || lateErrand ? [...stewOpening, ...warm, ...coinOpening, ...coin, ...second] : second;
+      const day2Heard = waitedADay ? [...stewAsked, ...stewOpening, ...warm, ...coinOpening, ...coin, ...second] : second;
       if (!day2Heard.some((l) => l.includes('The bell rang again in the night'))) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
       // Pell's shop says what each tool opens (content, read from the bundle)
       const tools = await page.eval<string[]>(`(__game.bundle.npcs['core/trader'].topics ?? []).filter((t) => t.ask === 'What each tool opens').flatMap((t) => t.lines)`);

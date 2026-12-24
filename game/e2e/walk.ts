@@ -124,10 +124,16 @@ const IN_PAGE = `window.__walk = (() => {
   const watch = (touch, done) => {
     const gen = (window.__walkGen = (window.__walkGen ?? 0) + 1);
     window.__walkDone = false;
+    window.__walkLetGo = null;
+    let at = performance.now();
     const look = () => {
       if (window.__walkGen !== gen) return;
+      const now = performance.now(), ms = Math.round(now - at);
+      at = now;
       if (done()) {
         window.__walkDone = true;
+        // for a walk that ends a tile off: where the feet were when the page let go, and how long that frame was
+        window.__walkLetGo = { tile: tileOf(), ms };
         letGo(touch);
         return;
       }
