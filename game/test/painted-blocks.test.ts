@@ -43,7 +43,7 @@ const DT = 1000 / 60;
 type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
-  zeroWalkLines: [] as string[], cornerOf: [] as string[],
+  zeroWalkLines: [] as string[], cornerOf: [] as string[], cornerAt: [] as { name: string; x: number; y: number; dir: readonly [number, number] }[],
   slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, judged: 0 },
 };
 
@@ -524,7 +524,7 @@ describe('sliding along a line', () => {
           const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
           // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
           const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
-          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); continue; }
+          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
         }
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
       }
@@ -689,8 +689,35 @@ describe('what the walk tests left unjudged', () => {
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
-    // by name since every run is judged: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair
+    // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair
     expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+  });
+
+  // the list of three may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
+  // (within 25 degrees) into a foot she touches; every other key moves her from its first frame, at a fifth of the pace or more over the twelve
+  test('from each stop in a corner she gets out at once, in every direction that does not point into the corner', () => {
+    if (tally.slide.candidates === 0) return;
+    expect(tally.cornerAt.length).toBe(tally.cornerOf.length);
+    const held: string[] = [];
+    for (const { name, x, y, dir: stop } of tally.cornerAt) {
+      const sides = withLines.map((d): P => [x - d.x, y - d.y]).filter((n) => Math.hypot(...n) < BLOCK_RADIUS + FOOT_RADIUS + 1.5);
+      const cos = (a: P, b: P): number => (a[0] * b[0] + a[1] * b[1]) / Math.hypot(...a) / Math.hypot(...b);
+      let free = 0;
+      for (const dir of DIRS) {
+        const beside = cos([...dir], [...stop]);
+        if (beside > 0.99 || (beside > 0.7 && sides.some((n) => cos([...dir], n) < -0.9))) continue;
+        free++;
+        const w = walkerOn(withLines);
+        [w.x, w.y] = [x, y];
+        w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        const first = Math.hypot(w.x - x, w.y - y);
+        for (let f = 1; f < 12; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        const pace = (ART_PX * DT) / LIGHT_STEP_MS;
+        if (first < 0.2 * pace || Math.hypot(w.x - x, w.y - y) < 0.2 * 12 * pace) held.push(`${name} at ${feetOf({ x, y }).map(Math.round)} pressed ${dir}: ${first.toFixed(1)} px in the first frame`);
+      }
+      expect(free, name).toBeGreaterThanOrEqual(5);
+    }
+    expect(held).toEqual([]);
   });
 
   test('no node to gather stands in a closed ring, laid or made to appear', () => {
