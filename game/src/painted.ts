@@ -89,6 +89,8 @@ import { edgeTint } from './painted-sun-edge';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
+import { gloomShare } from './air';
+import { stormLit } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
@@ -1057,6 +1059,10 @@ export class PaintedMount {
   doors?: PaintedDoors;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
+  /** how dark a storm makes the day (storm-light.ts dayGloom), and the share it lights the lamps and the windows with; world.ts hands it over by `setSky` */
+  storm = 0;
+  private stormNext = 0;
+  private stormLamps = 0;
   /** the share of direct sun the air leaves (air.ts `light`): 1 in a clear sky, the overcast floor under rain or fog; world.ts hands it over by `setSky` */
   private sunShare = 1;
   private clouds = true;
@@ -1091,6 +1097,7 @@ export class PaintedMount {
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
   private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
+  private readonly stormOnKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -5091,6 +5098,14 @@ export class PaintedMount {
   lampsOnLight(): readonly [number, number, number] {
     return this.flatAt(this.lampsOnKept, GATES.lamp.on);
   }
+  /** The light on a flat patch of ground at `minute` in a storm dark enough for the first lamp (gloomShare), as groundLight will give it then: what the storm's lamps are made ahead from. */
+  stormOnLight(minute: number): readonly [number, number, number] {
+    const m = Math.floor(minute);
+    return this.stormOnKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => {
+      const l = dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m));
+      return groundLightOf(stormLit(l, 0.5)).flat;
+    });
+  }
   private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
     return kept.get([this.rows, twohours, this.dayAt(minute), this.bundle.params.light?.sun], () => groundLightOf(dayLit(litAt(this.rows, minute, twohours), sunAt(sunTableOf(this.bundle.params.light?.sun as never), minute), this.dayAt(minute))).flat);
@@ -5138,10 +5153,13 @@ export class PaintedMount {
 
   /**
    * The day's sky, from the air the world scene read: `light` is the share of direct sun. Under rain or fog it is the overcast floor (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
-   * patches of the days that have clouds (`clouds`). A change lays the light again at once.
+   * patches of the days that have clouds (`clouds`). `storm` is the dark of a storm by day (storm-light.ts dayGloom). A change lays the light again at once.
    */
-  setSky(light: number, clouds: boolean): void {
+  setSky(light: number, clouds: boolean, storm = 0): void {
     this.cloudShade?.setOn(this.hold.has('nosun') || (!isOvercast(light) && clouds));
+    // the storm's dark waits for the clock's next minute (applyLight): a storm comes slower than that, so it lays the light no more often than any day
+    this.stormNext = storm;
+    this.stormLamps = gloomShare(storm);
     if (light === this.sunShare && clouds === this.clouds) return;
     this.sunShare = light;
     this.clouds = clouds;
@@ -5188,7 +5206,7 @@ export class PaintedMount {
       this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
-    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps);
     if (!this.doors && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const rooms = this.world.roomDoorTiles?.() ?? [];
       const pieceAt = (i: number) => pieceOf(this.pictureIds, i);
@@ -5204,7 +5222,7 @@ export class PaintedMount {
         return m && o ? { data: m.normal, w: o.w } : undefined;
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
-      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows')) ?? 0;
+      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps) ?? 0;
     }
   }
 
@@ -5239,7 +5257,7 @@ export class PaintedMount {
     const l = this.lit;
     if (!l || !this.shine || this.hold.has('noshine')) return;
     const cam = this.world.cameras.main;
-    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime, lampPool: poolAt(this.minuteNow(), 'lamp') };
+    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime, lampPool: poolAt(this.minuteNow(), 'lamp', this.stormLamps) };
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.shine.step(true, l.elev, l.sun, l.sl, strength, view);
@@ -5258,7 +5276,8 @@ export class PaintedMount {
     this.litMinute = minute;
     this.litGraded = graded;
     const table = sunTableOf(this.bundle.params.light?.sun as never);
-    const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute));
+    this.storm = this.stormNext;
+    const l = stormLit(dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute)), this.storm);
     this.lit = l;
     this.wind = l.wind;
     const w = this.world;

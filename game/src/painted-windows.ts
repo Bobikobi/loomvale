@@ -5,7 +5,7 @@
  * (light.ts houseWindowLights, read by the world from `lamps`).
  */
 import * as Phaser from 'phaser';
-import { houseLit, houseRanks, poolAt, type HouseRank, type Lamp } from './light';
+import { houseRanks, houseShare, type HouseRank, type Lamp } from './light';
 import { paneGlow, type PaintedWindow } from './window-glow';
 
 const ART = 4;
@@ -48,16 +48,14 @@ export class PaintedWindows {
   }
 
   /** How lit a house's windows are at `minute` (0-1): the hour's window gate times the house's own share, as `step` shows its panes; 0 when `on` is false. A door's room light reads it. */
-  shareOf(house: string, minute: number, on = true): number {
-    const gate = on ? poolAt(minute, 'window') : 0;
-    return gate > 0 ? gate * houseLit(house, minute, this.seed, this.ranks.get(house), this.dawn) : 0;
+  shareOf(house: string, minute: number, on = true, storm = 0): number {
+    return on ? houseShare(house, minute, this.seed, this.ranks.get(house), this.dawn, storm) : 0;
   }
 
-  /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
-  step(minute: number, on = true): void {
-    const gate = on ? poolAt(minute, 'window') : 0;
+  /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all, `storm` lights every house (houseShare). */
+  step(minute: number, on = true, storm = 0): void {
     for (const e of this.entries) {
-      const a = gate > 0 ? gate * houseLit(e.win.house, minute, this.seed, this.ranks.get(e.win.house), this.dawn) : 0;
+      const a = this.shareOf(e.win.house, minute, on, storm);
       const key = e.spr.visible ? e.spr.texture.key : '';
       if (a > 0 && key !== e.built) this.rebuild(e, key);
       if (!e.img) continue;

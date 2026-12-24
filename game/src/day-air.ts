@@ -5,7 +5,7 @@
 import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
-import { airCard, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type Spell, type SteadyAir, type SteadyCard } from './air';
+import { airCard, FULL_RAIN, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type Spell, type SteadyAir, type SteadyCard } from './air';
 
 /** What the air is asked for: where the player stands, the tick, and the day's word. */
 export interface UnderSky {
@@ -34,7 +34,7 @@ export class DayAir {
   constructor(private readonly b: Bundle) {}
 
   /** Reads the air at the player's place and tick into `now`. `sky` and `cloud` are what a still or a test holds; a held rain is the approved one (`FULL_RAIN`), so a picture of it does not depend on the hour. */
-  read(s: UnderSky, sky?: WeatherName | null, cloud?: number | null): SteadyAir {
+  read(s: UnderSky, sky?: WeatherName | null, cloud?: number | null, gloom?: number | null): SteadyAir {
     this.region = cardAt(this.b, s.pos[0]!, s.pos[1]!);
     this.word = sky ?? s.sky();
     const card = this.cardOf(this.region);
@@ -42,6 +42,11 @@ export class DayAir {
     const day = dayOf(this.b, s.tick);
     steadyAir(this.word, day, card, this.now, cloud ?? undefined);
     if (this.word === 'rain' && sky == null) this.moveRain(s, day);
+    // a storm held for a measure: its dark, and its rain up from the approved one to the downpour that comes with it
+    if (this.word === 'rain' && gloom != null) {
+      this.now.gloom = gloom;
+      this.now.rain = card['look.rain'] * (FULL_RAIN + (1 - FULL_RAIN) * gloom);
+    }
     return this.now;
   }
 
