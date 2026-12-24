@@ -43,7 +43,7 @@ import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, pickOf } from '../lore';
-import { emptySlots, isVacantPost, slotContent } from '../places';
+import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
@@ -1410,7 +1410,7 @@ export class World3D implements WorldView {
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
     if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
-      return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
+      return { label: emptyPlaceWords(fog).look, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
     }
     return undefined;
   }
@@ -1424,7 +1424,7 @@ export class World3D implements WorldView {
     const content = slotContent(b, slotId);
     if (!content) {
       return {
-        title: slot?.label ?? 'An empty place',
+        title: emptyPlaceWords(slot).title,
         lines: [
           pickOf(ECHOES),
           'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.',

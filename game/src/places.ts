@@ -29,10 +29,20 @@ export function slotContent(b: Bundle, slotId: string): PlaceInfo | undefined {
  */
 export const isVacantPost = (b: Bundle, slot: Slot): boolean => slot.kind === 'npc' && slot.reserved === undefined && slotContent(b, slot.id) === undefined;
 
-/** Slots that show nothing for now, with the reason: their houses get a use in the owner's talk (the manager, 20.12). The name over a building (building-names.ts) and the chart (mapPlaceLabel) both ask this list. Take a slot off this list when its use is decided. */
+/** Slots that show nothing for now, with the reason: their houses get a use in the owner's talk (the manager, 20.12). The name over a building (building-names.ts), the chart (mapPlaceLabel) and the button and box of an empty place (emptyPlaceWords) ask this list. Take a slot off this list when its use is decided. */
 export const NAME_HELD: Readonly<Record<string, string>> = {
   'core/town-edge': 'its two houses have no decided use yet; nothing is shown, its label "Ruined house" included',
 };
+
+/**
+ * What an empty place calls itself when it is faced and pressed, in both games: the button's words and the title of the box. A held place (NAME_HELD) says neither its label nor the mist's:
+ * houses stand there in clear air.
+ */
+export function emptyPlaceWords(slot: Slot | undefined): { look: string; title: string } {
+  const held = slot !== undefined && NAME_HELD[slot.id] !== undefined;
+  const label = held ? undefined : slot?.label;
+  return { look: held ? 'Look at this place' : `Look at the ${label ?? 'mist'}`, title: label ?? 'An empty place' };
+}
 
 /** Slots nothing fills yet: fog, and a sign that invites a creator. */
 export function emptySlots(b: Bundle): Slot[] {
