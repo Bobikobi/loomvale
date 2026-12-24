@@ -48,7 +48,7 @@ describe('swept round-foot contact', () => {
     walker.frame([1, 0], msFor(reach), STEP_MS, clear, [trunk]);
     const glancing = k <= 4;
     const expectedForward = glancing ? 2 * (b / expanded) ** 2 : 0;
-    const expectedSide = glancing ? 2 * (b / expanded) * Math.sqrt(1 - (b / expanded) ** 2) : 2;
+    const expectedSide = glancing ? 2 * (b / expanded) * Math.sqrt(1 - (b / expanded) ** 2) : 1; // head-on: half of what is left goes across
     expect(walker.x, probe(b)).toBeCloseTo(contactX + expectedForward, 8);
     expect(walker.y, probe(b)).toBeCloseTo(y + side * expectedSide, 8);
     for (const clock of clocks) {
@@ -76,8 +76,28 @@ describe('swept round-foot contact', () => {
     const walker = at(trunk.x - expanded - 1, trunk.y);
     walker.frame([1, 0], msFor(4), STEP_MS, clear, [trunk]);
     expect(walker.x).toBeCloseTo(trunk.x - expanded, 8);
-    expect(walker.y).toBeCloseTo(trunk.y + 3, 8);
-    expect(walker.walked).toBeCloseTo(4, 8);
+    expect(walker.y).toBeCloseTo(trunk.y + 1.5, 8);
+    expect(walker.walked).toBeCloseTo(2.5, 8);
+  });
+
+  test('no frame crosses the held way faster than half the pace: head-on at a foot, and eased past a tile corner', () => {
+    const most = (walker: Walker, open: Open, discs: readonly Disc[]) => {
+      let across = 0;
+      for (let i = 0; i < 200; i++) {
+        const y = walker.y;
+        walker.frame([1, 0], msFor(3), STEP_MS, open, discs);
+        across = Math.max(across, Math.abs(walker.y - y));
+      }
+      return across;
+    };
+    const headOn = at(286, trunk.y);
+    expect(most(headOn, clear, [trunk])).toBeLessThanOrEqual(1.51);
+    expect(headOn.x).toBeGreaterThan(350);
+    // the box laps a blocked tile of the row above, and a foot stands somewhere in the land
+    const eased = at(370, 5 * ART_PX + 2);
+    expect(most(eased, (x, y) => !(x === 6 && y === 4), [trunk])).toBeLessThanOrEqual(1.51);
+    expect(eased.y).toBeGreaterThanOrEqual(5 * ART_PX + 8);
+    expect(eased.x).toBeGreaterThan(450);
   });
 
   test.each([{ gap: 20, pass: true }, { gap: 2 * footRadius - 2, pass: false }])('two trunks leave a $gap px gap', ({ gap, pass }) => {
