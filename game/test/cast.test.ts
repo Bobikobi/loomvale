@@ -585,9 +585,9 @@ describe('a tree on its roots casts from where each root lies (the owner 24.12: 
   test.each([12 * 60, 17 * 60 + 30])('at minute %i the shade of a side root lies at that root, not on the row of the front one', (minute) => {
     const sun = sunAt(SUN_TODAY, minute);
     // the front root's row is 0, the side roots end six rows over it
-    expect(lowestAt(shadowOf(oak, sun, 'rooted'), 10, 3)).toBe(-6);
+    expect(lowestAt(shadowOf(oak, sun, 'rooted'), 28, 3)).toBe(-6);
     expect(lowestAt(shadowOf(oak, sun, 'rooted'), 19, 3)).toBe(0);
-    expect(lowestAt(shadowOf(oak, sun), 10, 12)).toBeGreaterThan(-6);
+    expect(lowestAt(shadowOf(oak, sun), 28, 12)).toBeGreaterThan(-6);
   });
 
   test('the crown casts as a standing thing\'s does', () => {

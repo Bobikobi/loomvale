@@ -500,7 +500,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
           for (let k = k0; k <= k1; k++) {
             const dy = f - mask.feet + roundHalf(z * sun.sy) + k;
             spans.push({ x: sx, y: dy, w: x - start });
-            zs.push(Math.min(z, FALLOFF.bands[0].to));
+            zs.push(z);
             height = Math.max(height, dy + 1);
           }
           minX = Math.min(minX, sx);
