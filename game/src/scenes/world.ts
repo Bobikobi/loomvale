@@ -177,7 +177,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelo
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
-import { standRowsOf } from '../room-native';
+import { type StandingBody, standingBodyOf } from '../room-native';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
@@ -5105,11 +5105,11 @@ export class WorldScene extends Phaser.Scene {
     if (spot) this.effects.moment(m.id, spot, this.time.now, RICH.motion);
   }
 
-  /** The rows the player's race stands and the way it faces, for a word over its hair. */
-  private bodyNow(): { tall: number; facing: Dir } | undefined {
+  /** Where the player's body stands in the sheet it shows and the way it faces, for a word over its hair. */
+  private bodyNow(): (StandingBody & { facing: Dir }) | undefined {
     const s = this.session;
-    const tall = s?.state.player.race ? standRowsOf(this.b.sprites, s.state.player.race) : undefined;
-    return s && tall !== undefined ? { tall, facing: s.facing } : undefined;
+    const body = s?.state.player.race ? standingBodyOf(this.b.sprites, s.state.player.race, this.player.texture.key) : undefined;
+    return s && body && { ...body, facing: s.facing };
   }
 
   private fightWordHead({ struck, at }: FightOutcome, point: FightWordPoint): boolean {

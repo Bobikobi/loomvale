@@ -31,6 +31,22 @@ export function standRowsOf(sprites: Readonly<Record<string, SpriteInfo>>, race:
   return rows && rows[1] - rows[0] + 1;
 }
 
+/** A race's standing body as one of its sheets shows it: the rows it stands tall, and the row of that sheet its soles stand on. */
+export interface StandingBody { tall: number; sole: number }
+
+/**
+ * Where a race's body stands in the sheet `key`: as far under the sheet's ground point as it stands in the race's standing sheet from the front. So it is one place over the ground on every
+ * sheet, whatever a pose does with its feet (a gait's first picture may put a foot 6 rows lower, a knock 5). Undefined where a sheet names no ground point.
+ */
+export function standingBodyOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string, key: string): StandingBody | undefined {
+  const idle = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
+  const rows = idle === undefined ? undefined : STAND_ROWS[idle];
+  const stands = idle === undefined ? undefined : (sprites as ClipSprites)[idle]?.clip?.anchor[1];
+  const ground = (sprites as ClipSprites)[key]?.clip?.anchor[1];
+  if (!rows || stands === undefined || ground === undefined) return undefined;
+  return { tall: rows[1] - rows[0] + 1, sole: ground + rows[1] - stands };
+}
+
 /** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */
 export const SOLE_UP = 6.75;
 

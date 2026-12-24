@@ -57,7 +57,7 @@ import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
-import { standRowsOf } from './room-native';
+import { type StandingBody, standingBodyOf } from './room-native';
 import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
@@ -6228,17 +6228,17 @@ export class PaintedMount {
 
   /** The row of her sheet's cell `soleOf` stands on (figure-cell.ts). */
   private soleRow(p: Phaser.GameObjects.Sprite): number {
-    return glowRow(p.frame.cutHeight, () => standingRows(p.texture), this.tallOf());
+    return glowRow(p.frame.cutHeight, () => standingRows(p.texture), this.bodyIn(p.texture.key));
   }
 
-  private tall?: { race: string; rows: number | undefined };
+  private body?: { race: string; key: string; of: StandingBody | undefined };
 
-  /** How many rows her race stands, looked up once a race. */
-  private tallOf(): number | undefined {
+  /** Where her race's body stands in the sheet she shows, looked up when the sheet changes. */
+  private bodyIn(key: string): StandingBody | undefined {
     const race = this.session?.state.player.race;
     if (!race) return undefined;
-    if (this.tall?.race !== race) this.tall = { race, rows: standRowsOf(this.bundle.sprites, race) };
-    return this.tall.rows;
+    if (this.body?.key !== key || this.body.race !== race) this.body = { race, key, of: standingBodyOf(this.bundle.sprites, race, key) };
+    return this.body.of;
   }
 
   /**
@@ -6264,7 +6264,9 @@ export class PaintedMount {
     const at = (f: number, x: number, y: number): number => px[((fr[f]!.cutY + y) * c.width + fr[f]!.cutX + x) * 4 + 3] ?? 0;
     const sole = new Map<string, number>();
     names.forEach((n, f) => sole.set(n, bottomRow(f, w, h, at) + SOLE_BELOW_BOTTOM));
-    const out = { x: feetOffset(fr.length, w, h, at), sole, stand: standSole([...sole.values()]) };
+    // a gait whose planted foot travels on the picture names the row she stands on (kit `clip.sole`): the middle of its frames' lowest rows is not it
+    const named = (this.bundle?.sprites[key] as { clip?: { sole?: number } } | undefined)?.clip?.sole;
+    const out = { x: feetOffset(fr.length, w, h, at), sole, stand: named === undefined ? standSole([...sole.values()]) : named + SOLE_BELOW_BOTTOM };
     this.feetOff.set(key, out);
     return out;
   }
