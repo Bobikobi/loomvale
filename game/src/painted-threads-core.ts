@@ -539,10 +539,13 @@ export interface Window {
 /**
  * One more sprite a thread overlaps, at `depth`: the thread stands in front of it (`before`) or behind it. One it is behind that also covers its root hides where it grows (`buried`):
  * such a thread is lifted over nothing, or its tip would show by itself across whatever lies farther, as blades in a tree's crown.
+ * `skirt`: the sprite is a plant whose ferns lie before its trunk's row. One rooted on the ferns is in front of that row and still grows under them, so it is buried too.
  */
-export function meet(w: Window & { buried?: boolean }, depth: number, before: boolean, coversRoot: () => boolean): void {
-  if (before) w.lb = Math.max(w.lb, depth);
-  else {
+export function meet(w: Window & { buried?: boolean }, depth: number, before: boolean, coversRoot: () => boolean, skirt = false): void {
+  if (before) {
+    w.lb = Math.max(w.lb, depth);
+    if (skirt) w.buried ||= coversRoot();
+  } else {
     w.ub = Math.min(w.ub, depth);
     w.buried ||= coversRoot();
   }

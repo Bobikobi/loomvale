@@ -262,6 +262,19 @@ describe('the layers', () => {
     expect(hidden).toEqual({ lb: 10, ub: 30, buried: true });
   });
 
+  it('keeps a thread rooted on the ferns of a skirted plant under them, though it is in front of the trunk\'s row', () => {
+    const onFerns = { lb: -Infinity, ub: Infinity };
+    meet(onFerns, 10, true, () => true, true);
+    expect(onFerns).toMatchObject({ buried: true });
+    const beside = { lb: -Infinity, ub: Infinity };
+    meet(beside, 10, true, () => false, true);
+    expect(beside).toEqual({ lb: 10, ub: Infinity, buried: false });
+    // a stone's lower edge: a thread rooted on it still crosses it
+    const onStone = { lb: -Infinity, ub: Infinity };
+    meet(onStone, 10, true, () => true);
+    expect(onStone).toEqual({ lb: 10, ub: Infinity });
+  });
+
   it('every item lands in one layer strictly inside its window', () => {
     let n = 7;
     const rnd = (): number => (n = (n * 48271) % 2147483647) / 2147483647;

@@ -780,7 +780,7 @@
     {
      "at": "06:30",
      "minute": 390,
-     "state": "tuned on the column 12.11; ambient lifted V5c 23.11 (the shade of a low sun kept the valley at luma 48 against 97 at noon, a figure at dE 14.6)",
+     "state": "tuned on the column 12.11; ambient lifted V5c 23.11 (the shade of a low sun kept the valley at luma 48 against 97 at noon, a figure at dE 14.6); grade 23.12: a morning of its own, the owner's pick (decisions 2026-12-23)",
      "sunUp": true,
      "L": [
       0.6742,
@@ -819,53 +819,36 @@
      "grade": {
       "k": 1,
       "mat": [
-       1.325,
-       0.049,
-       0.391,
-       0.173,
-       1.472,
-       -0.084,
-       0.245,
-       0.079,
-       0.866
+       1.059,
+       0.006,
+       0.129,
+       0.053,
+       0.967,
+       0.011,
+       0,
+       0.099,
+       0.969
       ],
-      "gamma": 0.712,
-      "contrast": 0.781,
-      "sat": 0.74,
+      "gamma": 1.25,
+      "contrast": 0.24,
+      "sat": 1.006,
       "shadow": [
-       0.01,
-       0.077,
-       0.116
+       -0.048,
+       0.061,
+       0.088
       ],
       "light": [
-       -0.114,
-       -0.095,
-       -0.146
+       -0.171,
+       0.026,
+       -0.004
       ],
-      "pool": 0.08,
-      "hue": [
-       7.32,
-       -5.05,
-       9.37
-      ],
-      "chroma": [
-       1.413,
-       0.94,
-       0.941
-      ],
-      "water": [
-       1,
-       0,
-       0.75,
-       205,
-       1
-      ]
+      "pool": 0.08
      }
     },
     {
      "at": "07:30",
      "minute": 450,
-     "state": "tuned on the column 12.11",
+     "state": "tuned on the column 12.11; grade 23.12: a morning of its own, the owner's pick (decisions 2026-12-23)",
      "sunUp": true,
      "L": [
       0.4961,
@@ -904,47 +887,30 @@
      "grade": {
       "k": 1,
       "mat": [
-       1.147,
-       0.083,
-       0.343,
-       0.077,
-       1.385,
-       -0.168,
-       0.155,
-       -0.059,
-       0.924
+       1.163,
+       -0.151,
+       0.121,
+       0.141,
+       0.972,
+       -0.025,
+       0.086,
+       0.026,
+       0.974
       ],
-      "gamma": 0.685,
-      "contrast": 0.562,
-      "sat": 0.742,
+      "gamma": 1.135,
+      "contrast": 0.291,
+      "sat": 1.069,
       "shadow": [
-       0.007,
-       0.073,
-       0.114
+       -0.033,
+       0.022,
+       0.047
       ],
       "light": [
-       -0.123,
-       -0.064,
-       -0.144
+       -0.069,
+       -0.011,
+       -0.038
       ],
-      "pool": 0.08,
-      "hue": [
-       7.32,
-       -5.05,
-       9.37
-      ],
-      "chroma": [
-       1.413,
-       0.94,
-       0.941
-      ],
-      "water": [
-       1,
-       0,
-       0.75,
-       205,
-       1
-      ]
+      "pool": 0.065
      }
     },
     {
@@ -1674,7 +1640,7 @@
     {
      "at": "20:30",
      "minute": 1230,
-     "state": "untuned",
+     "state": "untuned; grade refitted 23.12 to the picked look's colours at the lightness the hour had (decisions 2026-12-23)",
      "sunUp": true,
      "L": [
       -0.7115,
@@ -1713,34 +1679,34 @@
      "grade": {
       "k": 0.85,
       "mat": [
-       1.015,
-       -0.012,
-       0.364,
-       -0.219,
-       1.077,
-       0.233,
-       0.01,
-       -0.255,
-       0.668
+       1.087,
+       -0.062,
+       0.392,
+       -0.289,
+       1.332,
+       0.336,
+       -0.056,
+       -0.108,
+       0.572
       ],
-      "gamma": 1.504,
-      "contrast": 0.082,
-      "sat": 1.026,
+      "gamma": 1.509,
+      "contrast": 0.287,
+      "sat": 0.775,
       "shadow": [
        -0.15,
-       -0.057,
-       -0.06
+       -0.107,
+       -0.044
       ],
       "light": [
-       -0.15,
-       -0.15,
-       -0.109
+       -0.141,
+       -0.118,
+       0.008
       ],
       "pool": 0.12,
       "water": [
        1,
-       -10,
-       0.9,
+       -15,
+       0.92,
        212,
        0
       ]
@@ -1749,7 +1715,7 @@
     {
      "at": "21:30",
      "minute": 1290,
-     "state": "tuned on the column 12.11",
+     "state": "tuned on the column 12.11; grade refitted 23.12 to the picked look's colours at the lightness the hour had (decisions 2026-12-23)",
      "sunUp": false,
      "L": [
       -0.5404,
@@ -1788,28 +1754,28 @@
      "grade": {
       "k": 0.6,
       "mat": [
-       1.049,
-       -0.102,
-       0.296,
-       -0.159,
-       1.043,
-       0.16,
-       0.095,
-       -0.274,
-       0.618
+       1.011,
+       -0.081,
+       0.328,
+       0.018,
+       1.074,
+       0.098,
+       0.195,
+       -0.141,
+       0.565
       ],
-      "gamma": 1.51,
-      "contrast": 0.077,
-      "sat": 1.155,
+      "gamma": 1.484,
+      "contrast": 0.073,
+      "sat": 1.013,
       "shadow": [
-       -0.14,
-       -0.059,
-       -0.057
+       -0.126,
+       -0.085,
+       -0.098
       ],
       "light": [
-       -0.15,
-       -0.15,
-       -0.081
+       -0.148,
+       -0.077,
+       -0.118
       ],
       "pool": 0.12,
       "water": [
@@ -1861,7 +1827,186 @@
       ]
      }
     }
-   ]
+   ],
+   "evenings": {
+    "note": "the evenings that differ from this table's own calm sunset, by name: the rows each one replaces, and only their grade. Which evening a day has is evening.ts. Set by hand 23.12 and not to be refitted; 19:30 holds the numbers of 18:30, so no other evening slides back into the calm sunset",
+    "sets": {
+     "cold": {
+      "18:30": {
+       "k": 1,
+       "mat": [
+        0.577,
+        0.091,
+        0.041,
+        0,
+        0.824,
+        0.12,
+        0,
+        0.054,
+        1.04
+       ],
+       "gamma": 1.234,
+       "contrast": 0.23,
+       "sat": 0.824,
+       "shadow": [
+        0,
+        0.036,
+        0.1
+       ],
+       "light": [
+        -0.001,
+        -0.029,
+        -0.03
+       ],
+       "pool": 0.08
+      },
+      "19:30": {
+       "k": 1,
+       "mat": [
+        0.577,
+        0.091,
+        0.041,
+        0,
+        0.824,
+        0.12,
+        0,
+        0.054,
+        1.04
+       ],
+       "gamma": 1.234,
+       "contrast": 0.23,
+       "sat": 0.824,
+       "shadow": [
+        0,
+        0.036,
+        0.1
+       ],
+       "light": [
+        -0.001,
+        -0.029,
+        -0.03
+       ],
+       "pool": 0.08
+      }
+     },
+     "rain": {
+      "18:30": {
+       "k": 1,
+       "mat": [
+        0.92,
+        0.02,
+        0.02,
+        0.02,
+        0.98,
+        0.03,
+        0.03,
+        0.03,
+        1.04
+       ],
+       "gamma": 1.24,
+       "contrast": 0.3,
+       "sat": 1.0,
+       "shadow": [
+        0.0,
+        0.03,
+        0.07
+       ],
+       "light": [
+        0.02,
+        0.04,
+        0.05
+       ],
+       "pool": 0.08
+      },
+      "19:30": {
+       "k": 1,
+       "mat": [
+        0.92,
+        0.02,
+        0.02,
+        0.02,
+        0.98,
+        0.03,
+        0.03,
+        0.03,
+        1.04
+       ],
+       "gamma": 1.24,
+       "contrast": 0.3,
+       "sat": 1.0,
+       "shadow": [
+        0.0,
+        0.03,
+        0.07
+       ],
+       "light": [
+        0.02,
+        0.04,
+        0.05
+       ],
+       "pool": 0.08
+      }
+     },
+     "haze": {
+      "18:30": {
+       "k": 1,
+       "mat": [
+        1.02,
+        0.05,
+        0.03,
+        0.04,
+        0.95,
+        0.04,
+        0.06,
+        0.04,
+        0.96
+       ],
+       "gamma": 1.24,
+       "contrast": 0.05,
+       "sat": 0.8,
+       "shadow": [
+        0.1,
+        0.07,
+        0.095
+       ],
+       "light": [
+        0.0,
+        0.0,
+        -0.02
+       ],
+       "pool": 0.08
+      },
+      "19:30": {
+       "k": 1,
+       "mat": [
+        1.02,
+        0.05,
+        0.03,
+        0.04,
+        0.95,
+        0.04,
+        0.06,
+        0.04,
+        0.96
+       ],
+       "gamma": 1.24,
+       "contrast": 0.05,
+       "sat": 0.8,
+       "shadow": [
+        0.1,
+        0.07,
+        0.095
+       ],
+       "light": [
+        0.0,
+        0.0,
+        -0.02
+       ],
+       "pool": 0.08
+      }
+     }
+    }
+   }
   }
  },
  "overrides": {
