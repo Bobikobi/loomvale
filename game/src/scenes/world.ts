@@ -2402,7 +2402,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** What the kit holds of one person's sheets (townsfolk.ts `Sheets`): a sheet counts when the bundle names it and the loader brought it in. */
-  private sheetsOf(spec: PersonSpec, prefix: string): Sheets {
+  sheetsOf(spec: PersonSpec, prefix: string): Sheets {
     const ref = (move: string, view: View) => `${prefix}${sheetPath(spec.person, move, view)}`;
     return {
       has: (move, view) => this.has(ref(move, view)),

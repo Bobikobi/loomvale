@@ -75,8 +75,12 @@ export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, origin
   return (now && drawn ? now / drawn : 1) / zoom;
 }
 
-/** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */
-export const KEEPER_ROWS: Readonly<Record<string, number>> = { 'core/base-kit:chars/trader': 96, 'core/base-kit:chars/trader_blink': 96 };
+/** The rows a keeper's drawing covers in its sheet (128 px a side at density 4), by ref. A keeper with sheets of their own (townsfolk.ts) is sized by the idle from the front, one size for all their sheets. */
+export const KEEPER_ROWS: Readonly<Record<string, number>> = {
+  'core/base-kit:chars/trader': 96,
+  'core/base-kit:chars/trader_blink': 96,
+  'core/base-kit:chars/pell_idle_front': 96,
+};
 
 /**
  * World units a sheet pixel of the keeper stands at in a room: as tall as the player, as they are in the valley, on every ground (a painted land's own size for the town left a doll
