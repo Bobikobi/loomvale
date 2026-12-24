@@ -89,7 +89,11 @@ export function shadeUploads(units: ReadonlyMap<string, readonly { r: PxRect }[]
     const parts = units.get(key)!;
     const seen = view ? shows(parts, view, 0) : parts.length > 0;
     if (seen) inView++;
-    else if (ahead !== undefined || !view || !shows(parts, view, SHADE_AHEAD)) continue;
+    else {
+      // the fault on purpose: a unit out of view is marked as sent, and is not
+      (up as Map<string, ShadeUp>).set(key, { on: on(key), drawn });
+      continue;
+    }
     const was = up.get(key);
     if (was && was.drawn === drawn && was.on === on(key)) continue;
     if (seen) (now ??= []).push(key);
