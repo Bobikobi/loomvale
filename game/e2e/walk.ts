@@ -588,7 +588,7 @@ export class FreeWalk {
       await this.page.waitFor('window.__walk.doorSeen().outside', 'the valley to come back', timeoutMs, false);
     } finally {
       await this.release();
-      console.log(`walk: through the door (her tile and the stick as the room started to leave, and outside): ${await this.page.eval<string>('JSON.stringify(window.__walk.doorSeen())')}`);
+      console.log(`walk: through the door (her tile and the stick as the room started to leave, and outside): ${await this.page.eval<string>('JSON.stringify(window.__walk.doorSeen())').catch(() => 'the page could not be read')}`);
     }
   }
 

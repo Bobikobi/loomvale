@@ -1215,9 +1215,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.a();
     const pressed = Date.now();
     await me.expectWorking('the first swings');
-    // a step away: the work stops, what was cut stays, the tree stands for the rest. The step goes out at the first strike (a log in the bag), with no
-    // wait, picture or level-up window before it: the tree is down in three seconds, and a slower machine spent more than that on them
-    await page.waitFor(`(window.__game.session.state.player.bag['core/log'] ?? 0) > ${logs0}`, 'the first strike (a log in the bag)', 3000, false);
+    // a step away: the work stops, what was cut stays, the tree stands for the rest. The step goes out as the first log lands (`shown`: the state already books a log while it is
+    // still being cut, and a step takes that one back), with no fixed wait, picture or level-up window before it: the tree is down in three seconds
+    await page.waitFor(`(window.__game.session.shown.player.bag['core/log'] ?? 0) > ${logs0}`, 'the first log to land', 3000, false);
     const facing = (await me.state()).facing;
     const away = [OPPOSITE[facing], ...(Object.keys(VEC) as Dir[]).filter((d) => d !== facing && d !== OPPOSITE[facing])];
     let left = false;
@@ -1235,7 +1235,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('stepped-away');
     // what was cut before the step stays in the bag (the tree is not given in one lump), and the tree is not all down
     const kept = (await me.bag('core/log')) - logs0;
-    if (kept < 1 || kept >= 3) throw new Error(`a step away left ${kept} logs of a tree that holds 3: she stood a tile away ${awayMs} ms after the press, the last strike is at 2000`);
+    if (kept < 1 || kept >= 3) throw new Error(`a step away left ${kept} logs of a tree that holds 3: she stood a tile away ${awayMs} ms after the press; a log lands about each second`);
     await sleep(1500);
     if ((await me.bag('core/log')) - logs0 !== kept) throw new Error('logs kept coming after a step away');
     if (!(await page.eval<{ id: string; ready: boolean }[]>('__e2e.nodes("core/oak-trees")')).find((n) => n.ready && n.id === oak.id)) throw new Error('the tree is not ready after a step away');
