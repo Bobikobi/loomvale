@@ -685,13 +685,14 @@ describe('what the walk tests left unjudged', () => {
   // With both on one land the walk along one outline keeps its 21 for the rest of the land, and the ruin's 5 stay by name.
   // 24.12: a run past the line's end is no longer left unjudged, it owes the same pace, so the counts of those runs (21, and the ruin's 5) are gone and every start is judged
   // but the 8 exempt ones: at least 39 of 47 (decisions/2026-12-24-painted-things-get-a-line-at-her-soles.md).
+  // 25.12: 10 exempt. The two new ones start inside `ruin-ring-pocket`, the closed line round the tile behind the stone ring, where nobody walks.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, narrow, scene } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
-    expect(inside + narrow + scene).toBeLessThanOrEqual(8);
+    expect(inside + narrow + scene).toBeLessThanOrEqual(10);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair
     expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
