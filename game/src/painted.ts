@@ -31,7 +31,7 @@ import { type WindowSort, notStoneOf, rowHeight, windowLeft, windowReach, window
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
-import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, standingBlocks } from './painted-blocks';
+import { type BlocksFile, blockFeet, clearedPieces, closedRings, insidePolygon, landDiscs, standingBlocks } from './painted-blocks';
 import type { Hearth } from './kit-feet';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
@@ -1330,12 +1330,16 @@ export class PaintedMount {
   /** The trunk discs in the world's art pixels, where the body's point stands when the drawn feet meet a trunk (walking.ts trunkDiscsOf), or none: the walker passes between trunks and round them (pushOutOfDiscs). */
   get trunkDiscs(): readonly Disc[] {
     if (!this.discs) {
-      this.discs = trunkDiscsOf([...(this.scene.feet ?? []), ...(this.woodsLoad ? woodsFeet(this.woodsLoad.data) : []), ...blockFeet(this.blocksFile)], this.x0, this.y0);
+      this.feetKept ??= landDiscs(this.x0, this.y0);
+      const woods = this.woodsLoad?.data;
+      this.discs = this.feetKept(this.blocksFile, [this.scene, () => this.scene.feet ?? []], ...(woods ? [[woods, () => woodsFeet(woods)] as const] : []));
     }
     return this.discs;
   }
 
   private discs?: Disc[];
+  /** makes `discs`, keeping the disc of every foot that stays from one list to the next */
+  private feetKept?: ReturnType<typeof landDiscs>;
 
   /** the hand-drawn foot lines of fences and walls the plate draws without a piece (painted-blocks.ts); read beside the scene, absent for a land with none */
   private blocksFile?: BlocksFile;
