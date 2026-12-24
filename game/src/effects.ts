@@ -95,29 +95,15 @@ export interface Spawn {
 }
 
 /**
- * The effects a batch of the kernel's events starts:
- * - `hit` by the player: a spark on the struck foe's tile, a starburst when the blow is critical;
- * - `hit` by a foe, and `hurt` by a predator (the chase's bite): a starburst on the player's tile, the bite landing.
- * A fight's bite and the chase's bite that fall in one batch on one tile show once. A miss, a guard and a dodge play nothing.
- * The landing dust is not here: a jump and a thrown stone land later than they are told, so the scene lays it when they touch down
+ * The effects a batch of the kernel's events starts: a `hit` by the player sparks on the struck foe's tile, and bursts there when the blow is critical.
+ * A bite (a foe's `hit`, a predator's `hurt`) plays no effect of this layer: her body and the screen's edge say it. A miss, a guard and a dodge play
+ * nothing. The landing dust is not here: a jump and a thrown stone land later than they are told, so the scene lays it when they touch down
  * (`landingDust`).
  */
-export function spawnsOf(events: readonly GameEvent[], player: readonly [number, number]): Spawn[] {
+export function spawnsOf(events: readonly GameEvent[]): Spawn[] {
   const out: Spawn[] = [];
-  const bitten = new Set<string>();
-  const add = (id: EffectId, tile: readonly [number, number]): void => {
-    if (id === 'crit-hit') {
-      const k = `${tile[0]},${tile[1]}`;
-      if (bitten.has(k)) return;
-      bitten.add(k);
-    }
-    out.push({ id, tile: [tile[0], tile[1]] });
-  };
   for (const e of events) {
-    if (e.e === 'hit') {
-      if (e.striker.side === 'player') add(e.kind === 'critical' ? 'crit-hit' : 'hit-spark', e.at);
-      else add('crit-hit', e.at);
-    } else if (e.e === 'hurt' && e.by === 'predator') add('crit-hit', player);
+    if (e.e === 'hit' && e.striker.side === 'player') out.push({ id: e.kind === 'critical' ? 'crit-hit' : 'hit-spark', tile: [e.at[0], e.at[1]] });
   }
   return out;
 }
