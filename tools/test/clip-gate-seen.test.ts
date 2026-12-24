@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { JUMP_SHARE, changes, checkOnePlace, checkSeen } from '../src/clip-gate-seen.js';
+import { JUMP_SHARE, SMALL, changes, checkOnePlace, checkSeen, sharesOf } from '../src/clip-gate-seen.js';
 
 const FRAMES = 300;
 const moments = (...shares: number[]) => shares.map((share, i) => ({ frame: Math.floor(((i + 0.5) * FRAMES) / shares.length), share }));
@@ -35,6 +35,8 @@ describe('the figure of a clip is seen', () => {
   test('the moments cover the clip and are frames of it', () => {
     expect(checkSeen({ figure_seen: [{ frame: 1, share: 1 }, { frame: 2, share: 1 }, { frame: 3, share: 1 }] }, 'none', FRAMES)).toMatchObject([{ pass: false }]);
     expect(checkSeen({ figure_seen: [...moments(1, 1), { frame: FRAMES, share: 1 }] }, 'none', FRAMES)).toMatchObject([{ pass: false }]);
+    // a percentage, or a count of pixels, is no share
+    expect(checkSeen({ figure_seen: moments(6.7, 6.7, 6.7) }, 'none', FRAMES)).toMatchObject([{ pass: false }]);
     expect(checkSeen({ figure_seen: [] }, 'none', FRAMES)).toMatchObject([{ pass: false }]);
     expect(checkSeen({ figure_seen: 'all' } as never, 'none', FRAMES)).toMatchObject([{ pass: false }]);
   });
@@ -57,6 +59,17 @@ describe('the clip stays in one place', () => {
     expect(checkOnePlace({ cuts: [{ frame: 2, why: '' }] }, shares).pass).toBe(false);
     expect(checkOnePlace({ cuts: [{ frame: 40, why: 'noon, then night' }] }, shares).pass).toBe(false);
     expect(checkOnePlace({}, [0.47, 0.3]).pass).toBe(true);
+  });
+
+  test('a jump is read by night as by day, and a still picture is none', () => {
+    const size = SMALL.width * SMALL.height;
+    const place = (seed: number, bright: number) => Uint8Array.from({ length: size }, (_, i) => Math.round((((i * 73 + seed * 131 + ((i * i) % 251) * seed) % 160) + 40) * bright));
+    const film = (bright: number) => Buffer.concat([place(1, bright), place(1, bright), place(5, bright)]);
+    for (const bright of [1, 0.4, 0.25]) {
+      const [still, jump] = sharesOf(film(bright)) as [number, number];
+      expect(still).toBe(0);
+      expect(jump, `at ${bright} of the day's light`).toBeGreaterThan(JUMP_SHARE);
+    }
   });
 
   // one second of each real take, small: the refused one jumps from the bridge to the oak, the approved one has its largest change in it

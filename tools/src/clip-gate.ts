@@ -841,14 +841,16 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     const info = probe(part.parent);
     const record = (() => {
       try {
-        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown };
+        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown; derived?: unknown };
       } catch {
         return undefined;
       }
     })();
     const sha = sha256File(part.parent);
     const why = record === undefined ? 'no record' : record.pass !== true ? 'its record fails' : record.clip_sha256 === undefined ? 'its record holds no clip_sha256: run clip:gate on it again'
-      : record.clip_sha256 !== sha ? 'its record was written for another file' : undefined;
+      : record.clip_sha256 !== sha ? 'its record was written for another file'
+        : !isRecord(record) || (!isRecord(record.derived) && !['figure-seen', 'one-place'].every((id) => Array.isArray(record.checks) && record.checks.some((c) => isRecord(c) && c.id === id)))
+          ? 'its record is older than the lines figure-seen and one-place: run clip:gate on it again' : undefined;
     return { part, info, sha, record, why };
   });
   const checks: Check[] = [];

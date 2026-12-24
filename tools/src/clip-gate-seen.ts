@@ -16,11 +16,16 @@ import type { Check } from './clip-gate.js';
 export const SEEN_MIN = 0.6;
 /** The fewest moments, one at least in each third of the clip. */
 const MOMENTS_MIN = 3;
-/** A frame that changes more than this share of the picture against the one before it is a jump: the bad takes read 0.77 and 0.78, the good one 0.47 at most, a walk 0.31. */
+/** A frame that changes more than this share of the picture against the one before it is a jump: the bad takes read 0.81 and 0.82, the good one 0.51 at most, a walk in the dark 0.51 at most; four night clips laid end to end read 0.66 to 0.68. */
 export const JUMP_SHARE = 0.6;
-/** The size the frames are compared at, and how far a grey level moves before a pixel counts as changed. */
-const SMALL = { width: 160, height: 90, levels: 16 } as const;
-const SOURCE = 'the ruling of 2026-12-23 (DECISIONS): a clip whose figure nobody can see is no clip';
+/** More than her whole drawing cannot be seen; a share over this is a percentage or a count of pixels. */
+const SEEN_MAX = 1.5;
+/**
+ * The size the frames are compared at, and how far a grey level moves before a pixel counts as changed: `levels` in a picture whose greys spread as wide as a day's (a standard deviation of `spread`),
+ * less in a flatter one, down to `least`. At one fixed step the night's jumps read 0.29 to 0.34 and passed.
+ */
+export const SMALL = { width: 160, height: 90, levels: 16, spread: 44, least: 4 } as const;
+const SOURCE = 'decisions/2026-12-24-clip-gate-sees-her.md';
 
 export interface SeenMeta {
   figure_seen?: { frame: number; share: number }[];
@@ -42,24 +47,41 @@ export function checkSeen(meta: SeenMeta | undefined, body: string | undefined, 
     return done(false, 'body "none" with no figure_seen and no reason: measure that she is seen (figure_seen), or say why no figure is in the clip (no_figure)');
   }
   if (meta?.no_figure !== undefined) return done(false, 'figure_seen and no_figure together: the clip has a figure or it has none');
-  if (!Array.isArray(seen) || seen.some((s) => !Number.isInteger(s?.frame) || s.frame < 0 || s.frame >= frames || !num(s?.share) || s.share < 0)) return done(false, `figure_seen wants { frame, share }, a frame of the clip (0 to ${frames - 1}) and a share of 0 or more`);
+  if (!Array.isArray(seen) || seen.some((s) => !Number.isInteger(s?.frame) || s.frame < 0 || s.frame >= frames || !num(s?.share) || s.share < 0 || s.share > SEEN_MAX)) return done(false, `figure_seen wants { frame, share }, a frame of the clip (0 to ${frames - 1}) and a share from 0 to ${SEEN_MAX}, 1 being the whole of her`);
   const thirds = new Set(seen.map((s) => Math.floor((3 * s.frame) / frames)));
   if (seen.length < MOMENTS_MIN || thirds.size < 3) return done(false, `${seen.length} moment(s) in ${thirds.size} third(s) of the clip`);
   const low = seen.reduce((a, b) => (b.share < a.share ? b : a));
   return done(low.share >= SEEN_MIN, { moments: seen.length, lowest: Number(low.share.toFixed(2)), at_frame: low.frame });
 }
 
-/** The share of the picture that changes from each frame to the next. */
-export function changes(clip: string): number[] {
+/** The share of the picture that changes from each frame to the next, of small grey frames laid end to end. */
+export function sharesOf(raw: Uint8Array): number[] {
   const size = SMALL.width * SMALL.height;
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-i', clip, '-vf', `scale=${SMALL.width}:${SMALL.height}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30 });
+  const spread = (from: number): number => {
+    let sum = 0;
+    let squares = 0;
+    for (let i = from; i < from + size; i++) {
+      sum += raw[i]!;
+      squares += raw[i]! ** 2;
+    }
+    return Math.sqrt(Math.max(0, squares / size - (sum / size) ** 2));
+  };
   const out: number[] = [];
+  let before = spread(0);
   for (let f = 1; (f + 1) * size <= raw.length; f++) {
+    const now = spread(f * size);
+    const step = Math.max(SMALL.least, SMALL.levels * Math.min(1, Math.min(before, now) / SMALL.spread));
     let moved = 0;
-    for (let i = 0; i < size; i++) if (Math.abs(raw[f * size + i]! - raw[(f - 1) * size + i]!) > SMALL.levels) moved++;
+    for (let i = 0; i < size; i++) if (Math.abs(raw[f * size + i]! - raw[(f - 1) * size + i]!) > step) moved++;
     out.push(moved / size);
+    before = now;
   }
   return out;
+}
+
+/** `sharesOf` over the frames of a clip. */
+export function changes(clip: string): number[] {
+  return sharesOf(execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-i', clip, '-vf', `scale=${SMALL.width}:${SMALL.height}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30 }));
 }
 
 /** The clip stays in one place: a jump of the whole picture is named in the meta with its reason, or the clip fails. `shares[i]` is the change from frame i to frame i + 1. */
