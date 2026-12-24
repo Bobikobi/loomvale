@@ -13,6 +13,11 @@ export const LIGHT = 0.35;
 export const FULL = 0.65;
 
 /** a value at no rain, LIGHT, FULL and the downpour */
+// trial only: `?spread=1.2` and `?haze=1` try another size and another haze
+const trial = (key: string, own: number): number => Number((typeof location !== 'undefined' && new URLSearchParams(location.search).get(key)) || own);
+const SPREAD = trial('spread', 1.5);
+const HAZE = trial('haze', 1.5);
+
 type Line = readonly [none: number, light: number, full: number, pour: number];
 
 export const RAIN_SCALE = {
@@ -26,11 +31,11 @@ export const RAIN_SCALE = {
    *  than the streaks; in the downpour the ground answers as clearly as the drops fall */
   splash: { night: [0.6, 0.67, 0.67, 1.7], day: [1.2, 1.6, 2.3, 2.6] },
   /** how large a splash is, in shares of its own size: it grows only toward the downpour */
-  spread: { night: [1, 1, 1, 1.5], day: [1, 1, 1, 1.5] },
+  spread: { night: [1, 1, 1, SPREAD], day: [1, 1, 1, SPREAD] },
   /** a damp spot's opacity: quiet at every strength */
   damp: { night: [0.6, 0.67, 0.67, 0.67], day: [1.2, 1.6, 2.3, 2.3] },
   /** the mist's haze far from her, in shares of its own: heavy rain hides the far ground; exactly 1 up to FULL, so every other weather draws its own picture */
-  haze: { night: [1, 1, 1, 1.5], day: [1, 1, 1, 1.5] },
+  haze: { night: [1, 1, 1, HAZE], day: [1, 1, 1, HAZE] },
 } as const satisfies Record<string, { night: Line; day: Line }>;
 
 const at = (line: Line, s: number): number => {

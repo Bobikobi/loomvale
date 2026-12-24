@@ -1,5 +1,5 @@
 // one-off, never lands: the rain goes from light to a downpour and back in 20 s; she stands still; the loop is stepped 60 frames a second from one fixed clock and one seed.
-// usage: E2E_GPU=1 pnpm exec tsx game/e2e/rig-rain-scale.ts DIST OUTFOLDER NAME   (NAME: stairs-night, stairs-noon, bowls-night; RIG_SECONDS and RIG_SETTLE shorten a trial)
+// usage: E2E_GPU=1 pnpm exec tsx game/e2e/rig-rain-scale.ts DIST OUTFOLDER NAME   (NAME: stairs-night, stairs-noon, bowls-night, paving-night, paving-noon, with -s for the smaller splash or -c for no haze; RIG_SECONDS and RIG_SETTLE shorten a trial)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -9,9 +9,9 @@ import { DESKTOP_1080 } from './viewports';
 
 const [dist = '', folder = '', name = 'stairs-night'] = process.argv.slice(2);
 const FPS = 60, SECONDS = Number(process.env.RIG_SECONDS ?? 20), SETTLE = Number(process.env.RIG_SETTLE ?? 8);
-const SCENE: Record<string, { at: [number, number]; minute: number }> = { 'stairs-night': { at: [17, 4], minute: 1350 }, 'stairs-noon': { at: [17, 4], minute: 780 }, 'bowls-night': { at: [21, 12], minute: 1350 } };
-const B = name.endsWith('-b'), scene = name.replace(/-b$/, ''); // -b: the fuller downpour, 2300 drops
-if (!(scene in SCENE)) throw new Error('the name is stairs-night, stairs-noon or bowls-night, with -b for the fuller downpour');
+const SCENE: Record<string, { at: [number, number]; minute: number }> = { 'stairs-night': { at: [17, 4], minute: 1350 }, 'stairs-noon': { at: [17, 4], minute: 780 }, 'paving-night': { at: [25, 24], minute: 1350 }, 'paving-noon': { at: [25, 24], minute: 780 }, 'bowls-night': { at: [21, 12], minute: 1350 } };
+const TRY = /-([sc])$/.exec(name)?.[1], scene = name.replace(/-[sc]$/, '');
+if (!(scene in SCENE)) throw new Error(`the name is one of ${Object.keys(SCENE).join(', ')}, with -s for the smaller splash or -c for no haze`);
 /** the air's rain number at a second of the film: light, up to the downpour, held, and back */
 const RAIN: [number, number][] = [[0, 0.2], [1, 0.2], [8, 1], [12, 1], [19, 0.2], [99, 0.2]];
 const rainAt = (t: number): number => { const k = RAIN.findIndex((q) => q[0] > t), [a, b] = [RAIN[k - 1]!, RAIN[k]!]; return a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]); };
@@ -30,7 +30,7 @@ let code = 1;
 try {
   const page = await browser.newPage(DESKTOP_1080);
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEED });
-  await wake(page, local.url, 'core/west-bank', `&sky=rain&cloud=3&rain=0.2${B ? '&pour=b' : ''}`);
+  await wake(page, local.url, 'core/west-bank', `&sky=rain&cloud=3&rain=0.2${TRY === 's' ? '&spread=1.2' : TRY === 'c' ? '&haze=1' : ''}`);
   const renderer = String(await page.eval(`(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'n/a'; })()`));
   console.log('renderer', renderer);
   if (/swiftshader|llvmpipe|software|n\/a/i.test(renderer)) throw new Error('software renderer: set E2E_GPU=1');
