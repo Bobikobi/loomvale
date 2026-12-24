@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, MOTE_BESIDE, moteAt, moteInk } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, MOTE_BESIDE, moteAt, moteFind, moteInk, motePocket } from '../src/mist';
 import { ART_PX } from '../src/walking';
 import overlay from '../src/generated/cast-scale.json';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -253,6 +253,45 @@ describe("the north meadow's mote", () => {
       }
       expect(touched, ref).toEqual([]);
     }
+  });
+
+  describe('which find it leads to', () => {
+    const spots = () => Object.keys(b.instances).filter((id) => b.instances[id]!.kind === 'treasure');
+    const spotOf = (source: string) => spots().find((id) => b.instances[id]!.source === source)!;
+    const from = (pocket: string) => [b.pockets[pocket]!.wake.x, b.pockets[pocket]!.wake.y] as const;
+    const pick = (pocket: string, dark: boolean, o: { at?: readonly [number, number]; taken?: string; order?: string[] } = {}) => {
+      const s = started(pocket);
+      const state: State = o.taken === undefined ? s : { ...s, nodes: { ...s.nodes, [o.taken]: { ...s.nodes[o.taken], readyAt: 0, draws: 1 } as State['nodes'][string] } };
+      return moteFind(b, state, mistClears(b, state), o.at ?? from(pocket), dark, o.order ?? spots(), () => true);
+    };
+
+    test('only the north meadow has a mote: a find of its own lies outside its clear circle', () => {
+      expect(POCKETS.filter((p) => motePocket(b, p))).toEqual(['core/north-meadow']);
+    });
+
+    test('at the north meadow: the glint in the mist by day, the staff at her feet by dark, whatever order the finds come in', () => {
+      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
+      for (const order of [spots(), spots().reverse()]) {
+        expect(pick('core/north-meadow', false, { order })).toEqual({ id: glint, clear: false });
+        expect(pick('core/north-meadow', true, { order })).toEqual({ id: staff, clear: true });
+        expect(pick('core/north-meadow', true, { order, taken: staff })).toEqual({ id: glint, clear: false });
+      }
+    });
+
+    test('by dark the nearer of the two wins, and a find out of her sight is not marked', () => {
+      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
+      const at = b.instances[glint]!;
+      expect(pick('core/north-meadow', true, { at: [at.x, at.y - 1] })).toEqual({ id: glint, clear: false });
+      expect(pick('core/north-meadow', true, { at: [b.instances[staff]!.x + 9, b.instances[staff]!.y], taken: glint })).toBeUndefined();
+    });
+
+    test.each(['core/west-bank', 'core/slid-bank'])('%s: no mote by day or by dark, as drawn', (p) => {
+      expect([pick(p, false), pick(p, true)]).toEqual([undefined, undefined]);
+    });
+
+    test('a find in the clear has its star beside it from any distance', () => {
+      expect(moteAt([4, 3], [8, 3], Infinity, MOTE_BESIDE)).toEqual({ x: 8.5 + MOTE_BESIDE[0], y: 3.5 + MOTE_BESIDE[1] });
+    });
   });
 
   test('the glint hides in solid mist at wake, so the mote is its only sign', () => {
