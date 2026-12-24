@@ -42,6 +42,7 @@ async function main(): Promise<void> {
       const gpu = await page.eval<string>(`(() => { const g = document.createElement('canvas').getContext('webgl'); const x = g && g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`);
       console.log('RENDERER', gpu);
       if (!soft && /swiftshader|llvmpipe|software|unknown/i.test(gpu)) throw new Error(`a software renderer: ${gpu}`);
+      console.log('QUERY', `?debug${seedQuery('core/north-meadow')}`);
       await page.goto(`${url}?debug${seedQuery('core/north-meadow')}`);
       await page.waitFor(`!!document.querySelector('.title-screen button')`, 'title', 240_000);
       await page.tap('.title-screen button', 'New game');
@@ -124,6 +125,7 @@ async function main(): Promise<void> {
         const v = await ups();
         console.log('OPEN', room, JSON.stringify({ uploads: v[0]! - u[0]!, uploadBytes: v[1]! - u[1]!, ...(await level() as object) }));
         await page.waitFor(`!document.querySelector('.banner')`, 'the place banner to go', 120_000).catch(() => undefined);
+        if (soft) await page.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
         const see = async (name: string): Promise<void> => {
           await settle(`${room} ${name}`);
           const w = await who();
@@ -134,7 +136,7 @@ async function main(): Promise<void> {
         for (const hour of hours) {
           if (hour !== hours[0]) await at(hour * 60, 'clear');
           await sleep(3000); // the hour was just moved: the room stands some seconds before its picture
-          for (const [name, x, y, dir] of SPOTS[room]!) { await stand(x, y, dir); await sleep(1500); await see(`${name}-${hour}`); }
+          for (const [name, x, y, dir] of SPOTS[room]!.filter((s) => !process.env.SPOT || s[0] === process.env.SPOT)) { await stand(x, y, dir); await sleep(1500); await see(`${name}-${hour}`); }
           console.log('COUNT', room, hour, JSON.stringify(await page.eval(counted(180))));
         }
         if (room === 'maru' && process.env.PLAIN !== '1') {
