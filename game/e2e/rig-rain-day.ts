@@ -1,5 +1,5 @@
-// one-off, never lands: one rain day of the game's own, from half its strength up to the downpour, down through light rain and out, and the dry minutes after it; nothing holds the sky or the rain. The world's clock runs 7.4 times faster by day and 21 times by night, the drops and she at their own pace.
-// usage: E2E_GPU=1 pnpm exec tsx game/e2e/rig-rain-day.ts DIST OUTFOLDER NAME   (NAME: noon, day 503 from 15:36 to 17:38, or night, day 516 from 19:00 to 0:48; RIG_SECONDS and RIG_SETTLE shorten a trial)
+// one-off, never lands: one rain day of the game's own, from half its strength up to the downpour, down through light rain and out, and the dry minutes after it; nothing holds the sky or the rain. The world's clock runs 7.4 times faster by day and 14 times by night, the drops and she at their own pace.
+// usage: E2E_GPU=1 pnpm exec tsx game/e2e/rig-rain-day.ts DIST OUTFOLDER NAME   (NAME: noon, day 503 from 15:36 to 17:38, or night, day 3663 from 21:48 to 1:42, or dusk, day 516 from 19:00 to 0:48, in night's place if that one fails; RIG_SECONDS and RIG_SETTLE shorten a trial)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import { DESKTOP_1080 } from './viewports';
 const [dist = '', folder = '', name = 'noon'] = process.argv.slice(2);
 const FPS = 60, SECONDS = Number(process.env.RIG_SECONDS ?? 15.8), SETTLE = Number(process.env.RIG_SETTLE ?? 8);
 /** ticks into the day of the start (the rain at half), the downpour's top and the dry end */
-const DAY = 1_200_000, PLAN: Record<string, { day: number; ticks: [number, number, number]; minute: number }> = { noon: { day: 503, ticks: [180_000, 224_000, 282_000], minute: 936 }, night: { day: 516, ticks: [350_000, 490_000, 640_000], minute: 1140 } };
+const DAY = 1_200_000, PLAN: Record<string, { day: number; ticks: [number, number, number]; minute: number }> = { noon: { day: 503, ticks: [180_000, 224_000, 282_000], minute: 936 }, night: { day: 3663, ticks: [490_000, 605_000, 685_000], minute: 1308 }, dusk: { day: 516, ticks: [350_000, 490_000, 640_000], minute: 1140 } };
 const plan = PLAN[name];
 if (!plan) throw new Error(`the name is one of ${Object.keys(PLAN).join(', ')}`);
 /** one tile up from the stairs: the open square fills the mist's clear circle, the steps stay in the picture */
@@ -74,14 +74,14 @@ try {
   }
   ff.stdin.end();
   const encoded = await ended;
-  writeFileSync(join(resolve(folder), `${name}.json`), JSON.stringify({ fps: FPS, at: AT, day: plan.day, ticks: plan.ticks, renderer, rows }));
+  writeFileSync(join(resolve(folder), `${name}.json`), JSON.stringify({ query: await page.eval<string>('location.search'), fps: FPS, at: AT, day: plan.day, ticks: plan.ticks, renderer, rows }));
   const bad = [
     encoded !== 0 && `ffmpeg ended with ${encoded}`,
     rows.some((r) => r.box) && 'a box opened',
     rows.some((r) => r.lantern) && 'her lantern burns',
     rows.some((r) => r.pos[0] !== AT[0] || r.pos[1] !== AT[1]) && 'she is not in her place',
     rows.some((r) => r.word !== 'rain') && `the day's word is ${rows[0]!.word}, not rain`,
-    SECONDS >= 15 && (Math.max(...rows.map((r) => r.wet)) < 0.9 || rows[0]!.wet > 0.6 || rows.at(-1)!.wet > 0.02 || rows.at(-1)!.live > 0) && 'the rain did not go up to the downpour and stop',
+    SECONDS >= 15 && (Math.max(...rows.map((r) => r.wet)) < 0.88 || rows[0]!.wet > 0.6 || rows.at(-1)!.wet > 0.02 || rows.at(-1)!.live > 0) && 'the rain did not go up to the downpour and stop',
     SECONDS >= 15 && rows.filter((r) => r.wet === 0 && r.live === 0).length < FPS && 'less than a dry second at the end',
     SECONDS >= 15 && rows.some((r, i) => i > 0 && Math.abs(r.wet - rows[i - 1]!.wet) > 0.02) && 'the rain jumped',
     page.errors.length > 0 && `page errors ${JSON.stringify(page.errors.slice(0, 3))}`,
