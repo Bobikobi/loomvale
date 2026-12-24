@@ -49,6 +49,7 @@ import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
+import { nearestHunter, type Threat } from '../telegraph';
 import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
@@ -66,6 +67,8 @@ import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landSt
 const NEIGHBOURS: readonly [number, number][] = [
   [0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1],
 ];
+/** A wolf is drawn this far toward the viewer of its tile's middle, in tiles. */
+const WOLF_FORWARD = 0.4;
 const CHAR_HEIGHT = 1.5;
 const ZOOM_MIN = 4;
 const ZOOM_MAX = 18;
@@ -427,8 +430,8 @@ export class World3D implements WorldView {
       if (p.sign) this.signSpots.push({ slot: p.sign, x: p.x + p.w / 2, y: p.y, label: this.signatureEl(p.sign) });
       // a hazard is drawn from its own sprite: a pit lies flat, a wolf stands
       if (p.hazard) {
-        const wolf = p.hazard.kind === 'predator' ? await this.wolf(p.sprite, p.x + p.w / 2, p.y + p.h / 2 + 0.4) : undefined;
-        const art = wolf?.holder ?? (await this.picture(p.sprite, p.hazard.kind !== 'predator', p.x + p.w / 2, p.y + p.h / 2 + (p.hazard.kind === 'predator' ? 0.4 : 0)));
+        const wolf = p.hazard.kind === 'predator' ? await this.wolf(p.sprite, p.x + p.w / 2, p.y + p.h / 2 + WOLF_FORWARD) : undefined;
+        const art = wolf?.holder ?? (await this.picture(p.sprite, p.hazard.kind !== 'predator', p.x + p.w / 2, p.y + p.h / 2 + (p.hazard.kind === 'predator' ? WOLF_FORWARD : 0)));
         if (art) {
           this.scene.add(art);
           const top = wolf?.height ?? art.scale.y;
@@ -922,7 +925,7 @@ export class World3D implements WorldView {
       const air = this.air.read(s);
       this.stormRain = air.rain;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
       sound.weather(air.rain, wind, false, nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
@@ -1034,6 +1037,12 @@ export class World3D implements WorldView {
     if (Math.abs(night - this.nightMix) < 0.002) return;
     this.nightMix += (night - this.nightMix) * Math.min(1, dt * 2.5);
     this.scenery.setNight(this.nightMix);
+  }
+
+  /** The wolves as the player hears them (telegraph.ts): out while their eyes show, by night. */
+  private threats(s: GameSession): Threat[] {
+    const out = isNight(this.b, s.tick);
+    return this.hazards.filter((h) => h.kind === 'predator').map((h) => ({ id: h.id, kind: 'predator', at: [h.art.position.x, h.art.position.z - WOLF_FORWARD], out }));
   }
 
   /** By day a hazard shows and can be walked around: the wolf sleeps, the pit lies plain. At night the wolf is awake and the pit is lost in the dark. The hour is the kernel's. */
