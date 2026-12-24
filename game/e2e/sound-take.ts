@@ -64,7 +64,8 @@ async function fetchBytes(page: Page, n: number): Promise<Buffer> {
   return Buffer.concat(got);
 }
 const hold = async (page: Page, key: string, ms: number) => { await page.key(key, 'keyDown'); await sleep(ms); await page.key(key, 'keyUp'); };
-const enter = async (page: Page) => { await js(page, `void w.enter('core/elder')`); await page.waitFor('!!__game.world.room && __game.world.room.ready', 'the room', 60_000); };
+const where = async (page: Page, what: string) => { log.push(`${what} ${await page.eval<string>(`JSON.stringify({ cell: __game.world.room?.body.tile(), hearth: __game.sound.state().hearth })`)}`); console.log(log.at(-1)); };
+const enter = async (page: Page, who = 'core/elder') => { await js(page, `void w.enter('${who}')`); await page.waitFor('!!__game.world.room && __game.world.room.ready', 'the room', 60_000); };
 const leave = async (page: Page) => { if (await page.eval<boolean>('!!__game.world.room')) { await js(page, 'w.room.body.place([w.room.grid.door, w.room.grid.rows - 1])'); await hold(page, 'ArrowDown', 700); await page.waitFor('!__game.world.room', 'the street', 20_000); await sleep(1200); } };
 const cell = (page: Page, x: number, y: number) => js(page, `w.room.body.place([${x}, ${y}])`);
 try {
@@ -78,10 +79,13 @@ try {
   await rec(page, '1-rain', async () => { await sleep(6000); await enter(page); await sleep(8000); });
   if (!(await page.eval<boolean>('!!__game.world.room'))) await enter(page);
   await js(page, `w.skyForce = 'clear'`); await sleep(5000);
-  await cell(page, 1, 7); await sleep(600);
-  await rec(page, '2-hearth', async () => { await sleep(3000); await hold(page, 'ArrowRight', 1200); await cell(page, 6, 4); await sleep(5000); await cell(page, 1, 7); await sleep(3000); });
-  await cell(page, 1, 5); await sleep(600);
-  await rec(page, '3-steps', async () => { await hold(page, 'ArrowRight', 2600); await sleep(300); await hold(page, 'ArrowLeft', 2600); await sleep(300); await hold(page, 'ArrowRight', 2600); });
+  // (3, 7) is the first free cell from the bed, and row 7 leads through the kitchen's opening to the hearth
+  await cell(page, 4, 7); await sleep(600);
+  await rec(page, '2-hearth', async () => { await sleep(4000); await hold(page, 'ArrowRight', 2600); await sleep(300); await where(page, 'near'); await sleep(5000); await hold(page, 'ArrowLeft', 2600); await where(page, 'far'); await sleep(3500); });
+  await leave(page);
+  // the shop's floor has a runner up from the door, and boards on both sides of it
+  await enter(page, 'core/trader'); await sleep(1500);
+  await rec(page, '3-steps', async () => { await hold(page, 'ArrowUp', 1300); await where(page, 'runner'); await sleep(400); for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowRight'] as const) { await hold(page, k, 2300); await where(page, k); await sleep(400); } });
   await leave(page);
   await js(page, `${hour(10)}; ${put(17, 7)}`); await sleep(5000);
   await rec(page, '3b-sneak', async () => { await hold(page, 'ArrowDown', 1800); await js(page, 'g.controls.setSneak(true)'); await hold(page, 'ArrowUp', 3500); await js(page, 'g.controls.setSneak(false)'); await sleep(300); });
@@ -93,9 +97,16 @@ try {
     await sleep(1500); await js(page, `p.bag[__last ?? 'core/log'] = 1; g.ui.renderHud()`); await sleep(500); await page.screenshot(`${out}/4-bag-full.png`); await say(page, 'filled'); await sleep(3500);
     await js(page, `p.ground = { ...(p.ground ?? {}), [s.pos.join(',')]: { 'core/log': 1 } }; void g.ui.pickUp('core/log')`); await sleep(400); await say(page, 'refused'); await page.screenshot(`${out}/4-bag-refused.png`); await sleep(2500);
   });
-  await js(page, `for (const id of Object.keys(p.bag)) if (id !== 'core/maru-house-key') delete p.bag[id]; delete p.ground; w.skyForce = 'rain'; const d = g.bundle.params.day_length_ms; const first = 309924 - 8000; window.__strike = first; s.tick = s.tick < first ? first : 1470965 - 8000; ${put(14, 5)}`);
-  await sleep(700); await js(page, `const m = w.alive.find((a) => a.mind.id === 'core/elder'); if (m) { const x = Math.floor(m.x / 16) + 2, y = Math.floor(m.y / 16) + 1; s.pos = [x, y]; p.at = [x, y]; w.placePlayer(x, y); }`); console.log('Maru', await page.eval(`JSON.stringify(__game.world.alive.map((a) => [a.mind.id, a.x / 16, a.y / 16, a.img.visible]))`));
-  await rec(page, '5-strike', async () => { await sleep(13_500); });
+  await js(page, `for (const id of Object.keys(p.bag)) if (id !== 'core/maru-house-key') delete p.bag[id]; delete p.ground; w.skyForce = 'rain'; s.facing = 'left'; ${put(15, 2)}; const strike = [1237173, 1407257, 1739072].find((t) => t - 30000 > s.tick); window.__strike = strike; s.tick = strike - 30000`);
+  // the storm asks for whole rain, so the clock goes to the strike only once it falls whole; that jump is the last one
+  await sleep(1000); await closeBoxes(page); await js(page, `if (s.paused || g.ui.blocking) g.ui.closeAll()`);
+  await page.waitFor('__game.sound.state().beds.rain >= 1', 'the whole rain', 25_000);
+  console.log('Maru', await page.eval(`JSON.stringify(__game.world.alive.map((a) => [a.mind.id, a.x / 16, a.y / 16, a.img.visible]))`), await page.eval('__strike - __game.session.tick'));
+  await rec(page, '5-strike', async () => {
+    const before = await page.eval<number>('__game.sound.thunders'); await js(page, 's.tick = __strike - 5000');
+    for (let i = 0; i < 28; i++) { await sleep(500); if (i > 11 && i < 20) { const l = `maru ${i} ${await page.eval<string>(`JSON.stringify([__game.session.tick - __strike, __game.sound.thunders, __game.world.alive.filter((a) => a.mind.id === 'core/elder').map((a) => [a.shown.ref, a.shown.frame])])`)}`; log.push(l); console.log(l); } }
+    if (!((await page.eval<number>('__game.sound.thunders')) > before)) faults.push('5-strike: no thunder came');
+  });
   await js(page, `w.skyForce = 'clear'; ${hour(22)}; ${put(12, 9)}`); await sleep(6000);
   await rec(page, '6-frogs', async () => { await sleep(8000); await hold(page, 'ArrowUp', 1500); await hold(page, 'ArrowDown', 1500); await sleep(7000); });
   await js(page, put(12, 8)); await sleep(6000);
