@@ -29,10 +29,15 @@ describe('the valley', () => {
   const read = () => ({ map: JSON.parse(readFileSync(new URL('../../content/core/map.json', import.meta.url), 'utf8')).map }) as Bundle;
   const stairs = (b: Bundle) => largeStoneProblems(b).filter((p) => p.message.includes('on a stair')).map((p) => p.where);
 
-  test('no large stone lies on a stair', () => expect(stairs(read())).toEqual([]));
+  test('no large stone lies on a stair or in a narrow way', () => expect(largeStoneProblems(read())).toEqual([]));
   test('the check catches the stone back on 23,22', () => {
     const b = read();
     b.map.stones!.spots[17]!.x = 23;
     expect(stairs(b)).toEqual(['map.stones.spots.17']);
+  });
+  test('the check catches the stone back on the narrow bank, 7,28', () => {
+    const b = read();
+    Object.assign(b.map.stones!.spots[13]!, { x: 7, y: 28 });
+    expect(largeStoneProblems(b).map((p) => p.where)).toEqual(['map.stones.spots.13']);
   });
 });

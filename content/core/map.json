@@ -286,6 +286,12 @@
         "x": 23,
         "y": 22,
         "last_content": "0.1.22"
+      },
+      {
+        "spot": 13,
+        "x": 7,
+        "y": 28,
+        "last_content": "0.1.22"
       }
     ],
     "legend": {
@@ -2715,8 +2721,8 @@
           "kind": "core/stone"
         },
         {
-          "x": 7,
-          "y": 28,
+          "x": 3,
+          "y": 27,
           "kind": "core/large-stone"
         },
         {
