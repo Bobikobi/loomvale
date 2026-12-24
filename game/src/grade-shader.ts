@@ -370,10 +370,17 @@ const vec2 SEC1 = vec2(${Math.cos((SECOND_CENTRES_DEG[1] * Math.PI) / 180).toFix
 const vec2 SEC2 = vec2(${Math.cos((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)}, ${Math.sin((SECOND_CENTRES_DEG[2] * Math.PI) / 180).toFixed(6)});
 const float SEC_COSW = ${Math.cos((SECOND_HALF_DEG * Math.PI) / 180).toFixed(6)};
 const vec2 NEAR_DIR = vec2(${cosDeg(NEAR.centreDeg).toFixed(6)}, ${sinDeg(NEAR.centreDeg).toFixed(6)});
+vec3 strike (vec3 n, float flash) {
+  if (flash <= 0.0) return n;
+  float l = dot(n, LUMA);
+  float up = l < 0.68 ? 0.68 * (1.0 - pow(1.0 - l / 0.68, 1.0 + flash * 10.625)) : l;
+  float g = up / max(l, 0.004);
+  return clamp(n * g * mix(vec3(1.0), vec3(0.95, 1.0, 1.08), clamp((g - 1.0) / 1.5, 0.0, 1.0)), 0.0, 1.0);
+}
 void main () {
   vec4 src = texture2D(uMainSampler, outTexCoord);
   if (uCurve.w <= 0.0) {
-    gl_FragColor = vec4(mix(src.rgb, vec3(src.a), uFlash), src.a);
+    gl_FragColor = vec4(strike(src.rgb, uFlash), src.a);
     return;
   }
   vec3 c = src.a > 0.0 ? src.rgb / src.a : src.rgb;
@@ -433,6 +440,6 @@ void main () {
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
   float keep = body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
   vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
-  gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
+  gl_FragColor = vec4(strike(graded, uFlash) * src.a, src.a);
 }
 `;
