@@ -18510,6 +18510,7 @@
             "wild",
             "combat",
             "starting_gold_mg",
+            "attribute_names",
             "per_point"
           ],
           "properties": {
@@ -23420,6 +23421,39 @@
                   "minimum": 0,
                   "description": "Largest change one decision may make.",
                   "type": "integer"
+                }
+              }
+            },
+            "attribute_names": {
+              "additionalProperties": false,
+              "description": "The one name each attribute goes by on screen, everywhere: the start cards, the level window, the tree and the toasts.",
+              "type": "object",
+              "required": [
+                "might",
+                "senses",
+                "agility",
+                "luck",
+                "stamina",
+                "spirit"
+              ],
+              "properties": {
+                "might": {
+                  "type": "string"
+                },
+                "senses": {
+                  "type": "string"
+                },
+                "agility": {
+                  "type": "string"
+                },
+                "luck": {
+                  "type": "string"
+                },
+                "stamina": {
+                  "type": "string"
+                },
+                "spirit": {
+                  "type": "string"
                 }
               }
             },

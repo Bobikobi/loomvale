@@ -247,6 +247,8 @@ export interface Params {
    */
   combat: { enabled: number; swing_quick_ms: number; swing_standard_ms: number; swing_heavy_ms: number; swing_floor_ms: number; bare_windup_ms: number; bare_base: number; tool_strike_permille: number; windup_min_ms: number; windup_max_ms: number; active_ms: number; rehit_ms: number; bite_div: number; behind_permille: number; weak_permille: number; mercy_ms: number; stun_ms: number; knockback_tiles: number; dodge_tiles: number; dodge_ms: number; dodge_cooldown_ms: number; breath_base: number; breath_per_stamina: number; breath_refill: number; breath_hold_ms: number; attack_breath: number; guard_drain: number; guard_hit_breath: number; dodge_breath: number; breath_stagger_ms: number; guard_stagger_ms: number; engage_tiles: number; leash_tiles: number; give_up_ms: number; claim_lock_ms: number; pay_per_s_mg: number };
   starting_gold_mg: number;
+  /** the one name each attribute goes by on screen */
+  attribute_names: { might: string; senses: string; agility: string; luck: string; stamina: string; spirit: string };
   /** what one attribute point adds; see the params schema */
   per_point: { might: number; senses: number; agility_pct: number; luck_permille: number; stamina: number; spirit: number };
   /** the skill tree: skill points per node size, and the character level each active slot opens at; absent, the tree is closed */
