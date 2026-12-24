@@ -8957,7 +8957,7 @@
         "file": "chars/elf_idle_back.png",
         "w": 128,
         "h": 128,
-        "frames": 6,
+        "frames": 3,
         "density": 4,
         "ramps": [
           "wood",
@@ -8968,7 +8968,7 @@
           "race": "core/elf",
           "view": "back",
           "verb": "idle",
-          "frame_ms": 120,
+          "frame_ms": 240,
           "anchor": [
             64,
             100
@@ -9122,7 +9122,7 @@
         "file": "chars/skeleton_idle_front.png",
         "w": 128,
         "h": 128,
-        "frames": 7,
+        "frames": 1,
         "density": 4,
         "ramps": [
           "stone",
