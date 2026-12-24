@@ -124,9 +124,9 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 
 const T = 16;
 const ART = 4;
-/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 /** art px round a puddles' mirror box in which a piece is looked at closer: its picture at rest may stand a little off its own box */
 const MIRROR_NEAR = 32;
+/** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 /**
