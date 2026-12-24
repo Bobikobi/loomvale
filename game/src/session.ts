@@ -35,6 +35,7 @@ import {
   serialize,
   step,
   weatherOn,
+  worldSky,
 } from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
@@ -537,12 +538,18 @@ export class Session implements GameSession {
     const was = this.skyRead;
     if (was && was.day === day && was.region === region && was.seed === seed && was.sky === sky) return was.word;
     const word = weatherOn(this.bundle, this.state, x, y, day);
-    this.skyRead = { day, region, seed, sky, word };
+    this.skyRead = { day, region, seed, sky, word, draw: worldSky(this.bundle, this.state, x, y, day).draw };
     return word;
   }
 
+  /** The day's own 32 bits over the player's tile, the same for every player: how its rain comes and goes (air.ts `spellsOf`). */
+  skyDraw(): number {
+    this.sky();
+    return this.skyRead!.draw;
+  }
+
   /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
-  private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
+  private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName; draw: number };
 
   /** Ask the kernel without changing anything: would this action be accepted? */
   check(action: Action): string | undefined {

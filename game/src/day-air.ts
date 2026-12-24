@@ -5,13 +5,15 @@
 import { cardAt, dayOf, type Bundle } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
-import { newSteadyAir, steadyAir, steadyCard, type SteadyAir, type SteadyCard } from './air';
+import { airCard, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type Spell, type SteadyAir, type SteadyCard } from './air';
 
 /** What the air is asked for: where the player stands, the tick, and the day's word. */
 export interface UnderSky {
   readonly tick: number;
   readonly pos: readonly number[];
   sky(): WeatherName | undefined;
+  /** the day's own 32 bits, which plan its rain */
+  skyDraw(): number;
 }
 
 export class DayAir {
@@ -24,16 +26,41 @@ export class DayAir {
   /** the share the hour's banks have: the region's on a day of fog, 1 on any other */
   fogLook = 1;
   private readonly cards = new Map<RegionCardDef | undefined, SteadyCard>();
+  /** the whole cards, for the rain's plan; none on a map whose cards write no `air` */
+  private readonly airs = new Map<RegionCardDef | undefined, AirCard | undefined>();
+  /** the plan of the last rain day read, and what it was made from */
+  private plan?: { day: number; draw: number; card: AirCard; spells: readonly Spell[] };
 
   constructor(private readonly b: Bundle) {}
 
-  /** Reads the air at the player's place and tick into `now`. `sky` and `cloud` are what a still or a test holds. */
+  /** Reads the air at the player's place and tick into `now`. `sky` and `cloud` are what a still or a test holds; a held rain is the day's whole rain, so a picture of it does not depend on the hour. */
   read(s: UnderSky, sky?: WeatherName | null, cloud?: number | null): SteadyAir {
     this.region = cardAt(this.b, s.pos[0]!, s.pos[1]!);
     this.word = sky ?? s.sky();
     const card = this.cardOf(this.region);
     this.fogLook = this.word === 'fog' ? card['look.fog'] : 1;
-    return steadyAir(this.word, dayOf(this.b, s.tick), card, this.now, cloud ?? undefined);
+    const day = dayOf(this.b, s.tick);
+    steadyAir(this.word, day, card, this.now, cloud ?? undefined);
+    if (this.word === 'rain' && sky == null) this.moveRain(s, day);
+    return this.now;
+  }
+
+  private moveRain(s: UnderSky, day: number): void {
+    const card = this.airOf(this.region);
+    if (!card) return;
+    const length = this.b.params.day_length_ms;
+    const draw = s.skyDraw();
+    if (this.plan?.day !== day || this.plan.draw !== draw || this.plan.card !== card) this.plan = { day, draw, card, spells: spellsOf({ word: 'rain', draw }, card, length) };
+    rainNow(this.plan.spells, card, draw, s.tick - day * length, length, this.now);
+  }
+
+  private airOf(own: RegionCardDef | undefined): AirCard | undefined {
+    if (!this.airs.has(own)) {
+      const { card: id, cards } = this.b.map;
+      const base = cards?.find((c) => c.id === id);
+      this.airs.set(own, base?.air ? airCard(base, own) : undefined);
+    }
+    return this.airs.get(own);
   }
 
   private cardOf(own: RegionCardDef | undefined): SteadyCard {
