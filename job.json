@@ -1,0 +1,13 @@
+{
+  "id": "fix-a-press-is-kept-20261224T224524-8c3d",
+  "kind": "test",
+  "ref": "fix/a-press-is-kept",
+  "sha": "66daa6ee38414373f2119e4c2510cb72c3661e12",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [],
+  "stage": "handover"
+}
