@@ -58,6 +58,8 @@ export interface Found {
   poseTravel?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
+  /** The frames in which the body hides the hand, and what it holds with it. */
+  handHidden?: readonly number[];
   /** The lean and layer that go with each `hand` point in a work clip. */
   handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
@@ -127,9 +129,9 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
+  const { travel_mpx, hand, hand_hidden, hand_tool, frame_ms, anchor, lead } = info.clip;
   return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_hidden ? { handHidden: hand_hidden } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
@@ -143,29 +145,32 @@ export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number)
   return pts[Math.min(pts.length - 1, Math.floor(elapsed / found.frame_ms))]!;
 }
 
+/** Whether the body hides the hand in the frame that shows `elapsed` ms into the clip. */
+export function handHiddenAt(found: Pick<Found, 'handHidden' | 'frame_ms'>, elapsed: number): boolean {
+  return found.handHidden?.includes(Math.floor(elapsed / found.frame_ms)) ?? false;
+}
+
 export interface ToolHand {
   point: [number, number];
   angle: number;
   layer: 'front' | 'behind';
 }
 
-/** A work hand follows the same points as a stone. The lean takes the shorter arc, and the drawn frame owns the layer. */
+/**
+ * The hand that holds a work tool: the point, the lean and the layer of the frame that shows, held until the next frame. A thrown or carried stone glides
+ * between the points (`handAt`); a tool in a drawn fist may not, or it leaves the fist while the drawing stands still (67 screen px on a 100 ms frame).
+ */
 export function toolHandAt(found: Found, elapsed: number, loop: boolean, into?: ToolHand): ToolHand | undefined {
   const track = found.handTool;
   const points = found.hand;
   if (!track || track.length !== found.frames || points?.length !== found.frames || !(elapsed >= 0) || !(found.frame_ms > 0)) return undefined;
   const age = elapsed / found.frame_ms;
-  const at = loop ? age % found.frames : Math.min(age, found.frames - 1);
-  const frame = Math.floor(at);
-  const next = loop ? (frame + 1) % found.frames : Math.min(frame + 1, found.frames - 1);
+  const frame = Math.floor(loop ? age % found.frames : Math.min(age, found.frames - 1));
   const [angle, layer] = track[frame]!;
-  const turn = ((track[next]![0] - angle + 540) % 360) - 180;
-  const a = points[frame]!, b = points[next]!;
-  const u = at - frame;
   const hand: ToolHand = into ?? { point: [0, 0], angle: 0, layer };
-  hand.point[0] = a[0] + (b[0] - a[0]) * u;
-  hand.point[1] = a[1] + (b[1] - a[1]) * u;
-  hand.angle = angle + turn * u;
+  hand.point[0] = points[frame]![0];
+  hand.point[1] = points[frame]![1];
+  hand.angle = angle;
   hand.layer = layer;
   return hand;
 }
@@ -426,19 +431,23 @@ export class ClipPlayer {
     this.laid = false;
   }
 
-  /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
-  frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
+  /**
+   * The current sheet and frame. A held tool's pose is reused and follows the work tick. `waiting`: the work's next piece is asked for and not begun,
+   * so a clip with a tool stays on its last picture, tool in hand, until that piece starts it again or the work ends (`stop`).
+   */
+  frameAt(now: number, workTick = now, waiting = false): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
     const sceneNow = now;
     if (r.tool) now = workTick;
     let age = now - r.start;
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
+    if (waiting && r.tool) age = Math.min(age, (r.lasts ?? r.found.frames * r.found.frame_ms) - 1);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
       this.uncover();
       this.trace?.push({ e: 'end', at: now });
-      return this.run ? this.frameAt(sceneNow, workTick) : undefined;
+      return this.run ? this.frameAt(sceneNow, workTick, waiting) : undefined;
     }
     if (this.trace && frame !== this.shown) this.trace.push({ e: 'frame', frame, at: now });
     this.shown = frame;

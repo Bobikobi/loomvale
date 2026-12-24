@@ -1,5 +1,5 @@
 // a lit torch thrown by a race and burning where it fell, one take after another, on its own clock (a trial rig, never merged):
-// E2E_GPU=1 tsx tools/torch-clip.mts <built game> <out folder> elf,left,780 skeleton,back,1260 ...   (race, view left|back, minute of the day)
+// E2E_GPU=1 tsx tools/torch-clip.mts <built game> <out folder> elf,left,780 skeleton,back,1260 ...   (race, view left|back, minute of the day, charge in ms if not the view's own)
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -20,13 +20,15 @@ if (takes.length > 1) {
   }
   process.exit(bad ? 1 : 0);
 }
-const [who, VIEW = 'left', minute = '780'] = takes[0]!.split(',');
+const [who, VIEW = 'left', minute = '780', charge] = takes[0]!.split(',');
 const RACE = `core/${who}`;
 const MINUTE = Number(minute);
-const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}`);
+const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}${charge ? `-${charge}` : ''}`);
 // open ground outside the town (the kernel's own flight says so): the end of the road below the town, thrown west; the south heath, thrown north. `held` is the charge in ms: 3 tiles to the
 // side and 2 away from the viewer, so the torch comes to rest inside the frame (a full throw goes 5 tiles, past the edge of a 1920 x 1080 frame)
-const { spots, facing, held } = { left: { spots: [[30, 7], [37, 10], [38, 10], [37, 8]], facing: 'left', held: 350 }, back: { spots: [[33, 27], [38, 10], [38, 11], [32, 15]], facing: 'up', held: 100 } }[VIEW]!;
+const { spots, facing, held: usual } = { left: { spots: [[30, 7], [37, 10], [38, 10], [37, 8]], facing: 'left', held: 350 }, back: { spots: [[33, 27], [38, 10], [38, 11], [32, 15]], facing: 'up', held: 100 } }[VIEW]!;
+// a fourth part of the take is its own charge in ms (a short one comes down inside the day mist's clear circle)
+const held = Number(charge ?? usual);
 mkdirSync(join(out, 'frames'), { recursive: true });
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };

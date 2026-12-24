@@ -1307,6 +1307,18 @@
                         "maxItems": 2
                       }
                     },
+                    "hand_hidden": {
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "uniqueItems": true,
+                      "description": "The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.",
+                      "type": "array",
+                      "items": {
+                        "minimum": 0,
+                        "maximum": 63,
+                        "type": "integer"
+                      }
+                    },
                     "hand_tool": {
                       "minItems": 1,
                       "maxItems": 64,

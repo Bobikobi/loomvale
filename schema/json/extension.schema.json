@@ -18609,6 +18609,7 @@
             "wild",
             "combat",
             "starting_gold_mg",
+            "attribute_names",
             "per_point"
           ],
           "properties": {
@@ -23567,6 +23568,39 @@
                 }
               }
             },
+            "attribute_names": {
+              "additionalProperties": false,
+              "description": "The one name each attribute goes by on screen, everywhere: the start cards, the level window, the tree and the toasts.",
+              "type": "object",
+              "required": [
+                "might",
+                "senses",
+                "agility",
+                "luck",
+                "stamina",
+                "spirit"
+              ],
+              "properties": {
+                "might": {
+                  "type": "string"
+                },
+                "senses": {
+                  "type": "string"
+                },
+                "agility": {
+                  "type": "string"
+                },
+                "luck": {
+                  "type": "string"
+                },
+                "stamina": {
+                  "type": "string"
+                },
+                "spirit": {
+                  "type": "string"
+                }
+              }
+            },
             "per_point": {
               "additionalProperties": false,
               "description": "What one point in an attribute adds: weight limit (might), tiles of dig-hint distance (senses), a fifth of a fight blow's percent off every work interval, inside the power cap (agility), permille on rare and legendary finds inside the power cap (luck), and fullness (stamina). Spirit is defined and read by no rule yet: its first readers come with the night layer and the tree.",
@@ -26087,6 +26121,18 @@
                             "additionalItems": false,
                             "minItems": 2,
                             "maxItems": 2
+                          }
+                        },
+                        "hand_hidden": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "uniqueItems": true,
+                          "description": "The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.",
+                          "type": "array",
+                          "items": {
+                            "minimum": 0,
+                            "maximum": 63,
+                            "type": "integer"
                           }
                         },
                         "hand_tool": {

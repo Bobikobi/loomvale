@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dateScript } from './fixed-date';
 
 const CHROME_NAMES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
 
@@ -327,6 +328,7 @@ export class Page {
       mobile: viewport.mobile,
     });
     if (viewport.mobile) await this.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await this.send('Page.addScriptToEvaluateOnNewDocument', { source: dateScript() });
     if (WARP > 1) await this.send('Page.addScriptToEvaluateOnNewDocument', { source: WARP_CLOCK });
     // E2E_CPU_SLOWDOWN=4 makes a fast machine render as slowly as CI does
     const slowdown = Number(process.env.E2E_CPU_SLOWDOWN ?? 1);

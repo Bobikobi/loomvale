@@ -753,6 +753,14 @@
         15
       ]
     },
+    "attribute_names": {
+      "might": "Might",
+      "senses": "Keen eyes",
+      "agility": "Quick hands",
+      "luck": "Luck",
+      "stamina": "Stamina",
+      "spirit": "Spirit"
+    },
     "per_point": {
       "might": {
         "value": 10,

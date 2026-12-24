@@ -11,15 +11,16 @@ import { stoneMotion } from '../src/stone-art';
 import { torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
 
-interface Piece { alive: boolean; x: number; y: number; depth?: number }
+interface Piece { alive: boolean; x: number; y: number; depth?: number; visible: boolean }
 const made: Piece[] = [];
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const piece = (_scene: unknown, x: number, y: number) => {
-    const o: Record<string, unknown> = { alive: true, x, y, width: 128, height: 128 };
+    const o: Record<string, unknown> = { alive: true, visible: true, x, y, width: 128, height: 128 };
     for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame']) o[m] = () => o;
     o.setPosition = (px: number, py: number) => Object.assign(o, { x: px, y: py });
     o.setDepth = (depth: number) => Object.assign(o, { depth });
+    o.setVisible = (visible: boolean) => Object.assign(o, { visible });
     o.destroy = () => { o.alive = false; };
     made.push(o as unknown as Piece);
     return o;
@@ -102,7 +103,7 @@ describe('the torch on the ground', () => {
     made.length = 0;
     const lights: Light[] = [];
     const light = { add: (l: Light) => { const kept = { ...l, on: true }; lights.push(kept); return kept; } } as unknown as LightLayer;
-    const shadows: Piece[] = [];
+    const shadows: Omit<Piece, 'visible'>[] = [];
     const ellipse = (x: number, y: number) => {
       const o = { alive: true, x, y, setDepth: (depth: number) => Object.assign(o, { depth }), destroy: () => { o.alive = false; } };
       shadows.push(o);
@@ -200,6 +201,18 @@ describe('the torch on the ground', () => {
     expect(flameFoot(0, 0, 0, 1)).toEqual({ x: 0, y: -5.5 });
     expect(flameFoot(0, 0, LYING_TURN, 1).x).toBeCloseTo(4);
     expect(flameFoot(0, 0, LYING_TURN, 1).y).toBeCloseTo(-1.5);
+  });
+
+  test('while the body hides the hand its flame is not drawn and its light stays; it shows again with the hand', () => {
+    const { torches } = layer();
+    const s = thrown();
+    const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1, depth: 46 };
+    const seen = [false, true, false].map((hidden) => {
+      torches.frame(s, s.tick, 0, 5, () => false, [{ ...air, hidden }]);
+      expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', share: 1 })]);
+      return made.map((o) => o.visible);
+    });
+    expect(seen).toEqual([[true], [false], [true]]);
   });
 
   test('its picture and its flame are in the kit', () => {

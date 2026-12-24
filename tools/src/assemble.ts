@@ -311,6 +311,7 @@ export function flattenParams(p: ParamsBody): Params {
       town_keep_night: p.wild.town_keep_night.value,
     },
     starting_gold_mg: p.starting_gold_mg.value,
+    attribute_names: p.attribute_names,
     per_point: {
       might: p.per_point.might.value,
       senses: p.per_point.senses.value,
@@ -518,6 +519,11 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       // a hand is one point a frame from the first: more points than frames would name frames the clip does not have
       if (s.clip.hand && s.clip.hand.length > s.frames) {
         issues.push({ file, where: `${where}.hand`, message: `${s.clip.hand.length} hand points for ${s.frames} frames: a hand is at most one point a frame`, level: 'error' });
+      }
+      // a hidden frame still has its point, where a light in the hand stays
+      const beyond = s.clip.hand_hidden?.find((frame) => frame >= (s.clip!.hand?.length ?? 0));
+      if (beyond !== undefined) {
+        issues.push({ file, where: `${where}.hand_hidden`, message: `frame ${beyond} has no hand point: a hidden frame is one of the hand's`, level: 'error' });
       }
       if (s.clip.hand_tool) {
         if (s.clip.hand_tool.length !== s.frames || s.clip.hand?.length !== s.frames) {

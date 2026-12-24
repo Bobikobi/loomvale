@@ -50,6 +50,8 @@ export interface AirTorch {
   share: number;
   /** where its stick is drawn: the flame stands just over it */
   depth: number;
+  /** the body hides the hand that holds it: no flame is drawn, its light stays */
+  hidden?: boolean;
 }
 
 interface Shown {
@@ -122,6 +124,7 @@ export class LyingTorches {
       // the flicker of the one it will be on the ground, so its light does not jump as it lands
       if (!v) this.shown.set(id, (v = this.burn(flying[i] ? seedOf(flying[i]!) : 101)));
       this.lay(v, flameFoot(at.x, at.y, at.turn, T / 64), at.ground, at.share);
+      v.flame?.setVisible(!at.hidden);
       v.depth = at.depth + 0.001;
     });
     for (const [id, v] of this.shown) {

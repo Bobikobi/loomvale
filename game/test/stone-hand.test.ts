@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
-import { handAt, handWorld } from '../src/clips';
+import { readPng } from '../../tools/src/pngcache';
+import { handAt, handHiddenAt, handWorld } from '../src/clips';
 import { stoneMotion } from '../src/stone-art';
 
-type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][] };
+type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; hand_hidden?: number[] };
 type Sprite = { file: string; w: number; h: number; frames: number; clip?: Clip };
 const KIT = join(REPO_ROOT, 'content', 'kit', 'core');
 const sprites = (JSON.parse(readFileSync(join(KIT, 'kit.json'), 'utf8')) as { kit: { sprites: Record<string, Sprite> } }).kit.sprites;
@@ -43,6 +44,24 @@ describe('the hand points are data beside the clips', () => {
     }
   });
 
+  test('a throwing hand lies on the drawn figure in every frame its body does not hide it in', () => {
+    for (const race of RACES) {
+      for (const view of VIEWS) {
+        const { file, w, clip } = cell(race, 'throw', view);
+        const png = readPng(join(KIT, file));
+        const hidden = clip!.hand_hidden ?? [];
+        const off = clip!.hand!.flatMap(([x, y], frame) => {
+          let near = false;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near ||= png.data[((y + dy) * png.width + frame * w + x + dx) * 4 + 3]! > 0;
+          return near || hidden.includes(frame) ? [] : [frame];
+        });
+        expect(off, `${race} throw ${view}`).toEqual([]);
+        // the hand that opens is always seen: a thing never leaves a hidden hand
+        expect(hidden, `${race} throw ${view}`).not.toContain(clip!.hand!.length - 1);
+      }
+    }
+  });
+
   test('the push begins where the carry left the stone: its first point is the carry\'s standing point in the push sheet\'s own frame', () => {
     for (const race of RACES) {
       for (const view of VIEWS) {
@@ -66,6 +85,11 @@ describe('the hand stands where its frame draws it', () => {
     expect(handAt(found, 199)).toEqual([10, 20]);
     expect(handAt(found, 200)).toEqual([30, 20]);
     expect(handAt(found, 9999)).toEqual([30, 20]);
+  });
+  test('the body hides it through the whole of a hidden frame and in no other', () => {
+    const behind = { frame_ms: 100, handHidden: [1] };
+    expect([0, 99, 100, 199, 200].map((ms) => handHiddenAt(behind, ms))).toEqual([false, false, true, true, false]);
+    expect(handHiddenAt({ frame_ms: 100 }, 100)).toBe(false);
   });
   test('a clip with no hand, or not begun, has none', () => {
     expect(handAt({ frame_ms: 100 }, 10)).toBeUndefined();
