@@ -172,6 +172,21 @@ export function lampStep(t: number, lamp: readonly [number, number, number]): [n
   return [at(0), at(1), at(2)];
 }
 
+/** `light` at `keep` of its brightness, still in the lamp's steps: a pale board under the lintel goes down to the bars' brown, where the pale colour only made darker turns olive. */
+export function lampDim(light: readonly [number, number, number], keep: number, lamp: readonly [number, number, number]): [number, number, number] {
+  const want = lumaOf(...light) * keep;
+  const steps = [...STEPS, lamp];
+  const [r, g, b] = steps[0]!;
+  const low = lumaOf(r, g, b);
+  if (want <= low) return [(r * want) / low, (g * want) / low, (b * want) / low];
+  for (let i = 1; i < steps.length; i++) {
+    const a = lumaOf(...steps[i - 1]!);
+    const z = lumaOf(...steps[i]!);
+    if (want <= z) return lampStep((i - 1 + (want - a) / (z - a)) / (steps.length - 1), lamp);
+  }
+  return [...lamp];
+}
+
 /**
  * How much of the sill's light lies on the floor row `r` (0 at the sill, up to FLOOR_DEPTH - 1) at column `x` of a box `w` wide: 0 outside the strip, which is widest at the sill and
  * loses PATCH_NARROW of a column per row from each side, and falls from 1 at the sill to 0 at FLOOR_DEPTH. The wall's thickness on the far side (`far` < REVEAL_COLS) takes none.
@@ -216,8 +231,8 @@ export function insideAt(inside: readonly [number, number, number], x: number, y
 }
 
 /**
- * The warm light of a lit room, as an unlit image over the freed part of the opening (the manager, 19.12: at night with the house's window lit the room itself is lit, warm and even,
- * brightest by the shelf and the middle, a little spilling over the sill; with the window dark the room is dark). The image's alpha (0-255): ROOM_BASE everywhere in the opening, rising
+ * The warm light of a lit room, as an unlit image over the freed part of the opening (the manager, 19.12: at night with the house's window lit the room itself is lit, warm,
+ * its colours darker toward the lintel, a little spilling over the sill; with the window dark the room is dark). The image's alpha (0-255): ROOM_BASE everywhere in the opening, rising
  * to ROOM_PEAK in the middle (an ellipse), the far jamb's REVEAL_COLS columns at ROOM_JAMB of that, and SPILL_UPPER / SPILL_LOWER on the two threshold rows. ROOM_PEAK stays under GLOW_FLOOR, so
  * the room is never brighter than the lit window beside the door.
  */
@@ -255,7 +270,6 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
         const o = (y * w + x) * 4;
         let a: number;
         let light: readonly [number, number, number] = lamp;
-        let keep = 1;
         if (y >= oh) a = y === oh ? SPILL_UPPER : SPILL_LOWER;
         else {
           const cell = roomCell(room, x, y, w, h, hinge);
@@ -265,12 +279,11 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
           const bump = Math.max(0, 1 - (dx * dx + dy * dy));
           a = ROOM_BASE + (ROOM_PEAK - ROOM_BASE) * bump;
           if (far < REVEAL_COLS) a *= ROOM_JAMB;
-          light = lampStep((lumaOf(...cell.px) - lo) / Math.max(1, hi - lo), lamp);
-          keep = fall;
+          light = lampDim(lampStep((lumaOf(...cell.px) - lo) / Math.max(1, hi - lo), lamp), fall, lamp);
         }
-        out[o] = Math.round(light[0] * keep);
-        out[o + 1] = Math.round(light[1] * keep);
-        out[o + 2] = Math.round(light[2] * keep);
+        out[o] = Math.round(light[0]);
+        out[o + 1] = Math.round(light[1]);
+        out[o + 2] = Math.round(light[2]);
         out[o + 3] = Math.round(a);
       }
     }
