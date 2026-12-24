@@ -861,10 +861,13 @@ export function poolLevelAt(x: number, y: number, lights: readonly { x: number; 
   return best;
 }
 
+/** The open light's level at the feet from which it counts whole (openShare): under it lies the last sixth of the pool. */
+const OPEN_WHOLE = 0.2;
+
 /**
  * How much of the pools' light at a townsperson's feet (`x`, `foot`, art px of the land) comes from an open light, one she holds or a fire, 0..1: the strongest one's level there over that and the strongest
- * other light's. All of it where no street lamp or window reaches, less as one joins, so nobody jumps when she walks up. At the lights' steady radius (no flicker): only what the body's key already holds
- * moves it.
+ * other light's. All of it where no street lamp or window reaches, less as one joins. An open light under OPEN_WHOLE at the feet counts by degrees from nothing: a lamp may light a shoulder and not the feet,
+ * and the first touch of her pool would else double it at once. At the lights' steady radius, so the flame's flicker does not move it.
  */
 export function openShare(x: number, foot: number, lights: readonly CasterLight[]): number {
   let open = 0;
@@ -877,7 +880,7 @@ export function openShare(x: number, foot: number, lights: readonly CasterLight[
     if (l.open) open = Math.max(open, level);
     else other = Math.max(other, level);
   }
-  return open > 0 ? open / (open + other) : 0;
+  return open > 0 ? (open / (open + other)) * Math.min(1, open / OPEN_WHOLE) : 0;
 }
 
 /**

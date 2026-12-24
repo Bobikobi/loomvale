@@ -29,6 +29,17 @@ describe('how much of the light at the feet is an open one', () => {
     expect(was).toBeGreaterThan(0.4);
     expect(was).toBeLessThan(0.7);
   });
+  test('at the edge of her pool it starts from nothing, a lamp that lights a shoulder and not the feet included', () => {
+    const lamp = at(100 + R + 5);
+    let was = 0;
+    for (let x = 100 - R - 5; x <= 100; x++) {
+      const s = openShare(100, 100, [lamp, torch(x)]);
+      expect(s - was, `${x}`).toBeLessThan(0.08);
+      expect(s).toBeGreaterThanOrEqual(was);
+      was = s;
+    }
+    expect(was).toBe(1);
+  });
   test('the flame\'s flicker does not move it: it is read at the steady radius', () => {
     const lamp = at(120);
     const now = (r: number): number => openShare(100, 100, [lamp, torch(180, { R: r, steady: R })]);
