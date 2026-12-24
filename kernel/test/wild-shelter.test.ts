@@ -137,14 +137,11 @@ describe('one animal in the rain', () => {
   test('a bird on the wing to its tree or down from it still turns away from a crash and from her', () => {
     for (const cover of [[32, 20] as Tile, undefined]) {
       for (const why of ['her', 'trunk'] as const) {
-        const c = standing({ at: [22, 20], state: 'ROOST', way: airWay([22, 20], [32, 20], OPEN.open), ...(cover ? { cover } : {}) });
-        let fled = false;
-        for (let i = 0; i < 3 && !fled; i++) {
-          think(CROW, c, view(OPEN, { anchorAt: HOME, tick: i * THINK_MS, rain: !!cover, shelter: trees([32, 20]),
-            ...(why === 'her' ? { player: player([26, 20], 5) } : { noises: [{ at: [26, 20] as Tile, r: WILD.loud }] }) }));
-          fled = c.state === 'FLEE';
-        }
-        expect(fled, `${why}, ${cover ? 'up' : 'down'}`).toBe(true);
+        // it has had her in its eye for five thinks: one more and it goes, as from the ground
+        const c = standing({ at: [22, 20], state: 'ROOST', count: 5, way: airWay([22, 20], [32, 20], OPEN.open), ...(cover ? { cover } : {}) });
+        think(CROW, c, view(OPEN, { anchorAt: HOME, rain: !!cover, shelter: trees([32, 20]),
+          ...(why === 'her' ? { player: player([26, 20], 5) } : { noises: [{ at: [26, 20] as Tile, r: WILD.loud }] }) }));
+        expect(c.state, `${why}, ${cover ? 'up' : 'down'}`).toBe('FLEE');
         expect(c.way).toBeUndefined();
       }
     }

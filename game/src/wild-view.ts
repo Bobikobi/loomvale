@@ -103,20 +103,21 @@ export interface WildFlight {
   end?: number;
 }
 
-/** Follow the displayed flight, an escape or a bird's way to a crown and down again (ROOST), through its terminal think, even if it covers only one tile or ends in a look back. One that comes out of a crown is `aloft` from its first frame. */
+/** Follow the displayed flight, an escape or a bird's way to a crown and down again (ROOST), through its terminal think, even if it covers only one tile or ends in a look back. One that comes out of a crown is `aloft` from its first frame, also when it is down within that think. */
 export function wildFlightAt(previous: WildFlight | undefined, state: Creature['state'], last: number, path: WildDrawn,
   tick: number, now: number, leadMs: number, standingHeight: (heading: WildDrawn['heading']) => number, aloft = false): WildFlight | undefined {
   if (last < 0 || !leadMs) return undefined;
   const prior = previous && last >= previous.last && last - previous.last <= THINK_MS ? previous : undefined;
   const moving = path.tiles > 0 && tick < last + THINK_MS;
+  const begun = (start: number): WildFlight => ({ start, last, heading: path.heading, height: standingHeight(path.heading) });
   if (state === 'FLEE' || state === 'ROOST') {
     if (prior && prior.end === undefined) return { ...prior, last, heading: moving ? path.heading : prior.heading };
-    if (moving) return { start: aloft ? now - leadMs : now, last, heading: path.heading, height: standingHeight(path.heading) };
-    return undefined;
+    return moving ? begun(aloft ? now - leadMs : now) : undefined;
   }
-  if (!prior) return undefined;
-  const end = prior.end ?? last + (path.tiles > 0 ? THINK_MS : leadMs);
-  return tick < end ? { ...prior, last, end, heading: moving ? path.heading : prior.heading } : undefined;
+  const flown = prior ?? (aloft && moving ? begun(now - leadMs) : undefined);
+  if (!flown) return undefined;
+  const end = flown.end ?? last + (path.tiles > 0 ? THINK_MS : leadMs);
+  return tick < end ? { ...flown, last, end, heading: moving ? path.heading : flown.heading } : undefined;
 }
 
 /** The time constant of a flight's corners, in ms: the drawn point follows the tile path through a lag of this size, so a corner is turned from a tenth to nine tenths of the way round in 150 ms. */

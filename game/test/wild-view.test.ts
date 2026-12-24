@@ -250,6 +250,14 @@ describe('a bird goes up into a crown in the rain and comes out of it', () => {
     expect(wildFlightLift(out, last, 5_000, lead, 75)).toBe(HEIGHT);
   });
 
+  test('one that is down within the think it came out in is seen to fly down all the same', () => {
+    const out = wildFlightAt(undefined, 'IDLE', last, path, last, 5_000, lead, () => HEIGHT, true)!;
+    expect(out.end).toBe(last + THINK_MS);
+    expect(wildFlightLift(out, last, 5_000, lead, 75)).toBe(HEIGHT);
+    expect(wildFlightLift(out, last + THINK_MS - 1, 5_000 + THINK_MS - 1, lead, 75)).toBeLessThan(1);
+    expect(wildFlightAt(out, 'IDLE', last, path, last + THINK_MS, 5_000 + THINK_MS, lead, () => HEIGHT)).toBeUndefined();
+  });
+
   test('over its tile its middle is at the middle of the crown and behind its leaves; out of reach nothing is changed', () => {
     const there = drawn(8, 5, 1);
     expect(there.near).toBe(1);
