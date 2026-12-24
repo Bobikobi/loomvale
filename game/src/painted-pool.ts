@@ -1034,7 +1034,8 @@ export class PaintedPool {
           // no light of its own to stand with: its slot is empty, or holds a piece that has left
           if (!had?.raster || had.place === undefined || keyHead(had.place) !== keyHead(casterKeys[c]!) || o?.dark) return 1e9 + (o?.waited ?? 0);
           if (o && o.waited >= STEADY_WAIT) return 1e6 + o.waited;
-          return had.level ? Math.abs(levels[c]!.mean - had.level.mean) : 0;
+          // under one light the wait decides, so pieces whose covers alone change each get their turn
+          return (had.level ? Math.abs(levels[c]!.mean - had.level.mean) : 0) + (o?.waited ?? 0) * 1e-6;
         });
         order.sort((a, b) => ranks[b]! - ranks[a]! || a - b);
       }
