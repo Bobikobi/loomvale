@@ -124,7 +124,7 @@ The light module (#234, #241) holds the hour. This section adds the laws that be
 - **Indoors** (the shop interiors, the houses, the hall): every layer of the world outside reaches a room, each in the way walls and a window let it in; nothing falls on the floor and nothing is copied from the valley as it is (DECISIONS 2026-12-24, "A room has every layer of the world"). The room's light is its own lamps and windows: a window pool on the floor in the daytime at the hour's tint, the lamps' pools from dusk. A storm outside is heard, and lightning flashes the window pool.
   - **Sound:** what sounds outside (the night, the stream, a fire, a far howl, the rain, the wind, the thunder) comes through the walls quieter and without its highs, one share for all of the place's sounds (`audio/beds.ts`, `Walls`). No dread comes into a house. The room has its own voices over that: its fire, louder as the player comes near, and their steps on the boards, softer on a cloth (`room-sound.ts`).
 - **The moon:** a full moon lifts the wild's night from 92% to 88% and shows the ground's shape; a new moon leaves 92%. The phase comes from the real date (the year is the real year). Polish, after the night's final level is set by the owner in the live game.
-- **Both doors:** the 3D client reads the same hour table, the same weather and the same climate table for its ambient light, its fog distance and its sky colour, as ratios (STYLE, "Both doors").
+- **Both doors:** the 3D client reads the same hour table, the same weather and the same climate table for its ambient light, its fog distance and its sky colour, as ratios (STYLE, "The 3D door is locked"). (The 3D door is locked, 2026-12-24: nothing there is owed.)
 
 ## 6. The colour of nature, as one formula
 
