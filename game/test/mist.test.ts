@@ -2,12 +2,17 @@
  * B2's mist (NEXT 16 a, OPENING_REVIEW section 5): criteria 1 and 2 on the raster the game itself
  * draws (src/mist.ts), for each of the three wake pockets, read pixel by pixel and not by eye.
  */
+import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, moteAt } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, MOTE_BESIDE, moteAt, moteInk } from '../src/mist';
+import { ART_PX } from '../src/walking';
+import overlay from '../src/generated/cast-scale.json';
+import { CONTENT_DIR } from '../../tools/src/load';
+import { readPng } from '../../tools/src/pngcache';
 import { loadBundle, seedFor } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -203,6 +208,51 @@ describe("the north meadow's mote", () => {
   test('it goes with the character and rests on the find once it is within reach', () => {
     expect(moteAt([9, 14], [11, 19], 5)).not.toEqual({ x: 11.5, y: 19.5 });
     expect(moteAt([10, 17], [11, 19], 5)).toEqual({ x: 11.5, y: 19.5 });
+  });
+
+  test('on a painted land it stands beside the find from the moment the find is within reach, and gets there without a jump', () => {
+    const at = (d: number) => moteAt([11 - d, 19], [11, 19], 5, MOTE_BESIDE);
+    for (const d of [5, 3, 1, 0]) {
+      expect(at(d).x).toBeCloseTo(11.5 + MOTE_BESIDE[0]);
+      expect(at(d).y).toBeCloseTo(19.5 + MOTE_BESIDE[1]);
+    }
+    expect(at(7).y).toBe(19.5);
+    for (let d = 7; d > 0; d -= 0.05) expect(Math.hypot(at(d).x - at(d - 0.05).x, at(d).y - at(d - 0.05).y)).toBeLessThan(0.08);
+  });
+
+  test('the painted mote is a star of 15 art px: a white heart, a ring of gold, four arms one pixel wide that fade', () => {
+    const r = (MOTE_ART_PX - 1) / 2;
+    expect([moteInk(0, 0), moteInk(1, 1), moteInk(2, 1), moteInk(2, 2).alpha]).toEqual([{ gold: false, alpha: 1 }, { gold: false, alpha: 1 }, { gold: true, alpha: 1 }, 0]);
+    for (let d = 3; d <= r; d++) {
+      expect(moteInk(d, 0).alpha).toBeLessThan(moteInk(d - 1, 0).alpha);
+      expect([moteInk(d, 1).alpha, moteInk(-1, d).alpha]).toEqual([0, 0]);
+    }
+    expect(moteInk(r, 0).alpha).toBeGreaterThan(0);
+  });
+
+  test('the star touches no find that lies on the ground', () => {
+    const finds = new Set(Object.values(b.treasures).filter((t) => !t.tool).map((t) => b.items[t.finds[0]!.item]!.sprite!));
+    expect(finds.size).toBeGreaterThan(3);
+    const [cos, sin] = [Math.cos((-FIND_LIES.tilt * Math.PI) / 180), Math.sin((-FIND_LIES.tilt * Math.PI) / 180)];
+    const r = (MOTE_ART_PX - 1) / 2;
+    for (const ref of finds) {
+      const png = readPng(join(CONTENT_DIR, 'kit', 'core', `${ref.split(':')[1]}.png`));
+      const cast = (overlay as Record<string, { density?: number; ground_permille?: number }>)[ref];
+      // art pixels (four a world pixel) to the picture's own pixels
+      const px = (cast?.density ?? 4) / 4 / ((cast?.ground_permille ?? 1000) / 1000);
+      const touched: string[] = [];
+      for (let y = -r; y <= r; y++) {
+        for (let x = -r; x <= r; x++) {
+          if (moteInk(x, y).alpha === 0) continue;
+          const ax = (MOTE_BESIDE[0] * ART_PX + x) * px;
+          const ay = (MOTE_BESIDE[1] * ART_PX + y) * px;
+          const u = Math.floor(png.width / 2 + ax * cos - ay * sin);
+          const v = Math.floor(png.height / 2 + ax * sin + ay * cos);
+          if (u >= 0 && v >= 0 && u < png.width && v < png.height * FIND_LIES.shown && png.data[(v * png.width + u) * 4 + 3]! >= 8) touched.push(`${x},${y}`);
+        }
+      }
+      expect(touched, ref).toEqual([]);
+    }
   });
 
   test('the glint hides in solid mist at wake, so the mote is its only sign', () => {

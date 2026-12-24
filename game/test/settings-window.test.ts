@@ -152,7 +152,7 @@ function mockWindows(): { ui: UI; root: MiniElement } {
   }) as UI;
   app.bundle = {
     tag: 'test-bundle', map: { width: 1, height: 1, slots: [], ground: ['.'], legend: {}, props: [] },
-    params: { day_length_ms: 20000 }, races: { elf: { name: 'Elf', attributes: { might: 1 } } },
+    params: { day_length_ms: 20000, attribute_names: { might: 'Might' } }, races: { elf: { name: 'Elf', attributes: { might: 1 } } },
     items: {}, quests: {}, sprites: {},
   } as unknown as Bundle;
   app.session = {
