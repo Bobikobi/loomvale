@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, cutColumns, heightSteps, heightTile } from '../src/mist-heights';
+import { HeightScratch, MARGIN, type StandingPiece, TILE, groundLines, cutColumns, heightSteps, heightTile, partedAt } from '../src/mist-heights';
 
 const solid = (x: number, y: number, w: number, h: number, more: Partial<StandingPiece> = {}): StandingPiece => ({ x, y, w, h, foot: y + h, plant: true, tall: h >= 80, alpha: new Uint8Array(w * h).fill(255), ...more });
 const scratch = new HeightScratch();
@@ -15,6 +15,16 @@ describe('how high a tree stands out of the mist', () => {
     expect(today[0]!.tall).toBe(false);
     expect(groundLines(wood, [1, undefined, 3, undefined])).toEqual([1197, 1197, 1142, 1142].map((foot) => ({ foot, tall: true })));
     expect(groundLines(wood, [1])[2]).toEqual(today[2]);
+  });
+
+  it('a crown whose picture goes on with another tree is parted at the crown\'s last column, no px lost and none twice', () => {
+    const wide = 101, high = 57;
+    const alpha = Uint8Array.from({ length: wide * high }, (_, i) => i % 251);
+    const crown = partedAt(alpha, wide, 0, 69);
+    const beside = partedAt(alpha, wide, 69, 32);
+    expect([crown.length, beside.length]).toEqual([69 * high, 32 * high]);
+    for (const [x, y] of [[0, 0], [68, 0], [69, 0], [100, 0], [68, 56], [69, 56], [100, 56]] as const)
+      expect(x < 69 ? crown[y * 69 + x] : beside[y * 32 + x - 69]).toBe(alpha[y * wide + x]);
   });
 
   it('a part cut from a tree stands on the tree\'s foot, a plant beside it on its own', () => {

@@ -59,6 +59,14 @@ export function groundLines(plants: readonly PlantBox[], under: readonly (number
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
 }
 
+/** The alpha of `w` columns of a picture from column `dx`; `wide` is the picture's own width. */
+export function partedAt(alpha: Uint8Array, wide: number, dx: number, w: number): Uint8Array {
+  const rows = alpha.length / wide;
+  const out = new Uint8Array(w * rows);
+  for (let y = 0; y < rows; y++) out.set(alpha.subarray(y * wide + dx, y * wide + dx + w), y * w);
+  return out;
+}
+
 /** The side of a tile, and how far past it the easing of the ground lines reads, scene px. */
 export const TILE = 96;
 const RADII = [5, 6, 5] as const;
