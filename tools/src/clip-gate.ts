@@ -81,6 +81,7 @@ import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
+import { knownSlipOf } from './clip-gate-known.js';
 import { checkSteps, type StepInputs } from './clip-gate-steps.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
@@ -988,7 +989,7 @@ export function main(argv: string[]): number {
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
+    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
     ...compared, ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
