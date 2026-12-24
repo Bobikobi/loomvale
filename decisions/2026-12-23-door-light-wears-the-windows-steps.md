@@ -4,4 +4,4 @@
 - The rule: a house's door and windows share one light. The room's darkest things take the window bars' brown, then the glass's rim, its palest the lamp's colour (`lampStep`, door-leaf.ts); dark and pale are read against the picture's own range. The light keeps half under the lintel and is whole from the foot of the back wall down.
 - It holds for every open door, Pell's too: its pale wall is calmer than before.
 - Retry when: the windows' steps change (`PANE_GLOW`): the door follows by itself, look at both.
-- Model: Claude Opus 5.6. Link: the pull request of `fix/door-night-light`.
+- Model: Claude Opus 5.6. Link: this pull request.
