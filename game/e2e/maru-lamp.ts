@@ -39,7 +39,7 @@ async function main(): Promise<void> {
   const frames = (n: number) => page.eval(`new Promise((ok) => { let n = ${n}; const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok(1)); f(); })`);
   const shot = async (name: string) => { await page.screenshot(join(OUT, `${name}.png`)); log('shot', name); };
   try {
-      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=6&hold=nomist,nofog`);
+      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=7&hold=nomist,nofog`);
       await page.waitFor(`!!document.querySelector('.title-screen button')`, 'title', 240_000);
       await page.tap('.title-screen button', 'New game');
       const ask = await page.waitFor<string>(`document.querySelector('.card.race') ? 'cards' : [...document.querySelectorAll('.title-screen button')].some((b) => b.textContent.includes('Start a new game')) ? 'ask' : ''`, 'race cards', 60_000);
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
         await shut();
       };
       await page.eval(`(() => { const g = window.__game; g.session.state.player.bag['core/maru-house-key'] = 1; const w = g.world; window.__latch = []; const o = w.latchHome; w.latchHome = function (h) { window.__latch.push(g.session.tick); return o.call(this, h); }; return 1; })()`);
-      await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [16, 4]; s.facing = 'left'; g.world.placePlayer(16, 4); return 1; })()`);
+      await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [14, 4]; s.facing = 'left'; g.world.placePlayer(14, 4); return 1; })()`);
       await frames(12);
       await size(1280, 720);
       // the clock stands but for the rig: 100 ms a drawn frame, as much as a walk takes of one
@@ -81,6 +81,9 @@ async function main(): Promise<void> {
         await at(minute, 'clear');
         await frames(20); await sleep(8_000); await settle(name);
         for (let k = 0; k < steps; k++) {
+          // he has no walk drawn yet: he changes place once she looks away, so she steps off at the hour and back at once
+          const away = async (x: number, y: number) => { await page.eval(`(() => { const g = window.__game; g.session.pos = [${x}, ${y}]; g.world.placePlayer(${x}, ${y}); return 1; })()`); await frames(3); };
+          if (k === (name === 'evening' ? 3 : 9)) { await away(14, 16); await page.eval('window.__run = 9'); await page.waitFor('window.__run === 0', 'away', 120_000); await away(14, 4); }
           log(`FACTS ${name} ${k}`, await facts());
           await shot(`${name}-${String(k).padStart(2, '0')}`);
           await page.eval('window.__run = 4');

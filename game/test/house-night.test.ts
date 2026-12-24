@@ -244,7 +244,11 @@ describe('a house whose windows follow the one who lives there (public #2009)', 
       return w.shareOf(house, NIGHT);
     });
     expect(seen.map((v) => Math.round(v * 3))).toEqual([2, 1, 0]);
-    w.own.delete(house);
-    expect(w.shareOf(house, NIGHT)).toBe(1);
+    const back = [0, 0, 0].map(() => {
+      w.follow(house, undefined, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(back.map((v) => Math.round(v * 3))).toEqual([1, 2, 3]);
+    expect(w.own.has(house)).toBe(false);
   });
 });
