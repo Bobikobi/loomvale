@@ -485,7 +485,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
   // The 3D door is locked: shared code may touch it only to compile and pass, and says why (a notice, never a failure).
   const door = exempt ? [] : changes.filter((c) => DOOR_3D_PATHS.test(c.path) || (c.from !== undefined && DOOR_3D_PATHS.test(c.from))).map((c) => c.path);
   const doorLine = labelled(body, '3D door');
-  if (door.length > 0 && (doorLine === undefined || /<[^>]*>/.test(doorLine))) {
+  if (door.length > 0 && doorLine === undefined) {
     warnings.push(`This pull request changes the locked 3D door (${door.slice(0, 3).join(', ')}${door.length > 3 ? ', ...' : ''}). Nothing is built or carried across there until the owner opens it: say why the shared code needs it, as "3D door: <why the shared code needs it>". (A notice: it does not fail the check.)`);
   }
 

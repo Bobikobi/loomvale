@@ -23,7 +23,7 @@ The look in one place, for creators and for every session that draws or renders 
   - The movement set, the code feel layer and how a body is made to move: [ANIMATION.md](ANIMATION.md) (2026-10-29, proposal).
   - Grounds and height come with the open world's first ring ([OPEN_WORLD.md](OPEN_WORLD.md)).
 
-**The 3D door is locked (the owner, 2026-12-24).** The 3D game at `/play3d/` is locked (the owner, 2026-12-24): nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). The standard holds for the pixel game.
+**The 3D door is locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). The standard holds for the pixel game.
 
 A section marked *proposal* is the art session's recommendation, not yet the owner's pick. The stills of section 10 were made at 32 px per tile; every art-pixel number below is already doubled for 64.
 

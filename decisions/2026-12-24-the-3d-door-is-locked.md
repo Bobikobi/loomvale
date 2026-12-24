@@ -6,4 +6,4 @@
 
 **Why.** The pixel game is the product.
 
-**Retry when:** the owner opens the door. Model: claude-sonnet-5-6.
+**Retry when:** the owner opens the door. Record: public #2042. Model: claude-sonnet-5-6.
