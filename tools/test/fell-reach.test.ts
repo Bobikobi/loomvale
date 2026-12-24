@@ -9,6 +9,7 @@ import type { Kit } from '@game/schema';
 import { describe, expect, test } from 'vitest';
 import { FELL_NEARER, FELL_TREE, NEARER_PX_S, workStand } from '../../game/src/clips';
 import { BODY_ART_PX, GROUND_FIND, feetBelowAnchor } from '../../game/src/contact';
+import { LIFT_SHIFT, liftShift } from '../../game/src/work-walk';
 import { buildCast, opaqueHeight } from '../src/kit/cast-scale';
 import { REPO_ROOT } from '../src/load';
 import { readPng } from '../src/pngcache';
@@ -121,9 +122,10 @@ describe('the axe meets the trunk from the side', () => {
       }
       expect(near[LANDS[s.clip!.race]!]!.width).toBeGreaterThanOrEqual(WIDTH);
     });
-    test(`${name}, facing ${facing}: from any corner of its tile the figure is in place before the first blow`, () => {
+    test(`${name}, facing ${facing}: what the walk leaves to the first lift is done before the first blow, from any corner of its tile`, () => {
       const beside = facing === 'left' ? T : -T;
-      const ways = [-T / 2, T / 2].flatMap((x) => [-T / 2, T / 2].map((y) => Math.hypot(...workStand(FELL_TREE, s.clip!.race, facing, [beside + x, y]))));
+      const ways = [-T / 2, T / 2].flatMap((x) => [-T / 2, T / 2].map((y) => Math.hypot(...liftShift(workStand(FELL_TREE, s.clip!.race, facing, [beside + x, y])))));
+      expect(Math.max(...ways)).toBeCloseTo(LIFT_SHIFT);
       expect((Math.max(...ways) / NEARER_PX_S) * 1000).toBeLessThan(BLOW[s.clip!.race]![0]! * s.clip!.frame_ms);
     });
   }

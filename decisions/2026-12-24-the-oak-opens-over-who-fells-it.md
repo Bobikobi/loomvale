@@ -4,4 +4,4 @@
 - **Where it stays shut:** from below, and from the side for the human and the skeleton, whose heads the crown does not hide.
 - **Cost:** one mask on one tree while somebody fells it, the tree known from the work; no search and no test a frame.
 - **Not here:** a figure that only stands behind such an oak is still hidden; its own change.
-- **Retry when:** a fell sheet, a race's spot by the trunk or the oak's picture changes (`tools/test/fell-seen.test.ts` fails then), or the look lead finds the round too wide on the film. Model: Claude Opus 5.6. Link: #1988.
+- **Retry when:** a fell sheet, a race's spot by the trunk or the oak's picture changes (`tools/test/fell-seen.test.ts` fails then). Model: Claude Opus 5.6. Link: #1988.

@@ -7160,7 +7160,7 @@ export class WorldScene extends Phaser.Scene {
       this.dropWork();
     }
     if (this.workWay?.node === nodeId) return;
-    this.endWorkWay(false);
+    this.breakWorkWay();
     // a thing that is locked or not grown back is answered where she stands
     if (inst.kind === 'resource' && this.ready(s, nodeId) && nodeLock(this.b, s.state, resourceOf(this.b, nodeId)!) === undefined) {
       const stands = this.walkToWork(s, nodeId);
@@ -7228,6 +7228,8 @@ export class WorldScene extends Phaser.Scene {
     const way = this.workWay;
     if (!way) return;
     this.workWay = undefined;
+    // `startWork` goes on after this frame is drawn: until then the work is as good as asked for
+    if (there) this.workAsked = { node: way.node, facing: way.facing };
     way.stands(there);
   }
 

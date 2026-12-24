@@ -611,7 +611,7 @@ export function crownOver(thing: string | undefined, race: string, facing: Dir):
   return thing === FELL_TREE && (facing === 'down' || (facing !== 'up' && UNDER_CROWN.has(race)));
 }
 
-/** The figure goes there and back at this many game px a second: from any place in the tile it is there before the first blow. */
+/** The drawn figure goes what the walk left it (work-walk.ts `LIFT_SHIFT`), and back after the work, at this many game px a second: it is there before the first blow. */
 export const NEARER_PX_S = 32;
 const IN_PLACE: readonly [number, number] = [0, 0];
 
