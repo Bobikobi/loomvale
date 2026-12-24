@@ -64,7 +64,7 @@ function renderRig() {
     fill: () => { stamped.length = 0; }, stamp: (key: string) => stamped.push(key),
   };
   const pool = new PaintedPool({
-    renderer: { gl: { MAX: 1 }, addBlendMode() {}, blendModes: [] },
+    renderer: { gl: { MAX: 1, MIN: 0x8007 }, addBlendMode() {}, blendModes: [] },
     add: { image: () => image, renderTexture: () => target },
     cameras: { main: { zoom: 4 } },
     textures: {

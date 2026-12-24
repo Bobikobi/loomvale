@@ -909,6 +909,7 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     // a room whose house is no body of this drawing is held down first, so whatever stands before it is still lit over it. Stamps and not `fill`: a fill takes the blend of the stamp
     // before it. '__WHITE' is the engine's own 4 x 4 texture
+    const least = this.blends.min;
     const cut = (r: PoolRoom): void => {
       const x = Math.round((r.x - ox) * ART) * up;
       const y = Math.round((r.y - oy) * ART);
@@ -917,7 +918,7 @@ export class PaintedPool {
       const deep = Math.min(rows, ROOM_SPILL.rows);
       const lay = (from: number, n: number, up1: number): void => {
         const [cr, cg, cb] = roomCeil(up1, r.share).map((v) => Math.round(v * 255)) as [number, number, number];
-        map.stamp('__WHITE', undefined, x, (y + from) * up, { tint: (cr << 16) | (cg << 8) | cb, scaleX: wide, scaleY: (n * up) / 4, originX: 0, originY: 0, blendMode: this.blends.min });
+        map.stamp('__WHITE', undefined, x, (y + from) * up, { tint: (cr << 16) | (cg << 8) | cb, scaleX: wide, scaleY: (n * up) / 4, originX: 0, originY: 0, blendMode: least });
       };
       if (rows > deep) lay(0, rows - deep, ROOM_SPILL.rows);
       for (let k = 0; k < deep; k++) lay(rows - 1 - k, 1, k);
