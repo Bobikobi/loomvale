@@ -3411,6 +3411,8 @@ export class WorldScene extends Phaser.Scene {
     this.stillReports.reset();
     for (const h of this.hazards) h.run = undefined;
     this.wild?.reset();
+    // the animals' first step comes before the scene's first reading of the air (`shadeFor`), and one that finds the rain on has them at their trees already
+    this.air.read(session, this.skyForce, this.cloudForce);
     this.wolfGround = undefined;
     this.musicHold.reset();
     this.lanternFor = undefined;
@@ -4319,7 +4321,7 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
-    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: this.rains(s) }, s.tick, this.time.now);
+    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: this.air.now.rain > 0 }, s.tick, this.time.now);
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
       this.refreshIn = 250;
@@ -5557,11 +5559,6 @@ export class WorldScene extends Phaser.Scene {
     this.eveningCloud = cloud;
     this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
     this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
-  }
-
-  /** Whether it rains on her, for the animals. The day's word as `shadeFor` reads it, and not the strength it left in `air.now`, which is a quarter of a second old: a new session's first step must know. */
-  private rains(s: GameSession): boolean {
-    return (this.skyForce ?? s.sky()) === 'rain';
   }
 
   private shadeFor(s: GameSession): void {
