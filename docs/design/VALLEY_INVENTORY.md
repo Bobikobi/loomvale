@@ -601,7 +601,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/stone-idol | item | carried | rich | dug, quest reward; core/base-kit:items/stone-idol | content/core/treasures/ruins-deep.json |
 | core/stone-trowel | item | carried | rich | made; core/base-kit:items/stone-trowel | content/core/recipes/stone-trowel.json |
 | core/sunleaf | item | carried | rich | gathered; core/base-kit:items/sunleaf | content/core/resources/sun-herbs.json |
-| core/torch | item | carried | rich | made; core/base-kit:items/branch | content/core/recipes/torch.json |
+| core/torch | item | carried | rich | made; core/base-kit:items/torch | content/core/recipes/torch.json |
 | core/trowel | item | carried | rich | bought, dug, quest reward, wake ground; core/base-kit:items/trowel | content/core/items/tools.json |
 | core/walking-staff | item | carried | rich | bought, dug, quest reward, wake ground; core/base-kit:items/walking-staff | content/core/items/tools.json |
 | core/whole-bowl | item | carried | rich | dug; core/base-kit:items/whole-bowl | content/core/treasures/ruins-hall.json |

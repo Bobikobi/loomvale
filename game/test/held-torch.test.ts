@@ -7,14 +7,15 @@ import { dropLoose, inkRubbed, torchCopy, torchFlameAt, torchOffset, torchSheetO
 import { bodyOf } from '../src/kitart';
 import { castFactor } from '../src/painted-scale';
 import type { NormalMaps } from '../src/normal-maps';
+import { rubsOf } from '../src/torch-compose';
 import type { TorchAsk, TorchMade } from '../src/torch-worker';
 
 const KIT = 'core/base-kit:chars/';
 
 describe('the torch in her hand', () => {
-  it('takes her standing and walking sheets, and no sheet of another task, nor the one drawn facing the other way', () => {
-    for (const s of ['human_hit_front', 'human_idle_left', 'human_jog_back', 'human_slow_walk_front', 'elf_jog_back', 'elf_hit_left', 'elf_jog_left', 'skeleton_hit_front', 'skeleton_hit_left', 'skeleton_jog_back']) expect(torchSheetOf(KIT + s)).toBeDefined();
-    for (const s of ['human_carry_front', 'human_lift_front', 'human_hit_heavy_front', 'skeleton_jog_left', 'elder']) expect(torchSheetOf(KIT + s)).toBeUndefined();
+  it('takes her standing and walking sheets, and no sheet of another task', () => {
+    for (const s of ['human_hit_front', 'human_idle_left', 'human_jog_back', 'human_slow_walk_front', 'elf_jog_back', 'elf_hit_left', 'elf_jog_left', 'skeleton_hit_front', 'skeleton_hit_left', 'skeleton_jog_back', 'skeleton_jog_left']) expect(torchSheetOf(KIT + s)).toBeDefined();
+    for (const s of ['human_carry_front', 'human_lift_front', 'human_hit_heavy_front', 'elder']) expect(torchSheetOf(KIT + s)).toBeUndefined();
   });
 
   it('holds the stand through a fidget that turns the body', () => {
@@ -27,6 +28,16 @@ describe('the torch in her hand', () => {
     const [dx, dy] = torchOffset('human_jog_front', 2);
     expect(torchFlameAt(`torch:${KIT}human_jog_front`, 2)).toEqual({ flame: 'core/base-kit:props/torch_flame_14', x: stand.x + dx, y: stand.y + dy });
     expect(untorched(`torch:${KIT}human_jog_front`)).toBe(`${KIT}human_jog_front`);
+  });
+
+  it('every walk of every race and view has the torch, so it never leaves the hand on the way', () => {
+    for (const race of ['human', 'elf', 'skeleton']) for (const view of ['front', 'left', 'back']) expect(torchSheetOf(`${KIT}${race}_jog_${view}`), `${race} ${view}`).toBeDefined();
+  });
+
+  it('rubs one rectangle or several out of a frame', () => {
+    expect(rubsOf('human_jog_front', 1)).toEqual([[44, 75, 53, 84]]);
+    expect(rubsOf('skeleton_jog_left', 2)).toHaveLength(3);
+    expect(rubsOf('human_jog_front', 0)).toEqual([]);
   });
 
   it('inks the edge a rub cut, and no pixel away from it', () => {

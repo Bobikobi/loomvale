@@ -50,7 +50,8 @@ describe('an effect a painted land shows', () => {
       expect(LAY_PAINTED[id][1]).toBeLessThan(soles - 0.2);
     }
     const world = readFileSync(join(__dirname, '..', 'src', 'scenes', 'world.ts'), 'utf8');
-    expect(world.match(/app\.painted \? LAY_PAINTED : LAY\)/g)).toHaveLength(2);
+    // her own dust and every other effect; a thrown thing's dust lies under the thing, not at her soles
+    expect(world.match(/app\.painted(?: && !thrown)? \? LAY_PAINTED : LAY\)/g)).toHaveLength(2);
   });
   it('lies over the body it lands on: over her drawn feet, where she sorts, and not only over her tile\'s edge', () => {
     // read in the running game (22.12): on tile row 3 she sorts at 67.5, her sheet's feet 3.26 under the tile's edge at 64

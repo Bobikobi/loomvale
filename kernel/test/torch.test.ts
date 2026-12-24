@@ -34,6 +34,7 @@ import {
   step,
   throwFlight,
   torchFireId,
+  unplacedWith,
   valleyDay,
   weatherOf,
 } from '@game/kernel';
@@ -43,6 +44,7 @@ const base: Bundle = loadPixelBundle();
 const TORCH = 'core/torch';
 const STONE = 'core/stone';
 const LOG = 'core/log';
+const PICK = 'core/rust-pick';
 const HEARTH = 'test/hearth';
 const START: Tile = [2, 2];
 /** Two game hours, the owner's number of 12.11, as `params.torch.burn_ms` holds it. */
@@ -379,6 +381,32 @@ describe('the thrown torch', () => {
     expect(placeRoom(b, full, TORCH)).toBe(0);
     expect(refusal(b, full, pick)).toBe('No room for the torch.');
     expect(bagUsed(b, full)).toBeLessThan(bagCapacity(b, full));
+  });
+
+  test('it goes to the hand: a full grid does not refuse it to an empty hand, and a tool it would push out must have its place', () => {
+    const open = world();
+    const { state, at, id } = thrown(open);
+    // a grid with cells for one torch or one log (2 by 4), and none for a pick (2 by 6)
+    const b = { ...open, params: { ...open.params, bag_grid: { ...open.params.bag_grid, columns: 2, rows: 4 } } };
+    const pick: Action = { t: 'pickup', item: id, at };
+    const near = structuredClone(state);
+    near.player.at = at;
+    delete near.player.worn.hand;
+    delete near.player.bag[STONE];
+    near.player.bag[LOG] = 1;
+    near.player.bag['core/axe'] = 1;
+    expect(placeRoom(b, near, LOG)).toBe(0);
+    const taken = apply(b, near, pick).state;
+    expect(taken.player.worn.hand).toBe(TORCH);
+    expect(unplacedWith(b, taken, {})).toBe(0);
+    // the axe hangs on the belt, so the pick in the hand would have to go into the grid
+    const armed = structuredClone(near);
+    delete armed.player.bag[LOG];
+    armed.player.bag[PICK] = 1;
+    armed.player.worn.hand = PICK;
+    expect(unplacedWith(b, armed, {})).toBe(0);
+    expect(placeRoom(b, armed, TORCH)).toBe(1);
+    expect(refusal(b, armed, pick)).toBe('No room for the torch.');
   });
 
   test('an unlit torch in the pile underfoot is taken as asked, not the burning one beside it', () => {

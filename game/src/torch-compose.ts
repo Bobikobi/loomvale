@@ -20,8 +20,17 @@ interface Piece {
 
 export const PIECES = data.pieces as Readonly<Record<string, Piece>>;
 const SHEETS = data.sheets as unknown as Readonly<Record<string, readonly (readonly number[])[] | null>>;
-/** by sheet and frame: the old swinging hand a walking frame still shows under the cut, rubbed out (left, top, right, bottom, inclusive) */
-const RUB = data.rub as unknown as Readonly<Record<string, Readonly<Record<string, readonly number[]>>>>;
+type Rect = readonly [number, number, number, number];
+/** by sheet and frame: the old swinging hand a walking frame still shows under the cut, rubbed out (left, top, right, bottom, inclusive), one rectangle or several */
+const RUB = data.rub as unknown as Readonly<Record<string, Readonly<Record<string, Rect | readonly Rect[]>>>>;
+/** by sheet and frame: the patch's lowest row where her other arm swings before the torch, so the frame keeps that arm whole (the stand's rows, as `cut`) */
+const FRONT = data.front as unknown as Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+/** The rectangles rubbed out of a frame. */
+export function rubsOf(name: string, frame: number): readonly Rect[] {
+  const r = RUB[name]?.[frame];
+  return r === undefined ? [] : typeof r[0] === 'number' ? [r as Rect] : (r as readonly Rect[]);
+}
 
 /** A sheet that takes a torch: its race, view and name, the kit folder it lies in, whether every frame is the stand (`still`) and whether it walks. */
 export interface TorchSheet {
@@ -108,11 +117,11 @@ export function* paint(ctx: Ctx2D, sheet: Picture, stand: Picture, patch: Pictur
   const sx = Math.floor(x0 * scale);
   const sy = Math.floor(y0 * scale);
   const sw = Math.ceil((x1 + 1) * scale) - sx;
-  const sh = Math.ceil((y1 + 1) * scale) - sy;
   for (let i = 0; i < count; i++) {
     const cx = (i % cols) * cw;
     const cy = Math.floor(i / cols) * ch;
     const [dx, dy] = torchOffset(s.name, i);
+    const sh = Math.ceil((Math.min(y1, FRONT[s.name]?.[i] ?? y1) + 1) * scale) - sy;
     ctx.save();
     ctx.beginPath();
     ctx.rect(cx, cy, cw, ch);
@@ -123,9 +132,7 @@ export function* paint(ctx: Ctx2D, sheet: Picture, stand: Picture, patch: Pictur
     const ty = cy + sy + Math.round(dy * scale);
     ctx.clearRect(tx, ty, sw, sh);
     ctx.drawImage(patch, sx, sy, sw, sh, tx, ty, sw, sh);
-    const rub = RUB[s.name]?.[i];
-    if (rub) {
-      const [a, b, c, d] = rub as [number, number, number, number];
+    for (const [a, b, c, d] of rubsOf(s.name, i)) {
       ctx.clearRect(cx + Math.floor(a * scale), cy + Math.floor(b * scale), Math.ceil((c + 1) * scale) - Math.floor(a * scale), Math.ceil((d + 1) * scale) - Math.floor(b * scale));
     }
     ctx.restore();
@@ -147,8 +154,7 @@ export function* cleanCells(ctx: Ctx2D, s: TorchSheet, w: number, h: number, cou
     const cell = ctx.getImageData(x, y, w, h);
     const t1 = performance.now();
     dropLoose(cell.data, w, h);
-    const rub = RUB[s.name]?.[i];
-    if (rub) inkRubbed(cell.data, w, h, rub);
+    for (const rub of rubsOf(s.name, i)) inkRubbed(cell.data, w, h, rub);
     const t2 = performance.now();
     ctx.putImageData(cell, x, y);
     composeStage.at = `cell ${w}x${h} get ${(t1 - t0).toFixed(0)} drop ${(t2 - t1).toFixed(0)} put ${(performance.now() - t2).toFixed(0)}`;

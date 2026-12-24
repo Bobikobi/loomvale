@@ -123,7 +123,7 @@ describe('the torch on the ground', () => {
     expect([Math.floor(pool.x / 16), Math.floor(pool.y / 16)]).toEqual(at);
     expect(lights[0]).toMatchObject({ kind: 'fire', on: true, ground: false });
     // its shadow lies under the stick, and goes with it
-    expect(shadows).toEqual([expect.objectContaining({ alive: true, x: (at[0] + 0.5) * 16 - 0.125, y: (at[1] + 0.5) * 16 + 0.625 })]);
+    expect(shadows).toEqual([expect.objectContaining({ alive: true, x: (at[0] + 0.5) * 16 - 0.125, y: (at[1] + 0.5) * 16 + 0.375 })]);
     expect(shadows[0]!.depth!).toBeLessThan(1);
     torches.frame(s, until, 0, 5, () => true);
     expect(made.filter((o) => o.alive)).toHaveLength(0);
@@ -158,6 +158,17 @@ describe('the torch on the ground', () => {
     expect(torches.poolLights()[0]!.seed).toBe(seed);
     expect(lights).toHaveLength(2);
     expect(lights.filter((l) => l.on)).toHaveLength(1);
+  });
+
+  test('one that lies there already stays while a second flies to the same tile', () => {
+    const { torches } = layer();
+    const s = thrown();
+    const old = s.player.torches![0]!;
+    s.player.torches!.push({ ...old, id: `${old.id}:2`, lit: old.lit + 5, until: old.until + 5 });
+    torches.frame(s, s.tick + 5, 0, 5, () => false, [{ x: 40, y: 20, turn: 0, ground: 36, share: 1, depth: 46 }]);
+    // the old one's stick and flame, and the flying one's flame, each with its own flicker
+    expect(made.filter((o) => o.alive)).toHaveLength(3);
+    expect(torches.poolLights().map((l) => l.seed! - 101)).toEqual([old.lit % 97, (old.lit + 5) % 97]);
   });
 
   test('by day its flame stands at its own ground, so a tree or a figure before it covers it; the night lifts it over the dark', () => {

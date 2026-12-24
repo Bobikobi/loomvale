@@ -95,7 +95,9 @@ export class LyingTorches {
   frame(state: PublicState, tick: number, time: number, over: number | undefined, landed: (torch: LyingTorch) => boolean, air: readonly AirTorch[] = []): void {
     if (state.player.torches === undefined && this.shown.size === 0 && air.length === 0) return;
     const burning = lyingTorches(state, tick);
-    const flying = burning.filter((torch) => !landed(torch));
+    // `landed` knows a tile and a kind; of two on one tile only the newest can still be flying
+    const newest = (torch: LyingTorch) => !burning.some((o) => o.lit > torch.lit && o.at[0] === torch.at[0] && o.at[1] === torch.at[1]);
+    const flying = burning.filter((torch) => !landed(torch) && newest(torch));
     const want = new Set<string>();
     for (const torch of burning) {
       if (flying.includes(torch)) continue;
@@ -107,7 +109,7 @@ export class LyingTorches {
       const y = (torch.at[1] + 0.5) * T - half;
       const stick = torchImage(this.scene).setPosition(x, y).setRotation(LYING_TURN).setDepth(this.depth);
       const v = this.burn(seedOf(torch), stick);
-      v.shadow = this.scene.add.ellipse(x, y + 0.75, SHADOW[0], SHADOW[1], INK, 0.35).setDepth(this.depth - 0.01);
+      v.shadow = this.scene.add.ellipse(x, y + 0.5, SHADOW[0], SHADOW[1], INK, 0.35).setDepth(this.depth - 0.01);
       const foot = flameFoot(x, y, LYING_TURN, baseOf(stick));
       this.lay(v, foot, foot.y, 1);
       v.depth = y + half;

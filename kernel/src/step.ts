@@ -1238,7 +1238,9 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
   const torch = torchesInReach(s, p.at, ctx.tick).find((t) => t.id === fireId);
   if (!torch) refuse('There is nothing like that here.');
   if (p.torchLit !== undefined) refuse('A torch burns in your hand already.');
-  if (placeRoom(b, s, torch.item) < 1) refuseRoom(ctx, [torch.item]);
+  // the bag as it is once the torch is in the hand: the torch takes no cell there, and what the hand held needs its own
+  const then = { ...s, player: { ...p, worn: { ...p.worn, hand: torch.item } } };
+  if (unplacedWith(b, then, { [torch.item]: 1 }) > unplacedWith(b, s, {})) refuseRoom(ctx, [torch.item]);
   if (weightRoom(b, s, torch.item) < 1) refuse(TOO_HEAVY);
   p.torches = p.torches!.filter((other) => other !== torch);
   addItem(ctx, torch.item, 1, false, false);
