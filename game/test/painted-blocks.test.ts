@@ -322,14 +322,15 @@ describe('the south ruin is entered by its stair and round its ends, not through
       for (let f = 0; f < 90; f++) w.frame([1, -1], DT, LIGHT_STEP_MS, open, withLines);
       const [x, y] = feetOf(w);
       // The joined outline bridges this inner corner with a flat, and the walk does not slide back against the held way into it: she stands 19 px from the corner
-      // point (a walk that does stands at 12). The seven ways out below are as they were, and straight up now walks 22 px before it stops.
+      // point (a walk that does stands at 12). The ways out end where they did, and straight up now walks 22 px before it stops.
       expect(Math.hypot(x - 1642, y - 1385), 'she stands in the corner').toBeLessThan(20);
       for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
       const [ex, ey] = feetOf(w);
       return { dir: `${dir}`, px: Math.hypot(ex - x, ey - y) };
     });
     expect(walked.length).toBe(8);
-    expect(walked.filter((d) => d.px < 10 && d.dir !== '1,-1' && d.dir !== '0,-1')).toEqual([]);
+    // to the right she ends at the same point as a walk out of the corner itself (1650, 1410), which is 9.8 px from where she now stands: it counts from 9
+    expect(walked.filter((d) => d.px < (d.dir === '1,0' ? 9 : 10) && d.dir !== '1,-1' && d.dir !== '0,-1')).toEqual([]);
   });
 
   test('the way round the wall is short: from behind its middle to the court under it in 6 tiles', () => {
