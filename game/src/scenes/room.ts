@@ -25,6 +25,7 @@ import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, typ
 import { ROOM_DOORS } from '../room-door';
 import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
 import { roomContact, solesUp } from '../room-contact';
+import { RoomSound, kitCloths, roomCloths, walkCycle } from '../room-sound';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
 import { FIRST_CELL } from '../figure-cell';
@@ -284,10 +285,15 @@ export class RoomScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       // the valley holds this scene again a step before the next visit builds it (world.ts, enter): until then it takes no lightning, and nothing destroyed with this visit is touched
       this.ready = false;
+      this.ear?.end();
       this.stormTint = undefined;
       this.scale.off('resize', this.fit, this);
       app.ui.setPrompt('');
     });
+    const sheet = this.house?.room.data;
+    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : kitCloths(this.grid.door, this.grid.rows, this.cellar));
+    // the fire's voice begins here, behind the fade, and never on a step
+    this.ear.listen(0, this.player.x, this.player.y);
     this.fit();
     if (RICH.light) this.cameras.main.fadeIn(260, 27, 26, 46);
     // the first way down says what the cellar is, in the character's voice
@@ -745,6 +751,9 @@ export class RoomScene extends Phaser.Scene {
   /** How much larger than the valley's own size this room draws people: a painted house's share, undefined in any other room. */
   private zoom: number | undefined;
 
+  /** What the room sounds like from where the player is (room-sound.ts). */
+  private ear: RoomSound | undefined;
+
   /** The soft dark patch under the player's feet (room-contact.ts). */
   private contact: Phaser.GameObjects.Image | undefined;
 
@@ -798,6 +807,7 @@ export class RoomScene extends Phaser.Scene {
     this.liveHost(time);
     this.daylight(s, time);
     this.walk(s, delta);
+    this.ear?.listen(time, this.player.x, this.player.y);
     this.updatePrompt(s);
   }
 
@@ -809,7 +819,7 @@ export class RoomScene extends Phaser.Scene {
     const turned = facing !== this.facing || look !== this.look;
     this.facing = facing;
     this.look = agrees(look, facing) ? look : facing;
-    const was = this.body.moving;
+    const { moving: was, walked: before } = this.body;
     this.body.frame(input, delta, walkStepMs(this.b, s.state), (x, y) => this.canWalk(x, y));
     if (input[1] > 0 && this.atDoor()) {
       // the cellar's door tile is the foot of the stairs up: it takes the player back to the house, not to the street
@@ -830,7 +840,17 @@ export class RoomScene extends Phaser.Scene {
     const walked = this.body.walked / ART_PX;
     // in a house the walk sheet is drawn up to the height of the house's people, and its stride with it
     const drawn = this.house && this.textures.exists(sheet) ? (standTall(standingRows(this.textures.get(sheet)), this.tall * 4)?.scale ?? 1) : 1;
-    this.faceFrame(info?.stride ? poseFrame(this.body.walked, (info.stride.travel_mpx * drawn) / 1000, info.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
+    const travel = info?.stride && (info.stride.travel_mpx * drawn) / 1000;
+    this.faceFrame(travel ? poseFrame(this.body.walked, travel, info!.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
+    this.hearSteps(s, before, travel && travel * (info!.frames - 1));
+  }
+
+  /** The steps of this frame's walk, as the shown walk sets its feet down; `stride`: the art px a stride sheet's cycle covers. */
+  private hearSteps(s: GameSession, before: number, stride: number | undefined): void {
+    if (!this.ear) return;
+    const race = s.state.player.race;
+    const step = nativeStep(this.b.sprites, uiOriginals, race, this.facing, this.zoom);
+    this.ear.walked(before, this.body.walked, walkCycle(this.b.sprites, race, this.facing, this.player.texture.key, step, stride), this.player.x, this.player.y, race);
   }
 
   /** The tile in front of the player. */
