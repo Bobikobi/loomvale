@@ -54,10 +54,9 @@ export function checkRegions(b: Bundle, origin: Record<string, string>, regions:
   const base = (cards[own]?.air ?? {}) as Air;
   if (own < 0 && cards.some((c) => c.air !== undefined)) err('map.card', "a card writes `air`, and the map names no card of its own to be the base of every region's air");
   if (own >= 0) {
-    for (const [group, dials] of Object.entries(RegionCard.properties.air.properties as Record<string, { properties: object }>)) {
-      const left = Object.keys(dials.properties).filter((key) => base[group]?.[key] === undefined);
-      if (left.length > 0) err(`map.cards.${own}.air.${group}`, `the card "${b.map.card}" is the base of every region's air and leaves out ${left.join(', ')}`);
-    }
+    const groups = RegionCard.properties.air.properties as Record<string, { properties: object }>;
+    const left = Object.entries(groups).flatMap(([group, dials]) => Object.keys(dials.properties).filter((key) => base[group]?.[key] === undefined).map((key) => `${group}.${key}`));
+    if (left.length > 0) err(`map.cards.${own}.air`, `the card "${b.map.card}" is the base of every region's air and leaves out ${left.join(', ')}`);
   }
   // a pair of dials read over the base: a longest time under its own shortest one would be a dial that does nothing
   cards.forEach((c, i) => {

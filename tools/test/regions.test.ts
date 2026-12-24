@@ -57,8 +57,7 @@ describe('region cards', () => {
     expect(b.map.cards!.some((c) => c.air === undefined)).toBe(true);
     delete valley.air!.spell!.gather;
     delete valley.air!.moon;
-    expect(text(b)).toContain('leaves out gather');
-    expect(text(b)).toContain('leaves out lift');
+    expect(text(b)).toBe('the card "valley-floor" is the base of every region\'s air and leaves out moon.lift, spell.gather');
   });
 
   it('refuses a longest time under the shortest one, and dials with no base card', () => {
