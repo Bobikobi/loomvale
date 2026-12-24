@@ -97,7 +97,7 @@ import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius,
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
-import { ECHOES, WHISPERS, pickOf } from '../lore';
+import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
@@ -105,7 +105,7 @@ import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
 import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, litSheets, restSheet, walkLookSheet } from '../figure-base';
-import { emptySlots, isVacantPost, slotContent } from '../places';
+import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -8109,7 +8109,7 @@ export class WorldScene extends Phaser.Scene {
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
     if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
-      return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
+      return { label: emptyPlaceWords(fog).look, run: () => app.ui.sign(fog.id), tile };
     }
     // a building's card: its name, its words and who built it; whatever a press already does here (talk, trade, a door, mending) came first
     const house = this.named.filter((bd) => inRect(x, y, bd)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
@@ -8136,13 +8136,8 @@ export class WorldScene extends Phaser.Scene {
     if (slot?.kind === 'camp') return { title: `${p?.name || 'Your'}'s camp`, lines: ['Build here: a fire first, more later.'], empty: false };
     const content = slotContent(b, slotId);
     if (!content) {
-      return {
-        title: slot?.label ?? 'An empty place',
-        lines: [
-          pickOf(ECHOES),
-        ],
-        empty: true,
-      };
+      const words = emptyPlaceWords(slot);
+      return { title: words.title, lines: [pickOf(words.echoes)], empty: true };
     }
     const lines: string[] = [];
     const stone = content.kind === 'restore' && p ? stoneView(b.restores[content.id], p.restored, p.name) : undefined;
