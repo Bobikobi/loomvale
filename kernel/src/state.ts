@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.62.0';
+export const KERNEL_VERSION = '0.63.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -347,9 +347,9 @@ export interface Player {
   huntStock?: { bag: HuntStock; ground: Record<string, HuntStock> };
   /** the fire the player kindled outside the town, if any; one stands at a time (null in saves from before kernel 0.12) */
   own: OwnFire | null;
-  /** the torch burning in the hand, by item id (kernel 0.62): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
+  /** the torch burning in the hand, by item id (kernel 0.63): it is always the one in `worn.hand`, and out once it leaves the hand; absent with none lit */
   torchLit?: string;
-  /** the thrown torches still burning, oldest first (kernel 0.62); absent with none */
+  /** the thrown torches still burning, oldest first (kernel 0.63); absent with none */
   torches?: LyingTorch[];
   /** Expedition progress by expedition id. Chain quests persist separately in `quests`. */
   expeditions: Record<string, ExpeditionState>;
