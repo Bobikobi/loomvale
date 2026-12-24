@@ -417,15 +417,29 @@ ${STATE_ON ? `  float deepP = 0.0;
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2${STATE_ON ? '' : ' * smoothstep(0.30, 0.40, litD)'}), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
+${STATE_ON ? `  // THE STATE (trial, version 9): the water's own colour as one ramp of close tones, from the row of numbers in the uW uniforms. Every length of a row is in art px
+  // the cover comes first: it is all the darks' pass takes of the state. Under a whole cover nothing of the painting shows, and that pass has nothing to say
+  float wGs = hash(a + 5.9);
+  // the bank's distance in art px; beyond the smooth rim the field is one texel to 4 art px, so its steps are grained
+  float wDS = (dS + (wGs - 0.5) * 1.2 * smoothstep(${(RIM - 1).toFixed(1)}, ${(RIM + 1).toFixed(1)}, dA)) * uFieldCell / uArt;
+  vec3 wOwn = texture2D(uPlate, uvCell).rgb;
+  // the cover: low at the bank where the painter drew a warm bed under shallow water, whole over painted blue water; stippled, never a soft blend
+  float wCv = mix(uWShal.a, uWMid.a, smoothstep(uWDepth.x, uWDepth.y, wDS));
+  wCv = mix(max(wCv, uWMid.a * smoothstep(0.0, uWDepth.x + 4.0, wDS)), wCv, smoothstep(-0.02, 0.10, wOwn.r - wOwn.b));
+  float wCover = clamp(floor(wCv * 4.0 + fract(wGs * 5.3 + 0.31)) / 4.0, 0.0, 1.0) * smoothstep(0.0, 0.75, dS) * (1.0 - uNightK); // by night the approved shore stays as it is
+  if (uPass < 0.5 && wCover >= 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   vec2 wWd = dot(uWFlow.xy, uWFlow.xy) > 0.0001 ? normalize(uWFlow.xy) : normalize(W);
   vec2 wXd = vec2(-wWd.y, wWd.x);
   vec2 wDrift = wWd * uWBody.w * t;
+  float wGather = 0.0;
+  float wCrest = 0.0;
+  float wCap = 0.0;
+  vec3 wCol = vec3(0.0);
+  if (uPass > 0.5) { // the body, the shore line and the marks are the lights' pass's alone
   // grain: white noise per art px and per two; the one in the tones rides the drift in whole art px, the one at the bank stands still
   vec2 wGa = a - floor(wDrift * uWFlow.w + 0.5);
   float wG = 0.6 * hash(wGa + 3.7) + 0.4 * hash(floor(wGa * 0.5) + 9.1);
   float wG3 = fract(wG * 7.9 + 0.17);
-  float wGs = hash(a + 5.9);
   // basins: the body's own deeps and shoals, two bent sines that stand still (no lookup)
   float wBasin = 0.5 + 0.25 * (sin(TAU * dot(a, vec2(0.83, 0.56)) / uWBody.x + 1.3) + sin(TAU * dot(a, vec2(-0.42, 0.91)) / (uWBody.x * 0.61) + 4.1 + 1.9 * sin(TAU * dot(a, vec2(0.3, 0.2)) / uWBody.x)));
   // patches: one lookup that rides the drift, cut near its middle into a crisp light side and dark side
@@ -439,12 +453,9 @@ ${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one r
     wM = vnoise(wQ2 / uWNet.xy + vec2(7.7, 3.3 + uWNet2.w * t));
   }
   float wRidge = smoothstep(1.0 - uWNet.z, 1.0, 1.0 - abs(2.0 * wM - 1.0));
-  // the bank's distance in art px; beyond the smooth rim the field is one texel to 4 art px, so its steps are grained
-  float wDS = (dS + (wGs - 0.5) * 1.2 * smoothstep(${(RIM - 1).toFixed(1)}, ${(RIM + 1).toFixed(1)}, dA)) * uFieldCell / uArt;
   float wKind = min(1.0, strength / 0.7); // a lake or a river has the whole drop; a stream or a pool stays shallow
   float wIn = smoothstep(0.0, uWDepth.y, wDS);
   float wDrop = smoothstep(uWDepth.z, uWDepth.w, wDS - uWRamp.z * (2.0 * wPn - 1.0)) * wKind; // a light patch is a shoal: the drop comes later under it
-  vec3 wOwn = texture2D(uPlate, uvCell).rgb;
   float wZ = mix(uWRamp.x, uWRamp.y, wDrop)
     + (uWNet2.x * (2.0 * wM - 1.0) - uWNet.w * wRidge + uWBody.y * (2.0 * wBasin - 1.0) - uWPatch.w * clamp((wPn - 0.5) * uWPatch.z, -0.5, 0.5) + uWBody.z * (2.0 * nf - 1.0)) * wIn
     - uWGrain.x * (clamp(dot(wOwn, vec3(0.2126, 0.7152, 0.0722)) / uWGrain.y, uWGrain.z, uWGrain.w) - 1.0);
@@ -456,19 +467,18 @@ ${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one r
     vec2 wC1 = vec2(cos(uWWeave.w), sin(uWWeave.w));
     vec2 wV1 = vec2(dot(wB1, wC1), wB1.y * wC1.x - wB1.x * wC1.y);
     wV1.y += 2.2 * sin(wV1.x / uWWeave.x * 1.7 + 1.5 * TAU * wPn);
-    float wN1 = vnoise(wV1 / uWWeave.xy + vec2(11.3, 5.9 + 0.10 * t));
+    float wN1 = uNightK >= 1.0 ? 0.5 : vnoise(wV1 / uWWeave.xy + vec2(11.3, 5.9 + 0.10 * t));
     vec2 wB2 = a + 0.35 * wDrift;
     vec2 wC2 = vec2(cos(uWWeave2.z), sin(uWWeave2.z));
     vec2 wV2 = vec2(dot(wB2, wC2), wB2.y * wC2.x - wB2.x * wC2.y);
     wV2.y += 1.8 * sin(wV2.x / uWWeave2.x * 1.9 + 1.1 * TAU * wPn + 2.0);
-    wN2 = vnoise(wV2 / uWWeave2.xy + vec2(37.1, 21.7 - 0.08 * t));
+    wN2 = uNightK >= 1.0 ? 0.5 : vnoise(wV2 / uWWeave2.xy + vec2(37.1, 21.7 - 0.08 * t));
     wN3 = vnoise(wB1 / vec2(2.1, 1.5) + vec2(3.3, 8.1));
     float wThread = smoothstep(0.80, 1.0, 1.0 - abs(2.0 * wN1 - 1.0)) * smoothstep(0.45, 0.75, wN2);
     wZ -= (2.0 * uWWeave.z * (wN1 - 0.5 + 0.8 * (wN2 - 0.5)) + 2.0 * uWWeave2.w * (wN3 - 0.5) + uWThread.x * wThread) * wIn;
   }
   // open-water waves: short arcs in trains. Each has a light back behind its front and a dark trough before it; some carry foam: a white front and a ragged trail
   float wLine = 0.0;
-  float wCap = 0.0;
   if (uWWave.x > 0.0) {
     // the waves lie on the ground, and the camera halves the ground's depth: they are laid out in ground units (x as on the screen, y doubled), so a crest leans as the view does
     vec2 wGd = normalize(vec2(wWd.x, 2.0 * wWd.y));
@@ -507,7 +517,7 @@ ${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one r
   }
   // the tone: the place on the ramp cut into the row's few tones, the cut grained
   float wQt = clamp(floor(wZ * uWDeep.a + (wG - 0.5) * uWRamp.w + 0.5) / uWDeep.a, 0.0, 1.0);
-  vec3 wCol = wQt < 0.5 ? mix(uWShal.rgb, uWMid.rgb, wQt * 2.0) : mix(uWMid.rgb, uWDeep.rgb, wQt * 2.0 - 1.0);
+  wCol = wQt < 0.5 ? mix(uWShal.rgb, uWMid.rgb, wQt * 2.0) : mix(uWMid.rgb, uWDeep.rgb, wQt * 2.0 - 1.0);
   if (uWTint.a > 0.0) {
     float wHue = smoothstep(0.30, 0.70, 0.55 * wPn + 0.45 * wN2 + 0.10 * (wG - 0.5));
     vec3 wLw = vec3(0.2126, 0.7152, 0.0722);
@@ -519,14 +529,9 @@ ${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one r
   }
   wCol = mix(wCol, uWTop.rgb, max(0.8 * wLine, 0.5 * wRain));
   wCol *= 1.0 - 0.07 * (1.0 - smoothstep(${(S.wet.thing - 1).toFixed(1)}, ${(S.wet.thing + 1.5).toFixed(1)}, dT)); // the wet band round what stands in the water
-  // the cover: low at the bank where the painter drew a warm bed under shallow water, whole over painted blue water; stippled, never a soft blend
-  float wCv = mix(uWShal.a, uWMid.a, smoothstep(uWDepth.x, uWDepth.y, wDS));
-  wCv = mix(max(wCv, uWMid.a * smoothstep(0.0, uWDepth.x + 4.0, wDS)), wCv, smoothstep(-0.02, 0.10, wOwn.r - wOwn.b));
-  float wCover = clamp(floor(wCv * 4.0 + fract(wGs * 5.3 + 0.31)) / 4.0, 0.0, 1.0) * smoothstep(0.0, 0.75, dS) * (1.0 - uNightK); // by night the approved shore stays as it is
   // the marks gather on the patches' tops and ride them
-  float wGather = uWChain.x > 0.0 ? mix(0.04, uWMarks.y, smoothstep(uWMarks.z - 0.05, uWMarks.z + 0.05, 0.5 * wPn + 0.5 * wBasin)) : mix(0.05, uWMarks.y, smoothstep(uWMarks.z - 0.08, uWMarks.z + 0.08, wPn));
+  wGather = uWChain.x > 0.0 ? mix(0.04, uWMarks.y, smoothstep(uWMarks.z - 0.05, uWMarks.z + 0.05, 0.5 * wPn + 0.5 * wBasin)) : mix(0.05, uWMarks.y, smoothstep(uWMarks.z - 0.08, uWMarks.z + 0.08, wPn));
   // lines that roll in to the bank (a state with waves), from the bank's own smooth distance inside the rim
-  float wCrest = 0.0;
   if (uWShore.y > 0.0) {
     float wDb = dS * uFieldCell / uArt;
     float wRp = fract(wDb / uWShore.z + t * uWShore.w / uWShore.z + 0.3 * (nf - 0.5));
@@ -540,6 +545,7 @@ ${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one r
         * (1.0 - smoothstep(0.35 * uWShore.y, uWShore.y, wDb)) * smoothstep(3.0, 7.0, wDb);
     } else wCrest = (wRp < 1.3 / uWShore.z ? 1.0 : 0.0) * (1.0 - smoothstep(0.35 * uWShore.y, uWShore.y, wDb)) * smoothstep(3.0, 7.0, wDb) * smoothstep(${(S.foam.cut - 0.24).toFixed(2)}, ${(S.foam.cut - 0.06).toFixed(2)}, nf);
   }
+  }
   vec2 dq = vec2(a.x - wDrift.x, a.y - floor(wDrift.y + 0.5));
 ` : `  vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
 `}  float dcx = floor(dq.x / ${S.dash.cell.toFixed(1)});
@@ -549,7 +555,7 @@ ${STATE_ON ? `  // THE STATE (trial, version 8): the water's own colour as one r
   float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
   float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
   float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK${STATE_ON ? ' * uWMarks.x * wGather' : ''} && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow;
-${STATE_ON ? `  if (uWChain.x > 0.0) {
+${STATE_ON ? `  if (uPass > 0.5 && uWChain.x > 0.0) {
     // chains: a few specks of 1 and 2 cells along a short slanting arc, as the back of one ripple catches the sun; two sets of places, each chain with its own life
     dash = 0.0;
     vec2 wCs = vec2(34.0, 22.0);
@@ -623,7 +629,7 @@ ${STATE_ON ? `    darkOut *= 1.0 - wCover; // the state's colour takes the paint
   vec3 glint = vec3(mean3) + (uSun - vec3(mean3)) * mix(0.25, 0.9, uMarks);
   // a dash is lighter than the water it lies on by about the same share on dark water as on bright: what it adds follows the painting's brightness here (on the dark bone-moor water the flat add read as snow)
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
-  vec3 pf0 = texture2D(uPlate, uvCell).rgb;
+  vec3 pf0 = ${STATE_ON ? 'wOwn' : 'texture2D(uPlate, uvCell).rgb'};
   foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, pf0.b - pf0.r);
 ${STATE_ON ? `  foam *= uWShore.x;
   float wOwnK = 1.0 - wCover; // the share of the painting's own water that still shows
@@ -647,7 +653,7 @@ ${STATE_ON ? `  foam *= uWShore.x;
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;
     float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722)));
-    if (wl > 0.0) {
+    if (wl > 0.0${STATE_ON ? ' && wOwnK > 0.0' : ''}) {
       vec3 sum = vec3(0.0);
       float band = 1.0;
       float n = 0.0;
