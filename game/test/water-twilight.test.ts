@@ -59,9 +59,14 @@ describe('the light ground does not burn by day', () => {
     applyGrade(own.map((v, i) => Math.min(1, v * groundLightOf(lit(rows, m)).flat[i]!)) as [number, number, number], gradeAt(rows, m)).map((v) => v * 255);
 
   it('the paving\'s lightest stones stay under white in every channel, 08:30 to 16:00 (they stood at 255 before)', () => {
-    // The bar keeps a stone from going plain white (255). It was 251 for the first fit; the refit that brought the grade inside the table's bounds and the red out of the thin mist reaches 252.2, and
-    // its frames were passed. The look lead allowed 253 on 24.12.2026 and closed it there: a later fit that passes it brings the light down, not the bar up.
-    for (let m = 510; m <= 960; m += 10) expect(Math.max(...seen([0.768, 0.611, 0.46], m))).toBeLessThan(253);
+    // The bar keeps a stone from going plain white (255). It was 251 for the first fit; the refit that brought the grade inside the table's bounds and the red out of the thin mist went to 254.0 at
+    // 09:29, so the light of 09:30 and 10:30 came down by 1%, to 252.5. The look lead allowed 253 on 24.12.2026 and closed it there: past it the light comes down, not the bar up.
+    let most = { v: 0, at: 0 };
+    for (let m = 510; m <= 960; m++) {
+      const v = Math.max(...seen([0.768, 0.611, 0.46], m));
+      if (v > most.v) most = { v, at: m };
+    }
+    expect(most.v, `the most, at minute ${most.at}`).toBeLessThan(253);
   });
 
   it('the open sand keeps a step between its red and its green, so it reads as sand and not as white or yellow', () => {
