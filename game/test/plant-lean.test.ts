@@ -90,7 +90,38 @@ describe('a walk into a small plant', () => {
     expect(short).toEqual([]);
   });
 
-  test('a big foot answers as before: the mark alone changes the walk', () => {
+  test('straight up or down into the row she gets past from any start, also from right at it, and never back and forth', () => {
+    const bad: string[] = [];
+    for (const uy of [1, -1]) for (const from of [6.86, 8, 12, 18, 20.5, 24, 40]) for (let offset = -13; offset <= 13; offset += 0.5) {
+      const foot = plant(1000, 1000, true);
+      const body = new Walker();
+      body.x = 1000 + offset;
+      body.y = 1000 - uy * from;
+      let turns = 0;
+      let last = 0;
+      for (let i = 0; i < 90; i++) {
+        const { x } = body;
+        body.frame([0, uy], 1000 / 60, LIGHT_STEP_MS, FIELD, foot);
+        if ((body.x - x) * last < -0.05) turns++;
+        if (Math.abs(body.x - x) > 0.2) last = body.x - x;
+      }
+      if ((body.y - 1000) * uy < 40 || turns > 0) bad.push(`${uy} from ${from} offset ${offset}: ${((body.y - 1000) * uy).toFixed(0)}, ${turns} turns`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('with a neighbour close on one side she goes past on the other, whichever side it is', () => {
+    for (const uy of [1, -1]) for (const beside of [-24, -20, 20, 24]) {
+      const body = new Walker();
+      body.x = 1000;
+      body.y = 1000 - uy * 100;
+      const discs = [...plant(1000, 1000, true), { x: 1000 + beside, y: 1000, r: 5 }];
+      for (let i = 0; i < 90; i++) body.frame([0, uy], 1000 / 60, LIGHT_STEP_MS, FIELD, discs);
+      expect((body.y - 1000) * uy, `toward ${uy}, neighbour at ${beside}`).toBeGreaterThan(40);
+    }
+  });
+
+  test('a big foot without the mark is slid round, not leant past', () => {
     expect(past([{ x: 1000, y: 1000, r: 9 }], [1, 0], 0).pace).toBeLessThan(0.6);
   });
 

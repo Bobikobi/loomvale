@@ -556,10 +556,12 @@ function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, ne
 const LEAN_FROM = ART_PX / 2;
 /** The widest lean, as the share of her pace that still goes the held way (35 degrees): a walk that starts right beside the plant is not swung sideways, it slides. */
 const LEAN_KEEPS = 0.82;
+/** Her least pace while she steps round a row that lies across her way from so close that the lean would be wider: the slide has nothing to go by on a flat row, and she would stand there for good. */
+const STEP_ROUND = 0.5;
 
 /**
- * The motion turned just enough to pass a small plant's foot (a short row of circles) on the side she already leans to, at her whole pace. Meeting such a foot dead centre and sliding round it
- * took her pace down to a fifth for a few frames, which reads as a hitch of the game. The foot stays closed: with no free way past on that side the motion is left alone
+ * The motion turned just enough to pass a small plant's foot (a short row of circles) on the side she already leans to, or on the other when that one is shut, at her whole pace. Meeting such a
+ * foot dead centre and sliding round it took her pace down to a fifth for a few frames, which reads as a hitch of the game. The foot stays closed: with no free way past, the motion is left alone
  * and the slide of `walkRoundPiece` answers, as at every other foot.
  */
 export function leanAside(p: Point, motion: Point, open: Open, discs: readonly Disc[]): Point {
@@ -567,7 +569,7 @@ export function leanAside(p: Point, motion: Point, open: Open, discs: readonly D
   if (pace <= EPS) return motion;
   const ux = motion[0] / pace;
   const uy = motion[1] / pace;
-  let near: { disc: Disc; last: number; far: number; middle: number } | undefined;
+  let near: { disc: Disc; last: number; far: number; middle: number; half: number } | undefined;
   for (const disc of discs) {
     if (disc.lean === undefined) continue;
     const last = disc.lean;
@@ -575,21 +577,26 @@ export function leanAside(p: Point, motion: Point, open: Open, discs: readonly D
     // to the nearest place of the row, which runs from left to right
     const far = Math.hypot(Math.max(disc.x - p[0], 0, p[0] - last), dy);
     const radius = disc.r + FOOT_RADIUS;
-    if (far > LEAN_FROM || far <= radius + EPS || (near && far >= near.far)) continue;
-    // the row's ends seen along the held way: ahead of her, and to its side
+    if (far > LEAN_FROM || (near && far >= near.far)) continue;
+    // the row seen along the held way: ahead of her, its middle to her side, and half its breadth across her way
     const [first, second] = [disc.x - p[0], last - p[0]];
     if (Math.max(first * ux, second * ux) + dy * uy <= 0) continue;
     const middle = ((first + second) / 2) * uy - dy * ux;
-    if (Math.abs(middle) < radius + Math.abs((second - first) * uy) / 2 - EPS) near = { disc, last, far, middle };
+    const half = Math.abs((second - first) * uy) / 2;
+    if (Math.abs(middle) < radius + half - EPS) near = { disc, last, far, middle, half };
   }
   if (!near) return motion;
-  const { disc, last } = near;
   const side = near.middle < -EPS ? -1 : 1;
+  return pastRow(p, [ux, uy], pace, side, near, open, discs) ?? pastRow(p, [ux, uy], pace, -side, near, open, discs) ?? motion;
+}
+
+/** The motion past one side of a small plant's row (`leanAside`), or undefined when that way is too wide or not free. */
+function pastRow(p: Point, [ux, uy]: Point, pace: number, side: number, { disc, last, far: gap, middle, half }: { disc: Disc; last: number; far: number; middle: number; half: number }, open: Open, discs: readonly Disc[]): Point | undefined {
   // a hair wider than the foot, so the way past never counts as a touch
-  const radius = Math.min(near.far, disc.r + FOOT_RADIUS + 0.01);
+  const radius = Math.min(gap, disc.r + FOOT_RADIUS + 0.01);
   // past the end that asks for the wider turn: the other one then lies inside it
   let turn = -Infinity;
-  let way = motion;
+  let way: Point = [ux, uy];
   let end = disc.x;
   let length = 0;
   for (const x of [disc.x, last]) {
@@ -602,12 +609,14 @@ export function leanAside(p: Point, motion: Point, open: Open, discs: readonly D
     const wide = side * Math.atan2(ux * to[1] - uy * to[0], to[0] * ux + to[1] * uy);
     if (wide > turn) [turn, way, end, length] = [wide, to, x, far * cos];
   }
-  if (way[0] * ux + way[1] * uy < LEAN_KEEPS) return motion;
+  const keeps = way[0] * ux + way[1] * uy;
+  // too wide for a lean: only a row that lies across her way and that she would meet on its flat is stepped round
+  if (keeps < LEAN_KEEPS && (keeps < -EPS || 2 * half < FOOT_RADIUS || Math.abs(middle) > half + radius / 2)) return undefined;
   // the way to the plant's side, the place beside it and the straight way on are all free: she is never led into a notch between the plant and its neighbour
   const beside: Point = [end - side * uy * radius, disc.y + side * ux * radius];
-  const free = segmentFree(p, at(p, way, Math.max(pace, length)), open, discs) && boxFree(beside[0], beside[1], open, discs)
-    && segmentFree(beside, at(beside, [ux, uy], 2 * radius + Math.abs(last - disc.x)), open, discs);
-  return free ? [way[0] * pace, way[1] * pace] : motion;
+  if (!segmentFree(p, at(p, way, Math.max(pace, length)), open, discs) || !boxFree(beside[0], beside[1], open, discs) || !segmentFree(beside, at(beside, [ux, uy], 2 * radius + Math.abs(last - disc.x)), open, discs)) return undefined;
+  const kept = keeps < LEAN_KEEPS ? pace * Math.max(STEP_ROUND, keeps) : pace;
+  return [way[0] * kept, way[1] * kept];
 }
 
 /** Spend one piece of motion, calling visit in order only for the segments the foot actually walks. */
