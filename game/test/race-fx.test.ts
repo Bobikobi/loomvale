@@ -169,6 +169,20 @@ describe('the skeleton smoke', () => {
     }
   });
 
+  test('coming down the screen, what lags over the head gathers behind it: no two plumes at the shoulders', () => {
+    const wide = (dir: number): number => {
+      const f = new SmokeFlight(SMOKE[2].puffs, 0, true);
+      let most = 0;
+      for (let k = 0; k < 240; k++) {
+        f.step(k * FRAME, 0, dir * k * PACE, points, 8, 32, 0.25, 0.25, 4);
+        if (k < 60) continue;
+        for (let i = 0; i < f.puffs; i++) if (f.age[i]! > 0.6 && -f.bornY[i]! / 0.25 / H > SMOKE_RULES.hips[1]) most = Math.max(most, Math.abs(f.x[i]!));
+      }
+      return most;
+    };
+    expect(wide(1)).toBeLessThan(0.75 * wide(-1));
+  });
+
   test('held or not, the smoke of a body that stands is the same', () => {
     const [held, left] = [true, false].map((h) => new SmokeFlight(SMOKE[2].puffs, 0, h));
     for (let k = 0; k < 120; k++) for (const f of [held!, left!]) f.step(k * FRAME, 5, 7, points, 8, 32, 0.25, 0.25, 4);

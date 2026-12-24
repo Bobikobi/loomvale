@@ -70,6 +70,8 @@ export const SMOKE_RULES = {
    * the body. None of it is born within a tenth of the body's height of the soles: nothing dark lies under them.
    */
   rim: [1.4, 0.95, 0.3],
+  /** Smoke that lags up over the head, as the body comes down the screen, gathers behind it: over this many art px of lag to this share of its way off the middle, and with this share of the lag. Else two plumes at the shoulders read as horns. */
+  gather: [6, 0.55, 0.6],
   /** the speed, world px a second, from which a body counts as going */
   going: 24,
   /** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
@@ -224,7 +226,7 @@ export class SmokeFlight {
         this.clear[i] = Math.max(0, Math.min(1, (up - 0.1) * 10));
       } else if (this.held) {
         this.left[i] = this.left[i]! * stay - mx * add * this.high[i]!;
-        this.down[i] = this.down[i]! * stay - my * add * this.high[i]!;
+        this.down[i] = this.down[i]! * stay - my * (my > 0 ? R.gather[2] : 1) * add * this.high[i]!;
       } else {
         this.left[i] = this.left[i]! - mx * (1 - R.follow);
         this.down[i] = this.down[i]! - my * (1 - R.follow);
@@ -237,7 +239,8 @@ export class SmokeFlight {
         out = 1 - low * (1 - R.rim[2]);
       }
       this.age[i] = age;
-      this.x[i] = this.bornX[i]! + this.left[i]! + (this.side[i]! * R.out * age * out) / art + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
+      const middle = this.held && this.down[i]! < 0 ? 1 - (1 - R.gather[1]) * Math.min(1, (-this.down[i]! * art) / R.gather[0]) : 1;
+      this.x[i] = (this.bornX[i]! + (this.side[i]! * R.out * age * out) / art) * middle + this.left[i]! + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
       this.y[i] = this.bornY[i]! + this.down[i]! - (R.rise / art) * age;
     }
   }
