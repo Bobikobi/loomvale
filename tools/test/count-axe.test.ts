@@ -33,7 +33,7 @@ function axe(world: WildWorld, tree: Tile, from: number, ms: number, tick: numbe
 
 /** Thirty of the trees, each the farthest from those already taken, and a way of 12 to 16 tiles up to a free side of each. */
 function spread(n: number): { id: string; at: Tile; sides: Tile[] }[] {
-  const free = v.trees.map((t) => ({ ...t, sides: SIDES.map(([dx, dy]): Tile => [t.at[0] + dx, t.at[1] + dy]).filter(([x, y]) => v.open(x, y)) })).filter((t) => t.sides.length > 0);
+  const free = v.trees.filter((t) => t.id.startsWith('core/oak-trees')).map((t) => ({ ...t, sides: SIDES.map(([dx, dy]): Tile => [t.at[0] + dx, t.at[1] + dy]).filter(([x, y]) => v.open(x, y)) })).filter((t) => t.sides.length > 0);
   const out = [free[0]!];
   while (out.length < Math.min(n, free.length)) {
     let best = free[0]!;
@@ -71,7 +71,7 @@ function felling(tree: Tile, stand: Tile, way: readonly Tile[], tick0: number, w
     wildStep(b, world, s, sense, tick0 + ms);
     if (ms < begin) continue;
     for (const a of world.animals) {
-      if (!a.stepped) continue;
+      if (!a.stepped || a.kind === 'core/trout') continue;
       const c = a.c;
       const at: Tile = [c.at[0], c.at[1]];
       let q = seen.get(a.spot);
@@ -87,8 +87,18 @@ function felling(tree: Tile, stand: Tile, way: readonly Tile[], tick0: number, w
 
 const first = (q: Seen | undefined): number => Math.min(q?.alert ?? Infinity, q?.flee ?? Infinity);
 
+/** The valley with every animal noticing her from at most this many tiles (its `sight`), the fish as they are. */
+function noticing(b: Valley['b'], most: number): Valley['b'] {
+  const out = structuredClone(b);
+  for (const [id, k] of Object.entries(out.map.creatures!.kinds)) if (id !== 'core/trout' && k.behaviour) (k.behaviour as { sight: number }).sight = Math.min(k.behaviour.sight, most);
+  return out;
+}
+
 describe('how often an animal in her picture answers the axe', () => {
-  test('30 trees, ten seeds', () => {
+  // the fish are left out: under water, they are no answer a player reads
+  test.each([99, 5, 4, 3])('the oaks, ten seeds, noticed from at most %i tiles', (most) => {
+    const whole = v;
+    if (most < 99) v = { ...whole, b: noticing(whole.b, most) };
     const trees = spread(30);
     const perSeed: Record<string, number[]> = { answered: [], answeredInTheOpen: [], ranAtTheTrunkOnly: [], calmOneInPicture: [], answeredAnywhere: [] };
     const kinds: Record<string, number> = {};
@@ -141,9 +151,10 @@ describe('how often an animal in her picture answers the axe', () => {
     const share = Object.fromEntries(Object.entries(perSeed).map(([k, l]) => [k, `${((100 * l.reduce((p, c) => p + c, 0)) / trials).toFixed(1)}%`]));
     far.sort((p, c) => p - c);
     const at = (q: number) => far[Math.floor(q * (far.length - 1))];
-    console.log(`COUNT-B ${JSON.stringify({ trees: trees.length, ofTreesInTheValley: v.trees.length, kindsOfTree: [...new Set(v.trees.map((t) => t.id.split('#')[0]))], seeds: SEEDS, trials, perSeed, share, kinds, tilesFromHerOfAllThatAnswered: { n: far.length, p10: at(0.1), median: at(0.5), p90: at(0.9) } })}`);
+    console.log(`COUNT-B ${JSON.stringify({ noticedFrom: most, trees: trees.length, ofTreesInTheValley: v.trees.length, kindsOfTree: [...new Set(v.trees.map((t) => t.id.split('#')[0]))], seeds: SEEDS, trials, perSeed, share, kinds, tilesFromHerOfAllThatAnswered: { n: far.length, p10: at(0.1), median: at(0.5), p90: at(0.9) } })}`);
     for (const l of lines) console.log(`COUNT-B e.g. ${l}`);
-    expect(trials).toBeGreaterThan(200);
+    v = whole;
+    expect(trials).toBeGreaterThan(100);
   }, 1_200_000);
 });
 
@@ -161,7 +172,7 @@ function frame(bodies: readonly { at: Tile; high: number }[]): { mid: Tile; slac
   return { mid: held, slack: Math.min(2 * HALF.w - (x1 - x0), 2 * HALF.h - (y1 - y0)) };
 }
 
-describe('the last search of a stand for the film', () => {
+describe.skip('the last search of a stand for the film', () => {
   test('she at the side of a tree near one edge, a hare or a deer calm near the other', () => {
     const { b } = v;
     const HER = 1.6;

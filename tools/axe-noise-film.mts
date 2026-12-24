@@ -19,7 +19,13 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep, type Page } from '../game/e2e/cdp';
 import { moveExpression } from '../game/e2e/teleport';
 import { SQUASH } from '../game/src/ring';
+import { shutTiles } from '../game/src/painted-wild';
+import { newState, step as act } from '@game/kernel';
+import { STANDS, type FellingStand, axeOf, standOf } from './src/axe-film-stands';
+import { notToFilm } from './src/calm-without';
+import { runCheck } from './src/check';
 import { IN_PAGE, redraw, seen, type Beast } from './src/felling-look';
+import { openPaintedScene } from './src/painted-store';
 
 const [branchDist, developDist, outArg] = process.argv.slice(2);
 if (!branchDist || !developDist || !outArg) throw new Error("usage: tsx tools/axe-noise-film.mts <the branch's build> <develop's build> <out folder>");
@@ -28,11 +34,11 @@ const REHEARSE = process.env.REHEARSE === '1';
 const GROUND = ['roe', 'hare'];
 const BIRDS = ['sparrow', 'crow'];
 /** A try: the tree, where she stands beside it, the minute of the first morning, and the seconds she has stood there when the axe first swings (the last `LEAD_S` of them are filmed). */
-type Plan = { tree: string; at: [number, number]; stand: [number, number]; minute: number; wait: number };
+type Plan = FellingStand;
 const LEAD_S = 1;
-/** The one stand, agreed on a still first (the picture holds 10 x 5.6 tiles, and a hare and a sparrow stand open in it): the older tries were found for a picture three times as wide. */
-const TRIES: Plan[] = [{ tree: 'core/oak-trees#8', at: [29, 6], stand: [29, 7], minute: 720, wait: 2 }];
-/** The deer's own take, of the branch alone: the deer near a tree stand at the land's west edge, where the camera cannot bring the tree to the middle, so it is for the look of its head and its run and is no clip for the gate. */
+/** The stands a still was agreed on for; the picture is set on `look`, toward the animals, so it is not the player's own and the card says so. */
+const TRIES: Plan[] = STANDS;
+/** The deer's own take, of the branch alone: none is asked for now. */
 const DEER: Plan[] = [];
 const placeName = (p: Plan): string => `${p.tree.replace('core/', '')} from ${p.stand.join(',')}`;
 /** as many tries that hold on develop are enough to go to the branch with */
@@ -121,13 +127,16 @@ const step = (page: Page) => page.eval(`window.__step(${DT})`);
 const raw = (page: Page) => page as unknown as { send<T>(m: string, p?: object): Promise<T> };
 
 const quiet = (a: Beast): boolean => !['ALERT', 'FLEE', 'SLEEP'].includes(a.state);
-const both = (list: Beast[]): boolean => list.some((a) => GROUND.includes(a.kind)) && list.some((a) => BIRDS.includes(a.kind));
+/** A hare or a deer is enough; a bird is more (seat 26, 24.12). */
+const both = (list: Beast[]): boolean => list.some((a) => GROUND.includes(a.kind));
 
 /** She is put beside the tree at the minute and stands there; then what the animals in earshot do and whether they show. */
 async function approach(st: Stage, plan: Plan, wait = plan.wait): Promise<Try> {
   const { page } = st;
   await page.eval(`(__game.world.dropWork(), __painted.setMinuteFirstDay(${plan.minute}), 1)`);
   await page.eval(moveExpression(plan.stand[0], plan.stand[1], plan.at[1] < plan.stand[1] ? 'up' : plan.at[1] > plan.stand[1] ? 'down' : plan.at[0] < plan.stand[0] ? 'left' : 'right'));   // binds the session again: the animals begin at their places
+  // the picture leaves her for the animals; a binding of the session gives it back to her
+  await page.eval(`(() => { const P = window.__painted; P.lookAt((${plan.look[0]} - P.x0) * 64, (${plan.look[1]} - P.y0) * 64); return 1; })()`);
   for (let i = 0; i < Math.round(FPS * wait); i++) await step(page);
   const { near, tick, stands } = await page.eval<{ near: Beast[]; tick: number; stands: [number, number] }>(`({ near: __film.near(${plan.at.join(', ')}), tick: __game.session.tick, stands: [...__game.session.pos] })`);
   const shows = await seen(page, near.map((a) => a.spot));
@@ -182,8 +191,8 @@ async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<str
   console.log('IN SIGHT', st.name, '| calm before the first blow:', names(before.filter((b) => t.calm.some((c) => c.spot === b.spot))), '| heads up:', names(heads), '| run or fly:', names(off), '| a bird down again:', names(landed));
   const lacks: string[] = [];
   if (st.name === 'branch-deer') { for (const [l, w] of [[before, 'calm before the first blow'], [heads, 'with the head up in sight'], [off, 'running in sight']] as [Beast[], string][]) if (!l.some((b) => b.kind === 'roe')) lacks.push(`a deer ${w}`); }
-  else if (!both(before.filter((b) => t.calm.some((c) => c.spot === b.spot)))) lacks.push('a ground animal and a bird calm on the frame before the first blow');
-  if (st.name === 'branch') { if (!both(heads)) lacks.push('a ground animal and a bird with the head up in sight'); if (!both(off)) lacks.push('a ground animal and a bird running or flying in sight'); if (!landed.length) console.log('NO LANDING in the picture: it holds 10 x 5.6 tiles, a flight goes farther'); }
+  else if (!both(before.filter((b) => t.calm.some((c) => c.spot === b.spot)))) lacks.push('a ground animal calm on the frame before the first blow');
+  if (st.name === 'branch') { if (!both(heads)) lacks.push('a ground animal with the head up in sight'); if (!both(off)) lacks.push('a ground animal running in sight'); if (!landed.length) console.log('NO LANDING in the picture: it holds 10 x 5.6 tiles, a flight goes farther'); }
   const stills: Record<string, number> = { '01-before-the-first-blow': at(first - 1), '02-blow-plus-0.2s': at(first + 12), '03-blow-plus-0.5s': at(first + 30), '04-blow-plus-1.0s': at(first + 60), '05-blow-plus-2.0s': at(first + 120), '06-the-trunk-goes': at(down), '07-goes-plus-0.6s': at(down + 36), '08-goes-plus-1.0s': at(down + 60), '09-goes-plus-1.4s': at(down + 84), '10-goes-plus-1.8s': at(down + 108), '11-goes-plus-2.5s': at(down + 150), '12-goes-plus-4.0s': at(down + 240) };
   // a bird's landing: from a third of a second before its wings close to a third of a second after
   for (const b of landed) { const f = rows.findIndex((r, i) => i > down && rows[i - 1]!.beasts.some((q) => q.spot === b.spot && q.verb === 'run') && r.beasts.some((q) => q.spot === b.spot && q.verb !== 'run')); if (f > 0) for (const d of [-20, -10, -4, 0, 4, 10, 20]) stills[`20-${b.kind}${b.spot}-lands-${d < 0 ? 'm' : 'p'}${String(Math.abs(d)).padStart(2, '0')}`] = at(f + d); }
@@ -197,6 +206,18 @@ async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<str
   else console.error(`${st.name}: the clip holds ${got} of ${n} pictures: frames/ is kept`);
   console.log('TAKE', st.name, n, 'frames, first blow at', first, ', the trunk goes at', down, ', page errors', JSON.stringify(page.errors.slice(0, 5)), lacks.length ? (asItIs ? 'AS IT IS, lacks: ' : 'LACKS: ') + lacks.join('; ') : 'PASSES');
   return lacks;
+}
+
+// before any browser: at each stand the animals stay calm for 12 s without the axe and mind it with it (tools/test/axe-noise-film.test.ts asks the same)
+{
+  const b = runCheck().assembled.bundle!;
+  const scene = JSON.parse(Buffer.from(await openPaintedScene('valley-v1')('scene.json')).toString('utf8'));
+  const begun = act(b, newState(b, 6), { t: 'start', race: 'core/human', name: 'Eye' }, 0);
+  if (!begun.ok) throw new Error(begun.error);
+  for (const p of [...TRIES, ...DEER]) {
+    const why = notToFilm(b, shutTiles(scene, 1, 1, b.map.width, b.map.height), begun.state, standOf(b, p), axeOf(b, p));
+    if (why.length) throw new Error(`not filmed, ${placeName(p)}: ${why.join('; ')}`);
+  }
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -235,7 +256,7 @@ const pair = (left: string) => {
 };
 /** The branch's film: a page a try, until one passes. */
 const branchFilm = async (order: Plan[], name = 'branch'): Promise<Plan | undefined> => { for (const plan of order) if ((await film(branchDist, name, [plan], 'film')).length) return plan; return undefined; };
-const NONE = 'no try held a ground animal and a bird, calm and in sight, through the film';
+const NONE = 'no try held a ground animal, calm and in sight, through the film';
 try {
   if (developDist === '-') {
     if (!(await branchFilm(TRIES))) throw new Error(`branch: ${NONE}`);
