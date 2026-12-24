@@ -1,0 +1,206 @@
+{
+  "id": "fix-river-and-objects-stop-a-body-20261224T215035-7f9b",
+  "kind": "stills",
+  "ref": "fix/river-and-objects-stop-a-body",
+  "sha": "5eb842f0acf63978c87af5d49301578cef752711",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "lake-north-bank",
+        "at": [
+          10,
+          20
+        ],
+        "body": [
+          10.375,
+          20.8125
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "lake-west-bank",
+        "at": [
+          4,
+          20
+        ],
+        "body": [
+          4.3125,
+          20.875
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "river-north-bank",
+        "at": [
+          7,
+          14
+        ],
+        "body": [
+          7.3125,
+          14.8125
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "bridge-west-wing-stone",
+        "at": [
+          6,
+          7
+        ],
+        "body": [
+          6.875,
+          7
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "right",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "bridge-east-wing-stone",
+        "at": [
+          10,
+          6
+        ],
+        "body": [
+          10.375,
+          6.875
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "bridge-middle-south",
+        "at": [
+          9,
+          6
+        ],
+        "body": [
+          9,
+          6.25
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "bridge-west-end",
+        "at": [
+          7,
+          6
+        ],
+        "body": [
+          7.1875,
+          6.9375
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "right",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      }
+    ],
+    "beside": {
+      "ref": "develop",
+      "sha": "8986c64820c7c7270fb6d0e3ea0acda1ba75fdac"
+    }
+  }
+}
