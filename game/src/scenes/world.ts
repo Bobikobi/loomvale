@@ -105,7 +105,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '..
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
-import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
+import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, litSheets, restSheet, walkLookSheet } from '../figure-base';
 import { emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
@@ -207,6 +207,10 @@ const WHEEL_GLIDE_MS = 160;
 const DIE_HOLD_MS = 700;
 /** how long a frame spends on the torch sheets drawn ahead, ms: each step is one cell of a sheet (held-torch.ts torchPump) */
 const TORCH_PUMP_MS = 4;
+/** how long a frame spends on the light maps of her sheets fetched ahead, ms (normal-maps.ts `pump`) */
+const MAPS_PUMP_MS = 2;
+/** the longest she keeps the sheet she shows by night while the next one's light map is on its way, ms */
+const KEEP_LIT_MS = 100;
 const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
 const WHEEL_GAP_MS = 180;
 const CALM_SIGN_WIND: Wind = { ...DEFAULT_WIND, k: 0 };
@@ -3361,6 +3365,8 @@ export class WorldScene extends Phaser.Scene {
     // her own standing and walking sheets first, then every other clip
     if (app.painted) this.askSheets(figureSheets(this.b, session.state, window.location.search));
     this.loadClips(session.state.player.race);
+    // and the light maps of the sheets she stands and walks on, a few steps a frame from now (`askNormals`)
+    if (app.painted) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).ahead(litSheets(this.b, session.state, window.location.search));
     this.auto = null;
     this.earned = undefined;
     this.held.clear();
@@ -3681,8 +3687,26 @@ export class WorldScene extends Phaser.Scene {
     return agrees(this.look, s.facing) ? this.look : s.facing;
   }
 
+  /** When each sheet was first held back for its light map (`keepsLit`), scene ms. */
+  private readonly heldBack = new Map<string, number>();
+
+  /**
+   * By night a standing or walking sheet whose light map is still on its way would show in its day colours: the lit sheet she shows stays instead, `KEEP_LIT_MS` at most
+   * and once a sheet. The maps are fetched ahead of her first step (`litSheets`), so this holds only a step taken in the first moments, on a slow line.
+   */
+  private keepsLit(k: string): boolean {
+    const n = this.normals;
+    const from = this.player.texture.key;
+    // `of` last: it asks for the map now, ahead of its turn
+    if (!n || this.night <= 0 || untorched(from) === k || !n.awaited(k) || !n.of(from) || n.of(k)) return false;
+    const since = this.heldBack.get(k) ?? this.time.now;
+    this.heldBack.set(k, since);
+    return this.time.now - since < KEEP_LIT_MS;
+  }
+
   /** Shows a frame of a sheet on the player: the flip, and the origin on the feet (a stride sheet has room below them). */
   private showPlayer(k: string, frame: number | undefined, flip: boolean): void {
+    if (this.keepsLit(k)) return this.sortPlayer();
     retex(this.player, k, frame);
     this.player.setFlipX(flip);
     this.standOnFeet();
@@ -6325,7 +6349,9 @@ export class WorldScene extends Phaser.Scene {
     for (const o of this.kitCasters()) n.of(o.texture.key);
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
     for (const p of this.people) n.of(p.texture.key);
-    return n.of(this.player.texture.key);
+    const hers = n.of(this.player.texture.key);
+    n.pump(MAPS_PUMP_MS);
+    return hers;
   }
 
   /**
