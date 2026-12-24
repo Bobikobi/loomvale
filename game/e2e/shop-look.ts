@@ -1,4 +1,4 @@
-/** Temporary, never lands: Pell's shop (and Maru's house at noon) seen and counted from one build (args: dist, out, then the scenes): standing, 180 frames each, and one going-in. */
+/** Temporary, never lands: the rooms at the hours of HOURS (22 when not given) seen and counted from one build (args: dist, out, then the rooms): each place a body stands in, 180 frames each. PLAIN=1: the houses' paintings do not come, so the plain rooms are seen. */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -24,6 +24,7 @@ async function main(): Promise<void> {
     const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0] ?? '')).replace(/^(\.\.[/\\])+/, '');
     let file = join(DIST, path);
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (process.env.PLAIN === '1' && path.includes('painted/rooms/')) { res.writeHead(404).end('held back'); return; }
     if (!file.startsWith(DIST) || !existsSync(file)) { res.writeHead(404).end('not found'); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
     createReadStream(file).pipe(res);
@@ -102,31 +103,46 @@ async function main(): Promise<void> {
         const k = Math.abs(o.scaleX * o.scaleY) * z * z; return { key: o.texture.key, scale: o.scaleX, quad: Math.round(f.cutWidth * f.cutHeight * k), opaque: Math.round(n * k) }; };
         return { zoom: z, body: of(r.player), patch: of(r.contact) }; })()`);
       const stand = (x: number, y: number, dir: string) => page.eval(`(() => { const r = window.__game.world.room; r.body.place([${x}, ${y}]); r.facing = '${dir}'; r.look = '${dir}'; r.drawBody(); r.faceFrame(); })()`);
-      // a body, a place and an hour each; the picture is taken first, then the count
       const picked = process.argv.slice(4);
-      const SCENES = [['pell', 'noon', 720, 'clear'], ['pell', '2200', 1320, 'clear'], ['pell', 'rain', 720, 'rain'], ['pell', '1700', 1020, 'clear'], ['maru', 'noon', 720, 'clear']] as const;
-      let inside = '';
-      for (const [room, name, minute, sky] of SCENES.filter((x) => !picked.length || picked.includes(`${x[0]}-${x[1]}`))) {
-        if (inside && inside !== room) { await out(); inside = ''; }
-        await at(minute, sky);
-        if (!inside) {
-          const u = await ups();
-          await page.eval(`(() => { let last = performance.now(), worst = 0; window.__long = () => worst; window.__stopLong = false; const f = (t) => { worst = Math.max(worst, t - last); last = t; if (!window.__stopLong) requestAnimationFrame(f); }; requestAnimationFrame((t) => { last = t; requestAnimationFrame(f); }); })()`);
-          await enter(room === 'maru' ? maru : pell);
-          inside = room;
-          await sleep(700);
-          const long = Math.round(await page.eval<number>(`(() => { window.__stopLong = true; return window.__long(); })()`)), v = await ups();
-          console.log('OPEN', room, JSON.stringify({ longestMs: long, uploads: v[0]! - u[0]!, uploadBytes: v[1]! - u[1]!, ...(await level() as object) }));
-          if (soft) await page.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-          await page.waitFor(`!document.querySelector('.banner')`, 'the place banner to go', 120_000).catch(() => undefined);
+      // cells of the walk map: a painted house's are half a tile, a plain room's a whole one
+      const SPOTS: Record<string, readonly (readonly [string, number, number, string])[]> = process.env.PLAIN === '1'
+        ? { pell: [['counter', 3, 6, 'up'], ['door', 3, 8, 'down']], maru: [['middle', 3, 6, 'up'], ['door', 3, 8, 'down']] }
+        : { pell: [['counter', 5.75, 8, 'up'], ['corner', 8, 9, 'down'], ['door', 3, 10, 'down']],
+            maru: [['fire-side', 13, 7, 'right'], ['fire-front', 13, 7, 'down'], ['one-tile', 11, 7, 'down'], ['two-tiles', 9, 8, 'down'], ['middle', 7, 8, 'left'], ['door', 6, 10, 'down'], ['stairs', 4, 9, 'left']] };
+      // where the body is on the screen and the picture it is drawn from, so its skin can be read off the frame by the drawn colours
+      const who = () => page.eval(`(() => { const r = window.__game.world.room, m = r.cameras.main, z = m.zoom, of = (o) => { if (!o) return null; const f = o.frame, c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight;
+        c.getContext('2d').drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight); const b = o.getBounds(), v = m.worldView;
+        return { x: (b.x - v.x) * z, y: (b.y - v.y) * z, w: b.width * z, h: b.height * z, flip: o.flipX, tint: o.tintTopLeft, png: c.toDataURL() }; };
+        return { player: of(r.player), host: of(r.host) }; })()`);
+      const { writeFileSync } = await import('node:fs');
+      for (const room of ['pell', 'maru'].filter((r) => !picked.length || picked.includes(r))) {
+        const hours = (process.env.HOURS ?? '22').split(',').map(Number);
+        await at(hours[0]! * 60, 'clear');
+        const u = await ups();
+        await enter(room === 'maru' ? maru : pell);
+        await sleep(700);
+        const v = await ups();
+        console.log('OPEN', room, JSON.stringify({ uploads: v[0]! - u[0]!, uploadBytes: v[1]! - u[1]!, ...(await level() as object) }));
+        await page.waitFor(`!document.querySelector('.banner')`, 'the place banner to go', 120_000).catch(() => undefined);
+        const see = async (name: string): Promise<void> => {
+          await settle(`${room} ${name}`);
+          const w = await who();
+          await page.screenshot(join(OUT, `${room}-${name}.png`));
+          writeFileSync(join(OUT, `${room}-${name}.json`), JSON.stringify(w));
+          console.log('SCENE', room, name, JSON.stringify(await page.eval(`(() => { const w = window.__game.world, r = w.room; return { house: !!r.house, dark: w.darkness, glow: (r.glow ?? r.lampGlow)?.alpha ?? null, tick: window.__game.session.tick }; })()`)));
+        };
+        for (const hour of hours) {
+          if (hour !== hours[0]) await at(hour * 60, 'clear');
+          await sleep(3000); // the hour was just moved: the room stands some seconds before its picture
+          for (const [name, x, y, dir] of SPOTS[room]!) { await stand(x, y, dir); await sleep(1500); await see(`${name}-${hour}`); }
+          console.log('COUNT', room, hour, JSON.stringify(await page.eval(counted(180))));
         }
-        const house = await page.eval<boolean>(`!!window.__game.world.room.house`);
-        if (!house) await stand(3, 6, 'up'); else if (room === 'pell') await stand(5.75, 8, 'up'); else await stand(7, 7, 'left');
-        await settle(`${room} ${name}`);
-        await sleep(5000); // the hour was just moved: the room stands some seconds before its picture
-        await page.screenshot(join(OUT, `${room}-${name}.png`));
-        console.log('SCENE', room, name, JSON.stringify(await page.eval(`(() => { const w = window.__game.world, r = w.room, h = r.house; return { house: !!h, look: r.shown ?? null, dark: w.darkness, sky: w.skyForce, shaft: h?.shaft?.alpha ?? null, prompt: document.querySelector('.prompt')?.textContent ?? '' }; })()`)));
-        console.log('COUNT', room, name, JSON.stringify(await page.eval(counted(180))));
+        if (room === 'maru' && process.env.PLAIN !== '1') {
+          await page.eval(`(() => { const r = window.__game.world.room; r.stairs(true); })()`).catch((e: unknown) => console.log('NO CELLAR', String(e)));
+          await sleep(1500);
+          if (await page.waitFor(INSIDE, 'cellar', 30_000).then(() => true, () => false)) await see('cellar');
+        }
+        await out();
       }
       console.log('ALL DONE');
     } catch (e) {
