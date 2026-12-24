@@ -168,6 +168,15 @@ export function holds(seen: readonly number[], mean: number): boolean {
  */
 export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + c.steadyWait : ''; })()`;
 
+/**
+ * In the page: which pieces were lit again since the last call and what of their key moved (painted-pool.ts steadyWas), with the pool's own tally of why. Read twice, some frames
+ * apart, when the wait does not end: it names what keeps the pieces busy.
+ */
+export const LIT_AGAIN = `(() => { const P = window.__game.world.pool; if (!P) return ''; const c = P.counters, was = window.__litWas ?? new Map(), now = new Map([...P.steadyWas].map(([k, v]) => [k, { ...v }])); window.__litWas = now;
+  const cut = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; const at = Math.max(0, i - 24); return a.slice(at, i + 60) + ' > ' + b.slice(at, i + 60); };
+  const out = []; for (const [k, v] of now) { const w = was.get(k); if (!w) continue; for (const f of ['place', 'light', 'shade']) if (w[f] !== v[f]) out.push(v.place.split(',')[0] + ' ' + f + ': ' + cut(w[f], v[f])); }
+  return 'fills ' + c.steadyFill + ', waits ' + c.steadyWait + ', why new ' + c.whyNew + ' place ' + c.whyPlace + ' light ' + c.whyLight + ' shade ' + c.whyShade + ' other ' + c.whyOther + '; covers ' + JSON.stringify(P.coverWho) + '; pieces known ' + now.size + ' | ' + out.slice(0, 10).join(' | '); })()`;
+
 /** Waits until the land is lit, every piece in view has its light, nothing is on its way, no fade runs and the picture's light holds. */
 async function settle(page: Page, s: Still, before: number): Promise<number> {
   const what = s.name;
@@ -182,7 +191,12 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
   await frames(page, CALM_FRAMES, before);
   await page.eval(NOTE_FADES);
   while (calm < 2) {
-    if (Date.now() > end && litLeft > 0) throw new Error(`${what}: after ${SETTLE_MS / 1000} s painted pieces still wait for their night light (${litLeft} looks in a row found the count moving; pieces read and turns waited: ${litSoFar})`);
+    if (Date.now() > end && litLeft > 0) {
+      await page.eval(LIT_AGAIN);
+      await frames(page, CALM_FRAMES, before);
+      console.log(`${what}: lit again in ${CALM_FRAMES} frames: ${await page.eval<string>(LIT_AGAIN)}`);
+      throw new Error(`${what}: after ${SETTLE_MS / 1000} s painted pieces still wait for their night light (${litLeft} looks in a row found the count moving; pieces read and turns waited: ${litSoFar})`);
+    }
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || (fades > 0 ? `none, ${fades} fades still ran` : 'none, the land was still at work')}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
