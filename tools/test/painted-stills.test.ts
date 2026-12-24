@@ -167,6 +167,9 @@ describe('the night light on the pieces', () => {
     expect(read({ counters: { steadyWait: 40 } }, 14)).not.toBe(early);
     expect(read({ counters: { steadyWait: 61 } }, 12)).not.toBe(early);
     expect(read({ counters: { steadyWait: 40 } }, 12)).toBe(early);
+    // the pieces behind her wait for ever while she breathes: with their light on they hold no picture up
+    expect(read({ counters: { steadyWait: 90, steadyDark: 7 } }, 12)).toBe(read({ counters: { steadyWait: 40, steadyDark: 7 } }, 12));
+    expect(read({ counters: { steadyWait: 40, steadyDark: 8 } }, 12)).not.toBe(read({ counters: { steadyWait: 40, steadyDark: 7 } }, 12));
   });
   it('is nothing where no pool was made', () => expect(read(undefined, 0)).toBe(''));
   it('reads what the game still has', () => {

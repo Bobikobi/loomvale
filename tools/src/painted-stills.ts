@@ -168,9 +168,10 @@ export function holds(seen: readonly number[], mean: number): boolean {
 
 /**
  * In the page: how far the night's light on the painted pieces has come: the pieces read so far (painted.ts pieceMaps, two a frame) and the turns waited for so far
- * (painted-pool.ts STEADY_FILLS, two a frame). While either still moves, a piece in view stands without its own light: a lamp's glass is pale. '' by day, with no pool made.
+ * (painted-pool.ts STEADY_FILLS, two a frame). While either still moves, a piece in view stands without its own light: a lamp's glass is pale. A game that counts them apart (`steadyDark`)
+ * leaves out the turns waited for under a cover that moved: the player breathes, and the pieces behind her are lit again for ever. '' by day, with no pool made.
  */
-export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + c.steadyWait : ''; })()`;
+export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + (c.steadyDark ?? c.steadyWait) : ''; })()`;
 
 /**
  * In the page: which pieces were lit again since the last call and what of their key moved (painted-pool.ts steadyWas), with the pool's own tally of why. Read twice, some frames
