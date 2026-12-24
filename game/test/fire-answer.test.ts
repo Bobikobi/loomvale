@@ -5,7 +5,7 @@ import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
-import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer } from '../src/fire-answer';
+import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
@@ -179,7 +179,7 @@ function scene() {
   const state = { tick: 100, player: { own: null, quests: {}, fires: { [hearth]: { lit: 0, until: 1000 } } } };
   const session = { state, tick: 600 };
   const world = Object.assign(Object.create(WorldScene.prototype), {
-    session, fireAnswers: true, night: 1, rainNow: 0, windAtFire: () => 0,
+    session, fireAnswers: true, night: 1, rainNow: 0, rainHeard: -1, windAtFire: () => 0,
     b: { params: { fire: { log_ms: 1000, warn_min: 0, safe_tiles: 1 }, day_length_ms: 144000 }, sprites: {} },
     add: { image, particles(x: number, y: number, key: string, config: { alpha?: unknown }) { return { ...image(x, y, key), config }; } },
     cycles: [], campArt: new Map(), campFireAir: new Map(), campLit: [], lampPosts: [], fireSide: [], glintSpots: [],
@@ -231,6 +231,31 @@ describe('the scene’s fire response', () => {
     expect(fire.fedAt).toBe(-Infinity);
   });
 
+  it('takes the rain from the drops on the painted page, and from the day where none are drawn', () => {
+    const { world, session, fire } = scene();
+    world.rainNow = 1;
+    expect(world.rainOnFires()).toBe(1);
+    const hold = new Set<string>();
+    app.painted = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold, world: { children: { list: [fire.flame] } } });
+    // the day has turned to rain and the first drop is not drawn yet, then the drops come up: the hiss waits for them
+    world.rainHeard = -1;
+    expect(world.rainOnFires()).toBe(0);
+    world.refreshFires(session);
+    const steam = FIRE_ANSWER_LOOK.steam[fire.stage as FireStage];
+    expect(steam).toBeGreaterThan(FIRE_ANSWER_LOOK.rainHissFrom);
+    world.rainHeard = 0.3;
+    for (let tick = 600; tick < 1800; tick += 16) world.answerFires(tick, tick);
+    expect(fire.answer.steam).toBeCloseTo(0.3 * steam);
+    expect(fire.answer.hiss).toBe(0);
+    world.rainHeard = 1;
+    for (let tick = 1800; tick < 3000; tick += 16) world.answerFires(tick, tick);
+    expect(fire.answer.hiss).toBeCloseTo(hissOf(steam));
+    expect(fire.answer.hiss).toBeGreaterThan(0);
+    hold.add('air');
+    world.rainHeard = -1;
+    expect(world.rainOnFires()).toBe(1);
+  });
+
   it('keeps the painted low tongue visible and eases it and the steam through rain and back at night', () => {
     const { world, fire, session } = scene();
     const mount = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
@@ -241,7 +266,7 @@ describe('the scene’s fire response', () => {
     expect(fire.flame.visible).toBe(true);
     world.answerFires(600, 600);
     const dry = fire.flame.scaleY;
-    world.rainNow = 1;
+    world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => 1;
     world.answerFires(616, 600);
     const first = fire.flame.scaleY;
@@ -250,7 +275,7 @@ describe('the scene’s fire response', () => {
     expect(fire.flame.scaleY).toBeLessThan(first);
     expect(fire.flame.rotation).toBeGreaterThan(0);
     expect(world.airSources()[0].steam).toBeGreaterThan(0);
-    world.rainNow = 0;
+    world.rainNow = world.rainHeard = 0;
     world.windAtFire = () => 0;
     for (let tick = 1200; tick <= 1800; tick += 16) world.answerFires(tick, 600);
     expect(fire.flame.scaleY).toBeCloseTo(dry);
@@ -260,7 +285,7 @@ describe('the scene’s fire response', () => {
     fire.stage = 'full';
     fire.pv = image(32, 32, 'fx-pvfx-campfire').setScale(1.25);
     world.effects.scale = 1;
-    world.rainNow = 1;
+    world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => 1;
     world.answerFires(2000, 600);
     // at night over the pool too: the answer is a transform of the loop (FlameOver keys its cut to the unanswered frame, flamesOverIn undoes it), so the loop bends from
@@ -276,7 +301,7 @@ describe('the scene’s fire response', () => {
     app.painted = Object.assign(Object.create(PaintedMount.prototype), { baseMode: true, hold: new Set(), world: { children: { list: [fire.flame] } } });
     world.pool = {};
     world.refreshFires(session);
-    world.rainNow = 1;
+    world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => 1;
     for (let tick = 600; tick < 1200; tick += 16) world.answerFires(tick, 600);
     expect(fire.flame.rotation).toBeGreaterThan(0);
@@ -317,7 +342,7 @@ describe('the scene’s fire response', () => {
   it('does not compound height between the tongue animator’s pad and the air source pad', () => {
     const { world, fire } = scene();
     fire.spr.x = 100;
-    world.rainNow = 1;
+    world.rainNow = world.rainHeard = 1;
     world.answerFires(600, 600);
     const height = fire.flame.scaleY;
     world.answerFires(616, 600);
@@ -347,7 +372,7 @@ describe('the scene’s fire response', () => {
     expect(fire.answer.flare).toBeGreaterThan(0);
     if (place === 'room') world.room = {};
     else ui.blocking = true;
-    world.rainNow = 1;
+    world.rainNow = world.rainHeard = 1;
     world.windAtFire = () => -1;
     world.answerFires(800, 820);
     world.room = undefined;
