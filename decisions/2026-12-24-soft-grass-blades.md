@@ -1,0 +1,9 @@
+## 2026-12-24 ✅ The valley's grass is soft curved blades that go into the ground at the painted line (replaces the look of 2026-12-14's threads; their layers, sway and sorting stay)
+
+- **Rule:** a blade is wide at the foot (1.8 px short, 2.4 tall) and one px at the tip, bends along its whole length by 0.26 of its height or more and 4.5 px at most, and its lowest row or two are half see-through. Past the painted line sprouts of 2 to 12 px lead into the ground; none on sand, walls or a petal. A soft shade lies under the blades.
+- **How:** a worker of its own makes the chunks, nearest to her first, and bakes the shade into a copy of the painted ground, so the ground's shader does no more work. A worker silent for 20 s of a free main thread is stood in for by the main thread; what it sends later is still taken.
+- **Measured:** contrast 37.6 and 38.8 against 37.4 and 39.1 in the approved drawing. Counts beside develop on c09c41557: draws at the wood's edge 586.5 -> 589, binds 1069 -> 1074.5 (within 1%). Worker held back 45 s: bare ground past the first 6 chunks until about 25 s, all chunks in view at 32.7 s.
+- **Times (night of 23.12, 6e9bebc91 beside develop 94e211f45, 4 runs a side, medians):** town GPU p90 14.14 ms beside 13.74 (bar: 0.5 ms over develop at most), frame p99 16.8 on both, main thread p90 12.3 beside 11.7. One of the four runs read worse, GPU p90 16.09 and p99 33.3, and was not explained. The start-up times are in the pull request.
+- **Not taken:** a cap of two chunks a frame while the grass arrives (b5217ec1a): 30 chunks took 15 frames, 2.94 s in view of an awake player on a slow run.
+- **Follow-up:** when the worker is late, the main thread makes the patches nearest to her first.
+- **Retry when:** the painted ground is redrawn, or the figure's height changes. Model: Claude Opus 5.6. Link: track #1310, PR #1862.
