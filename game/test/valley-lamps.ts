@@ -1,5 +1,5 @@
 /** Audit the placed pictures again when the scene's cut changes. Lamp pictures have several different scene kinds. */
-export const LAMP_SCENE_SHA = 'bab8cd0d36b4a351c20e13314ab26e6a25fd4be33eb2081a47d030c3a47a8b38';
+export const LAMP_SCENE_SHA = '4e6f40f8a5d0f16f19b2e95864a4fb62d1099b8857dc134ef52359705edd5e2b';
 export const LAMP_PICTURES: { i: number; id: string; x0: number; y0: number; darkReason?: string }[] = [
   { i: 8, id: 'dc65d22681c3', x0: 1293, y0: 6 },
   { i: 11, id: '767dc5367b80', x0: 997, y0: 10 },
