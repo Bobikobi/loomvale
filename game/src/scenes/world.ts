@@ -3422,11 +3422,11 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The bob of the walk's jog clip, art px (zero or negative, `feelJogBob`): the body lifts as the sheet's own head is highest and `FEEL.jogBob` at most, on a sheet whose head
-   * travels under `FEEL.jogBobBelow` art px by itself. Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
+   * travels under `FEEL.jogBobBelow` art px by itself and does not say it carries its own rise (`clip.bob` false). Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
    */
   private jogBob(k: string, info: ClipSprite): number {
     const c = info.clip;
-    if (!c || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
+    if (!c || c.verb !== 'jog' || c.bob === false || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
     const travel = c.travel_mpx;
     if (!travel) return 0;
     // a torch copy's first opaque row is the torch's tip, so the head is read from the sheet it was made from

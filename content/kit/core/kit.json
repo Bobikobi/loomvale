@@ -1950,10 +1950,10 @@
         "file": "chars/human_down.png",
         "w": 128,
         "h": 128,
-        "frames": 13,
+        "frames": 17,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "stride": {"travel_mpx": 10472, "anchor": [64, 90]},
+        "stride": {"travel_mpx": 7854, "anchor": [64, 90], "bob": false},
         "scale": 1
       },
       "chars/human_up": {
@@ -1963,7 +1963,7 @@
         "frames": 17,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "stride": {"travel_mpx": 7854, "anchor": [64, 90]},
+        "stride": {"travel_mpx": 7854, "anchor": [64, 90], "bob": false},
         "scale": 1
       },
       "chars/human_left": {
@@ -5129,11 +5129,11 @@
         "file": "chars/human_run_front.png",
         "w": 128,
         "h": 128,
-        "frames": 8,
+        "frames": 16,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "run", "frame_ms": 100, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 31426},
-        "scale": 1.01
+        "clip": {"race": "core/human", "view": "front", "verb": "run", "frame_ms": 33, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 15713},
+        "scale": 1
       },
       "chars/human_run_back": {
         "file": "chars/human_run_back.png",
@@ -8960,10 +8960,10 @@
         "file": "chars/human_jog_front.png",
         "w": 128,
         "h": 128,
-        "frames": 12,
+        "frames": 16,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "jog", "frame_ms": 120, "travel_mpx": 9696, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "front", "verb": "jog", "frame_ms": 33, "travel_mpx": 7272, "bob": false, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 1
       },
       "chars/human_jog_back": {
@@ -8973,7 +8973,7 @@
         "frames": 16,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "jog", "frame_ms": 120, "travel_mpx": 7272, "anchor": [64, 108], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "jog", "frame_ms": 33, "travel_mpx": 7272, "bob": false, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 1
       },
       "chars/human_slow_walk_left": {

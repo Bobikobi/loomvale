@@ -226,13 +226,10 @@ export function drawnFeet(path: string, w: number, travel: number): NonNullable<
  * A name leaves in the pull request that brings its new sheet; none is added (tools/test/anim-sheets.test.ts).
  */
 export const HELD_SLIDES: Readonly<Record<string, number | null>> = {
-  human_jog_front: 23.4,
-  human_jog_back: 23.4,
   elf_jog_front: 9.1,
   elf_jog_back: 9.6,
   skeleton_jog_front: 29.9,
   skeleton_jog_back: 29.9,
-  human_run_front: 46.9,
   human_run_back: 46.9,
   elf_run_back: 82.1,
   skeleton_run_back: null, // not measured, a debt and no pass: its sole keeps its row for 3 of 4 poses and the clip has no travel_mpx

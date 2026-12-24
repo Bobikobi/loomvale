@@ -87,8 +87,10 @@ describe('her soles stay on one row of the screen', () => {
     vi.unstubAllGlobals();
   });
 
+  // the foot of these three goes with the ground up or down the screen, so they have no one row: tools/test/gait-stands-where-it-stops.test.ts holds them
+  const ON_THE_GROUND = new Set(['jog_front', 'jog_back', 'run_front']);
   for (const view of ['front', 'left', 'back'])
-    test.each(['jog', 'run', 'slow_walk', 'sneak'])(`${view}: the %s stands where she stands, within half an art px`, (verb) => {
+    test.each(['jog', 'run', 'slow_walk', 'sneak'].filter((verb) => !ON_THE_GROUND.has(`${verb}_${view}`)))(`${view}: the %s stands where she stands, within half an art px`, (verb) => {
       const apart = sole(`chars/human_${verb}_${view}`) - sole(`chars/human_idle_${view}`);
       expect(Math.abs(apart)).toBeLessThanOrEqual(0.5 / 4);
     });

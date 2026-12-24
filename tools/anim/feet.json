@@ -477,18 +477,6 @@
  },
  "held_about": "Excused by name from the 1 px bar: the front and back jogs of the three races, and the runs drawn so (hers front and back, the elf's and the skeleton's back). The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. A null slide is not measured: a debt, not a pass. Retry when: a name's sheet is redrawn; it leaves the list with it. Read with the 1.08 by which the game lays a jog's poses further apart. Hers is 23.4 (23.0 before): the same drawings at the side view's distance, so her legs do not jump at a turn.",
  "held": {
-  "human_jog_front": {
-   "poses": 4,
-   "of": 12,
-   "travel": 7.815,
-   "slide": 23.4
-  },
-  "human_jog_back": {
-   "poses": 5,
-   "of": 16,
-   "travel": 5.861,
-   "slide": 23.4
-  },
   "elf_jog_front": {
    "poses": 2,
    "of": 4,
@@ -512,12 +500,6 @@
    "of": 4,
    "travel": 7.474,
    "slide": 29.9
-  },
-  "human_run_front": {
-   "poses": 3,
-   "of": 8,
-   "travel": 23.452,
-   "slide": 46.9
   },
   "human_run_back": {
    "poses": 3,
