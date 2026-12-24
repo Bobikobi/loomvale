@@ -69,7 +69,9 @@ export const SMOKE_RULES = {
    * What is lower stays round the legs as a thin rim while the body goes, or the smoke read as a cape on the shoulders: these shares of its darkness, of its width and of its way out from
    * the body. None of it is born within a tenth of the body's height of the soles: nothing dark lies under them.
    */
-  rim: [1.4, 0.95, 0.3],
+  rim: [1.3, 0.95, 0.3],
+  /** Going sideways, the share of its way off the body's middle a puff keeps: arms and legs swing, and one born at the end of a stride hung in the clear as a dark spot. */
+  close: 0.6,
   /** Smoke that lags up over the head, as the body comes down the screen, gathers behind it: over this many art px of lag to this share of its way off the middle, and with this share of the lag. Else two plumes at the shoulders read as horns. */
   gather: [6, 0.55, 0.6],
   /** the speed, world px a second, from which a body counts as going */
@@ -150,6 +152,8 @@ export class SmokeFlight {
   private readonly clear: Float32Array;
   /** how much the body goes, 0 to 1, eased */
   private going = 0;
+  /** the same, sideways only */
+  private aside = 0;
   private at = NaN;
   /** the way it moves out: -1 left, 1 right, 0 for one from between the bones */
   private readonly side: Int8Array;
@@ -189,14 +193,18 @@ export class SmokeFlight {
     let my = by - this.atY;
     if (!(Math.hypot(mx, my) <= R.jump)) {
       this.cycle.fill(-1);
-      mx = my = this.going = 0;
+      mx = my = this.going = this.aside = 0;
     }
     const dt = Math.max(0, now - this.at) || 0;
     this.at = now;
     // what is left of a lag after this step, and what a move of this step adds to it: the same lag at any frame rate
     const stay = Math.exp(-dt / R.draw);
     const add = dt > 0 ? ((1 - stay) * R.lag) / dt : 0;
-    if (dt > 0) this.going = this.going * stay + Math.min(1, (Math.hypot(mx, my) * 1000) / dt / R.going) * (1 - stay);
+    if (dt > 0) {
+      const pace = 1000 / dt / R.going;
+      this.going = this.going * stay + Math.min(1, Math.hypot(mx, my) * pace) * (1 - stay);
+      this.aside = this.aside * stay + Math.min(1, Math.abs(mx) * pace) * (1 - stay);
+    }
     this.atX = bx;
     this.atY = by;
     const rows = points.rows.length - 1;
@@ -232,14 +240,16 @@ export class SmokeFlight {
         this.down[i] = this.down[i]! - my * (1 - R.follow);
       }
       let out = 1;
+      let close = 1;
       if (this.held) {
         const low = this.going * (1 - this.high[i]!);
         this.keep[i] = 1 - low * (1 - R.rim[0] * this.clear[i]!);
         this.wide[i] = 1 - low * (1 - R.rim[1]);
         out = 1 - low * (1 - R.rim[2]);
+        close = 1 - this.aside * (1 - R.close);
       }
       this.age[i] = age;
-      const middle = this.held && this.down[i]! < 0 ? 1 - (1 - R.gather[1]) * Math.min(1, (-this.down[i]! * art) / R.gather[0]) : 1;
+      const middle = this.held && this.down[i]! < 0 ? 1 - (1 - R.gather[1]) * Math.min(1, (-this.down[i]! * art) / R.gather[0]) : close;
       this.x[i] = (this.bornX[i]! + (this.side[i]! * R.out * age * out) / art) * middle + this.left[i]! + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
       this.y[i] = this.bornY[i]! + this.down[i]! - (R.rise / art) * age;
     }

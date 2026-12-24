@@ -183,6 +183,14 @@ describe('the skeleton smoke', () => {
     expect(wide(1)).toBeLessThan(0.75 * wide(-1));
   });
 
+  test('going sideways, a puff keeps nearer the middle of the body than standing, so none hangs where an arm or a leg was', () => {
+    const f = new SmokeFlight(SMOKE[2].puffs, 0, true);
+    for (let k = 0; k < 120; k++) f.step(k * FRAME, k * PACE, 0, points, 8, 32, 0.25, 0.25, 4);
+    const off = f.x.map((x, i) => Math.abs(x - f.left[i]!) - Math.abs(f.bornX[i]!) * SMOKE_RULES.close);
+    // the way out and the sway are the rest
+    expect(Math.max(...off)).toBeLessThan((SMOKE_RULES.out * SMOKE_RULES.close + SMOKE_RULES.sway) / 4 + 0.01);
+  });
+
   test('held or not, the smoke of a body that stands is the same', () => {
     const [held, left] = [true, false].map((h) => new SmokeFlight(SMOKE[2].puffs, 0, h));
     for (let k = 0; k < 120; k++) for (const f of [held!, left!]) f.step(k * FRAME, 5, 7, points, 8, 32, 0.25, 0.25, 4);
