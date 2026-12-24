@@ -241,7 +241,7 @@ async function countLit(page: Page, name: string): Promise<void> {
       const ct = f.call(this, c, cs, ...a); const u = ct && ct.u32, same = !!u && !!was && u.length === was.length && u.every((v, i) => v === was[i]);
       window.__fills.push([cs.key, ct ? ct.raster.w : 0, ct ? ct.raster.h : 0, ct ? ct.raster.count : 0, same ? 1 : 0]); return ct; };
     return 1; })()`);
-  const read = `(() => { const w = window.__game.world, c = w.pool?.counters; return [performance.now(), w.game.loop.frame, c?.steadyFill ?? 0, c?.steadyWait ?? 0, c?.coverSkip ?? 0]; })()`;
+  const read = `(() => { const w = window.__game.world, c = w.pool?.counters; return [performance.now(), w.game.loop.frame, c?.steadyFill ?? 0, c?.steadyWait ?? 0, c?.coverSkip ?? 0, c?.rasterLaid ?? 0]; })()`;
   await sleep(60_000);
   // counted over 180 frames first: a frame is the same thing on every machine
   await page.eval(`(() => { const g = window.__game.world.game, from = g.loop.frame; window.__fills.length = 0; window.__of180 = undefined;
@@ -266,7 +266,7 @@ async function countLit(page: Page, name: string): Promise<void> {
   const b = await page.eval<number[]>(read);
   const s = (b[0]! - a[0]!) / 1000;
   const rate = (k: number): string => ((b[k]! - a[k]!) / s).toFixed(1);
-  console.log(`${name}: over ${s.toFixed(0)} s, a second: ${rate(1)} frames, ${rate(2)} pieces lit again, ${rate(3)} turns waited, ${rate(4)} kept behind a moved cover`);
+  console.log(`${name}: over ${s.toFixed(0)} s, a second: ${rate(1)} frames, ${rate(2)} pieces lit again, ${rate(3)} turns waited, ${rate(4)} kept behind a moved cover, ${rate(5)} rasters laid`);
   console.log(`${name}: ${await page.eval<string>(LIT_AGAIN)}`);
   console.log(`${name}: since the scene began ${await page.eval<string>(`(() => { const L = window.__long, t = window.__game.world.pool.casterTex.filter((c) => c), lit = t.filter((c) => c.shown !== undefined && c.raster && c.raster.count > 0); return L[0] + ' frames, the longest ' + L[1].toFixed(1) + ' ms, ' + L[2] + ' over 50 ms; ' + t.length + ' piece and body textures, ' + t.reduce((n, c) => n + c.w * c.h * 4, 0) + ' bytes; ' + lit.length + ' of them lit'; })()`)}`);
 }
