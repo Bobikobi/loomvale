@@ -177,6 +177,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelo
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
+import { standRowsOf } from '../room-native';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
@@ -5104,6 +5105,13 @@ export class WorldScene extends Phaser.Scene {
     if (spot) this.effects.moment(m.id, spot, this.time.now, RICH.motion);
   }
 
+  /** The rows the player's race stands and the way it faces, for a word over its hair. */
+  private bodyNow(): { tall: number; facing: Dir } | undefined {
+    const s = this.session;
+    const tall = s?.state.player.race ? standRowsOf(this.b.sprites, s.state.player.race) : undefined;
+    return s && tall !== undefined ? { tall, facing: s.facing } : undefined;
+  }
+
   private fightWordHead({ struck, at }: FightOutcome, point: FightWordPoint): boolean {
     let figure: Phaser.GameObjects.Sprite | undefined;
     let head: { x: number; y: number } | undefined;
@@ -5121,7 +5129,7 @@ export class WorldScene extends Phaser.Scene {
     // A miss's tile is the swing's reach. Use the recipient's figure whenever it is drawn.
     const x = figure?.visible ? (head?.x ?? figure.x) : (at[0] + 0.5) * T;
     // from the frame's top edge, at the distance it had before the kit stood at its native sheets (painted-scale.ts frameBoxShare; 1 on the pixel ground)
-    const y = figure?.visible ? (head ? head.y - 4 : wordRow(figure, figure === this.player ? figure.frame.cutHeight : Infinity, frameBoxShare(figure.texture.key), () => standingRows(figure.texture))) : (at[1] - 0.5) * T;
+    const y = figure?.visible ? (head ? head.y - 4 : wordRow(figure, figure === this.player ? figure.frame.cutHeight : Infinity, frameBoxShare(figure.texture.key), () => standingRows(figure.texture), figure === this.player ? this.bodyNow() : undefined)) : (at[1] - 0.5) * T;
     const cam = this.cameras.main;
     worldToPage(cam.worldView, cam.zoom, pixelRatio(), x, y, point);
     return true;

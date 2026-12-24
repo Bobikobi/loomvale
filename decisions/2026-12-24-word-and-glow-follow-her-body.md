@@ -1,0 +1,7 @@
+## 2026-12-24 ✅ Over a body drawn smaller than the first drawing a fight's word hangs from the hair, and the glow follows the body alone (amends 2026-12-24, "A figure's clip may have a cell of its own")
+
+**What:** `game/src/figure-cell.ts`. The word over the woman begins as far over her hair as it did over the first human drawing: 58.9 art px from the front, 58.1 from the side, 57.4 from behind (`WORD_OVER_HAIR`). The glow round her is laid from 23 / 96 of her own standing height over her sole on every sheet, the 128 cells and the carry at 192 alike. Both take her height from her standing sheet (`standRowsOf`), so a stone over her head is not counted. The elf and the skeleton, who stand 96 rows, keep every number.
+**Why:** both were read off the 128 cell, which a body of 96 rows fills and hers of 67 does not (proven, by the sheets' rows): the word began 8.5 art px too far over her hair, and the glow lay 26 sheet rows over her sole standing and 23 with a stone, against 16 by her height. So it stood about 7.5 art px too high, and jumped 2.2 when she lifted a stone.
+**Evidence:** `game/test/figure-cell.test.ts`, with the limits it had (0.6 world units for the word). The look on stills is still to be judged.
+**Tried first:** a wider limit in the test; taken back, a limit is not fitted to a picture.
+**Retry when:** a third race is drawn at a size of its own. **Model:** Claude Opus 5.6.

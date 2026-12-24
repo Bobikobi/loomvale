@@ -34,6 +34,8 @@ function rowsOf(s: Sheet): { soles: number[]; rows: { top: number; bottom: numbe
     rows: { top: topRow(stand, s.w, s.h, at), bottom: bottomRow(stand, s.w, s.h, at), h: s.h },
   };
 }
+/** How many rows the woman stands (room-native.ts standRowsOf reads it from her standing sheet). */
+const HER_ROWS = 67;
 const figures = Object.entries(kit).filter(([name, s]) => name.startsWith('chars/') && (s.clip ?? s.stride));
 const first = figures.filter(([, s]) => s.h === 128);
 const read = new Map(figures.map(([name, s]) => [name, rowsOf(s)]));
@@ -115,7 +117,7 @@ describe('a sheet with a cell of its own', () => {
       expect((was - sole) * 4).toBeGreaterThan(40);
       // the glow is laid from as far over her sole as on the sheet she stands on, whatever she holds over her head
       const stand = read.get(`chars/human_idle_${view}`)!;
-      expect(glowRow(192, () => r.rows) - r.soles.at(-1)!).toBeCloseTo(94.7 - stand.soles[0]!, 9);
+      expect(r.soles.at(-1)! - glowRow(192, () => r.rows, HER_ROWS)).toBeCloseTo(stand.soles[0]! - glowRow(128, () => stand.rows, HER_ROWS), 9);
     }
   });
 
@@ -147,17 +149,37 @@ describe('a sheet with a cell of its own', () => {
   });
 
   test("a fight's word begins as high over her as over the first drawing", () => {
-    const over = (s: Pick<Sheet, 'h' | 'clip' | 'stride'>, r: ReturnType<typeof rowsOf>, share: number): number => {
+    const over = (s: Pick<Sheet, 'h' | 'clip' | 'stride'>, r: ReturnType<typeof rowsOf>, share: number, race = ''): number => {
       const { p } = shown(s, r, 0);
-      return p.y + (r.soles[0]! / s.h - p.originY) * p.displayHeight - wordRow(p, s.h, share, () => r.rows);
+      return p.y + (r.soles[0]! / s.h - p.originY) * p.displayHeight - wordRow(p, s.h, share, () => r.rows, race === 'human' ? { tall: HER_ROWS, facing: 'down' } : undefined);
     };
     const { s, r } = body(88, 72);
     const cut = over(s, r, 4 / 5.36);
     for (const race of ['human', 'elf', 'skeleton']) {
       const name = `chars/${race}_idle_front`;
       const stand = kit[name]!;
-      expect(Math.abs(cut - over(stand, read.get(name)!, ((4 / 5.36) * stand.clip!.fit_permille!) / 1000)), race).toBeLessThan(0.6);
+      expect(Math.abs(cut - over(stand, read.get(name)!, ((4 / 5.36) * stand.clip!.fit_permille!) / 1000, race)), race).toBeLessThan(0.6);
     }
+  });
+
+  test('over the woman a word stands as far from her hair as over the first human drawing, and her glow is one height over her sole, on every sheet of hers', () => {
+    // hair to word over the first human drawing, art px (its standing sheets: rows 22 to 117, ground rows 99, 100 and 101, fits 0.698, 0.719 and 0.740)
+    const was = { front: 58.9, left: 58.1, back: 57.4 };
+    const facing = { front: 'down', left: 'left', back: 'up' } as const;
+    let seen = 0;
+    for (const [name, s] of figures) {
+      const at = /^chars\/human_(idle|jog|hit|strike|guard|dodge|carry)_(front|left|back)$/.exec(name);
+      if (!at || !s.clip) continue;
+      const [verb, view] = [at[1]!, at[2] as keyof typeof was];
+      const r = read.get(name)!;
+      const { p } = shown(s, r, 0);
+      const hair = p.y + ((r.rows.bottom + 1 - HER_ROWS) / s.h - p.originY) * p.displayHeight;
+      expect(Math.abs((hair - wordRow(p, s.h, 4 / 5.36, () => r.rows, { tall: HER_ROWS, facing: facing[view] })) * 4 - was[view]), name).toBeLessThan(0.1);
+      expect(r.rows.bottom + SOLE_BELOW_BOTTOM - glowRow(s.h, () => r.rows, HER_ROWS), name).toBeCloseTo((23 * HER_ROWS) / 96, 9);
+      if (verb === 'idle') expect(r.rows.bottom - r.rows.top + 1, name).toBe(HER_ROWS);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(15);
   });
 
   test("the torch's patch is taken only from pictures of whole cells", () => {

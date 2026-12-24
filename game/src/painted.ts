@@ -57,6 +57,7 @@ import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
+import { standRowsOf } from './room-native';
 import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
@@ -6227,7 +6228,17 @@ export class PaintedMount {
 
   /** The row of her sheet's cell `soleOf` stands on (figure-cell.ts). */
   private soleRow(p: Phaser.GameObjects.Sprite): number {
-    return glowRow(p.frame.cutHeight, () => standingRows(p.texture));
+    return glowRow(p.frame.cutHeight, () => standingRows(p.texture), this.tallOf());
+  }
+
+  private tall?: { race: string; rows: number | undefined };
+
+  /** How many rows her race stands, looked up once a race. */
+  private tallOf(): number | undefined {
+    const race = this.session?.state.player.race;
+    if (!race) return undefined;
+    if (this.tall?.race !== race) this.tall = { race, rows: standRowsOf(this.bundle.sprites, race) };
+    return this.tall.rows;
   }
 
   /**
