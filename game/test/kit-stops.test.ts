@@ -17,8 +17,11 @@ import { mirroredAt } from '../src/plantlook';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_DRAWN, Walker, canEnter, trunkDiscsOf } from '../src/walking';
 
 const whole: Bundle = loadBundle();
-/** How far the top of the drawn feet may stand under the lowest row, art px: 3 at rest, one more than a camp piece's bar (camp-feet.test.ts) so the ways behind stay open, and the half px `meet` stops short. */
-const BAR = 3.5;
+/**
+ * How far the top of the drawn feet may stand under the lowest row, art px: 4 at rest and the half px `meet` stops short. That is two more than a camp piece's bar (camp-feet.test.ts): one
+ * so the ways behind stay open, and one since the player's drawn foot is 8 tall, not 9 (FOOT_TALL): the circles stayed where they were, and her toes end a px higher.
+ */
+const BAR = 4.5;
 const feet = new Map<string, Foot | undefined>();
 
 function read(ref: string): Foot | undefined {
