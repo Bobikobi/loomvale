@@ -64,3 +64,33 @@ describe('the one pass lays the same shadow as the spans did, to the byte', () =
     expect(differs(herShade(b.r, nightSun(0, 0.8, 0.94), b.mask, 1.8), was)).not.toBe('');
   });
 });
+
+describe('a standing thing sweeps an oval footprint, so a light level with it lays no bar under its roots', () => {
+  // roots 40 px wide under a trunk of 8
+  const w = 40;
+  const h = 30;
+  const mask = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y >= h - 6 || Math.abs(x - 19.5) < 4) mask[y * w + x] = 1;
+  const r = { x: 100, y: 50, w, h, count: mask.reduce((a, b) => a + b, 0), lying: false };
+  /** how many texels of each ground row the shadow of a sun takes, by the land's row */
+  const rows = (oval: boolean, turn: number): Map<number, number> => {
+    const sh = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0, undefined, false, oval)!;
+    return new Map(Array.from({ length: sh.h }, (_, j) => [sh.y + j, sh.s.subarray(j * sh.w, (j + 1) * sh.w).filter((v) => v > 0).length]));
+  };
+
+  test('level with it the first and last rows are narrower than the middle, which stays as wide as the block', () => {
+    const block = [...rows(false, 0).values()];
+    const oval = [...rows(true, 0).values()];
+    expect(new Set(block).size).toBe(1);
+    expect(oval.length).toBe(block.length);
+    expect(Math.max(...oval)).toBeGreaterThanOrEqual(block[0]! - 2);
+    for (const end of [oval[0]!, oval[oval.length - 1]!]) expect(end).toBeLessThan(block[0]! * 0.65);
+  });
+
+  test('from every side it lies inside the block', () => {
+    for (let turn = 0; turn < 16; turn++) {
+      const block = rows(false, turn);
+      for (const [y, n] of rows(true, turn)) expect(n, `turn ${turn}, row ${y}`).toBeLessThanOrEqual(block.get(y) ?? 0);
+    }
+  });
+});
