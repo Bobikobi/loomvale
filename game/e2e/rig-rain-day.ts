@@ -1,5 +1,5 @@
-// one-off, never lands: one rain day of the game's own, from light rain up to the downpour, back, and the dry minutes after it; nothing holds the sky or the rain. The world's clock runs about 19 times faster, the drops and she at their own pace.
-// usage: E2E_GPU=1 pnpm exec tsx game/e2e/rig-rain-day.ts DIST OUTFOLDER NAME   (NAME: noon, day 503 from 12:13 to 17:42, or night, day 57 from 2:13 to 7:20; RIG_SECONDS and RIG_SETTLE shorten a trial)
+// one-off, never lands: one rain day of the game's own, from half its strength up to the downpour, down through light rain and out, and the dry minutes after it; nothing holds the sky or the rain. The world's clock runs 7.4 times faster by day and 21 times by night, the drops and she at their own pace.
+// usage: E2E_GPU=1 pnpm exec tsx game/e2e/rig-rain-day.ts DIST OUTFOLDER NAME   (NAME: noon, day 503 from 15:36 to 17:38, or night, day 516 from 19:00 to 0:48; RIG_SECONDS and RIG_SETTLE shorten a trial)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -9,13 +9,13 @@ import { DESKTOP_1080 } from './viewports';
 
 const [dist = '', folder = '', name = 'noon'] = process.argv.slice(2);
 const FPS = 60, SECONDS = Number(process.env.RIG_SECONDS ?? 15.8), SETTLE = Number(process.env.RIG_SETTLE ?? 8);
-/** ticks into the day of the light rain before, the downpour's top and the dry end: the last drop falls about 24000 ticks before it */
-const DAY = 1_200_000, PLAN: Record<string, { day: number; ticks: [number, number, number]; minute: number }> = { noon: { day: 503, ticks: [11_000, 123_000, 285_000], minute: 733 }, night: { day: 57, ticks: [711_000, 803_000, 967_000], minute: 133 } };
+/** ticks into the day of the start (the rain at half), the downpour's top and the dry end */
+const DAY = 1_200_000, PLAN: Record<string, { day: number; ticks: [number, number, number]; minute: number }> = { noon: { day: 503, ticks: [180_000, 224_000, 282_000], minute: 936 }, night: { day: 516, ticks: [350_000, 490_000, 640_000], minute: 1140 } };
 const plan = PLAN[name];
 if (!plan) throw new Error(`the name is one of ${Object.keys(PLAN).join(', ')}`);
 /** one tile up from the stairs: the open square fills the mist's clear circle, the steps stay in the picture */
 const AT: [number, number] = [17, 3], T0 = 3_600_000, FROM = plan.day * DAY + plan.ticks[0], LENGTH = plan.ticks[2] - plan.ticks[0];
-/** the world's tick at a second of the film: a second of light rain at the start, a dry second at the end, the day evenly between them */
+/** the world's tick at a second of the film: a second of the first rain held at the start, a dry second at the end, the day evenly between them */
 const tickAt = (t: number): number => FROM + Math.round(LENGTH * Math.min(1, Math.max(0, (t - 1) / (SECONDS - 2))));
 const SEED = `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__reseed = () => { s = 123456789; }; })();`;
 const LOOK = `(() => { const g = window.__game, w = g.world, p = window.__painted, c = w.cameras.main; let sum = 0, live = 0; const f = p.rain && p.rain.field;
@@ -81,7 +81,8 @@ try {
     rows.some((r) => r.lantern) && 'her lantern burns',
     rows.some((r) => r.pos[0] !== AT[0] || r.pos[1] !== AT[1]) && 'she is not in her place',
     rows.some((r) => r.word !== 'rain') && `the day's word is ${rows[0]!.word}, not rain`,
-    SECONDS >= 15 && (Math.max(...rows.map((r) => r.wet)) < 0.95 || rows[0]!.wet > 0.4 || rows.at(-1)!.wet > 0.02 || rows.at(-1)!.live > 0) && 'the rain did not go up to the downpour and stop',
+    SECONDS >= 15 && (Math.max(...rows.map((r) => r.wet)) < 0.9 || rows[0]!.wet > 0.6 || rows.at(-1)!.wet > 0.02 || rows.at(-1)!.live > 0) && 'the rain did not go up to the downpour and stop',
+    SECONDS >= 15 && rows.filter((r) => r.wet === 0 && r.live === 0).length < FPS && 'less than a dry second at the end',
     SECONDS >= 15 && rows.some((r, i) => i > 0 && Math.abs(r.wet - rows[i - 1]!.wet) > 0.02) && 'the rain jumped',
     page.errors.length > 0 && `page errors ${JSON.stringify(page.errors.slice(0, 3))}`,
   ].filter(Boolean);
