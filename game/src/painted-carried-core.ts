@@ -18,6 +18,22 @@ const DARKS: readonly number[] = [INK, 0x1f1210, 0x2a1810, 0x3d2618];
 /** How many pixels of ink round the stone are its outline. */
 const INK_REACH = 3;
 
+/**
+ * The human's stone over the head: the row its underside ends above, for each frame (0 while it is still in front of the body). Its right and lower rim is drawn there in the dark greys of her
+ * clothes, so only the dark pixels joined to the stone above that row are the stone's; they take the darkest of the ground stone's tones. Read off the sheets by painted-carried.test.ts's hashes.
+ */
+export const OVERHEAD: Readonly<Record<string, readonly number[]>> = {
+  human_lift_front: [0, 0, 0, 0, 0, 0, 125, 125, 125],
+  human_lift_left: [0, 0, 0, 0, 0, 118, 121, 117, 118],
+  human_lift_back: [0, 0, 0, 0, 0, 0, 121, 118, 118],
+  human_carry_front: [117, 118, 117, 119, 117, 118, 118, 118, 118],
+  human_carry_left: [118, 118, 119, 119, 117, 118, 119, 118, 119],
+  human_carry_back: [118, 119, 118, 117, 117, 117, 118, 118, 118],
+};
+/** A pixel with no channel at this or above is dark enough for that rim, and the rim is at most this wide. */
+const RIM_DARK = 100;
+const RIM_REACH = 8;
+
 const rgb = (d: Uint8ClampedArray, i: number): number => (d[i * 4]! << 16) | (d[i * 4 + 1]! << 8) | d[i * 4 + 2]!;
 
 /** What the land made of the stone's own colours: the mean of the ground stone's pixels that the kit drew in each (`from` the kit's picture, `to` the land's), or undefined when a grey or the ink is not there. */
@@ -45,8 +61,8 @@ export function carriedSheetOf(key: string): string | undefined {
   return /:chars\/(\w+_(?:lift|carry)_(?:front|back|left))$/.exec(key)?.[1];
 }
 
-/** The sheet with its stone in `tones`, a new array. `frameW` is one frame's width; the frames lie in one row. */
-export function dressCarried(data: Uint8ClampedArray, w: number, h: number, frameW: number, frames: readonly (readonly Box[])[], tones: ReadonlyMap<number, number>): Uint8ClampedArray {
+/** The sheet with its stone in `tones`, a new array. `frameW` is one frame's width; the frames lie in one row. `overhead`: the sheet's row of OVERHEAD, when it has one. */
+export function dressCarried(data: Uint8ClampedArray, w: number, h: number, frameW: number, frames: readonly (readonly Box[])[], tones: ReadonlyMap<number, number>, overhead?: readonly number[]): Uint8ClampedArray {
   const out = data.slice();
   const stone = new Uint8Array(w * h);
   const faces = new Set([...tones.keys(), ...GREYS].filter((c) => c !== INK));
@@ -83,6 +99,32 @@ export function dressCarried(data: Uint8ClampedArray, w: number, h: number, fram
       }
     }
     edge = next;
+  }
+  const rim: number[] = [];
+  if (overhead) {
+    const dark = (i: number): boolean => Math.max(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!) < RIM_DARK;
+    // the line round a hand or her hair is theirs: it stays ink
+    const isHers = (i: number): boolean => opaque(i) && !stone[i] && data[i * 4]! > 110 && data[i * 4]! > data[i * 4 + 2]! + 30;
+    edge = [...all];
+    for (let step = 0; step < RIM_REACH; step++) {
+      const next: number[] = [];
+      for (const i of edge) {
+        for (const q of beside(i)) {
+          if (stone[q] || !opaque(q) || !dark(q) || Math.floor(q / w) >= (overhead[Math.floor((q % w) / frameW)] ?? 0) || beside(q).some(isHers)) continue;
+          stone[q] = 1;
+          next.push(q);
+          rim.push(q);
+        }
+      }
+      edge = next;
+    }
+  }
+  const light = (c: number): number => (c >> 16) + ((c >> 8) & 255) + (c & 255);
+  const darkest = Math.min(...[...tones.values()].map((c) => light(c) * 0x1000000 + c)) % 0x1000000;
+  for (const i of rim) {
+    out[i * 4] = darkest >> 16;
+    out[i * 4 + 1] = (darkest >> 8) & 255;
+    out[i * 4 + 2] = darkest & 255;
   }
   for (const i of all) {
     const c = tones.get(rgb(data, i)) ?? tones.get(INK);

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import barkData from '../../game/src/painted-bark.json';
 import zoneData from '../../game/src/painted-carried.json';
 import { readBarkSet, recolour, type RawBarkSet } from '../../game/src/painted-bark-core';
-import { carriedSheetOf, carriedTones, dressCarried, type CarriedZones } from '../../game/src/painted-carried-core';
+import { carriedSheetOf, carriedTones, dressCarried, OVERHEAD, type CarriedZones } from '../../game/src/painted-carried-core';
 
 const KIT = join(import.meta.dirname, '..', '..', 'content', 'kit', 'core');
 const FRAME = 192;
@@ -60,7 +60,7 @@ describe('the stone a figure lifts and carries on the painted land', () => {
     it(`${name}: the stone takes the ground's colours, the clothes and the alpha stay`, () => {
       const { px, w, h } = load(`chars/${name}.png`);
       expect(createHash('sha256').update(px).digest('hex').slice(0, 12), 'the sheet was redrawn: read its boxes again (painted-carried.json)').toBe(READ[name]![0]);
-      const out = dressCarried(px, w, h, FRAME, zones[name]!, tones);
+      const out = dressCarried(px, w, h, FRAME, zones[name]!, tones, OVERHEAD[name]);
       const land = new Set([...tones.values()].map((c) => c.toString(16).padStart(6, '0')));
       const turned = Array<number>(w / FRAME).fill(0);
       let kept = 0;
@@ -78,6 +78,25 @@ describe('the stone a figure lifts and carries on the painted land', () => {
       if (name.includes('lift_back')) expect(turned.reduce((a, b) => a + b, 0)).toBeGreaterThan(1500);
       // the human's stone is the ground's own picture, smaller than the older clips' stone, and her legs hide some of it as she bends
       else for (const n of turned) expect(n).toBeGreaterThan(name.startsWith('human_') ? 450 : 700);
+    });
+  }
+
+  for (const name of Object.keys(OVERHEAD)) {
+    it(`${name}: over the head the stone's dark rim is brown, and nothing below it changes`, () => {
+      const { px, w, h } = load(`chars/${name}.png`);
+      const rows = OVERHEAD[name]!;
+      expect(rows).toHaveLength(w / FRAME);
+      const [plain, out] = [dressCarried(px, w, h, FRAME, zones[name]!, tones), dressCarried(px, w, h, FRAME, zones[name]!, tones, rows)];
+      const rim = Array<number>(rows.length).fill(0);
+      for (let i = 0; i < w * h; i++) {
+        if (hex(out, i) === hex(plain, i)) continue;
+        const f = Math.floor((i % w) / FRAME);
+        expect(Math.floor(i / w)).toBeLessThan(rows[f]!);
+        expect(Math.max(px[i * 4]!, px[i * 4 + 1]!, px[i * 4 + 2]!), 'only a dark pixel turns').toBeLessThan(100);
+        expect(hex(out, i)).toBe('4c3c27');
+        rim[f]!++;
+      }
+      rim.forEach((n, f) => (rows[f] ? expect(n).toBeGreaterThan(15) : expect(n).toBe(0)));
     });
   }
 
