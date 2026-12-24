@@ -7118,7 +7118,7 @@ export class WorldScene extends Phaser.Scene {
   private gainAt(w: Auto): GainAt {
     const inst = placedAt(this.b, w.node)!;
     const img = this.nodes.get(w.node);
-    const lift = w.underfoot ? FIGURE_ART_H / ART_PX / T : img ? (img.displayHeight * img.originY) / T : 0;
+    const lift = w.underfoot ? FIGURE_ART_H / ART_PX : img ? (img.displayHeight * img.originY) / T : 0;
     return { x: inst.x + 0.5, y: inst.y + 0.9, lift: gainLift(lift) };
   }
 
