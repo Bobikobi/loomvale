@@ -92,7 +92,7 @@ async function main(): Promise<void> {
       if (MODE === 'lamps') {
         // the two open doors by night from the square, in the full frame, the player out of the way
         const pell = await page.eval<[number, number]>(`(() => { const b = window.__game.bundle, n = b.npcs['core/trader'], q = b.map.slots.find((x) => x.id === n.place.slot); return [q.x, q.y]; })()`);
-        await at(1320, 'clear');
+        await at(1200, 'clear');
         await size(1920, 1080);
         for (const [name, d] of [['maru', door], ['pell', pell]] as const) {
           await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]} + 2, ${d[1]} + 1]; s.facing = 'down'; g.world.placePlayer(${d[0]} + 2, ${d[1]} + 1); })()`);
@@ -107,14 +107,18 @@ async function main(): Promise<void> {
               await page.eval(`(window.__doors.litRooms = ${on ? 'window.__rooms' : '() => []'}, 1)`);
               await frames(6); await sleep(700); await frames(4);
               log('ROOMS', name, what, on, JSON.stringify(await page.eval(`window.__doors.litRooms().map((r) => [r.x, r.y, r.w, r.h, r.share])`)));
+              for (let i = 0; i < 4; i++) { await shut(); await sleep(500); }
+              await frames(30);
+              log('BOX', name, what, on, JSON.stringify(await page.eval(`(() => { const v = window.__game.world.cameras.main, o = window.__doors.opening([${d[0]}, ${d[1]}]), w = v.worldView, k = v.zoom; return [(o.left - w.x) * k, (o.sill - 7.75 - w.y) * k, (o.right - w.x) * k, (o.sill - w.y) * k, v.width]; })()`)));
               await shot(`lamps-${name}-${what}-${on ? 'new' : 'today'}`);
             }
           };
-          await pair('2200');
           await at(1230, 'clear');
           await frames(10); await sleep(1500); await frames(4);
           await pair('2030');
           await at(1320, 'clear');
+          await frames(10); await sleep(1500); await frames(4);
+          await pair('2200');
           await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]}, ${d[1]} + 1]; s.facing = 'up'; g.world.placePlayer(${d[0]}, ${d[1]} + 1); })()`);
           await frames(10); await sleep(1500); await frames(4);
           await pair('2200-her');
