@@ -108,9 +108,9 @@ export interface PoolWorld {
 /**
  * How far a pool's light reaches into a lit room behind an open door: at the sill it lifts the floor by at most `lift` (a ratio per channel, warm as the lamp), a little less each art row,
  * none from `rows` up. It lies over all that the ground's light gives by Maru's own door (about 1.7, 1.5, 1.2 at the sill, none 13 rows up), so a door with no lamp beside it is drawn as it was;
- * beside a lamp the floor is amber and the wall under the lintel keeps the room's own light.
+ * beside a lamp the floor is amber, the opening stands a little brighter than the wall beside it, and the wall under the lintel keeps the room's own light.
  */
-export const ROOM_SPILL = { lift: [2, 1.6, 1.3], rows: 22 } as const;
+export const ROOM_SPILL = { lift: [2.7, 2.1, 1.55], rows: 22 } as const;
 
 /** The most the pool's map may hold in a lit room `r` art rows above its sill, 0 to 1 per channel, when the room is lit by `share` (a room half lit holds the pool back half as much). */
 export function roomCeil(r: number, share: number): [number, number, number] {

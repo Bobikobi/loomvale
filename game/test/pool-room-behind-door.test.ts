@@ -96,7 +96,7 @@ describe("the room behind an open door in a street lamp's pool", () => {
     // measured on the built game at 22:00, art rows over the sill, per channel
     for (const [r, had] of [[0, [1.72, 1.49, 1.25]], [4, [1.42, 1.29, 1.08]], [8, [1.24, 1.16, 1.04]]] as const) for (let c = 0; c < 3; c++) expect(lift(r)[c]).toBeGreaterThanOrEqual(had[c]! - 0.01);
     // the lamp's own lift there is over 4
-    expect(lift(0)[0]).toBeLessThan(2.1);
+    expect(lift(0)[0]).toBeLessThan(2.8);
     expect(roomCeil(ROOM_SPILL.rows, 1)).toEqual([0, 0, 0]);
     expect(roomCeil(5, 0)).toEqual([1, 1, 1]);
   });
