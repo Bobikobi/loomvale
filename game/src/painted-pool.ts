@@ -840,7 +840,8 @@ export class PaintedPool {
     const dark = 1;
     const suns: readonly HerSun[] = her >= 0 ? herSuns(casters[her]!.at![0], casters[her]!.at![1], this.lastLights, dark) : [];
     const lifts = casters.some((c) => c.lift && c.lift !== 1) ? `;l${casters.map((c) => c.lift ?? 1).join(',')}` : '';
-    const key = `${casterKeys.join('|')}${lifts};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${rooms.map((r) => `;r${r.x},${r.y},${r.w},${r.h},${Math.round(r.share * 255)}`).join('')}`;
+    const roomsKey = rooms.map((r) => `;r${r.x},${r.y},${r.w},${r.h},${Math.round(r.share * 255)}`).join('');
+    const key = `${casterKeys.join('|')}${lifts};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lights.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     if (key === this.drawn) return;
     this.drawn = key;
     if (this.why) {
@@ -853,7 +854,7 @@ export class PaintedPool {
         lights.map((l, k) => `${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';'),
         `${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`,
         suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+'),
-        `${world.shadowBlur ?? 0}${lights.map((l) => l.high ?? '').join(',')}${this.noRim ? 'r' : ''}${this.noGlass ? 'g' : ''}`
+        `${world.shadowBlur ?? 0}${lights.map((l) => l.high ?? '').join(',')}${this.noRim ? 'r' : ''}${this.noGlass ? 'g' : ''}${roomsKey}`
       ];
       const was = this.drawnParts;
       const names = ['rdCasters', 'rdHer', 'rdOrigin', 'rdLightAt', 'rdLightGain', 'rdGrade', 'rdSuns', 'rdRest'] as const;
@@ -907,8 +908,7 @@ export class PaintedPool {
       else map.fill(0x000000, 1);
     }
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
-    // a room whose house is no body of this drawing is held down first, so whatever stands before it is still lit over it. Stamps and not `fill`: a fill takes the blend of the stamp
-    // before it. '__WHITE' is the engine's own 4 x 4 texture
+    // holds the pool down in a lit room behind an open door (roomCeil). Stamps and not `fill`: a fill takes the blend of the stamp before it. '__WHITE' is the engine's own 4 x 4 texture
     const least = this.blends.min;
     const cut = (r: PoolRoom): void => {
       const x = Math.round((r.x - ox) * ART) * up;
@@ -923,7 +923,7 @@ export class PaintedPool {
       if (rows > deep) lay(0, rows - deep, ROOM_SPILL.rows);
       for (let k = 0; k < deep; k++) lay(rows - 1 - k, 1, k);
     };
-    for (const r of rooms) if (!casters.some((cs) => cs.by === r.of)) cut(r);
+    if (!casters.length) for (const r of rooms) cut(r);
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
       const luts = this.lutsFor(this.lutHeld, gains);
@@ -1118,8 +1118,9 @@ export class PaintedPool {
       }
       const last = laid.find((e) => e.cs.over)?.ct;
       if (last) bodies.push(...bodies.splice(bodies.indexOf(last), 1));
-      // a house waiting for its turn to be lit (STEADY_FILLS) has no texture this frame: its room is cut before the bodies, as a house's that is none
-      for (const r of rooms) if (casters.some((cs) => cs.by === r.of) && !laid.some((e) => e.cs.by === r.of)) cut(r);
+      // a house that is no body here, or waits for its turn to be lit (STEADY_FILLS), has no texture this frame: its room is held down after her shadow, which lays the boxes' light again,
+      // and before the bodies, so whatever stands before it is still lit over it
+      for (const r of rooms) if (!laid.some((e) => e.cs.by === r.of)) cut(r);
       for (const ct of bodies) {
         map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
         if (!rooms.length) continue;
