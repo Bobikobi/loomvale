@@ -82,7 +82,7 @@ import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
 import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
-import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
+import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
@@ -109,7 +109,7 @@ import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, typ
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, GROWN, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, LEAFY, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -212,7 +212,7 @@ export interface LightRow extends PaintedHour {
   shift: number;
   /** the depth of the cover's shade at this hour (the power the shadow's tint is taken to, painted-cover.ts `coverDeep`); none: the engine's rule of the sun's height. The painted hour of a world names the number that gives the painting's own floor back. */
   cover?: number;
-  /** the warmth of the shadows at this hour (private #44 B, rule L3): per channel, what a full shadow's tint is multiplied by, so a sunset's shadow turns red-brown instead of cool. Read only by the shadow's tint (`shadeTint`), never by the ambient (V5c: warming the ambient broke the water's hue). none: [1, 1, 1] */
+  /** the warmth of the shadows at this hour (private #44 B, rule L3): per channel, what a full shadow's tint is multiplied by, so a sunset's shadow turns red-brown instead of cool. Read only by the shadow's tint (`shadeTint`, and `leafShadeTint`, which stops a leaf's red at its green), never by the ambient (V5c: warming the ambient broke the water's hue). none: [1, 1, 1] */
   warm?: [number, number, number];
   /** the valley's mist as the screen shows it at this hour, its lit side and its shade, 0..1 (mist-form.ts `mistTonesAt`); none: worked out from the row's own light */
   mist?: { light: [number, number, number]; shade: [number, number, number] };
@@ -5379,7 +5379,7 @@ export class PaintedMount {
       }
       const spr = this.sprites[i];
       if (spr) {
-        const rgb = packRgb(shadeTint(l, v));
+        const rgb = packRgb((LEAFY.has(o.kind) ? leafShadeTint : shadeTint)(l, v));
         spr.setTint(rgb);
         // a bush drawn as a mesh takes the same tint, whenever the sprite's is set (the hour, a caster that moved)
         this.meshes.get(spr)?.setTint(rgb);
