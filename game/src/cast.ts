@@ -488,7 +488,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
       maxX = Math.max(maxX, b + dx);
     }
   }
-  if (roots && !soft && !sun.bare) {
+  if (roots) {
     for (let y = roots.top; y <= mask.feet; y++) {
       for (const [a, b] of mask.rows[y] ?? []) {
         for (let x = a; x <= b; ) {
@@ -496,11 +496,13 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
           const f = roots.foot[start]!;
           while (x <= b && roots.foot[x] === f) x++;
           const z = f - y;
+          // as over the roots: a soft or a bare sun leaves the contact band out, and nothing more
+          if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
           const sx = start + roundHalf(z * sun.sx);
           for (let k = k0; k <= k1; k++) {
             const dy = f - mask.feet + roundHalf(z * sun.sy) + k;
             spans.push({ x: sx, y: dy, w: x - start });
-            zs.push(z);
+            zs.push(soft ? z + FALLOFF.bands[1].to : z);
             height = Math.max(height, dy + 1);
           }
           minX = Math.min(minX, sx);

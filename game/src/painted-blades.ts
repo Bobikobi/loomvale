@@ -293,9 +293,9 @@ export class PaintedBlades {
   /**
    * A fallen log's seat: the log's own lower edge drawn again, one px of the sheet at a time, as a dark line that fades into the grass (SEAT: darkest at the edge, gone in a few px), multiplied in the
    * hour's shadow tint under the log. Baked once per drawing from its alpha; it follows a tilted log's edge where the old round ellipse stood under its middle only, and stopped short of the sheet's
-   * empty rows (the log floated, owner 07.12). True when the shade's picture was baked now.
+   * empty rows (the log floated, owner 07.12). True when the shade's picture was baked now; without `mayBake` a thing whose picture is not there yet waits.
    */
-  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }): boolean {
+  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }, mayBake = true): boolean {
     const world = this.world;
     if (!world) return false;
     const f = o.frame;
@@ -311,6 +311,7 @@ export class PaintedBlades {
     }
     const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
     const fresh = !world.textures.exists(key);
+    if (fresh && !mayBake) return false;
     if (fresh) this.makeSeat(world, key, m);
     const h = m.h + SEAT.pad;
     const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
@@ -319,6 +320,11 @@ export class PaintedBlades {
     world.noCast.add(im);
     this.seats.set(o, im);
     return fresh;
+  }
+
+  /** Whether a thing has its shade. */
+  seated(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+    return this.seats.has(o);
   }
 
   /** Whether a placed sprite stands in the grass and gets the grass's own height as its foot band: a plate bush, tree, rock or snag, or a kit prop (not a log, which lies). */

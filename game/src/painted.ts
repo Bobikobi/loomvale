@@ -4839,8 +4839,9 @@ export class PaintedMount {
     if (!now && this.world.time.now - this.seatsAt < 500) return;
     this.seatsAt = this.world.time.now;
     this.bark?.stepCarried(this.world.player.texture.key);
-    // one new shade picture a beat, so a land with several drawings in view never bakes them all in one frame
-    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key)) && this.seatOnStone(o)) break;
+    // one new shade picture a beat, so a land with several drawings in view never bakes them all in one frame; a tree whose picture is there already is seated at once
+    let mayBake = true;
+    for (const o of this.kitTrees) if (o.active && seatsOnStone(familyOf(this.bundle, o.texture.key)) && this.seatOnStone(o, mayBake)) mayBake = false;
   }
 
   /**
@@ -4895,21 +4896,22 @@ export class PaintedMount {
     return is;
   }
 
-  /** Seats a kit tree; true when that baked a new shade picture. */
-  private seatOnStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+  /** Seats a kit tree; true when that baked a new shade picture. Without `mayBake` a tree that needs a new one waits for a later beat. */
+  private seatOnStone(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, mayBake: boolean): boolean {
+    if (!mayBake && this.onStone(o.x, o.y) === true && !this.seated.has(`stone:${o.texture.key.replace(/^stone:/, '')}`)) return false;
     const s = this.stoneSkin(o.texture.key, o.x, o.y);
     if (!this.blades) return false;
-    if (!s) return this.seatOnEarth(o);
+    if (!s) return this.seatOnEarth(o, mayBake);
     const { scaleX, scaleY, originX, originY } = o;
     o.setTexture(s.key);
     o.setOrigin(originX, originY).setScale(scaleX, scaleY);
-    const fresh = this.blades.seat(o, { from: s.from, open: s.open });
+    const fresh = this.blades.seat(o, { from: s.from, open: s.open }, mayBake);
     this.rootCast(o);
     return fresh;
   }
 
   /** A grown oak on grass or earth takes the same shade along its own roots, with its drawing untouched: without it the roots end in the air (owner 24.12). `noearthseat` holds it off for a before. */
-  private seatOnEarth(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+  private seatOnEarth(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, mayBake: boolean): boolean {
     if (this.hold.has('noseat') || this.hold.has('noearthseat') || !this.blades || !seatsOnEarth(familyOf(this.bundle, o.texture.key))) return false;
     if (this.onStone(o.x, o.y) !== false) return false;
     const key = o.texture.key;
@@ -4920,8 +4922,9 @@ export class PaintedMount {
       this.rootTop.set(key, from);
     }
     if (from < 0) return false;
-    const fresh = this.blades.seat(o, { from, open: [] });
-    this.rootCast(o);
+    const fresh = this.blades.seat(o, { from, open: [] }, mayBake);
+    // the shade and the cast change together: a tree that waits for its picture keeps its old shadow
+    if (this.blades.seated(o)) this.rootCast(o);
     return fresh;
   }
 

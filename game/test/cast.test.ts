@@ -590,6 +590,17 @@ describe('a tree on its roots casts from where each root lies (the owner 24.12: 
     expect(lowestAt(shadowOf(oak, sun), 28, 12)).toBeGreaterThan(-6);
   });
 
+  test.each([{ soft: true }, { bare: true }])('%o leaves out the contact alone, so the shade of the roots stays on the tree', (kind) => {
+    const sun = { ...sunAt(SUN_TODAY, 17 * 60 + 30), ...kind };
+    const s = shadowOf(oak, sun, 'rooted');
+    // the side roots are 6 px high: what stands over the contact band still casts, right behind the root, and no nearer row is lost with it
+    const roots = s.spans.filter((sp) => sp.y > -14);
+    expect(roots.length).toBeGreaterThan(0);
+    const contact = shadowOf(oak, sunAt(SUN_TODAY, 17 * 60 + 30), 'rooted');
+    const shut = contact.spans.filter((_, i) => contact.z![i]! <= FALLOFF.bands[0].to).length;
+    expect(s.spans.length).toBe(contact.spans.length - shut);
+  });
+
   test('the crown casts as a standing thing\'s does', () => {
     const sun = sunAt(SUN_TODAY, 10 * 60);
     const far = (s: Shadow): string[] => s.spans.filter((_, i) => s.z![i]! >= 26).map((sp) => `${sp.x},${sp.y},${sp.w}`);
