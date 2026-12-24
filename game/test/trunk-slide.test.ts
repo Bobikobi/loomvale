@@ -305,9 +305,11 @@ describe('swept round-foot contact', () => {
     expect(walked).toBeLessThanOrEqual(8);
     // the walker itself does not stop at that corner: the trunk's lower side is open, so she takes it, never into the refused tile and never inside the trunk
     const reports = walker.frame([1, 0], msFor(8), STEP_MS, wall, [disc]);
-    expect(walker.walked).toBeGreaterThan(7.9);
-    expect(walker.x).toBeCloseTo(301.189, 2);
-    expect(walker.y).toBeCloseTo(316.367, 2);
+    // the way down there is mostly across the held way, and half of the frame's 8 px at most goes across (walking.ts ACROSS): after it she is part way round
+    expect(walker.walked).toBeGreaterThan(4.5);
+    expect(walker.y - start[1]).toBeLessThanOrEqual(4);
+    expect(walker.x).toBeCloseTo(302.351, 2);
+    expect(walker.y).toBeCloseTo(313.198, 2);
     expect(clearance(walker, disc)).toBeGreaterThanOrEqual(-1e-6);
     expect(reports).toEqual([]);
     for (let i = 0; i < 120; i++) {
