@@ -36,6 +36,9 @@ const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
 const browser = await Browser.launch();
 writeFileSync(join(out, 'pid'), String((browser as unknown as { proc: { pid: number } }).proc.pid));
 
+/** the page the take is recorded on, written into the meta: the see-through as a player has it (clip:gate, `player-defaults`) */
+const PAGE_QUERY = '?debug&seed=7&frame=off&painted=valley-v1&base=1&seethrough=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0';
+
 const FPS = Number(env.FPS ?? 30);
 const dt = 1000 / FPS;
 /** [who, id of the npc in the map] */
@@ -45,7 +48,7 @@ let PEOPLE: (readonly [string, string])[];
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&noblades&hold=clock,wind,water,fog,grass,covers,cloud,grade&sky=clear&cloud=0`);
+  await page.goto(`${url}${PAGE_QUERY}`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -128,7 +131,7 @@ try {
   }
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, renderer: rend, stands, frames: n, rows }));
   // the render meta for clip:gate: no body walks in this take; the camera and the scale are the game's own numbers (ring.ts SQUASH, object-sizes.ts townPersonFactor), not typed
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', query: PAGE_QUERY, fixed_subjects: PEOPLE.slice(0, 1).map(([who]) => ({ name: who.toLowerCase(), x: feet[0], y: feet[1] })), elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1 /* the kit's native sheets (KIT_ART_PX); a person's factor is a fit on top */, compare: 'today: the elder as a still with a breath and a blink', view: 'front' }, null, 1));
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('ffmpeg failed', String(e).slice(0, 200)); }
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
