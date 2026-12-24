@@ -158,8 +158,10 @@ describe('the hue-band secondary (round 2)', () => {
   });
   test('no hue family is crossed: in every row that has a secondary the hue map keeps its order and moves a hue by at most 15 degrees', () => {
     const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
+    // no row carries a secondary since 23.12.2026: the old sunrise's stands here, so the sums of the map stay held for the next row that takes one
+    const SUNRISE = { minute: -1, grade: { k: 1, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941] } as Partial<GradeRow> };
     let seen = 0;
-    for (const r of rows) {
+    for (const r of [...rows, SUNRISE]) {
       const g = gradeOf(r);
       if (!g || (g.hue.every((h) => h === 0) && g.chroma.every((c) => c === 1))) continue;
       seen++;
@@ -173,7 +175,7 @@ describe('the hue-band secondary (round 2)', () => {
         last = out;
       }
     }
-    expect(seen, 'the two sunrise rows carry a secondary').toBeGreaterThanOrEqual(2);
+    expect(seen, 'the old sunrise at least was read').toBeGreaterThanOrEqual(1);
   });
   test('the rows carry the secondary and a row without one is the identity', () => {
     expect(gradeOf({ grade: { k: 1 } })!.hue).toEqual([0, 0, 0]);
@@ -349,7 +351,7 @@ describe('the brightest channel through the grade, with no array made (the night
 describe("the water's band", () => {
   const rows = (lightTables.worlds as unknown as Record<string, { rows: { minute: number; grade?: Partial<GradeRow> }[] }>).river!.rows;
   const at = (minute: number): GradeRow => gradeAt(rows, minute);
-  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows no longer need a band; the morning's still do. */
+  /** the row the band was made on: the river's 19:30 until 23.12.2026, whose strong matrix turned a teal green. The evening rows and the morning rows no longer need a band; the night's still do. */
   const STRONG: GradeRow = { k: 1, mat: [1.325, 0.049, 0.391, 0.173, 1.472, -0.084, 0.245, 0.079, 0.866], gamma: 0.712, contrast: 0.781, sat: 0.74, shadow: [0.01, 0.077, 0.116], light: [-0.114, -0.095, -0.146], pool: 0.08, hue: [7.32, -5.05, 9.37], chroma: [1.413, 0.94, 0.941], water: [1, 14, 0.75, 197, 1] };
   const plain = (g: GradeRow): GradeRow => ({ ...g, water: [0, 0, 1, 200, 0] });
   /** the source colours of the engine's own stills at 19:30 with `hold=grade` (the river under the bridge, the lake's deep and its shallows, the foam in the shade and on the sun's side) */
@@ -390,7 +392,13 @@ describe("the water's band", () => {
     }
   });
   test('every row whose matrix turns the water green carries the band (a refit that drops it fails here)', () => {
-    for (const m of [390, 450, 1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+    for (const m of [1200, 1230, 1290]) expect(at(m).water[0], `at ${m}`).toBe(1);
+  });
+  test('the morning carries no band and needs none: from 05:30 to 08:30 no water is greener than it was painted', () => {
+    for (const c of WATER) for (let m = 330; m <= 510; m++) {
+      const o = applyGrade(c, at(m));
+      expect(o[2] / o[1], `${c} at ${m}`).toBeGreaterThan(c[2]! / c[1]! - 0.02);
+    }
   });
   test('between 19:30 and 20:30 the water never goes greener than at the greener end: the band is whole before the night matrix is', () => {
     const blue = (c: readonly [number, number, number], m: number): number => { const o = applyGrade(c, at(m)); return o[2] / o[1]; };
