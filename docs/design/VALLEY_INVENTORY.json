@@ -2472,7 +2472,7 @@
     {
       "id": "core/bridge-glint#0",
       "kind": "dig spot",
-      "where": "6,6",
+      "where": "6,9",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/axe",
@@ -2492,7 +2492,7 @@
     {
       "id": "core/meadow-staff#0",
       "kind": "dig spot",
-      "where": "3,7",
+      "where": "4,3",
       "state": "rich",
       "frames": null,
       "note": "found by hand; core/base-kit:items/walking-staff",

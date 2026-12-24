@@ -280,9 +280,9 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/wolf:walk:left | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/wolf_walk_left | content/core/map.json |
 | core/bank-axe#0 | dig spot | 4,8 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bank-axe.json |
 | core/bank-basket#0 | dig spot | 5,7 | rich | found by hand; core/base-kit:items/basket | content/core/treasures/bank-basket.json |
-| core/bridge-glint#0 | dig spot | 6,6 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
+| core/bridge-glint#0 | dig spot | 6,9 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
 | core/lantern-foot#0 | dig spot | 29,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
-| core/meadow-staff#0 | dig spot | 3,7 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
+| core/meadow-staff#0 | dig spot | 4,3 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,11 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-deep#1 | dig spot | 29,9 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
