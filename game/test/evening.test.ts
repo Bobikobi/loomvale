@@ -87,6 +87,14 @@ describe('the eight evenings of a year', () => {
   test('the table holds the eight and no other', () => {
     expect(Object.keys(lightTables.worlds.river.evenings.year).filter((k) => k !== 'note')).toEqual([...YEAR_EVENINGS]);
   });
+  test('each season says how far apart two evenings in a row stand: a share of the way between its two', () => {
+    const gap = lightTables.worlds.river.evenings.gap;
+    expect(Object.keys(gap)).toEqual([...new Set(YEAR_EVENINGS.map((n) => n.split('-')[0]!))]);
+    for (const v of Object.values(gap)) {
+      expect(v).toBeGreaterThan(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
   test('they are no evening of a day yet: the four a day can have do not know them', () => {
     expect(Object.keys(eveningRowsOf(river))).toEqual(['calm', 'cold', 'rain', 'haze']);
   });
