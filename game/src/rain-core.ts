@@ -167,6 +167,8 @@ export interface Mark {
   variant: number;
   flip: boolean;
   life: number;
+  /** it lies on a step's narrow top: the smallest class, and it never grows with the rain, so it hangs over no edge */
+  tight: boolean;
 }
 
 export interface RainFrame {
@@ -247,7 +249,7 @@ export type KindAt = (x: number, y: number) => Landing | undefined;
  */
 export class RainField {
   readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
-  readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1 }));
+  readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1, tight: false }));
   /** the strength and the lean now */
   level = 0;
   lean = BASE_LEAN;
@@ -270,6 +272,8 @@ export class RainField {
     private readonly covered: (x: number, y: number) => boolean,
     /** the row a drop comes to rest on when it would end at a world point: its own, or the top below the front of a step (painted-kinds.ts `restOn`) */
     private readonly rest: (x: number, y: number) => number = (_, y) => y,
+    /** whether a world point lies on a flight of steps, whose tops are too narrow for a large mark */
+    private readonly onSteps: (x: number, y: number) => boolean = () => false,
   ) {}
 
   /** Whether any drop or mark is still on the screen. */
@@ -401,7 +405,8 @@ export class RainField {
     const k = LANDINGS.indexOf(kind);
     m.live = true;
     m.kind = k;
-    m.size = sizeClass(sizeShare(d.size));
+    m.tight = this.onSteps(d.x, d.y);
+    m.size = m.tight ? 0 : sizeClass(sizeShare(d.size));
     m.born = d.born + d.life + rng() * PHASE_MS;
     m.x = d.x;
     m.y = d.y;

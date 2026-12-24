@@ -52,7 +52,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
-import { type GroundKinds, type WaterMask, kindAt, parseGround, restOn } from './painted-kinds';
+import { type GroundKinds, type WaterMask, kindAt, onSteps, parseGround, restOn } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -5719,7 +5719,7 @@ export class PaintedMount {
         return;
       }
       // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
-      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0), (x, y) => this.restAt(x, y));
+      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0), (x, y) => this.restAt(x, y), (x, y) => onSteps(this.ground?.steps, (x - this.origin[0]) * ART, (y - this.origin[1]) * ART));
     }
     if (level <= 0 && !this.rain.busy) {
       w.hearRain(-1);

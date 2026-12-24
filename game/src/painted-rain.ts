@@ -206,8 +206,10 @@ export class PaintedRain {
     covered: (x: number, y: number) => boolean,
     /** the row a drop comes to rest on (painted.ts `restAt`) */
     rest?: (x: number, y: number) => number,
+    /** whether a world point lies on a flight of steps (painted.ts `onSteps`) */
+    onSteps?: (x: number, y: number) => boolean,
   ) {
-    this.field = new RainField(seeded(1307_2), kindAt, covered, rest);
+    this.field = new RainField(seeded(1307_2), kindAt, covered, rest, onSteps);
   }
 
   /** Whether it has anything to draw or to ease: a dry day is false, and then nothing here runs. */
@@ -262,12 +264,13 @@ export class PaintedRain {
     // where the rain stands on its scale now: the eased strength the sound and the fires follow too
     const s = Math.max(1e-3, this.wet);
     f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: scaleAt('drops', s, night) / s });
-    const dim = 1 + (NIGHT_MARK - 1) * night;
     const lift = liftOf(night);
     const wideK = scaleAt('width', s, night);
     const dark = scaleAt('streak', s, 1);
     const bright = scaleAt('streak', s, 0);
-    const markK = scaleAt('marks', s, night);
+    const splash = scaleAt('splash', s, night);
+    const damp = scaleAt('damp', s, night);
+    const spread = scaleAt('spread', s, night);
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
@@ -310,16 +313,17 @@ export class PaintedRain {
       const lit = night > 0 ? litAt(lights, m.x, m.y) : 0;
       const frame = markFrame(m.kind, m.size, m.variant, u);
       // the spray is lifted as the streak is, so it holds over pale stone; a ring keeps its blue and a damp spot its dark
-      const markLift = MARK_FRAMES[frame]!.shape.t === 'spray' ? lift : 0;
+      const shape = MARK_FRAMES[frame]!.shape.t;
+      const markLift = shape === 'spray' ? lift : 0;
       if (img.tintTopLeft !== markLift) img.setTint(markLift);
       img
         .setFrame(frame)
         .setFlipX(m.flip)
         // a medium, drawn at the screen's pixels: the landing point itself (no rounding to the art grid) and a scale that follows the age smoothly
         .setPosition(m.x, m.y)
-        .setScale(markScale(m.kind, m.size, u) / (ART * MARK_TEXELS))
-        // the night's factor and the pool's light, so a splash is not the brightest thing on a dark square
-        .setAlpha(Math.min(1, markAlpha(m.kind, u) * markK) * (dim + (1 - dim) * lit))
+        .setScale((markScale(m.kind, m.size, u) * (shape === 'spray' && !m.tight ? spread : 1)) / (ART * MARK_TEXELS))
+        // a light's pool gives back what the night takes, so a splash is not the brightest thing on a dark square
+        .setAlpha(Math.min(1, markAlpha(m.kind, u) * (shape === 'damp' ? damp : splash) * (1 + (1 / NIGHT_MARK - 1) * night * lit)))
         .setVisible(true);
     }
   }

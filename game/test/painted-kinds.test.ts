@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRONT_CLEAR, kindAt, parseGround, restOn, waterAt, type WaterMask } from '../src/painted-kinds';
+import { FRONT_CLEAR, kindAt, onSteps, parseGround, restOn, waterAt, type WaterMask } from '../src/painted-kinds';
 import { readFileSync } from 'node:fs';
 
 const ground = parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gse', 'wgg'] }, 'x')!;
@@ -64,6 +64,12 @@ describe('the ground under a landing', () => {
       expect(restOn(g.steps, x0, s.fronts[0]![0] - FRONT_CLEAR - 0.5)).toBe(s.fronts[0]![0] - FRONT_CLEAR - 0.5);
     }
     expect(restOn(undefined, 5, 7)).toBe(7);
+  });
+  it('a flight of steps holds its tops and its foot and nothing beside it', () => {
+    const steps = [{ x: [10, 50] as [number, number], fronts: [[20, 24], [31, 35]] as [number, number][] }];
+    expect([[30, 15], [30, 27], [30, 40]].map(([x, y]) => onSteps(steps, x!, y!))).toEqual([true, true, true]);
+    expect([[9, 27], [50, 27], [30, 5], [30, 60]].map(([x, y]) => onSteps(steps, x!, y!))).toEqual([false, false, false, false]);
+    expect(onSteps(undefined, 30, 27)).toBe(false);
   });
   it('the stone bridge is stone from end to end', () => {
     const g = parseGround(JSON.parse(readFileSync(new URL('../painted/valley-v1.ground.json', import.meta.url), 'utf8')), 'valley-v1')!;
