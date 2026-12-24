@@ -18,7 +18,7 @@ import { ART_PX, BODY_BOX, FOOT_DRAWN, FOOT_RADIUS, FOOT_TALL, type Open, SOLE_D
 
 const whole: Bundle = loadBundle();
 /** How far the top of the drawn feet may stand under the lowest row, art px: 3 at rest, one more than a camp piece's bar (camp-feet.test.ts) so the ways behind stay open, and the half px `meet` stops short. */
-const BAR = 3.5;
+const BAR = 4.5;
 const feet = new Map<string, Foot | undefined>();
 
 function read(ref: string): Foot | undefined {

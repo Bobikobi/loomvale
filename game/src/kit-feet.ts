@@ -120,7 +120,7 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
   // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
   const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {
     const foot = measure(ref);
-    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2) : [];
+    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 3) : [];
   };
   const props = b.map.props
     .filter(isKitFootProp)
