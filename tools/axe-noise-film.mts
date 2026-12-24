@@ -157,6 +157,7 @@ async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<str
   const again = await approach(st, plan, plan.wait - LEAD_S);
   const spots = t.near.map((a) => a.spot);
   const rows: ({ n: number; label: string; hits: string | null; beasts: Beast[] } & Record<string, unknown>)[] = [];
+  const herSeen: { frame: number; share: number }[] = [];
   let n = 0;
   const shot = async (label: string) => {
     await step(page);
@@ -164,7 +165,7 @@ async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<str
     rows.push({ n, label, ...row });
     const r = await raw(page).send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
-    if (n % (FPS / 2) === 0) { const shows = await seen(page, spots); for (const b of row.beasts) b.seen = shows.get(b.spot) ?? 0; }
+    if (n % (FPS / 2) === 0) { const shows = await seen(page, spots, true); for (const b of row.beasts) b.seen = shows.get(b.spot) ?? 0; herSeen.push({ frame: n - 1, share: shows.get(-1) ?? 0 }); }
   };
   for (let i = 0; i < Math.round(FPS * LEAD_S); i++) await shot('she stands by the tree');
   await page.eval(`(void __game.world.startWork('${plan.tree}'), 1)`);
@@ -197,9 +198,24 @@ async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<str
   // a bird's landing: from a third of a second before its wings close to a third of a second after
   for (const b of landed) { const f = rows.findIndex((r, i) => i > down && rows[i - 1]!.beasts.some((q) => q.spot === b.spot && q.verb === 'run') && r.beasts.some((q) => q.spot === b.spot && q.verb !== 'run')); if (f > 0) for (const d of [-20, -10, -4, 0, 4, 10, 20]) stills[`20-${b.kind}${b.spot}-lands-${d < 0 ? 'm' : 'p'}${String(Math.abs(d)).padStart(2, '0')}`] = at(f + d); }
   for (const [k, f] of Object.entries(stills)) copyFileSync(join(out, 'frames', `${String(f).padStart(5, '0')}.jpg`), join(out, 'stills', `${k}.jpg`));
+  // two rows of pictures at the screen's own size for each animal it is of (seat 26, 24.12): its head coming up, and its run from the first picture on; the window stands still on the ground, so a slide or a jump shows
+  for (const spot of plan.who) {
+    const of = (r: (typeof rows)[number]) => r.beasts.find((b) => b.spot === spot);
+    const kind = of(rows[0]!)?.kind ?? 'nobody';
+    const up = rows.findIndex((r) => r.n >= first && of(r)?.verb === 'alert'), run = rows.findIndex((r) => r.n >= down && of(r)?.verb === 'run');
+    for (const [name, from, every] of [['head-up', up - 8, 4], ['run-first-ten', run, 1], ['run-every-fourth', run, 4]] as const) {
+      if ((name === 'head-up' ? up : run) < 0) { console.log(`NO ROW ${st.name} ${kind}#${spot} ${name}: it never did`); continue; }
+      const start = at(from), boxes = Array.from({ length: 10 }, (_, k) => of(rows[at(start + k * every)]!)?.box).filter((b): b is number[] => !!b);
+      const even = (v: number) => Math.round(v / 2) * 2;
+      const x0 = even(Math.max(0, Math.min(1920 - 64, Math.min(...boxes.map((b) => b[0]!)) - 12))), y0 = even(Math.max(0, Math.min(1080 - 64, Math.min(...boxes.map((b) => b[1]!)) - 12)));
+      const w = even(Math.max(64, Math.min(1920, Math.max(...boxes.map((b) => b[0]! + b[2]!)) + 12) - x0)), h = even(Math.max(64, Math.min(1080, Math.max(...boxes.map((b) => b[1]! + b[3]!)) + 12) - y0));
+      const cols = Math.max(1, Math.min(10, Math.floor(2400 / (w + 4))));
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-start_number', String(start), '-i', join(out, 'frames', '%05d.jpg'), '-vf', `select='not(mod(n,${every}))',crop=${w}:${h}:${x0}:${y0},tile=${cols}x${Math.ceil(10 / cols)}:nb_frames=10:padding=4:color=black`, '-frames:v', '1', join(out, 'stills', `30-${kind}${spot}-${name}.png`)]);
+    }
+  }
   const feet = await page.eval<number[]>(`(() => { const c = __game.world.cameras.main; return [((${plan.at[0]} + 0.5) * 16 - c.worldView.x) * c.zoom, ((${plan.at[1]} + 0.8) * 16 - c.worldView.y) * c.zoom].map(Math.round); })()`);
   writeFileSync(join(out, 'take.json'), JSON.stringify({ build: st.name, fps: FPS, renderer: st.renderer, minute: t.minute, wait: t.wait, mist: 'off by hold=nomist', check: t, stands: again.stands, tree: plan.tree, frames: n, first_blow_frame: first, trunk_goes_frame: down, lacks, stills, rows }));
-  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the tree', x: feet[0], y: feet[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: "develop's build, the same felling at the same minute" }, null, 1));
+  writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the tree', x: feet[0], y: feet[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, figure_seen: herSeen, compare: "develop's build, the same felling at the same minute" }, null, 1));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', '-movflags', '+faststart', join(out, 'clip.mp4')]);
   const got = Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', join(out, 'clip.mp4')], { encoding: 'utf8' }).trim().replace(/,$/, ''));
   if (got === n) rmSync(join(out, 'frames'), { recursive: true, force: true });

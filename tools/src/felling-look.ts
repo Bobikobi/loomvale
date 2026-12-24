@@ -24,6 +24,9 @@ export const IN_PAGE = `window.__film = (() => {
       return { tick: s.tick, her: [Math.round(w.body.x), Math.round(w.body.y)], hits: w.auto ? w.auto.unit + ':' + w.auto.hits : null, working: w.working, blocking: g.ui.blocking,
         beasts: w.wild.state.animals.filter((a) => spots.includes(a.spot)).map((a) => { const p = d.get(a.spot); return { ...beast(a), under: !!a.c.under, verb: p && p.verb, dir: p && p.dir, drawn: !!(p && p.spr.visible), box: p && box(p.spr) }; }) };
     },
+    // she: out of the picture by the camera's own mask, so nothing the game sets on her each frame puts her back
+    hideHer(off) { const p = g.world.player, c = g.world.cameras.main; p.cameraFilter = off ? p.cameraFilter | c.id : p.cameraFilter & ~c.id; return 1; },
+    ownHer() { const p = g.world.player; return { spot: -1, box: box(p), own: own(p) || 1 }; },
     hide(spots, off) { const d = g.world.wild.drawn; for (const n of spots) { const p = d.get(n); if (p) p.spr.setAlpha(off ? 0 : 1); } },
     own(spots) { const d = g.world.wild.drawn; return spots.map((n) => { const p = d.get(n); if (!p || !p.spr.visible) return { spot: n, box: null, own: 0 }; const q = box(p.spr); return { spot: n, box: q, own: own(p.spr) || Math.round(q[2] * q[3] * 0.35) }; }); },
   };
@@ -33,15 +36,15 @@ export const IN_PAGE = `window.__film = (() => {
 export const redraw = (page: Page) => page.eval(`(() => { const l = __game.world.game.loop, was = l.smoothStep; l.smoothStep = false; window.__step(0); l.smoothStep = was; return 1; })()`);
 const raw = (page: Page) => page as unknown as { send<T>(m: string, p?: object): Promise<T> };
 
-/** The share of each animal's own pixels that shows in the frame that stands: the frame with the animals and without them, the clock not moved; a pixel that moves by itself between two such frames is left out. */
-export async function seen(page: Page, spots: number[]): Promise<Map<number, number>> {
+/** The share of each animal's own pixels that shows in the frame that stands: the frame with the animals and without them, the clock not moved; a pixel that moves by itself between two such frames is left out. With `her`, the player's own share too, at -1. */
+export async function seen(page: Page, spots: number[], her = false): Promise<Map<number, number>> {
   const shot = async () => PNG.sync.read(Buffer.from((await raw(page).send<{ data: string }>('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  const own = await page.eval<{ spot: number; box: number[] | null; own: number }[]>(`__film.own(${JSON.stringify(spots)})`);
+  const own = await page.eval<{ spot: number; box: number[] | null; own: number }[]>(`[...__film.own(${JSON.stringify(spots)}), ...(${her} ? [__film.ownHer()] : [])]`);
   await redraw(page); const a = await shot();
   await redraw(page); const again = await shot();
-  await page.eval(`(__film.hide(${JSON.stringify(spots)}, true), 1)`);
+  await page.eval(`(__film.hide(${JSON.stringify(spots)}, true), ${her} && __film.hideHer(true), 1)`);
   await redraw(page); const without = await shot();
-  await page.eval(`(__film.hide(${JSON.stringify(spots)}, false), 1)`);
+  await page.eval(`(__film.hide(${JSON.stringify(spots)}, false), ${her} && __film.hideHer(false), 1)`);
   await redraw(page);
   const far = (p: PNG, q: PNG, i: number) => Math.max(Math.abs(p.data[i]! - q.data[i]!), Math.abs(p.data[i + 1]! - q.data[i + 1]!), Math.abs(p.data[i + 2]! - q.data[i + 2]!));
   return new Map(own.map(({ spot, box, own: all }) => {
