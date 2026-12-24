@@ -58,11 +58,11 @@ describe('a night\'s folder', () => {
     const dir = temp();
     writeFileSync(join(dir, 'speed-lines.json'), JSON.stringify({ runs: [run('town-noon', 2.7, 15), run('town-noon', 4.2, 30)], verdicts: [{ scene: 'town-noon' }, { scene: 'cross-valley', reason: 'route blocked' }] }));
     writeFileSync(join(dir, 'counter-gate.json'), JSON.stringify({ frames: 90, scenes: { 'town-rain': { draws_p50: 555 } }, each: { 'town-rain': [{ draws_p50: 554 }, { draws_p50: 555 }] } }));
-    const rows = rowsOf({ night: 'n1', dir, commit: A }, defs, undefined);
+    const rows = rowsOf({ night: 'n1', dir, commit: A }, defs, null);
     expect(rows.map((r) => [r.scene, r.run, r.times, r.counters])).toEqual([['town-noon', 1, 'counted', 'none'], ['town-noon', 2, 'void', 'none'], ['cross-valley', 0, 'void', 'void'], ['town-rain', 1, 'none', 'counted'], ['town-rain', 2, 'none', 'counted']]);
     expect(rows[1]!.times_why).toBe('load 4.20, over 3');
     expect(rows[0]).not.toHaveProperty('draws_p50');
-    expect(rowsOf({ night: 'n1', dir, commit: A, counters: false }, defs, undefined)).toHaveLength(3);
+    expect(rowsOf({ night: 'n1', dir, commit: A, counters: false }, defs, null)).toHaveLength(3);
     const file = join(dir, 'history.jsonl');
     addToHistory(file, rows);
     addToHistory(file, rows);

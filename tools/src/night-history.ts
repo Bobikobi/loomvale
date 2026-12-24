@@ -100,7 +100,7 @@ export const standingFault = (recorder: string): string | undefined => (recorder
 export interface NightOf { night: string; dir: string; commit: string; rigVersion?: string; pr?: string; job?: string; counters?: boolean }
 
 /** The rows of a night's folder: every timed run of speed-lines.json, every counted run of counter-gate.json. */
-export function rowsOf(o: NightOf, defs: Definitions, placeFault = standingFault(readFileSync(RECORDER, 'utf8'))): NightRow[] {
+export function rowsOf(o: NightOf, defs: Definitions, placeFault: string | null = standingFault(readFileSync(RECORDER, 'utf8')) ?? null): NightRow[] {
   const base = (rig: string, scene: string) => ({ night: o.night, job: o.job ?? 'nightly-speed', rig, rig_version: o.rigVersion ?? 'unknown', commit: o.commit, pr: o.pr ?? 'develop', scene, side: 'night' });
   const rows: NightRow[] = [];
   const linesFile = join(o.dir, 'speed-lines.json');
@@ -205,7 +205,8 @@ export function compare(history: readonly NightRow[], night: string): Note[] {
     const nights = [...new Set(rows.map((r) => r.night))].filter((n) => n < night).sort().reverse();
     for (const m of MEASURES) {
       const now = pointOf(rows.filter((r) => r.night === night), m);
-      if (!now) continue;
+      // a measure the scene never had a number for is no gap: most scenes are outside the counter gate
+      if (!now || !rows.some((r) => r.rig === m.rig && r[m.key] !== undefined)) continue;
       const before = nights.map((n) => pointOf(rows.filter((r) => r.night === n), m)).find((p) => p?.value !== undefined && SHA.test(p.commit));
       const note = (kind: Note['kind'], text: string, range?: [string, string]) => notes.push({ scene, what: m.what, kind, text: `${scene}: ${m.what} ${text}`, ...(range ? { range } : {}) });
       if (now.value === undefined) note('gap', `no verdict tonight${now.why ? ` (${now.why})` : ''}: not compared`);
