@@ -83,6 +83,29 @@ class Stand(unittest.TestCase):
         a = elf(); a[45, 61:63] = a[45, 66:68] = a[49, 63:66] = (179, 147, 129, 255)
         self.fails(a, "front", "cool-eyes", "eyes", "mouth")
 
+    def test_hair_a_collar_and_tan_skin_are_no_eyes_and_no_mouth(self):
+        blind = elf(); blind[45, 61:63] = blind[45, 66:68] = blind[49, 63:66] = SKIN + (255,)
+        a = blind.copy(); a[41:50, 59:62] = a[41:50, 67:70] = a[41:43, 59:70] = (150, 152, 158, 255)
+        self.assertLessEqual({"eyes", "mouth"}, set(gates.stand(a, "front", "cool-eyes", light_edge=True)[1]))
+        a = blind.copy(); a[50:53, 62:67] = (170, 60, 50, 255)
+        self.fails(a, "front", "cool-eyes", "eyes", "mouth")
+        a = blind.copy(); a[(a[..., :3] == SKIN).all(-1)] = (220, 160, 130, 255)
+        self.fails(a, "front", "cool-eyes", "eyes", "mouth")
+
+    def test_a_staff_above_the_head_does_not_move_the_face(self):
+        a = elf(); a[25:105, 78:80] = (120, 84, 50, 255); a[66:68, 73:78] = SKIN + (255,)
+        self.fails(a, "front", "cool-eyes")
+        a[45, 61:63] = a[45, 66:68] = SKIN + (255,)
+        self.fails(a, "front", "cool-eyes", "eyes")
+
+    def test_ground_at_the_back_of_a_side_head_fails(self):
+        a = elf(); a[44:48, 69] = (200, 203, 205, 255)
+        self.fails(a, "left", "cool-eyes", "ground")
+
+    def test_dark_spots_at_two_heights_are_no_pair_of_sockets(self):
+        a = skeleton(); a[45:47, 61:68] = BONE + (255,); a[44:46, 61:63] = a[47:49, 66:68] = (20, 18, 40, 255)
+        self.fails(a, "front", "sockets", "sockets")
+
     def test_one_eye_is_enough_from_the_side_only(self):
         a = elf(); a[45, 66:68] = SKIN + (255,)
         self.fails(a, "front", "cool-eyes", "eyes")
@@ -128,6 +151,8 @@ class Stand(unittest.TestCase):
                 self.assertEqual(sheet.main([str(out), str(Path(d) / name)]), 0, "without --stand nothing is judged")
             (Path(d) / "empty").mkdir()
             self.assertEqual(sheet.main([str(Path(d) / "e.png"), str(Path(d) / "good"), "--kept-stance", str(Path(d) / "good" / "f0.png")]), 0)
+            for more in ([], ["--kept-stance", str(Path(d) / "good" / "f0.png")]):
+                self.assertEqual(sheet.main([str(Path(d) / "e.png"), str(Path(d) / "empty"), "--stand", "front", "--face", "cool-eyes"] + more), 1)
 
 
 if __name__ == "__main__":

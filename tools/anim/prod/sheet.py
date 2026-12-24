@@ -25,6 +25,9 @@ def main(argv=None):
     x0, y0, x1, y1 = [int(v) for v in a.crop.split(",")]
     files = sorted(glob.glob(str(Path(a.clip) / "f[0-9]*.png"))) or sorted(glob.glob(str(Path(a.clip) / "*.png")))
     cells = ([("kept", a.kept_stance)] if a.kept_stance else []) + [(str(i), f) for i, f in enumerate(files)]
+    if a.stand and not files:
+        print("gate (j) stand: FAIL no frames in", a.clip)
+        return 1
     w, h = (x1 - x0) * a.zoom, (y1 - y0) * a.zoom
     rows = -(-len(cells) // a.cols)
     sheet = Image.new("RGBA", (w * a.cols, h * rows), tuple(int(v) for v in a.bg.split(",")) + (255,))
@@ -39,9 +42,6 @@ def main(argv=None):
     print(a.out, sheet.size)
     if not a.stand:
         return 0
-    if not files:
-        print("gate (j) stand: FAIL no frames in", a.clip)
-        return 1
     failed = 0
     for i, f in enumerate(files):
         m, bad = gates.stand(gates.load(f), a.stand, a.face, a.light_edge)

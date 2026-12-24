@@ -306,6 +306,21 @@ def head_pockets(frame):
 
 
 STAND_EYE_ROWS, STAND_MOUTH_ROWS, STAND_RIB_ROWS, STAND_RIBS_MIN, STAND_BETWEEN_MIN = (0.07, 0.155), (0.11, 0.185), (0.24, 0.40), 3, 50
+STAND_FACE_FRONT, STAND_FACE_SIDE, STAND_PART_MAX = (0.2, 0.8), (-0.1, 0.5), 8     # the face across the head (a figure from the side looks left); pixels of one eye or mouth at 67 rows
+
+
+def piece_at(mask, y, x):
+    """The 8-connected piece of the mask that holds (y, x)."""
+    out, stack = np.zeros_like(mask), [(y, x)]
+    out[y, x] = True
+    while stack:
+        cy, cx = stack.pop()
+        for ny in range(max(cy - 1, 0), min(cy + 2, mask.shape[0])):
+            for nx in range(max(cx - 1, 0), min(cx + 2, mask.shape[1])):
+                if mask[ny, nx] and not out[ny, nx]:
+                    out[ny, nx] = True
+                    stack.append((ny, nx))
+    return out
 
 
 def edge_band(a, depth=2):
@@ -325,7 +340,7 @@ def stand(frame, view, face, light_edge=False):
       head      transparent pixels the head encloses
       specks    black pixels alone inside the body, below the head: lines that the reduction broke. A number for the eye, never a fail: it was tried as a bar, and no
                 threshold told the elf's front (sent back for its specks) from her side (accepted)
-      face      'cool-eyes' (blue, grey or glowing; a brown eye is not read, use 'none'): cool pixels in the eye rows, on both sides of the middle from the front, and a red mouth below them; one eye from the side.
+      face      'cool-eyes' (blue, grey or glowing; a brown eye is not read, use 'none'): small cool pieces in the eye rows inside the face, on both sides of the middle from the front, and a small red mouth, darker than the skin; one eye from the side.
                 'sockets': a dark socket on both sides of the middle from the front with lighter bone between them, one from the side; and ribs told apart: light bone and dark gap
                 change places at least STAND_RIBS_MIN times a column between the rib rows (`ribs`). The count of colours is a number only.
                 'none' (a back view, a hood): not read.
@@ -337,20 +352,25 @@ def stand(frame, view, face, light_edge=False):
     assert view in ("front", "left", "back") and face in ("cool-eyes", "sockets", "none"), (view, face)
     f = np.pad(frame, ((2, 2), (2, 2), (0, 0)))
     op = f[..., 3] >= 128
-    if not op.any():
+    window = head_window(f)
+    if window is None:
         return {"loose": 0}, ["no figure"]
     c = f[..., :3].astype(int)
     r, g, b, mx, mn = c[..., 0], c[..., 1], c[..., 2], c.max(2), c.min(2)
     rows = np.flatnonzero(op.any(1))
-    top, h = rows[0], rows[-1] - rows[0] + 1
+    top, _, hx0, hx1 = (int(v) for v in window)     # the head's own top and sides: a staff or a raised hand beside it does not move the rows
+    h = rows[-1] - top + 1
+    xs = np.broadcast_to(np.arange(f.shape[1])[None, :], op.shape)
+    across = (xs - hx0) / max(hx1 - hx0 - 1, 1)     # 0 to 1 over the head
+    mid = (hx0 + hx1 - 1) / 2
     rel = np.broadcast_to(((np.arange(f.shape[0]) - top) / h)[:, None], op.shape)
     band = lambda lim: op & (rel >= lim[0]) & (rel < lim[1])
     edge = edge_band(f)
     light = edge & (mn > 135) & (mx - mn < 32)
     if face == "cool-eyes" and view == "left":
-        light &= ~band(STAND_EYE_ROWS)      # from the side the white of the eye stands at the face's own edge
+        light &= ~(band(STAND_EYE_ROWS) & (across < STAND_FACE_SIDE[1]))      # from the side the white of the eye stands at the face's own edge
     areas = components(f)
-    m = {"rows": int(h), "loose": int(sum(areas[1:])), "ground": None if light_edge else int(light.sum()), "head": int(head_pockets(f).sum()),
+    m = {"rows": int(rows[-1] - rows[0] + 1), "loose": int(sum(areas[1:])), "ground": None if light_edge else int(light.sum()), "head": int(head_pockets(f).sum()),
          "colours": len({tuple(p) for p in f[..., :3][op]})}
     black = op & (mx <= 50)            # the ink line's own colour counts
     near = np.pad(black, 1).astype(int)
@@ -360,22 +380,32 @@ def stand(frame, view, face, light_edge=False):
     # in dark cloth a slightly darker pixel is shading, not a speck: it must stand 20 in lightness under the mean of its neighbours
     m["specks"] = sum(1 for y, x in zip(*np.nonzero(lone)) if (lum[y - 1:y + 2, x - 1:x + 2].sum() - lum[y, x]) / 8 - lum[y, x] > 20)
     bad = [k for k in ("loose", "ground", "head") if m[k]]
-    cols = np.flatnonzero(op[top:top + max(1, int(0.17 * h))].any(0))
-    mid = (cols[0] + cols[-1]) / 2
-    xs = np.broadcast_to(np.arange(f.shape[1])[None, :], op.shape)
+    lo, hi = STAND_FACE_FRONT if view == "front" else STAND_FACE_SIDE
+    face_x = (across >= lo) & (across <= hi)
+
+    def small(mask):
+        """Only the pieces no bigger than a part of a face: hair, a hood, a collar or tanned skin of the same colour is a big one."""
+        out = np.zeros_like(mask)
+        for y, x in zip(*np.nonzero(mask & face_x)):
+            if not out[y, x]:
+                piece = piece_at(mask, y, x)
+                if piece.sum() <= STAND_PART_MAX * (h / 67) ** 2:
+                    out |= piece
+        return out & face_x
 
     def sides(mask):
         return int((mask & (xs < mid)).sum()), int((mask & (xs > mid)).sum())
     if face == "cool-eyes" and view != "back":
-        eye = band(STAND_EYE_ROWS) & (b >= r - 6) & (mx > 95)
-        mouth = band(STAND_MOUTH_ROWS) & (r - g > 45) & (r - b > 25) & (mx > 95) & (mx < 235)
+        skin = np.median(lum[op & face_x & (rel >= STAND_EYE_ROWS[0]) & (rel < STAND_MOUTH_ROWS[1])])
+        eye = small(op & (b >= r - 6) & (mx > 95)) & band(STAND_EYE_ROWS)
+        mouth = small(op & (r - g > 45) & (r - b > 25) & (mx > 95) & (lum < skin - 8)) & band(STAND_MOUTH_ROWS)
         m["eyes"], m["mouth"] = sides(eye), int(mouth.sum())
         if (min if view == "front" else max)(m["eyes"]) < 1:
             bad.append("eyes")
         if view == "front" and not m["mouth"]:
             bad.append("mouth")
     if face == "sockets" and view != "back":
-        socket = band(STAND_EYE_ROWS) & ~edge & ((mx < 66) | ((b > r + 12) & (mx < 110)))
+        socket = band(STAND_EYE_ROWS) & ~edge & (across >= 0) & (across <= 1) & ((mx < 66) | ((b > r + 12) & (mx < 110)))
         m["sockets"] = sides(socket)
         if (min if view == "front" else max)(m["sockets"]) < 2:
             bad.append("sockets")
@@ -383,7 +413,9 @@ def stand(frame, view, face, light_edge=False):
             both = [y for y in np.flatnonzero(socket.any(1)) if min((socket[y] & (xs[y] < mid)).sum(), (socket[y] & (xs[y] > mid)).sum())]
             between = [lum[y][(xs[y] > xs[y][socket[y] & (xs[y] < mid)].max()) & (xs[y] < xs[y][socket[y] & (xs[y] > mid)].min())] for y in both]
             m["between"] = round(float(min(v.max() if len(v) else 0 for v in between)), 1) if between else None
-            if between and m["between"] < STAND_BETWEEN_MIN:
+            if not between:
+                bad.append("sockets")       # dark pixels on both sides, never side by side: no pair
+            elif m["between"] < STAND_BETWEEN_MIN:
                 bad.append("one socket")
         chest = op & ~edge & (rel > STAND_RIB_ROWS[0]) & (rel < STAND_RIB_ROWS[1])
         columns = [lum[chest[:, x], x] > 48 for x in np.flatnonzero(chest.sum(0) >= 8)]
