@@ -6,6 +6,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
+import { walkMissing } from '../../game/src/home-hours';
 import { litSide } from '../../game/src/plantlook';
 import {
   type BoardEntry,
@@ -75,6 +76,12 @@ type RecordKey =
   | 'reactions';
 /** The longest note a home may carry, in characters: one box of two short lines (GAME_RULES G14). */
 export const HOME_NOTE_MAX = 80;
+
+/**
+ * The homes whose owner's walk is still being drawn: told as a warning until it is in the kit, then the build asks for the line here to go. Maru (`core/elder`) had his house before anyone
+ * walked home; his part of public #1521 lands with his sheets.
+ */
+export const WALK_AWAITED: ReadonlySet<string> = new Set(['core/elder']);
 
 const KEY_OF: Record<string, RecordKey | undefined> = {
   resource: 'resources',
@@ -736,6 +743,7 @@ function expandTemplates(
 function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issue[]): void {
   const err = (id: string, where: string, message: string) =>
     issues.push({ file: origin[id] ?? b.items[id]?.file ?? 'content', where, message, level: 'error' });
+  const warn = (id: string, where: string, message: string) => issues.push({ file: origin[id] ?? 'content', where, message, level: 'warning' });
   const item = (owner: string, where: string, id: string) => {
     if (!b.items[id]) err(owner, where, `no item "${id}" exists`);
   };
@@ -882,8 +890,17 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (n.home.when) when(id, 'npc.home.when', n.home.when);
       // the line fits one box (G14)
       if (n.home.note !== undefined && [...n.home.note].length > HOME_NOTE_MAX) err(id, 'npc.home.note', `the note is ${[...n.home.note].length} characters: at most ${HOME_NOTE_MAX} (one box, G14)`);
+      const hours = n.home.hours;
+      if (hours && hours[0] === hours[1]) err(id, 'npc.home.hours', `from ${hours[0]} to ${hours[1]} is no time at all: leave "hours" out for 20 to 5`);
+      // nobody is seen to change place with no walk: a home waits for its owner's three walk sheets and their pace (public #1521)
+      const missing = walkMissing(n.sprite, (ref) => b.sprites[ref] !== undefined);
+      if (missing.length > 0) (WALK_AWAITED.has(id) ? warn : err)(id, 'npc.home', `they have no walk to their door yet, missing: ${missing.join(', ')}`);
+      else if (WALK_AWAITED.has(id)) err(id, 'npc.home', 'their walk is in the kit: take them off WALK_AWAITED (tools/src/assemble.ts)');
       const [hx, hy] = n.home.door;
       if (hx >= b.map.width || hy + 1 >= b.map.height) err(id, 'npc.home.door', `the door (${hx}, ${hy}) and the step below it must lie on the map`);
+      // inside, the session keeps the player on the step, and the kernel takes and gives work beside the owner's place (checkAt): the step has to be there
+      const own = npcTile(b, id);
+      if (own && (Math.abs(own[0] - hx) > 1 || Math.abs(own[1] - (hy + 1)) > 1)) err(id, 'npc.home.door', `the step (${hx}, ${hy + 1}) is not beside their place (${own[0]}, ${own[1]}): work could not be given or taken inside`);
       if (n.shop && b.shops[n.shop]?.interior) err(id, 'npc.home', 'a character with a shop to walk into has the shop for a room; a home is a second room: not built');
       // one door, one room: no two doors on a tile (a shop keeper's place is their door, a home's door is its own tile)
       for (const [other, o] of Object.entries(b.npcs)) {
