@@ -136,7 +136,9 @@ async function shoot(browser: Browser, url: string, scene: Scene, build: string)
 }
 
 const browser = await Browser.launch();
-const builds = [...(beside === '-' ? [] : [{ id: 'today', dist: beside }]), { id: 'food', dist }];
+// the branch first: a machine cut off by the time brings back what has no other source
+const builds = [{ id: 'food', dist }, ...(beside === '-' ? [] : [{ id: 'today', dist: beside }])];
+const missed: string[] = [];
 const clips = new Map<string, string>();
 try {
   for (const build of builds) {
@@ -144,9 +146,15 @@ try {
     try {
       for (const scene of plan) {
         const t0 = Date.now();
-        const clip = await shoot(browser, local.url, scene, build.id);
-        if (clip) clips.set(`${build.id}/${scene.name}`, clip);
-        console.log(`${build.id}/${scene.name} ${Math.round((Date.now() - t0) / 1000)} s`);
+        try {
+          const clip = await shoot(browser, local.url, scene, build.id);
+          if (clip) clips.set(`${build.id}/${scene.name}`, clip);
+          console.log(`${build.id}/${scene.name} ${Math.round((Date.now() - t0) / 1000)} s`);
+        } catch (e) {
+          // one scene that breaks does not take the others with it
+          missed.push(`${build.id}/${scene.name}`);
+          console.log(`MISSED ${build.id}/${scene.name}: ${String(e)}`);
+        }
       }
     } finally {
       local.server.close();
@@ -163,7 +171,8 @@ try {
     const right = (JSON.parse(readFileSync(join(OUT, 'food', name, 'pair-feet.json'), 'utf8')) as typeof left).map((f) => ({ ...f, x: f.x + 960 }));
     writeFileSync(join(dir, `${name}.meta.json`), JSON.stringify({ body: 'none', elev_deg: CAMERA_DEG, art_px_scale: 1, fps: FPS, compare: `develop on the left, food on the camp fire (#2023) on the right: ${name}; stepped clock, true size`, subject_feet_px: [...left, ...right] }));
   }
-  console.log('COOK-DONE');
+  console.log(missed.length > 0 ? `COOK-DONE without ${missed.join(', ')}` : 'COOK-DONE');
+  if (missed.length > 0) process.exitCode = 1;
 } catch (e) {
   console.log('FAILED', String(e));
   process.exitCode = 1;
