@@ -313,4 +313,24 @@ describe('painted player rest', () => {
     expect(casts[0]).toEqual(casts[4]);
     expect(casts[1]).toEqual(casts[3]);
   });
+
+  test('a torch on the ground is the last of the pool\'s lights at night and none of them by day', () => {
+    const { world, s, tick } = harness();
+    const pool = vi.fn((_view, _lights: { kind: string }[]) => {});
+    let torches: object[] = [];
+    Object.assign(world, { pool: { update: pool }, preparePools: () => {}, lyingTorches: { poolLights: () => torches, frame: () => {} } });
+    const kinds = (time: number, night: boolean) => {
+      s.tick = night ? params.day_length_ms / 2 : 0;
+      // the harness never runs the 250 ms refresh that reads the night off the clock
+      Object.assign(world, { night: night ? 1 : 0 });
+      tick(time);
+      return pool.mock.lastCall![1].map((l) => l.kind);
+    };
+    const before = kinds(0, true);
+    expect(before).toContain('lamp');
+    torches = [{ x: 30, y: 30, kind: 'torch', seed: 1, share: 1 }];
+    // every light that was there keeps its place, so the pool keeps its box
+    expect(kinds(120, true)).toEqual([...before, 'torch']);
+    expect(kinds(240, false)).toEqual([]);
+  });
 });

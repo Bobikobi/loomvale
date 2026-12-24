@@ -12,14 +12,15 @@ import { stoneMotion } from '../src/stone-art';
 import { torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
 
-interface Piece { alive: boolean; x: number; y: number }
+interface Piece { alive: boolean; x: number; y: number; depth?: number }
 const made: Piece[] = [];
 vi.mock('../src/kitart', async (original) => {
   const real = await original<typeof import('../src/kitart')>();
   const piece = (_scene: unknown, x: number, y: number) => {
     const o: Record<string, unknown> = { alive: true, x, y, width: 128, height: 128 };
-    for (const m of ['setOrigin', 'setDepth', 'setRotation', 'setAlpha', 'setFrame']) o[m] = () => o;
+    for (const m of ['setOrigin', 'setRotation', 'setAlpha', 'setFrame']) o[m] = () => o;
     o.setPosition = (px: number, py: number) => Object.assign(o, { x: px, y: py });
+    o.setDepth = (depth: number) => Object.assign(o, { depth });
     o.destroy = () => { o.alive = false; };
     made.push(o as unknown as Piece);
     return o;
@@ -136,7 +137,7 @@ describe('the torch on the ground', () => {
   test('in the hand and in the air it burns: one flame at its head, one light on the ground under it, both gone as it lies down', () => {
     const { lights, torches } = layer();
     const s = thrown();
-    const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1 };
+    const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1, depth: 46 };
     torches.frame(s, s.tick, 0, 5, () => false, [air]);
     // the stick in the air is the stones' own picture (stones.ts); here only its flame is made
     expect(made.filter((o) => o.alive)).toEqual([expect.objectContaining({ x: 40, y: 17.625 })]);
@@ -150,10 +151,24 @@ describe('the torch on the ground', () => {
     expect(lights.filter((l) => l.on)).toHaveLength(1);
   });
 
+  test('by day its flame stands at its own ground, so a tree or a figure before it covers it; the night lifts it over the dark', () => {
+    const { torches } = layer();
+    const s = thrown();
+    const row = (s.player.torches![0]!.at[1] + 0.5) * 16;
+    const flame = () => made.filter((o) => o.alive).at(-1)!.depth;
+    torches.frame(s, s.tick, 0, undefined, () => true);
+    expect(flame()).toBe(row);
+    torches.frame(s, s.tick, 0, 9501, () => true);
+    expect(flame()).toBe(9501);
+    // in the hand and in the air: just over its own stick
+    torches.frame(s, s.tick, 0, undefined, () => false, [{ x: 40, y: 20, turn: 0, ground: 36, share: 1, depth: 46 }]);
+    expect(flame()).toBeCloseTo(46.001);
+  });
+
   test('one that sinks fades with its light', () => {
     const { torches } = layer();
     const s = holding();
-    torches.frame(s, s.tick, 0, 5, () => true, [{ x: 40, y: 20, turn: 1, ground: 20, share: 0.4 }]);
+    torches.frame(s, s.tick, 0, 5, () => true, [{ x: 40, y: 20, turn: 1, ground: 20, share: 0.4, depth: 30 }]);
     expect(torches.poolLights()[0]).toMatchObject({ share: 0.4 });
     torches.frame(s, s.tick, 0, 5, () => true, []);
     expect(torches.poolLights()).toEqual([]);

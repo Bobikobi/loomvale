@@ -18,6 +18,7 @@ import {
   bagCapacity,
   bagUsed,
   campTile,
+  fightHurt,
   fireEmbersAt,
   flameAt,
   hpCap,
@@ -237,6 +238,15 @@ describe('the thrown torch', () => {
     expect(gone.player.torches).toBeUndefined();
     expect(gone.player.ground ?? {}).toEqual({});
     expect(gone.player.bag[TORCH] ?? 0).toBe(0);
+  });
+
+  test('the throw is not told as taking the torch off, and a fall in a fight puts out the one in the hand', () => {
+    const b = world();
+    expect(apply(b, lit(b), throwTo([11, 2])).events.map((e) => e.e)).not.toContain('unwear');
+    const s = lit(b);
+    const fallen = fightHurt(b, s, hpCap(b, s), 'foe', s.tick);
+    expect(fallen.events).toContainEqual({ e: 'torch_out', item: TORCH });
+    expect(fallen.state.player.torchLit).toBeUndefined();
   });
 
   test('on water it goes out at once and is gone', () => {
