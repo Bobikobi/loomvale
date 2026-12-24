@@ -12,8 +12,10 @@ interface Entry {
   spr: Phaser.GameObjects.Sprite;
   /** where the piece stands (world px), for the cloud over it */
   at: [number, number];
-  /** the texture the mask was cut from, or '' when there is none, and the sun's side it was cut for */
+  /** the texture the masks belong to, or '' when there is none; `side`, `top` and `across` are what they were last cut for, undefined while they wait for their first cut */
   built: string;
+  /** the piece's own texels, read once a texture: the sun's next place is cut from them again */
+  px?: Uint8ClampedArray;
   /** where the view's middle stands, from the piece's column, when its sheen peaks (world px) */
   peak: number;
   /** how far the clock has carried its sweep past the view's own phase (cycles) */
@@ -29,6 +31,22 @@ interface Entry {
   /** the sweep's pictures, one frame each, and what sets this piece's clock apart */
   band?: Phaser.GameObjects.Image;
   failed?: boolean;
+}
+
+/**
+ * Pieces whose masks are cut in one frame. The sun's place moves a tenth across every piece at the same minute, 18 times in a day of twenty minutes, and all of them cut in that one frame held the game 0.35 s;
+ * a tenth is a step nobody sees, so each piece keeps its last masks until its turn.
+ */
+const CUTS_A_FRAME = 1;
+
+/** a rectangle of a picture's texels */
+function texelsOf(src: CanvasImageSource, x: number, y: number, w: number, h: number): Uint8ClampedArray {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(src, x, y, w, h, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h).data;
 }
 
 export class PaintedShine {
@@ -85,12 +103,18 @@ export class PaintedShine {
     const tint = Phaser.Display.Color.GetColor(Math.round(colour[0] * 255), Math.round(colour[1] * 255), Math.round(colour[2] * 255));
     for (const k of ['glass', 'metal', 'wet']) this.shown[k] = 0;
     const moved = view ? viewStep(this.view, view.x, view.seconds) : undefined;
+    let turns = CUTS_A_FRAME;
     for (const e of this.entries) {
       const here = on ? s(e.at[0], e.at[1]) : 0;
       const a = on ? Math.min(1, glintAlpha(e.piece.cls, elev, sun, here) * lift) : 0;
       const key = e.spr.visible ? e.spr.texture.key : '';
       const top = e.piece.cls === 'wet' ? Math.round(wetGains(elev, sun).top * 10) / 10 : 1;
-      if (key !== e.built || side !== e.side || top !== e.top || across !== e.across) this.rebuild(e, key, side, top, across);
+      // masks of a picture the piece no longer shows go at once; only the cutting waits its turn
+      if (key !== e.built) this.forget(e, key);
+      if (turns > 0 && key && (side !== e.side || top !== e.top || across !== e.across)) {
+        turns--;
+        this.rebuild(e, key, side, top, across);
+      }
       if (e.stand) {
         const h = on && view ? standAlpha(e.piece.cls, elev, sun, here) : 0;
         const up = h > 0.02 && !!key && e.spr.visible;
@@ -124,25 +148,27 @@ export class PaintedShine {
     }
   }
 
-  /** the mask is cut again from the texture the piece shows now (a streamed piece has none until its unit comes in) */
+  /** the piece shows another picture now, or none: nothing cut from the last one stays */
+  private forget(e: Entry, key: string): void {
+    this.drop(e);
+    e.built = key;
+    e.px = undefined;
+    e.side = e.top = e.across = undefined;
+  }
+
+  /** the masks are cut again from the texture the piece shows now (a streamed piece has none until its unit comes in) */
   private rebuild(e: Entry, key: string, side: Side, rim: number, across: number): void {
     e.across = across;
-    e.built = key;
     e.side = side;
     e.top = rim;
     this.drop(e);
-    if (!key || key === '__DEFAULT' || e.failed) return;
+    if (key === '__DEFAULT' || e.failed) return;
     const { rect, hole } = e.piece;
     const frame = e.spr.frame;
     const src = frame.source?.image as CanvasImageSource | undefined;
     if (!src || rect.w < 1 || rect.h < 1) return;
     try {
-      const c = document.createElement('canvas');
-      c.width = rect.w;
-      c.height = rect.h;
-      const ctx = c.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(src, frame.cutX + rect.x, frame.cutY + rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
-      const cut = ctx.getImageData(0, 0, rect.w, rect.h).data;
+      const cut = (e.px ??= texelsOf(src, frame.cutX + rect.x, frame.cutY + rect.y, rect.w, rect.h));
       const px = e.piece.stone ? stoneOf(cut, rect.w, rect.h) : cut;
       const skip = hole ? (x: number, y: number): boolean => x + rect.x >= hole.x && x + rect.x < hole.x + hole.w && y + rect.y >= hole.y && y + rect.y < hole.y + hole.h : undefined;
       const m = shapeOf(e.piece.cls, px, rect.w, rect.h, side, { lit: e.piece.lit, skip, topScale: rim });
@@ -171,7 +197,8 @@ export class PaintedShine {
     const c = document.createElement('canvas');
     c.width = rect.w * masks.length;
     c.height = rect.h;
-    const ctx = c.getContext('2d')!;
+    // Phaser reads the whole canvas back as it makes the texture: on a canvas the card holds that read waits for the card, 5 ms and more a picture
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
     masks.forEach((m, k) => {
       const out = ctx.createImageData(rect.w, rect.h);
       for (let i = 0; i < m.length; i++) {
