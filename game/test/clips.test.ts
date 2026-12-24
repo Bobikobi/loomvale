@@ -400,7 +400,7 @@ describe('the packed kit', () => {
         expect(loaded, `${race} ${verb}`).toContain(found!.key);
       }
     }
-    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(180);
+    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(179);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 

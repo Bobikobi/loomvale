@@ -34,9 +34,9 @@ export function clipSole(h: number, scale: number): number {
 /** The row under the soles in a clip sheet drawn 96 art px tall (128 px a side), a share of its height. */
 const SOLE = 118 / 128;
 
-/** The fit of a race's standing sheet from the front, as drawn: what the valley's sizes hold that race's height with. 1 for a race with no such sheet. */
+/** The fit of the sheet a race stands on from the front, as drawn: its idle, or the base body's (`restSheet`) where it has no idle. The valley's sizes hold that race's height with it. 1 for a race with neither. */
 function standFit(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string): number {
-  const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
+  const key = (clipFor(sprites as ClipSprites, 'idle', race, 'down') ?? clipFor(sprites as ClipSprites, 'hit', race, 'down'))?.key;
   const info = key === undefined ? undefined : ((originals.get(key) ?? sprites[key]) as ClipSprites[string] | undefined);
   return (info?.clip?.fit_permille ?? 1000) / 1000;
 }

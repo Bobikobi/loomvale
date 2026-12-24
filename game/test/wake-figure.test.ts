@@ -78,7 +78,8 @@ describe('waking', () => {
     w.wake();
     // the old walk sheet may lie under the dark; it is never in the light
     expect(w.dark() || w.shown() !== old).toBe(true);
-    const front = `${kit}${race.slice(5)}_idle_front`;
+    // the skeleton has no idle from the front: he stands on his base body
+    const front = `${kit}${race.slice(5)}_${race === 'core/skeleton' ? 'hit' : 'idle'}_front`;
     expect(w.asked[0]).toBe(front);
     w.at(400);
     expect(w.dark()).toBe(true);
