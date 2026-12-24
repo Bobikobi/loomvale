@@ -327,7 +327,7 @@ const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high, CASTER_LIGHT.built.hi
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
 /** The steady pieces (PoolCaster.steady) lit again in one frame at most: a safety net for nightfall or a land coming into view, not a pace (a flame's flicker lights none of them). */
 const STEADY_FILLS = 2;
-/** The steady pieces whose covers alone moved that are looked at again in one drawing (the mask taken back, the shade's share read): the others keep the light they have and are first in the next. */
+/** The steady pieces whose covers alone moved that take their mask back here in one drawing: the others keep the light they have and are first in the next. A piece that throws a shade had its mask back before (the shades' pass) and is not counted. */
 const COVER_LOOKS = 4;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
 const LIFT = liftTable(PAINTED_POOL.passes);
@@ -492,8 +492,8 @@ export class PaintedPool {
   /** the map's texels to an art pixel: the camera's screen pixels to one (contact.ts PAINTED_SCREEN_PX_PER_ART_PX), so the ground's light is smooth at screen resolution while the bodies keep their art pixels (night-pool-smooth) */
   private up = 1;
   private drawn = '';
-  /** the textures (casterSlots) of the steady pieces that waited for their turn in the last drawing: they are lit first in the next */
-  private steadyOwed = new Set<number>();
+  /** the steady pieces that waited for their turn in the last drawing, by texture (casterSlots): how many drawings they have waited, and whether they have no light of their own meanwhile */
+  private steadyOwed = new Map<number, { waited: number; dark: boolean }>();
   /** the last `update` had a light to lay */
   private live = false;
   /** a proof rig's tally per body (its sheet): [fills, fill ms, contact calls, contact ms] */
@@ -995,12 +995,21 @@ export class PaintedPool {
       let steadyLeft = STEADY_FILLS;
       let coverLooks = COVER_LOOKS;
       const owed = this.steadyOwed;
-      this.steadyOwed = new Set();
-      const bodies: CasterTex[] = [];
+      this.steadyOwed = new Map();
+      // the turns go to the pieces that waited: those with no light first, then the longest wait (in the list's own order the same few take every turn while all of them change)
+      const order = casters.map((_, c) => c);
+      if (owed.size) {
+        const rank = (c: number): number => {
+          const o = casters[c]!.steady ? owed.get(slots[c]!) : undefined;
+          return o ? o.waited + (o.dark ? 1e9 : 0) : 0;
+        };
+        const ranks = order.map(rank);
+        order.sort((a, b) => ranks[b]! - ranks[a]! || a - b);
+      }
       const laid: { c: number; cs: PoolCaster; ct: CasterTex }[] = [];
       // every standing body's night shadows on the land's grid, each from the light that casts it, laid in that light's box (ruling A; for every caster since contact step 3). Read from the
       // body's raster alone, so a body standing in another's shadow is filled once, with it (bodyKeep). Hers from the lights as they burn now; a piece's from their steady level and the light's height
-      for (let c = 0; c < casters.length; c++) {
+      for (const c of order) {
         const cs = casters[c]!;
         let ct: CasterTex | undefined;
         // the shades its feet stand in (read from where it stands, as rasterCaster lays it), and their part of its key; never its own
@@ -1011,11 +1020,9 @@ export class PaintedPool {
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
           const baseKey = casterKey(cs.key, cs.view, undefined, ART, landOx, landOy);
-          // the pieces that waited in the drawing before go first (else the first two behind her take every turn while she breathes)
-          const behind = owed.size > 0 && !owed.has(slots[c]!);
           // only what stands before it moved (her next frame): its own raster is taken back here, so a cover that takes the very pixels it took costs no turn below. A few pieces a drawing: the others wait
           const moved = had?.raster?.count && had.full && had.place !== undefined && had.place !== casterKeys[c] && keyHead(had.place) === baseKey;
-          const look = moved && !behind && steadyLeft > 0 && coverLooks > 0;
+          const look = moved && steadyLeft > 0 && coverLooks > 0;
           if (look) {
             coverLooks--;
             this.counters.coverLook++;
@@ -1071,14 +1078,14 @@ export class PaintedPool {
           }
           // the texture it has is this piece's own, lit where it stands: it stays while the piece waits, under the covers it was lit with (its slot may still hold a piece that has left: then none)
           const lit = !fresh && had?.raster?.count && had.place !== undefined && keyHead(had.place) === baseKey && had.coveredBase?.startsWith(`${baseKey};`) ? had : undefined;
-          const waits = !fresh && (steadyLeft <= 0 || (lit !== undefined && (behind || (moved && !look))));
+          const waits = !fresh && (steadyLeft <= 0 || (lit !== undefined && moved && !look));
           // a piece that shows no pixel is never filled, so it is never fresh: it takes no turn, or two of them hold both turns of every frame and the pieces behind them stay unlit for ever
           if (!fresh && !waits && !this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy)) ct = undefined;
           else if (waits) {
             // over the frame's budget: the pool is drawn again next frame
             this.drawn = '';
             this.counters.steadyWait++;
-            this.steadyOwed.add(slots[c]!);
+            this.steadyOwed.set(slots[c]!, { waited: (owed.get(slots[c]!)?.waited ?? 0) + 1, dark: !lit });
             // a proof's count: it has no light, or that of other lamps (not only an older cover or shade)
             if (!lit || this.steadyWas.get(slots[c]!)?.light !== lightKey) this.counters.steadyDark++;
             ct = lit;
@@ -1161,9 +1168,11 @@ export class PaintedPool {
           }
         }
         if (!ct) continue;
-        bodies.push(ct);
         laid.push({ c, cs, ct });
       }
+      // stamped back to front, as the list came
+      if (owed.size) laid.sort((a, b) => a.c - b.c);
+      const bodies = laid.map((e) => e.ct);
       // the shadows over the boxes, before every contact and body: a body in front keeps its own light. Hers only while her body is lit by the pool
       const mine = laid.find((e) => e.c === her);
       if (mine) this.herShadow = true;

@@ -104,8 +104,9 @@ describe('a piece of a streamed sheet that shows no pixel', () => {
 });
 
 /** `all` pieces lit once, then `frames` drawings while a body stands before them and shows another frame every `hold` drawings, its edge moving over them: how often a piece was drawn without its light. */
-function behindHer(all: number, hold: number, frames = 84): { unlit: number; dark: number; longestStale: number } {
+function behindHer(all: number, hold: number, edges = 2, rest = 'standing', frames = 84): { unlit: number; dark: number; longestStale: number; looks: number } {
   const { pool, inside, casters, draw } = rig(0, all);
+  for (const c of casters) c.rest = rest;
   const covered = casters as (typeof casters[number] & { covers?: unknown[] })[];
   for (let i = 0; i < 40; i++) draw();
   let laid = 0;
@@ -113,15 +114,18 @@ function behindHer(all: number, hold: number, frames = 84): { unlit: number; dar
   const dark = pool.counters.steadyDark;
   let unlit = 0;
   let longestStale = 0;
+  let looks = 0;
   const stale = new Map<unknown, number>();
   for (let i = 0; i < frames; i++) {
     const f = Math.floor(i / hold);
-    // her frame's own edge: one art px further in on every other frame
-    const cover = { key: `her#${f}`, view: { bx: 30, by: 40, bw: 160, bh: 12 + (f % 2) / 4, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false }, alpha: new Uint8Array(64).fill(255), aw: 8, ah: 8 };
+    // her frame's own edge: `edges` places it takes in turn, an art px apart
+    const cover = { key: `her#${f}`, view: { bx: 30, by: 40, bw: 160, bh: 12 + (f % edges) / 4, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false }, alpha: new Uint8Array(64).fill(255), aw: 8, ah: 8 };
     for (const c of covered) c.covers = [cover];
     laid = 0;
+    const looked = pool.counters.coverLook;
     const drew = pool.counters.redraw;
     draw();
+    looks = Math.max(looks, pool.counters.coverLook - looked);
     if (pool.counters.redraw > drew || laid > 0) unlit += all - laid;
     for (const t of inside.casterTex) {
       const n = t?.shown?.includes(`her#${f}`) ? 0 : (stale.get(t) ?? 0) + 1;
@@ -129,7 +133,7 @@ function behindHer(all: number, hold: number, frames = 84): { unlit: number; dar
       longestStale = Math.max(longestStale, n);
     }
   }
-  return { unlit, dark: pool.counters.steadyDark - dark, longestStale };
+  return { unlit, dark: pool.counters.steadyDark - dark, longestStale, looks };
 }
 
 describe('the pieces behind a body that moves on its spot', () => {
@@ -141,5 +145,18 @@ describe('the pieces behind a body that moves on its spot', () => {
     expect(r).toMatchObject({ unlit: 0, dark: 0 });
     // six pieces, two a drawing
     expect(r.longestStale).toBeLessThanOrEqual(4);
+  });
+  it('each get their turn when every drawing changes all of them, the last of the list too', () => {
+    const r = behindHer(17, 1, 23);
+    expect(r).toMatchObject({ unlit: 0, dark: 0 });
+    // seventeen pieces, two a drawing: nine drawings round
+    expect(r.longestStale).toBeLessThanOrEqual(9);
+  });
+  it('take their mask back at most four a drawing when they throw no shade', () => {
+    const r = behindHer(17, 1, 23, 'lying');
+    expect(r).toMatchObject({ unlit: 0, dark: 0 });
+    expect(r.looks).toBeGreaterThan(0);
+    expect(r.looks).toBeLessThanOrEqual(4);
+    expect(r.longestStale).toBeLessThanOrEqual(9);
   });
 });
