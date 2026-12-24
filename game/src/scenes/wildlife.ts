@@ -6,7 +6,7 @@
  * in the kit later is picked up with no code change. Display only: every rule is the kernel's.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
+import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
 import type { Caster } from '../cast-layer';
 import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
@@ -88,7 +88,12 @@ export class WildLife {
     return this.world;
   }
 
-  /** A stone came down on `tile` at game ms `tick`: every animal near enough hears it at its next think (#923), a hare of them goes to ground. */
+  /** One blow of the axe or the pick on `tile` at game ms `tick` (#2009): an animal near enough lifts its head at the first, and knows the ones that follow. */
+  blow(tile: readonly [number, number], tick: number): void {
+    wildBlow(this.b, this.world, [tile[0], tile[1]], tick);
+  }
+
+  /** A stone, a trunk or a broken rock came down on `tile` at game ms `tick`: every animal near enough hears it at its next think (#923, #2009), a hare of them goes to ground. */
   noise(tile: readonly [number, number], tick: number): void {
     wildNoise(this.world, [tile[0], tile[1]], tick);
   }
