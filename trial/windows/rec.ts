@@ -3,7 +3,10 @@
  * The town square at noon, one seed and one stepped clock, so the takes show the same world and differ in the window alone. 30 pictures a second, 12 s.
  * The page's timers and its CSS and Web animations are held and moved by the same clock (a picture takes longer than a frame), so the pace in the clip is the game's.
  *
- *   E2E_GPU=1 pnpm exec tsx trial/windows/rec.ts <dist> <outdir> <today|bag|a|b> [pictures, default 360]
+ *   E2E_GPU=1 pnpm exec tsx trial/windows/rec.ts <dist> <outdir> <today|bag|a|b> [pictures, default 360 | card]
+ *
+ * `card` is the take for the owner's card, 11 s: one opening and one closing at the game's pace (pictures 0 to 89), then both once more at a quarter
+ * of it (90 to 329): there the clock moves 1/120 s a picture, so the slowed part is made of pictures of its own and not of repeated ones.
  *
  * Writes clip.mp4, take.json, page.html and four stills; the pictures themselves are removed once the clip is encoded.
  */
@@ -24,10 +27,11 @@ if (!distArg || !outArg || !['today', 'bag', 'a', 'b'].includes(which)) {
   process.exit(2);
 }
 const dist = resolve(distArg), out = resolve(outArg);
-const FPS = 30, PICTURES = Number(count);
+const CARD = count === 'card', SLOW_FROM = CARD ? 90 : Infinity;
+const FPS = 30, PICTURES = CARD ? 330 : Number(count);
 /** picture numbers: open, close, open, close */
-const KEYS: Record<number, 'open' | 'close'> = { 15: 'open', 240: 'close', 270: 'open', 330: 'close' };
-const STILLS = [18, 120, 242, 300];
+const KEYS: Record<number, 'open' | 'close'> = CARD ? { 15: 'open', 60: 'close', 105: 'open', 225: 'close' } : { 15: 'open', 240: 'close', 270: 'open', 330: 'close' };
+const STILLS = CARD ? [40, 117, 180, 237] : [18, 120, 242, 300];
 const BAG = { 'core/log': 2, 'core/maru-house-key': 1, 'core/frame-pack': 1 };
 
 /** The page's timers and animations on our clock. */
@@ -88,9 +92,9 @@ try {
   await page.eval(HELD);
   const log: { i: number; key?: string; moving: number; windows: number }[] = [];
   for (let i = 0; i < PICTURES; i++) {
-    const key = KEYS[i];
+    const key = KEYS[i], slow = i >= SLOW_FROM;
     if (key) await page.eval(`(() => { const u = window.__game.ui; ${key === 'open' ? `u.handle('bag')` : `u.closeAll()`}; return 1; })()`);
-    const moving = await page.eval<number>(`(() => { for (let k = 0; k < 2; k++) window.__step(1000 / 60); return window.__page(${key ? 0 : 1000 / FPS}); })()`);
+    const moving = await page.eval<number>(`(() => { for (let k = 0; k < ${slow ? i % 2 : 2}; k++) window.__step(1000 / 60); return window.__page(${key ? 0 : 1000 / (slow ? 4 * FPS : FPS)}); })()`);
     const shot = await (page as unknown as { send<T>(m: string, p?: object): Promise<T> }).send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
     const name = `${String(i).padStart(4, '0')}.png`;
     writeFileSync(join(out, 'frames', name), Buffer.from(shot.data, 'base64'));
@@ -99,9 +103,11 @@ try {
   }
   // the bag has to be open where it was asked for and gone after each closing, or the take shows nothing
   const seen = (from: number, to: number): number[] => log.filter((l) => l.i >= from && l.i < to).map((l) => l.windows);
-  const wrong = [...seen(15, 240), ...seen(270, 330)].some((n) => n < 1) || [...seen(0, 15), ...seen(255, 270), ...seen(345, PICTURES)].some((n) => n !== 0);
+  const open = CARD ? [...seen(15, 60), ...seen(105, 225)] : [...seen(15, 240), ...seen(270, 330)];
+  const gone = CARD ? [...seen(0, 15), ...seen(75, 105), ...seen(300, PICTURES)] : [...seen(0, 15), ...seen(255, 270), ...seen(345, PICTURES)];
+  const wrong = open.some((n) => n < 1) || gone.some((n) => n !== 0);
   copyFileSync(join(dist, 'index.html'), join(out, 'page.html'));
-  writeFileSync(join(out, 'take.json'), JSON.stringify({ which, renderer, fps: FPS, pictures: PICTURES, keys: KEYS, place: SQUARE_ANCHOR, minute: scene.minute, log, wrong, errors: page.errors.slice(0, 5) }, null, 1));
+  writeFileSync(join(out, 'take.json'), JSON.stringify({ which, renderer, fps: FPS, pictures: PICTURES, slowed: CARD ? { from: SLOW_FROM, times: 4 } : null, keys: KEYS, place: SQUARE_ANCHOR, minute: scene.minute, log, wrong, errors: page.errors.slice(0, 5) }, null, 1));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%04d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '12', join(out, 'clip.mp4')]);
   rmSync(join(out, 'frames'), { recursive: true, force: true });
   console.log(which, PICTURES, 'pictures', wrong ? 'WRONG: the bag was not open or not gone where it should be' : 'ok', 'errors', JSON.stringify(page.errors.slice(0, 5)));
