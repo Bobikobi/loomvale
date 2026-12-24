@@ -234,8 +234,31 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
  * once, so a land that stands still reads 0. Needs a real GPU to say anything about a player's machine.
  */
 async function countLit(page: Page, name: string): Promise<void> {
+  // each filling of a steady piece's texture seen from outside: whose, how many pixels, and whether it came out as it was
+  await page.eval(`(() => { const P = window.__game.world.pool; if (!P || window.__fills) return 0; window.__fills = []; const f = P.fillCaster;
+    P.fillCaster = function (c, cs, ...a) { if (!cs.steady) return f.call(this, c, cs, ...a); const had = this.casterTex[c], was = had && had.u32 ? had.u32.slice() : undefined;
+      const ct = f.call(this, c, cs, ...a); const u = ct && ct.u32, same = !!u && !!was && u.length === was.length && u.every((v, i) => v === was[i]);
+      window.__fills.push([cs.key, ct ? ct.raster.w : 0, ct ? ct.raster.h : 0, ct ? ct.raster.count : 0, same ? 1 : 0]); return ct; };
+    return 1; })()`);
   const read = `(() => { const w = window.__game.world, c = w.pool?.counters; return [performance.now(), w.game.loop.frame, c?.steadyFill ?? 0, c?.steadyWait ?? 0, c?.coverSkip ?? 0]; })()`;
   await sleep(60_000);
+  // counted over 180 frames first: a frame is the same thing on every machine
+  await page.eval(`(() => { const g = window.__game.world.game, from = g.loop.frame; window.__fills.length = 0; window.__of180 = undefined;
+    const on = () => { if (g.loop.frame - from >= 180) { window.__of180 = { frames: g.loop.frame - from, fills: window.__fills.slice() }; g.events.off('postrender', on); } }; g.events.on('postrender', on); return 1; })()`);
+  const until = Date.now() + 120_000;
+  while (!(await page.eval<boolean>('window.__of180 !== undefined')) && Date.now() < until) await sleep(250);
+  const of = await page.eval<{ frames: number; fills: [string, number, number, number, number][] } | null>('window.__of180 ?? null');
+  if (!of) console.log(`${name}: 180 frames were not drawn in 120 s`);
+  else {
+    const by = new Map<string, { n: number; same: number; size: string }>();
+    for (const [key, w, h, count, same] of of.fills) {
+      const r = by.get(key) ?? { n: 0, same: 0, size: '' };
+      by.set(key, { n: r.n + 1, same: r.same + same, size: `${w}x${h} (${count} of it painted)` });
+    }
+    const px = of.fills.reduce((n, f) => n + f[1] * f[2], 0);
+    console.log(`${name}: over ${of.frames} frames ${of.fills.length} fillings of painted pieces, ${(of.fills.length / of.frames).toFixed(2)} a frame, ${of.fills.filter((f) => f[4]).length} came out the same, ${px} art px in all; zoom ${await page.eval<number>('window.__game.world.cameras.main.zoom')}`);
+    for (const [key, r] of [...by].sort((x, y) => y[1].n - x[1].n)) console.log(`${name}:   ${key} ${r.n} times, ${r.same} the same, ${r.size}`);
+  }
   await page.eval(LIT_AGAIN);
   const a = await page.eval<number[]>(read);
   await sleep(COUNT_S * 1000);
