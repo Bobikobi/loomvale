@@ -14,7 +14,7 @@
  * A scene that did not take (the hour, the weather, a fire, her light, her in the view) is left out and the run ends with 1: no picture is kept under a name it does not show.
  *
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
- * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
+ * STILLS_SETTLE_MS (900000) is how long the land may take to settle. STILLS_LIT_COUNT (seconds) first counts how often the painted pieces are lit again. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -32,6 +32,8 @@ import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still }
 import { stillSceneWrite } from './still-scene';
 
 const SETTLE_MS = Number(process.env.STILLS_SETTLE_MS) > 0 ? Number(process.env.STILLS_SETTLE_MS) : 900_000;
+/** seconds to count the pieces lit again (countLit); 0, the default, counts nothing */
+const COUNT_S = Number(process.env.STILLS_LIT_COUNT) || 0;
 /** frames between two looks at the picture, and how far its mean (of 255) may lie outside what the last looks saw, twice in a row */
 const CALM_FRAMES = 10;
 const CALM_MEAN = 0.1;
@@ -227,6 +229,23 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
   return Number(litSoFar.split(' ')[0] || 0);
 }
 
+/**
+ * How often the painted pieces are lit again while nothing is asked of the land: a minute after the scene began, over STILLS_LIT_COUNT seconds of real time. A piece at rest is lit
+ * once, so a land that stands still reads 0. Needs a real GPU to say anything about a player's machine.
+ */
+async function countLit(page: Page, name: string): Promise<void> {
+  const read = `(() => { const w = window.__game.world, c = w.pool?.counters; return [performance.now(), w.game.loop.frame, c?.steadyFill ?? 0, c?.steadyWait ?? 0, c?.coverSkip ?? 0]; })()`;
+  await sleep(60_000);
+  await page.eval(LIT_AGAIN);
+  const a = await page.eval<number[]>(read);
+  await sleep(COUNT_S * 1000);
+  const b = await page.eval<number[]>(read);
+  const s = (b[0]! - a[0]!) / 1000;
+  const rate = (k: number): string => ((b[k]! - a[k]!) / s).toFixed(1);
+  console.log(`${name}: over ${s.toFixed(0)} s, a second: ${rate(1)} frames, ${rate(2)} pieces lit again, ${rate(3)} turns waited, ${rate(4)} kept behind a moved cover`);
+  console.log(`${name}: ${await page.eval<string>(LIT_AGAIN)}`);
+}
+
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
@@ -261,6 +280,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  if (COUNT_S > 0) await countLit(page, s.name);
   const pieces = await settle(page, s, before);
   if (pieces > 0) console.log(`${s.name}: waited for the night light of ${pieces} painted pieces`);
   // in one go: a frame between the two would move the beats on
