@@ -40,6 +40,9 @@ export interface WindowLook {
 
 type Rgb = readonly [number, number, number];
 
+/** What a room's own light leaves of the view at night, by channel: a small cold blue beside the warm room, a little dimmer than the land outside is. */
+const PANE_COLD: Rgb = [0.8, 0.92, 1.06];
+
 /** The most streaks a window holds. */
 export const DROPS = 8;
 /** The most of the view the mist hides: the shape of the land stays. */
@@ -89,7 +92,7 @@ export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly Li
   const noon = landTone(rows, PAINTED_AT, false);
   const now = landTone(rows, o.minute, o.overcast);
   const back = shade.map((s) => 1 / Math.max(0.05, 1 + (s - 1) * o.night));
-  const light = now.map((v, c) => v / noon[c]!);
+  const light = now.map((v, c) => (v / noon[c]!) * (1 + (PANE_COLD[c]! - 1) * o.night));
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
   return {
     glass: tint([1, 1, 1]),

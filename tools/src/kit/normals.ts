@@ -33,14 +33,15 @@ export interface Relief {
  * The noon sun stands on the viewer's side, so a dome's top turns away from it and a crown loses about 20 L* there, where the painted oak beside it loses none.
  */
 export const LEAF_RELIEF: Relief = { lumK: 1, lumSigma: 1, smooth: 0, strength: 2, flat: true };
-/** What a leaf map's row in the lock ends with: raise the number with any change to LEAF_RELIEF, and every such map is stale until `pnpm kit:normals` runs again. */
-export const LEAF_MARK = '+leaf1';
+/** What such a map's row in the lock ends with: raise the number with any change to LEAF_RELIEF or to who takes it, and every such map is stale until `pnpm kit:normals` runs again. */
+export const LEAF_MARK = '+leaf2';
 /**
- * The generator's settings for a picture, read from the picture itself: a prop green on half its opaque pixels is a crown of leaves (`isCrown`), unless its old map still waits (`DOMED_CROWNS`).
+ * The generator's settings for a picture: a crown of leaves (`isCrown`, read from the picture itself) and a stone (`STONES`, by its name) carry no dome, every other piece does. The trees of `DOMED_CROWNS` keep the dome for now.
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
-  return isCrown(key, pic) && !DOMED_CROWNS.has(key) && !DOMED_CROWNS.has(key.replace(/#.*$/, '')) ? LEAF_RELIEF : NORMALS;
+  if (DOMED_CROWNS.has(key.replace(/#.*$/, ''))) return NORMALS;
+  return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
 const INF = 1e20;
@@ -88,25 +89,22 @@ export function mapClash(spriteFile: string, files: ReadonlySet<string>): string
   return files.has(nf) ? `its normal map would be written over the sprite ${nf}: rename that sprite (a sprite's name may not end in _n beside one of the same name without it)` : undefined;
 }
 
-/** A picture whose opaque pixels are green on this share or more is a crown of leaves. */
-export const CROWN_GREEN = 0.5;
+/** A picture whose opaque pixels are green on this share or more is a crown of leaves (a berry bush in full fruit reads 0.42). */
+export const CROWN_GREEN = 0.4;
+/** The stones that lie or stand on the ground: the painting's own rocks carry no dome either (103 of them: 0 at the median). */
+export const STONES = /[:#]props\/(rock|stone|boulder|standing_stone|rubble)(_|$)/;
 /** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): the figs' old domes read 0.43 to 0.49, the painting's own oak 0.0. */
 export const CROWN_LEAN = 0.25;
-
 /**
- * The crowns that still carry the old generator's map (23.12): a list that only gets shorter (tools/test/kit-normals.test.ts). A kit sprite by `<kit>:<name>`, a painted land's sheet by its key,
- * or one kind of a sheet by `<key>#<kind>`.
+ * The trees whose light is not settled yet: they keep the domed map they had, and the check lets it be (decisions/2026-12-23-no-dome-on-stones-and-crowns.md). A kit sprite by `<kit>:<name>`, a
+ * painted land's sheet by its key. The list only gets shorter (tools/test/kit-normals.test.ts).
  */
-export const DOMED_CROWNS: ReadonlySet<string> = new Set([
-  'core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'core/base-kit:props/bush_berry', 'core/base-kit:props/bush_berry_c', 'core/base-kit:props/bush_empty',
-  'core/base-kit:props/grass_tall', 'core/base-kit:props/grass_tall_c', 'core/base-kit:props/grass_tall_b', 'core/base-kit:props/herb_plant_b', 'core/base-kit:props/herb_plant_c',
-  'core/base-kit:props/flowers_white',
-  'painted:valley-v1.woods', 'painted:valley-v1.cuts#props/bush_berry', 'painted:valley-v1.cuts#props/bush_empty', 'painted:valley-v1.cuts#props/reeds',
-]);
-/** Green pictures that are no crown of leaves. */
-const GREEN_NO_CROWN = /:props\/counter_/;
+export const DOMED_CROWNS: ReadonlySet<string> = new Set(['core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'painted:valley-v1.woods']);
 
-/** Whether a picture is a crown of leaves: a prop, or a piece of a painted land's sheet, green on half its opaque pixels. */
+/** Green pictures that are no crown of leaves: a green counter, a mossy ruin (it stands among round ones), a pot with a herb. */
+const GREEN_NO_CROWN = /:props\/(counter|ruin|potted)_/;
+
+/** Whether a picture is a crown of leaves: a prop, or a piece of a painted land's sheet, green on `CROWN_GREEN` of its opaque pixels. */
 export function isCrown(key: string, pic: PNG): boolean {
   if (!/:props\/|^painted:/.test(key) || GREEN_NO_CROWN.test(key)) return false;
   let green = 0;
@@ -144,12 +142,12 @@ export function pieceOf(sheet: PNG, r: { sx: number; sy: number; w: number; h: n
   return out;
 }
 
-/** What is wrong with a crown's map: a dome over the outline, which the noon sun leaves dark on top. Undefined for a map without one, for a picture that is no crown and for the listed ones. */
+/** What is wrong with a crown's map: a dome over the outline, which the noon sun leaves dark on top. Undefined for a map without one, for a picture that is neither a crown nor a stone, and for a tree that waits. */
 export function domeProblem(key: string, pic: PNG, map: PNG): string | undefined {
-  if (reliefOf(key, pic) !== LEAF_RELIEF) return undefined;
+  if (!reliefOf(key, pic).flat) return undefined;
   const lean = crownLean(pic, map);
   if (lean <= CROWN_LEAN) return undefined;
-  return `is a crown of leaves whose normal map is a dome over its outline: the top quarter faces up by ${lean.toFixed(2)} (at most ${CROWN_LEAN}; the painting's own oaks read 0), so the noon sun leaves it dark on top: run "pnpm kit:normals --force"`;
+  return `is a crown of leaves or a stone whose normal map is a dome over its outline: the top quarter faces up by ${lean.toFixed(2)} (at most ${CROWN_LEAN}; the painting's own oaks and rocks read 0), so the noon sun leaves it dark on top: run "pnpm kit:normals --force"`;
 }
 
 /** The first 16 hex of the sha256 of a file's bytes. */
@@ -481,7 +479,8 @@ export function mapHash(spriteAbs: string, partnerAbs?: string): string {
 /** One covered sprite's map against the lock: undefined when current, else what is wrong. */
 /** The end of a sprite's row in the lock: the leaf relief's own version for a crown, nothing for the rest. */
 export function leafMark(key: string, spriteAbs: string): string {
-  return key.includes(':props/') && reliefOf(key, PNG.sync.read(readFileSync(spriteAbs))) === LEAF_RELIEF ? LEAF_MARK : '';
+  if (!key.includes(':props/')) return '';
+  return reliefOf(key, PNG.sync.read(readFileSync(spriteAbs))).flat ? LEAF_MARK : '';
 }
 
 export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {
@@ -534,6 +533,6 @@ export function paintedSheetsOf(root: string): { key: string; sheet: string; dat
 /** What is wrong with a painted sheet's map against the lock, or undefined when it is current (its sheet and its pieces' rectangles hashed together). */
 export function paintedMapProblem(lock: NormalsLock, p: { key: string; sheet: string; data: string; map: string }): string | undefined {
   if (!existsSync(p.map)) return 'has no normal map: run "pnpm kit:normals"';
-  if (lock.maps[p.key] !== `${fileHash(p.sheet)}+${fileHash(p.data)}`) return 'changed after its normal map was made: run "pnpm kit:normals"';
+  if (lock.maps[p.key] !== `${fileHash(p.sheet)}+${fileHash(p.data)}${LEAF_MARK}`) return 'changed after its normal map was made: run "pnpm kit:normals"';
   return undefined;
 }

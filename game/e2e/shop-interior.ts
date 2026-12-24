@@ -191,7 +191,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
 
   // down the runner and out through the door: the valley is back, the player on the step, facing out
   await walk.holdTo(ABOVE_DOOR, 'the door');
-  await walk.pushUntil('down', `!window.__game.world.room || window.__game.world.room.leaving`, 'the door to open');
+  await walk.leaveByDoor('the door to open');
   await page.waitFor(`!window.__game.world.room && !window.__game.world.entering`, 'the valley to come back', 5000);
   await sleep(400); // the valley fades in
   at = await where();
