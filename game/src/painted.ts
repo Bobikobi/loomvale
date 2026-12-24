@@ -6805,7 +6805,7 @@ export class PaintedMount {
   }
 
   /**
-   * How far grass lifts the shades of each body it cuts (grass-rise.ts): hers and the tracked creatures', one rule. Read again only when the body moved a whole art px, changed its sheet or
+   * How far grass lifts the shades of each body it cuts (grass-rise.ts): hers and the tracked creatures', one rule. Read again only when the body moved a whole art px, changed its sheet, turned or
    * the grass was made anew; a body out of the grass comes down a px a frame and is let go. The ring, the patch, the cast layer and the night's pool lay their shades by it.
    */
   private stepRises(): void {
@@ -6818,7 +6818,7 @@ export class PaintedMount {
   }
 
   private riseStep(s: Phaser.GameObjects.Sprite, e: GrassEdge | undefined): void {
-    const at = e ? `${Math.round(s.x * ART)},${Math.round(s.y * ART)},${s.texture?.key},${this.blades!.cutV}` : '-';
+    const at = e ? `${Math.round(s.x * ART)},${Math.round(s.y * ART)},${s.texture?.key},${s.flipX},${this.blades!.cutV}` : '-';
     const r = riseOf(this.rises.get(s), at, () => (e ? this.blades!.hiddenOn(s, e) : 0));
     const gone = !s.active || (!e && r.now === 0);
     if (gone) this.rises.delete(s);

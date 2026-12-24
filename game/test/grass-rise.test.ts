@@ -82,12 +82,12 @@ describe('the rise glides', () => {
   });
 });
 
-interface Spr { x: number; y: number; active: boolean; visible: boolean; texture: { key: string } }
+interface Spr { x: number; y: number; active: boolean; visible: boolean; flipX: boolean; texture: { key: string } }
 interface Mount { stepRises(): void; riseOn(s: unknown): number; shadeFoot(p: unknown): [number, number]; blades: { edge: unknown; cutV: string } }
 
 /** The mount over a player and one creature, each cut `rows` deep by grass while `cut` says so. */
 function mount(key: string, creature: string, rows: number) {
-  const spr = (k: string): Spr => ({ x: 100, y: 200, active: true, visible: true, texture: { key: k } });
+  const spr = (k: string): Spr => ({ x: 100, y: 200, active: true, visible: true, flipX: false, texture: { key: k } });
   const [player, animal] = [spr(key), spr(creature)];
   const casts = new Map<unknown, { rise?: number }>([[player, {}], [animal, {}]]);
   const state = { cut: true, rows };
@@ -125,7 +125,7 @@ describe('every body grass cuts lays its shades on that row', () => {
     expect(casts.get(animal)!.rise).toBe(3 / ART);
   });
 
-  it('reads a cut again when the body moves an art px or the grass is made anew, not for a part of a px', () => {
+  it('reads a cut again when the body moves an art px, turns or the grass is made anew, not for a part of a px', () => {
     const { m, player, blades } = mount('core/base-kit:chars/elf_idle_left', 'core/base-kit:creatures/hare_idle', 5);
     for (let k = 0; k < 20; k++) m.stepRises();
     expect(blades.hiddenOn).toHaveBeenCalledTimes(2);
@@ -135,8 +135,11 @@ describe('every body grass cuts lays its shades on that row', () => {
     player.x += 1 / ART;
     m.stepRises();
     expect(blades.hiddenOn).toHaveBeenCalledTimes(3);
+    player.flipX = true;
+    m.stepRises();
+    expect(blades.hiddenOn).toHaveBeenCalledTimes(4);
     blades.cutV = '2';
     m.stepRises();
-    expect(blades.hiddenOn).toHaveBeenCalledTimes(5);
+    expect(blades.hiddenOn).toHaveBeenCalledTimes(6);
   });
 });
