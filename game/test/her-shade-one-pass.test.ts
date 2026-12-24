@@ -100,6 +100,21 @@ describe('a standing thing sweeps an oval footprint, so a light level with it la
     }
   });
 
+  test('a tiny plant: its shadow starts at its stem, no deeper than the stem is wide, and lies in the block', () => {
+    // a stem 2 px wide and 3 high under a crown of 8
+    const plant = new Uint8Array(64);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (y < 5 || x === 3 || x === 4) plant[y * 8 + x] = 1;
+    const p = { x: 100, y: 50, w: 8, h: 8, count: plant.reduce((a, b) => a + b, 0), lying: false };
+    const sun = { ...nightSun(0, 3, 1, true), thick: 8 };
+    const block = herShade(p, sun, plant, 0)!;
+    const sh = herShade(p, sun, plant, 0, undefined, false, false, true)!;
+    const deep = (s: typeof sh, x: number): number => Array.from({ length: s.h }, (_, j) => at(s, x, s.y + j)).filter((v) => v > 0).length;
+    expect(deep(block, 103)).toBe(8);
+    expect(deep(sh, 103)).toBe(2);
+    expect(Math.max(...Array.from({ length: sh.w }, (_, i) => deep(sh, sh.x + i)))).toBe(8);
+    for (let y = sh.y; y < sh.y + sh.h; y++) for (let x = sh.x; x < sh.x + sh.w; x++) if (at(sh, x, y) > 0) expect(at(block, x, y)).toBeGreaterThan(0);
+  });
+
   test('two posts far apart keep each its own foot, as one post alone does', () => {
     const two = new Uint8Array(w * h);
     const one = new Uint8Array(w * h);

@@ -68,6 +68,8 @@ export interface Sun {
   soft?: boolean;
   /** the feet are hidden (deep grass): no contact band is laid, and every other row keeps its own band */
   bare?: boolean;
+  /** the shadow a figure throws from the torch in its own hand (her-shadow.ts herSuns): its footprint is an oval that ends at the soles, so no square corner of it lies before the feet (pool-casters.ts herShade) */
+  heel?: boolean;
 }
 
 /**
@@ -649,7 +651,7 @@ export function footRows(edge: number, shadow: Pick<Shadow, 'base'>, ground?: nu
 
 /** A stable key for the sun's shear, so the scene can tell when the direction moved. */
 export function sunKey(sun: Sun, precision = 64): string {
-  return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}${sun.soft ? ':s' : ''}`;
+  return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}${sun.soft ? ':s' : ''}${sun.heel ? ':o' : ''}`;
 }
 
 /** One bit per pixel from RGBA bytes: 1 where the alpha is 128 or more (solid), as a shadow's mask reads it. */
