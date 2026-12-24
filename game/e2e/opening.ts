@@ -135,14 +135,18 @@ window.__e2e = (() => {
       }
       return null;
     };
-    for (const land of lands) {
-      const found = reach(turns, land) || reach(goals, land);
-      if (found) return found;
+    // a goal she can turn on, by any ground, before one she cannot: there the walk's last turn would throw
+    for (const ends of [turns, goals]) {
+      for (const land of lands) {
+        const found = reach(ends, land);
+        if (found) return found;
+      }
+      const tiles = reach(ends);
+      // the walk may lead through a drawn wall: said, so a red run shows it
+      if (tiles && lands.length) tiles.byTiles = true;
+      if (tiles) return tiles;
     }
-    const tiles = reach(turns) || reach(goals);
-    // the walk may lead through a drawn wall: said, so a red run shows it
-    if (tiles && lands.length) tiles.byTiles = true;
-    return tiles;
+    return null;
   };
   // Where the painted land's foot lines let the feet stand. A wall drawn on the plate stops the feet and shuts no tile, and one that runs through
   // the middle of a tile leaves it in two pieces (the ruined hall's north wall in row 8: the plan went from 26,8 straight down to 26,9, through it). Each tile is
@@ -263,13 +267,16 @@ window.__e2e = (() => {
         });
         return best;
       },
-      // the pieces of the next tile that touch this one across the edge between them
+      // the pieces of the next tile that touch this one across the edge between them, over "room" points side by side: two lanes that meet in one point leave no lane
       next(x, y, piece, dx, dy) {
         const a = piecesOf(x, y), b = piecesOf(x + dx, y + dy), found = new Set();
-        for (let i = 0; i < N; i++) {
+        for (let i = 0, run = 0, last = -1; i < N; i++) {
           const from = dx ? i * N + (dx > 0 ? N - 1 : 0) : (dy > 0 ? N - 1 : 0) * N + i;
           const to = dx ? i * N + (dx > 0 ? 0 : N - 1) : (dy > 0 ? 0 : N - 1) * N + i;
-          if (a[from] === piece && b[to] >= 0) found.add(b[to]);
+          const p = a[from] === piece ? b[to] : -1;
+          run = p >= 0 && p === last ? run + 1 : 1;
+          last = p;
+          if (p >= 0 && run >= room) found.add(p);
         }
         return [...found];
       },
@@ -342,10 +349,10 @@ window.__e2e = (() => {
       return Object.entries(g().bundle.instances).filter(([, i]) => i.source === source)
         .map(([id, i]) => ({ id, x: i.x, y: i.y, ready: (s.state.nodes[id]?.readyAt ?? 0) <= s.tick }));
     },
-    /** Shortest walk to a tile from which a tile of rect is the one in front; each step is asked from the tile it leaves, so a rock face is crossed only at a crossing (G68). */
-    plan(rect) {
+    /** Shortest walk to a tile from which a tile of rect is the one in front; each step is asked from the tile it leaves, so a rock face is crossed only at a crossing (G68). "tiles": by tiles alone, cheap enough for a recorder's window, whose walk makes its own way round the feet (valley-walk.ts leg). */
+    plan(rect, tiles = false) {
       const me = walker();
-      return search(rect, me.pos, (x, y, from) => me.open(x, y, from), footLands());
+      return search(rect, me.pos, (x, y, from) => me.open(x, y, from), tiles ? [] : footLands());
     },
     /** Whether a walk from here can stand on a tile of rect (plan's walk only reaches a tile facing it, which open ground beside a shut place has). */
     reaches(rect) {
@@ -616,7 +623,7 @@ class Player {
   private async planTo(rect: Rect, what: string): Promise<Plan> {
     for (let cleared = 0; ; cleared++) {
       const plan = await this.page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
-      if (plan?.byTiles) console.log(`[${this.name}] the way to ${what} is planned by tiles: the foot lines leave none`);
+      if (plan?.byTiles) console.log(`[${this.name}] the way to ${what} is planned by tiles: no way by the feet was found`);
       if (plan) return plan;
       // a ready plant, stone or log stands in the way as a wall does and opens its tile once it is taken (the road to the collapsed hall
       // runs down the east side of the night ruins past the lone log at 45,25): the player takes what shuts the road, as a player does
@@ -653,7 +660,7 @@ class Player {
       const next: [number, number] = [at[0] + VEC[d][0], at[1] + VEC[d][1]];
       const open = await this.page.eval<boolean>(`__e2e.open(${next[0]}, ${next[1]})`);
       if (!open) return false;
-      await this.walk.holdTo(next, `the ${d} tile of the way`);
+      await this.walk.roundTo(next, `the ${d} tile of the way`);
       const now = (await this.state()).pos;
       if (now[0] !== next[0] || now[1] !== next[1]) return false;
       at = next;

@@ -7,7 +7,7 @@
  * The input is started from here and let go in the page: a frame can be a quarter of a second on a machine
  * rendering in software, and a release sent over the wire lands a frame late, which walks the body a tile further.
  */
-import { type Disc, FOOT_RADIUS, boxRoute } from '../src/walking';
+import { BODY_BOX, type Disc, FACE_DISC_RADIUS, FOOT_RADIUS, boxRoute } from '../src/walking';
 import { type Page, WALK_WARP, sleep, timed } from './cdp';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
@@ -193,6 +193,10 @@ true`;
 export function footAhead(feet: readonly [number, number], tile: readonly number[], discs: readonly Disc[]): boolean {
   let [x, y] = feet;
   const [tx, ty] = middleOf(tile);
+  // how deep the body stands in a blocker, by the walker's own rule: its round foot against a round one, its box against a stone face
+  const depth = (px: number, py: number, q: Disc): number => q.r === FACE_DISC_RADIUS
+    ? q.r - Math.hypot(Math.max(0, Math.abs(px - q.x) - BODY_BOX.w / 2), Math.max(0, Math.abs(py - q.y) - BODY_BOX.h / 2))
+    : q.r + FOOT_RADIUS - Math.hypot(px - q.x, py - q.y);
   // two art px a sample, over a walk of two tiles at most: the tile beside this one
   for (let i = 0; i < ART_PX; i++) {
     const ax = inSpan(x, tile[0]) ? 0 : Math.sign(tx - x);
@@ -200,7 +204,8 @@ export function footAhead(feet: readonly [number, number], tile: readonly number
     if (ax === 0 && ay === 0) return false;
     x += 2 * ax;
     y += 2 * ay;
-    if (discs.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + FOOT_RADIUS && Math.hypot(q.x - x, q.y - y) < Math.hypot(q.x - feet[0], q.y - feet[1]))) return true;
+    // a blocker she touches already and walks away from is not in the way
+    if (discs.some((q) => depth(x, y, q) > 0 && depth(x, y, q) > depth(feet[0], feet[1], q))) return true;
   }
   return false;
 }
@@ -327,6 +332,16 @@ export class FreeWalk {
   }
 
   /**
+   * `holdTo` for one step of a planned way: a foot in the straight way (`footAhead`) is rounded from here, while the feet still stand clear of it, not out of the notch they would slide into. She may
+   * arrive by any side, so a walk that must leave a facing (`turnTo`), and a recorder's straight run, hold.
+   */
+  async roundTo(tile: readonly number[], what: string, timeoutMs = 10_000): Promise<void> {
+    await this.install();
+    await timed('walk', () => (WALK_WARP > 1 ? this.page.warped(WALK_WARP, () => this.detour(tile, Date.now() + timeoutMs, true)) : this.detour(tile, Date.now() + timeoutMs, true)));
+    await this.holdTo(tile, what, timeoutMs);
+  }
+
+  /**
    * One run of a route over the trunks (`boxRoute`): hold the way `dir` (each of its axes -1, 0 or 1) until the feet's centre has passed the point, and let go there.
    * Where the body ends is the caller's to read: a trunk may have slid it, and the caller plans again from where it stands.
    */
@@ -363,8 +378,6 @@ export class FreeWalk {
     let gainedAt = Date.now();
     let gainedFrame = 0;
     try {
-      // a foot in the straight way: round it from here, while the feet still stand clear of it, not out of the notch they would slide into
-      await this.detour(tile, end, true);
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         const [fx, fy] = now.feet;
@@ -438,25 +451,30 @@ export class FreeWalk {
   /**
    * Steer the feet to `tile` by the route the game's own `boxRoute` finds over the round blockers and closed tiles near them, a leg at a time with
    * the held directions it returns. True when a route was found and walked (the feet may stand anywhere on it; the caller's steering goes on from
-   * there); false when the page has no such blockers (the 3D door, a house) or no route exists. `early`: before the walk's first push, and only when a foot stands in its way (`footAhead`); nothing is logged.
+   * there); false when the page has no such blockers (the 3D door, a house) or no route exists. `early`: before the walk's first push, and only when a foot stands in its way; nothing is logged.
    */
   private async detour(tile: readonly number[], end: number, early = false): Promise<boolean> {
-    const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> } | null>(`(() => {
+    const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[] } | null>(`(() => {
       const g = window.__game, w = g && g.world, s = g && g.session;
       if (!w || !s || typeof w.kitFeet !== 'function' || typeof w.canWalk !== 'function' || !w.body) return null;
       // in a house the room walks her and the valley's body waits on the doorstep: its feet and blockers say nothing there
       if (w.room && w.room.ready && !w.room.leaving) return null;
-      const f = [w.body.x, w.body.y], all = w.kitFeet(s, g.painted && g.painted.trunkDiscs) || [], open = {};
-      const tx = Math.floor(f[0] / ${ART_PX}), ty = Math.floor(f[1] / ${ART_PX});
-      for (let y = ty - ${DETOUR_TILES}; y <= ty + ${DETOUR_TILES}; y++) for (let x = tx - ${DETOUR_TILES}; x <= tx + ${DETOUR_TILES}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
-      return { f, open, discs: all.filter((q) => Math.hypot(q.x - f[0], q.y - f[1]) < ${DETOUR_REACH}).map((q) => ({ x: q.x, y: q.y, r: q.r })) };
+      const f = [w.body.x, w.body.y], all = w.kitFeet(s, g.painted && g.painted.trunkDiscs) || [];
+      return { f, discs: all.filter((q) => Math.hypot(q.x - f[0], q.y - f[1]) < ${DETOUR_REACH}).map((q) => ({ x: q.x, y: q.y, r: q.r })) };
     })()`);
     if (early && (!seen || !footAhead(seen.f, tile, seen.discs))) return false;
     if (!seen) {
       console.log('walk: no blockers to steer round on this page');
       return false;
     }
-    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] !== false, seen.discs, DETOUR_GRID);
+    // every step asked from the tile it leaves: a rock face is crossed only at a crossing (G68)
+    const ways = await this.page.eval<Record<string, boolean>>(`(() => {
+      const { world: w, session: s } = window.__game, ways = {}, tx = ${Math.floor(seen.f[0] / ART_PX)}, ty = ${Math.floor(seen.f[1] / ART_PX)};
+      for (let y = ty - ${DETOUR_TILES}; y <= ty + ${DETOUR_TILES}; y++) for (let x = tx - ${DETOUR_TILES}; x <= tx + ${DETOUR_TILES}; x++)
+        for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (!w.canWalk(s, x, y, [x - dx, y - dy])) ways[[x, y, x - dx, y - dy]] = false;
+      return ways;
+    })()`);
+    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y, [fx, fy]) => ways[`${x},${y},${fx},${fy}`] !== false, seen.discs, DETOUR_GRID);
     if (!route || route.length === 0) {
       if (!early) console.log(`walk: no route from ${seen.f.map((v) => v.toFixed(0)).join(',')} to ${tile.join(',')} over ${seen.discs.length} blockers`);
       return false;
@@ -469,6 +487,11 @@ export class FreeWalk {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         if (now.stop) return true;
+        // the tile is reached before the route's last leg ends: the page may have let go already, so nothing more would move her
+        if (now.tile[0] === tile[0] && now.tile[1] === tile[1]) {
+          await this.release();
+          return true;
+        }
         const [fx, fy] = now.feet;
         // the leg is walked when the feet have come to its end along its direction (a diagonal counts both axes)
         const left = ((leg.x - fx) * dx + (leg.y - fy) * dy) / (dx !== 0 && dy !== 0 ? 2 : 1);

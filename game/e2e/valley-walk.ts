@@ -219,7 +219,7 @@ async function heap(page: Page): Promise<{ used_mb: number; retained_mb: number;
 export async function leg(page: Page, walk: FreeWalk, rect: object, deadline: number, enter: boolean): Promise<Leg['state']> {
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)})`);
+    const plan = await page.eval<Plan | null>(`__e2e.plan(${JSON.stringify(rect)}, true)`);
     if (!plan) {
       console.log(`[leg] no-route (line: no plan): the opening's planner gave no plan for ${JSON.stringify(rect)}`);
       return 'no-route';
