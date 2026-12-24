@@ -2606,7 +2606,11 @@ export class WorldScene extends Phaser.Scene {
     if (held && jumped) return;
     this.homesMinute = minute;
     this.homesTick = s.tick;
-    if (held) return;
+    if (held) {
+      // the clock runs on under a box, and a window with it: one that closes after his hours finds him leaving a dark house
+      this.lightHomes(false);
+      return;
+    }
     for (const h of this.homes) {
       const want = homeNow(this.b, s.state, h.id, s.tick);
       if (jumped) h.cameIn = -Infinity;

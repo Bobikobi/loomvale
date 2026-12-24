@@ -49,15 +49,24 @@ export class PaintedWindows {
     return this.entries.map((e) => ({ ...e.win.lamp, house: e.win.house, rank: this.ranks.get(e.win.house), own: this.own.get(e.win.house), piece: e.win.piece, glass: [(e.win.box[2] - e.win.box[0]) / 2, (e.win.box[3] - e.win.box[1]) / 2] as const }));
   }
 
-  /** Brings a house's windows to the share the one who lives there gives them: at once, or one step of a house's own fade nearer, so a house lit by its minutes does not snap dark as they take it over. */
-  follow(house: string, share: number, minute: number, atOnce: boolean): void {
-    const now = this.litAt(house, minute);
+  /** Brings a house's windows to the share the one who lives there gives them: at once, or one step of a house's own fade nearer, so a house lit by its minutes does not snap dark as they take it over, nor back. An undefined share gives the house back to its own minutes the same way. */
+  follow(house: string, share: number | undefined, minute: number, atOnce: boolean): void {
+    const now = this.own.get(house);
+    if (now === undefined && share === undefined) return;
+    const from = now ?? this.minutesOf(house, minute);
+    const to = share ?? this.minutesOf(house, minute);
     const by = 1 / HOUSE_NIGHT.fade;
-    this.own.set(house, atOnce || Math.abs(share - now) <= by + 1e-6 ? share : now + Math.sign(share - now) * by);
+    if (!atOnce && Math.abs(to - from) > by + 1e-6) this.own.set(house, from + Math.sign(to - from) * by);
+    else if (share === undefined) this.own.delete(house);
+    else this.own.set(house, share);
+  }
+
+  private minutesOf(house: string, minute: number): number {
+    return houseLit(house, minute, this.seed, this.ranks.get(house), this.dawn);
   }
 
   private litAt(house: string, minute: number): number {
-    return this.own.get(house) ?? houseLit(house, minute, this.seed, this.ranks.get(house), this.dawn);
+    return this.own.get(house) ?? this.minutesOf(house, minute);
   }
 
   /** How lit a house's windows are at `minute` (0-1): the hour's window gate times the house's own share, as `step` shows its panes; 0 when `on` is false. A door's room light reads it. */

@@ -152,3 +152,17 @@ test.each([[20, 'in'], [5, 'out']] as const)('at %i:00 he walks %s: one latch, a
     expect(lit.at(-1)![1]).toBe(0);
   }
 });
+
+test('a box left open over 05:00: the window goes dark under it, and he leaves a dark house', () => {
+  const { w } = before(5, { seen: true });
+  const lit: (number | undefined)[] = [];
+  app.painted = { lightHome: (_door: unknown, share: number | undefined) => void lit.push(share) } as unknown as typeof app.painted;
+  app.ui = { boxed: true } as unknown as typeof app.ui;
+  for (let i = 0; i < 40; i++) {
+    w.session.tick += 100;
+    w.tendHomes(100);
+  }
+  app.painted = undefined;
+  expect(w.homes[0]!.inside).toBe(true);
+  expect(lit.at(-1)).toBe(0);
+});
