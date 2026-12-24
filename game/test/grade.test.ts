@@ -330,9 +330,11 @@ describe("in the evening the figure takes the hour's light", () => {
     test(`${name}: no minute of the day moves her skin by a step`, () => {
       for (const c of SKIN) {
         for (let m = 0; m < 1440; m++) {
-          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she may pass 3, up to 4.1, but only with the pale stone beside her
-          const turns = name === 'autumn-overcast' && m > 1170 && m <= 1200;
-          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.1, step(rows, STONE, m) + 0.3)) : 3);
+          // An evening is held whole to 19:30 and the plain row of 20:00 is another picture, so the whole frame turns in that half hour: there she may pass 3, but only with the pale stone
+          // beside her, at most 0.4 over it and 4.5 in all. The picked overcast evening measures 4.40 and 0.36 (the old grey one, for which the bar was 4.1 and 0.3, was slower); the look lead
+          // allowed it on 24.12.2026 and closed it there: an evening that goes over 4.5 gets a softer turn, not a wider bar.
+          const turns = m > 1170 && m <= 1200;
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.5, step(rows, STONE, m) + 0.4)) : 3);
         }
       }
     });

@@ -6,4 +6,6 @@
 
 **The lamp.** A lit pane keeps red at or above green on all eight. The dry summer one and the overcast autumn one came out green in the game and were mended.
 
+**The turn after it.** An evening is held whole to 19:30, so the whole picture turns to 20:00 in half an hour. There the figure's skin may move over 3 of 255 a game minute only while the pale stone beside it moves too, at most 0.4 over the stone and 4.5 in all (4.1 and 0.3 until now). The overcast autumn evening measures 4.40 and 0.36; the look lead allowed it on 24.12.2026. An evening that goes over 4.5 gets a softer turn, and the bar stays.
+
 Record: `hub:evenings-game-1224`. **Retry when:** a ninth evening is added or a gap changes; `game/test/evening.test.ts` holds the steps. Model: Claude Opus 5.6. Track: private #118.
