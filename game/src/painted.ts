@@ -143,6 +143,8 @@ const NO_SPRITES: readonly Phaser.GameObjects.Sprite[] = [];
  * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
  */
 const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
+/** The kit's trees with a crown of leaves, by family (nodedrawing.ts familyOf): the ones with a crown's soft shade on the ground under them. A picked fig keeps its crown; a stump, a sapling and a young tree have none. */
+const CROWNED = /props\/(?:tree_oak|fig_tree|fig_tree_empty)$/;
 /** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
@@ -4832,7 +4834,7 @@ export class PaintedMount {
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (/props\/(?:tree_oak|fig_tree|fig_tree_empty)$/.test(family)) this.woods?.shadeKit(o);
+      if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
       if (/props\/(tree_oak|dead_tree|young_tree|sapling|stump)$/.test(family)) this.mistKit.push(o);
@@ -5714,6 +5716,7 @@ export class PaintedMount {
     this.stepGrass(time, delta);
     this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepShine();
+    this.woods?.stepCrowns(delta);
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
     this.stepFigure(time);
     this.lastDelta = delta;

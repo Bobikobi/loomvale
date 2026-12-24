@@ -135,9 +135,23 @@ export async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
 
 type Host = Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> };
 
+/** How long a crown's shade takes to go or to come, ms, and how long it stays whole after the axe's last blow: the two end with the felled crown, which falls, lies and fades (world.ts `fall`: 520, 400 and 350 ms). */
+const CROWN_FADE_MS = 1000;
+const CROWN_STAYS_MS = 270;
+
+/** A crown's soft shade. A kit tree's own (`of`) is there while the tree has its crown: `whole` is its share, held over 1 for the time it stays after the last blow. */
+interface CrownShade {
+  im: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  width: number;
+  whole: number;
+  of?: { piece: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; crowned: (key: string) => boolean; key: string; has: boolean };
+}
+
 export class PaintedWoods {
   readonly sprites: Phaser.GameObjects.Sprite[] = [];
-  private readonly shades: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }[] = [];
+  private readonly shades: CrownShade[] = [];
   private sun: CrownSun = CROWN_NOON;
   private ref: CrownSun = CROWN_NOON;
   private readonly feetOf: WoodsTree[] = [];
@@ -199,12 +213,12 @@ export class PaintedWoods {
     }
   }
 
-  /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. */
-  shadeKit(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+  /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. `crowned` says of a drawing whether it has one: felled, the tree is a stump and then a young tree, and has no such shade until it stands grown again. */
+  shadeKit(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, crowned: (key: string) => boolean): void {
     const world = this.world;
     if (!world) return;
     const b = o.getBounds();
-    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85);
+    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85).of = { piece: o, crowned, key: o.texture.key, has: true };
   }
 
   /** A kit standing stone's seat (owner 19.12, public #1553: it looks pasted on): the same soft shade under its foot, 1.8 times as wide as the stone (SEAT_WIDTH), so the grass about its foot is darker like the plate's own rocks'. */
@@ -227,9 +241,24 @@ export class PaintedWoods {
     }
   }
 
+  /** One frame of the kit trees' shades: each goes as its felled crown goes and comes back when the tree stands grown. `fade` lays the share, so it runs after this. */
+  stepCrowns(delta: number): void {
+    const stays = 1 + CROWN_STAYS_MS / CROWN_FADE_MS;
+    for (const q of this.shades) {
+      const of = q.of;
+      if (!of?.piece.active) continue;
+      const key = of.piece.texture.key;
+      if (key !== of.key) {
+        of.key = key;
+        of.has = of.crowned(key);
+      }
+      if (of.has ? q.whole < stays : q.whole > 0) q.whole = Math.max(0, Math.min(stays, q.whole + (of.has ? delta : -delta) / CROWN_FADE_MS));
+    }
+  }
+
   /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */
   fade(at: ((x: number, y: number) => number) | null): void {
-    for (const q of this.shades) q.im.setAlpha(at ? 1 - at(q.im.x, q.im.y) : 1);
+    for (const q of this.shades) q.im.setAlpha(Math.min(1, q.whole) * (at && q.whole > 0 ? 1 - at(q.im.x, q.im.y) : 1));
   }
 
   /**
@@ -270,15 +299,16 @@ export class PaintedWoods {
     });
   }
 
-  private shade(world: Host, wx: number, wy: number, width: number): void {
+  private shade(world: Host, wx: number, wy: number, width: number): CrownShade {
     const im = world.add.image(wx, wy, SHADE_KEY).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     world.noCast.add(im);
-    const q = { im, x: wx, y: wy, width };
+    const q: CrownShade = { im, x: wx, y: wy, width, whole: 1 + CROWN_STAYS_MS / CROWN_FADE_MS };
     this.place(q);
     this.shades.push(q);
+    return q;
   }
 
-  private place(q: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }): void {
+  private place(q: CrownShade): void {
     const b = shadeBoxAt(q.x, q.y, q.width, this.sun, this.ref);
     q.im.setPosition(b.x, b.y).setDisplaySize(b.w, b.h).setRotation(b.rot);
   }
