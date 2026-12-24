@@ -1,13 +1,13 @@
-/** A rig, not for landing: one of the lane's four counts, its words in OUT/log.txt. Use: E2E_GPU=1 tsx tools/rig/counts-run.mts parity|town|crowns|shade BASE_DIST HEAD_DIST OUT (parity reads HEAD_DIST alone) */
+/** A rig, not for landing: one of the lane's counts, its words in OUT/log.txt. Use: E2E_GPU=1 tsx tools/rig/counts-run.mts parity|town|crowns|shade|soles BASE_DIST HEAD_DIST OUT (parity reads HEAD_DIST alone) */
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [name, base, head, out] = process.argv.slice(2);
-const SCRIPT: Record<string, string> = { parity: 'parity-1995.ts', town: 'town-walk.ts', crowns: 'crown-count.ts', shade: 'shade-clip.ts' };
+const SCRIPT: Record<string, string> = { parity: 'parity-1995.ts', town: 'town-walk.ts', crowns: 'crown-count.ts', shade: 'shade-clip.ts', soles: 'soles-count.ts' };
 if (!base || !head || !out || !SCRIPT[name ?? '']) {
-  console.error('usage: tsx tools/rig/counts-run.mts parity|town|crowns|shade BASE_DIST HEAD_DIST OUT');
+  console.error('usage: tsx tools/rig/counts-run.mts parity|town|crowns|shade|soles BASE_DIST HEAD_DIST OUT');
   process.exit(2);
 }
 const here = dirname(fileURLToPath(import.meta.url));
