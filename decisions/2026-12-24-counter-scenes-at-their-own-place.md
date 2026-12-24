@@ -1,6 +1,7 @@
-## 2026-12-24 ❌ The counter gate counted every scene at the waking place; ✅ it sets her down with the figure and refuses a view that is elsewhere
+## 2026-12-24 ❌ The counter gate counted every scene at the waking place; ✅ each scene is counted at its own place, on its own page, with its land loaded
 
-- **Found:** the recorder moved the body alone (`body.place`). A frame in which she stands draws neither figure nor view, so all scenes of `pnpm counter:gate` were the place by the bridge, view middle 104,128. Proven: on one build, town-night there reads 628 binds, at the square 713; draws nearly agree (344, 349), so no bar saw it.
-- **Now:** `placePlayer`, and `viewFault` refuses a scene whose view is over half a tile from its place, the map's edge allowed for.
-- **Void:** `tools/counter-baseline.json` and every standing count, until the baseline is taken again on the laptop's GPU. The "545 to 452 draws" of 2026-12-22 (bush mesh, wall strips) was read there too: unproved until counted again; its yes stands on the reading and the picture compare.
-- **Retry when:** a scene is recorded walking: the view then leaves its tile. Model: Claude Opus 5.6. Link: #1930.
+- **Found:** the recorder moved the body alone, and neither figure nor view follows that: every scene of `pnpm counter:gate` was the place by the bridge (view 104,128). On one build town-night reads 628 binds there, 713 at the square.
+- **Now:** `placePlayer`; a scene whose view is elsewhere (`viewFault`) or whose land is still loading (`landIn`, `GROUND_IN`) is refused.
+- **A page a scene:** town-noon after two night scenes read 456 draws, 853 binds; alone 448, 835. What carries over was not singled out.
+- **Void:** `tools/counter-baseline.json` and every standing count, until retaken on the laptop's GPU. The "545 to 452 draws" of 2026-12-22 (bush mesh, wall strips) too: unproved; its yes stands on the reading and the picture compare.
+- **Retry when:** a scene is recorded walking. Model: Claude Opus 5.6. Link: #1930.

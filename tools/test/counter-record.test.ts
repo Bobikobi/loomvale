@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { GROUND_DONE, GROUND_IN, landIn, placeScript, VIEW_AT, viewFault, type ViewAt } from '../src/counter-record';
+import { GROUND_DONE, GROUND_IN, GROUND_OUT, landIn, placeScript, VIEW_AT, viewFault, type ViewAt } from '../src/counter-record';
 import { REPO_ROOT } from '../src/load';
 
 // read on the page at town-night, 24.12: the square's tile is 18,2, near the top of the map, so the camera stops 13 px under her foot (296,48)
@@ -59,6 +59,12 @@ describe('a scene is counted on land that is all in', () => {
     expect(await landIn(p.page, SQUARE, 'town-night')).toBe(p.steps());
     expect(p.steps()).toBeGreaterThan(12);
     expect(p.asked.every(Boolean)).toBe(true);
+  });
+
+  test('land that never comes in is refused, and the refusal names the layer', async () => {
+    const answers: Record<string, unknown> = { [VIEW_AT]: seen([296, 61]), [GROUND_DONE]: false, [GROUND_IN]: false, [GROUND_OUT]: 'painted:walls-n@1,0 absent' };
+    const page = { eval: <V>(js: string) => Promise.resolve((js in answers ? answers[js] : 1) as V) };
+    await expect(landIn(page, SQUARE, 'town-night', 3)).rejects.toThrow('did not come in within 3 steps: the land at the place of town-night (painted:walls-n@1,0 absent)');
   });
 
   /** The page's own answer, from a stream with one unit in view. */

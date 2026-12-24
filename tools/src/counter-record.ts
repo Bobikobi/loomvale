@@ -137,7 +137,7 @@ export const GROUND_STEPS = 1500;
  * Waits until the view stands at the scene's place and then until the land there is all in; the steps both took. In this order: the camera follows her at the end of a step and the land's
  * stream reads the camera's place in the next one, and the first steps after the clock is taken may run no frame at all, so the land asked about too early is the old place's.
  */
-export async function landIn(page: Pick<Page, 'eval'>, at: readonly [number, number], scene: string): Promise<number> {
+export async function landIn(page: Pick<Page, 'eval'>, at: readonly [number, number], scene: string, most = GROUND_STEPS): Promise<number> {
   let steps = 0;
   while (viewFault(await page.eval<ViewAt>(VIEW_AT), at)) {
     if (steps++ >= UNTIL_STEPS) throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: the view at the place of ${scene}`);
@@ -145,7 +145,12 @@ export async function landIn(page: Pick<Page, 'eval'>, at: readonly [number, num
     await sleep(20);
   }
   await step(page, 2);
-  return steps + 2 + (await until(page, GROUND_DONE, `the land at the place of ${scene}`, GROUND_STEPS));
+  try {
+    return steps + 2 + (await until(page, GROUND_DONE, `the land at the place of ${scene}`, most));
+  } catch (err) {
+    if (!(err instanceof SceneFault)) throw err;
+    throw new SceneFault(`${err.message} (${(await page.eval<boolean>(GROUND_IN)) ? 'its layers are all in, what is made of them is not' : await page.eval<string>(GROUND_OUT)})`);
+  }
 }
 
 /** Every scene of the list recorded, each in a page of its own. A scene that did not take, or a recording short of frames, throws a FeelRunError naming it. */
