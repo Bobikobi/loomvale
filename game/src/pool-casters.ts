@@ -30,6 +30,8 @@ export interface SheetMaps {
   colours?: SheetColours;
   /** the pixels that are a light themselves (`aw` x `ah`, 1 a pixel: a fire's flame, the sheet's emissive mask): they show as drawn, whatever light falls on them (`glowTexel`) */
   glow?: Uint8Array;
+  /** the marks of an elf's bare skin (`aw` x `ah`, elf-skin.ts SKIN_FLAG a pixel, as the body's shader reads its flags), on a sheet with no flame and no glass; absent on every other race's */
+  skin?: Uint8Array;
   /** a lamp's lit glass (`aw` x `ah`: 1 a pixel of the emitters file's box on a painted lamp, 2 one of its palest, the flame's heart): while its own light burns it shows at the light's colour by its painted lightness, its heart as painted (`glassTexel`) */
   glass?: Uint8Array;
   /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
@@ -162,6 +164,8 @@ export interface CasterRaster {
   glow?: Uint8Array;
   /** 1 where the texel's centre shows a lamp's lit glass (`SheetMaps.glass`); absent on a sheet with none */
   glass?: Uint8Array;
+  /** not 0 where the texel's centre shows an elf's bare skin (`SheetMaps.skin`); absent on a sheet with none */
+  skin?: Uint8Array;
   /** it lies on the ground (CasterView.lying) */
   lying?: boolean;
   /** the ground row under each opaque texel (`SheetMaps.rows`, as `foot`): what the pool's light reads; absent on a body that stands whole on `foot`. Its shadows, its contact and its own lamp read `foot` */
@@ -210,7 +214,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     into && into.mask.length >= size
       ? into
       : // every field named at once and in one order, so a body of parts and a whole one stay one kind of object to the loops that read them texel by texel
-        { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
+        { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, skin: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
   r.x = x;
   r.y = y;
   r.w = w;
@@ -231,6 +235,10 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     if (!r.glass || r.glass.length < size) r.glass = new Uint8Array(Math.max(size, r.mask.length));
     r.glass.fill(0, 0, size);
   } else r.glass = undefined;
+  if (maps.skin) {
+    if (!r.skin || r.skin.length < size) r.skin = new Uint8Array(Math.max(size, r.mask.length));
+    r.skin.fill(0, 0, size);
+  } else r.skin = undefined;
   const rows = maps.rows;
   r.rows = rows;
   if (!rows) r.feet = r.body = r.bodies = undefined;
@@ -295,6 +303,7 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       }
       if (r.glow) r.glow[k] = maps.glow![at]!;
       if (r.glass) r.glass[k] = maps.glass![at]!;
+      if (r.skin) r.skin[k] = maps.skin![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
       r.n[k * 3] = v.flipX ? -sx : sx;
       r.n[k * 3 + 1] = maps.normal[q + 1]! / 127.5 - 1;
@@ -788,13 +797,19 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
   return (0xff000000 | (backLift(l2, k, passes) << 16) | (backLift(l1, k, passes) << 8) | backLift(l0, k, passes)) >>> 0;
 }
 
+/** A skin's texel: the light `t` it takes, `s` of the way (0 to 1) to its drawn colour (`drawn`, glowTexel). The way is measured in light, not in the texel's bytes. */
+export function skinTexel(t: number, drawn: number, s: number, lift: Float32Array, passes: number): number {
+  const c = (at: number) => backLift(lift[(t >>> at) & 0xff]! * (1 - s) + lift[(drawn >>> at) & 0xff]! * s, 1, passes);
+  return (0xff000000 | (c(16) << 16) | (c(8) << 8) | c(0)) >>> 0;
+}
+
 /**
  * A lit body's texels into `out` (0xAABBGGRR, `stride` a row; the texels off the mask and on the rim left as they are): a flame's pixel as drawn (glowTexel), else every
  * light's colour at the body's share (casterTexel, her shade's `keep`), a lamp's lit glass (`lit`: glassTexel, warmerTexel), then held under white (kneeTexel over `kneeBase`,
- * the evening's grade `top`) where the sheet's colours are known. `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
+ * the evening's grade `top`) where the sheet's colours are known. `skin` (0 to 1): how far an elf's bare skin shines by itself (skinTexel). `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
  */
-export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array }, out: Uint32Array, stride: number): void {
-  const { rim, lit, keep } = more;
+export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array; skin?: number }, out: Uint32Array, stride: number): void {
+  const { rim, lit, keep, skin = 0 } = more;
   const n = body.n;
   let glow: number | undefined;
   for (let j = 0; j < r.h; j++) {
@@ -811,6 +826,7 @@ export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint
           const g = glassTexel(r.c!, k * 3, base, lit.tint, lit.burn, passes, r.glass![k] === 2);
           t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, lift);
         }
+        if (skin > 0 && r.skin?.[k]) t = skinTexel(t, (glow ??= glowTexel(base, passes)), skin, lift, passes);
       }
       out[j * stride + i] = r.c ? kneeTexel(t, r.c, k * 3, kneeBase, lift, passes, top) : t;
     }

@@ -3,6 +3,7 @@
  * lantern and a lamp, with her shade's keep, without and with the evening's grade; a lamp's post with its own light, a flame's pixels and its lit glass; a painted house with
  * a window's own light and its rim. Run by the browser test `game/e2e/gpu-parity.ts` (`window.__gpuParity()`, main.ts); no scene, no Phaser.
  */
+import { SKIN_FLAG } from './elf-skin';
 import { type GradeRow, gradeAt, gradeTopOf } from './grade-shader';
 import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { CASTER_LIGHT, PAINTED_POOL } from './light';
@@ -41,7 +42,7 @@ function seeded(seed: number): () => number {
 }
 
 /** A made-up sheet of `aw` x `ah`: an upright body (an ellipse with a notch), a relief normal that leans with the place, a few colours; a flame and a glass where asked. */
-function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?: boolean; glass?: boolean; water?: boolean }): SheetMaps {
+function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?: boolean; glass?: boolean; water?: boolean; skin?: boolean }): SheetMaps {
   const rnd = seeded(seed);
   const alpha = new Uint8Array(aw * ah);
   const rgba = new Uint8Array(aw * ah * 4);
@@ -76,6 +77,8 @@ function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?:
       normal.set([Math.round((nx / l + 1) * 127.5), Math.round((ny / l + 1) * 127.5), Math.round((nz / l + 1) * 127.5), 255], (y * nw + x) * 4);
     }
   const maps: SheetMaps = { normal, nw, nh, alpha, aw, ah, colours: coloursOf(rgba, aw * ah), ...(o.full ? { full: true } : {}) };
+  // an elf's bare skin on every third pixel of the body
+  if (o.skin) maps.skin = alpha.map((a, k) => (a >= 128 && k % 3 === 0 ? SKIN_FLAG : 0));
   if (o.glow || o.glass) {
     const glow = new Uint8Array(aw * ah);
     const glass = new Uint8Array(aw * ah);
@@ -94,7 +97,7 @@ function sheet(aw: number, ah: number, seed: number, o: { full?: boolean; glow?:
 }
 
 /** One body lit on the CPU (rasterCaster, readyLights, lightBody, bodyTexels) and on the GPU, compared. */
-function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, lights: readonly CasterLight[], o: { post?: boolean; piece?: number; grade?: GradeRow; drawn?: boolean; keep?: boolean; lit?: boolean; twin?: number; glow?: number; built?: boolean }): ParityCase {
+function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, lights: readonly CasterLight[], o: { post?: boolean; piece?: number; grade?: GradeRow; drawn?: boolean; keep?: boolean; lit?: boolean; twin?: number; glow?: number; skin?: number; built?: boolean }): ParityCase {
   const r = rasterCaster(v, maps, ART, 0, 0);
   const ready = readyLights(r, lights, o.post === true, o.piece);
   const body = lightBody(r, ready, undefined, o.twin, o.built, o.glow);
@@ -114,7 +117,7 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k] && (k % r.w) > r.w / 3 && rnd() < 0.7) keep[k * n] = 1 - Math.floor(rnd() * 8) / 8;
   }
   const out = new Uint32Array(r.w * r.h);
-  bodyTexels(r, body, luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, r.w);
+  bodyTexels(r, body, luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep, skin: o.skin }, out, r.w);
   // the twin's part is earned from the output: the same body filled without it (its mean not taken over the lift, its knee from the plain base) must differ on some lit texel
   let twinShows = false;
   if (o.twin) {
@@ -130,7 +133,7 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     bodyTexels(flat, lightBody(flat, readyLights(flat, lights, o.post === true, o.piece), undefined, o.twin, o.built, o.glow), luts, LUT_MAX, base, kneeBase, LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, plain, r.w);
     rowsShow = plain.some((v, k) => v !== out[k]);
   }
-  const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, keep, twin: o.twin, built: o.built, glow: o.glow });
+  const px = gpu.light(v, maps, r, ready, luts, LUT_MAX, kneeBase, PAINTED_POOL.passes, ART, 0, 0, top && o.grade ? { row: o.grade, top } : undefined, { rim: rim !== undefined, glass: lit, poolBase: base, keep, twin: o.twin, built: o.built, glow: o.glow, skin: o.skin });
   if (!px) throw new Error(`${name}: more lights than the shader takes`);
   const count = (a: Uint8Array | undefined) => (a ? a.subarray(0, r.w * r.h).reduce((m, v, k) => m + (v && r.mask[k] ? 1 : 0), 0) : 0);
   const uses = [
@@ -138,6 +141,7 @@ function one(gpu: GpuBodyLight, name: string, maps: SheetMaps, v: CasterView, li
     ...(ready.some((l) => l.own && l.base) ? ['window'] : []),
     ...(lit && count(r.glass) ? ['glass'] : []),
     ...(count(r.glow) ? ['glow'] : []),
+    ...(o.skin && count(r.skin) ? ['skin'] : []),
     ...(count(rim) ? ['rim'] : []),
     ...(keep?.some((v) => v < 1) ? ['keep'] : []),
     ...(top ? ['grade'] : []),
@@ -172,6 +176,9 @@ export function runParity(): ParityCase[] {
     // the elf in the elf's own light: whole and even, and half faded out by a lamp (pool-casters.ts lightBody `glow`)
     out.push(one(gpu, 'figure, the light itself, a twin at 1.3', fig, fv, [held], { twin: 1.3, glow: 1 }));
     out.push(one(gpu, 'figure, half the light itself beside a lamp', fig, fv, [held, lamp], { twin: 1.3, glow: 0.5 }));
+    // the elf's bare skin shining by itself (skinTexel): not at all, half the way and whole
+    const elf = sheet(48, 64, 1, { skin: true });
+    for (const [skin, how] of [[0, 'not shining'], [0.375, 'shining at 6 of 16'], [1, 'at its drawn colour']] as const) out.push(one(gpu, `elf, the skin ${how}`, elf, fv, [held], { twin: 1.3, glow: 1, skin, grade: night }));
     // a lamp's post: its own light from the flame over its foot, the flame's pixels as drawn, its glass lit
     const post = sheet(32, 96, 2, { glow: true, glass: true });
     const pv: CasterView = { bx: 200, by: 72, bw: 8, bh: 24, cutX: 0, cutY: 0, cutW: 32, cutH: 96, flipX: false, footY: 96 };

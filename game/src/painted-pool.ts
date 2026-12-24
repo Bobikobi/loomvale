@@ -128,6 +128,8 @@ export interface PoolCaster {
   lift?: number;
   /** how far it is the light itself, 0 to 1 in sixteenths (the elf in the elf's own light): it takes the light whole and even (pool-casters.ts lightBody); left out, as every body */
   glow?: number;
+  /** how far an elf's bare skin shines by itself, 0 to 1 (skinTexel): a fixed share of `glow`, so the key carries `glow` alone */
+  skin?: number;
   /** the world's thing it stands for: once the pool lays its night shadow (`PaintedPool.laid`), the cast layer lays none of its own (contact step 3, #1204) */
   by?: object;
 }
@@ -1260,7 +1262,7 @@ export class PaintedPool {
     const n = lights.length;
     // her shadow on a body standing in it: the share each light keeps per texel (pool-casters.ts bodyKeep)
     const keep = shades.length ? bodyKeep(r, n, shades) : undefined;
-    bodyTexels(r, body, luts, LUT_MAX, base, cs.drawn ? WHITE : liftedBase(base, cs.lift), LIFT, PAINTED_POOL.passes, top, { rim, lit, keep }, out, ct.w);
+    bodyTexels(r, body, luts, LUT_MAX, base, cs.drawn ? WHITE : liftedBase(base, cs.lift), LIFT, PAINTED_POOL.passes, top, { rim, lit, keep, skin: cs.skin }, out, ct.w);
     ct.tex.getContext().putImageData(ct.img, 0, 0);
     ct.tex.refresh();
     if (gpu) this.gpuBodyCheck(gpu.px, r, out, ct.w, gone);
@@ -1332,6 +1334,7 @@ export class PaintedPool {
         twin: cs.lift,
         built: cs.built,
         glow: cs.glow,
+        skin: cs.skin,
         rim: cs.maps.full === true && !this.noRim,
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,

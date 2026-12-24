@@ -8,6 +8,7 @@
  */
 import type * as Phaser from 'phaser';
 
+import { isElfSheet, skinSteps } from './elf-skin';
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
@@ -96,11 +97,13 @@ export class NormalMaps {
   private readonly asked = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
   private readonly textures: Phaser.Textures.TextureManager;
-  private readonly sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>;
+  private readonly sprites: Readonly<Record<string, { url: string; w?: number; h?: number; normal?: true; emissive?: true }>>;
+  /** an elf's sheet is read for its bare skin too (elf-skin.ts), while the page shows it shining */
+  skins = false;
   /** how many maps came and how many could not be had (a measure's counters) */
   readonly counts = { asked: 0, ready: 0, failed: 0 };
 
-  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>) {
+  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; w?: number; h?: number; normal?: true; emissive?: true }>>) {
     this.textures = textures;
     this.sprites = sprites;
   }
@@ -254,8 +257,14 @@ export class NormalMaps {
       }
       yield;
     }
+    let skin: Uint8Array | undefined;
+    if (this.skins && colours && !glow && isElfSheet(key)) {
+      workStage.at = 'skin';
+      const { w = a.width, h = a.height } = this.sprites[key] ?? {};
+      skin = yield* skinSteps(colours, alpha, a.width, a.height, w, h);
+    }
     workStage.at = 'ready';
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
+    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow, ...(skin ? { skin } : {}) });
     this.lend(key, tex, img);
   }
 }

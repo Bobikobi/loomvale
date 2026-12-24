@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { AIR_JUMP, ELF_LIGHT, ELF_OUT, ELF_STEPS, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfLightOf, elfShare, gapPoints, glowFade, glowTexel, inFront, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
+import { AIR_JUMP, ELF_LIGHT, ELF_OUT, ELF_STEPS, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfLightOf, elfShare, elfSkinOf, gapPoints, glowFade, glowTexel, inFront, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lampOf, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
@@ -52,6 +52,10 @@ describe('the elf light', () => {
     expect(elfLightOf('?elflight=0.45&elfgrown', 'c')).toEqual({ share: 0.45, kind: 'elf_grown' });
     expect(elfLightOf('?elflight=7', 'a')).toEqual({ share: ELF_LIGHT.a, kind: 'elf' });
     for (const fx of [0, 'b'] as const) expect(elfLightOf('?elflight=0.45', fx).share).toBe(0);
+  });
+  test('shines on the skin only when a still asks, and only where the trial has the light', () => {
+    expect(['?elfskin=6', '?elfskin=99', ''].map((q) => elfSkinOf(q, 'a'))).toEqual([0.375, 0, 0]);
+    expect(elfSkinOf('?elfskin=6', 0)).toBe(0);
   });
   test('is nothing by day and its own share at night', () => {
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT[1] }, 0)).toBe(0);

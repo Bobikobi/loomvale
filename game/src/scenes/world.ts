@@ -76,8 +76,8 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { SMOKE, airOf, elfLightOf, elfShare, raceFxOf } from '../race-fx';
-import { LINE_SMOKE } from '../painted-sun-edge';
+import { SMOKE, airOf, elfLightOf, elfSkinOf, elfShare, raceFxOf } from '../race-fx';
+import { LINE_SOFT } from '../painted-sun-edge';
 import { RaceSmoke, type SmokeSource } from '../race-smoke';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
@@ -883,6 +883,15 @@ export class WorldScene extends Phaser.Scene {
   }
   /** the sprites' normal maps, fetched when a lit sprite first shows its sheet (normal-maps.ts) */
   private normals: NormalMaps | undefined;
+
+  /** The sheets' maps, made once; an elf's are read for the bare skin too while the elf's skin shines. */
+  private normalMaps(): NormalMaps {
+    if (!this.normals) {
+      this.normals = new NormalMaps(this.textures, this.b.sprites);
+      this.normals.skins = this.elfSkin > 0;
+    }
+    return this.normals;
+  }
   /** the alpha of the frames drawn in front of a lit body, read once each (the pool keeps their ground light, #1204) */
   private frameAlpha: FrameAlpha | undefined;
   /** a measure's lever, `normals=nokit`: the kit's pieces and the fires stand as before #1204's step 4b (no map read, the fire over the pool) */
@@ -2058,7 +2067,7 @@ export class WorldScene extends Phaser.Scene {
    * to the flame and shows the flame's own pixels as drawn (pool-casters.ts `glowTexel`). Until then it stands over the pool at its drawn colour, as before.
    */
   private fireCasts(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, night: boolean): boolean {
-    const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).of(spr.texture.key) : undefined;
+    const maps = app.painted?.baseMode && this.pool && spr.visible && night && !this.noKitNormals ? this.normalMaps().of(spr.texture.key) : undefined;
     // by day a fire is not shaded by the sun: its flame is a light, and it shows as drawn (218 by day had dropped to 171 under the sun, 4b)
     if (!maps?.glow) {
       if (this.firesLit.delete(spr)) {
@@ -3452,7 +3461,7 @@ export class WorldScene extends Phaser.Scene {
   /** With the torch held, the sheet she shows gives way to its torch copy (held-torch.ts), where it has one. */
   torchDress(): void {
     if (!this.torchHeld) return;
-    const normals = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const normals = this.normalMaps();
     const copy = torchCopy(this.textures, this.b.sprites, normals, this.player.texture.key);
     if (copy) this.player.setTexture(copy, this.player.frame.name);
   }
@@ -3616,7 +3625,7 @@ export class WorldScene extends Phaser.Scene {
     this.load.once(Phaser.Loader.Events.COMPLETE, readContacts);
     // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, this.normalMaps(), String(this.session.state.player.race).split('/').pop()!);
     });
     if (!this.load.isLoading()) this.load.start();
   }
@@ -5870,7 +5879,7 @@ export class WorldScene extends Phaser.Scene {
     if (!s) return;
     this.lanternFor = lanternNight(this.b, s.state, s.pos, s.tick);
     // her torch sheets are drawn ahead, a few steps a frame, so none is made in the frame it first shows (held-torch.ts torchAhead)
-    if (this.torchHeld) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(s.state.player.race).split('/').pop()!);
+    if (this.torchHeld) torchAhead(this.textures, this.b.sprites, this.normalMaps(), String(s.state.player.race).split('/').pop()!);
     if (!app.painted) this.lantern ??= this.add.image(0, 0, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.glow).setScale(2);
   }
 
@@ -5951,7 +5960,7 @@ export class WorldScene extends Phaser.Scene {
    * update, not only from the night's pool: the day's sun reads the same maps, and a day has no pool until its first dusk (makePools; review of #1213).
    */
   private askNormals(): SheetMaps | undefined {
-    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const n = this.normalMaps();
     for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
     for (const o of this.kitCasters()) n.of(o.texture.key);
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
@@ -5965,7 +5974,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private kitCasters(): readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] {
     if (!app.painted?.baseMode || this.noKitNormals) return [];
-    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const n = this.normalMaps();
     if (this.kitInView && this.time.now - this.kitInView.at < 500) return this.kitInView.list;
     const view = this.cameras.main.worldView;
     const list: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
@@ -6000,7 +6009,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private townCasters(): readonly Standing[] {
     if (!app.painted?.baseMode || this.noKitNormals || app.painted.hold.has('nopeoplecast')) return [];
-    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const n = this.normalMaps();
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
@@ -6018,7 +6027,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
-    const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    const n = this.normalMaps();
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
@@ -6039,7 +6048,7 @@ export class WorldScene extends Phaser.Scene {
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), ...(p === this.player && this.elfGlow > 0 ? { glow: this.elfGlow } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), ...(p === this.player && this.elfGlow > 0 ? { glow: this.elfGlow, skin: this.elfGlow * this.elfSkin } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -6322,6 +6331,8 @@ export class WorldScene extends Phaser.Scene {
   /** the race effects' trial (race-fx.ts RaceFx), 0 off */
   readonly raceFx = raceFxOf(window.location.search);
   private readonly elfLight = elfLightOf(window.location.search, this.raceFx);
+  /** how far the elf's bare skin shines by itself in the elf's own light (race-fx.ts elfSkinOf) */
+  private readonly elfSkin = elfSkinOf(window.location.search, this.raceFx);
   /** another light had put the elf's own out in the last frame */
   private elfOut = false;
   /** how far the elf's body takes its own light whole now, 0 to 1 in sixteenths (PoolCaster.glow) */
@@ -6336,7 +6347,9 @@ export class WorldScene extends Phaser.Scene {
   private syncSmoke(): void {
     if (!this.raceFx || !app.painted || !this.session) return;
     const air = this.falling ? undefined : airOf(this.session.state.player.race, this.raceFx);
-    app.painted.edgeLine = air === SMOKE ? LINE_SMOKE : undefined;
+    const shines = this.elfSkin > 0 && this.session.state.player.race === 'core/elf';
+    app.painted.edgeLine = air === SMOKE || shines ? LINE_SOFT : undefined;
+    app.painted.edgeFine = shines;
     if (!air && !this.smokers.length && !this.raceSmoke) return;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     const bodies = this.airBodies;

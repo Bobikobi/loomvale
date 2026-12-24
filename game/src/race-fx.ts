@@ -17,6 +17,12 @@ export function raceFxOf(search: string): RaceFx {
 /** The elf's light on the ground: the share of its row's strength at each trial strength, about a third of what a torch adds; version c lays the same light under the glow on the body. */
 export const ELF_LIGHT: Readonly<Record<RaceFx, number>> = { 0: 0, 1: 0.28, 2: 0.46, a: 0.3, b: 0, c: 0.3 };
 
+/** How far the elf's bare skin goes from the light it takes to its drawn colour while the elf's own light is whole, in sixteenths of a still's query (`elfskin=6`); 0, the skin takes the light alone. */
+export function elfSkinOf(search: string, fx: RaceFx): number {
+  const v = Number(new URLSearchParams(search).get('elfskin') ?? NaN);
+  return ELF_LIGHT[fx] > 0 && v > 0 && v <= 16 ? v / 16 : 0;
+}
+
 /** Another share of the elf's light for a still (`elflight=0.45`), and the improved light (`elfgrown`). */
 export function elfLightOf(search: string, fx: RaceFx): { share: number; kind: 'elf' | 'elf_grown' } {
   const q = new URLSearchParams(search);

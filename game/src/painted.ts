@@ -75,7 +75,7 @@ import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
-import { edgeTint } from './painted-sun-edge';
+import { LINE_SOFT, edgeTint } from './painted-sun-edge';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -5729,11 +5729,15 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.edgeLine));
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.fineLine ? LINE_SOFT : this.edgeLine), this.edgeFine || this.fineLine ? Math.abs(p.scaleY) : undefined);
   }
 
-  /** another share of the ground's colour for the figure's own line (painted-sun-edge.ts LINE_SMOKE); every figure's when left out */
+  /** another share of the ground's colour for the figure's own line (painted-sun-edge.ts LINE_SOFT); every figure's when left out */
   edgeLine?: number;
+  /** the figure's own line is one pixel of its drawing wide, not the land's art pixel, which is 1.7 of them */
+  edgeFine = false;
+  /** a still's switch: the finer, softer line on every figure and townsperson (`fineline`), off by default */
+  private readonly fineLine = new URLSearchParams(window.location.search).has('fineline');
 
   /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
   private edgeNow(ground: [number, number, number], line?: number): number {
@@ -5741,8 +5745,7 @@ export class PaintedMount {
   }
 
   /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
-  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
-    const d = 0.25;
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number, d = 0.25): void {
     const offs: [number, number][] = [[-d, 0], [d, 0], [0, -d], [0, d], [-d, -d], [d, -d], [-d, d], [d, d]];
     copies.forEach((e, i) => {
       const [ox, oy] = offs[i]!;
@@ -5787,7 +5790,7 @@ export class PaintedMount {
         e.foot = foot;
         e.rgb = this.groundUnder(fx, fy);
       }
-      this.layEdge(p, e.copies, this.edgeNow(e.rgb));
+      this.layEdge(p, e.copies, this.edgeNow(e.rgb, this.fineLine ? LINE_SOFT : undefined), this.fineLine ? Math.abs(p.scaleY) : undefined);
     }
   }
 

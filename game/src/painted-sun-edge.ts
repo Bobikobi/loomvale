@@ -7,8 +7,8 @@
 
 /** The line's share of the ground's own colour. */
 const LINE = 0.25;
-/** The same for the skeleton in its smoke (race-fx.ts): a near-black line all round read as too strong a drawing line (the owner, 24.12), so its line lies halfway to the ground. */
-export const LINE_SMOKE = 0.5;
+/** The same where a near-black line all round read as too strong or too coarse (the owner, 24.12): the skeleton in its smoke and the elf whose skin shines (race-fx.ts). It lies halfway to the ground. */
+export const LINE_SOFT = 0.5;
 
 /** Pack an [r, g, b] triplet into a single tint number. */
 export function packTint(rgb: readonly [number, number, number]): number {
