@@ -2,8 +2,10 @@
  * The one state of the air: every number the sky hands the world at a moment, worked out from the clock and the days' draws.
  *
  * Nothing is stored. `airAt` is a pure function of the sky's days (the kernel's word and one draw a day), the world's card, the tick
- * and the real date, so a reload, a replay, two players and both doors read the same air. This file is the pure half: no reader
- * takes its numbers yet, and no picture changes (decisions/2026-12-23-one-air.md).
+ * and the real date, so a reload, a replay, two players and both doors read the same air (decisions/2026-12-23-one-air.md).
+ *
+ * The readers stand on `steadyAir` first: the same names holding what the game draws today, one weather from noon to noon. Each number
+ * then goes over to `airAt`, one change at a time, and its readers stay as they are.
  *
  * The weather day is the kernel's: it turns at noon (`dayOf`, tick 0 is noon). A weather has a course inside it: a spell gathers,
  * the wind rises, the rain comes and leaves, the ground dries. A spell is planned in whole ticks and permille (`spellsOf`), and it
@@ -14,6 +16,10 @@
  * step there); on a clear or a fog day no drop falls; on a fog day the mist never falls under its floor.
  */
 import type { RegionCardDef, WeatherName } from '@game/schema';
+
+import { OVERCAST } from './painted-sun';
+import { FOG_DAY_FLOOR } from './rain';
+import { CLOUD_BUCKETS, cloudBucket, cloudCover } from './sky';
 
 /** A day of the sky as the kernel hands it out: its word, and one 32-bit draw for the region and the day. */
 export interface SkyDay {
@@ -304,5 +310,35 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   out.evening.afterRain = wet * (1 - closed);
   out.evening.haze = haze * Math.max(0, 1 - out.evening.grey - out.evening.afterRain);
   out.evening.calm = Math.max(0, 1 - out.evening.grey - out.evening.afterRain - out.evening.haze);
+  return out;
+}
+
+/** The numbers of the air that already have a reader. The others have none, so a day that holds still does not name them. */
+export type SteadyAir = Pick<Air, 'cloud' | 'rain' | 'light' | 'mist'>;
+
+/** The dials a steady day reads. */
+export type SteadyCard = Pick<AirCard, 'look.rain' | 'look.fog' | 'fog.floor' | 'light.overcast'>;
+
+/** The steady dials of a map with no region card (an extension's, a test's): the valley's, as the code has them. */
+const NO_CARD: SteadyCard = { 'look.rain': 1, 'look.fog': 1, 'fog.floor': FOG_DAY_FLOOR, 'light.overcast': OVERCAST };
+
+/** The steady dials of a region: its own card over the map's base card, and the code's own where neither writes an `air`. */
+export function steadyCard(base: RegionCardDef | undefined, own: RegionCardDef | undefined = base): SteadyCard {
+  return own ? { ...NO_CARD, ...airCard(base ?? own, own) } : NO_CARD;
+}
+
+export const newSteadyAir = (): SteadyAir => ({ cloud: 0, rain: 0, light: 1, mist: 0 });
+
+/**
+ * The air of a day whose weather holds from noon to noon, written into `out`: under rain or fog the whole sky is one deck and the sun is
+ * its overcast floor, on any other day the cloud is the day's own cover and the sun is whole. No word (an old server) is a clear day.
+ * `held` is a cloud a still or a test picks (an index of `CLOUD_BUCKETS`); it moves the cloud alone, as it always did.
+ */
+export function steadyAir(word: WeatherName | undefined, day: number, card: SteadyCard, out: SteadyAir, held?: number): SteadyAir {
+  const deck = word === 'rain' || word === 'fog';
+  out.cloud = CLOUD_BUCKETS[held ?? (deck ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)))]!;
+  out.rain = word === 'rain' ? card['look.rain'] : 0;
+  out.light = deck ? card['light.overcast'] : 1;
+  out.mist = word === 'fog' ? card['fog.floor'] * card['look.fog'] : 0;
   return out;
 }
