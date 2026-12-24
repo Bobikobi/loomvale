@@ -129,6 +129,7 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   if (stand) p.at = stand;
   // a world that changed may have moved the hazards and the safe ground: nothing carries over
   p.outing = null;
+  delete p.groundFinds;
   p.chase = null;
   p.fight ??= null;
   // a crossing under way whose passage or drawn event left the content puts in at the jetty it left
