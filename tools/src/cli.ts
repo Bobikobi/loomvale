@@ -117,7 +117,6 @@ switch (command) {
     // large each stands (its density); the sheets are the kit's own, so the one atlas above serves both grounds
     const cast = buildCast(b.sprites as unknown as Record<string, CastSprite>, publicDir, (ref) => familyOf(b, ref));
     writeFileSync(join(generated, 'cast-scale.json'), JSON.stringify(cast.overlay));
-    writeFileSync(join(generated, 'stand-rows.json'), JSON.stringify(cast.stand));
     console.log(`bundle ${b.tag}: ${Object.keys(b.items).length} items, ${Object.keys(b.instances).length} placed nodes, ${Object.keys(b.sprites).length} sprites`);
     console.log(`kit atlas: ${atlas.files} files in ${atlas.sheets} sheets${atlas.left ? `, ${atlas.left} too big for a sheet (loaded loose)` : ''}`);
     console.log(`cast scale: ${cast.report.sprites} sprites at their native sheets, ${Object.keys(cast.report.cut).length} hand-cut`);

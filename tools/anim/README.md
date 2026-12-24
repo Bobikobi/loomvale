@@ -20,9 +20,8 @@ the body, its scale and its ramps are the target's, and the output goes to `tool
 poses of its walk clip (`jog`, or the clip `ships.clip` names) and, last, the standing pose of `stand` into
 `chars/<sheet>_down|up|left.png` (one frame of `frame.size`, `density: 4`), writes the matching `kit.json` entries
 (`stride: {travel, anchor}`, the art px walked per pose in that view and the ground point) and `tools/anim/feet.json`
-(the planted feet by pose, which the game's `stride.test.ts` plays back at the three paces; a drawn sheet's side feet are
-read off its picture, and `held` names the front and back jogs whose foot slides, with the slide none may pass). It refuses to write when a clip
-has an open problem or when a sheet breaks `clothed_width` (a pair past `max_pct`, or a sheet past its own `max_px`). The game
+(the planted feet by pose, which the game's `stride.test.ts` plays back at the three paces). It refuses to write when a clip
+has an open problem or when an elf is wider than `clothed_width.max_pct` of the human in the standing frame. The game
 shows the pose nearest to the distance walked (`poseFrame`, game/src/work.ts), so the feet stay on the ground to the
 half of one pose.
 

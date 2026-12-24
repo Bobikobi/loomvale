@@ -51,13 +51,6 @@ export function opaqueHeight(src: Rgba, cw: number, ch: number, cols: number, fr
   return best;
 }
 
-/** The first and the last opaque row of a sheet's first frame. */
-export function standRows(src: Rgba, cw: number, ch: number): [number, number] {
-  const drawn = Array.from({ length: ch }, (_, y) => y).filter((y) => Array.from({ length: cw }, (_, x) => src.data[(y * src.width + x) * 4 + 3] ?? 0).some((a) => a > 0));
-  if (!drawn.length) throw new Error('cast scale: a standing sheet with an empty first frame');
-  return [drawn[0]!, drawn[drawn.length - 1]!];
-}
-
 /** The widest opaque drawing of any frame of a sheet, in columns. */
 export function opaqueWidth(src: Rgba, cw: number, ch: number, cols: number, frames: number): number {
   let best = 0;
@@ -81,7 +74,7 @@ export interface CastSprite {
   cols?: number;
   density: number;
   stride?: { travel_mpx: number; anchor: [number, number] };
-  clip?: { anchor: [number, number]; verb?: string; view?: string; fit_permille?: number; hand?: [number, number][]; travel_mpx?: number };
+  clip?: { anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; travel_mpx?: number };
   creature_clip?: { anchor: [number, number]; fit_permille?: number; head?: [number, number] };
 }
 
@@ -127,10 +120,8 @@ export interface CastReport {
  * `publicDir/<url>`). A sheet that is not the size its frames say stops the build. No picture is written. `family` gives the ref whose height a sprite is cut to: a node's
  * further drawing stands as tall as its first (nodedrawing.ts `familyOf`).
  */
-export function buildCast(sprites: Record<string, CastSprite>, publicDir: string, family: (ref: string) => string = (ref) => ref): { overlay: Record<string, CastOverlay>; stand: Record<string, [number, number]>; report: CastReport } {
+export function buildCast(sprites: Record<string, CastSprite>, publicDir: string, family: (ref: string) => string = (ref) => ref): { overlay: Record<string, CastOverlay>; report: CastReport } {
   const overlay: Record<string, CastOverlay> = {};
-  // a race's standing sheet from the front only: the first and the last row its first frame draws, so a house and the page's windows know how tall the body is drawn and where its soles are (game/src/body-rows.ts)
-  const stand: Record<string, [number, number]> = {};
   const cut: Record<string, number> = {};
   const sheetOf = (s: CastSprite) => ({ png: readPng(join(publicDir, s.url)), cols: s.cols ?? s.frames });
   const widthOf = (s: CastSprite): number => {
@@ -159,11 +150,10 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
       cut[ref] = factor;
     }
     overlay[ref] = overlayOf(s, factor);
-    if (isBodyPath(pathOf(ref)) && s.clip?.verb === 'idle' && s.clip.view === 'front') stand[ref] = standRows(sheetOf(s).png, s.w, s.h);
     if (cap !== undefined && pathOf(ref).startsWith('items/')) {
       const permille = Math.floor((cap * 1000) / (widthOf(s) * factor));
       if (permille < 1000) overlay[ref]!.ground_permille = permille;
     }
   }
-  return { overlay, stand, report: { sprites: Object.keys(overlay).length, cut } };
+  return { overlay, report: { sprites: Object.keys(overlay).length, cut } };
 }

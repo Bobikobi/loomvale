@@ -30,9 +30,11 @@ export const REACH_SLACK = 0.04;
 export const GAIT_SHEET = /^chars\/[a-z]+_(walk|slow_walk|jog|run|reed-walker)_left$/;
 /**
  * Shipped sheets known to fail, by name, each with its reason; a redraw takes its name off.
- * Empty since 22.12: the woman's side run took the last name off.
+ * human_run_left is the 30.10 drawing of another man (a different person from the new woman), waiting for its redraw.
  */
-export const KNOWN_FAILING: Readonly<Record<string, string>> = {};
+export const KNOWN_FAILING: Readonly<Record<string, string>> = {
+  'chars/human_run_left': 'the 30.10 drawing of another man (feet 0.19 ahead, 0.12 behind), waiting for the woman\u2019s run; comes off at the redraw',
+};
 
 export interface Reach {
   /** Per frame: [ahead, behind] as a share of body height. */

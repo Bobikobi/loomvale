@@ -988,6 +988,8 @@ export class WorldScene extends Phaser.Scene {
   private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean } | null = null;
   /** the `busyUntil` of her last jump: past the landing it holds her next act and not her feet */
   private hopBusy = -1;
+  /** the speed of the last run's jump, art px a ms; 0 for a standing one */
+  private hopSpeed = 0;
   /** how fast her body went over the ground in the last walked frame, art px a ms on each axis: a jump keeps it */
   private paceX = 0;
   private paceY = 0;
@@ -5101,7 +5103,12 @@ export class WorldScene extends Phaser.Scene {
       s.facing = facingFor([x, y], s.facing);
       this.look = facing8For([x, y], this.look);
     }
-    if (p.button === 'jump') return this.jump();
+    if (p.button === 'jump') {
+      // pressed in the air of a run's jump, it goes on at that jump's speed, the way held now: the landing frame has no pace of its own
+      const length = Math.hypot(x, y);
+      const on = length > 0 && this.hopSpeed > 0 && s.state.player.busyUntil === this.hopBusy;
+      return this.jump(on ? [(x / length) * this.hopSpeed, (y / length) * this.hopSpeed] : undefined);
+    }
     if (p.button === 'b') {
       this.throwPress();
       if (p.tile) this.throwDragTo(p.tile);
@@ -5201,8 +5208,11 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
-    this.paceX = delta > 0 ? (this.body.x - x) / delta : 0;
-    this.paceY = delta > 0 ? (this.body.y - y) / delta : 0;
+    // the crumb of a frame a landing may leave says nothing of her pace
+    if (delta >= 1) {
+      this.paceX = (this.body.x - x) / delta;
+      this.paceY = (this.body.y - y) / delta;
+    }
     sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
@@ -7735,10 +7745,11 @@ export class WorldScene extends Phaser.Scene {
    * player faces, or two across a gap of water (`jumpTarget`); from a walk or a run a flight at her own speed (`flight`). The kernel answers by its own
    * rule (breath, a face too high) and the refusal is told in its words. The hop's look is a code STAND-IN (`hop`).
    */
-  jump(): void {
+  jump(pace?: readonly [number, number]): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    const runs = this.body.moving;
+    if (pace) [this.paceX, this.paceY] = pace;
+    const runs = pace !== undefined || this.body.moving;
     const flight = runs ? this.flight(s) : undefined;
     // with no flight in it, the hop of a standing jump, from where her body is
     const start = [this.body.x, this.body.y] as const;
@@ -7774,6 +7785,7 @@ export class WorldScene extends Phaser.Scene {
       const ms = flight?.ms ?? (runs ? Math.min(air, Math.hypot(down[0] - off[0], down[1] - off[1]) / speed) : air);
       if (!this.playClip('jump', ms, true)) this.faceFrame();
       this.hopBusy = s.state.player.busyUntil;
+      this.hopSpeed = runs ? speed : 0;
       this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };
       // the feet leave the ground: a little of it kicked back where they stood
       this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from } });

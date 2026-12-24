@@ -1,47 +1,97 @@
 {
- "about": "The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render, or read off the picture for a sheet that is drawn (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.",
+ "about": "The planted feet of every walk sheet in content/kit/core/chars, written by `pnpm anim sheets` from the render (never by hand). The game test plays the real walker and the real pose rule against it and measures how far a planted foot is from the ground.",
  "sheets": {
   "human": {
-   "left": {
-    "poses": 16,
-    "travel": 7.854,
-    "slope": 7.854,
+   "down": {
+    "poses": 10,
+    "travel": 14.428,
+    "slope": -14.428,
     "plants": [
      {
-      "foot": "first",
+      "foot": "Left",
       "poses": [
-       0,
        1,
-       2,
-       3,
-       4
+       2
       ],
       "ys": [
-       54.5,
-       61.5,
-       69.5,
-       78.5,
-       86
+       89,
+       74
       ],
-      "icpt": 54.292
+      "icpt": 88.764
      },
      {
-      "foot": "second",
+      "foot": "Right",
       "poses": [
-       8,
-       9,
-       10,
-       11,
-       12
+       6,
+       7
       ],
       "ys": [
-       58,
-       66.5,
-       73.5,
-       82.5,
-       90.5
+       89,
+       74
       ],
-      "icpt": 58.492
+      "icpt": 88.249
+     }
+    ]
+   },
+   "up": {
+    "poses": 10,
+    "travel": 14.53,
+    "slope": 14.53,
+    "plants": [
+     {
+      "foot": "Left",
+      "poses": [
+       1,
+       2
+      ],
+      "ys": [
+       89,
+       104
+      ],
+      "icpt": 89.585
+     },
+     {
+      "foot": "Right",
+      "poses": [
+       6,
+       7
+      ],
+      "ys": [
+       90,
+       104
+      ],
+      "icpt": 89.71
+     }
+    ]
+   },
+   "left": {
+    "poses": 10,
+    "travel": 18.901,
+    "slope": 18.901,
+    "plants": [
+     {
+      "foot": "Left",
+      "poses": [
+       1,
+       2
+      ],
+      "ys": [
+       64,
+       84
+      ],
+      "icpt": 64.539
+     },
+     {
+      "foot": "Right",
+      "poses": [
+       6,
+       7
+      ],
+      "ys": [
+       65,
+       84
+      ],
+      "icpt": 64.954
      }
     ]
    }
@@ -473,51 +523,6 @@
      }
     ]
    }
-  }
- },
- "held_about": "Excused by name from the 1 px bar: the front and back jogs of the elf and the skeleton, and the back runs of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. A null slide is not measured: a debt, not a pass. Retry when: a name's sheet is redrawn; it leaves the list with it. Read with the 1.08 by which the game lays a jog's poses further apart. Her front and back jogs and her front run left it on 24.12.2026.",
- "held": {
-  "elf_jog_front": {
-   "poses": 2,
-   "of": 4,
-   "travel": 9.073,
-   "slide": 9.1
-  },
-  "elf_jog_back": {
-   "poses": 2,
-   "of": 4,
-   "travel": 9.647,
-   "slide": 9.6
-  },
-  "skeleton_jog_front": {
-   "poses": 4,
-   "of": 4,
-   "travel": 7.474,
-   "slide": 29.9
-  },
-  "skeleton_jog_back": {
-   "poses": 4,
-   "of": 4,
-   "travel": 7.474,
-   "slide": 29.9
-  },
-  "human_run_back": {
-   "poses": 3,
-   "of": 8,
-   "travel": 23.452,
-   "slide": 46.9
-  },
-  "elf_run_back": {
-   "poses": 4,
-   "of": 4,
-   "travel": 20.53,
-   "slide": 82.1
-  },
-  "skeleton_run_back": {
-   "poses": 3,
-   "of": 4,
-   "travel": null,
-   "slide": null
   }
  }
 }
