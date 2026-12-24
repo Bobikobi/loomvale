@@ -885,8 +885,10 @@ export class PaintedPool {
       else map.fill(0x000000, 1);
     }
     for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
-    // a room whose house is no body of this drawing is cut first, so whatever stands before it is still lit over it
-    const cut = (r: PoolRoom): void => void map.fill(0x000000, r.share, Math.round((r.x - ox) * ART) * up, Math.round((r.y - oy) * ART) * up, Math.round(r.w * ART) * up, Math.round(r.h * ART) * up);
+    // a room whose house is no body of this drawing is cut first, so whatever stands before it is still lit over it. A stamp and not `fill`: a fill takes the blend of the stamp before it,
+    // and after a light's box (MAX) black takes nothing. '__WHITE' is the engine's own 4 x 4 texture
+    const cut = (r: PoolRoom): void =>
+      void map.stamp('__WHITE', undefined, Math.round((r.x - ox) * ART) * up, Math.round((r.y - oy) * ART) * up, { tint: 0x000000, alpha: r.share, scaleX: (Math.round(r.w * ART) * up) / 4, scaleY: (Math.round(r.h * ART) * up) / 4, originX: 0, originY: 0, blendMode: Phaser.BlendModes.NORMAL });
     for (const r of rooms) if (!casters.some((cs) => cs.by === r.of)) cut(r);
     if (casters.length) {
       const all: CasterLight[] = lights.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
