@@ -128,6 +128,8 @@ export type Action =
   | { t: 'set_snare' | 'check_snare'; tile: Tile; at: Tile }
   | { t: 'craft'; recipe: string; at: Tile }
   | { t: 'eat'; item: string }
+  /** eat the one free dish a character gives each player (`npc.treat`), beside them: it never enters the bag */
+  | { t: 'treat'; npc: string; at: Tile }
   | { t: 'feed'; fire: string; item: string; at: Tile }
   /** build the player's own fire on `fire`, a free tile beside `at`, outside the town (G30) */
   | { t: 'kindle'; fire: Tile; at: Tile }
@@ -639,6 +641,8 @@ function act(ctx: Ctx, a: Action): void {
       return craft(ctx, a.recipe, a.at);
     case 'eat':
       return eat(ctx, a.item);
+    case 'treat':
+      return treat(ctx, a.npc, a.at);
     case 'feed':
       return feed(ctx, a.fire, a.item, a.at);
     case 'kindle':
@@ -1101,24 +1105,49 @@ function craft(ctx: Ctx, recipeId: string, at: Tile): void {
 
 function eat(ctx: Ctx, itemId: string): void {
   const { b, s } = ctx;
-  const item = b.items[itemId];
-  if (!item?.food) refuse('That is not something to eat.');
+  if (!b.items[itemId]?.food) refuse('That is not something to eat.');
   if ((s.player.bag[itemId] ?? 0) < 1) refuse('You do not have that.');
-  const cap = hpCap(b, s);
-  // only a food that does nothing but good can be too much; a bad fruit is eaten full or not
-  const hurts = item.food.hurt ?? 0;
-  if (hurts === 0 && s.player.hp >= cap) refuse('You are full.');
+  checkHungry(ctx, itemId);
+  removeItem(ctx, itemId, 1);
+  swallow(ctx, itemId);
+}
+
+/** Only a food that does nothing but good can be too much; a bad fruit is eaten full or not. */
+function checkHungry(ctx: Ctx, itemId: string): void {
+  const { b, s } = ctx;
+  if ((b.items[itemId]!.food!.hurt ?? 0) === 0 && s.player.hp >= hpCap(b, s)) refuse('You are full.');
+}
+
+/** What one of a food does to the body, wherever it came from. */
+function swallow(ctx: Ctx, itemId: string): void {
+  const { b, s } = ctx;
+  const item = b.items[itemId]!;
+  const food = item.food!;
   // a hearty eater gets more from a meal, not from a bandage; a body with nothing to digest gets less from food, never from a bandage (2026-10-23)
   const meal = item.kind === 'food';
   const fill = mulDiv(
-    mulDiv(item.food.satiety * 1000, 100 + (meal ? effectValue(b, s, 'meal_fill_pct') : 0), 100),
+    mulDiv(food.satiety * 1000, 100 + (meal ? effectValue(b, s, 'meal_fill_pct') : 0), 100),
     meal ? foodFillPermille(b, s) : 1000,
     1000,
   );
-  removeItem(ctx, itemId, 1);
-  s.player.hp = Math.min(cap, s.player.hp + fill);
+  s.player.hp = Math.min(hpCap(b, s), s.player.hp + fill);
   ctx.events.push({ e: 'eat', item: itemId, hp: s.player.hp });
+  const hurts = food.hurt ?? 0;
   if (hurts > 0) hurt(ctx, hurts * 1000, 'food');
+}
+
+/** The one free dish of a character, once for each player: eaten where it is given, so nothing enters the bag and no gold moves. */
+function treat(ctx: Ctx, npcId: string, at: Tile): void {
+  const { b, s } = ctx;
+  const gift = b.npcs[npcId]?.treat;
+  const tile = npcTile(b, npcId);
+  if (!gift || !tile) refuse('Nobody offers that.');
+  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  if (s.player.treated?.includes(npcId)) refuse('You already had that.');
+  // full, the offer is kept: it is not spent on a body that needs nothing
+  checkHungry(ctx, gift.item);
+  s.player.treated = [...(s.player.treated ?? []), npcId].sort();
+  swallow(ctx, gift.item);
 }
 
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {

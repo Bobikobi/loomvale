@@ -240,7 +240,12 @@ describe('lightning', () => {
     frame(0, 1);
     clock.silence();
     expect(frame(12, 13).lift).toBeGreaterThan(0);
+    expect(clock.rolls).toBe(0);
     expect(frame(12, 2 + strike.soundAtMs - strike.atMs).thunder).toBeUndefined();
+    // the thunder came all the same: whoever stands outside answers it once
+    expect(clock.rolls).toBe(1);
+    frame(12, 3 + strike.soundAtMs - strike.atMs);
+    expect(clock.rolls).toBe(1);
   });
 });
 
