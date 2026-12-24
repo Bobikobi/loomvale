@@ -1,8 +1,8 @@
 /** The dark storm by day (game/src/storm-light.ts, light.ts poolAt): the land's light, its grade, and the lamps and windows that come on with it. */
 import { describe, expect, test } from 'vitest';
 import { IDENTITY_GRADE } from '../src/grade-shader';
-import { GATES, houseLit, houseShare, houseWindowLights, lampLights, nightAt, poolAt, poolHour, windowLights } from '../src/light';
-import { STORM_LIGHT, dayGloom, stormGrade, stormLit, stormShare } from '../src/storm-light';
+import { GATES, PAINTED_POOL, houseLit, houseShare, houseWindowLights, lampLights, lampOf, nightAt, poolAt, poolGain, poolHour, windowLights } from '../src/light';
+import { STORM_LIGHT, dayGloom, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
 
 const VIEW = { x: 0, y: 0, width: 400, height: 300 };
 const LAMP = [{ x: 100, y: 100, head: 20 }];
@@ -22,6 +22,19 @@ describe('the storm by day', () => {
     expect(dark.elev).toBe(0.7);
     expect(stormGrade(IDENTITY_GRADE, 0)).toBe(IDENTITY_GRADE);
     expect(stormGrade(IDENTITY_GRADE, 1).sat).toBeCloseTo(STORM_LIGHT.sat, 9);
+  });
+
+  test('lets a lamp light the afternoon ground up to its own dry hour, never past it', () => {
+    // the river's flat ground at noon and at 15:30 (painted-light.json), and the storm's at 15:30
+    const noon = [0.92, 0.89, 0.84];
+    const dry = [1.24, 1.05, 0.92];
+    const dark = dry.map((x, c) => x * STORM_LIGHT.light[c]!);
+    const lift = (top: readonly number[]): number => (1 + poolGain(dark, 1, lampOf('lamp'), top)[0]) ** PAINTED_POOL.passes;
+    expect(stormTop(noon, dry)).toEqual(dry);
+    expect(stormTop(noon, [0.2, 0.2, 0.4])).toEqual(noon);
+    expect(lift(noon)).toBeLessThan(1.15);
+    expect(lift(stormTop(noon, dry))).toBeGreaterThan(1.45);
+    expect(dark[0]! * lift(stormTop(noon, dry))).toBeLessThanOrEqual(dry[0]! + 1e-9);
   });
 
   test('is none at night, which keeps its own dark, and moves in twentieths', () => {

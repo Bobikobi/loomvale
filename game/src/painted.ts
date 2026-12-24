@@ -90,7 +90,7 @@ import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } fro
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare } from './air';
-import { stormLit } from './storm-light';
+import { stormLit, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
@@ -1100,6 +1100,7 @@ export class PaintedMount {
   private readonly noonKept = new Kept<readonly [number, number, number]>();
   private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
   private readonly stormOnKept = new Kept<readonly [number, number, number]>();
+  private readonly stormTopKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -5101,6 +5102,17 @@ export class PaintedMount {
   /** The light on a flat patch of ground at noon (12:00, the table's row as applyLight reads it): no night pool lights the ground past it (light.ts poolGain, the owner's bar of 20.12). */
   noonLight(): readonly [number, number, number] {
     return this.flatAt(this.noonKept, NOON_MINUTE);
+  }
+  /** The most a street lamp or a lit window lights the ground to at `minute`: noon, and in a storm by day never under the same hour's own dry light (storm-light.ts stormTop). */
+  lampTop(minute = this.minuteNow()): readonly [number, number, number] {
+    const noon = this.noonLight();
+    if (this.stormNext <= 0 && this.storm <= 0) return noon;
+    const m = Math.floor(minute);
+    return this.stormTopKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, this.dryLight(m)));
+  }
+  /** The light on a flat patch of ground at a whole minute with no storm in it. */
+  private dryLight(m: number): readonly [number, number, number] {
+    return groundLightOf(dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m))).flat;
   }
   /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
   lampsOnLight(): readonly [number, number, number] {

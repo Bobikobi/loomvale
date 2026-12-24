@@ -29,5 +29,11 @@ export function stormLit<L extends { amb: readonly number[]; sun: readonly numbe
   return { ...l, amb: by(l.amb), sun: by(l.sun) };
 }
 
+/**
+ * The most a street lamp or a lit window may light the ground to in a storm by day (light.ts poolGain `top`): the noon light, or the same hour's light without the storm where that is brighter.
+ * The afternoon's dry ground (1.24 on red at 15:30) is brighter than noon's (0.92), so noon alone would leave a storm's lamp almost no light to give.
+ */
+export const stormTop = (noon: readonly number[], dry: readonly number[]): [number, number, number] => [0, 1, 2].map((c) => Math.max(noon[c]!, dry[c]!)) as [number, number, number];
+
 /** The hour's grade in a storm of `k`. The same row at 0. */
 export const stormGrade = (row: GradeRow, k: number): GradeRow => (k <= 0 ? row : { ...row, sat: row.sat * left(STORM_LIGHT.sat, k) });
