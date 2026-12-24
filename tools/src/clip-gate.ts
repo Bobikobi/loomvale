@@ -56,7 +56,8 @@
  *                                (today's game on the same walk) and the folders of the two builds, from the clip's folder. The gate
  *                                holds every walk sheet of both builds to origin/develop; one that differs, or a gait in `about`, fails.
  *                                `steps` is the 60 frames a second log of the clip beside it: a shipped walk that slides a foot more than
- *                                the bar of `step-slip` is then held to today's game. See `clip-gate-subject.ts`.
+ *                                the bar of `step-slip` is then held to today's game. Both logs carry `build`, the sha of the build
+ *                                they were taken on (`buildSha`). See `clip-gate-subject.ts`.
  *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
  *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
  *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a

@@ -16,7 +16,8 @@
  * The sheet is one cycle of the gait: two steps, or the meta's `steps_per_cycle`.
  *
  * The log is `{ rows: [...] }`, one row a frame: `tex` and `frame` (sheet and picture), `flip`, `x` (the body's place, world units), `dw` (the cell's drawn width in the same units), `ox` (the
- * anchor's share of the cell), `bpx`, `bpy` and `speed` (the body's place in art px, art px a second), `moving`, `take`.
+ * anchor's share of the cell), `bpx`, `bpy` and `speed` (the body's place in art px, art px a second), `moving`, `take`. Beside `rows`, `build` is the build it was taken on (`buildSha`,
+ * `clip-gate-subject.ts`): owed only where two takes are held to each other.
  */
 import type { PNG } from 'pngjs';
 
@@ -323,7 +324,7 @@ export interface StepsToday {
 }
 
 /** What the clip's take is held to by today's: the most today's walk slides at any moment of its picture change. `problem` when the two takes cannot stand beside each other. */
-function besideToday(ours: StepSlip, today: StepsToday, cells: readonly Cell[], stepsPerCycle: number): { problem: string } | { own: StepSlip; most: { median: number; worst: number }; lost: boolean } {
+function besideToday(ours: StepSlip, today: StepsToday, cells: readonly Cell[], stepsPerCycle: number): { problem: string } | { own: StepSlip; most: { median: number; worst: number }; readings: number; lost: boolean } {
   if (today.problem !== undefined) return { problem: today.problem };
   if (today.log === undefined) return { problem: 'compare.steps names no log of the clip beside it' };
   if (!today.shipped(ours.tex)) return { problem: `--sheet is not develop's picture of ${ours.tex}` };
@@ -335,8 +336,11 @@ function besideToday(ours: StepSlip, today: StepsToday, cells: readonly Cell[], 
     if (Math.abs(own.speed - ours.speed) > 0.02 * own.speed) return { problem: `the take beside it goes ${own.speed.toFixed(1)} art px a second, this one ${ours.speed.toFixed(1)}` };
     if (Math.abs(own.step - ours.step) > SAME_STEP * own.step) return { problem: `a step covers ${own.step.toFixed(1)} art px in the take beside it, ${ours.step.toFixed(1)} in this one` };
     const reads = [own, ...Array.from({ length: MOMENTS }, (_, i) => readSteps(relaid(rows, own, cells.length, stepsPerCycle, i / MOMENTS), cells, stepsPerCycle))];
-    const slid = reads.map(slidOf);
-    return { own, most: { median: Math.max(...slid.map((v) => v.median)), worst: Math.max(...slid.map((v) => v.worst)) }, lost: reads.some(lost) };
+    // the feet of today's walk are not told apart when its own take says so, or most of its moments; one odd moment excuses nobody, and a walk that is read well is judged by its good readings only
+    const unread = lost(own) || reads.filter(lost).length * 2 > reads.length;
+    const kept = unread ? reads : reads.filter((r) => !lost(r));
+    const slid = kept.map(slidOf);
+    return { own, most: { median: Math.max(...slid.map((v) => v.median)), worst: Math.max(...slid.map((v) => v.worst)) }, readings: kept.length, lost: unread };
   } catch (error) {
     return { problem: `the log of the clip beside it: ${why(error)}` };
   }
@@ -415,12 +419,12 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
         if (beside === undefined) add('step-slip', passes, seen, slipBar);
         else if ('problem' in beside) add('step-slip', false, { ...seen, today: beside.problem }, slipBar);
         else {
-          const { own, most } = beside;
+          const { own, most, readings } = beside;
           // feet the reader does not tell apart in today's walk either count neither for nor against the clip
           const held = (!lost(read) || beside.lost) && slid.median <= most.median + 1e-9 && slid.worst <= most.worst + 1e-9;
           const shipped = slidOf(own).worst > STEP_SLID_MAX_ART_PX ? `the shipped walk itself is over the bar of ${STEP_SLID_MAX_ART_PX} art px; this clip is not about it` : `the shipped walk is within the bar of ${STEP_SLID_MAX_ART_PX} art px`;
           add('step-slip', held, { ...seen, today: { slid_art_px: cut(slidOf(own)), at_most: cut(most), stances: own.stances, steps: Number(own.steps.toFixed(1)) }, shipped },
-            `a clip not about its walk: the drawing slides a planted foot at most ${STEP_SLID_MAX_ART_PX} art px, or no more than today's game on the same walk (today.at_most: its take read at ${MOMENTS} moments of the picture change)`);
+            `bar ${cut(most).worst} = today's highest of ${readings} readings (its own take, and that take at up to ${MOMENTS} moments of the picture change): no worse than today, not a good number; a clip about its walk is held to ${STEP_SLID_MAX_ART_PX} art px`);
         }
       } catch (error) {
         add('step-slip', false, why(error), slipBar);

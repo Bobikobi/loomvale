@@ -245,11 +245,20 @@ describe("step-slip of a clip about something else, beside today's game", () => 
 
   test('the walk as it ships fails alone and passes beside itself, both numbers printed', () => {
     expect(line(ours)).toMatchObject({ pass: false, value: { slid_art_px: { worst: 2.71 } } });
-    expect(line(ours, beside())).toMatchObject({ pass: true, value: { slid_art_px: { worst: 2.71 }, today: { slid_art_px: { worst: 2.71 }, at_most: { median: 0, worst: 2.71 } }, shipped: expect.stringContaining('itself is over the bar') } });
+    expect(line(ours, beside())).toMatchObject({ pass: true, value: { slid_art_px: { worst: 2.71 }, today: { slid_art_px: { worst: 2.71 }, at_most: { median: 0, worst: 2.71 } }, shipped: expect.stringContaining('itself is over the bar') }, bar: expect.stringContaining("bar 2.71 = today's highest of 65 readings") });
   });
 
   test('feet the reader does not tell apart in either take are printed and do not count', () => {
     expect(line(was, beside(ours))).toMatchObject({ pass: true, value: { stances: 38, unread: expect.stringContaining('38 planted feet'), today: { stances: 37 } } });
+  });
+
+  test('one odd moment of a walk that is read well excuses no clip, nor does its reading raise the bar', () => {
+    // the stances of today fall apart in the last quarter only: 1.5 a step is passed at a few moments, not by the take itself
+    const today = take({ frames: 400 }).map((r, i) => ({ ...r, x: r.x + Math.floor(Math.max(0, i - 288) / 6) * 8 }));
+    const alone = line(today, undefined, run).value as { unread?: string };
+    const split = take().map((r, i) => ({ ...r, x: r.x + Math.floor(i / 6) * 8 }));
+    expect(alone.unread).toBeUndefined();
+    expect(line(split, beside(today), run).pass).toBe(false);
   });
 
   test("such feet count against the clip when today's walk is read well at every moment", () => {
