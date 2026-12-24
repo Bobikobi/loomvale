@@ -552,6 +552,8 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     }
     case 'discover':
       return { text: `New in your journal: ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: 'info' };
+    case 'node':
+      return { text: `Learned: ${treeNode(b, e.node)?.node.name ?? e.node}`, tone: 'good' };
     case 'learn':
       return { text: `New recipe: ${b.recipes[e.recipe]?.title ?? e.recipe}`, tone: 'good' };
     case 'quest':
