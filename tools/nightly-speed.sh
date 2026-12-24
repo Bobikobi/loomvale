@@ -12,6 +12,8 @@ DIST=${1:-game/dist}
 OUT=${2:-.scratch/nightly-speed/$(date +%Y-%m-%d)}
 mkdir -p "$OUT"
 export E2E_GPU=1
+# a second run into the same folder must not read the first one's figures for a step that fails
+rm -f "$OUT/counter-gate.json" "$OUT/speed-lines.json" "$OUT/history-report.md"
 # the build's id is taken before anything runs and kept in the night's folder; with none, the night is measured and not compared
 pnpm -s night:history commit --dist "$DIST" ${3:+--commit "$3"} > "$OUT/commit.txt" 2> "$OUT/commit.err" || rm -f "$OUT/commit.txt"
 worst=0

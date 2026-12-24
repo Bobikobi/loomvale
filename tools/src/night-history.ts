@@ -13,7 +13,7 @@
  * A build holds no commit id of its own: `pnpm remote` writes it as `sha` in result.json, one folder above the build. Any other build needs `--commit`, and nothing is read from the
  * checkout: that is the tool's commit, not the build's. A night with no id is kept as `unknown` and compared with nothing.
  *
- * Exit codes: 0 no rise, 1 a rise, 2 bad use, 3 no commit id.
+ * Exit codes: 0 no rise, 1 a rise, 2 bad use, 3 no commit id, or a file that cannot be read (no verdict, never a rise).
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -363,4 +363,14 @@ export function main(argv: readonly string[]): number {
   return notes.some((n) => n.kind === 'rise') ? 1 : commit === 'unknown' ? 3 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
+/** Exit 1 means a rise and nothing else: a half-written file is no verdict. */
+export function exitCodeOf(argv: readonly string[]): number {
+  try {
+    return main(argv);
+  } catch (err) {
+    console.error(`night history: ${err instanceof Error ? err.message : String(err)}`);
+    return 3;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(exitCodeOf(process.argv.slice(2)));

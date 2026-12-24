@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { addToHistory, commitOf, compare, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
+import { addToHistory, commitOf, compare, exitCodeOf, historyFile, keptCommit, pullsBetween, readHistory, reportOf, rowsOf, showOf, standingFault, type Definitions, type Run } from '../src/night-history';
 import type { NightRow } from '../src/night-rows';
 
 const A = 'a'.repeat(40);
@@ -67,6 +67,11 @@ describe('a night\'s folder', () => {
     addToHistory(file, rows);
     addToHistory(file, rows);
     expect(readHistory(file)).toHaveLength(5);
+  });
+  test('a half-written night file is no verdict, never a rise', () => {
+    const dir = temp();
+    writeFileSync(join(dir, 'speed-lines.json'), '{"runs": [');
+    expect(exitCodeOf(['add', '--night', dir, '--commit', A, '--history', join(dir, 'h.jsonl')])).toBe(3);
   });
   test('before #1930 the standing counts are void', () => {
     expect(standingFault('body.place(at)')).toMatch(/waking place/);
