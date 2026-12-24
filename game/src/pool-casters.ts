@@ -7,11 +7,13 @@
  * body (CASTER_LIGHT). The pool (painted-pool.ts) turns the share into each light's colour and lays the caster over its map after the ground's pools, so a body never
  * refills a light's box: only its own rectangle is worked.
  */
-import { type CastBox, FALLOFF, type Sun, bandOf, maskOfAlpha, shadowOf } from './cast';
+import { type CoverOpening, isOpen } from './cover-open';
+import { type CastBox, FALLOFF, ROUND, type Sun, bandOf, roundHalf } from './cast';
 import type { GradeTop } from './grade-shader';
-import { SHARE_STEPS, composeShadows } from './her-shadow';
+import { HER_SHADOW, SHARE_STEPS, fadeAlong } from './her-shadow';
 import { SQUASH } from './ring';
 import { CASTER_LIGHT, FLAME_LEVELS, bodyHigh, bodyMean, GLASS, type Hand, OWN_LIGHT, PAINTED_LIGHTS, type PaintedLightKind, lampOf, lightDepth, lightNow, noonBound, poolGain, poolSmoothLevel, poolTexelValue } from './light';
+import type { LightRows, RowReach } from './painted-stand';
 import { type SheetColours, coloursOf } from './sheet-colours';
 
 export { type SheetColours, coloursOf, coloursSteps } from './sheet-colours';
@@ -32,6 +34,8 @@ export interface SheetMaps {
   glass?: Uint8Array;
   /** the normal map is the sheet's own size, a normal a pixel (a painted land's pieces: their relief, `objects-n`), not half of it */
   full?: boolean;
+  /** the ground row each pixel stands over (`aw` x `ah`, rows from the body's one foot row: painted-stand.ts lightRows), for a piece whose parts stand on rows of their own; absent, the whole body stands on its foot */
+  rows?: LightRows;
 }
 
 /** Every colour at five bits a channel (r, g, b), each at the middle of its step: the table `coloursNear` points into, made once. */
@@ -60,6 +64,11 @@ export function coloursNear(rgba: ArrayLike<number>, n: number): SheetColours {
 export function glowTexel(base: readonly number[], passes: number): number {
   const b = (c: number) => backLift(1, 1 / Math.max(1e-3, base[c]!), passes);
   return (0xff000000 | (b(2) << 16) | (b(1) << 8) | b(0)) >>> 0;
+}
+
+/** The light a flame's pixel is lifted from to its drawn colour (glowTexel): the flat ground's under what is multiplied over it, never the whole sun's, which a flame does not face. */
+export function flameBase(base: readonly number[], veil: readonly number[] | undefined): readonly number[] {
+  return veil ? base.map((v, c) => v * veil[c]!) : base;
 }
 
 /**
@@ -134,6 +143,9 @@ export function casterShadeHeight(view: Pick<CasterView, 'groundX'>, foot: numbe
   return view.groundX === undefined ? foot - top : rectH;
 }
 
+/** Where a piece's parts stand, as the reach test reads them (LightRows). */
+type Reach = Pick<LightRows, 'all' | 'reach'>;
+
 /** One caster on the land's art grid: its rectangle (art px of the land), its feet's row, its opaque pixels, their normals (right, up, toward the viewer) and their centre. */
 export interface CasterRaster {
   x: number;
@@ -157,6 +169,14 @@ export interface CasterRaster {
   glass?: Uint8Array;
   /** it lies on the ground (CasterView.lying) */
   lying?: boolean;
+  /** the ground row under each opaque texel (`SheetMaps.rows`, as `foot`): what the pool's light reads; absent on a body that stands whole on `foot`. Its shadows, its contact and its own lamp read `foot` */
+  feet?: Int32Array;
+  /** the body of its own each opaque texel belongs to (LightRows.body): lit against that body's own mean and centre, so a yard's light is not taken from the wall behind it; 0 baked ground, which takes the pool's level as the ground beside it does */
+  body?: Uint8Array;
+  /** each of them: its centre, the mean of its feet, its texels and the raster columns it spans (body 0's are not read) */
+  bodies?: { cx: number; cy: number; foot: number; n: number; i0: number; i1: number }[];
+  /** which of them stand where (`SheetMaps.rows`), from the raster's corner */
+  rows?: Reach;
 }
 
 /** A light as the casters read it: its pool's centre (art px of the land), its full radius now, and whether she holds it. */
@@ -194,7 +214,8 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
   const r: CasterRaster =
     into && into.mask.length >= size
       ? into
-      : { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0 };
+      : // every field named at once and in one order, so a body of parts and a whole one stay one kind of object to the loops that read them texel by texel
+        { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
   r.x = x;
   r.y = y;
   r.w = w;
@@ -215,6 +236,15 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     if (!r.glass || r.glass.length < size) r.glass = new Uint8Array(Math.max(size, r.mask.length));
     r.glass.fill(0, 0, size);
   } else r.glass = undefined;
+  const rows = maps.rows;
+  r.rows = rows;
+  if (!rows) r.feet = r.body = r.bodies = undefined;
+  else if (!r.feet || !r.body || r.feet.length < size) {
+    r.feet = new Int32Array(Math.max(size, r.mask.length));
+    r.body = new Uint8Array(r.feet.length);
+  }
+  // a body's texels: how many, their columns, rows and feet summed, their first and last column
+  const sums = rows && new Float64Array(rows.bodies * 6);
   let ax = 0;
   let ay = 0;
   let an = 0;
@@ -259,6 +289,15 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
       const k = j * w + i;
       r.mask[k] = 1;
       if (r.noCast && v.castless!.some((b) => px - v.cutX >= b[0] && px - v.cutX <= b[2] && py - v.cutY >= b[1] && py - v.cutY <= b[3])) r.noCast[k] = 1;
+      if (rows) {
+        const foot = (r.feet![k] = r.foot + rows.d[at]!);
+        const b = (r.body![k] = rows.body[at]!) * 6;
+        if (!sums![b]!++ || i < sums![b + 4]!) sums![b + 4] = i;
+        if (i > sums![b + 5]!) sums![b + 5] = i;
+        sums![b + 1]! += i;
+        sums![b + 2]! += j;
+        sums![b + 3]! += foot;
+      }
       if (r.glow) r.glow[k] = maps.glow![at]!;
       if (r.glass) r.glass[k] = maps.glass![at]!;
       const sx = maps.normal[q]! / 127.5 - 1;
@@ -289,6 +328,13 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     }
   }
   r.count = an;
+  if (sums) {
+    r.bodies = [];
+    for (let b = 0; b < sums.length; b += 6) {
+      const m = sums[b]! || 1;
+      r.bodies.push({ cx: x + sums[b + 1]! / m + 0.5, cy: y + sums[b + 2]! / m + 0.5, foot: sums[b + 3]! / m, n: sums[b]!, i0: sums[b + 4]!, i1: sums[b + 5]! });
+    }
+  }
   r.cx = x + (an ? ax / an : w / 2) + 0.5;
   r.cy = y + (an ? ay / an : h / 2) + 0.5;
   return r;
@@ -304,6 +350,8 @@ export interface CasterCover {
   aw: number;
   ah: number;
   step?: 1 | 4;
+  /** the see-through opening in it, for the body it is thinned for: inside, that body keeps its own light (cover-open.ts); left out, none */
+  open?: CoverOpening;
 }
 
 /**
@@ -314,6 +362,10 @@ export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art
   let taken = 0;
   for (const c of covers) {
     const v = c.view;
+    const hole = c.open;
+    // the opening's corner in the raster's own texels
+    const hx = hole ? Math.round((hole.x - ox) * art) - r.x : 0;
+    const hy = hole ? Math.round((hole.y - oy) * art) - r.y : 0;
     const step = c.step ?? 1;
     const at = step - 1;
     const i0 = Math.max(0, Math.floor((v.bx - ox) * art) - r.x);
@@ -334,6 +386,7 @@ export function coverCaster(r: CasterRaster, covers: readonly CasterCover[], art
         const px = Math.floor(v.cutX + fu * v.cutW);
         if (px < 0 || px >= c.aw) continue;
         if (c.alpha[(py * c.aw + px) * step + at]! < 128) continue;
+        if (hole && isOpen(hole, i - hx, j - hy)) continue;
         r.mask[k] = 0;
         taken++;
       }
@@ -380,6 +433,8 @@ export interface ReadyLight {
   midx?: number;
   sx?: number;
   base?: Float32Array;
+  /** `dc` and `mean` of each body the piece holds (CasterRaster.bodies), read in their place */
+  parts?: { gx: number; gy: number; gh: number; dc: number; mean: number; n: number }[];
 }
 
 /** The night's relief normal of pixel `k` (the map's slope times CASTER_LIGHT.relief), into `out`. */
@@ -394,18 +449,18 @@ function reliefOf(r: CasterRaster, k: number, out: Float64Array): void {
 }
 
 /**
- * What pixel (sx, sy) of a caster with the relief normal `n` takes from light `L`: a half Lambert (0 facing straight away, 1 facing it, so a light beside or behind turns the
+ * What pixel (sx, sy) of a caster with the relief normal `n` takes from the light over (gx, gy) at height `gh`, `dc` its distance to the middle of the body: a half Lambert (0 facing straight away, 1 facing it, so a light beside or behind turns the
  * body smoothly with no seam where the normal crosses it), times the light's fall-off across the body (the square of the body centre's distance to it over this pixel's, clamped).
  */
-function shadeOf(r: CasterRaster, sx: number, sy: number, n: Float64Array, L: Omit<ReadyLight, 'mean' | 'table' | 'x' | 'y'>): number {
+function shadeOf(r: CasterRaster, foot: number, sx: number, sy: number, n: Float64Array, gx: number, gy: number, gh: number, dc: number): number {
   const T = CASTER_LIGHT;
   // its direction from this pixel in the sprite's frame: right, up, toward the viewer (a light standing south of the feet is in front); for a piece lying on the ground, up
   // the picture is north on the ground and the light stands over it toward the viewer (a ring's inner faces turn to the flame in its middle)
-  const lx = L.gx - sx;
-  const ly = r.lying ? sy - L.gy : L.gh - (r.foot - sy);
-  const lz = r.lying ? L.gh : L.gy - r.foot;
+  const lx = gx - sx;
+  const ly = r.lying ? sy - gy : gh - (foot - sy);
+  const lz = r.lying ? gh : gy - foot;
   const d = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
-  const q = L.dc / d;
+  const q = dc / d;
   const fo = Math.max(T.foLow, Math.min(T.foHigh, q * q));
   return fo * (0.5 + 0.5 * ((n[0]! * lx + n[1]! * ly + n[2]! * lz) / d));
 }
@@ -437,6 +492,8 @@ export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Ui
 /** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
 const PIECE_RIM = 2;
 const NORMAL = new Float64Array(3);
+/** A part of a piece under this many texels has its mean shade read from each of them. */
+const SMALL_PART = 400;
 /** A quarter tile in art px: a lamp's pool centre this close to a lamp post's foot is that post's own lamp. */
 const OWN_POST = 16;
 /** The art px past a light's radius the reach test of `steadyKeyFor` still counts it in (the table runs `ceil(4R) + 2` quarter steps, its last ones 0): a rounding margin, no more. */
@@ -448,11 +505,33 @@ const REACH_EDGE = 1;
  * pixel level 0 for it.
  */
 export function outOfReach(r: CasterRaster, L: CasterLight): boolean {
-  const dx = Math.max(0, r.x - 1 - L.x, L.x - (r.x + r.w + 1));
-  const g0 = r.lying ? (r.y - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (r.y - r.foot);
-  const g1 = r.lying ? (r.y + r.h + 1 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (r.y + r.h + 1 - r.foot);
+  return !withinReach(L, { x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h, foot: r.foot, rows: r.rows }, r.lying === true, L.R + REACH_EDGE);
+}
+
+/** How near a texel in the box x0..x1, y0..y1 standing over the ground rows f0..f1 can lie to light `L`: sideways to the box, down by the ground distance (lying: all ground). */
+function nearestIn(L: { x: number; y: number }, x0: number, x1: number, y0: number, y1: number, f0: number, f1: number, lying: boolean): number {
+  const dx = Math.max(0, x0 - 1 - L.x, L.x - (x1 + 1));
+  const g0 = lying ? (y0 - L.y) / SQUASH : (f0 - L.y) / SQUASH + (y0 - f0);
+  const g1 = lying ? (y1 + 1 - L.y) / SQUASH : (f1 - L.y) / SQUASH + (y1 + 1 - f1);
   const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
-  return Math.hypot(dx, Math.max(0, dy)) >= L.R + REACH_EDGE;
+  return Math.hypot(dx, Math.max(0, dy));
+}
+
+/** `nearestIn` for one part of a piece at `b`: a texel past the piece's last column or row reads the pixel beside it (EDGE_TAPS), so its box ends a texel later. */
+function partWithin(L: { x: number; y: number }, b: SteadyBounds, p: RowReach, R: number): boolean {
+  return nearestIn(L, b.x0 + p.x0, b.x0 + p.x1 + 2, b.y0 + p.y0, b.y0 + p.y1 + 2, b.foot + p.g0, b.foot + p.g1, false) < R;
+}
+
+/**
+ * Whether a texel of a body in bounds `b` can lie within `R` of light `L`: the one reach both the fill (outOfReach) and a piece's key (steadyKeyFor) read. A piece whose parts stand on rows
+ * of their own (`b.rows`) is within when one of its parts is; a light past the bounds of them all is past each, so most lights cost one test. Read every frame: it makes nothing.
+ */
+export function withinReach(L: { x: number; y: number }, b: SteadyBounds, lying: boolean, R: number): boolean {
+  const rows = lying ? undefined : b.rows;
+  if (!rows) return nearestIn(L, b.x0, b.x1, b.y0, b.y1, b.foot, b.foot, lying) < R;
+  if (!partWithin(L, b, rows.all, R)) return false;
+  for (const p of rows.reach) if (partWithin(L, b, p, R)) return true;
+  return false;
 }
 
 /**
@@ -476,12 +555,32 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
     let n = 0;
     const own = Lt.high !== undefined && (Lt.of !== undefined ? Lt.of === piece : post && Math.abs(Lt.x - r.cx) <= OWN_POST && Math.abs(Lt.y - r.foot) <= OWN_POST);
     const away = !own && outOfReach(r, Lt);
-    for (let k = 0; !away && k < r.w * r.h; k += 2) {
-      if (!r.mask[k]) continue;
-      reliefOf(r, k, NORMAL);
-      sum += shadeOf(r, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, L);
-      n++;
+    const parts = r.bodies?.map((b) => ({ gx, gy, gh, dc: Math.hypot(gx - b.cx, gh - (b.foot - b.cy), gy - b.foot) || 1, mean: 0, n: 0 }));
+    const px = r.w * r.h;
+    if (!away && !parts) {
+      for (let k = 0; k < px; k += 2) {
+        if (!r.mask[k]) continue;
+        reliefOf(r, k, NORMAL);
+        sum += shadeOf(r, r.foot, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, gx, gy, gh, L.dc);
+        n++;
+      }
+    } else if (!away && parts) {
+      // every other texel, as a whole body's; a small part (a post, a pale) by every one of its own, and none of the baked ground's, whose mean nothing reads
+      const small = r.bodies!.map((b) => b.n < SMALL_PART);
+      const mask = r.mask;
+      const body = r.body!;
+      const feet = r.feet!;
+      for (let k = 0; k < px; k++) {
+        if (!mask[k]) continue;
+        const b = body[k]!;
+        if (b === 0 || ((k & 1) !== 0 && !small[b])) continue;
+        const p = parts[b]!;
+        reliefOf(r, k, NORMAL);
+        p.mean += shadeOf(r, feet[k]!, r.x + (k % r.w), r.y + Math.floor(k / r.w), NORMAL, gx, gy, gh, p.dc);
+        p.n++;
+      }
     }
+    if (parts) for (const p of parts) p.mean /= p.n || 1;
     // a lamp lights its own post (`post`: a lamp's post, its foot within a quarter tile of the lamp's pool centre) from its glass, bounded (OWN_LIGHT): its level falls off from
     // the flame over the flame's height, so the foot takes none of it; any other body standing there takes the lamp's light as the pool lights the ground
     // a lit window lights its own house the same way, from its glass (`of`, the house's `piece`; queue 413, the owner 13.12 23:0x): only the house that draws it, never by
@@ -495,9 +594,9 @@ export function readyLights(r: CasterRaster, lights: readonly CasterLight[], pos
       // first pair); a lamp's stays the flame's height, as on develop
       const reach = Math.max(1, (Lt.of !== undefined ? Math.min(gh, Lt.R) : gh) * OWN_LIGHT.reach);
       const glass = Lt.of !== undefined && Lt.glass ? { top: fy - Lt.glass[2] - Lt.glass[1] - 1, half: [Lt.glass[0], Lt.glass[1]] as const, mid: fy - Lt.glass[2], midx: Lt.x + Lt.glass[3], sx: Math.max(1, reach / (OWN_LIGHT.side * Math.max(1, Lt.glass[0]))), base: smoothOf(Lt.R) } : {};
-      return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass };
+      return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(reach), mean: n ? sum / n : 0, own: true, fy, ...glass, parts };
     }
-    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, ...(away ? { out: true } : {}) };
+    return { x: Lt.x, y: Lt.y, ...L, table: smoothOf(Lt.R), mean: n ? sum / n : 0, out: away || undefined, parts };
   });
 }
 
@@ -513,8 +612,11 @@ function liftOf(top: number, wsum: number, ssum: number, high: number): number {
  * shade over the body's mean shade, each light weighted by its level there, less 1), clamped to CASTER_LIGHT.low..`high` (light.ts bodyHigh).
  */
 export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLight[], levels: Float32Array, plain?: { top: number; share: number }, high = bodyHigh()): number {
-  const sx = r.x + (k % r.w);
-  const sy = r.y + Math.floor(k / r.w);
+  return lightAt(r, k, r.x + (k % r.w), r.y + Math.floor(k / r.w), r.feet ? r.feet[k]! : r.foot, r.body ? r.body[k]! : -1, lights, levels, plain, high);
+}
+
+/** `lightCaster` for the texel `k` at column `sx`, row `sy` of the land, standing over the row `foot`; `own` its body of the piece (CasterRaster.body), -1 where the piece is one body. */
+function lightAt(r: CasterRaster, k: number, sx: number, sy: number, foot: number, own: number, lights: readonly ReadyLight[], levels: Float32Array, plain: { top: number; share: number } | undefined, high: number): number {
   reliefOf(r, k, NORMAL);
   let top = 0;
   let wsum = 0;
@@ -541,7 +643,7 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     // the ground's distance down from the light to the body's foot counts 1 / SQUASH (the pool lies at the camera's slant, light.ts poolGroundDistance); a standing body's own
     // height over its foot does not lie on the ground and counts as it is, so a body drawn r x SQUASH above the light is lit as one r to its side; a lying one is all ground
     // its own light runs from the flame, its height over the foot, across the body as drawn (OWN_LIGHT)
-    const ground = r.lying ? (sy + 0.5 - L.y) / SQUASH : (r.foot - L.y) / SQUASH + (sy + 0.5 - r.foot);
+    const ground = r.lying ? (sy + 0.5 - L.y) / SQUASH : (foot - L.y) / SQUASH + (sy + 0.5 - foot);
     let lev: number;
     let lev0: number;
     if (L.own && L.base) {
@@ -566,15 +668,22 @@ export function lightCaster(r: CasterRaster, k: number, lights: readonly ReadyLi
     }
     levels[i] = lev;
     if (lev <= 0) continue;
-    const shade = shadeOf(r, sx, sy, NORMAL, L);
+    // against the body the texel belongs to, where the piece holds more than one
+    const at = own < 0 ? L : L.parts![own]!;
+    const shade = shadeOf(r, foot, sx, sy, NORMAL, L.gx, L.gy, L.gh, at.dc);
     if (lev > top) top = lev;
-    wsum += lev * L.mean;
+    wsum += lev * at.mean;
     ssum += lev * shade;
     if (plain && lev0 > 0) {
       if (lev0 > top0) top0 = lev0;
-      wsum0 += lev0 * L.mean;
+      wsum0 += lev0 * at.mean;
       ssum0 += lev0 * shade;
     }
+  }
+  // baked ground lies in the pool as the ground beside it: the level, turned by nothing
+  if (own === 0) {
+    if (plain) plain.top = plain.share = top0;
+    return top;
   }
   if (plain) {
     plain.top = top0;
@@ -685,11 +794,11 @@ export function kneeTexel(texel: number, c: Float32Array, ci: number, base: read
 }
 
 /**
- * A lit body's texels into `out` (0xAABBGGRR, `stride` a row; the texels off the mask and on the rim left as they are): a flame's pixel as drawn (glowTexel), else every
+ * A lit body's texels into `out` (0xAABBGGRR, `stride` a row; the texels off the mask and on the rim left as they are): a flame's pixel as drawn (glowTexel, from `flame`, the light it stands in; left out, `base`), else every
  * light's colour at the body's share (casterTexel, her shade's `keep`), a lamp's lit glass (`lit`: glassTexel, warmerTexel), then held under white (kneeTexel over `kneeBase`,
  * the evening's grade `top`) where the sheet's colours are known. `base` is the pool's night light; `lift` liftTable(passes). The CPU fill, and the GPU body light's oracle.
  */
-export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array }, out: Uint32Array, stride: number): void {
+export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint8Array[], lutMax: number, base: readonly number[], kneeBase: readonly number[], lift: Float32Array, passes: number, top: GradeTop | undefined, more: { rim?: Uint8Array; lit?: { tint: readonly number[]; burn: number }; keep?: Float32Array; flame?: readonly number[] }, out: Uint32Array, stride: number): void {
   const { rim, lit, keep } = more;
   const n = body.n;
   let glow: number | undefined;
@@ -697,9 +806,9 @@ export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint
     for (let i = 0; i < r.w; i++) {
       const k = j * r.w + i;
       if (!r.mask[k] || rim?.[k]) continue;
-      // a flame's pixel shows as drawn, held under white as the rest
+      // a flame's pixel shows as drawn: a light takes neither the hour nor the knee, which reads a body by the whole sun and left a flame none of its lift at dusk
       let t: number;
-      if (r.glow?.[k]) t = glow ??= glowTexel(base, passes);
+      if (r.glow?.[k]) t = glow ??= glowTexel(more.flame ?? base, passes);
       else {
         t = casterTexel(body.share[k]!, body.levels, n, luts, lutMax, k * n, keep);
         // a lamp's lit glass: its heart as painted, the rest the warmer of its lit painting and the light's colour (glassTexel, warmerTexel)
@@ -708,7 +817,7 @@ export function bodyTexels(r: CasterRaster, body: BodyLight, luts: readonly Uint
           t = r.glass![k] === 2 ? g : warmerTexel(t, g, r.c!, k * 3, base, lift);
         }
       }
-      out[j * stride + i] = r.c ? kneeTexel(t, r.c, k * 3, kneeBase, lift, passes, top) : t;
+      out[j * stride + i] = r.c && !r.glow?.[k] ? kneeTexel(t, r.c, k * 3, kneeBase, lift, passes, top) : t;
     }
   }
 }
@@ -789,23 +898,29 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
   const share = into && into.share.length >= size ? into.share : new Float32Array(size);
   const levels = into && into.levels.length >= size * n ? into.levels : new Float32Array(size * Math.max(1, n));
   const lv = new Float32Array(Math.max(1, n));
-  let sumTop = 0;
-  let sumShare = 0;
+  // the sums a body: one for the whole piece, or one for each body it holds (CasterRaster.body)
+  const nb = r.bodies?.length ?? 1;
+  const sumTop = new Float64Array(nb);
+  const sumShare = new Float64Array(nb);
   // the body's mean lift is held to the plain levels as develop's pool gives them, without a window's own light (lightCaster `plain`), so the window lifts only its own reach
   const plain = { top: 0, share: 0 };
-  for (let k = 0; k < size; k++) {
-    if (!r.mask[k]) continue;
-    const v = lightCaster(r, k, lights, lv, plain, high);
-    for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
-    share[k] = v;
-    sumTop += plain.top;
-    sumShare += plain.share;
+  const feet = r.feet;
+  const body = r.body;
+  for (let j = 0, k = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++, k++) {
+      if (!r.mask[k]) continue;
+      const own = body ? body[k]! : -1;
+      const v = lightAt(r, k, r.x + i, r.y + j, feet ? feet[k]! : r.foot, own, lights, lv, plain, high);
+      for (let l = 0; l < n; l++) levels[k * n + l] = lv[l]!;
+      share[k] = v;
+      const b = own < 0 ? 0 : own;
+      sumTop[b]! += plain.top;
+      sumShare[b]! += plain.share;
+    }
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
-  if (sumShare > 1e-6) {
-    const f = (sumTop / sumShare) * bodyMean(twin, built);
-    if (Math.abs(f - 1) > 1e-9) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f;
-  }
+  const f = sumShare.map((s, b) => (s > 1e-6 ? (sumTop[b]! / s) * (r.bodies && b === 0 ? 1 : bodyMean(twin, built)) : 1));
+  if (f.some((v) => Math.abs(v - 1) > 1e-9)) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f[r.bodies ? r.body![k]! : 0]!;
   return { share, levels, n };
 }
 
@@ -916,6 +1031,8 @@ export interface SteadyBounds {
   y0: number;
   y1: number;
   foot: number;
+  /** as CasterRaster.rows */
+  rows?: Reach;
 }
 
 /**
@@ -930,12 +1047,7 @@ export function steadyKeyFor(s: { all: readonly CasterLight[]; parts: readonly s
   const out: string[] = [];
   for (let i = 0; i < s.all.length; i++) {
     const L = s.all[i]!;
-    // the nearest a texel of the piece can lie to the light: sideways to the bounds, down by the ground distance (standing: the foot's ground plus the texel's rows from the foot; lying: all ground)
-    const dx = Math.max(0, b.x0 - 1 - L.x, L.x - (b.x1 + 1));
-    const g0 = lying ? (b.y0 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y0 - b.foot);
-    const g1 = lying ? (b.y1 + 1 - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (b.y1 + 1 - b.foot);
-    const dy = g0 <= 0 && g1 >= 0 ? 0 : Math.min(Math.abs(g0), Math.abs(g1)) - 1;
-    if (L.of !== undefined || Math.hypot(dx, Math.max(0, dy)) < L.R + REACH_EDGE + (L.high !== undefined ? OWN_POST : 0)) out.push(s.parts[i]!);
+    if (L.of !== undefined || withinReach(L, b, lying, L.R + REACH_EDGE + (L.high !== undefined ? OWN_POST : 0))) out.push(s.parts[i]!);
   }
   return `${out.join(';')}|${s.tail}`;
 }
@@ -1118,49 +1230,171 @@ export interface HerShade {
   s: Uint8Array;
 }
 
+/** A texel no height reaches, in `lowestAt` (over every height a mask can hold). */
+const NO_HEIGHT = 0x7fff;
+/** `herShade`'s two grids, kept between casts and grown when a shadow needs more: the lowest height that reaches each texel, and its share in sixteenths. */
+let lowestAt = new Int16Array(0);
+let shareAt = new Uint8Array(0);
+
+/**
+ * One pass over the mask lays the lowest height that reaches each texel, and the share is read from it once a texel. That height is the only one that counts: a share only falls with
+ * height (`fadeAlong`), and the taper at the end depends on the texel alone, so the strongest share at a texel is always its lowest height's. The heights, rows and shares are those of
+ * `shadowOf` and `composeShadows` for a hard sun, to the byte: game/test/her-shade-one-pass.test.ts holds them beside that way (game/test/helpers/her-shade-spans.ts).
+ */
 export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false): HerShade | undefined {
   if (r.lying || !r.count) return undefined;
-  const m = maskOfAlpha(mask, r.w, r.h);
-  if (m.feet < 0) return undefined;
+  const mw = r.w;
+  let feet = -1;
+  let top = -1;
+  for (let y = 0; y < r.h; y++) {
+    const row = y * mw;
+    let x = 0;
+    while (x < mw && !mask[row + x]) x++;
+    if (x === mw) continue;
+    if (top < 0) top = y;
+    feet = y;
+  }
+  if (feet < 0) return undefined;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
   // softer below, so no sharp slab of her own lies at her feet (#1277)
-  const hard: Sun = { ...sun, up: true, soft: false };
-  const one = shadowOf(m, hard, round ? 'round' : 'standing');
-  if (!one.spans.length) return undefined;
-  const sh = composeShadows([one], [sun.alpha], [hard]);
-  if (!sh.spans.length) return undefined;
+  const tall = feet - top;
+  const thick = Math.max(0, Math.round(sun.thick ?? 0));
+  const k0 = -(thick >> 1);
+  const k1 = k0 + Math.max(1, thick) - 1;
+  // a round thing casts from each column's own foot, no higher than `line`, and presses a seam into the ground along it (cast.ts ROUND)
+  const line = round ? feet - Math.round((tall + 1) * ROUND.base) : feet;
+  const seam = round ? Math.round((tall + 1) * ROUND.seam) : 0;
+  const farX = roundHalf(tall * sun.sx);
+  const farY = roundHalf(tall * sun.sy);
+  // the grid holds every texel the shadow can reach; shadow row 0 is the lowest row of the mask
+  const gx0 = Math.min(0, farX);
+  const gy0 = line - feet + Math.min(0, farY) + k0;
+  const gw = mw + Math.abs(farX);
+  const gh = Math.max(Math.max(0, farY) + k1, seam) + 1 - gy0;
+  const size = gw * gh;
+  if (lowestAt.length < size) {
+    lowestAt = new Int16Array(size);
+    shareAt = new Uint8Array(size);
+  }
+  const low = lowestAt;
+  const share = shareAt;
+  low.fill(NO_HEIGHT, 0, size);
+
+  // the shadow's ends along the sun's shear, for the fade and the taper
+  const norm = Math.hypot(sun.sx, sun.sy);
+  const ux = norm > 0 ? sun.sx / norm : 0;
+  const uy = norm > 0 ? sun.sy / norm : 0;
+  let near = Infinity;
+  let far = -Infinity;
+  /** a run of the shadow, `x` to `last` on the rows `y` to `end`: its two ends along the shear are two of its corners */
+  const reach = (x: number, last: number, y: number, end: number): void => {
+    near = Math.min(near, (ux > 0 ? x : last) * ux + (uy > 0 ? y : end) * uy);
+    far = Math.max(far, (ux > 0 ? last : x) * ux + (uy > 0 ? end : y) * uy);
+  };
+  let zTop = tall;
+  if (!round) {
+    // from the top row down the height only falls, so what is laid last at a texel is its lowest
+    for (let y = top; y <= feet; y++) {
+      const z = feet - y;
+      const dx = roundHalf(z * sun.sx);
+      const dy = roundHalf(z * sun.sy);
+      const row = y * mw;
+      let x = 0;
+      while (x < mw) {
+        while (x < mw && !mask[row + x]) x++;
+        if (x === mw) break;
+        const start = x;
+        while (x < mw && mask[row + x]) x++;
+        for (let k = k0; k <= k1; k++) {
+          const at = (dy + k - gy0) * gw + dx - gx0;
+          low.fill(z, at + start, at + x);
+        }
+        reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
+      }
+    }
+  } else {
+    zTop = 0;
+    for (let x = 0; x < mw; x++) {
+      let bottom = feet;
+      while (bottom >= top && !mask[bottom * mw + x]) bottom--;
+      if (bottom < top) continue;
+      const foot = Math.max(bottom, line);
+      for (let y = top; y <= bottom; y++) {
+        if (!mask[y * mw + x]) continue;
+        const z = foot - y;
+        if (z > zTop) zTop = z;
+        const gx = x + roundHalf(z * sun.sx);
+        const gy = foot - feet + roundHalf(z * sun.sy);
+        let at = (gy + k0 - gy0) * gw + gx - gx0;
+        for (let k = k0; k <= k1; k++, at += gw) if (z < low[at]!) low[at] = z;
+        reach(gx, gx, gy + k0, gy + k1);
+      }
+      if (bottom < line || seam < 1) continue;
+      for (let k = 1; k <= seam; k++) {
+        const z = k === 1 ? 0 : FALLOFF.bands[0].to + 1;
+        if (z > zTop) zTop = z;
+        const at = (bottom - feet + k - gy0) * gw + x - gx0;
+        if (z < low[at]!) low[at] = z;
+      }
+      reach(x, x, bottom - feet + 1, bottom - feet + seam);
+    }
+  }
+
+  // each texel's share, in sixteenths, from its height and how much of the shadow is left past it; and the rectangle that holds one
+  const fades = norm > 0 && far - near >= 1 && zTop > 0;
+  const steps = (v: number): number => Math.round(Math.min(1, v) * SHARE_STEPS);
+  const whole = new Uint8Array(zTop + 1);
+  for (let z = 0; z <= zTop; z++) whole[z] = steps(fades ? sun.alpha * fadeAlong(z / zTop, HER_SHADOW.taper) : sun.alpha);
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (const sp of sh.spans) {
-    x0 = Math.min(x0, sp.x);
-    x1 = Math.max(x1, sp.x + sp.w);
-    y0 = Math.min(y0, sp.y);
-    y1 = Math.max(y1, sp.y + 1);
+  for (let j = 0; j < gh; j++) {
+    const row = j * gw;
+    const v = (j + gy0) * uy;
+    for (let i = 0; i < gw; i++) {
+      const z = low[row + i]!;
+      let q = 0;
+      if (z !== NO_HEIGHT) {
+        const left = fades ? far - ((i + gx0) * ux + v) : HER_SHADOW.taper;
+        q = left < HER_SHADOW.taper ? steps(sun.alpha * fadeAlong(z / zTop, left)) : whole[z]!;
+        if (q > 0) {
+          if (i < x0) x0 = i;
+          if (i >= x1) x1 = i + 1;
+          if (j < y0) y0 = j;
+          y1 = j + 1;
+        }
+      }
+      share[row + i] = q;
+    }
   }
+  if (x1 < 0) return undefined;
+
   // room round the shadow for the softest band's spread
   const pad = blur > 0 ? Math.ceil(3 * FALLOFF.bands[FALLOFF.bands.length - 1]!.blur * blur) : 0;
-  x0 -= pad;
-  y0 -= pad;
-  const w = x1 + pad - x0;
-  const h = y1 + pad - y0;
-  // each pixel's share, and the band of the lowest height that throws it (composeShadows keeps one run per share and height)
-  const a = new Float32Array(w * h);
-  const band = new Int8Array(w * h);
-  sh.spans.forEach((sp, i) => {
-    const v = sh.a?.[i] ?? 1;
-    const b = Math.max(sun.soft ? 1 : 0, bandOf(sh.z?.[i] ?? 0));
-    const row = (sp.y - y0) * w - x0;
-    for (let x = sp.x; x < sp.x + sp.w; x++) {
-      if (v > a[row + x]!) a[row + x] = v;
-      band[row + x] = b;
-    }
-  });
-  const out = blur > 0 ? spreadShade(a, band, w, h, blur) : a;
+  const w = x1 - x0 + 2 * pad;
+  const h = y1 - y0 + 2 * pad;
   const s = new Uint8Array(w * h);
-  for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
-  return { x: r.x + x0, y: (groundFoot ?? r.y + m.feet) + y0, w, h, s };
+  if (blur > 0) {
+    // each texel's share, and the band of the lowest height that throws it
+    const bands = new Int8Array(zTop + 1);
+    for (let z = 0; z <= zTop; z++) bands[z] = Math.max(sun.soft ? 1 : 0, bandOf(z));
+    const a = new Float32Array(w * h);
+    const band = new Int8Array(w * h);
+    for (let j = y0; j < y1; j++) {
+      const from = j * gw;
+      const to = (j - y0 + pad) * w + pad - x0;
+      for (let i = x0; i < x1; i++) {
+        const q = share[from + i]!;
+        if (!q) continue;
+        a[to + i] = q / SHARE_STEPS;
+        band[to + i] = bands[low[from + i]!]!;
+      }
+    }
+    const out = spreadShade(a, band, w, h, blur);
+    for (let i = 0; i < s.length; i++) s[i] = Math.round(Math.min(1, out[i]!) * SHARE_STEPS);
+  } else for (let j = y0; j < y1; j++) s.set(share.subarray(j * gw + x0, j * gw + x1), (j - y0) * w);
+  return { x: r.x + gx0 + x0 - pad, y: (groundFoot ?? r.y + feet) + gy0 + y0 - pad, w, h, s };
 }
 
 /**
@@ -1185,50 +1419,62 @@ function kernel1Of(sigma: number): { r: number; k: Float32Array } {
 
 /**
  * Each pixel's share spread over a Gaussian of its band's sigma (FALLOFF.bands[b].blur x `blur`); a band under a tenth of a pixel stays where it is. One row pass and one column pass per band
- * (the Gaussian is separable: the same shares as spreading each pixel over the 2-D kernel, `(2r+1)` times fewer steps a pixel), the pixels of a band alone in its pass; what falls outside the grid is dropped.
+ * (the Gaussian is separable: the same shares as spreading each pixel over the 2-D kernel, `(2r+1)` times fewer steps a pixel), the pixels of a band alone in its pass, from the box they lie in; what falls outside the grid is dropped.
  */
 export function spreadShade(a: Float32Array, band: Int8Array, w: number, h: number, blur: number): Float32Array {
   const out = new Float32Array(w * h);
-  for (let b = 0; b < FALLOFF.bands.length; b++) {
+  const n = FALLOFF.bands.length;
+  // the box each band's own pixels lie in, found in one look: a band is spread from its box alone
+  const box = new Int32Array(n * 4);
+  for (let b = 0; b < n; b++) box.set([w, h, -1, -1], b * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const q = y * w + x;
+      if (!(a[q]! > 0)) continue;
+      const o = band[q]! * 4;
+      if (x < box[o]!) box[o] = x;
+      if (y < box[o + 1]!) box[o + 1] = y;
+      if (x > box[o + 2]!) box[o + 2] = x;
+      if (y > box[o + 3]!) box[o + 3] = y;
+    }
+  }
+  let mid: Float32Array | undefined;
+  for (let b = 0; b < n; b++) {
+    const bx0 = box[b * 4]!;
+    const by0 = box[b * 4 + 1]!;
+    const bx1 = box[b * 4 + 2]!;
+    const by1 = box[b * 4 + 3]!;
+    if (bx1 < 0) continue;
     const sigma = FALLOFF.bands[b]!.blur * blur;
     if (sigma < 0.1) {
-      for (let q = 0; q < out.length; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
+      for (let y = by0; y <= by1; y++) for (let q = y * w + bx0; q <= y * w + bx1; q++) if (band[q] === b && a[q]! > 0) out[q]! += a[q]!;
       continue;
     }
     const { r, k } = kernel1Of(sigma);
-    // the band's own pixels; the rows that hold none are skipped in both passes
-    const src = new Float32Array(w * h);
-    const rowHas = new Uint8Array(h);
-    let any = false;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const q = y * w + x;
-        if (band[q] === b && a[q]! > 0) {
-          src[q] = a[q]!;
-          rowHas[y] = 1;
-          any = true;
-        }
-      }
-    }
-    if (!any) continue;
-    const mid = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) {
-      if (!rowHas[y]) continue;
-      for (let x = 0; x < w; x++) {
-        const v = src[y * w + x]!;
-        if (v <= 0) continue;
-        const i0 = Math.max(-r, -x);
+    // the rows spread along x, in the rows the band holds and as far as they reach: the one buffer, cleared there for each band
+    const mx0 = Math.max(0, bx0 - r);
+    const mx1 = Math.min(w - 1, bx1 + r);
+    if (!mid) mid = new Float32Array(w * h);
+    else for (let y = by0; y <= by1; y++) mid.fill(0, y * w + mx0, y * w + mx1 + 1);
+    for (let y = by0; y <= by1; y++) {
+      const row = y * w;
+      for (let x = bx0; x <= bx1; x++) {
+        const q = row + x;
+        if (band[q] !== b) continue;
+        const v = a[q]!;
+        if (!(v > 0)) continue;
         const i1 = Math.min(r, w - 1 - x);
-        for (let i = i0; i <= i1; i++) mid[y * w + x + i]! += v * k[i + r]!;
+        for (let i = Math.max(-r, -x); i <= i1; i++) mid[q + i]! += v * k[i + r]!;
       }
     }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const v = mid[y * w + x]!;
-        if (v <= 0) continue;
-        const j0 = Math.max(-r, -y);
-        const j1 = Math.min(r, h - 1 - y);
-        for (let j = j0; j <= j1; j++) out[(y + j) * w + x]! += v * k[j + r]!;
+    // then down y, a whole row at a time: each pixel takes the rows over it in the same order as before, so the sums are the same to the bit
+    for (let y = by0; y <= by1; y++) {
+      const row = y * w;
+      const j1 = Math.min(r, h - 1 - y);
+      for (let j = Math.max(-r, -y); j <= j1; j++) {
+        const f = k[j + r]!;
+        const to = j * w;
+        for (let q = row + mx0; q <= row + mx1; q++) out[q + to]! += mid[q]! * f;
       }
     }
   }

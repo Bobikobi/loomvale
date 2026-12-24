@@ -53,7 +53,7 @@ export const LANDING: Readonly<Partial<Record<string, Landing>>> = {
 };
 
 export interface SkyLook {
-  /** the sun is behind the weather: no shafts, and the day's cloud patches give way to one even light (21.10: 112 to 86 over the frame, no patches) */
+  /** the sun is behind the weather: no sun dust, and the day's cloud patches give way to one even light (21.10: 112 to 86 over the frame, no patches) */
   overcast: boolean;
   /** the rain's share of the decided look, 0 on a dry day */
   rain: number;
@@ -97,6 +97,13 @@ export function washRgb(w: { rgb: number; alpha: number; dim: number } = RAIN_WA
   const scale = (255 * (1 - w.dim)) / (0.299 * ch(16) + 0.587 * ch(8) + 0.114 * ch(0));
   const out = (shift: number) => Math.round(ch(shift) * scale);
   return (out(16) << 16) | (out(8) << 8) | out(0);
+}
+
+/** What the wash multiplies the scene by at `alpha`, per channel (0..1): a flame, which is a light, is lifted back over it (pool-casters.ts flameBase). */
+export function washVeil(alpha: number): [number, number, number] {
+  const c = washRgb();
+  const ch = (shift: number) => 1 - alpha + (alpha * ((c >> shift) & 0xff)) / 255;
+  return [ch(16), ch(8), ch(0)];
 }
 
 export interface MarkPixel {

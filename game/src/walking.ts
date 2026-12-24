@@ -85,19 +85,23 @@ export function throwAim(b: Bundle, s: Pick<GameSession, 'pos' | 'facing'>, look
  * foot can stand there, else two when the tile between is a gap of water. The line and the heights are the kernel's own
  * `jumpRule` (the very function `step` and G71's walk read), so the client never aims at a landing the kernel refuses by shape;
  * breath, the first minute and the rest are the kernel's to answer. Undefined when there is nothing to land on.
+ *
+ * `shut` names a tile whose middle is no place to stand although a foot can stand on the tile: on the painted land, inside a closed foot line or on a line's own feet
+ * (painted.ts `inBlock`). A hop lands on the tile's middle, so such a landing is refused as a blocked tile is, and she is never set down inside a thing.
  */
 export function jumpTarget(
   b: Bundle,
   walkable: Walkable,
   nodeAt: ReadonlyMap<string, string>,
   s: Pick<GameSession, 'pos' | 'tick' | 'state' | 'facing'>,
+  shut: (x: number, y: number) => boolean = () => false,
 ): Tile | undefined {
   const rule = jumpRule(b);
   const [dx, dy] = DIRS[s.facing];
   for (const len of [1, 2]) {
     const to: Tile = [s.pos[0] + dx * len, s.pos[1] + dy * len];
     if (!rule([s.pos[0], s.pos[1]], to).ok) continue;
-    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1])) continue;
+    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1]) || shut(to[0], to[1])) continue;
     return to;
   }
   return undefined;
@@ -282,6 +286,25 @@ export function nearestClearTile(from: readonly [number, number], open: Open, di
     if (best) return best;
   }
   return undefined;
+}
+
+/**
+ * The tile a body set down in a block steps out to: the nearest clear tile that a walk of two steps, four ways, reaches from hers, each step one `open` lets by. Two such
+ * steps are the least one report to the kernel may cover (`walkDistance`, the server's check), so the step out is never refused and asked again: a clear tile across a face
+ * between levels is passed over, though it lies beside her.
+ */
+export function stepOutTile(from: readonly [number, number], open: Open, discs: readonly Disc[], shut: (x: number, y: number) => boolean): [number, number] | undefined {
+  const walked = (tx: number, ty: number): boolean => {
+    const dx = tx - from[0];
+    const dy = ty - from[1];
+    const far = Math.abs(dx) + Math.abs(dy);
+    if (far <= 1) return far === 0 || open(tx, ty, from);
+    if (far !== 2) return false;
+    // two steps: straight through the tile between, or round the corner by either side
+    const vias: [number, number][] = dx === 0 || dy === 0 ? [[from[0] + dx / 2, from[1] + dy / 2]] : [[tx, from[1]], [from[0], ty]];
+    return vias.some(([vx, vy]) => open(vx, vy, from) && open(tx, ty, [vx, vy]));
+  };
+  return nearestClearTile(from, open, discs, (x, y) => shut(x, y) || !walked(Math.floor(x / ART_PX), Math.floor(y / ART_PX)), 2);
 }
 
 /** A round foot's radial push out, for inspecting placement overlap. Walking can leave a save or regrown foot under its own motion. */
@@ -1025,6 +1048,14 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
 
 /** How far (art px) the figure's drawn feet stand under the body's point: the world draws the sprite's foot half a tile under it (world.ts drawBody, T / 2 world px). */
 export const FOOT_DRAWN = ART_PX / 2;
+
+/**
+ * How far (art px) the lowest row of the standing figure's drawn feet lies under the body's point: the sheets draw the soles about 12 art px under the ground point they name
+ * (the human's three views; `game/test/camp-feet.test.ts` holds every race seen from behind).
+ */
+export const SOLE_DRAWN = FOOT_DRAWN + 12;
+/** How high (art px) a bare foot is drawn, seen from behind: a figure whose sole stands this far under a thing's lowest row has no foot on the thing. */
+export const FOOT_TALL = 9;
 
 /**
  * A painted land's trunk discs in the world's art px, from its `feet` ([x, y, r] in scene px, at the painted trunk's foot) and the land's tile origin. Each disc is kept where the body's point stands
