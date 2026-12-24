@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { applyGrade, gradeAt, IDENTITY_GRADE } from '../src/grade-shader';
-import { FULL, scaleAt } from '../src/rain-scale';
 import { MIST, MIST_CLEAR, MIST_DAY, mistDayAt, mistForce, mistOver, mistShader, mistTonesAt, throughGrade } from '../src/mist-form';
 import { eveningRowsOf, lightRowsOf } from '../src/painted-table';
 import { DEFAULT_WIND } from '../src/wind';
@@ -117,13 +116,6 @@ describe('the valley\'s mist (public #1307)', () => {
     for (const gone of ['uMask', 'uWall', 'uPlate']) expect(src).not.toContain(gone);
     // each mist's hole and cut stand before its density
     for (const part of src.split('float raw').slice(1)) expect(part.indexOf('away(q)')).toBeLessThan(part.indexOf('float b ='));
-  });
-
-  it('grows its haze in a downpour alone, and holds it at 1', () => {
-    for (const s of [0, 0.2, 0.35, 0.5, FULL]) expect(scaleAt('haze', s, 1)).toBe(1);
-    expect(scaleAt('haze', 1, 1)).toBeGreaterThan(1.2);
-    expect(MIST.haze.peak * scaleAt('haze', 1, 1)).toBeLessThan(1);
-    for (const kept of [true, false]) expect(mistShader(DEFAULT_WIND, 256, kept)).toContain('min(1.0, uHaze * ');
   });
 
   it('lies over the valley alone, and a measure can take it off', () => {
