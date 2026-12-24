@@ -265,13 +265,15 @@ interface Felled { first: number; down: number; log: string[] }
 
 /** She fells a tree on a clock stepped by hand, at the game's own pace; the pictures, and what every animal in earshot did and when. */
 async function fell(page: Page, s: Still, keep: (shot: FellShot) => void): Promise<Felled> {
-  const { tree, at, wait } = s.felling!;
+  const { tree, at, wait, look } = s.felling!;
   await page.eval(IN_PAGE);
   await page.eval(TAKE_CLOCK);
   try {
     await page.waitFor('window.__queued() > 0', "the game's frame to come into the script's hands", 120_000);
     await page.eval(`(() => { const g = window.__game; window.__painted.hold.delete('clock'); g.session.state.player.bag['core/axe'] = 1; g.world.dropWork(); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return 1; })()`);
     await page.eval(moveExpression(s.at[0], s.at[1], s.facing)); // binds the session again: the animals begin at their places
+    // the picture leaves her for the animals; a binding of the session gives it back to her
+    if (look) await page.eval(`(() => { const P = window.__painted; P.lookAt((${look[0]} - P.x0) * 64, (${look[1]} - P.y0) * 64); return 1; })()`);
     for (let i = 0; i < wait * 6; i++) await page.eval(`window.__blind(10, ${FRAME_MS})`);
     let n = 0;
     const spots = (await page.eval<Beast[]>(`__film.near(${at.join(', ')})`)).map((a) => a.spot);

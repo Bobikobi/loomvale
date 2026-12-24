@@ -40,7 +40,7 @@ export interface Still {
   hold: string[];
   moving: boolean;
   /** the trial of #2013, never merged: she fells this tree (on `at`) after `wait` seconds beside it, and pictures are taken before and after the first blow and after the fall */
-  felling?: { tree: string; at: [number, number]; wait: number };
+  felling?: { tree: string; at: [number, number]; wait: number; /** the middle of the picture, map tiles: set off her, toward the animals */ look?: [number, number] };
 }
 
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
@@ -109,7 +109,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
     const felling = s.felling as Still['felling'];
-    if (felling && !(typeof felling.tree === 'string' && tile(felling.at) && typeof felling.wait === 'number' && felling.wait > 0 && felling.wait <= 10)) throw bad('`felling` is { tree, at, wait }, wait up to 10 seconds');
+    if (felling && !(typeof felling.tree === 'string' && tile(felling.at) && typeof felling.wait === 'number' && felling.wait > 0 && felling.wait <= 15 && (felling.look === undefined || (Array.isArray(felling.look) && felling.look.length === 2 && felling.look.every((q) => typeof q === 'number'))))) throw bad('`felling` is { tree, at, wait, look? }, wait up to 15 seconds');
     return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(felling ? { felling } : {}) } as Still;
   });
 }
