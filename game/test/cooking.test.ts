@@ -1,12 +1,12 @@
 /** Food on the fire (#2009, item 14): which try is food, how it ends, and what the camp's fire, its plume and the one hiss do meanwhile. */
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { type Bundle, type GameEvent, campTile } from '@game/kernel';
+import { type Bundle, type GameEvent, OWN_FIRE, campTile } from '@game/kernel';
 import { BURNT, CAMP_SMOKE_EVERY, SMOKE_EVERY, campAir } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
 import { sound } from '../src/audio';
 import { RICH } from '../src/config';
-import { type Cook, cookEnd, cookOn } from '../src/cooking';
+import { type Cook, cookEnd, cookOn, cookTold } from '../src/cooking';
 import { FIRE_ANSWER_LOOK, campHiss, fireAnswer, newFireAnswer } from '../src/fire-answer';
 import { Session } from '../src/session';
 import { WorldScene } from '../src/scenes/world';
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('food on a fire', () => {
   test('is a recipe of the fire that gives food, on a camp fire that stands', () => {
-    expect(cookOn(b, [CAMP], MASH, 10, 4010)).toEqual({ camp: CAMP, recipe: MASH, from: 10, until: 4010, missed: false });
+    expect(cookOn(b, [CAMP], MASH, 10, 4010)).toEqual({ camp: CAMP, recipe: MASH, food: MASH, from: 10, until: 4010 });
     // a log split at the fire is no food, a blade is the workshop's, and with no fire there is nowhere to cook
     expect(b.recipes['core/split-log']!.station).toBe('fire');
     expect(cookOn(b, [CAMP], 'core/split-log', 0, 1000)).toBeUndefined();
@@ -53,15 +53,22 @@ describe('food on a fire', () => {
     expect(cookOn(b, [CAMP], 'core/nothing', 0, 1000)).toBeUndefined();
   });
 
-  test('is ready or lost once its time is up, and left when the work ends before it', () => {
-    const cook: Cook = { camp: CAMP, recipe: MASH, from: 0, until: 4000, missed: false };
-    expect(cookEnd(cook, 0, true)).toBeUndefined();
-    expect(cookEnd(cook, 3999, true)).toBeUndefined();
-    expect(cookEnd(cook, 4000, false)).toBe('done');
-    expect(cookEnd({ ...cook, missed: true }, 4000, false)).toBe('burnt');
-    expect(cookEnd(cook, 1200, false)).toBe('left');
-    // walked away from after the rules had it as lost: nothing burnt, the try never happened
-    expect(cookEnd({ ...cook, missed: true }, 1200, false)).toBe('left');
+  test('is ready or lost once its time is up, as the rules told it, and broken off when the work ends before it', () => {
+    const cook = (): Cook => ({ camp: CAMP, recipe: STEW, food: STEW, from: 0, until: 4000 });
+    const told = (...events: GameEvent[]): Cook => {
+      const c = cook();
+      cookTold(c, events);
+      return c;
+    };
+    expect(cookEnd(cook(), 0, true)).toBeUndefined();
+    expect(cookEnd(cook(), 3999, true)).toBeUndefined();
+    expect(cookEnd(told({ e: 'gain', item: STEW, qty: 1 }), 4000, false)).toBe('ready');
+    expect(cookEnd(told({ e: 'miss', recipe: STEW }), 4000, false)).toBe('lost');
+    // a fall in the middle ends the work at once
+    expect(cookEnd(cook(), 1200, false)).toBe('off');
+    // an online game that read its state again lost the news of it: no puff may say it went well
+    expect(cookEnd(cook(), 4000, false)).toBe('off');
+    expect(told({ e: 'gain', item: MASH, qty: 1 }, { e: 'miss', recipe: MASH }).told).toBeUndefined();
   });
 });
 
@@ -145,7 +152,7 @@ function camp(rain = 0) {
     cameras: { main: { worldView: { x: 0, y: 0, right: 64, bottom: 64 } } },
   });
   s.on('busy', ({ recipe }) => world.startCook(s, recipe));
-  s.on('events', (events: GameEvent[]) => world.cookTold(events));
+  s.on('events', (events: GameEvent[]) => world.cook && cookTold(world.cook, events));
   /** frames of 16 ms, as `update` runs them; `seen` reads each */
   const run = (ms: number, seen?: () => void) => {
     for (let t = 0; t < ms; t += 16) {
@@ -197,7 +204,7 @@ describe('the scene’s camp fire', () => {
     expect(sfx).toHaveBeenCalledTimes(1);
   });
 
-  test('left in the middle, the steam eases off and no puff goes up; cooked again at once, it jumps again and gives one', () => {
+  test('broken off, the steam eases off and no puff goes up; cooked again at once, it jumps again and gives one', () => {
     vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const { s, world, run, smoke, air } = camp();
     run(200);
@@ -237,24 +244,44 @@ describe('the scene’s camp fire', () => {
     expect(ends).toEqual(lost.map((miss) => (miss ? BURNT : undefined)));
   });
 
-  test('in a heavy rain the fire hisses already: no sizzle on top, and one hiss at the rain’s ceiling', () => {
+  test('in a heavy rain it steams no more than the rain’s own ceiling, and there is one hiss', () => {
     const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
     const { s, world, run, smoke } = camp(1);
     run(800);
     expect(smoke().steam).toBe(LOOK.steam.full);
+    world.hearPlace(s);
+    // the camp's own fire is not heard to hiss in the rain, so the sizzle says that the food is on
+    expect(hiss).toHaveBeenLastCalledWith(0, expect.any(Number));
     s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    expect(sfx.mock.calls).toEqual([['sizzle']]);
     run(1500);
-    expect(sfx).not.toHaveBeenCalled();
     expect(smoke().steam).toBe(LOOK.steam.full);
     world.hearPlace(s);
     expect(hiss.mock.lastCall![0]).toBeCloseTo(LOOK.rainHiss, 9);
   });
 
+  test('beside a fire the rain is heard on, no sizzle goes on top and the hiss stays one, at the ceiling', () => {
+    const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
+    const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
+    const { s, world } = camp(1);
+    const wet = newFireAnswer();
+    fireAnswer(wet, 'full', 0, 1, Infinity, Infinity);
+    const own = { at: s.pos, lit: s.tick - 1000, until: s.tick + 1e8, log: 100000 };
+    s.state.player.own = own as typeof s.state.player.own;
+    world.fires.set(OWN_FIRE, { stage: 'full', answer: wet });
+    world.hearPlace(s);
+    expect(hiss.mock.lastCall![0]).toBeCloseTo(LOOK.rainHiss, 1);
+    s.act({ t: 'craft', recipe: MASH, at: s.pos });
+    expect(sfx).not.toHaveBeenCalled();
+    world.hearPlace(s);
+    expect(hiss.mock.lastCall![0]).toBeLessThanOrEqual(LOOK.rainHiss);
+  });
+
   test('a window holds it, and then it goes on from where it stood; with motion reduced it is heard and nothing moves', () => {
     vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
     const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => undefined);
-    const { s, world, run, smoke, air } = camp();
+    const { s, world, run, air } = camp();
     run(200);
     s.act({ t: 'craft', recipe: MASH, at: s.pos });
     run(160);
@@ -275,6 +302,5 @@ describe('the scene’s camp fire', () => {
     world.hearPlace(s);
     expect(hiss.mock.lastCall![0]).toBeCloseTo(campHiss(0, true), 9);
     expect(world.airSources()).toEqual([]);
-    void smoke;
   });
 });

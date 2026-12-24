@@ -100,7 +100,7 @@ import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
-import { type Cook, cookEnd, cookOn } from '../cooking';
+import { type Cook, cookEnd, cookOn, cookTold } from '../cooking';
 import { FIRE_ANSWER_LOOK, campHiss, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
@@ -670,7 +670,7 @@ export class WorldScene extends Phaser.Scene {
   private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
   private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number; cookedAt: number }>();
-  /** the food on the camp's fire now, from the tick it goes on until it is ready or left (cooking.ts); none for most of the game, and then nothing of it runs */
+  /** the food on the camp's fire now, from the tick it goes on until it is ready, lost or broken off (cooking.ts); none for most of the game, and then nothing of it runs */
   private cook: Cook | undefined;
   private fireAnswers = false;
   private fireAnswersPaused = false;
@@ -717,6 +717,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly signBoards = new SignBoards();
   /** the crackle heard now, from the soundscape, and when the breath next moves it (CR-110) */
   private crackle: Scape['crackle'] = { level: 0, pan: 0 };
+  /** the rain is heard on a fire near her (hearPlace) */
+  private rainHisses = false;
   private crackleAt = 0;
   private blinks: Blink[] = [];
   private breathers: Breather[] = [];
@@ -3434,7 +3436,7 @@ export class WorldScene extends Phaser.Scene {
         this.startCook(session, recipe);
       }),
       session.on('events', (events) => {
-        this.cookTold(events);
+        if (this.cook) cookTold(this.cook, events);
         this.biteDrawn(events);
         this.hitBeat(events);
         this.fightClips(events);
@@ -5230,7 +5232,8 @@ export class WorldScene extends Phaser.Scene {
     // a stone bowl's fire hisses as the camp's at full wood, and is as quiet as the camp's while the answers rest (a pause, a room, motion off)
     const bowl = scape.crackle.bowl && this.fireAnswers && !this.fireAnswersPaused ? bowlHiss(this.rainOnFires()) : 0;
     const rains = scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : bowl);
-    // food sizzles on the camp's fire by the same one voice, so the louder of the two is heard and never both; quiet while a window holds the clock
+    this.rainHisses = rains > 0;
+    // food hisses on the camp's fire by the same one voice, so the louder of the two is heard and never both; quiet while a window holds the clock
     const cooks = this.cook && !s.paused ? scape.fire.level * campHiss(this.rainOnFires(), true) : 0;
     sound.hiss(Math.max(rains, cooks), cooks > rains ? scape.fire.pan : scape.crackle.pan);
     this.hearThreats(s);
@@ -5841,28 +5844,22 @@ export class WorldScene extends Phaser.Scene {
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
   }
 
-  /** Food goes on the camp's fire (cooking.ts): its flame jumps, its plume thickens to steam, and one sizzle says so, unless the rain hisses on the fire already. */
+  /** Food goes on the camp's fire (cooking.ts): its flame jumps, its plume thickens to steam, and one sizzle says so, unless the rain is heard to hiss on a fire already. */
   private startCook(s: GameSession, recipe: string | undefined): void {
     this.cook = recipe !== undefined && this.fireAnswers ? cookOn(this.b, this.campLit, recipe, s.tick, s.state.player.busyUntil) : undefined;
     if (!this.cook) return;
     const fire = this.campFireAir.get(this.cook.camp);
     if (fire) fire.cookedAt = s.tick;
-    if (campHiss(this.rainOnFires(), false) === 0) sound.sfx('sizzle');
+    if (!this.rainHisses) sound.sfx('sizzle');
   }
 
-  /** The rules tell a lost try once its time is up, in the frame it ends. */
-  private cookTold(events: readonly GameEvent[]): void {
-    const cook = this.cook;
-    if (cook && events.some((e) => e.e === 'miss' && e.recipe === cook.recipe)) cook.missed = true;
-  }
-
-  /** The food is ready, lost or left: the steam eases off with the answer, and what is ready or lost sends up a last puff, dark when it is lost. */
+  /** The food is ready, lost or broken off: the steam eases off with the answer, and what is ready or lost sends up a last puff, dark when it is lost. */
   private cookFrame(cook: Cook, s: GameSession): void {
     const end = cookEnd(cook, s.tick, s.busy);
     if (!end) return;
     this.cook = undefined;
     const smoke = this.campFireAir.get(cook.camp)?.sources[0];
-    if (smoke && end !== 'left') smoke.burst = { seq: (smoke.burst?.seq ?? 0) + 1, n: FIRE_ANSWER_LOOK.cookPuffs, ...(end === 'burnt' && { tint: BURNT }) };
+    if (smoke && end !== 'off') smoke.burst = { seq: (smoke.burst?.seq ?? 0) + 1, n: FIRE_ANSWER_LOOK.cookPuffs, ...(end === 'lost' && { tint: BURNT }) };
   }
 
   private drawBusy(s: GameSession): void {
