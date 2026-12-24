@@ -26,6 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
 const whole = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 /** the hand-drawn lines; the water's edge is made by a tool and has its own test (painted-shore.test.ts) */
+const pools = whole.lines.filter((l) => l.kind === 'water').map((l) => l.pts as [number, number][]);
 const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water') };
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
 const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
@@ -467,7 +468,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     const W = Math.ceil((scene.cols * ART_PX) / STEP);
     const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
     const lost = [...before].filter((k) => !after.has(k)).map((k) => [(k % W) * STEP, Math.floor(k / W) * STEP] as P);
-    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)));
+    // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
+    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
     expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);

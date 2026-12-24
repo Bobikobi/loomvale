@@ -10,18 +10,21 @@ import { type Bundle, makeWalkable, npcTile } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
 import { TEXEL, isShore, printBlocks, shoreLines, shoreOutlines, wetMask, withShore, type WaterAlpha } from '../../tools/src/painted-shore';
-import { type BlocksFile, blockFeet, closedRings, insidePolygon } from '../src/painted-blocks';
+import { behindTrunk } from '../src/contact';
+import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, SOLE_DRAWN, type Disc, type Open, Walker, boxFree, stepOutTile, trunkDiscsOf } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, ...p), 'utf8')) as T;
-const alpha = read<WaterAlpha>('fixtures', 'valley-still-water-alpha.json');
+const alpha = read<WaterAlpha>('fixtures', 'valley-shore-alpha.json');
 const text = readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8');
 const blocks = JSON.parse(text) as BlocksFile;
 const scene = read<{ feet: [number, number, number][] }>('..', 'public', 'painted', 'valley-v1', 'scene.json');
 const woods = read<{ trees: { x: number; y: number; r: number }[] }>('..', 'public', 'painted', 'valley-v1', 'woods.json');
+/** the field the land ships today: the edge has to hold on it too */
+const shipped = wetMask(read<WaterAlpha>('fixtures', 'valley-still-water-alpha.json'));
 /** How far a sole may stand in the drawn water, art px: the wash at the edge, one texel and its corner. */
 const WET_MAX = 6;
 const wet = wetMask(alpha);
@@ -37,10 +40,10 @@ const before = discsOf({ ...blocks, lines: blocks.lines.filter((l) => !isShore(l
 type P = [number, number];
 
 /** How far scene point (x, y) lies inside the drawn water, px; the river runs on past the land's rim, and off the land no point is judged. */
-function depth(x: number, y: number): number {
+function depth(x: number, y: number, field = wet): number {
   const at = (px: number, py: number): boolean => {
     const [tx, ty] = [Math.floor(px / TEXEL), Math.floor(py / TEXEL)];
-    return tx < 0 || ty < 0 || tx >= alpha.w || ty >= alpha.h || wet[ty * alpha.w + tx] === 1;
+    return tx < 0 || ty < 0 || tx >= alpha.w || ty >= alpha.h || field[ty * alpha.w + tx] === 1;
   };
   if (x < 0 || y < 0 || x >= alpha.w * TEXEL || y >= alpha.h * TEXEL || !at(x, y)) return 0;
   let least = 64;
@@ -99,6 +102,7 @@ describe('a sole in the drawn water', () => {
   test('goes no further in than the bar, anywhere she can walk to; without the edge she stood in the river', () => {
     const over = now.filter((p) => soleDepth(p) > WET_MAX);
     expect(over.map((p) => `${p}: ${soleDepth(p).toFixed(1)}`)).toEqual([]);
+    expect(now.filter(([x, y]) => depth(x - ART_PX, y + SOLE_DRAWN - ART_PX, shipped) > WET_MAX)).toEqual([]);
     expect(Math.max(...was.map(soleDepth))).toBeGreaterThan(40);
   }, 60_000);
 
@@ -138,7 +142,7 @@ describe('what stays in reach', () => {
     expect(had.filter((t) => !beside(c, t)).map((t) => t[0])).toEqual([]);
   });
 
-  test('water faced from a bank is still faced, but from the bridge's two south tiles', () => {
+  test("water faced from a bank is still faced, but from the bridge's two south tiles", () => {
     const faces = (tiles: Set<string>): string[] => [...tiles].flatMap((t) => {
       const [x, y] = t.split(',').map(Number) as P;
       return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([dx, dy]) => b.map.ground[y + dy]?.[x + dx] === '~').map(([dx, dy]) => `${t}>${x + dx},${y + dy}`);
@@ -164,8 +168,12 @@ describe('what stays in reach', () => {
 
   test('a save on a tile whose middle the edge takes is set down beside it, at most two steps off', () => {
     const middle = (t: string): P => t.split(',').map((n) => Number(n) * ART_PX + ART_PX / 2) as P;
-    const taken = [...tilesOf(was)].filter((t) => boxFree(...middle(t), open, before) && shut(...middle(t)) && !(before.some((d) => Math.hypot(middle(t)[0] - d.x, middle(t)[1] - d.y) < d.r + FOOT_RADIUS)));
-    const water = taken.filter((t) => { const [x, y] = middle(t); return closedRings({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }).some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - ART_PX, r)) || trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }), 1, 1).some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS); });
+    const added = trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }), 1, 1);
+    const pools = closedRings({ ...blocks, lines: blocks.lines.filter(isShore) });
+    const water = [...tilesOf(was)].filter((t) => {
+      const [x, y] = middle(t);
+      return boxFree(x, y, open, before) && (pools.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - ART_PX, r)) || added.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS));
+    });
     expect(water.length).toBeGreaterThan(5);
     for (const t of water) {
       const from = t.split(',').map(Number) as P;
@@ -179,4 +187,11 @@ describe('what stays in reach', () => {
 
 test('the edge is made of round feet, never of the face kind the box slides along', () => {
   expect(blockFeet(blocks).every(([, , r]) => r !== FACE_DISC_RADIUS)).toBe(true);
+});
+
+test('nobody is drawn behind the water: its edge gives no row to stand behind, a parapet does', () => {
+  const kind = (k: string): Disc[] => landDiscs(1, 1)({ ...blocks, lines: blocks.lines.filter((l) => l.kind === k) });
+  const behind = (feet: Disc[]): number => feet.filter((d) => behindTrunk(d.x, d.y - 16, feet, 14, FOOT_DRAWN) < Infinity).length;
+  expect(behind(kind('water'))).toBe(0);
+  expect(behind(kind('parapet'))).toBeGreaterThan(50);
 });

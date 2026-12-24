@@ -4,8 +4,8 @@
  * The river's tiles are squares of 64 art px and the drawn bank runs through them, and her soles are drawn 44 px under the point the tiles stop, so by the tiles alone she stood
  * up to 56 px out in the water. The lines are the walker's alone: the kernel's tiles, the fishing and the drinking stay as they are.
  *
- * Read from the field's alpha in `game/test/fixtures/valley-still-water-alpha.json` (runs of the exporter's still-water field, held to the land's manifest). Run it again when the
- * field changes: `game/test/painted-shore.test.ts` fails until the lines and the field agree.
+ * Read from the field's alpha in `game/test/fixtures/valley-shore-alpha.json`: runs of the exporter's still-water field, the night water's (sha 7e4f58c8, a little wider than the one
+ * before it, so it holds on both). Bring a new field's runs there and run this again when the field changes: `game/test/painted-shore.test.ts` fails until the lines agree with it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -151,7 +151,7 @@ export function printBlocks(file: BlocksFile): string {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const path = join(REPO_ROOT, 'game', 'painted', 'valley-v1.blocks.json');
-  const alpha = JSON.parse(readFileSync(process.argv[2] ?? join(REPO_ROOT, 'game', 'test', 'fixtures', 'valley-still-water-alpha.json'), 'utf8')) as WaterAlpha;
+  const alpha = JSON.parse(readFileSync(process.argv[2] ?? join(REPO_ROOT, 'game', 'test', 'fixtures', 'valley-shore-alpha.json'), 'utf8')) as WaterAlpha;
   const made = withShore(JSON.parse(readFileSync(path, 'utf8')) as BlocksFile, alpha);
   writeFileSync(path, printBlocks(made));
   console.log(`painted:shore: ${made.lines.filter(isShore).map((l) => `${l.id} ${l.pts.length} points`).join(', ')}`);

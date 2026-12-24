@@ -640,17 +640,15 @@
       "id": "bridge-south",
       "kind": "parapet",
       "height": 24,
-      "closed": true,
-      "why": "The river bridge's south parapet with its outer face and arch (scene x343-618, y380-437): the parapet's top edge on the deck's side, the foot of the two wings and the arch's ring below. She walked over it and down into the river.",
-      "pts": [[346, 414], [372, 405], [400, 394], [424, 382], [448, 380], [520, 380], [544, 384], [572, 397], [600, 409], [616, 416], [604, 430], [552, 436], [536, 416], [510, 402], [480, 399], [450, 403], [426, 418], [410, 436], [360, 430]]
+      "why": "The river bridge's south parapet with its outer face and arch (scene x343-618, y380-437): the parapet's top edge on the deck's side, the foot of the two wings and the arch's ring below, and back through the middle so no spot inside is free. She walked over it and down into the river.",
+      "pts": [[346, 414], [372, 405], [400, 394], [424, 382], [448, 380], [520, 380], [544, 384], [572, 397], [600, 409], [616, 416], [604, 430], [552, 436], [536, 416], [510, 402], [480, 399], [450, 403], [426, 418], [410, 436], [360, 430], [352, 422], [380, 418], [414, 412], [440, 392], [530, 392], [552, 410], [584, 420]]
     },
     {
       "id": "bridge-north",
       "kind": "parapet",
       "height": 24,
-      "closed": true,
       "why": "The river bridge's north parapet (scene x345-618, y322-368), its outer edge and the foot of its inner side.",
-      "pts": [[346, 352], [384, 338], [424, 324], [534, 324], [576, 338], [616, 354], [616, 366], [576, 350], [532, 336], [426, 336], [388, 350], [348, 364]]
+      "pts": [[346, 352], [384, 338], [424, 324], [534, 324], [576, 338], [616, 354], [616, 366], [576, 350], [532, 336], [426, 336], [388, 350], [348, 364], [346, 358]]
     },
     {
       "id": "water-1",
