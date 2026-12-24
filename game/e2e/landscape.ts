@@ -153,6 +153,10 @@ async function tradeWindowsSayMore(page: Page): Promise<void> {
   await page.tapWhere(byText('.panel.menu .menu-list button', 'Your stall', true), 'Your stall', 10_000);
   await says("the stall's bag", '.panel.stall .kit-grid', '.panel.stall .kit-grid-room');
   await says("the stall's note", '.panel.stall .window-top', '.panel.stall > .panel-body');
+  // the two arrows stand whole, one under the other
+  const [note, row] = await page.eval<number[]>(`[...document.querySelectorAll('.panel.stall > .panel-body > .window-more, .panel.stall .kit-grid-room > .window-more')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((m) => m.getBoundingClientRect().right)`);
+  const width = await page.eval<number>('innerWidth');
+  if (!(Math.abs(note! - row!) <= 1 && Math.max(note!, row!) <= width)) throw new Error(`the stall's arrows end at ${note} and ${row} of ${width}`);
   await page.screenshot(join(OUT, 'landscape-stall-more.png'));
   // scrolled to its end, the mark goes
   await page.eval(`(() => { const top = document.querySelector('.panel.stall .window-top'); top.scrollTop = top.scrollHeight; })()`);
