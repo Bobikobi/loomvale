@@ -112,7 +112,9 @@ export class PageElement extends PageNode {
   all(): PageElement[] { return this.children.flatMap((c) => (c instanceof PageElement ? [c, ...c.all()] : [])); }
   matches(selector: string): boolean {
     return selector.split(',').some((one) => {
-      const last = one.trim().split(/[\s>]+/).at(-1)!;
+      const whole = one.trim().split(/[\s>]+/).at(-1)!;
+      const last = whole.replace(/:not\(\[[\w-]+\]\)/g, '');
+      if ([...whole.matchAll(/:not\(\[([\w-]+)\]\)/g)].some((m) => m[1]! in this.attributes)) return false;
       const tag = /^[a-z][\w-]*/i.exec(last)?.[0];
       return (!tag || this.tagName === tag.toUpperCase())
         && [...last.matchAll(/\.([\w-]+)/g)].every((m) => this.classList.contains(m[1]!))
