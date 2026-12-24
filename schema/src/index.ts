@@ -736,6 +736,12 @@ export const NpcBody = Type.Object(
             description: 'The tile of the door, [x, y]: a solid house tile, entered from the tile below it (the step) by pushing up. It is the house\'s door and not the character\'s place: the character stands beside the step.',
           }),
           when: Type.Optional(When),
+          hours: Type.Optional(
+            Type.Tuple([Int(0, 23), Int(1, 24)], {
+              description:
+                'When the character is at home, from (inclusive) to (exclusive), game hours; a later from than to runs over midnight. In these hours they are inside while `when` holds for the player, and at their place in the open the rest of the time. Left out: 20 to 5, the night.',
+            }),
+          ),
           locked: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: 'The one line told at the door while `when` does not hold. Left out: "It is locked."' })),
           bed: Type.Optional(
             Type.Boolean({

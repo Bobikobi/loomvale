@@ -127,6 +127,57 @@ async function stallOpensWhole(page: Page): Promise<void> {
   console.log('landscape: the stall opens with its title and a whole first row');
 }
 
+/** The shop's and the stall's bag row, and the stall's note, say there is more below; an overfull bag has no free places, never less. */
+async function tradeWindowsSayMore(page: Page): Promise<void> {
+  // one of every item: far more kinds than a row shows, and more than the bag has places for
+  await page.eval(`(() => { __game.ui.closeAll(); const bag = __game.session.state.player.bag; for (const id of Object.keys(__game.bundle.items)) bag[id] ||= 1; })()`);
+  const look = (scroller: string, host: string) => page.eval<{ cut: boolean; mark: boolean; why: string }>(`(() => {
+    const s = document.querySelector('${scroller}'), m = document.querySelector('${host} > .window-more');
+    const at = m && !m.hidden ? m.getBoundingClientRect() : undefined;
+    // shown inside the window, at the foot of what it speaks of
+    const beside = !!at && at.right <= s.closest('.panel').getBoundingClientRect().right && Math.abs(at.bottom - s.getBoundingClientRect().bottom) <= 8;
+    const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+    const why = JSON.stringify({ scroll: [s.scrollHeight, s.clientHeight, s.scrollTop], scroller: box(s), mark: m && [m.hidden, ...box(m)], window: box(s.closest('.panel')), view: [innerWidth, innerHeight] });
+    return { cut: s.scrollHeight - s.clientHeight - s.scrollTop >= 2, mark: beside, why };
+  })()`);
+  const says = async (what: string, scroller: string, host: string): Promise<void> => {
+    // the mark is set when the list has its size, and a machine without a GPU draws that frame late
+    let seen = await look(scroller, host);
+    for (let i = 0; i < 40 && !(seen.cut && seen.mark); i++) {
+      await sleep(250);
+      seen = await look(scroller, host);
+    }
+    if (!seen.cut || !seen.mark) throw new Error(`${what}: ${seen.cut ? 'goes on with no sign of more' : 'was meant to go on past its edge and does not'} ${seen.why}`);
+  };
+  await page.eval(`__game.ui.handle('menu')`);
+  await page.tapWhere(byText('.panel.menu .menu-list button', 'Your stall', true), 'Your stall', 10_000);
+  await says("the stall's bag", '.panel.stall .kit-grid', '.panel.stall .kit-grid-room');
+  await says("the stall's note", '.panel.stall .window-top', '.panel.stall > .panel-body');
+  // the two arrows stand whole, one under the other
+  const [note, row] = await page.eval<number[]>(`[...document.querySelectorAll('.panel.stall > .panel-body > .window-more, .panel.stall .kit-grid-room > .window-more')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((m) => m.getBoundingClientRect().right)`);
+  const width = await page.eval<number>('innerWidth');
+  if (!(Math.abs(note! - row!) <= 1 && Math.max(note!, row!) <= width)) throw new Error(`the stall's arrows end at ${note} and ${row} of ${width}`);
+  await page.screenshot(join(OUT, 'landscape-stall-more.png'));
+  // scrolled to its end, the mark goes
+  await page.eval(`(() => { const top = document.querySelector('.panel.stall .window-top'); top.scrollTop = top.scrollHeight; })()`);
+  await page.waitFor(`document.querySelector('.panel.stall > .panel-body > .window-more').hidden`, 'the mark to go at the end of the note', 5000);
+  await page.eval(`(() => { __game.ui.closeAll(); void __game.ui.talk('core/trader'); })()`);
+  for (let i = 0; i < 12 && !(await page.eval<boolean>(`!!document.querySelector('.dialog-options:not([hidden]) button')`)); i++) {
+    await page.eval(`__game.controls.press('a')`);
+    await sleep(200);
+  }
+  await page.tapWhere(byText('.dialog-options button', 'rade'), 'Trade', 10_000);
+  await page.waitFor(`!!document.querySelector('.panel.shop .wallet')`, 'the shop', 10_000);
+  await says("the shop's bag", '.panel.shop .kit-grid', '.panel.shop .kit-grid-room');
+  const wallet = await page.eval<string>(`document.querySelector('.panel.shop .wallet').textContent`);
+  if (!/- 0 free places/.test(wallet)) throw new Error(`an overfull bag reads "${wallet}"`);
+  const past = await page.eval<number>(`(() => { const t = document.querySelector('.panel.shop .kit-bar'); return t.firstElementChild.getBoundingClientRect().right - t.getBoundingClientRect().right; })()`);
+  if (past > 0.5) throw new Error(`an overfull bag's bar runs ${past} px past its track`);
+  await page.screenshot(join(OUT, 'landscape-shop-more.png'));
+  await page.eval(`__game.ui.closeAll()`);
+  console.log("landscape: the trade windows say there is more, and an overfull bag has 0 free places");
+}
+
 /** A window whose words run past its edge says so; its cross is inside it. */
 async function cutWindowsSayMore(page: Page): Promise<void> {
   for (const name of ['Menu', 'Controls']) {
@@ -318,6 +369,8 @@ async function main(): Promise<void> {
     await faintThingsRead(page);
     await treeClearOfTools(page);
     await leaveClearsFigure(page);
+    // last: it fills the bag
+    await tradeWindowsSayMore(page);
 
     if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);
   } catch (err) {

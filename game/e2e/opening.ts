@@ -1601,13 +1601,16 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       // 13. Play through the first dawn after the ruins, unless waiting in town already took us through it.
       if (!lateStew) await checkFirstDawn(me, viewport, log);
       // Maru has one line only from day 2, in a speaker's mouth
-      await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
-      await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
-      await me.a();
-      const second = await me.talkThrough();
-      await me.talkThrough('Goodbye');
-      await me.idle('Maru on day 2');
-      const day2Heard = lateStew ? [...coinOpening, ...coin, ...second] : second;
+      // on a late stew it is still night here and the player holds his key, so he is at home (home-hours.ts): his line was heard as he took the coin
+      let day2Heard = [...coinOpening, ...coin];
+      if (!lateStew) {
+        await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+        await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
+        await me.a();
+        day2Heard = await me.talkThrough();
+        await me.talkThrough('Goodbye');
+        await me.idle('Maru on day 2');
+      }
       if (!day2Heard.some((l) => l.includes('The bell rang again in the night'))) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
       // Pell's shop says what each tool opens (content, read from the bundle)
       const tools = await page.eval<string[]>(`(__game.bundle.npcs['core/trader'].topics ?? []).filter((t) => t.ask === 'What each tool opens').flatMap((t) => t.lines)`);
