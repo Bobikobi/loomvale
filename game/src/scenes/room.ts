@@ -171,7 +171,7 @@ export class RoomScene extends Phaser.Scene {
   private faces = new Map<string, HomeFace>();
   private player!: Phaser.GameObjects.Sprite;
   private keeper!: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
-  /** the one whose life plays in the room: the character in their own home at night (home-hours.ts; undefined while they are out), or a keeper with sheets of their own; the life is undefined for one who is a still */
+  /** the character in their own home at night (home-hours.ts), and their own life where they have sheets of their own; undefined while they are out */
   private host: Phaser.GameObjects.Sprite | undefined;
   private hostLife: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined } | undefined;
   private readonly rings = new TargetRings(this);
@@ -559,21 +559,15 @@ export class RoomScene extends Phaser.Scene {
     const blink = `${npc.sprite}_blink`;
     const kx = MIDDLE * T + T / 2;
     const ky = COUNTER_ROW * T + 2;
-    const spec = personOf(npc.sprite);
-    const prefix = npc.sprite.slice(0, npc.sprite.indexOf(':') + 1);
-    const alive = spec !== undefined && aliveWith(this.world.sheetsOf(spec, prefix));
-    if (alive) {
-      this.host = kitSprite(this, kx, ky, this.sheet(`${prefix}${sheetPath(spec.person, 'idle', 'front')}`), 0);
-      this.hostLife = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
-    }
-    const blinks = RICH.motion && this.textures.exists(blink) && (this.b.sprites[blink]?.frames ?? 1) > 1;
-    this.keeper = this.host ?? (blinks ? kitSprite(this, kx, ky, blink, 0) : kitImage(this, kx, ky, npc.sprite));
+    this.keeper =
+      RICH.motion && this.textures.exists(blink) && (this.b.sprites[blink]?.frames ?? 1) > 1
+        ? kitSprite(this, kx, ky, blink, 0)
+        : kitImage(this, kx, ky, npc.sprite);
     this.keeper.setOrigin(0.5, 1).setDepth(3);
     // as tall as the player across the counter: the smaller size a painted land names for the town (painted-scale.ts) is for the valley's view, not the room's
     const own = keeperScale(this.keeper.texture.key, densityOf(this.keeper.texture.key));
     this.keeper.setData('base', own).setScale(own);
-    // sheets that breathe and blink themselves get neither laid over them
-    if (RICH.motion && !alive) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (RICH.motion) this.tweens.add({ targets: this.keeper, scaleY: this.keeper.scaleY * 1.03, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.add.rectangle(T, (COUNTER_ROW + 1) * T + 2, 5 * T, 3, INK, 0.3).setOrigin(0).setDepth(1.2);
     this.at('props/counter', T, COUNTER_ROW * T - 2, 4);
     for (let x = 1; x <= 5; x++) {
@@ -695,7 +689,7 @@ export class RoomScene extends Phaser.Scene {
       this.flame = (this.flame + 1 + Math.floor(Math.random() * 2)) % 3;
       this.hearth.setFrame(this.flame);
     }
-    if (!this.hostLife && this.keeper instanceof Phaser.GameObjects.Sprite) {
+    if (this.keeper instanceof Phaser.GameObjects.Sprite) {
       if (this.keeperBlinkUntil > 0 && time >= this.keeperBlinkUntil) {
         this.keeperBlinkUntil = 0;
         this.keeper.setFrame(0);
@@ -901,10 +895,8 @@ export class RoomScene extends Phaser.Scene {
     const s = app.session;
     if (!s || this.body.moving || !this.canControl(s)) return;
     const piece = this.facedPiece();
-    if (this.facesCounter()) {
-      if (this.hostLife) this.hostLife.spokenAt = this.time.now;
-      void app.ui.talk(this.npcId);
-    } else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
+    if (this.facesCounter()) void app.ui.talk(this.npcId);
+    else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by || undefined);
     else if (piece?.act.kind === 'talk') {
       if (this.hostLife) this.hostLife.spokenAt = this.time.now;
