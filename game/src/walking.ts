@@ -134,6 +134,9 @@ const CREEP_MARGIN = 0.04;
 /** How far along a face its end is near, art px: half a tile, and one piece more to see that she is through. */
 const NEAR = 40;
 
+/** The most pieces the look ahead along a face walks: a corner neared in ever smaller steps may not hold the frame. */
+const MOST_AHEAD = 16;
+
 /** Two held inputs closer than this (the cosine of about 11 degrees) are one steering: a stick's small shake does not start a walk afresh. */
 const SAME_STEER = 0.98;
 /** How near (art px) is the same spot, how many moves back a tremble is looked for, and how many turns back are a way round. */
@@ -946,8 +949,9 @@ interface KeptWays {
   shut: Set<Disc>;
   /** whether this frame walked a kept way: the guard does not count it as a turn-back */
   stepped: boolean;
-  /** the way she goes along a face she meets almost square, to its end that is near: kept until the face lets her go, never turned back on */
-  face: Point | undefined;
+  /** the way she goes along a face she meets almost square, to its end that is near: kept until the face lets her go, never turned back on. It was looked for from `at` with
+   * `held` held, so it is looked for afresh once she is NEAR px from there or the stick has turned to another steering a little at a time */
+  face: { way: Point; at: Point; held: Point } | undefined;
   /** whether her last piece ended in a stand against a face with no end near */
   stands: boolean;
   /** whether this is the look ahead along a face (`faceAhead`), which goes along every face it meets */
@@ -1015,15 +1019,15 @@ function faceAhead(p: Point, held: Point, open: Open, shape: Outline, faces: rea
   const piece: Point = [held[0] * PIECE, held[1] * PIECE];
   let q = p;
   let gone = 0;
-  while (gone < NEAR) {
+  for (let n = 0; n < MOST_AHEAD && gone < NEAR; n++) {
     const from = q;
     slidePiece(from, piece, open, shape, stones, (to) => (q = to), ahead);
     const step: Point = [q[0] - from[0], q[1] - from[1]];
     const far = Math.hypot(...step);
     if (far <= EPS) return gone > EPS ? 1 : 0;
+    gone += far;
     if (stones.some((d) => overlapsFace(q[0], q[1], d))) break;
     if (dot(step, held) >= ACROSS * PIECE) return 1;
-    gone += far;
   }
   return gone > 0 ? dot([q[0] - p[0], q[1] - p[1]], held) / gone : 0;
 }
@@ -1183,17 +1187,19 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
     // rule 4: a face met almost square. A lone foot's round turns away by itself, so there only a creep is mended.
     const share = Math.hypot(...next) / length;
     const lone = touched.length === 1 && on.length === 0 && walls.length === 0 && !shape.paired(touched[0]!);
-    if (share >= (lone ? CREEP : ACROSS)) ways.face = undefined;
+    const least = CREEP + (stood ? CREEP_MARGIN : 0);
+    if (share >= (lone ? least : ACROSS)) ways.face = undefined;
     else {
-      const least = CREEP + (stood ? CREEP_MARGIN : 0);
+      const held: Point = [motion[0] / length, motion[1] / length];
+      if (ways.face && (Math.hypot(p[0] - ways.face.at[0], p[1] - ways.face.at[1]) > NEAR || dot(ways.face.held, held) < SAME_STEER)) ways.face = undefined;
       let ahead = 1;
-      if (ways.face) ahead = dot(ways.face, next) >= 0 ? 1 : 0;
-      else if (!ways.looking) ahead = faceAhead(p, [motion[0] / length, motion[1] / length], open, shape, faces, ways);
+      if (ways.face) ahead = dot(ways.face.way, next) >= 0 ? 1 : 0;
+      else if (!ways.looking) ahead = faceAhead(p, held, open, shape, faces, ways);
       if (share < least && ahead < least) {
         ways.stands = true;
         break;
       }
-      if (ahead === 1) ways.face = next;
+      if (ahead === 1) ways.face = { way: next, at: ways.face?.at ?? p, held: ways.face?.held ?? held };
       const pace = Math.max(share, Math.min(ACROSS, ahead)); // a face that is no creep on the whole carries her over its square spots at its own pace
       v = [(next[0] * pace) / share, (next[1] * pace) / share];
     }

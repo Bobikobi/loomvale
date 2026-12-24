@@ -90,6 +90,24 @@ describe('a fence met almost square, held up', () => {
     expect(hold(w, [0, -1], 60, FIELD, opened, 'up').at(-1)!.y).toBeLessThan(450);
   });
 
+  test('a stick that turns slowly past the square to the other side takes her round the other end', () => {
+    // a short level fence, 10 px to the left of her and 34 to the right: she starts to the right, and the stick turns a degree a frame to 14 degrees left
+    const w = at(500, 540);
+    const short = Array.from({ length: 12 }, (_, i): Disc => ({ x: 490 + 4 * i, y: 500, r: 4 }));
+    let still = 0;
+    let right = 0;
+    for (let i = 0; i < 160; i++) {
+      const lean = ((8 - Math.min(22, Math.max(0, i - 8))) * Math.PI) / 180;
+      const y = w.y;
+      w.frame([Math.sin(lean), -Math.cos(lean)], DT, LIGHT_STEP_MS, FIELD, short);
+      if (w.y > 460 && !w.moving) still++;
+      if (y > 460) right = Math.max(right, w.x);
+    }
+    expect(right).toBeGreaterThan(505);
+    expect(w.y).toBeLessThan(450);
+    expect(still).toBeLessThan(15);
+  });
+
   test('a stick that drifts a little about the fence does not make her start and stop', () => {
     // the slide's share of the pace swings between 0.30 and 0.34, about the bar of a creep
     const w = at(500, 540);
