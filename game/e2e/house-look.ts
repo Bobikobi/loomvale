@@ -100,7 +100,24 @@ async function main(): Promise<void> {
           log('DOORS', name, JSON.stringify(await page.eval(`(() => { const all = Object.values(window.__game.painted ?? {}).concat(Object.values(window.__painted ?? {})); const ds = window.__game.painted?.doors ?? window.__painted?.doors ?? all.find((v) => v && v.entries && v.hold); if (!ds) return Object.keys(window.__painted ?? {}); window.__doors = ds; ds.hold([${d[0]}, ${d[1]}], 1); return ds.entries.map((e) => [e.door.house, e.door.tile, e.t]); })()`)));
           await frames(10); await sleep(1500); await frames(4);
           log('LIT', name, JSON.stringify(await page.eval(`window.__doors.entries.filter((e) => e.held).map((e) => [e.door.house, e.shown, !!e.glow?.visible, e.glow?.alpha, !!e.room, e.error])`)));
-          await shot(`lamps-${name}`);
+          // each hour with the lamp's pool over the lit room (today) and with the room left out of it (new), in one page
+          await page.eval(`(window.__rooms = window.__doors.litRooms, 1)`);
+          const pair = async (what: string) => {
+            for (const on of [false, true]) {
+              await page.eval(`(window.__doors.litRooms = ${on ? 'window.__rooms' : '() => []'}, 1)`);
+              await frames(6); await sleep(700); await frames(4);
+              log('ROOMS', name, what, on, JSON.stringify(await page.eval(`window.__doors.litRooms().map((r) => [r.x, r.y, r.w, r.h, r.share])`)));
+              await shot(`lamps-${name}-${what}-${on ? 'new' : 'today'}`);
+            }
+          };
+          await pair('2200');
+          await at(1230, 'clear');
+          await frames(10); await sleep(1500); await frames(4);
+          await pair('2030');
+          await at(1320, 'clear');
+          await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]}, ${d[1]} + 1]; s.facing = 'up'; g.world.placePlayer(${d[0]}, ${d[1]} + 1); })()`);
+          await frames(10); await sleep(1500); await frames(4);
+          await pair('2200-her');
         }
       } else if (MODE === 'feet') {
         // the figure on the boards of both rooms, each still once without the patch under the feet and once with it, in one page
