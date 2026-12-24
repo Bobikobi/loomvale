@@ -94,8 +94,9 @@ describe("the room behind an open door in a street lamp's pool", () => {
   it("leaves the light Maru's floor had by the sill, and holds a lamp's back; a dark room holds nothing", () => {
     const lift = (r: number, share = 1) => roomCeil(r, share).map((t) => (1 + t) ** PAINTED_POOL.passes);
     // measured on the built game at 22:00, art rows over the sill, per channel
-    for (const [r, had] of [[0, [1.59, 1.38, 1.16]], [4, [1.42, 1.29, 1.08]], [8, [1.24, 1.16, 1.04]]] as const) for (let c = 0; c < 3; c++) expect(lift(r)[c]).toBeGreaterThanOrEqual(had[c]! - 0.01);
-    expect(lift(0)[0]).toBeLessThan(1.7);
+    for (const [r, had] of [[0, [1.72, 1.49, 1.25]], [4, [1.42, 1.29, 1.08]], [8, [1.24, 1.16, 1.04]]] as const) for (let c = 0; c < 3; c++) expect(lift(r)[c]).toBeGreaterThanOrEqual(had[c]! - 0.01);
+    // the lamp's own lift there is over 4
+    expect(lift(0)[0]).toBeLessThan(2.1);
     expect(roomCeil(ROOM_SPILL.rows, 1)).toEqual([0, 0, 0]);
     expect(roomCeil(5, 0)).toEqual([1, 1, 1]);
   });
