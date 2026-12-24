@@ -41,7 +41,8 @@ import { type MistUnit, PaintedMist } from './painted-mist';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
-import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
+import { riseOf, type Rise } from './grass-rise';
+import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -349,7 +350,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rest: import('./cast').Rest } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rise?: number; rest: import('./cast').Rest } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -1724,6 +1725,8 @@ export class PaintedMount {
   /** deep grass hid the figure's feet last frame (stepGrassCut) */
   private feetHid = false;
   private feetHidOf?: Phaser.GameObjects.Sprite;
+  /** each body whose shades grass lifts (stepRises) */
+  private readonly rises = new Map<object, Rise>();
   /** screen pixels per art pixel asked by the query (`figzoom`), 0 = the default, PAINTED_SCREEN_PX_PER_ART_PX */
   figZoom = 0;
   private feetOff = new Map<string, { x: number; sole: Map<string, number>; stand: number }>();
@@ -1921,6 +1924,7 @@ export class PaintedMount {
       this.stepGrassCut();
       this.stepHalo(); // after what crops and masks her: its cut-out is cut the same way
       this.stepCreatureCuts();
+      this.stepRises();
       this.stepWoods();
     });
     const scene = this.scene;
@@ -6443,7 +6447,7 @@ export class PaintedMount {
         w.noCast.add(this.contact);
       } else this.contact.setTexture(key);
     }
-    const [fx, sy] = this.drawnSole(p);
+    const [fx, sy] = this.shadeFoot(p);
     const ax = Math.round(fx * ART), ay = Math.round(sy * ART);
     // where a trial's deep grass cuts the feet they are not seen, nor is what lies under them: asked of the blades that cut, for at a patch's rim the sole itself stands outside it
     const deep = !!this.blades?.edge?.deep;
@@ -6500,7 +6504,7 @@ export class PaintedMount {
       this.circle = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
       w.noCast.add(this.circle);
     }
-    const [fx, sy] = this.drawnSole(p);
+    const [fx, sy] = this.shadeFoot(p);
     this.layCircle(this.circle, key, fx, sy, p.depth, p.visible);
     this.stepFolkCircles(key);
   }
@@ -6849,6 +6853,40 @@ export class PaintedMount {
       if (body && body.w === w && body.h === h) cutFoot(rows, body.d, h, left, sx, sy, flip);
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
+  }
+
+  /**
+   * How far grass lifts the shades of each body it cuts (grass-rise.ts): hers and the tracked creatures', one rule. Read again only when the body moved a whole art px, changed its sheet, turned or
+   * the grass was made anew; a body out of the grass comes down a px a frame and is let go. The ring, the patch, the cast layer and the night's pool lay their shades by it.
+   */
+  private stepRises(): void {
+    const blades = this.blades;
+    const cuts = new Map<Phaser.GameObjects.Sprite, GrassEdge>(blades?.creatureEdges() ?? []);
+    const p = this.world.player;
+    if (blades?.edge && p.visible && !this.world.falling) cuts.set(p, blades.edge);
+    for (const s of this.rises.keys()) if (!cuts.has(s as Phaser.GameObjects.Sprite)) this.riseStep(s as Phaser.GameObjects.Sprite, undefined);
+    for (const [s, e] of cuts) this.riseStep(s, e);
+  }
+
+  private riseStep(s: Phaser.GameObjects.Sprite, e: GrassEdge | undefined): void {
+    const at = e ? `${Math.round(s.x * ART)},${Math.round(s.y * ART)},${s.texture?.key},${s.flipX},${this.blades!.cutV}` : '-';
+    const r = riseOf(this.rises.get(s), at, () => (e ? this.blades!.hiddenOn(s, e) : 0));
+    const gone = !s.active || (!e && r.now === 0);
+    if (gone) this.rises.delete(s);
+    else this.rises.set(s, r);
+    const cast = this.world.cast?.of(s);
+    if (cast) cast.rise = gone ? 0 : r.now / ART;
+  }
+
+  /** How many art px over its ground a body's shades lie now, because grass cuts its legs; 0 in the open. */
+  riseOn(s: object): number {
+    return this.rises.get(s)?.now ?? 0;
+  }
+
+  /** Where the shades under her lie: her drawn feet, and up to where her legs go into the grass. */
+  private shadeFoot(p: Phaser.GameObjects.Sprite): [number, number] {
+    const [x, row] = this.drawnSole(p);
+    return [x, row - this.riseOn(p) / ART];
   }
 
   /**
