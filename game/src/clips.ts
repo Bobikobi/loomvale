@@ -299,10 +299,10 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   return { ...found, frame: runFrame(walked, cycle, found.frames) };
 }
 
-/** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
-export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
+/** The race's sheets whose pose is laid by the distance walked, with their frame counts and the row she stands on where the sheet names one: those a stop reads the contact cells of (walk-contacts.ts). */
+export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number, sole?: number][] {
   const verbs = new Set<string>(Object.values(GAIT_VERB));
-  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
+  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames, clip }]) => [key, frames, clip!.sole]);
 }
 
 export function runFrame(walked: number, cycle: number, frames: number): number {

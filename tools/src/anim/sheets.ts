@@ -181,7 +181,7 @@ export function headTravel(path: string, w: number): number {
   return Math.max(...tops) - Math.min(...tops);
 }
 
-export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jogs of the three races, and the runs drawn so (hers front and back, the elf\'s and the skeleton\'s back). The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. A null slide is not measured: a debt, not a pass. Retry when: a name\'s sheet is redrawn; it leaves the list with it. Read with the 1.08 by which the game lays a jog\'s poses further apart. Hers is 23.4 (23.0 before): the same drawings at the side view\'s distance, so her legs do not jump at a turn.';
+export const HELD_ABOUT = 'Excused by name from the 1 px bar: the front and back jogs of the elf and the skeleton, and the back runs of the three races. The planted sole stays on one row of the picture while the ground passes, so the foot slides; `slide` is how far under the longest plant, art px, read off the picture. It is a ceiling: a redraw that slides further fails tools/test/anim-sheets.test.ts. A null slide is not measured: a debt, not a pass. Retry when: a name\'s sheet is redrawn; it leaves the list with it. Read with the 1.08 by which the game lays a jog\'s poses further apart. Her front and back jogs and her front run left it on 24.12.2026.';
 
 /** The rows of a drawn figure's lowest part that are its sole. */
 const SOLE_ROWS = 3;

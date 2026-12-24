@@ -12,7 +12,7 @@ import { describe, expect, test } from 'vitest';
 
 import { type ClipSprite, type ClipSprites, gaitPose } from '../../game/src/clips';
 import { BODY_ART_PX, bottomRow, feetBelowAnchor } from '../../game/src/contact';
-import { restSheet } from '../../game/src/figure-base';
+import { BASE_FRAME, restSheet } from '../../game/src/figure-base';
 import type { Dir } from '../../game/src/input';
 import { loadBundle } from './helpers/world';
 
@@ -45,7 +45,7 @@ function drop(key: string, anchor?: number, frame?: number): number {
   const clip = info.clip!;
   const point = anchor ?? clip.anchor[1];
   const rows = soles(key, info);
-  const lift = feetBelowAnchor(rows[0]!, point) * (1 / BODY_ART_PX - 1);
+  const lift = feetBelowAnchor(clip.sole ?? rows[Math.min(BASE_FRAME, rows.length - 1)]!, point) * (1 / BODY_ART_PX - 1);
   return (feetBelowAnchor(frame === undefined ? Math.max(...rows) : rows[frame]!, point) + lift) * ((clip.fit_permille ?? 1000) / 1000) * BODY_ART_PX;
 }
 
@@ -136,6 +136,9 @@ describe('a figure that stops stays on its spot', () => {
       const info = sprites[key]!;
       expect(['front', 'back'], key).toContain(info.clip!.view);
       const rows = soles(key, info);
+      // the row the game stands her on is her idle's own
+      const idle = key.replace(/_(jog|run)_/, '_idle_');
+      expect(info.clip!.sole, key).toBe(soles(idle, sprites[idle]!)[BASE_FRAME]);
       expect((Math.max(...rows) - Math.min(...rows)) * BODY_ART_PX, key).toBeGreaterThanOrEqual(5);
     }
   });

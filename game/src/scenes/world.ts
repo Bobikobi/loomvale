@@ -3630,7 +3630,7 @@ export class WorldScene extends Phaser.Scene {
   private stoppedPhase(found: Found & { frame: number }, walked: number): number {
     const cellPx = found.poseTravel ?? 0;
     if (this.stopV0 > 0 && !this.stopPlan) {
-      const contacts = (this.contacts ??= new WalkContacts(this.textures)).of(found.key, found.frames);
+      const contacts = (this.contacts ??= new WalkContacts(this.textures)).of(found.key, found.frames, (this.b.sprites as ClipSprites)[found.key]?.clip?.sole);
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
       const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, RAMP_DOWN_MS, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };

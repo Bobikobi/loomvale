@@ -15,7 +15,7 @@ export const FEEL = {
   bob: 4,
   /**
    * the bob a clip's jog gets (walk-feel-mends, DECISIONS 2026-12-16): peak-to-trough art px, peaking at the sheet's highest pose, only on a sheet whose own head travel is under
-   * `jogBobBelow` art px (the human's: 0 side, 1.6 front, 2.1 back at the 50 px figure; the elf's 0.6-2.5 and the skeleton's 1.3-1.7: all three races bob at this size, DECISIONS 2026-12-16; the 2026-10-30 exclusion was measured at another size). 2 px was tried
+   * `jogBobBelow` art px (the human's: 0 side, her front and back jogs carry their own rise and fall and say `bob: false`; the elf's 0.6-2.5 and the skeleton's 1.3-1.7: every other jog bobs at this size, DECISIONS 2026-12-16; the 2026-10-30 exclusion was measured at another size). 2 px was tried
    * first (the order of 16.12) and left the side view at 2 px = 0.04 H, under the study's 0.06 floor, since the side jog's head does not move by itself; 3 px sat exactly on the floor
    * (0.060 H on the real log, no margin); 4 px is 0.08 H of the 50 px figure, the middle of the band (the manager's ruling of 16.12).
    */

@@ -59,13 +59,25 @@ describe('the contact cells of the walk sheets', () => {
     expect(sheets.map(([key]) => key)).toEqual(expect.arrayContaining(['chars/human_jog_front', 'chars/human_jog_back', 'chars/human_jog_left']));
   });
 
-  test.each(sheets)('%s: the same sole rows and cells as pixel by pixel', (key, frames) => {
+  test.each(sheets)('%s: the same sole rows and cells as pixel by pixel', (key, frames, sole) => {
     const p = page();
-    const cells = p.contacts.of(key, frames);
+    const cells = p.contacts.of(key, frames, sole);
     expect(cells.length).toBeGreaterThan(0);
     const rows = byPixel(p, key, frames);
     expect(p.contacts.soles(key, frames)).toEqual(rows);
-    expect(cells).toEqual(contactCells(rows));
+    expect(cells).toEqual(contactCells(rows, sole));
+  });
+
+  test('a gait whose foot travels with the ground names the row she stands on, and a stop finds a pose at it within a third of a cycle', () => {
+    const named = sheets.filter(([, , sole]) => sole !== undefined);
+    expect(named.map(([key]) => key).sort()).toEqual(['chars/human_jog_back', 'chars/human_jog_front', 'chars/human_run_front']);
+    for (const [key, frames, sole] of named) {
+      const cells = page().contacts.of(key, frames, sole);
+      const wait = Array.from({ length: frames }, (_, c) => Array.from({ length: frames }, (_, k) => k).find((k) => cells.includes((c + k) % frames))!);
+      expect(Math.max(...wait), key).toBeLessThanOrEqual(frames / 3);
+      // read by its lowest row, as every other sheet, the same drawing names two poses half a cycle apart
+      expect(contactCells(page().contacts.soles(key, frames)).length, key).toBe(2);
+    }
   });
 
   test('asked for ahead, each slice reads one picture at most and a stop reads none', () => {

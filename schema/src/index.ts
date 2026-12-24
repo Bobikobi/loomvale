@@ -2172,6 +2172,7 @@ export const ClipBody = Type.Object(
         description: 'false when a jog sheet carries its own rise and fall: the feel layer adds no bob to it, whatever the head travels on the sheet. Left out, a head that travels too little gets the code\'s bob.',
       }),
     ),
+    sole: Type.Optional(Int(0, 384, 'The row of the frame the feet stand on, for a front or back gait whose planted foot travels up or down the picture with the ground: the figure\'s height on the ground and the poses a stop ends on are read from it. Left out, they are read from the drawing.')),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(
       Int(
