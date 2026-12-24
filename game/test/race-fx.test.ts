@@ -71,14 +71,14 @@ describe('the skeleton smoke', () => {
   }
 
   /** `n` frames at `fps` with the body going (`vx`, `vy`) times the approved pace, seen after each. */
-  const go = (f: SmokeFlight, n: number, vx: number, vy: number, from = { t: 0, x: 0, y: 0 }, see?: () => void, fps = 60): { t: number; x: number; y: number } => {
+  const go = (f: SmokeFlight, n: number, vx: number, vy: number, from = { t: 0, x: 0, y: 0 }, see?: () => void, fps = 60, on = points, h = H): { t: number; x: number; y: number } => {
     const at = { ...from };
     const move = (16 * 1000) / fps / 364;
     for (let i = 0; i < n; i++) {
       at.t += 1000 / fps;
       at.x += vx * move;
       at.y += vy * move;
-      f.step(at.t, at.x, at.y, points, 8, 32, 0.25, 0.25, 4);
+      f.step(at.t, at.x, at.y, on, 8, h, 0.25, 0.25, 4);
       see?.();
     }
     return at;
@@ -93,11 +93,11 @@ describe('the skeleton smoke', () => {
     go(f, 300, 0, 0, undefined, () => {
       for (let i = 0; i < f.puffs; i++) {
         if (f.age[i]! > 0.95) {
-          expect(f.y[i]! - f.bornY[i]!).toBeGreaterThan(((SMOKE.fall - SMOKE.tilt / 2) / 4) * 0.8);
+          expect(f.y[i]! - f.bornY[i]!).toBeGreaterThan((SMOKE.fall / 4) * 0.8);
           sunk++;
         }
-        // a side may hang half the tilt lower
-        if (up(f, i) * H <= SMOKE.low[0] * H - SMOKE.tilt / 2) expect(f.shade[i]).toBe(0);
+        // a side may hang the tilt lower
+        if (up(f, i) * H <= SMOKE.low[0] * H - SMOKE.tilt) expect(f.shade[i]).toBe(0);
       }
     });
     expect(sunk).toBeGreaterThan(0);
@@ -167,23 +167,31 @@ describe('the skeleton smoke', () => {
     for (const r of reach) expect(r / reach[1]!).toBeCloseTo(1, 1);
   });
 
-  test('the ground at the soles stays clear (4% dark at most), and no puff has its middle 2 art px over the head, whichever way it goes', () => {
+  test('the ground at the soles stays clear (4% dark at most), and no puff has its middle 1.5 art px over the head, whichever way it goes', () => {
+    // a body as tall as the skeleton is drawn
+    const high = 41;
+    const his = birthPoints(Uint8Array.from({ length: W * high }, (_, k) => body[k % W]!), W, high);
     for (const [vx, vy] of [[0, 0], [1, 0], [0, 1], [0, -1], [0.7, 0.7]] as const) {
       const f = new SmokeFlight(SMOKE);
+      let over = 0;
       go(f, 240, vx, vy, undefined, () => {
         for (let x = -14; x <= 14; x += 2) {
           let clear = 1;
           for (let i = 0; i < f.count; i++) {
             const puff = i < f.puffs;
-            // a link is taken as round and as wide as it is long: more than it lays
-            const half = (puff ? f.wide[i]! : Math.abs(f.long[i]! * Math.sin(f.turn[i]!)) + f.wide[i]!) / 2;
-            const r = Math.hypot(f.x[i]! - x / 4, f.y[i]!) / half;
+            // from the drawing's middle to the spot, along its length and across it
+            const dx = x / 4 - f.x[i]!;
+            const dy = -f.y[i]!;
+            const c = Math.cos(f.turn[i]!);
+            const n = Math.sin(f.turn[i]!);
+            const r = Math.hypot((dx * c + dy * n) / (f.long[i]! / 2), (dy * c - dx * n) / (f.wide[i]! / 2));
             clear *= 1 - f.shade[i]! * (puff ? SMOKE.alpha * puffTexel(r) : linkTexel(r));
           }
           expect(1 - clear, `${vx} ${vy}`).toBeLessThanOrEqual(0.04);
         }
-        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) expect((up(f, i) - 1) * H, `${vx} ${vy}`).toBeLessThan(2);
-      });
+        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) over = Math.max(over, -f.y[i]! * 4 - high);
+      }, 60, his, high);
+      expect(over, `${vx} ${vy}`).toBeLessThan(1.5);
     }
   });
 

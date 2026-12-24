@@ -83,8 +83,10 @@ export interface AirRules {
   frontShare: number;
   /** Shares of the body's height above its soles: none is born under the second, and what lies lower thins from there to nothing at the first. */
   low: readonly [number, number];
-  /** ms of the body's move a puff lies behind it */
+  /** ms of the body's move a puff lies behind it, */
   lag: number;
+  /** and the share of that it keeps when the body comes down the screen, where behind is over the head */
+  over: number;
   /** ms in which a lag and a trail are drawn out, and in again after a stop (all but a seventh in twice as long) */
   draw: number;
   /** Going sideways, the share of its way off the body's middle a puff keeps: arms swing, and one born at the end of a stride hung in the clear as a spot. */
@@ -102,13 +104,14 @@ export const SMOKE: AirRules = {
   out: 3.5,
   across: [9, 13],
   sway: 1.5,
-  tilt: 4,
+  tilt: 3,
   turns: 5200,
   day: 0.35,
   front: 3,
   frontShare: 0.3,
   low: [0.2, 0.42],
   lag: 25,
+  over: 0.25,
   draw: 140,
   close: 0.7,
   // shoulder, elbow, hip
@@ -132,6 +135,7 @@ export const HALO: AirRules = {
   frontShare: 0.3,
   low: [0.02, 0.14],
   lag: 60,
+  over: 0.5,
   draw: 220,
   close: 0.8,
 };
@@ -311,7 +315,8 @@ export class SmokeFlight {
   private stepPuffs(now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, soles: number, tall: number, close: number): void {
     const R = this.air;
     const born = Math.max(1, Math.ceil((points.rows.length - 1) * (1 - R.low[1])));
-    const tilt = (Math.sin((now / R.turns) * Math.PI * 2) * R.tilt) / 2 / art;
+    const tilt = (Math.sin((now / R.turns) * Math.PI * 2) * R.tilt) / art;
+    const behind = this.vy * R.lag * (this.vy > 0 ? R.over : 1);
     for (let i = 0; i < this.puffs; i++) {
       const t = now / R.life + i / this.puffs;
       const cycle = Math.floor(t);
@@ -335,11 +340,11 @@ export class SmokeFlight {
       this.age[i] = age;
       const sway = (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
       this.x[i] = (this.bornX[i]! + (this.side[i]! * R.out * age) / art) * close - this.vx * R.lag + sway;
-      this.y[i] = this.bornY[i]! - this.vy * R.lag + (R.fall / art) * age * (0.4 + 0.6 * age);
+      this.y[i] = this.bornY[i]! - behind + (R.fall / art) * age * (0.4 + 0.6 * age);
       this.long[i] = this.wide[i] = (R.across[0] + (R.across[1] - R.across[0]) * age) / art;
       const up = (soles - this.y[i]!) / tall;
       // the thinning goes by the height before the tilt, so a side that hangs lower also ends lower
-      this.y[i] = this.y[i]! + this.side[i]! * tilt;
+      this.y[i] = this.y[i]! + Math.max(0, this.side[i]! * tilt);
       this.shade[i] = puffFade(age) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (i % R.front === 0 ? R.frontShare : 1);
     }
   }
