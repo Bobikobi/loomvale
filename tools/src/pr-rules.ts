@@ -87,7 +87,7 @@ export const PRIVACY_PATHS = new RegExp(
       'game/src/net/.+',
       'game/src/(?:remote|feedback-payload)\\.ts',
       'game/src/ui/signup\\.ts',
-      'game/src/audio/storage\\.ts',
+      'game/src/audio/(?:storage|source)\\.ts',
       'schema/src/s1\\.ts',
       'server/(?:src|migrations)/.+',
       'deploy/.+',
