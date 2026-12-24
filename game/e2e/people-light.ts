@@ -12,6 +12,8 @@ const OUT = resolve(process.argv[3]!);
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 /** `kit`: every map as built; `none`: Wenna and the traveller without theirs, as develop has them */
 const NORMALS = process.argv[4] ?? 'kit';
+/** `feet`: the figures hidden (cropped to nothing, their shadows and the player's patch kept), on open cobbles, by day */
+const FEET = process.argv[5] === 'feet';
 const T0 = Date.now();
 const log = (...a: unknown[]) => console.log(`${Math.round((Date.now() - T0) / 1000)} s`, ...a);
 
@@ -37,7 +39,7 @@ async function main(): Promise<void> {
   const frames = (n: number) => page.eval(`new Promise((ok) => { let n = ${n}; const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok(1)); f(); })`);
   const shot = async (name: string) => { await page.screenshot(join(OUT, `${name}.png`)); log('shot', name); };
   try {
-      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=12&hold=nomist,nofog&normals=${NORMALS}`);
+      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=12&hold=nomist,nofog&normals=${NORMALS}${FEET ? '&figedge=0' : ''}`);
       await page.waitFor(`!!document.querySelector('.title-screen button')`, 'title', 240_000);
       await page.tap('.title-screen button', 'New game');
       const ask = await page.waitFor<string>(`document.querySelector('.card.race') ? 'cards' : [...document.querySelectorAll('.title-screen button')].some((b) => b.textContent.includes('Start a new game')) ? 'ask' : ''`, 'race cards', 60_000);
@@ -65,17 +67,17 @@ async function main(): Promise<void> {
         await shut();
       };
       const people = { wenna: 'chars/wenna_idle_front', maru: 'chars/maru_idle_front', pell: 'chars/pell_idle_front', ketil: 'chars/ketil_idle_front' } as const;
-      const [px, py] = [22, 4];
+      const [px, py] = FEET ? [20, 2] : [22, 4];
       const put = (x: number, y: number) => page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${x}, ${y}]; s.facing = 'down'; g.world.placePlayer(${x}, ${y}); return 1; })()`);
       await put(24, 5);
       await frames(12);
-      await page.eval(`(() => { const w = window.__game.world; window.__who = w.people.find((p) => p.texture.key.includes('wenna_')); w.blinks = w.blinks.filter((b) => b.spr !== window.__who); return !!window.__who; })()`);
+      await page.eval(`(() => { const w = window.__game.world; window.__who = w.people.find((p) => p.texture.key.includes('wenna_')); w.blinks = w.blinks.filter((b) => b.spr !== window.__who); if (${FEET}) { window.__who.setPosition((${px} + 0.5) * 16, (${py} + 1) * 16).setDepth((${py} + 1) * 16); window.__who.setCrop(0, 0, 0, 0); } return !!window.__who; })()`);
       await size(1280, 720);
       const where = () => page.eval(`(() => { const w = window.__game.world, c = w.cameras.main, v = c.worldView, r = window.devicePixelRatio;
         const of = (o) => ({ key: o.texture.key, frame: o.frame.name, x: (o.x - v.x) * c.zoom, y: (o.y - v.y) * c.zoom, sx: o.scaleX * c.zoom, sy: o.scaleY * c.zoom, ox: o.originX, oy: o.originY, flip: o.flipX, shown: o.visible, lit: o.lighting, tint: o.tintTopLeft, map: !!o.texture.dataSource[0], depth: o.depth });
         return { who: of(window.__who), her: of(w.player), people: w.people.length, contact: w.cast ? [...(w.cast.casters ?? [])].length : -1, day: w.night }; })()`);
-      const set = (key: string | undefined) => page.eval(`(() => { const o = window.__who; ${key ? `o.setVisible(true).setTexture('core/base-kit:${key}', 0);` : 'o.setVisible(false);'} return 1; })()`);
-      for (const [name, minute] of [['1300', 780], ['1815', 1095], ['2200', 1320]] as const) {
+      const set = (key: string | undefined) => page.eval(`(() => { const o = window.__who; ${key ? `o.setVisible(true).setTexture('core/base-kit:${key}', 0); if (${FEET}) o.setCrop(0, 0, 0, 0);` : 'o.setVisible(false);'} return 1; })()`);
+      for (const [name, minute] of ([['1300', 780], ['1815', 1095], ['2200', 1320]] as const).filter(([n]) => !FEET || n !== '2200')) {
         for (const pass of ['empty', ...Object.keys(people), 'empty2', 'her'] as const) {
           await put(pass === 'her' ? px : 24, pass === 'her' ? py : 5);
           await set((people as Record<string, string>)[pass]);
@@ -85,6 +87,7 @@ async function main(): Promise<void> {
           if (pass !== 'her') await set((people as Record<string, string>)[pass]);
           await frames(10);
           await sleep(900);
+          if (FEET) await page.eval(`(() => { const p = window.__game.world.player; if (${pass === 'her'}) p.setCrop(0, 0, 0, 0); else p.setCrop(); return 1; })()`);
           await frames(4);
           const lost = await page.eval<string[]>(`${JSON.stringify(Object.values(people))}.filter((k) => !window.__game.world.textures.exists("core/base-kit:" + k))`);
           if (lost.length) log("SHEETS NOT HERE", lost.join(" "));
