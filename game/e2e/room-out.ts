@@ -94,13 +94,20 @@ async function compare(out: string, a: string, b: string, inRooms = 'pell,maru',
   const rooms = inRooms.split(',') as Room[];
   for (const room of rooms) for (const name of inCases.split(',')) {
     const c = CASES[name]!;
-    const A = await visit(a, room, c), A2 = await visit(a, room, c), B = await visit(b, room, c);
+    const A = await visit(a, room, c), B = await visit(b, room, c), A2 = await visit(a, room, c), B2 = await visit(b, room, c), A3 = await visit(a, room, c);
     const rows: Record<string, number[]> = {};
     for (const [k, png] of A.shots) {
       const x = rgba(png).data;
-      rows[k] = [diffPixels(x, rgba(A2.shots.get(k)!).data), diffPixels(x, rgba(B.shots.get(k)!).data)];
+      const [x2, x3, y, y2] = [A2, A3, B, B2].map((v) => rgba(v.shots.get(k)!).data) as [typeof x, typeof x, typeof x, typeof x];
+      // the grass's blades come in on the loader's own time and may stand a step apart from one visit to the next: a pixel counts against B only where the three of A agree and both of B differ from them
+      let own = 0;
+      for (let i = 0; i < x.length; i += 4) {
+        const same = (p: typeof x, q: typeof x): boolean => p[i] === q[i] && p[i + 1] === q[i + 1] && p[i + 2] === q[i + 2];
+        if (same(x, x2) && same(x, x3) && !same(x, y) && !same(x, y2)) own++;
+      }
+      rows[k] = [diffPixels(x, x2), diffPixels(x, x3), diffPixels(x, y), diffPixels(x, y2), own];
     }
-    console.log('FRAMES', room, name, `gone A ${A.gone} A2 ${A2.gone} B ${B.gone}`, 'step: [A against A, B against A]', JSON.stringify(rows));
+    console.log('FRAMES', room, name, `gone A ${A.gone} A2 ${A2.gone} B ${B.gone}`, 'step: [A2 A3 B B2 against the first A, pixels of B alone]', JSON.stringify(rows));
     // the first whole frame outside: the fade in is 260 ms, 16 steps
     const first = [...A.shots.keys()].find((k) => k >= Math.max(A.gone, B.gone) + 17)!;
     for (const [side, s] of [['A', A], ['B', B]] as const) for (const k of [first, TO]) if (s.shots.has(k)) writeFileSync(join(out, `${room}-${name}-${k}-${side}.png`), s.shots.get(k)!);
