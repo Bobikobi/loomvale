@@ -21,6 +21,9 @@ const NIGHT = process.argv[5] === 'night';
 const T0 = Date.now();
 const log = (...a: unknown[]) => console.log(`${Math.round((Date.now() - T0) / 1000)} s`, ...a);
 
+/** the night's light on the painted pieces so far: pieces read, turns waited for (the stills tool's own measure) */
+const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + c.steadyWait : ''; })()`;
+
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const server = createServer((req, res) => {
@@ -95,6 +98,10 @@ async function main(): Promise<void> {
           await sleep(NIGHT ? 12_000 : 900);
           if (NIGHT) {
             await frames(60);
+            // the pieces take the night's light two a frame: waited for until the count of those read and of the turns waited for holds over 30 frames
+            const so = () => page.eval<string>(LIT_SO_FAR);
+            for (let was = '', now = await so(); was !== now && Date.now() - T0 < 28 * 60_000; now = await so()) { was = now; await frames(30); }
+            log('LIGHT', pass, await so());
             await page.waitFor(SETTLED, `the land lit for ${pass}`, 240_000);
             await page.waitFor(`${BUSY} === 0`, `nothing on its way for ${pass}`, 240_000);
           }
@@ -107,7 +114,7 @@ async function main(): Promise<void> {
           if (NIGHT) {
             await sleep(10_000);
             await frames(30);
-            log('MINUTE', pass, await page.eval<number>('window.__painted.minuteNow()'));
+            log('LATE', pass, 'light', await page.eval<string>(LIT_SO_FAR), 'minute', await page.eval<number>('window.__painted.minuteNow()'));
             await shot(`${name}-${pass}-late`);
           }
         }
