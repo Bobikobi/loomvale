@@ -418,6 +418,8 @@ export interface BodyMore {
   twin?: number;
   /** built or lying in the painting: it takes the pool whole (light.ts bodyMean, bodyHigh) */
   built?: boolean;
+  /** a townsperson's share of an open light (light.ts bodyMean `open`) */
+  open?: number;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -706,7 +708,7 @@ export class GpuBodyLight {
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, bodyHigh(more.built));
-      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built));
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built, more.open));
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {

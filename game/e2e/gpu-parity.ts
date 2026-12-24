@@ -25,9 +25,9 @@ try {
   }
   // every part of the fill is read by some case: a case that stops reaching its part would pass without proving it
   const used = new Set(cases.flatMap((c) => c.uses));
-  const missing = ['own', 'window', 'glass', 'glow', 'rim', 'keep', 'grade', 'twin', 'rows', 'facing', 'pane', 'share', 'patch'].filter((u) => !used.has(u));
+  const missing = ['own', 'window', 'glass', 'glow', 'rim', 'keep', 'grade', 'twin', 'open', 'rows', 'facing', 'pane', 'share', 'patch'].filter((u) => !used.has(u));
   if (missing.length) throw new Error(`gpu parity: no case reads ${missing.join(', ')}`);
-  if (cases.length < 12) throw new Error(`gpu parity: ${cases.length} cases, 12 expected`);
+  if (cases.length < 13) throw new Error(`gpu parity: ${cases.length} cases, 13 expected`);
 } finally {
   await browser.close();
   server.close();

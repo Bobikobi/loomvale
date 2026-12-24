@@ -231,9 +231,12 @@ export function bodyNightLift(n: { on: boolean; lift: number } = BODY_NIGHT): nu
  * The share of the pool's plain level a body's mean takes: CASTER_LIGHT.mean over the body's night lift `twin` (`twinLift`): a body drawn `twin` times brighter by its twin
  * (body-twins.ts) takes the pool's light over that, so the lamp adds its own light to it once, as it adds it to the ground (BODY_NIGHT). 1 for a body with no twin.
  * A `built` thing of the painting (painted-wind.ts GROWN) takes the pool whole, as the wall and the ground beside it do: a lamp lights the wall it stands at.
+ * `open`, 0..1: how much of the light at a townsperson's feet comes from a light she holds or an open fire (pool-casters.ts openShare). They take that light whole, as the ground at their feet
+ * does: at half they stood grey in a lantern's warm pool. 0 for every other body.
  */
-export function bodyMean(twin = 1, built = false): number {
-  return (built ? CASTER_LIGHT.built.mean : CASTER_LIGHT.mean) / twin;
+export function bodyMean(twin = 1, built = false, open = 0): number {
+  const mean = built ? CASTER_LIGHT.built.mean : CASTER_LIGHT.mean;
+  return (mean + (1 - mean) * open) / twin;
 }
 
 /** The most a pixel turned to the light takes over the pool's level there: a living body's head is capped lower than a wall (CASTER_LIGHT, `built` as bodyMean). */

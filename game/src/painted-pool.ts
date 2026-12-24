@@ -29,7 +29,7 @@ import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } fr
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
-import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, openShare, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -181,6 +181,8 @@ export interface PoolCaster {
   drawn?: boolean;
   /** its night lift by its twin (light.ts twinLift, body-twins.ts): the knee holds it under white from the base times this, and the pool's light takes over it (bodyMean); left out, 1 */
   lift?: number;
+  /** a townsperson: takes a light she holds and a fire's whole, as the ground at their feet does (pool-casters.ts openShare, light.ts bodyMean) */
+  person?: boolean;
   /** the world's thing it stands for: once the pool lays its night shadow (`PaintedPool.laid`), the cast layer lays none of its own (contact step 3, #1204) */
   by?: object;
 }
@@ -969,7 +971,7 @@ export class PaintedPool {
       for (const r of rooms) cut(r);
     }
     if (casters.length) {
-      const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
+      const all: CasterLight[] = lasting.map((l, k) => ({ x: Math.round((l.x - landOx) * ART), y: Math.round((l.y - landOy) * ART), R: radii[k]!, steady: lightNow(PAINTED_LIGHTS[l.kind], 0).radius, burn: Math.min(1, lightDepth(l, world.night) * PAINTED_LIGHTS[l.kind].strength), open: l.held === true || l.kind === 'fire', held: l.held === true, hand: l.hand, high: l.high === undefined ? undefined : Math.round(l.high * ART), of: l.of, glass: glassOf(l, landOx) }));
       const luts = this.lutsFor(this.lutHeld, gains.slice(0, lasting.length));
       // the grade read once for every body's knee, at its strongest (round the figure)
       const top = world.grade && world.grade.k > 0 ? gradeTopOf(world.grade, 1) : undefined;
@@ -1529,8 +1531,10 @@ export class PaintedPool {
     ct.place = place;
     // the whole body lit first, then what stands in front of it taken out (it keeps the ground's light), so the body's shading is its whole body's
     const ready = readyLights(r, lights, cs.post === true, cs.piece);
+    // worked out once, for the GPU's fill and the CPU's alike
+    const open = cs.person ? openShare(r.cx, r.foot, lights) : 0;
     // the body's texels lit on the GPU (gpu-body-light.ts), else on the CPU below: the GPU's are taken as they come once its first fills have matched the CPU's
-    const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades);
+    const gpu = this.gpuBodyFill(cs, r, ready, lights.length, luts, base, top, landOx, landOy, shades, open);
     if (gpu && !gpu.check) {
       this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
       // what stands in front keeps the ground's light: the GPU lit the whole body, the mask after the covers takes those texels out
@@ -1543,7 +1547,7 @@ export class PaintedPool {
       ct.tex.refresh();
       return ct;
     }
-    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built));
+    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built, open));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
@@ -1616,7 +1620,7 @@ export class PaintedPool {
    * context, a failed check, a throw or more lights than the shader takes. `check` is set while the GPU's texels are only compared with the CPU's (GPU_CHECKS first fills,
    * every fill under `hold=gpucheck`).
    */
-  private gpuBodyFill(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], n: number, luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[]): { px: Uint8Array; check: boolean } | undefined {
+  private gpuBodyFill(cs: PoolCaster, r: CasterRaster, ready: readonly ReadyLight[], n: number, luts: readonly Uint8Array[], base: readonly number[], top: GradeTop | undefined, landOx: number, landOy: number, shades: readonly { li: number; sh: HerShade }[], open: number): { px: Uint8Array; check: boolean } | undefined {
     if (!this.gpuBodyOn || this.gpuBodyOff) return undefined;
     try {
       this.gpuBody ??= new GpuBodyLight();
@@ -1629,6 +1633,7 @@ export class PaintedPool {
       const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
         twin: cs.lift,
         built: cs.built,
+        open,
         rim: cs.maps.full === true && !this.noRim,
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,

@@ -185,6 +185,10 @@ export interface CasterLight {
   y: number;
   R: number;
   held: boolean;
+  /** a light she holds or a fire: a townsperson takes it whole (openShare), at its full radius and strength without the flame's flicker */
+  open?: boolean;
+  steady?: number;
+  burn?: number;
   /** a held light's flame: its height and how far in front of the pool's centre the bodies read it, art px (light.ts heldLight); the lantern's (CASTER_LIGHT) when left out */
   hand?: Pick<Hand, 'high' | 'ahead'>;
   /** how high over the pool's centre a light on the ground stands, art px (a lamp's head); CASTER_LIGHT.groundHigh when left out */
@@ -858,6 +862,25 @@ export function poolLevelAt(x: number, y: number, lights: readonly { x: number; 
 }
 
 /**
+ * How much of the pools' light at a townsperson's feet (`x`, `foot`, art px of the land) comes from an open light, one she holds or a fire, 0..1: the strongest one's level there over that and the strongest
+ * other light's. All of it where no street lamp or window reaches, less as one joins, so nobody jumps when she walks up. At the lights' steady radius (no flicker): only what the body's key already holds
+ * moves it.
+ */
+export function openShare(x: number, foot: number, lights: readonly CasterLight[]): number {
+  let open = 0;
+  let other = 0;
+  for (const l of lights) {
+    const R = l.steady ?? l.R;
+    const d = Math.hypot(x - l.x, (foot - l.y) / SQUASH);
+    if (d >= R) continue;
+    const level = poolSmoothLevel(d, R) * (l.burn ?? 1);
+    if (l.open) open = Math.max(open, level);
+    else other = Math.max(other, level);
+  }
+  return open > 0 ? open / (open + other) : 0;
+}
+
+/**
  * The bodies some light's pool reaches (its widest flicker included), back to front by depth, so a nearer body is laid over a farther one where they overlap. A body no pool
  * reaches takes the night's darkness as a flat card does and costs the pool nothing. `art` is the pool's art pixels a world px.
  */
@@ -891,7 +914,7 @@ export interface BodyLight {
  * compounds with the pool's own slope and the clamps cut its bright side more than its dark one (4a stills, #1204). Read before what stands in front is taken out
  * (`coverCaster`), so a body half behind a log keeps its whole body's shading. `built`: a house, a post, a log of the painting takes the pool whole (CASTER_LIGHT.built). `into` is reused when large enough.
  */
-export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1, built = false): BodyLight {
+export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?: BodyLight, twin = 1, built = false, open = 0): BodyLight {
   const n = lights.length;
   const high = bodyHigh(built);
   const size = r.w * r.h;
@@ -919,7 +942,7 @@ export function lightBody(r: CasterRaster, lights: readonly ReadyLight[], into?:
     }
   }
   // a body's mean takes `mean` (CASTER_LIGHT) of the plain levels: 1 holds it to the ground's pool as develop's did
-  const f = sumShare.map((s, b) => (s > 1e-6 ? (sumTop[b]! / s) * (r.bodies && b === 0 ? 1 : bodyMean(twin, built)) : 1));
+  const f = sumShare.map((s, b) => (s > 1e-6 ? (sumTop[b]! / s) * (r.bodies && b === 0 ? 1 : bodyMean(twin, built, open)) : 1));
   if (f.some((v) => Math.abs(v - 1) > 1e-9)) for (let k = 0; k < size; k++) if (r.mask[k]) share[k] = share[k]! * f[r.bodies ? r.body![k]! : 0]!;
   return { share, levels, n };
 }
