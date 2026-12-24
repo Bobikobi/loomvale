@@ -734,6 +734,105 @@
       "height": 28,
       "why": "The middle terrace wall's faced corner (scene x2211-2278, y1447-1500), painted into the ground; its one-course run to the north is stepped over.",
       "pts": [[2216, 1451], [2236, 1470], [2252, 1476], [2277, 1476]]
+    },
+    {
+      "id": "stall-91",
+      "kind": "stall",
+      "height": 44,
+      "why": "The open stall by the square, piece 91 (scene x890-990, y185-248): its posts and counter; from behind she comes up to the counter.",
+      "pts": [[898, 212], [985, 212]]
+    },
+    {
+      "id": "house-85",
+      "kind": "house",
+      "height": 60,
+      "closed": true,
+      "why": "The small stone house by the square, piece 85 (scene x809-891, y144-227): the walls' own ground; behind the roof she passes.",
+      "pts": [[831, 186], [869, 186], [869, 202], [831, 202]]
+    },
+    {
+      "id": "post-94",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 94 (scene x1523-1541, foot y251).",
+      "pts": [[1528, 228], [1536, 228]]
+    },
+    {
+      "id": "post-100",
+      "kind": "post",
+      "height": 50,
+      "why": "Street lamp, piece 100 (scene x996-1008, foot y269).",
+      "pts": [[999, 250], [1005, 250]]
+    },
+    {
+      "id": "ruin-col-1654",
+      "kind": "pillar",
+      "height": 60,
+      "why": "The standing column, piece 206 (scene x1644-1664, foot y648).",
+      "pts": [[1649, 626], [1659, 626]]
+    },
+    {
+      "id": "rock-145",
+      "kind": "rock",
+      "height": 24,
+      "why": "The boulders in the meadow, piece 145 (scene x636-676, y513-557).",
+      "pts": [[646, 516], [648, 532], [666, 532]]
+    },
+    {
+      "id": "rock-235",
+      "kind": "rock",
+      "height": 30,
+      "why": "The boulder on the lake's bank, piece 235 (scene x1931-1961, y694-733).",
+      "pts": [[1938, 713], [1955, 713]]
+    },
+    {
+      "id": "rock-90",
+      "kind": "rock",
+      "height": 22,
+      "why": "The stone at the square's edge, piece 90 (scene x1163-1189, y225-247).",
+      "pts": [[1169, 230], [1184, 230]]
+    },
+    {
+      "id": "rock-583",
+      "kind": "rock",
+      "height": 16,
+      "why": "Field stone, piece 583 (scene x2141-2162, y1601-1619).",
+      "pts": [[2147, 1600], [2158, 1600]]
+    },
+    {
+      "id": "rock-578",
+      "kind": "rock",
+      "height": 16,
+      "why": "Field stone, piece 578 (scene x2098-2121, y1585-1601).",
+      "pts": [[2104, 1583], [2117, 1583]]
+    },
+    {
+      "id": "log-335",
+      "kind": "log",
+      "height": 20,
+      "why": "Lying log, piece 335 (scene x818-883, y888-929).",
+      "pts": [[828, 886], [874, 910]]
+    },
+    {
+      "id": "log-140",
+      "kind": "log",
+      "height": 12,
+      "why": "Lying log, piece 140 (scene x1080-1137, y508-523).",
+      "pts": [[1086, 505], [1132, 505]]
+    },
+    {
+      "id": "log-143",
+      "kind": "log",
+      "height": 20,
+      "why": "Lying log, piece 143 (scene x769-837, y523-547).",
+      "pts": [[776, 527], [832, 520]]
+    },
+    {
+      "id": "rock-582-back",
+      "kind": "rock",
+      "height": 20,
+      "why": "The upper stones of the heap, piece 582 (scene x1208-1251, y1580-1618).",
+      "pts": [[1216, 1594], [1238, 1588]]
     }
   ]
 }

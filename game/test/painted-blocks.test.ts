@@ -43,7 +43,7 @@ const DT = 1000 / 60;
 type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
-  zeroWalkLines: [] as string[],
+  zeroWalkLines: [] as string[], cornerOf: [] as string[],
   slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, judged: 0 },
 };
 
@@ -524,7 +524,7 @@ describe('sliding along a line', () => {
           const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
           // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
           const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
-          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; continue; }
+          if (segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); continue; }
         }
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
       }
@@ -689,7 +689,8 @@ describe('what the walk tests left unjudged', () => {
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
-    expect(corner).toBeLessThanOrEqual(2);
+    // by name since every run is judged: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair
+    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
   test('no node to gather stands in a closed ring, laid or made to appear', () => {
