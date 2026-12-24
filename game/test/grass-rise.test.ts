@@ -8,7 +8,7 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
-import { hiddenRows, riseOf, stepRise, type Rise } from '../src/grass-rise';
+import { RISE_SLACK, hiddenRows, riseOf, stepRise, type Rise } from '../src/grass-rise';
 import { setDeep } from '../src/grass-trial';
 import { PaintedMount } from '../src/painted';
 import { CHUNK, chunkThreads, threadEdge, type Thread } from '../src/painted-threads-core';
@@ -50,11 +50,22 @@ describe('the rows grass hides', () => {
 });
 
 describe('the rise glides', () => {
-  it('steps one art px a frame, and holds for half a px or less', () => {
-    expect(stepRise(0, 8)).toBe(1);
-    expect(stepRise(5, 0)).toBe(4);
-    expect(stepRise(4, 4.5)).toBe(4);
-    expect(stepRise(4, 3.5)).toBe(4);
+  const from = (now: number, wants: number[]): number[] => {
+    const r: Rise = { now, want: now, at: '', off: false };
+    return wants.map((want) => { r.want = want; stepRise(r); return r.now; });
+  };
+
+  it('steps one art px a frame until it is there', () => {
+    expect(from(0, Array(10).fill(8))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 8, 8]);
+    expect(from(5, Array(7).fill(0))).toEqual([4, 3, 2, 1, 0, 0, 0]);
+  });
+
+  it('lies still while the field\'s teeth change the cut by a row, and never stays further off than the slack', () => {
+    expect(from(4, [5, 3, 5, 4, 3, 5.5, 2.5])).toEqual([4, 4, 4, 4, 4, 4, 4]);
+    expect(RISE_SLACK).toBeLessThan(2);
+    expect(from(4, [5.6, 5.6, 5.6])).toEqual([5, 6, 6]);
+    // out of the grass nothing is left of it
+    expect(from(1, [0, 0])).toEqual([0, 0]);
   });
 
   it('never hops on a walk out over a field\'s rim and back', () => {

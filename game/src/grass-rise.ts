@@ -17,25 +17,31 @@ export function hiddenRows(edge: { x0: number; tips: ArrayLike<number>; cap?: nu
   return sum / (to - from);
 }
 
-/** One frame toward `want`: a whole art px at most, and none for a difference of half a px or less, so a rim does not make a shade flicker. */
-export function stepRise(now: number, want: number): number {
-  return Math.abs(want - now) > 0.5 ? now + Math.sign(want - now) : now;
-}
-
-/** What one body's rise is worked out from: `at` names the place, the sheet and the grass `want` was read for. */
+/** What one body's rise is worked out from: `at` names the place, the sheet and the grass `want` was read for; `off`: it is on its way to `want`. */
 export interface Rise {
   now: number;
   want: number;
   at: string;
+  off: boolean;
+}
+
+/** Art px of difference a shade that lies still takes without moving: a field's teeth change the cut by one row at almost every step, and a shade that followed each would tremble under a walk. */
+export const RISE_SLACK = 1.5;
+
+/** One frame toward `want`, a whole art px at most: a shade that lies still sets off for more than the slack, and goes on until it is within half a px. In the open it always comes down to the sole. */
+export function stepRise(r: Rise): void {
+  const d = r.want - r.now;
+  r.off = Math.abs(d) > (r.off || r.want === 0 ? 0.5 : RISE_SLACK);
+  if (r.off) r.now += Math.sign(d);
 }
 
 /** A body's rise this frame. `read` (the cut's own rows) is asked only when `at` changed: a body that stands keeps its number, whatever its frame or the wind does. */
 export function riseOf(had: Rise | undefined, at: string, read: () => number): Rise {
-  const r = had ?? { now: 0, want: 0, at: '' };
+  const r = had ?? { now: 0, want: 0, at: '', off: false };
   if (r.at !== at) {
     r.at = at;
     r.want = read();
   }
-  r.now = stepRise(r.now, r.want);
+  stepRise(r);
   return r;
 }
