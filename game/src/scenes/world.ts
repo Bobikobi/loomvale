@@ -133,7 +133,7 @@ import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air
 import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { natureAt, type Scape, soundscape } from '../soundscape';
-import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
+import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
@@ -4328,7 +4328,7 @@ export class WorldScene extends Phaser.Scene {
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn());
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
@@ -5251,6 +5251,21 @@ export class WorldScene extends Phaser.Scene {
     return f?.breath && f.stage !== 'out' ? f.breath.at(time).gain : 1;
   }
 
+  /** Where the threats are heard from: the player as drawn, in tiles. */
+  private hearingSpot(): Spot {
+    return [this.player.x / T, this.player.y / T - 0.5];
+  }
+
+  /** The predators as the player hears them: where each is drawn, and whether it is out now. */
+  private threats(s: GameSession): Threat[] {
+    const threats: Threat[] = [];
+    for (const h of this.hazards) {
+      if (h.kind !== 'predator' || !h.rule) continue;
+      threats.push({ id: h.rule.id, kind: 'predator', at: [h.spr.x / T, h.spr.y / T - 0.5], out: windowOpen(this.b, h.rule, s.tick) && this.wolfShown(h, s) });
+    }
+    return threats;
+  }
+
   /**
    * The threat telegraph's far and near beats (NEXT.md 12 c): the prowl grows as the player comes near a drawn
    * predator, whose eyes already show in the dark; after dark a far howl now and then, and the first of a night
@@ -5258,13 +5273,8 @@ export class WorldScene extends Phaser.Scene {
    */
   private hearThreats(s: GameSession): void {
     if (!this.telegraph) return;
-    const threats: Threat[] = [];
-    for (const h of this.hazards) {
-      if (h.kind !== 'predator' || !h.rule) continue;
-      threats.push({ id: h.rule.id, kind: 'predator', at: [h.spr.x / T, h.spr.y / T - 0.5], out: windowOpen(this.b, h.rule, s.tick) && this.wolfShown(h, s) });
-    }
     const dusk = isNight(this.b, s.tick) ? lastDusk(this.b, s.tick) : null;
-    const heard = this.telegraph.hear(this.time.now, dusk, [this.player.x / T, this.player.y / T - 0.5], threats, s.state.player.chase?.hazard ?? null);
+    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), this.threats(s), s.state.player.chase?.hazard ?? null);
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;

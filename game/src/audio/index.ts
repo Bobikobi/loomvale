@@ -407,6 +407,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   if (graph && context?.state === 'running') {
     graph.beds.setWeather(rainRequest, windRequest, sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+    graph.ambiencePlayer.hush(graph.nature.wolfNear);
   }
 }
 

@@ -51,6 +51,7 @@ import { skyLook } from '../rain';
 import { gustAt } from '../richground';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
 import { natureAt } from '../soundscape';
+import { nearestHunter, type Threat } from '../telegraph';
 import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
@@ -924,7 +925,7 @@ export class World3D implements WorldView {
       const day = Math.floor(s.tick / this.b.params.day_length_ms);
       const cover = sky.overcast ? 1 : CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
       sound.weather(sky.rain, wind, false, nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
@@ -1036,6 +1037,12 @@ export class World3D implements WorldView {
     if (Math.abs(night - this.nightMix) < 0.002) return;
     this.nightMix += (night - this.nightMix) * Math.min(1, dt * 2.5);
     this.scenery.setNight(this.nightMix);
+  }
+
+  /** The wolves as the player hears them (telegraph.ts): out while their eyes show, by night. */
+  private threats(s: GameSession): Threat[] {
+    const out = isNight(this.b, s.tick);
+    return this.hazards.filter((h) => h.kind === 'predator').map((h) => ({ id: h.id, kind: 'predator', at: [h.art.position.x, h.art.position.z], out }));
   }
 
   /** By day a hazard shows and can be walked around: the wolf sleeps, the pit lies plain. At night the wolf is awake and the pit is lost in the dark. The hour is the kernel's. */
