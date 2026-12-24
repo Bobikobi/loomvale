@@ -38,7 +38,7 @@ import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groun
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
-import { DEEP_CRUMB, DEEP_STRIP, cutCrumbs, cutStrips, deepNow, grassTrialOf, setDeep, tipRows, type GrassTrial } from './grass-trial';
+import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
@@ -1835,7 +1835,14 @@ export class PaintedMount {
 
   /** The grass's sheet in parts, before `build` asks for it: the scene runs them a few ms at a time (scenes/world.ts). */
   *grassSheet(world: Phaser.Scene): Generator<void> {
-    if (this.bladesLoad && this.tiles && !this.hold.has('noblades') && !this.hold.has('nothreads') && world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) yield* threadSheet(world.textures);
+    if (this.bladesLoad && this.tiles && !this.hold.has('noblades') && !this.hold.has('nothreads') && world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+      try {
+        yield* threadSheet(world.textures);
+      } catch (e) {
+        // thrown here it would end the scene's build behind the title: `sow` asks for the sheet again, and keeps the blades when it cannot be made
+        console.warn(`painted: the grass's sheet was not made ahead (${String(e)})`);
+      }
+    }
   }
 
   build(world: unknown): void {
@@ -6599,11 +6606,7 @@ export class PaintedMount {
       const flip = p.flipX && !GRASSCUT_FLIP_IN_FRAME;
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, flip);
       const body = e.deep && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
-      if (body && body.w === w && body.h === h) {
-        cutStrips(rows, body.d, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
-        cutCrumbs(rows, body.d, w, h, Math.ceil(DEEP_CRUMB / sx));
-        tipRows(rows, left, sx, sy, h, flip);
-      }
+      if (body && body.w === w && body.h === h) cutFoot(rows, body.d, h, left, sx, sy, flip);
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
   }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutFoot, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -272,5 +272,22 @@ describe('a crumb of a foot at a patch\'s rim', () => {
     const before = [...joined];
     cutCrumbs(joined, body, W, H, 6);
     expect([...joined]).toEqual(before);
+  });
+});
+
+describe('the cut of a foot in deep grass', () => {
+  it('leaves no toe alone when a blade tip hides the px that joined it to the leg', () => {
+    const w = 14;
+    const h = 20;
+    const body = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let c = 0; c < w; c++) if (c < 5 ? y < 15 : c === 5 ? y === 12 : c < 10 && y >= 12 && y < 15) body[y * w + c] = 1;
+    // a place on the ground where the joining column has a tip over it
+    let left = 0;
+    while (deepTip(left + 5) < 1) left++;
+    const rows = Int32Array.from({ length: w }, (_, c) => (c > 5 && c < 10 ? 15 : 13));
+    cutFoot(rows, body, h, left, 1, 1, false);
+    for (let c = 6; c < 10; c++) expect(rows[c]).toBeLessThanOrEqual(12);
+    // the leg itself is still seen down to its tips
+    for (let c = 0; c < 5; c++) expect(rows[c]).toBeGreaterThan(10);
   });
 });
