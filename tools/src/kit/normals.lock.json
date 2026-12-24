@@ -204,6 +204,7 @@
   "core/base-kit:chars/skeleton_hit_back": "fb47996760da2ff6",
   "core/base-kit:chars/skeleton_hit_front": "e263241c264df927",
   "core/base-kit:chars/skeleton_hit_left": "cb7851e268378fa0",
+  "core/base-kit:chars/skeleton_idle_front": "34da2a811a04c15b",
   "core/base-kit:chars/skeleton_jog_back": "3081c392e29fc916",
   "core/base-kit:chars/skeleton_jog_front": "45c084e5e5dc1a73",
   "core/base-kit:chars/skeleton_jog_left": "cc99597ad57a6ea1",

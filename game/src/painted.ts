@@ -56,7 +56,8 @@ import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
-import { baseScale, feetBelow, takesHour } from './kitart';
+import { glowRow, worldRow } from './figure-cell';
+import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -365,8 +366,6 @@ const FIGURE = { walk: 'painted:figure', idle: 'painted:figure_idle' } as const;
 const FIGURE_ANCHOR: [number, number] = [64, 90];
 /** art px walked per pose, measured on the sheets by the animation lane (slim_jog/measures.json `travelPerPose`) */
 const TRAVEL = { down: 13.561, left: 23.666, up: 13.586 } as const;
-/** the drawn sole of the figure's frame, in frame pixels from its top (the sheets' feet sit 4.7 px under the anchor) */
-const FIGURE_SOLE = 94.7;
 /**
  * The figure's contact patch (DECISIONS 2026-10-18, shadows C): an ellipse under the feet in the shadow's ink, multiplied in, so the figure
  * stands on the ground and not over it. Art pixels. Shape 13 x 3 (rx 6, ry 1), centred on the drawn feet; the strength follows the ground:
@@ -6164,12 +6163,12 @@ export class PaintedMount {
    * While a gait's sheet shows, the row is the one she stands on (gaitRow): in a flight both feet are in the air, and the ground under her is not.
    */
   drawnSole(p: Phaser.GameObjects.Sprite): [number, number] {
-    const [sx, sy0] = this.soleOf(p);
+    const [sx] = this.soleOf(p);
     const feet = this.feetOf(p);
     const off = feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
     const row = this.gaitRow(p);
     if (row !== undefined) return [sx + off, row];
-    return [sx + off, sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128)];
+    return [sx + off, worldRow(p, p.frame.cutHeight, feet.sole.get(String(p.frame.name)) ?? this.soleRow(p))];
   }
 
   /**
@@ -6185,7 +6184,7 @@ export class PaintedMount {
   /** Where the cast layer lays her shadow's near edge while a gait's sheet shows (`Caster.ground`): under her, on the standing feet's lowest drawn row. undefined on every other sheet. */
   gaitGround(p: Phaser.GameObjects.Sprite): [number, number] | undefined {
     const row = this.gaitRow(p);
-    return row === undefined ? undefined : [p.x, row - (SOLE_BELOW_BOTTOM / 128) * p.displayHeight];
+    return row === undefined ? undefined : [p.x, row - (SOLE_BELOW_BOTTOM / p.frame.cutHeight) * p.displayHeight];
   }
 
   /**
@@ -6193,9 +6192,9 @@ export class PaintedMount {
    * pool does not bob with her steps (heldPoolAt).
    */
   standingSole(p: Phaser.GameObjects.Sprite): [number, number] {
-    const [sx, sy0] = this.soleOf(p);
+    const [sx] = this.soleOf(p);
     const feet = this.feetOf(p);
-    return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), sy0 + (feet.stand - FIGURE_SOLE) * (p.displayHeight / 128)];
+    return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), worldRow(p, p.frame.cutHeight, feet.stand)];
   }
 
   /**
@@ -6209,7 +6208,12 @@ export class PaintedMount {
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
   private soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
-    return [p.x + (0.5 - p.originX) * p.displayWidth, p.y + (FIGURE_SOLE / 128 - p.originY) * p.displayHeight];
+    return [p.x + (0.5 - p.originX) * p.displayWidth, worldRow(p, p.frame.cutHeight, this.soleRow(p))];
+  }
+
+  /** The row of her sheet's cell `soleOf` stands on (figure-cell.ts). */
+  private soleRow(p: Phaser.GameObjects.Sprite): number {
+    return glowRow(p.frame.cutHeight, () => standingRows(p.texture));
   }
 
   /**

@@ -128,24 +128,23 @@ export function clock(minuteOfDay: number): string {
   return `${hh}:${String(mm).padStart(2, '0')}`;
 }
 
-/** One plain word or two per attribute, as the start cards show it (the owner's finding of 10.10: as simple as other games). */
-export const ATTRIBUTE_LABEL: Record<string, string> = {
-  might: 'Might',
-  senses: 'Keen eyes',
-  agility: 'Quick hands',
-  luck: 'Luck',
-  stamina: 'Stamina',
-  spirit: 'Spirit',
+/** What each attribute does, in a line under its one name (the content's `attribute_names`). */
+const ATTRIBUTE_DOES: Record<string, string> = {
+  might: 'a bigger bag, carry more',
+  senses: 'see hidden finds from farther away',
+  agility: 'work goes faster',
+  luck: 'rare finds come more',
+  stamina: 'eat less often',
+  spirit: 'counts for nothing yet; its first use comes in a later update',
 };
 
-export const ATTRIBUTE_TEXT: Record<string, string> = {
-  might: 'Might: a bigger bag, carry more',
-  senses: 'Keen eyes: see hidden finds from farther away',
-  agility: 'Quick hands: work goes faster',
-  luck: 'Luck: rare finds come more',
-  stamina: 'Stamina: eat less often',
-  spirit: 'Spirit: counts for nothing yet; its first use comes in a later update',
-};
+export function attributeName(b: Bundle, attr: string): string {
+  return b.params.attribute_names[attr as Attribute] ?? attr;
+}
+
+export function attributeText(b: Bundle, attr: string): string {
+  return `${attributeName(b, attr)}: ${ATTRIBUTE_DOES[attr] ?? ''}`;
+}
 
 /** The most points one attribute can take (the kernel refuses more). */
 export const ATTRIBUTE_MAX = 10;
@@ -171,12 +170,12 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
   const capped = rareFindPermille(b, luckNext) === rareFindPermille(b, s) && rareFindPermille(b, s) >= powerCap(b, s);
   return [
     // might carries weight, not room (DECISIONS.md, 2026-10-23): the bag on the back gives the grid
-    { attr: 'might', name: 'Might', what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
-    { attr: 'senses', name: 'Keen eyes', what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
-    { attr: 'agility', name: 'Quick hands', what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
+    { attr: 'might', name: attributeName(b, 'might'), what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
+    { attr: 'senses', name: attributeName(b, 'senses'), what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
+    { attr: 'agility', name: attributeName(b, 'agility'), what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
     {
       attr: 'luck',
-      name: 'Luck',
+      name: attributeName(b, 'luck'),
       what: 'Rare finds come',
       now: times(rareFindPermille(b, s)),
       next: `${times(rareFindPermille(b, luckNext))} as often`,
@@ -184,7 +183,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
     },
     {
       attr: 'stamina',
-      name: 'Stamina',
+      name: attributeName(b, 'stamina'),
       what: 'Your health holds',
       now: `${points(s)}`,
       next: `${points(plus('stamina'))} points`,
@@ -192,7 +191,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
     // spirit has no rule that reads it yet (schema per_point): the row shows the points and says so plainly
     {
       attr: 'spirit',
-      name: 'Spirit',
+      name: attributeName(b, 'spirit'),
       what: 'Your spirit',
       now: `${attrAt(b, s, 'spirit')}`,
       next: `${attrAt(b, plus('spirit'), 'spirit')} points`,
@@ -602,7 +601,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'tool_broke':
       return { text: `Your ${itemName(b, e.item)} broke`, tone: 'bad' };
     case 'attr':
-      return { text: `${e.attr[0]?.toUpperCase()}${e.attr.slice(1)} is now ${e.value}`, tone: 'good' };
+      return { text: `${attributeName(b, e.attr)} is now ${e.value}`, tone: 'good' };
     case 'riddle':
       return { text: `That was it: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'good' };
     case 'dawn':

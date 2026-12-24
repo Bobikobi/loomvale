@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, mulDiv, newState, payFor, step } from '@game/kernel';
-import { ATTRIBUTE_LABEL, attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../src/text';
+import { attributeEffects, describe as describeEvent, bagGroups, classLine, className, eatLabel, hudUnlocks, itemBenefit, journalGroups, lanternNight, nightCountdown, nodeAction, questSteps, restoreHint, sellable, stationGate, stationText, stationUpgrades, toolOpens, wornAt } from '../src/text';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let bundle: Bundle;
@@ -263,9 +263,10 @@ describe('station upgrades', () => {
 
 describe('skills in plain words (the owner, 10.10)', () => {
   test('the start cards name every attribute in plain words, and a level-up reads as one sentence', () => {
-    expect(Object.keys(ATTRIBUTE_LABEL).sort()).toEqual(['agility', 'luck', 'might', 'senses', 'spirit', 'stamina']);
+    const named = bundle.params.attribute_names;
+    expect(Object.keys(named).sort()).toEqual(['agility', 'luck', 'might', 'senses', 'spirit', 'stamina']);
     const s = newState(bundle, 1);
-    expect(attributeEffects(bundle, s).map((fx) => fx.attr).sort()).toEqual(Object.keys(ATTRIBUTE_LABEL).sort());
+    expect(attributeEffects(bundle, s).map((fx) => fx.attr).sort()).toEqual(Object.keys(named).sort());
     const might = attributeEffects(bundle, s).find((fx) => fx.attr === 'might')!;
     expect(`${might.what} ${might.now} -> ${might.next}`).toMatch(/^Your load limit \d+ -> \d+$/);
     // spirit has no rule that reads it yet: the row says so instead of promising a number
