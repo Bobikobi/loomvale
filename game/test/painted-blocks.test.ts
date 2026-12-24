@@ -47,7 +47,7 @@ type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
   lateOf: [] as string[], zeroWalkLines: [] as string[],
-  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, river: [] as string[], late: 0, judged: 0 },
+  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, river: [] as string[], pastParapet: [] as string[], late: 0, judged: 0 },
 };
 
 /** A new body that takes over the outline already made of its land: the game makes it once, and these walks make thousands of bodies, which without this run for hours. */
@@ -482,6 +482,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
  * This file's ground is the scene's cells, where the bridge's middle is river; on the map's own tiles nobody is trapped at any of them (painted-shore.test.ts). */
 const AT_THE_RIVER = ['408,383 1,0', '539,371 1,1', '539,371 -1,1', '539,371 -1,0', '601,406 -1,1', '601,406 0,-1'];
 
+/** The starts that run on past the parapet's lean west end within the 20 frames: judged for their pace, a closed list as well. */
+const PAST_THE_PARAPET = ['408,383 -1,1', '403,438 1,1', '403,438 0,-1'];
+
 /** Whether a held walk comes as far in its direction with the lines there as without them: what stops it is the land's own shut tile, not a line. */
 const sameStop = (bx: number, by: number, dir: readonly [number, number]): boolean => {
   const [lined, bare] = [withLines, without].map((land) => {
@@ -553,6 +556,12 @@ describe('sliding along a line', () => {
         // only judge the run if she is still within the line's length: past its end she is free anyway
         const [fx, fy] = feetOf(w);
         const t = ((fx - a[0]) * ux + (fy - a[1]) * uy) / len;
+        if (line.id === 'bridge-south' && (t < 0.05 || t > 0.95)) {
+          // the bridge's south parapet by name: her run past its end is judged too, she keeps the pace
+          if (moved < 0.2 * pace) stuck.push(`${line.id} past its end, from ${sx.toFixed(0)},${sy.toFixed(0)} dir ${dir}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
+          tally.slide.pastParapet.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
+          continue;
+        }
         if (t < 0.05 || t > 0.95) { tally.slide.late++; tally.lateOf.push(line.id); continue; }
         tally.slide.judged++;
         if (moved < 0.2 * pace) {
@@ -727,6 +736,7 @@ describe('what the walk tests left unjudged', () => {
     // the bridge's south parapet by name (24.12): one start that ends at the river and five in the slot its shut tiles leave, each only while the land alone makes it so; a seventh fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);
+    expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     expect(corner).toBeLessThanOrEqual(2);
     const ruinWall = tally.lateOf.filter((id) => id === 'ruin-gate-w' || id === 'ruin-north-wall').length;
     expect(ruinWall, "past the line's end at the south ruin's north wall and its west post").toBeLessThanOrEqual(5);
