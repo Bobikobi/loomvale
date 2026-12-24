@@ -1243,7 +1243,9 @@ function pickUpTorch(ctx: Ctx, fireId: string): void {
   if (unplacedWith(b, then, { [torch.item]: 1 }) > unplacedWith(b, s, {})) refuseRoom(ctx, [torch.item]);
   if (weightRoom(b, s, torch.item) < 1) refuse(TOO_HEAVY);
   p.torches = p.torches!.filter((other) => other !== torch);
-  addItem(ctx, torch.item, 1, false, false);
+  // not `addItem`: it asks the bag as it is now, with the old tool still in the hand. The torch was the player's own, so the journal knows it
+  p.bag[torch.item] = (p.bag[torch.item] ?? 0) + 1;
+  ctx.events.push({ e: 'gain', item: torch.item, qty: 1 });
   if (p.worn.hand !== torch.item) wear(ctx, torch.item, 'hand');
   p.torchLit = torch.item;
   ctx.events.push({ e: 'torch_lit', item: torch.item });
