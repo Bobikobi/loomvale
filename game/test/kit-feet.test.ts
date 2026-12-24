@@ -61,6 +61,17 @@ function rig(kind: string, picked = false) {
   return { b, s, body, discs, open, nodeAt };
 }
 
+test('a foot that stays is the same disc when the list is joined again: the walker tells its feet apart so', () => {
+  const { b, s } = rig(FIG);
+  const feet = kitFeetOf(b, readKitFoot);
+  const trunk: Disc = { x: 40, y: 40, r: 9 };
+  const first = feet(s, [trunk]);
+  const again = feet(s, [trunk]);
+  expect(again).not.toBe(first);
+  expect(again.length).toBeGreaterThan(1);
+  again.forEach((d, i) => expect(d).toBe(first[i]));
+});
+
 test.each([{ kind: FIG, name: 'ripe fig tree' }, { kind: SIGN, name: 'solid sign' }])('$name lets a walk pass at a quarter tile from its foot', ({ kind }) => {
   const { s, b, body, open, discs, nodeAt } = rig(kind);
   const foot = discs[0]!;
@@ -106,6 +117,18 @@ test('a picked bush has no foot, a picked fig tree keeps its trunk and a felled 
   expect(stump.discs.length).toBeGreaterThan(0);
   expect(stump.discs).not.toEqual(rig(OAK).discs);
   expect(makeWalkable(stump.b)(AT[0], AT[1], stump.s.state.player)).toBe(false);
+});
+
+test('a herb plant is a foot she leans past; a rock, an oak and a wide bush are not', () => {
+  for (const id of ['core/wild-herbs', 'core/bank-herbs']) {
+    const { discs } = rig(id);
+    // the mark is on the first circle of its row and says where the row ends
+    expect(discs.map((d) => d.lean), id).toEqual([discs.at(-1)!.x, ...discs.slice(1).map(() => undefined)]);
+    expect(discs.at(-1)!.x - discs[0]!.x, id).toBeGreaterThan(8);
+    expect(discs.at(-1)!.x - discs[0]!.x + 2 * discs[0]!.r, id).toBeLessThanOrEqual(ART_PX / 4);
+    expect(new Set(discs.map((d) => d.y)).size, id).toBe(1);
+  }
+  for (const id of [OAK, BERRIES, SIGN]) for (const disc of rig(id).discs) expect(disc.lean, id).toBeUndefined();
 });
 
 test('the hill lantern still blocks at its foot when the rock face prevents the push-out', () => {

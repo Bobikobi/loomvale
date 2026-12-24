@@ -6,6 +6,8 @@ import { mirroredAt } from './plantlook';
 import type { GameSession } from './session-surface';
 import { ART_PX, FOOT_RADIUS, FOOT_TALL, SOLE_DRAWN, type Disc } from './walking';
 
+const NONE: readonly Disc[] = [];
+
 export interface Foot {
   /** The contact interval relative to the sprite's centre, in world art pixels. */
   left: number;
@@ -132,9 +134,19 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     const refs = [standing];
     const empty = emptyOf(resource, standing);
     if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
-    const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
+    const stages = new Map(refs.map((ref) => {
+      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite);
+      // a small plant (a herb, a mushroom patch) has a foot of a quarter tile at most: she leans past it. A trunk, a rock and a wide bush stop her as before.
+      const [first, last] = [feet[0], feet.at(-1)];
+      const small = !resource.solid && first && last && last.x - first.x + 2 * first.r <= ART_PX / 4;
+      return [ref, small ? [{ ...first, lean: last.x }, ...feet.slice(1)] : feet];
+    }));
     return [{ id, resource, standing, stages }];
   });
+  // the list is joined again only when the trunks, a node's foot or the camp's pieces changed: the walker takes the same list as the same feet, and it is not made anew every frame
+  const stood: (Disc[] | undefined)[] = [];
+  let over: readonly Disc[] | undefined;
+  let discs: readonly Disc[] = [];
   // every piece the camp can have, its circles made here once: a step only takes those of the pieces that stand
   const camp = new Map(Object.entries(b.camps).flatMap(([id, c]): [string, Disc[]][] => {
     const tile = campTile(b, c.slot);
@@ -145,17 +157,34 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     const [x, y] = (fire ? hearth.foot : undefined) ?? [(tile[0] + 0.5) * ART_PX, (tile[1] + 1) * ART_PX];
     return [[id, upright(foot, x, y, foot.deep ?? UPRIGHT_DEEP)]];
   }));
-  return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = []): Disc[] => {
-    const discs = [...trunks, ...props];
+  return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = NONE): readonly Disc[] => {
+    let same = over === trunks;
+    let i = 0;
     for (const { id, resource, standing, stages } of nodes) {
       const look = nodeLook(resource, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, standing);
       const foot = look.flat ? undefined : stages.get(look.sprite);
-      if (foot) discs.push(...foot);
+      if (stood[i] !== foot) {
+        stood[i] = foot;
+        same = false;
+      }
+      i++;
     }
     for (const id of s.state.player.camp) {
-      const feet = camp.get(id);
-      if (feet) discs.push(...feet);
+      const foot = camp.get(id);
+      if (stood[i] !== foot) {
+        stood[i] = foot;
+        same = false;
+      }
+      i++;
     }
-    return discs;
+    if (stood.length !== i) {
+      stood.length = i;
+      same = false;
+    }
+    if (same) return discs;
+    over = trunks;
+    const joined = [...trunks, ...props];
+    for (const foot of stood) if (foot) joined.push(...foot);
+    return (discs = joined);
   };
 }

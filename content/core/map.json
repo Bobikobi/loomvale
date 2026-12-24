@@ -230,6 +230,18 @@
         "last_content": "0.1.22"
       },
       {
+        "id": "core/meadow-staff#0",
+        "x": 3,
+        "y": 7,
+        "last_content": "0.1.22"
+      },
+      {
+        "id": "core/bridge-glint#0",
+        "x": 6,
+        "y": 6,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/slid-trowel#0",
         "x": 4,
         "y": 14,
@@ -3360,20 +3372,26 @@
       {
         "id": "core/bridge-glint",
         "kind": "ruin",
-        "tag": "riverbank",
-        "x": 6,
-        "y": 6,
+        "tag": "meadow",
+        "x": 5,
+        "y": 9,
         "w": 1,
         "h": 1
       },
       {
         "id": "core/meadow-staff",
         "kind": "ruin",
-        "tag": "meadow",
-        "x": 3,
-        "y": 7,
+        "tag": "grove",
+        "x": 4,
+        "y": 3,
         "w": 1,
-        "h": 1
+        "h": 1,
+        "tiles": [
+          {
+            "x": 4,
+            "y": 3
+          }
+        ]
       },
       {
         "id": "core/bank-basket",

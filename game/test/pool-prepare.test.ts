@@ -3,7 +3,8 @@
  * nothing itself, and what is drawn after it is what a pool that prepared nothing draws.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { PaintedPool } from '../src/painted-pool';
+import { momentPool, momentShare } from '../src/moment-light';
+import { PaintedPool, type PoolLight, type UnlitBody } from '../src/painted-pool';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -57,9 +58,10 @@ function rig() {
   p.blends = { gain: 1, max: 2 };
   return {
     pool,
-    frame(share?: number): string[] {
+    frame(share?: number, extra?: { light: PoolLight; unlit?: UnlitBody[] }): string[] {
       stamps = [];
-      pool.update(...(evening(share) as Parameters<PaintedPool['update']>));
+      const [view, lights, world] = evening(share) as Parameters<PaintedPool['update']>;
+      pool.update(view, extra ? [...lights, extra.light] : lights, { ...world, night: extra ? 1 : world.night, unlit: extra?.unlit });
       return stamps;
     },
   };
@@ -135,5 +137,53 @@ describe('the lamps\' first step, made ahead', () => {
     expect(r.pool.prepare(...ahead(1), 0)).toBe(true);
     expect(work(r.pool)).toEqual(was);
     expect(rig().pool.prepare(...ahead(), 0)).toBe(true);
+  });
+});
+
+describe("a moment's light in the pool", () => {
+  const settled = () => {
+    const r = rig();
+    for (let i = 0; i < 12; i++) r.frame(0.5);
+    return r;
+  };
+
+  it('fills its own box a few times and no body, no shadow and no contact, and leaves nothing behind', () => {
+    const r = settled();
+    const redrawn = () => { (r.pool as unknown as { drawn: string }).drawn = ''; return r.frame(0.5); };
+    const plain = redrawn();
+    const { fill, steadyFill, contactFill, herCast } = r.pool.counters;
+    let lit = 0;
+    for (let t = 0; momentShare(t) !== undefined; t += 16) {
+      const stamps = r.frame(0.5, { light: momentPool(100, 90, momentShare(t)) });
+      // every stamp of a frame without it, and its own box
+      if (stamps.length) { lit++; expect(stamps).toHaveLength(plain.length + 1); }
+      expect(r.pool.lastLights.map((l) => l.kind)).toEqual(['lamp', 'lamp', 'lamp']);
+    }
+    expect(lit).toBe(5);
+    expect(r.pool.counters.fill - fill).toBe(5);
+    expect(r.pool.counters).toMatchObject({ steadyFill, contactFill, herCast });
+    expect(r.frame(0.5)).toEqual(plain);
+    expect(r.frame(0.5)).toEqual([]);
+    expect(r.pool.counters.fill - fill).toBe(5);
+  });
+
+  it('finds its box made by a frame that had nothing to draw', () => {
+    const r = settled();
+    const boxes = () => (r.pool as unknown as { boxes: unknown[] }).boxes.filter(Boolean).length;
+    expect(boxes()).toBe(4);
+    r.frame(0.5, { light: momentPool(100, 90, 0.5) });
+    expect(boxes()).toBe(4);
+  });
+
+  it('takes a body no other light reaches out of the map, with no light of its own and among the lamps', () => {
+    const body: UnlitBody = { key: 'her', frame: '0', x: 100, y: 90, originX: 0.5, originY: 1, scaleX: 0.25, scaleY: 0.25, rotation: 0 };
+    for (const share of [undefined, 0.5]) {
+      const without = rig();
+      const r = rig();
+      const light = momentPool(100, 90);
+      for (let i = 0; i < 12; i++) { without.frame(share, { light }); r.frame(share, { light, unlit: [body] }); }
+      const again = (g: ReturnType<typeof rig>, unlit?: UnlitBody[]) => { (g.pool as unknown as { drawn: string }).drawn = ''; return g.frame(share, { light, unlit }); };
+      expect(again(r, [body])).toHaveLength(again(without).length + 1);
+    }
   });
 });
