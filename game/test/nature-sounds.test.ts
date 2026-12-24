@@ -104,7 +104,7 @@ describe('thunder', () => {
     });
   };
 
-  test('only full rain can strike and both strike and arrival gaps are 20–90 seconds', () => {
+  test('only a charged storm can strike and both strike and arrival gaps are 20–90 seconds', () => {
     expect(nextThunderStrike(12, THUNDER_CHARGE - 0.01, 0)).toBeUndefined();
     const strikes = sequence(12);
     expect(strikes).toEqual(sequence(12));
