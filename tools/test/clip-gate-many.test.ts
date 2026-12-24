@@ -155,7 +155,8 @@ describe('hold_ms in the kit', () => {
     expect(problem('close-drawings.png', { verb: 'run' })).toMatch(/only a front walk/);
     expect(problem('close-drawings.png', { travel_mpx: 1500 })).toMatch(/82.1 drawings a second/);
     expect(problem('close-drawings.png', { travel_mpx: undefined })).toMatch(/no travel_mpx/);
-    expect(problem('one-frame-drop.png', { hold_ms: undefined })).toBeUndefined();
+    expect(problem('close-drawings.png', { hold_ms: undefined })).toMatch(/59.6 drawings a second.*at most 30/);
+    expect(problem('one-frame-drop.png', { hold_ms: undefined, travel_mpx: 6250 })).toBeUndefined();
   });
 
   test('the drawings are read as this check reads them', () => {

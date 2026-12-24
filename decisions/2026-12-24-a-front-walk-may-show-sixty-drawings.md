@@ -1,10 +1,8 @@
 ## 2026-12-24 ✅ A front walk of many close drawings may show 60 drawings a second; every other sheet stays at 30
 
-- **Rule:** a front walk may show up to 60 drawings a second when none of its drawings blinks and no hand or foot jumps, and it goes into the game only with the speed session's yes. Every other sheet, a side or a back view included, stays at 30 (the owner's decision of 2026-12-24, kept in the private record).
-- **The two numbers** (`tools/src/clip-gate-many.ts`, read by `pnpm clip:gate` over 30 a second and by `pnpm check` on a sheet that names a `hold_ms`): at most 10 % of the figure changes for one drawing and is back in the next, and a hand's or foot's step differs from the one before by at most 5 px of the sheet. The hands come from a joints file bound to the picture; a point off the figure, or a number that cannot be read, fails. `pnpm check` also holds the sheet to 60 a second at its gait's pace.
-- **Evidence:** the walk whose body dropped 1 px for one drawing at each landing reads 22.8 % and is refused; with the drop mended it reads 4.8 % and 3.0 px and passes. A round joined from two drawings, its far hand jumping, reads 8.1 px and is refused (3.4 with one arm all through); the first number does not see that one.
-- **In the game:** a pose stays 33 ms on screen unless its sheet names a shorter `hold_ms` (`holdPose`), now on the slow walk as on the jog: the slow walk had no hold until this entry. The least is 12, a drawing in every frame of a 60 Hz screen with room for an early frame. No sheet names one yet. `poseEvery` keeps its 30: it is the old stride sheets' alone.
-- **Why 30 was the rule:** two frames of a 60 Hz screen a drawing, because a drawing seen for one frame between two that differ from it reads as a flicker. Close drawings have no such drawing (proven on the numbers; how it feels is for the owner's eye on the film).
-- **Open:** both bars rest on few sheets. A good side jog blinks 20.7 %, so the side needs a number of its own.
-- **Retry when** a real bad and a real good side sheet are at hand (then the side's number is measured), or a front walk passes both and still reads as flicker.
-- Model: Claude Opus 5.6 · Tree: none: how a figure is drawn as it walks, nothing a player grows in.
+- **Rule:** a front walk may show up to 60 drawings a second when no drawing blinks (at most 10 % of the figure) and no hand or foot jumps (at most 5 px), and it enters the game only with the speed session's yes. Every other sheet stays at 30 (the owner's decision, in the private record).
+- **Result:** a walk that drops 1 px for one drawing reads 22.8 % and is refused; mended, 4.8 % and 3.0 px, it passes. A round joined from two drawings reads 8.1 px and is refused.
+- **Why:** a drawing seen for one frame flickers only when it differs from both its neighbours (proven on the numbers, not yet by eye).
+- **In the game:** the sheet names a `hold_ms`; none does yet. `pnpm clip:gate` and `pnpm check` read both numbers.
+- **Retry when** a bad and a good side sheet can be measured (a good side jog blinks 20.7 %).
+- Model: Claude Opus 5.6 · #2041 · Tree: none.
