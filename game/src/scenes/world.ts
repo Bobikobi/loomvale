@@ -157,7 +157,7 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { morningHaze } from '../morning-haze';
+import { HAZE, morningHaze } from '../morning-haze';
 import { dayGloom, stormGrade, stormShare } from '../storm-light';
 import { gloomShare, rainAnswer } from '../air';
 import { DayAir } from '../day-air';
@@ -3271,6 +3271,11 @@ export class WorldScene extends Phaser.Scene {
   /** The rows whose grade the frame goes through now, the day's own evening's; undefined until the first frame has chosen them. */
   get gradedRows(): readonly GradedRow[] | undefined {
     return this.gradeRows;
+  }
+
+  /** how much of the morning haze there is now, 0 to 1: its specks (painted-air.ts) */
+  get hazeShare(): number {
+    return this.haze / HAZE.top;
   }
 
   /** the morning haze's strength (morning-haze.ts), and the minute and the day's word it was read for */

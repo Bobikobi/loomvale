@@ -5729,6 +5729,7 @@ export class PaintedMount {
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
+      haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
     });
   }
 

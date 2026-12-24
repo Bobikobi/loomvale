@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -75,6 +75,8 @@ export interface AirNow {
   sources: readonly AirSource[];
   /** how wet the air is, 0 dry to 1 from the rain of FULL on (painted-rain.ts `heard`): pollen and fireflies rest while it rains, fading with it and born no more past half */
   wet?: number;
+  /** how much of the morning haze is in the air, 0 to 1 (morning-haze.ts): its specks fade with it */
+  haze?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
 }
@@ -365,6 +367,9 @@ export class PaintedAir {
   private readonly thrown = new Map<string, Thrown>();
   private readonly throwRng = seeded(1658);
   private readonly mote: Kind;
+  /** the haze's specks, with their own draws, so a morning leaves the other air's as they were */
+  private readonly hazeMote: Kind;
+  private readonly hazeRng = seeded(1224);
   private readonly dust: Kind;
   private readonly fly: Kind;
   private readonly bodies: BodyKind[];
@@ -381,12 +386,13 @@ export class PaintedAir {
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
-    const kind = (spec: AirSpec, rate: { every: number; cap: number }): Kind => {
+    const kind = (spec: AirSpec, rate: { every: number; cap: number }, rng = this.rng): Kind => {
       bake(scene, spec);
       const crowd = spec.crowd ?? 1;
-      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [] };
+      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, rng), imgs: [] };
     };
     this.mote = kind(MOTE, amb.motes);
+    this.hazeMote = kind(HAZE_MOTE, amb.motes, this.hazeRng);
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
@@ -394,7 +400,7 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.mote, this.hazeMote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
   /** Throws a burst of the effect layer as this land draws it (painted-bursts.ts): `n` bits from (x, y) over the ground row they come down on. False when its picture is not loaded. */
@@ -468,12 +474,16 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0 }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
     const dry = wet < 0.5;
     this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
+    if (haze > 0 || this.hazeMote.imgs.length) {
+      const spot = (): [number, number] => [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
+      this.draw(this.hazeMote, time, haze > 0, spot, undefined, haze);
+    }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);

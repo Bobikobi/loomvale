@@ -98,6 +98,12 @@ export const MOTE: AirSpec = {
   lit: false,
 };
 
+/**
+ * The soft specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
+ * strong, sorted by the tile row so they draw together.
+ */
+export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };
+
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
   // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
