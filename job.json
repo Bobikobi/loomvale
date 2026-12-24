@@ -1,0 +1,12 @@
+{
+  "id": "fix-her-hands-are-free-20261224T225549-97fc",
+  "kind": "test",
+  "ref": "fix/her-hands-are-free",
+  "sha": "d079f9c4c94877e220d6ff97cacd422b8b1aa2ae",
+  "steps": [
+    "typecheck",
+    "test"
+  ],
+  "files": [],
+  "stage": "handover"
+}
