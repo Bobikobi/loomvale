@@ -5,6 +5,7 @@
  * every input is the kernel's state and clock, and nothing here decides a sight, a bite or a safe place.
  */
 import { type Bundle, type Chase, type Hazard, type WorldView, headingOf, isSafe, lastDusk, predatorAt, stepRuleFor, windowOpen, type PublicState } from '@game/kernel';
+import { BITE_EYE } from './bite-plan';
 import { DIRS, type Dir } from './input';
 import { catchPace, nextBiteAt } from './telegraph';
 
@@ -70,6 +71,8 @@ export const DRAWN_EYE_AT: Readonly<Record<string, readonly (readonly [number, n
   wolf_walk_left: [[21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
   wolf_idle_front: [[65, 80.5], [65, 79.5], [65, 79.5], [65, 78.5], [65, 77.5], [65, 78.5], [65, 79.5], [65, 81.5]],
   wolf_walk_front: [[64, 80.5], [63, 79.5], [63, 79.5], [64, 80.25], [66, 80.5], [67, 80.5], [67.25, 79.5], [66, 80.5]],
+  // a den wolf's held crouch stands in the bite sheet: its eye keeps showing through the wind-up
+  wolf_bite_left: BITE_EYE,
 };
 
 /** The frame of a sheet in which the head, by its eye, is carried lowest: the one a still wind-up holds; the first for a sheet with no eye. */
