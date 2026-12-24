@@ -95,15 +95,17 @@ try {
   await key('keyDown'); await settle(12);
   await film('walking', 5); await bite(); await film('walking', FPS);
   await key('keyUp'); await settle(FPS);
-  // picking: the first herb of the valley that takes a hand from the side
+  // picking: the first herb of the valley that takes a hand from the side. A herb asks for a basket; the basket on the bank is not picked up here, so it is handed over
   let working = false;
-  for (const [node, x, y, f] of [['core/bank-herbs#0', 7, 8, 'left'], ['core/bank-herbs#0', 5, 8, 'right'], ['core/wild-herbs#0', 17, 18, 'left'], ['core/wild-herbs#0', 15, 18, 'right'], ['core/wild-herbs#2', 20, 16, 'left'], ['core/wild-herbs#2', 18, 16, 'right']] as [string, number, number, string][]) {
+  await page.eval(`(() => { const s = __game.session, act = s.act.bind(s); s.state.player.bag['core/basket'] = 1; window.__said = []; s.act = async (a) => { const r = await act(a); if (!r.ok) window.__said.push(a.t + ': ' + r.error); return r; }; return 1; })()`);
+  const spots = await page.eval<[string, number, number][]>(`['core/bank-herbs#0', 'core/wild-herbs#0', 'core/wild-herbs#1', 'core/wild-herbs#2'].map((id) => [id, __game.bundle.instances[id]]).filter((r) => r[1]).map(([id, i]) => [id, i.x, i.y])`);
+  for (const [node, x, y, f] of spots.flatMap(([id, x, y]) => [[id, x + 1, y, 'left'], [id, x - 1, y, 'right']] as [string, number, number, string][])) {
     try { await place(x, y, f); } catch { continue; }
     await settle(FPS);
     await page.eval(`(() => { void __game.world.startWork(${JSON.stringify(node)}); return 1; })()`);
     await sleep(300); await settle(3);
     working = await page.eval<boolean>('!!__game.world.auto');
-    console.log('pick', node, x, y, working);
+    console.log('pick', node, x, y, working, await page.eval<string>('window.__said.splice(0).join(" | ")'));
     if (working) break;
   }
   if (!working) throw new Error('no picking began');
@@ -113,5 +115,5 @@ try {
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, dt, bites: marks, rows }));
   // without ffmpeg the whole frames are what comes back
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]); } catch (e) { console.log('no clip.mp4 here:', (e as Error).message.slice(0, 80)); }
-  console.log('done', n, 'frames', JSON.stringify(bitesSeen), 'errors', JSON.stringify(page.errors.slice(0, 5)));
+  console.log('done', n, 'frames', JSON.stringify(marks), 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
