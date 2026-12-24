@@ -6,7 +6,7 @@
 import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
-import type { SteadyAir } from './air';
+import { rainAnswer, type SteadyAir } from './air';
 import { isOvercast } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
@@ -99,7 +99,7 @@ export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly Li
     glass: tint([1, 1, 1]),
     veil: Math.round(veilOf(o) * 100) / 100,
     veilTint: tint(BANK_RGB.body.map((v) => v / 255)),
-    drops: Math.round(DROPS * Math.min(1, Math.max(0, o.rain))),
+    drops: Math.round(DROPS * rainAnswer(o.rain)),
     dropTint: tint(channels(RAIN_RGB)),
     sun: Math.round(sunPatch(rows, o) * 100) / 100,
   };

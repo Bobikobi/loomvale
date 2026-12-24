@@ -11,7 +11,7 @@ vi.mock('phaser', () => {
   return new Proxy(known as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
 const shown: (number | undefined)[] = [];
-vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), retex: (_s: unknown, _k: string, frame?: number) => void shown.push(frame), kitSprite: () => ({ setOrigin() { /* the figure */ } }) }));
+vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), retex: (_s: unknown, _k: string, frame?: number) => void shown.push(frame), kitSprite: () => ({ x: 0, y: 0, setOrigin() { return this; } }) }));
 const opened = vi.fn(() => new Promise<void>(() => undefined));
 vi.mock('../src/ui/panels', async (real) => ({ ...(await real<object>()), openDaySummary: () => opened() }));
 vi.mock('@game/kernel', async (real) => ({ ...(await real<object>()), isSafe: () => true, walkStepMs: () => 364 }));

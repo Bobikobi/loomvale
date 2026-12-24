@@ -1,13 +1,13 @@
 /** Lazy, self-contained sound system for Loomvale's music, ambience, and cues. */
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
-import { BED_IDS, BedPlayer } from './beds';
+import { BED_IDS, BedPlayer, Walls } from './beds';
 import { Crackle, hissBuffers } from './crackle';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_RAIN, type NatureFrame } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
@@ -58,6 +58,8 @@ export interface SoundState {
   crackle: number;
   /** the rain's hiss on that fire, 0 to 1 */
   hiss: number;
+  /** the fire of the room the player is in, 0 to 1 */
+  hearth: number;
 }
 
 interface AudioGraph {
@@ -71,6 +73,8 @@ interface AudioGraph {
   beds: BedPlayer;
   crackle: Crackle;
   hiss: Crackle;
+  hearth: Crackle;
+  walls: Walls;
   nature: NaturePlayer;
   analyser: AnalyserNode;
 }
@@ -91,6 +95,8 @@ export interface SoundApi {
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
   footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter): void;
+  /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
+  boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
@@ -101,11 +107,15 @@ export interface SoundApi {
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
-  storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
+  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
+  /** How many thunders `storm` has brought so far, with the sound on or off. */
+  readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   hiss(level: number, pan?: number): void;
+  /** Sets the fire of the room the player is in to a level 0..1 and a pan -1..1, dull under `cutoff` Hz behind iron; at 0 it stops and holds no node. */
+  hearth(level: number, pan?: number, cutoff?: number): void;
   /** The loudness (RMS, 0..1) of what is leaving the speakers right now; 0 when muted or locked. */
   level(): number;
   readonly muted: boolean;
@@ -154,6 +164,7 @@ let windRequest = 0;
 let shelterRequest = false;
 let crackleRequest = { level: 0, pan: 0 };
 let hissRequest = { level: 0, pan: 0 };
+let hearthRequest: { level: number; pan: number; cutoff?: number } = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
 const unlockTargets = new WeakSet<EventTarget>();
 
@@ -206,6 +217,8 @@ function ensureGraph(): AudioGraph {
   analyser.fftSize = 2048;
   master.connect(compressor).connect(audio.destination);
   compressor.connect(analyser);
+  // what sounds outside comes through one pair of walls while the player is in a house
+  const walls = new Walls(audio, ambience);
   graph = {
     master,
     music,
@@ -213,10 +226,12 @@ function ensureGraph(): AudioGraph {
     ambience,
     player,
     pieces: new PiecePlayer(audio, player.input),
-    ambiencePlayer: new AmbiencePlayer(audio, ambience),
-    beds: new BedPlayer(audio, ambience),
-    crackle: new Crackle(audio, ambience),
-    hiss: new Crackle(audio, ambience, hissBuffers, 0.5),
+    ambiencePlayer: new AmbiencePlayer(audio, walls.input),
+    beds: new BedPlayer(audio, ambience, walls.input),
+    crackle: new Crackle(audio, walls.input),
+    hiss: new Crackle(audio, walls.input, hissBuffers, 0.5),
+    hearth: new Crackle(audio, ambience),
+    walls,
     nature: new NaturePlayer(audio, ambience),
     analyser,
   };
@@ -272,6 +287,8 @@ function syncRequests(): void {
   audio.beds.setWeather(rainRequest, windRequest, shelterRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
   audio.hiss.set(hissRequest.level, hissRequest.pan);
+  audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
+  audio.walls.set(shelterRequest);
 }
 
 function unlock(): void {
@@ -363,7 +380,7 @@ function prepareSignCreaks(count: number): void {
   signCreakCount = count;
   if (!context || !graph) return;
   while (signCreaks.length > count) signCreaks.pop()!.destroy();
-  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.ambience));
+  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.input));
 }
 
 function signCreak(board: number, gain: number, pan: number, cents: number): void {
@@ -393,6 +410,16 @@ function footsteps(
   }
 }
 
+function boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void {
+  if (!contacts.length || !context || context.state !== 'running' || isMuted || !graph || globalThis.document?.hidden) return;
+  const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
+  let at = context.currentTime;
+  for (const { contact, level } of contacts) {
+    playStep(context, graph.effects, 'wood', seed + contact, false, at, { ...body, level });
+    at += 0.04;
+  }
+}
+
 function bed(id: BedId, level: number, pan = 0): void {
   loadPreference();
   bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan };
@@ -406,7 +433,9 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   shelterRequest = sheltered;
   if (graph && context?.state === 'running') {
     graph.beds.setWeather(rainRequest, windRequest, sheltered);
+    graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+    graph.ambiencePlayer.hush(graph.nature.wolfNear);
   }
 }
 
@@ -419,20 +448,23 @@ function rainOff(day: number): void {
 function rain(level: number, sheltered: boolean): void {
   rainRequest = Math.max(0, Math.min(1, level));
   shelterRequest = sheltered;
-  if (graph && context?.state === 'running') graph.beds.setRain(rainRequest, sheltered);
+  if (graph && context?.state === 'running') {
+    graph.beds.setRain(rainRequest, sheltered);
+    graph.walls.set(sheltered);
+  }
 }
 
-function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
     return 0;
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, thunder } = lightning.update(seed, tick, rain, performance.now(), sheltered, reduced, audible !== undefined);
+  const { lift, thunder } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, audible !== undefined);
   audible?.updateThunder(thunder, sheltered);
   const next = lightning.nextStrike;
-  if (next && rain >= THUNDER_RAIN && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  if (next && charge >= THUNDER_CHARGE && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
   return lift;
 }
 
@@ -446,6 +478,12 @@ function hiss(level: number, pan = 0): void {
   loadPreference();
   hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
   if (graph && context?.state === 'running') graph.hiss.set(hissRequest.level, pan);
+}
+
+function hearth(level: number, pan = 0, cutoff?: number): void {
+  loadPreference();
+  hearthRequest = { level: Math.max(0, Math.min(1, level)), pan, cutoff };
+  if (graph && context?.state === 'running') graph.hearth.set(hearthRequest.level, pan, cutoff);
 }
 
 function level(): number {
@@ -512,6 +550,7 @@ function state(): SoundState {
     beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
     crackle: crackleRequest.level,
     hiss: hissRequest.level,
+    hearth: hearthRequest.level,
   };
 }
 
@@ -560,6 +599,7 @@ export const sound: SoundApi = {
   prepareSignCreaks,
   signCreak,
   footsteps,
+  boards,
   ambience,
   bed,
   weather,
@@ -568,7 +608,11 @@ export const sound: SoundApi = {
   storm,
   crackle,
   hiss,
+  hearth,
   level,
+  get thunders() {
+    return lightning.rolls;
+  },
   get muted() {
     loadPreference();
     return isMuted;

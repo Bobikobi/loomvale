@@ -108,13 +108,16 @@ function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly F
   ];
 }
 
+/** Each flame's own circle of light, the fire first. */
+export const flameLights = (d: RoomSheet): RoomLight[] => flamesOf(d).map(({ at, light }) => ({ ...unit(d, ...(light.at ?? at)), heart: light.heart, reach: light.reach }));
+
 /** The lights of the house by night, the fire first: each flame's own circle, the window's small cold pool, and the ways out (the door, and the stairs where there are any), found at once in the dark. */
 export function houseLights(d: RoomSheet, h: House): RoomLight[] {
   const w = d.window;
   const pane = unit(d, w.at[0] + w.glass[2] / 2, w.at[1] + w.glass[3] / 2);
   const stairs = h.pieces.find((p) => p.act === 'stairs')?.box;
   return [
-    ...flamesOf(d).map(({ at, light }) => ({ ...unit(d, ...(light.at ?? at)), heart: light.heart, reach: light.reach })),
+    ...flameLights(d),
     windowPool(pane.x, pane.y),
     doorPool((h.door + 0.5) * CELL, h.rows * CELL + 1.5),
     ...(stairs ? [stairsPool(stairs[0] + stairs[2] / 2, stairs[1] + stairs[3] * 0.7)] : []),
