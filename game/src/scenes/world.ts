@@ -63,6 +63,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
+import { INDOOR_CUTOFF, INDOOR_SHARE } from '../audio/beds';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
@@ -5229,7 +5230,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The campfire, the stream, the ruins and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
-    const scape = soundscape(this.b, s.state, s.tick, this.player.x / T, this.player.y / T - 0.5);
+    const scape = soundscape(this.b, s.state, s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
@@ -5293,7 +5294,9 @@ export class WorldScene extends Phaser.Scene {
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;
-    sound.sfx(heard.far.sfx, { gain: heard.far.gain, pan: heard.far.pan, heard: { owner: 'world' } });
+    // in a house the howl comes through its walls
+    const walls = this.room ? { gain: heard.far.gain * INDOOR_SHARE, lowpass: INDOOR_CUTOFF } : { gain: heard.far.gain };
+    sound.sfx(heard.far.sfx, { ...walls, pan: heard.far.pan, heard: { owner: 'world' } });
     if (heard.far.first) app.ui.toast(HOWL_LINE, 'info');
   }
 
@@ -5659,6 +5662,12 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.killTweensOf(eye);
         this.tweens.add({ targets: eye, alpha: 0, duration: 140, onComplete: () => this.dropEye(eye) });
       }
+    }
+    if (this.room) {
+      // nothing haunts a player who is in a house, nor in the first moment outside
+      this.nextEyes = Math.max(this.nextEyes, time + 5000);
+      this.nextWhisper = Math.max(this.nextWhisper, time + 18_000);
+      return;
     }
     if (this.night < 0.6 || app.ui.blocking) return;
     if (time >= this.nextEyes) {
