@@ -30,7 +30,7 @@ import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
-import { type Standing, FACE_SHARE } from './standing';
+import { type Standing, FACE_SHARE, WATER } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
 export const POOL_ART = 4;
@@ -388,6 +388,8 @@ interface Box extends BoxTexels {
   share?: Uint8Array;
   shareKey?: string;
   clean?: Uint32Array;
+  /** filled from a land whose still water was not read yet: where the box's middle lay on that land, art px (soak) */
+  dry?: readonly [number, number];
 }
 
 /** What `prepare` may spend of one frame, in ms: a quarter of a 60 Hz frame. */
@@ -757,8 +759,32 @@ export class PaintedPool {
       b.shown = shown;
       // still water's table follows the light's gain and the ground's light, which the gain is made of: it is worked out at a fill and asks for none of its own
       this.fill(b, R, lutOf(gain), lutOf(waterGain(gain, base)), standing, artX, artY, l.brief);
+      b.dry = standing && !standing.data.water ? [artX, artY] : undefined;
     }
     return b;
+  }
+
+  /**
+   * Whether box `k` was filled before the land's still water was read and lies over it: it is then filled again at its next laying, or a steady lamp by the water would keep the ground's
+   * colours on it. A box with no water under it is asked once and left as it is.
+   */
+  private soak(k: number, standing: PoolWorld['standing']): boolean {
+    const b = this.boxes[k];
+    if (!b?.dry || !standing?.data.water) return false;
+    const st = standing.data;
+    const [x, y] = b.dry;
+    const c = this.size / 2;
+    b.dry = undefined;
+    const xa = Math.max(0, x - c);
+    const xb = Math.min(st.w, x + c);
+    for (let r = Math.max(0, y - c); r < Math.min(st.h, y + c); r++) {
+      const at = r * st.w;
+      if (xb > xa && st.mask.subarray(at + xa, at + xb).includes(WATER)) {
+        b.shown = '';
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -807,6 +833,7 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
       const gain = poolGain(world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? world.noon : undefined);
+      this.soak(k, standing);
       this.layBox(k, l, rows[k]!.radius, gain, world.base, shades.filter((e) => e.li === k), standing, landOx, landOy);
       if (spent()) return false;
     }
@@ -883,7 +910,10 @@ export class PaintedPool {
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
     const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
-    if (key === this.drawn) {
+    // the water was read after a steady light's box was filled: one such box a frame is filled again, though nothing else asks for a drawing
+    let soaked = false;
+    if (faceOn) for (let k = 0; k < lights.length && !soaked; k++) soaked = this.soak(k, world.standing);
+    if (key === this.drawn && !soaked) {
       // a frame with nothing to draw makes the box a moment's light will take (`prepare` did, unless the page began at night or more lights came)
       if (!brief && !this.boxes[lights.length]) this.boxFor(lights.length);
       return;
