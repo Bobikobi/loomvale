@@ -71,6 +71,7 @@ import {
   openOpeningReview,
   openSearch,
 } from './panels';
+import { NO_GRAPHICS, VALLEY_BROKE, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
 import { sound, UI_CUE_GAIN } from '../audio';
@@ -441,6 +442,28 @@ export class UI {
     this.failed = true;
     el.classList.add('failed');
     el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
+  }
+
+  /** The browser gives no WebGL (notice.ts): the title's frame says so, and neither New game nor Continue is offered. */
+  noGraphics(): void {
+    this.loadingEl?.remove();
+    this.loadingEl = undefined;
+    this.titleShown = true;
+    this.titleOpen = true;
+    this.root.querySelector('.title-screen')?.remove();
+    document.body.classList.add('at-title');
+    this.putNotice(NO_GRAPHICS, 'Try again');
+  }
+
+  /** The valley's frame threw again and again and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
+  valleyBroke(): void {
+    this.putNotice(VALLEY_BROKE, 'Reload');
+  }
+
+  private putNotice(words: string, label: string): void {
+    const el = notice(words, label, () => location.reload());
+    this.root.append(el);
+    el.querySelector('button')?.focus();
   }
 
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
