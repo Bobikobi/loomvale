@@ -14,6 +14,7 @@ import { behindTrunk } from '../src/contact';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, SOLE_DRAWN, type Disc, type Open, Walker, boxFree, stepOutTile, trunkDiscsOf } from '../src/walking';
+import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,8 @@ const blocks = JSON.parse(text) as BlocksFile;
 const scene = read<{ feet: [number, number, number][] }>('..', 'public', 'painted', 'valley-v1', 'scene.json');
 const woods = read<{ trees: { x: number; y: number; r: number }[] }>('..', 'public', 'painted', 'valley-v1', 'woods.json');
 /** the field the land ships today: the edge has to hold on it too */
-const shipped = wetMask(read<WaterAlpha>('fixtures', 'valley-still-water-alpha.json'));
+const field = readPng(join(HERE, '..', 'public', 'painted', 'valley-v1', 'tiles', 'still-field.png'));
+const shipped = Uint8Array.from({ length: field.width * field.height }, (_, i) => (field.data[i * 4 + 3]! >= 128 ? 1 : 0));
 /** How far a sole may stand in the drawn water, art px: the wash at the edge, one texel and its corner. */
 const WET_MAX = 6;
 const wet = wetMask(alpha);
@@ -98,10 +100,16 @@ describe("the water's edge", () => {
   });
 });
 
+test('ground of a tile or more inside the water is refused, not shut in silence', () => {
+  const rows = Array.from({ length: 60 }, (_, y) => (y < 4 || y >= 56 ? [60] : y >= 20 && y < 40 ? [4, 16, 20, 16, 4] : [4, 52, 4]));
+  expect(() => shoreOutlines({ w: 60, h: 60, rows })).toThrow('dry ground');
+});
+
 describe('a sole in the drawn water', () => {
   test('goes no further in than the bar, anywhere she can walk to; without the edge she stood in the river', () => {
     const over = now.filter((p) => soleDepth(p) > WET_MAX);
     expect(over.map((p) => `${p}: ${soleDepth(p).toFixed(1)}`)).toEqual([]);
+    expect([field.width, field.height]).toEqual([alpha.w, alpha.h]);
     expect(now.filter(([x, y]) => depth(x - ART_PX, y + SOLE_DRAWN - ART_PX, shipped) > WET_MAX)).toEqual([]);
     expect(Math.max(...was.map(soleDepth))).toBeGreaterThan(40);
   }, 60_000);

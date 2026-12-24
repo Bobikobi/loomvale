@@ -112,7 +112,8 @@ export function shoreOutlines(alpha: WaterAlpha): Point[][] {
       if (k === first) break;
       pts.push(to);
     }
-    // a negative turn is a dry stone in the middle of the water: nobody stands there
+    // a negative turn is a dry stone in the middle of the water: nobody stands there. Ground of a tile's size would need a line of its own, since inside a closed line is shut
+    if (-area / 2 >= (64 / TEXEL) ** 2) throw new Error(`painted:shore: dry ground of ${-area / 2} texels lies inside the water near ${pts[0]!.map((v) => v * TEXEL).join(',')}: the closed line round it would shut it`);
     if (area > 0 && pts.length * TEXEL >= LEAST) out.push({ area, pts });
   }
   return out.sort((a, b) => b.area - a.area).map(({ pts }) => {
