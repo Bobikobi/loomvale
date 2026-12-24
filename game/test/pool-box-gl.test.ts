@@ -564,3 +564,36 @@ describe("the card's boxes are the processor's", () => {
     expect(() => d.picture(256, 8192)).toThrow('over the card');
   });
 });
+
+describe('TRIAL COUNTS, never to land', () => {
+  it('a torch walk along the river: what the card is sent', async () => {
+    const land = valley();
+    const wr = (await import('../src/water-rects')) as unknown as Record<string, any>;
+    const lt = (await import('../src/light')) as unknown as Record<string, any>;
+    const st: Standing = { ...land.st, mask: land.st.mask.slice() };
+    if (wr.markWater) {
+      const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
+      const alpha = new Uint8Array(fix.w * fix.h);
+      fix.rows.forEach((runs, y) => { let x = 0; runs.forEach((n, i) => { if (i % 2) alpha.fill(255, y * fix.w + x, y * fix.w + x + n); x += n; }); });
+      for (const _ of wr.markWater(wr.reachOf({ width: st.w, height: st.h }, alpha, fix.w, fix.h, 4), st.mask, 3)) void _;
+    }
+    const d = memory();
+    let sends = 0; let draws = 0; let pictures = 0;
+    const [send, pic] = [d.send, d.picture];
+    d.send = (...a) => { sends++; send(...a); };
+    d.picture = (...a) => { pictures++; return pic(...a); };
+    d.draw = () => { draws++; };
+    const card = new BoxGl(d, SIZE, SHADE, [ux, uy]);
+    const c = card.card();
+    const out = target(SIZE, SIZE);
+    const base = [0.1732, 0.1955, 0.3963];
+    for (let f = 0; f < 600; f++) {
+      const [x, y] = at(9.4, 5 + f / 60);
+      const now = lightNow(PAINTED_LIGHTS.torch, f >> 3 & 1);
+      const gain = poolGain(base, now.strength, lampOf('torch', true));
+      const p = { ...inputs(st, { kind: 'torch', x, y, held: true }, f >> 3 & 1), lut: lutOf(gain), ...(lt.waterGain ? { water: lutOf(lt.waterGain(gain, base)) } : {}) };
+      card.fill(out, c, p);
+    }
+    console.log(`COUNTS card, marked ${!!wr.markWater}: draws ${draws} sends ${sends} pictures ${pictures} tiles ${card.sent.tiles} bytes ${card.sent.bytes}`);
+  });
+});
