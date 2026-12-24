@@ -76,14 +76,21 @@ async function visit(dist: string, room: Room, c: { in: number; out: number }): 
     await page.eval(`(() => { window.__game.world.room.leave(); return 1; })()`);
     const shots = new Map<number, Buffer>();
     let gone = 0;
+    // how far the grass is behind, a row when it changes: [step, passes, slots still to tint, told, the shadows' drawing, units held behind it]
+    let said = '';
+    const trace: string[] = [];
     for (let k = 1; k <= TO; k++) {
       await step(1, 10);
+      const row = await page.eval<string>(`(() => { const p = window.__painted, t = p.blades && p.blades.threads; if (!t) return 'no grass'; let behind = 0; for (const c of p.bladeShade.of.values()) if (c.drawn !== p.waterShadeAt) behind++; return JSON.stringify([t.passes, t.stale.length, p.shadeArrived, p.waterShadeAt, behind]); })()`);
+      if (row !== said) trace.push(`${k}:${row}`);
+      said = row;
       if (!gone && (await page.eval<boolean>(`!window.__game.world.room`))) gone = k;
       if (k >= FROM && (k - FROM) % EVERY === 0) {
         const r = await (page as unknown as { send<T>(m: string, p?: object): Promise<T> }).send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
         shots.set(k, Buffer.from(r.data, 'base64'));
       }
     }
+    console.log('TRACE', room, c.out, trace.join(' '));
     if (!gone) throw new Error('still inside');
     return { gone, shots, lit };
   } finally { await close(); }
