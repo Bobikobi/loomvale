@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import bundle from '../src/generated/bundle.json';
 import { app } from '../src/app';
 import { type ClipSprite, type ClipSprites, gaitPose, gaitSheets } from '../src/clips';
-import { figureSheets, restSheet } from '../src/figure-base';
+import { figureSheets, restSheet, walkLookSheet } from '../src/figure-base';
 import { castScaled } from '../src/painted-scale';
 import { WorldScene } from '../src/scenes/world';
+import { poseSheet } from '../src/walking';
 
 // everything of Phaser's, and every helper of the scene the test does not name, is a stand-in that takes any call
 const { stub } = vi.hoisted(() => {
@@ -63,8 +64,9 @@ afterEach(() => {
 });
 
 /** The scene woken by night with every sheet here, one frame at a time in the order of `update`: the sheet is shown, then the maps are asked for, then the pool lights her. */
-function night(race: string) {
+function night(race: string, look = 0) {
   const uploads: number[] = [];
+  const given: number[] = [];
   const lit = new Set<string>();
   const time = { now: 0 };
   const player = {
@@ -80,6 +82,7 @@ function night(race: string) {
         getSourceImage: () => ({ width: sprites[key]!.w * sprites[key]!.frames, height: sprites[key]!.h }),
         setDataSource: (img: { width: number; height: number }) => {
           lit.add(key);
+          given[frame] = (given[frame] ?? 0) + 1;
           uploads[frame] = (uploads[frame] ?? 0) + img.width * img.height * 4;
         },
       }),
@@ -91,12 +94,12 @@ function night(race: string) {
     get: (t, k) => (k in t ? t[k as string] : k in WorldScene.prototype ? (WorldScene.prototype as unknown as Record<string | symbol, unknown>)[k] : stub),
     set: (t, k, v) => ((t[k as string] = v), true),
   }) as unknown as { bind(s: unknown): void; showPlayer(k: string, frame: number, flip: boolean): void; askNormals(): unknown };
-  const session = { state: { player: { race, look: 0, worn: {}, restored: [], bag: {}, attrs: {} } }, started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined };
+  const session = { state: { player: { race, look, worn: {}, restored: [], bag: {}, attrs: {} } }, started: true, facing: 'down', pos: [9, 9], tick: 0, on: () => () => undefined };
   const state = session.state as unknown as Parameters<typeof figureSheets>[1];
-  const stand = (dir: Dir) => restSheet(b, state, dir, '', () => true)!.key;
+  const stand = (dir: Dir) => restSheet(b, state, dir, '', () => true)?.key ?? '';
   world.bind(session);
   return {
-    uploads, state, stand,
+    uploads, given, state, stand,
     walk: (gait: 'walk' | 'slow_walk' | 'run' | 'sneak', dir: Dir) => gaitPose(b.sprites as unknown as ClipSprites, gait, race, dir, 0)!.key,
     /** `n` frames of one sheet asked for: what was on the screen in each, and whether the pool had its map */
     show(key: string, n = 1): { key: string; lit: boolean }[] {
@@ -143,8 +146,30 @@ describe('by torch, after waking', () => {
     w.show(w.stand('down'), 120);
     const kb = Array.from(w.uploads, (n) => Math.round((n ?? 0) / 1024));
     console.log(`[uploads] ${race}: ${kb.filter((n) => n > 0).length} maps in ${kb.length} frames, KB a frame ${kb.join(' ')}`);
-    const sizes = new Set(Object.values(sprites).map((s) => Math.round((s.w * s.frames * s.h) / 1024)));
-    expect(kb.filter((n) => n > 0 && !sizes.has(n))).toEqual([]);
+    expect(Math.max(...Array.from(w.given, (n) => n ?? 0))).toBe(1);
+  });
+
+  test('a step on a sheet still being read: that map is the only one of its frame', () => {
+    for (let wait = 1; wait < 40; wait++) {
+      frame = 0;
+      coming = [];
+      const w = night('core/human');
+      w.show(w.stand('down'), wait);
+      w.show(w.walk('run', 'left'), 30);
+      expect(Math.max(...Array.from(w.given, (n) => n ?? 0)), `a step after ${wait} frames`).toBe(1);
+    }
+  });
+
+  test.each(['core/human', 'core/elf'])('%s in the other look: the first step on its own walk sheets is lit, every way round', (race) => {
+    for (const dir of DIRS) {
+      frame = 0;
+      coming = [];
+      const w = night(race, 1);
+      const sheet = (d: Dir) => poseSheet(b.sprites, walkLookSheet(b, w.state, ''), 'walk', d).key;
+      expect(sheet(dir)).toContain('_w_');
+      w.show(sheet('down'), 30);
+      expect(unlit(w.show(sheet(dir), 8))).toEqual([]);
+    }
   });
 
   test('a walk whose map is late on the line keeps the lit stand, a tenth of a second at most', () => {

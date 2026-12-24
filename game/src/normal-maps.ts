@@ -123,6 +123,8 @@ export class NormalMaps {
   private waiting: string[] = [];
   private readonly coming = new Set<string>();
   private readonly reading = new Map<string, Generator<void>>();
+  /** a map was given to the card since the last `pump` */
+  private gave = false;
 
   /** Wants the maps of these sheets before any of them shows, in this order; `pump` does the work. A later call puts its own list in the place of what still waits. */
   ahead(keys: Iterable<string>): void {
@@ -136,8 +138,8 @@ export class NormalMaps {
   }
 
   /**
-   * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and never more than one map given a frame (each is an
-   * upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
+   * one already (each is an upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first.
    */
   pump(budgetMs: number): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
@@ -152,13 +154,17 @@ export class NormalMaps {
       });
       if (this.coming.size >= FETCHES) break;
     }
+    // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
+    const gave = this.gave;
+    this.gave = false;
     const next = this.reading.entries().next().value;
-    if (!next) return;
+    if (!next || gave) return;
     const [key, steps] = next;
     const t0 = performance.now();
     do {
       if (!steps.next().done) continue;
       this.reading.delete(key);
+      this.gave = false;
       return;
     } while (performance.now() - t0 < budgetMs);
   }
@@ -260,6 +266,7 @@ export class NormalMaps {
 
   /** The day's sun reads the map as the texture's normal data, on the sheet and on every copy of it shown so far. */
   private lend(key: string, tex: Phaser.Textures.Texture, img: HTMLImageElement | HTMLCanvasElement): void {
+    this.gave = true;
     tex.setDataSource(img);
     this.img.set(key, img);
     for (const c of this.copies.get(key) ?? []) if (this.textures.exists(c)) this.textures.get(c).setDataSource(img);
