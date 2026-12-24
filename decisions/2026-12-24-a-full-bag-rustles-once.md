@@ -4,4 +4,4 @@
 - What was wrong: the moment the bag became full showed only its count ("24 / 24") and had no sound, and a sneaking step was as loud as a walking one.
 - The sound has its twin on the screen (G27): the "Full" sign that blinks by the bag button on a refusal now blinks at the filling too. It comes again only after room was made (`filledUp`, ui/load.ts). A thing too large for the free places rustles beside its own line, without "Full".
 - The voice is made in the page (`bag`, audio/sfx.ts), and takes the place of the plain blip a full bag had. How it sounds and how loud, and the sneaking step's 0.2, stay open until the owner has heard them.
-- Retry when: the splash of a step in a puddle, after #1850. Model: Claude Opus 5.6. Link: #PR.
+- Retry when: the splash of a step in a puddle, after #1850. Model: Claude Opus 5.6. Link: #2015.
