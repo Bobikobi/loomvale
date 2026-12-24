@@ -80,7 +80,7 @@ import { faceGain, type ShineData } from './painted-shine-core';
 import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
-import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
+import { LIFT, edgeBlur, isOvercast } from './painted-sun';
 import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
 import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
@@ -1057,8 +1057,8 @@ export class PaintedMount {
   doors?: PaintedDoors;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
-  /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
-  private overcast = false;
+  /** the share of direct sun the air leaves (air.ts `light`): 1 in a clear sky, the overcast floor under rain or fog; world.ts hands it over by `setSky` */
+  private sunShare = 1;
   private clouds = true;
   private sunWeather = 1;
   /** what the clouds cut out of the shadows (cast-layer.ts ShadowLift): read from the cloud shade as it lies now */
@@ -3055,6 +3055,8 @@ export class PaintedMount {
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
         this.pieceAlpha.delete(i);
+        // a piece that showed nothing is asked again of the next sheet: it may be drawn there
+        if (this.pieceMapsOf.get(i) === null) this.pieceMapsOf.delete(i);
         this.piecesVersion++;
         this.mist?.forget(i);
         this.standingFull = true;
@@ -4639,6 +4641,11 @@ export class PaintedMount {
     const n = o.w * o.h;
     const alpha = new Uint8Array(n);
     for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
+    // a piece taken out of the painting keeps its place in the list and shows nothing (the well and the sign the kit draws): it is no body, and the night's light spends no turn on it
+    if (!alpha.some((a) => a >= 128)) {
+      this.pieceMapsOf.set(i, null);
+      return undefined;
+    }
     const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
     const glass = this.glassOf(i, o.w, o.h, colour);
@@ -5136,15 +5143,15 @@ export class PaintedMount {
   zoomAuto = false;
 
   /**
-   * The day's sky, from the world scene's look of it: under rain, fog or a sky of cloud the sun is OVERCAST (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
+   * The day's sky, from the air the world scene read: `light` is the share of direct sun. Under rain or fog it is the overcast floor (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
    * patches of the days that have clouds (`clouds`). A change lays the light again at once.
    */
-  setSky(overcast: boolean, clouds: boolean): void {
-    this.cloudShade?.setOn(this.hold.has('nosun') || (!overcast && clouds));
-    if (overcast === this.overcast && clouds === this.clouds) return;
-    this.overcast = overcast;
+  setSky(light: number, clouds: boolean): void {
+    this.cloudShade?.setOn(this.hold.has('nosun') || (!isOvercast(light) && clouds));
+    if (light === this.sunShare && clouds === this.clouds) return;
+    this.sunShare = light;
     this.clouds = clouds;
-    this.sunWeather = this.hold.has('nosun') ? 1 : weatherStrength(overcast);
+    this.sunWeather = this.hold.has('nosun') ? 1 : light;
     if (this.lit) this.applyLight(true);
   }
 
@@ -5286,7 +5293,7 @@ export class PaintedMount {
     // (`hold=flatcast`, or the cast's `flat` lever, keeps the one flat shadow of 20.10 for a measure's before)
     const deep = w.cast?.flat ? 1 : FALLOFF.deep;
     const castTint = packRgb(shadeTint(l, 1 - Math.min(0.92, al * deep)));
-    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift, day: (m) => this.dayAt(m) };
+    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.sunShare), lift: this.hold.has('nosun') ? undefined : this.lift, day: (m) => this.dayAt(m) };
     const shade = this.wallShade;
     const [dx, dy] = wallOffset(l.wall, table, minute);
     if (shade) {
