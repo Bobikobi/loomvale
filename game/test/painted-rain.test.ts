@@ -456,7 +456,7 @@ describe('the scale of the rain', () => {
     };
     const [full, pour, step] = [look(FULL, false), look(1, false), look(1, true)];
     expect(pour.spray[0]! / full.spray[0]!).toBeGreaterThan(1.4);
-    expect(pour.spray[1]! / full.spray[1]!).toBeCloseTo(1.5, 1);
+    expect(pour.spray[1]! / full.spray[1]!).toBeCloseTo(1.2, 1);
     expect(pour.damp[0]).toBeCloseTo(full.damp[0]!, 1);
     expect(step.spray[1]).toBeCloseTo(full.spray[1]!, 6);
   });

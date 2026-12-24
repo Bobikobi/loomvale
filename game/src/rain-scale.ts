@@ -25,7 +25,7 @@ export const RAIN_SCALE = {
    *  than the streaks; in the downpour the ground answers as clearly as the drops fall */
   splash: { night: [0.6, 0.67, 0.67, 1.7], day: [1.2, 1.6, 2.3, 2.6] },
   /** how large a splash is, in shares of its own size: it grows only toward the downpour */
-  spread: { night: [1, 1, 1, 1.5], day: [1, 1, 1, 1.5] },
+  spread: { night: [1, 1, 1, 1.2], day: [1, 1, 1, 1.2] },
   /** a damp spot's opacity: quiet at every strength */
   damp: { night: [0.6, 0.67, 0.67, 0.67], day: [1.2, 1.6, 2.3, 2.3] },
 } as const satisfies Record<string, { night: Line; day: Line }>;
