@@ -432,6 +432,13 @@ export const ResourceBody = Type.Object(
           'Young stages of a node that grows back, from the youngest up (after `sprite_empty`, before `sprite`). The client shows the stage by how much of the respawn time has passed. Needs `sprite_empty`.',
       }),
     ),
+    sprite_lying: Type.Optional(
+      Type.String({
+        ...SpriteRef,
+        description:
+          'The tree as it lies felled, drawn with its crown to the right (a fall to the left mirrors it): the client lays it down as the fall ends. Left out: the standing picture is turned on its side.',
+      }),
+    ),
     solid: Type.Optional(
       Type.Boolean({
         description:

@@ -952,6 +952,12 @@
                 "type": "string"
               }
             },
+            "sprite_lying": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+              "maxLength": 120,
+              "description": "The tree as it lies felled, drawn with its crown to the right (a fall to the left mirrors it): the client lays it down as the fall ends. Left out: the standing picture is turned on its side.",
+              "type": "string"
+            },
             "solid": {
               "description": "The node blocks the way, ready or not, as a tree does: a stump stays in the way until the tree is grown again. Left out: the player walks through it.",
               "type": "boolean"

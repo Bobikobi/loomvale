@@ -783,6 +783,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
+    if (res.sprite_lying) sprite(id, 'node.sprite_lying', res.sprite_lying);
     if (res.sprite_empty_more) {
       const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
       if (!res.sprite_empty) err(id, 'node.sprite_empty_more', 'the gathered pictures of the further drawings come after "sprite_empty": name the first drawing\'s one first');
