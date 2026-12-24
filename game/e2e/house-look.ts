@@ -108,7 +108,7 @@ async function main(): Promise<void> {
         const go = async (d: [number, number]) => { await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]}, ${d[1] + 1}]; s.facing = 'up'; g.world.placePlayer(${d[0]}, ${d[1] + 1}); })()`); await frames(4); await enter(); };
         const out = async () => { await page.eval(`(() => { const r = window.__game.world.room; r.body.place([r.grid.door, r.grid.rows - 2]); r.facing = 'down'; r.look = 'down'; r.drawBody(); r.faceFrame(); })()`); await walk.pushUntil('down', `!window.__game.world.room`, 'out of the room', 90_000); };
         const counts = () => page.eval(`(() => { const r = window.__game.world.room; return { textures: Object.keys(r.textures.list).length, things: r.children.length, patch: r.contact && [r.contact.x, r.contact.y, r.contact.displayWidth, r.contact.displayHeight], player: [r.player.x, r.player.y] }; })()`);
-        for (const race of ['human', 'elf']) {
+        for (const race of ['human', 'elf', 'skeleton']) {
           await page.eval(`(() => { window.__game.session.state.player.race = 'core/${race}'; window.__game.world.askFigure('core/${race}', 0); })()`);
           await page.waitFor(`window.__game.world.figureHere(window.__game.session)`, race + "'s own sheets", 90_000);
           for (const [name, d, spot] of [['maru', door, [7, 7]], ['pell', pell, [3, 6]]] as const) {
@@ -117,10 +117,10 @@ async function main(): Promise<void> {
             log('IN', race, name, JSON.stringify(await counts()));
             await size(1920, 1080); await frames(4);
             await page.waitFor(`!document.querySelector('.banner')`, 'the place banner to go', 60_000).catch(() => undefined);
-            for (const [hour, minute] of race === 'human' ? [['1200', 720], ['2200', 1320]] as const : [['1200', 720]] as const) {
+            for (const [hour, minute] of race !== 'elf' ? [['1200', 720], ['2200', 1320]] as const : [['1200', 720]] as const) {
               await at(minute, 'clear');
               for (const dir of ['down', 'left']) for (const on of [false, true]) {
-                await stand(spot[0], spot[1], dir); await page.eval(`window.__game.world.room.contact.setVisible(${on})`); await frames(4);
+                await stand(spot[0], spot[1], dir); await page.eval(`window.__game.world.room.contact.setVisible(${on}), 1`); await frames(4);
                 await shot(`feet-${name}-${race}-${hour}-${dir}-${on ? 'new' : 'today'}`);
               }
             }
