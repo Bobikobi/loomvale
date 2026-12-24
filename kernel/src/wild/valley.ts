@@ -184,11 +184,14 @@ export const SHELTER_RAIN = 400;
 /** Within how long of the rain being that hard, and of its last drop, every animal has set off: each in its own time inside it. */
 export const RAIN_SPREAD_MS = 30_000;
 
+/** Trial branch only, never merged: what the count of `count-shelter.test.ts` moves. `spread` is how long after the rain's turn the last animal sets off, `out` the rain under which they come out (1: the last drop). */
+export const RAIN_TRIAL = { spread: RAIN_SPREAD_MS as number, out: 1 };
+
 /** Whether an animal minds the rain now: it goes to its tree its own time after the rain is hard enough, and once there leaves it its own time after the rain ends. */
 function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
   if (!rain) return false;
   if (rain.on && c.cover) return true;
-  const own = mulDiv(draw(WILD_KEY, `rain:${c.id}`, rain.on ? 0 : 1), RAIN_SPREAD_MS, 4_294_967_296);
+  const own = mulDiv(draw(WILD_KEY, `rain:${c.id}`, rain.on ? 0 : 1), RAIN_TRIAL.spread, 4_294_967_296);
   return rain.on ? now - rain.since >= own : !!c.cover && now - rain.since < own;
 }
 
@@ -225,11 +228,11 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const fresh = world.pulse < 0 || target - world.pulse > longest;
   if (fresh) world.pulse = target - round;
   const falls = sense.rain ?? 0;
-  const minded = falls >= SHELTER_RAIN || (falls > 0 && !fresh && !!world.rain?.on);
+  const minded = falls >= SHELTER_RAIN || (falls >= RAIN_TRIAL.out && !fresh && !!world.rain?.on);
   if (minded !== !!world.rain?.on) {
     const now = (world.pulse + 1) * tickMs;
     // what the first step finds, and what changed while nobody looked, is long since so
-    world.rain = { on: minded, since: fresh ? now - RAIN_SPREAD_MS : now };
+    world.rain = { on: minded, since: fresh ? now - RAIN_TRIAL.spread : now };
   }
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;
