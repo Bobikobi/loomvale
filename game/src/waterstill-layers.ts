@@ -8,7 +8,7 @@ import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
 import { DEFAULT_WIND } from './wind';
-import { STILL_CELL, STILL_FS, sheetAlphaOf, smoothBoxOf, stillBake, stillLightOf, type StillScene } from './waterstill';
+import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
 export const BASE_KEY = 'painted:water-base';
@@ -243,7 +243,6 @@ export class StillWater {
   /** The shader's config for one pass over a unit: `part` gives the part of the unit's own pictures it covers (read at every draw), in their texture coordinate, y up from the unit's bottom. */
   private configOf(pass: number, u: StillUnit, part: () => readonly number[]): Phaser.Types.GameObjects.Shader.ShaderQuadConfig {
     const { scene, scenePxPerWorld, grid: f } = this;
-    const smooth = smoothBoxOf(scene);
     // the quad's texture coordinate runs up from its bottom edge (as the textures, uploaded flipped), so a unit's share is counted from the scene's bottom: (0, 0, 1, 1) for the whole land
     const unit = [u.x / scene.width, (scene.height - u.y - u.h) / scene.height, u.w / scene.width, u.h / scene.height];
     return {
@@ -261,11 +260,11 @@ export class StillWater {
         set('uGrid', [f.w, f.h]);
         set('uFieldCell', scenePxPerWorld);
         set('uArt', STILL_CELL);
-        set('uSmooth', smooth);
         set('uTime', this.clock());
         set('uPass', pass);
         set('uWind', this.light.wind);
         set('uLight', this.light.light);
+        set('uNightK', nightOf(this.light.light));
         set('uHold', this.light.hold);
         set('uSun', this.light.sun);
         set('uL', this.light.dir);
