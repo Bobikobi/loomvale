@@ -87,20 +87,23 @@ async function main(): Promise<void> {
         return { who: of(window.__who), her: of(w.player), people: w.people.length, contact: w.cast ? [...(w.cast.casters ?? [])].length : -1, day: w.night }; })()`);
       const set = (key: string | undefined) => page.eval(`(() => { const o = window.__who; ${key ? `o.setVisible(true).setTexture('core/base-kit:${key}', 0); if (${FEET}) o.setCrop(0, 0, 0, 0);` : 'o.setVisible(false);'} return 1; })()`);
       for (const [name, minute] of ([['1300', 780], ['1815', 1095], ['2200', 1320]] as const).filter(([n]) => (NIGHT ? n === '2200' : !FEET || n !== '2200'))) {
-        for (const pass of ['empty', ...Object.keys(people), 'empty2', 'her'] as const) {
+        for (const pass of (NIGHT ? ['empty', 'wenna', 'her', 'maru', 'empty2'] : ['empty', ...Object.keys(people), 'empty2', 'her']) as string[]) {
+          if (NIGHT) await page.eval(`(() => { if (window.__adv) window.__game.session.advance = window.__adv; return 1; })()`);
           await put(pass === 'her' ? px : bx, pass === 'her' ? py : by);
           await set((people as Record<string, string>)[pass]);
           // a minute on and back, so the shadows are laid again for this drawing
           await at(minute - 2, 'clear');
           await at(minute, 'clear');
           if (pass !== 'her') await set((people as Record<string, string>)[pass]);
+          // the clock stands while the land is lit: on a slow machine the wait would carry the hour on
+          if (NIGHT) await page.eval(`(() => { const s = window.__game.session; window.__adv ??= s.advance; s.advance = () => undefined; return 1; })()`);
           await frames(10);
           await sleep(NIGHT ? 12_000 : 900);
           if (NIGHT) {
-            await frames(60);
+            await frames(20);
             // the pieces take the night's light two a frame: waited for until the count of those read and of the turns waited for holds over 30 frames
             const so = () => page.eval<string>(LIT_SO_FAR);
-            for (let was = '', now = await so(); was !== now && Date.now() - T0 < 28 * 60_000; now = await so()) { was = now; await frames(30); }
+            for (let was = '', now = await so(); was !== now && Date.now() - T0 < 50 * 60_000; now = await so()) { was = now; await frames(15); }
             log('LIGHT', pass, await so());
             await page.waitFor(SETTLED, `the land lit for ${pass}`, 240_000);
             await page.waitFor(`${BUSY} === 0`, `nothing on its way for ${pass}`, 240_000);
@@ -113,7 +116,7 @@ async function main(): Promise<void> {
           await shot(`${name}-${pass}`);
           if (NIGHT) {
             await sleep(10_000);
-            await frames(30);
+            await frames(15);
             log('LATE', pass, 'light', await page.eval<string>(LIT_SO_FAR), 'minute', await page.eval<number>('window.__painted.minuteNow()'));
             await shot(`${name}-${pass}-late`);
           }
