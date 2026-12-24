@@ -97,7 +97,7 @@ export class RaceSmoke {
     for (let i = 0; i < n; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY).setTint(0x000000));
     const front = (i: number): boolean => i % SMOKE_RULES.front === 0;
     return {
-      flight: new SmokeFlight(n, this.made++),
+      flight: new SmokeFlight(n, this.made++, SMOKE[this.fx].held),
       back: this.scene.add.layer(imgs.filter((_, i) => !front(i))),
       fore: this.scene.add.layer(imgs.filter((_, i) => front(i))),
       imgs,
@@ -119,13 +119,19 @@ export class RaceSmoke {
     const ox = src.flipX ? w - src.originX * w : src.originX * w;
     f.step(now, src.x, src.y, points, ox, src.originY * src.frame.cutHeight, src.flipX ? -src.scaleX : src.scaleX, src.scaleY, ART);
     const [born, gone] = SMOKE_RULES.across;
+    const held = SMOKE[this.fx].held;
     const dark = SMOKE[this.fx].alpha * smokeHour(night) * src.alpha;
     for (let i = 0; i < f.puffs; i++) {
       const age = f.age[i]!;
       const img = s.imgs[i]!;
-      img.setPosition(src.x + f.x[i]!, src.y + f.y[i]!);
-      img.setScale((born + (gone - born) * age) / ART / SIZE);
-      img.setAlpha(dark * puffFade(age) * (i % SMOKE_RULES.front === 0 ? SMOKE_RULES.frontShare : 1));
+      const across = (born + (gone - born) * age) / ART;
+      const shade = dark * f.keep[i]! * puffFade(age) * (i % SMOKE_RULES.front === 0 ? SMOKE_RULES.frontShare : 1);
+      const lx = f.left[i]!;
+      const ly = f.down[i]!;
+      const lag = held ? Math.hypot(lx, ly) : 0;
+      img.setPosition(src.x + f.x[i]! - (lag && lx / 2), src.y + f.y[i]! - (lag && ly / 2));
+      img.setScale((across + lag * SMOKE_RULES.reach) / SIZE, across / SIZE).setRotation(lag && Math.atan2(ly, lx));
+      img.setAlpha((shade * across) / (across + lag * SMOKE_RULES.reach * SMOKE_RULES.thin));
     }
   }
 }

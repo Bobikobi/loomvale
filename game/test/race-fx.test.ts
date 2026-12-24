@@ -141,6 +141,38 @@ describe('the skeleton smoke', () => {
     for (const v of sum) expect(Math.abs(v / mean - 1)).toBeLessThan(0.25);
   });
 
+  test('held smoke lags no more than `lag` of the walk at any frame rate, none of it below the hips, and is drawn in 0.3 s after a stop', () => {
+    const most = (f: SmokeFlight): number => Math.max(...f.left.map(Math.abs));
+    for (const fps of [30, 60, 120]) {
+      const f = new SmokeFlight(SMOKE[2].puffs, 0, true);
+      const v = 16 / 364;
+      const dt = 1000 / fps;
+      let k = 0;
+      for (; k < 2 * fps; k++) f.step(k * dt, k * dt * v, 0, points, 8, 32, 0.25, 0.25, 4);
+      const full = most(f);
+      expect(full, `${fps} a second`).toBeGreaterThan(SMOKE_RULES.lag * v * 0.9);
+      expect(full, `${fps} a second`).toBeLessThanOrEqual(SMOKE_RULES.lag * v);
+      for (let i = 0; i < f.puffs; i++) {
+        // the soles are the last row: how high on the body it was born, 0 to 1
+        const up = -f.bornY[i]! / 0.25 / H;
+        if (up > SMOKE_RULES.hips[0]) continue;
+        expect(Math.abs(f.left[i]!)).toBeLessThan(0.05 * full);
+        expect(f.keep[i]!).toBeLessThan(0.05);
+      }
+      const x = (k - 1) * dt * v;
+      for (const end = k + 0.3 * fps; k < end; k++) f.step(k * dt, x, 0, points, 8, 32, 0.25, 0.25, 4);
+      expect(most(f)).toBeLessThan(full / 7);
+      expect(Math.min(...f.keep)).toBeGreaterThan(0.85);
+    }
+  });
+
+  test('held or not, the smoke of a body that stands is the same', () => {
+    const [held, left] = [true, false].map((h) => new SmokeFlight(SMOKE[2].puffs, 0, h));
+    for (let k = 0; k < 120; k++) for (const f of [held!, left!]) f.step(k * FRAME, 5, 7, points, 8, 32, 0.25, 0.25, 4);
+    expect([held!.x, held!.y, held!.keep]).toEqual([left!.x, left!.y, left!.keep]);
+    expect(Math.max(...held!.left, ...held!.down)).toBe(0);
+  });
+
   test('starts over after a jump, and leaves no trail across the land', () => {
     const f = new SmokeFlight(24);
     f.step(0, 0, 0, points, 8, 32, 0.25, 0.25, 4);

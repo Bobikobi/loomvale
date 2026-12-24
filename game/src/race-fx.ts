@@ -27,8 +27,12 @@ export function elfShare(own: number, level: number): number {
   return own * (1 - Math.max(0, Math.min(1, level / ELF_OUT)));
 }
 
-/** The smoke at each trial strength: how many puffs a body gives, and the darkest a puff gets. */
-export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number }>> = { 0: { puffs: 0, alpha: 0 }, 1: { puffs: 56, alpha: 0.33 }, 2: { puffs: 56, alpha: 0.55 } };
+/** The smoke at each trial strength: how many puffs a body gives, the darkest a puff gets, and whether the body holds its smoke as it goes (`SMOKE_RULES.lag`) or leaves it behind (`follow`). */
+export const SMOKE: Readonly<Record<RaceFx, { puffs: number; alpha: number; held: boolean }>> = {
+  0: { puffs: 0, alpha: 0, held: false },
+  1: { puffs: 56, alpha: 0.33, held: false },
+  2: { puffs: 56, alpha: 0.55, held: true },
+};
 
 export const SMOKE_RULES = {
   /** ms a puff lives */
@@ -51,6 +55,18 @@ export const SMOKE_RULES = {
   front: 3,
   /** the share of its darkness a puff in front keeps: the bones stay readable */
   frontShare: 0.35,
+  /** Smoke that is `held` (the look lead, 24.12: puffs left behind read as marks on the ground): each puff lags by this many ms of the body's move, */
+  lag: 78,
+  /** reaches back to the body, this many times its lag longer than round, about a middle halfway to where it was born: one smoke, darkest at the body, */
+  reach: 1.5,
+  /** and pays for its length with this share of its darkness; it */
+  thin: 0.5,
+  /** gets there, and is drawn in again after a stop, over about this many ms (all but a seventh of it in twice as long), */
+  draw: 140,
+  /** and only from the hips up: none of the lag at the first share of the body's height above its soles, all of it at the second. What is lower fades while the body goes: nothing dark lies under the soles. */
+  hips: [0.2, 0.42],
+  /** the speed, world px a second, from which a body counts as going */
+  going: 24,
   /** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
   jump: 32,
 } as const;
@@ -115,15 +131,23 @@ export class SmokeFlight {
   /** where each was born, from the body's place then, world px */
   readonly bornX: Float32Array;
   readonly bornY: Float32Array;
-  private readonly left: Float32Array;
-  private readonly down: Float32Array;
+  /** how far each lies behind its place on the body, world px */
+  readonly left: Float32Array;
+  readonly down: Float32Array;
+  /** the share of its darkness each keeps, 0 to 1 */
+  readonly keep: Float32Array;
+  /** 0 for a puff born below the hips, 1 for one above them */
+  private readonly high: Float32Array;
+  /** how much the body goes, 0 to 1, eased */
+  private going = 0;
+  private at = NaN;
   /** the way it moves out: -1 left, 1 right, 0 for one from between the bones */
   private readonly side: Int8Array;
   private readonly cycle: Int32Array;
   private atX = NaN;
   private atY = NaN;
 
-  constructor(readonly puffs: number, private readonly seed = 0) {
+  constructor(readonly puffs: number, private readonly seed = 0, private readonly held = false) {
     this.x = new Float32Array(puffs);
     this.y = new Float32Array(puffs);
     this.age = new Float32Array(puffs);
@@ -131,6 +155,8 @@ export class SmokeFlight {
     this.bornY = new Float32Array(puffs);
     this.left = new Float32Array(puffs);
     this.down = new Float32Array(puffs);
+    this.keep = new Float32Array(puffs).fill(1);
+    this.high = new Float32Array(puffs);
     this.side = new Int8Array(puffs);
     this.cycle = new Int32Array(puffs).fill(-1);
   }
@@ -151,8 +177,14 @@ export class SmokeFlight {
     let my = by - this.atY;
     if (!(Math.hypot(mx, my) <= R.jump)) {
       this.cycle.fill(-1);
-      mx = my = 0;
+      mx = my = this.going = 0;
     }
+    const dt = Math.max(0, now - this.at) || 0;
+    this.at = now;
+    // what is left of a lag after this step, and what a move of this step adds to it: the same lag at any frame rate
+    const stay = Math.exp(-dt / R.draw);
+    const add = dt > 0 ? ((1 - stay) * R.lag) / dt : 0;
+    if (dt > 0) this.going = this.going * stay + Math.min(1, (Math.hypot(mx, my) * 1000) / dt / R.going) * (1 - stay);
     this.atX = bx;
     this.atY = by;
     const rows = points.rows.length - 1;
@@ -177,11 +209,17 @@ export class SmokeFlight {
         this.side[i] = side * Math.sign(sx);
         this.left[i] = 0;
         this.down[i] = 0;
+        const up = (points.ys[points.rows[rows]! - 1]! - points.ys[k]!) / Math.max(1, points.ys[points.rows[rows]! - 1]! - points.ys[0]!);
+        this.high[i] = Math.max(0, Math.min(1, (up - R.hips[0]) / (R.hips[1] - R.hips[0])));
+      } else if (this.held) {
+        this.left[i] = this.left[i]! * stay - mx * add * this.high[i]!;
+        this.down[i] = this.down[i]! * stay - my * add * this.high[i]!;
       } else {
         this.left[i] = this.left[i]! - mx * (1 - R.follow);
         this.down[i] = this.down[i]! - my * (1 - R.follow);
       }
       this.age[i] = age;
+      this.keep[i] = this.held ? 1 - this.going * (1 - this.high[i]!) : 1;
       this.x[i] = this.bornX[i]! + this.left[i]! + (this.side[i]! * R.out * age) / art + (Math.sin((age + i * 0.37) * Math.PI * 2) - Math.sin(i * 0.37 * Math.PI * 2)) * (R.sway / 2 / art);
       this.y[i] = this.bornY[i]! + this.down[i]! - (R.rise / art) * age;
     }
