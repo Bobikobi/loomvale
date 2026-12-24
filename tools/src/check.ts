@@ -55,8 +55,9 @@ import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
 import { torchSheetOf } from '../../game/src/torch-compose';
 import { checkObjectSizes } from './object-sizes-check';
+import { checkRoomSizes } from './room-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
-import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
+import { domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -130,6 +131,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
+    // the painted rooms are the repo's own, so a test's copy or a world of its own is not held to them
+    if (root === undefined) issues.push(...checkRoomSizes(REPO_ROOT));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
     issues.push(...checkSchools(b, assembled.origin));
@@ -1405,7 +1408,7 @@ export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   for (const p of paintedSheetsOf(root)) {
     const problem = paintedMapProblem(lock, p);
     if (problem) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${p.key} ${problem}`, level: 'error' });
-    if (problem || DOMED_CROWNS.has(p.key)) continue;
+    if (problem) continue;
     const { trees, pieces } = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: SheetPiece[]; pieces?: SheetPiece[] };
     const [pic, map] = [readPng(p.sheet), readPng(p.map)];
     for (const q of trees ?? pieces ?? []) {
