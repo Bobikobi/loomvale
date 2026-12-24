@@ -175,10 +175,10 @@ describe('the outline at the waterline', () => {
   });
 
   test('the foam\'s two noises run only within its reach, and the sun\'s sweep only while there is a sun: both are 0 past that', () => {
-    expect(STILL_FS).toMatch(/float foam = 0\.0;\n  if \(dS < width \+ 1\.0\) \{\n    float nf = [\s\S]*?smoothstep\(width - 0\.2, width \+ 1\.0, dS\)/);
+    expect(STILL_FS).toMatch(/float foam = 0\.0;\n {2}if \(dS < width \+ 1\.0\) \{\n {4}float nf = [\s\S]*?smoothstep\(width - 0\.2, width \+ 1\.0, dS\)/);
     const sweep = STILL_FS.slice(STILL_FS.indexOf('if (uDash > 0.0) {'));
-    expect(sweep.match(/^  add \+= .*$/gm)).toHaveLength(2);
-    for (const line of sweep.match(/^  add \+= .*$/gm)!) expect(line).toContain('* uDash *');
+    expect(sweep.match(/^ {2}add \+= .*$/gm)).toHaveLength(2);
+    for (const line of sweep.match(/^ {2}add \+= .*$/gm)!) expect(line).toContain('* uDash *');
   });
 
   test('a small body of water carries no foam, and the still pool no dashes of light; the stream keeps the dashes, the river and the lake both', () => {
