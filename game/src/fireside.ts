@@ -40,7 +40,7 @@ export function wolvesAtRest(fireside: Spot | undefined, state: PublicState, fig
   return fireside !== undefined && !fighting && state.player.chase == null;
 }
 
-/** How loud a state's music plays: the night's sinks by the fire, and every other piece keeps its whole level. */
-export function musicLevel(state: MusicState, fireside: Spot | undefined): number {
+/** How loud the music of the state that plays now is (`MusicHold.playing`): the night's sinks by the fire, and every other piece keeps its whole level. */
+export function musicLevel(state: MusicState | undefined, fireside: Spot | undefined): number {
   return state === 'night' && fireside !== undefined ? FIRE_MUSIC : 1;
 }

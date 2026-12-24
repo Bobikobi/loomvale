@@ -1207,6 +1207,7 @@ export class WorldScene extends Phaser.Scene {
       sound.crackle(0);
       sound.hiss(0);
       sound.weather(0, 0, false);
+      sound.musicLevel(1);
       this.fightWords.clear();
       this.foeBars.clear();
       this.fightOn?.dispose();
@@ -5674,7 +5675,7 @@ export class WorldScene extends Phaser.Scene {
     for (const eye of this.eyes) {
       const ex = Math.floor(eye.x / T);
       const ey = Math.floor(eye.y / T);
-      if (Math.max(Math.abs(ex - px), Math.abs(ey - py)) <= 3 && !eye.getData('leaving')) {
+      if ((Math.max(Math.abs(ex - px), Math.abs(ey - py)) <= 3 || (this.fireside && inReach(this.fireside, ex, ey))) && !eye.getData('leaving')) {
         eye.setData('leaving', true);
         this.tweens.killTweensOf(eye);
         this.tweens.add({ targets: eye, alpha: 0, duration: 140, onComplete: () => this.dropEye(eye) });
@@ -5691,7 +5692,9 @@ export class WorldScene extends Phaser.Scene {
       this.nextEyes = time + 5000 + Math.random() * 7000;
       if (this.eyes.size < 2) this.openEyes(px, py);
     }
-    if (time >= this.nextWhisper && !this.fireside) {
+    // by the fire no whisper comes, and none waits for her first step away
+    if (this.fireside) this.nextWhisper = Math.max(this.nextWhisper, time + 18_000);
+    else if (time >= this.nextWhisper) {
       this.nextWhisper = time + 18_000 + Math.random() * 17_000;
       this.whisper(px, py);
     }
@@ -6306,10 +6309,9 @@ export class WorldScene extends Phaser.Scene {
   private playSong(s: GameSession): void {
     if (this.wasNight === undefined) return;
     const fighting = this.fightOn?.attacking(s.tick) === true;
-    const state = musicState(signalsOf(this.b, s.state, this.wasNight, fighting));
-    const change = this.musicHold.take(state, this.time.now);
+    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, this.wasNight, fighting)), this.time.now);
     if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
-    sound.musicLevel(musicLevel(state, this.fireside));
+    sound.musicLevel(musicLevel(this.musicHold.playing, this.fireside));
     // after the state is asked for, so a save that wakes into the night fetches the night's file, not the routine's
     sound.playBegan();
   }

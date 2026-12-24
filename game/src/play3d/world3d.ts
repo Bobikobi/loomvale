@@ -1037,10 +1037,9 @@ export class World3D implements WorldView {
       sound.ambience(dark ? 'night' : 'day');
     }
     // the music follows the state as in the pixel game (audio/state.ts); only a started session reaches here
-    const state = musicState(signalsOf(this.b, s.state, dark));
-    const change = this.musicHold.take(state, performance.now());
+    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, dark)), performance.now());
     if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
-    sound.musicLevel(musicLevel(state, this.fireside));
+    sound.musicLevel(musicLevel(this.musicHold.playing, this.fireside));
     sound.playBegan();
     this.showHazards(s);
     this.placeLantern(s);

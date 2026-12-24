@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, campTile, hazardsOf, isSafe, newState, nightFalls } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { NightHush, SUNRISE, WOLF_GONE_MS, WOLF_NEAR } from '../src/audio/nature-schedule';
-import type { MusicState } from '../src/audio/state';
+import { HOLD_MS, MusicHold, type MusicState } from '../src/audio/state';
 import { FIRE_MUSIC, FIRE_REACH, firesideAt, inReach, musicLevel, wolvesAtRest } from '../src/fireside';
 import { natureAt } from '../src/soundscape';
 import { type Threat, Telegraph, nearestHunter, tilesBetween } from '../src/telegraph';
@@ -106,6 +106,15 @@ describe('the fire', () => {
     expect(heard(state, at).hunter).toBe(Infinity);
     expect(firesideAt(b, state, night + 100_000, at)).toBeUndefined();
     expect(heard(state, at, night + 100_000).hunter).toBeLessThan(WOLF_NEAR);
+  });
+
+  test('sinks the music that plays, not the state asked for: a hunt that ends by the fire keeps its level until the night piece starts', () => {
+    const hold = new MusicHold();
+    hold.take('hunting', 0);
+    hold.take('night', 5_000);
+    expect(musicLevel(hold.playing, middle(hearth))).toBe(1);
+    hold.take('night', 5_000 + HOLD_MS);
+    expect(musicLevel(hold.playing, middle(hearth))).toBe(FIRE_MUSIC);
   });
 
   test('sinks the night music alone, and lets no eyes open inside its reach', () => {
