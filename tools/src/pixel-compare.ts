@@ -66,6 +66,8 @@ export interface SceneDef {
   walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
   /** once the picture has settled, the hour moves to this minute and is given MINUTE_STEPS to land before the first picture: what the walk then brings into view must show the new hour's shadows */
   minuteThen?: number;
+  /** the walk must bring still water into view: none at the first picture, some at the last (still.shades.inView), else the run is refused. A build from before that count is not asked */
+  waterComes?: boolean;
   /** `hold=` levers this scene always takes, on every side (A, B and the controls): a layer its pictures cannot hold still */
   holds?: readonly string[];
 }
@@ -83,7 +85,7 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
   { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
-  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [21, 17], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, holds: ['nothreads'] },
+  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 17], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
 ];
 /** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
 export const MINUTE_STEPS = 240;
@@ -426,6 +428,15 @@ const RENDERER = `(() => { const g = document.createElement('canvas').getContext
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
 export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
 
+/** In the page: how many units' still water is in view, or null in a build that does not count it. */
+export const WATER_IN_VIEW = `(window.__painted?.still?.shades?.inView ?? null)`;
+/** What is wrong with a walk that must bring water into view, or null: two pictures without any water are equal too (23.12: the first `we` never reached the lake and passed a planted fault). */
+export function waterMissed(before: number | null, after: number | null): string | null {
+  if (before === null && after === null) return null;
+  if (before !== 0) return `the water of ${before} units is in view before the walk, none should be`;
+  return after ? null : 'the walk brought no water into view';
+}
+
 /** In the page: null when the camera follows her and the view holds her, else what is wrong. */
 export const VIEW_AWAY = `(() => {
   const w = window.__game.world, v = w.cameras.main.worldView, p = w.player;
@@ -521,6 +532,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     };
     await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
+    const water = scene.waterComes ? await page.eval<number | null>(WATER_IN_VIEW) : null;
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
       for (let k = 0; k < (scene.walk?.every ?? 1); k++) await page.eval(`window.__step(${dt})`);
@@ -528,6 +540,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       out.push(Buffer.from(r.data, 'base64'));
     }
     await holdsHer('after the last picture');
+    if (scene.waterComes) {
+      const now = await page.eval<number | null>(WATER_IN_VIEW);
+      console.log(`[${label}] scene ${scene.id}: units with water in view ${water ?? 'not counted'} before the walk, ${now ?? 'not counted'} after it`);
+      const missed = waterMissed(water, now);
+      if (missed) throw new PixelRunError(`scene ${scene.id}: ${missed}`);
+    }
     if (from) {
       const to = await body();
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
