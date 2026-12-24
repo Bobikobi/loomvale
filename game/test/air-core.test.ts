@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -210,7 +210,13 @@ describe('what rises from a source', () => {
 
   test('a glint and a chimney stand over their own rows', () => {
     expect(glintAir(10, 20, 48, 6)).toMatchObject({ spec: GLINT, y: 20, ground: 48 });
-    expect(chimneyAir(10, 20, 90, 10)).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
+    const chimney = chimneyAir(10, 20, 90, 10);
+    expect(chimney).toMatchObject({ spec: CHIMNEY_SMOKE, y: 20, ground: 90 });
+    // its house asleep: thinner, then no new puff
+    smokeChimney(chimney, 0.5);
+    expect(chimney).toMatchObject({ gain: 0.5, emitting: true });
+    smokeChimney(chimney, 0);
+    expect(chimney).toMatchObject({ gain: 0, emitting: false });
   });
 
   test('smoke grows and rises, a popped spark falls back', () => {

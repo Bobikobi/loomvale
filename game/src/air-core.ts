@@ -343,6 +343,12 @@ export function glintAir(x: number, top: number, ground: number, cap: number): A
   return { key: `glint:${x},${top}`, spec: GLINT, rate: { every: 150, cap }, x, y: top, ground, emitting: true };
 }
 
+/** A chimney's thread at its house's `smoke` (light.ts houseSmoke, 0 to 1): thinner as the fire burns down, no new puff once it is out. */
+export function smokeChimney(source: AirSource, smoke: number): void {
+  source.gain = smoke;
+  source.emitting = smoke > 0;
+}
+
 export function chimneyAir(x: number, y: number, ground: number, cap: number): AirSource {
   return { key: `chimney:${x},${y}`, spec: CHIMNEY_SMOKE, rate: { every: 420, cap }, x, y, ground, emitting: true };
 }

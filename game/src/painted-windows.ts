@@ -5,7 +5,7 @@
  * (light.ts houseWindowLights, read by the world from `lamps`).
  */
 import * as Phaser from 'phaser';
-import { houseRanks, houseShare, type HouseRank, type Lamp } from './light';
+import { houseRanks, houseShare, houseSmoke, type HouseRank, type Lamp } from './light';
 import { paneGlow, type PaintedWindow } from './window-glow';
 
 const ART = 4;
@@ -50,6 +50,12 @@ export class PaintedWindows {
   /** How lit a house's windows are at `minute` (0-1): the hour's window gate times the house's own share, as `step` shows its panes; 0 when `on` is false. A door's room light reads it. */
   shareOf(house: string, minute: number, on = true, storm = 0): number {
     return on ? houseShare(house, minute, this.seed, this.ranks.get(house), this.dawn, storm) : 0;
+  }
+
+  /** How much smoke the chimney on a house's piece gives at `minute` (light.ts houseSmoke). A piece with no window on record has no hour to sleep by: it smokes on. */
+  smokeOf(house: string, minute: number): number {
+    const rank = this.ranks.get(house);
+    return rank ? houseSmoke(house, minute, this.seed, rank, this.dawn) : 1;
   }
 
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all, `storm` lights every house (houseShare). */

@@ -435,6 +435,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.beds.setWeather(rainRequest, windRequest, sheltered);
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+    graph.ambiencePlayer.hush(graph.nature.wolfNear);
   }
 }
 

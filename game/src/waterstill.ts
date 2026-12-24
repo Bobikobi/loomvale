@@ -468,8 +468,8 @@ export function stillBake(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf
 const mulHold = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[0]! * b[0]!, a[1]! * b[1]!, a[2]! * b[2]!];
 
 /** What the passes read of the hour: the flat ground light, the sun, its direction, and the glint's and warm road's strengths (the table's `spec` and the sun's warmth). */
-export function stillLightOf(l: GroundLight & { spec: number; L3: readonly number[]; wind?: { x: number; y: number } }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {
-  return { light: groundLightOf(l).flat, hold: mulHold(waterHold(l.amb), waterHoldTwilight(l)), sun: [l.sun[0], l.sun[1], l.sun[2]], dir: [l.L3[0]!, l.L3[1]!], wind: [l.wind?.x ?? DEFAULT_WIND.x, l.wind?.y ?? DEFAULT_WIND.y], sparkle: sparkleOf(l), warm: warmthOf(l), noon: burnOf(l.elev), lane: 1 - Math.min(1, Math.max(0, (l.elev - 0.5) / 0.22)) };
+export function stillLightOf(l: GroundLight & { waterTwilight?: [number, number, number]; spec: number; L3: readonly number[]; wind?: { x: number; y: number } }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {
+  return { light: groundLightOf(l).flat, hold: mulHold(waterHold(l.amb), l.waterTwilight ?? waterHoldTwilight(l)), sun: [l.sun[0], l.sun[1], l.sun[2]], dir: [l.L3[0]!, l.L3[1]!], wind: [l.wind?.x ?? DEFAULT_WIND.x, l.wind?.y ?? DEFAULT_WIND.y], sparkle: sparkleOf(l), warm: warmthOf(l), noon: burnOf(l.elev), lane: 1 - Math.min(1, Math.max(0, (l.elev - 0.5) / 0.22)) };
 }
 
 export { fieldPixels };
