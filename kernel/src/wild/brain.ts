@@ -6,10 +6,11 @@
 import { idiv } from '../num';
 import { drinkWindow, tripFromWater, tripToWater } from './drink';
 import { avoids, followTarget, regroupTarget, regroups } from './groups';
-import { type Field, type PreferStep, boltPath, fleeMap, homeMap, nextTile, NEIGHBOURS, ringTiles, stepToward, valueAt, homeStep } from './paths';
+import { type Field, type PreferStep, boltPath, fleeMap, homeMap, landingPath, nextTile, NEIGHBOURS, ringTiles, stepToward, valueAt, homeStep } from './paths';
 import { type Notice, d2, hearsNoise, notices, threshold } from './senses';
 import {
   type Creature,
+  type Noise,
   type ThinkOut,
   type Tile,
   type WildKind,
@@ -70,8 +71,10 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.up;
   delete c.beats;
   delete c.back;
+  delete c.glance;
   delete c.runLeft;
   delete c.bolt;
+  delete c.landing;
   delete c.dash;
   delete c.turn;
   delete c.drink;
@@ -109,14 +112,22 @@ function wanderTarget(kind: WildKind, c: Creature, view: WildView, regroup: bool
   return choices.length ? choices[roll(c, view, choices.length)] : undefined;
 }
 
-function enterAlert(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut): void {
+function enterAlert(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, glance = false): void {
   enter(c, 'ALERT', view);
   c.count = 0;
   c.left = WILD.alertQuiet;
   c.src = [src[0], src[1]];
   faceToward(c, src);
-  if (kind.alarm > 0) out.alarm = kind.alarm;
+  if (glance) c.glance = true;
+  else if (kind.alarm > 0) out.alarm = kind.alarm;
   out.events.push({ e: 'alert', id: c.id });
+}
+
+/** An animal whose head went up at something else (`glance`) senses the threat itself: it makes the call it did not make then, and its group may copy it. */
+function warn(kind: WildKind, c: Creature, out: ThinkOut): void {
+  if (!c.glance) return;
+  delete c.glance;
+  if (kind.alarm > 0) out.alarm = kind.alarm;
 }
 
 function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, flushed = false): void {
@@ -146,7 +157,7 @@ function goTier(kind: WildKind, c: Creature, src: Tile, view: WildView, out: Thi
       c.left = WILD.alertQuiet;
       c.src = [src[0], src[1]];
       faceToward(c, src);
-      return;
+      return warn(kind, c, out);
     }
     return enterAlert(kind, c, src, view, out);
   }
@@ -285,18 +296,19 @@ function boltOpen(view: WildView, src: Tile, t: Tile): boolean {
   return d2(t, src) >= WILD.boltClearance * WILD.boltClearance && view.open(t[0], t[1]);
 }
 
-/** Runs up to `n` tiles of a bolt. It ends the flight where the bolt ends or is shut, or uses up the dash of a dashing animal. */
+/** Runs up to `n` tiles of a bolt. It ends the flight where the bolt ends or is shut, or uses up the dash of a dashing animal. A flier on its way to open ground is over the threat's head and is not shut out by it. */
 function runBolt(kind: WildKind, c: Creature, view: WildView, path: Tile[], n: number): void {
   const src = c.src ?? view.anchorAt;
   let shut = false;
-  for (let i = 0; i < n && path.length; i++) {
+  let spare = n;
+  for (; spare > 0 && path.length; spare--) {
     const t = path.pop()!;
-    shut = !boltOpen(view, src, t);
+    shut = c.landing ? !view.open(t[0], t[1]) : !boltOpen(view, src, t);
     if (shut) break;
     flightStep(c, t);
   }
   if (!shut && path.length) return;
-  if (c.dash === undefined) return endFlee(kind, c, view, true);
+  if (c.dash === undefined) return comeDown(kind, c, view, c.landing?.capped ?? true, spare);
   c.dash = 0;
 }
 
@@ -324,7 +336,7 @@ function flee(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): void 
     return;
   }
   if (c.dash === undefined) {
-    if (!went.homing && (d2(c.at, src) >= reach * reach || c.left <= 0)) return endFlee(kind, c, view);
+    if (!went.homing && (d2(c.at, src) >= reach * reach || c.left <= 0)) return comeDown(kind, c, view);
     if (went.spare === undefined && c.runLeft !== 0) return;
   } else if (went.spare === undefined) return;
   const path = went.spare !== undefined && c.src ? boltPath((x, y) => boltOpen(view, src, [x, y]), c.at, src, reach) : undefined;
@@ -332,10 +344,30 @@ function flee(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): void 
     c.bolt = path;
     return runBolt(kind, c, view, path, went.spare!);
   }
-  if (c.dash === undefined) return endFlee(kind, c, view, true);
+  if (c.dash === undefined) return comeDown(kind, c, view, true, went.spare);
   // cornered in its dash: it drops flat where it is
   c.dash = 0;
   if (!c.trail?.length) toGround(kind, c, view, out);
+}
+
+/**
+ * Ends a flight. A flier over a wall or water flies on to the nearest ground it can stand on, with the `spare` tiles of this think
+ * and then the next, and its flight ends there: round the threat, or over it when it is too close to go round.
+ */
+function comeDown(kind: WildKind, c: Creature, view: WildView, capped = false, spare = 0): void {
+  const { lands } = view;
+  if (lands && !c.landing && !lands(c.at[0], c.at[1])) {
+    const src = c.src ?? view.anchorAt;
+    const clear = (x: number, y: number) => boltOpen(view, src, [x, y]);
+    const down = (x: number, y: number) => clear(x, y) && lands(x, y);
+    const path = landingPath(clear, down, c.at, WILD.landingTiles) ?? landingPath(view.open, down, c.at, WILD.landingTiles);
+    if (path) {
+      c.bolt = path;
+      c.landing = { capped };
+      return runBolt(kind, c, view, path, spare);
+    }
+  }
+  endFlee(kind, c, view, capped);
 }
 
 function endFlee(kind: WildKind, c: Creature, view: WildView, capped = false): void {
@@ -357,20 +389,36 @@ function canFlee(c: Creature, src: Tile): boolean {
   return !c.fleeEnd || d2(c.fleeEnd.at, src) < c.fleeEnd.dd;
 }
 
-/** The loudest sound besides the player's gait that the animal hears this step. */
-function heardNoise(kind: WildKind, c: Creature, view: WildView): { at: Tile; r: number } | undefined {
-  let best: { at: Tile; r: number } | undefined;
+/** Whether a work blow is the first the animal hears of the work on that tree or rock; from it on, and with every blow after it, the work there is known for `WILD.workKnown` more steps. */
+function firstBlow(c: Creature, at: Tile, tick: number): boolean {
+  const works = (c.knownWork ?? []).filter((w) => w.until > tick);
+  const known = works.find((w) => w.at[0] === at[0] && w.at[1] === at[1]);
+  const until = tick + WILD.workKnown * THINK_MS;
+  if (known) known.until = until;
+  else works.push({ at: [at[0], at[1]], until });
+  c.knownWork = works;
+  return !known;
+}
+
+/** The loudest sound besides the player's gait that the animal hears this step. Of the blows at one tree or rock only the first counts (`firstBlow`). */
+function heardNoise(kind: WildKind, c: Creature, view: WildView): Noise | undefined {
+  let best: Noise | undefined;
   for (const n of view.noises) {
-    if (hearsNoise(kind, c, n.at, n.r) && (!best || n.r > best.r)) best = n;
+    if (!hearsNoise(kind, c, n.at, n.r)) continue;
+    if (n.work && !firstBlow(c, n.at, view.tick)) continue;
+    if (!best || n.r > best.r) best = n;
   }
   return best;
 }
 
-/** A group member within 8 tiles in a state, read and never written (HUNTING 2; question 10 default A). */
+/**
+ * A group member within 8 tiles in a state, read and never written (HUNTING 2; question 10 default A). One that only raised its head
+ * at something else (`glance`) is not copied: it would be copied back, and a group would keep itself alert with nothing there.
+ */
 function kinIn(kind: WildKind, c: Creature, view: WildView, s: WildState): Creature | undefined {
   if (kind.group === 'solitary') return undefined;
   const reach = WILD.spread * WILD.spread;
-  for (const k of view.kin) if (k.id !== c.id && !k.under && k.state === s && d2(k.at, c.at) <= reach) return k;
+  for (const k of view.kin) if (k.id !== c.id && !k.under && !k.glance && k.state === s && d2(k.at, c.at) <= reach) return k;
   return undefined;
 }
 
@@ -438,7 +486,10 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
         enterFlee(kind, c, fleeFrom, view, out);
         return out;
       }
-      if (n) c.src = [n.at[0], n.at[1]];
+      if (n) {
+        c.src = [n.at[0], n.at[1]];
+        warn(kind, c, out);
+      }
       if (c.src) faceToward(c, c.src);
       if (c.back) {
         c.left -= 1;
@@ -489,7 +540,7 @@ function kinThreat(kind: WildKind, c: Creature, view: WildView): Tile | undefine
 /**
  * What moves a quiet animal, most pressing first: a hit or a loud noise to the tier's state, a group
  * member fleeing within 8 to FLEE, the noticing count to ALERT (asleep, any sense at once), another
- * kind's alarm to ALERT, a group member alert within 8 to ALERT. False when nothing did.
+ * kind's alarm or a work blow to ALERT, a group member alert within 8 to ALERT. False when nothing did.
  */
 function react(
   kind: WildKind,
@@ -497,7 +548,7 @@ function react(
   view: WildView,
   out: ThinkOut,
   n: Notice | undefined,
-  sound: { at: Tile } | undefined,
+  sound: Noise | undefined,
   loudAt: Tile | undefined,
 ): boolean {
   const fleeFrom = kinThreat(kind, c, view);
@@ -505,8 +556,8 @@ function react(
   if (loudAt) goTier(kind, c, loudAt, view, out);
   else if (fleeFrom) enterFlee(kind, c, fleeFrom, view, out);
   else if (n && (c.state === 'SLEEP' || c.count >= threshold(n.dd, n.r))) enterAlert(kind, c, n.at, view, out);
-  else if (sound) enterAlert(kind, c, sound.at, view, out);
-  else if (alerted?.src) enterAlert(kind, c, alerted.src, view, out);
+  else if (sound) enterAlert(kind, c, sound.at, view, out, true);
+  else if (alerted?.src) enterAlert(kind, c, alerted.src, view, out, true);
   else return false;
   return true;
 }

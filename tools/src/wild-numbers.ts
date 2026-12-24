@@ -29,6 +29,7 @@ const readersByFile: Record<string, Record<string, string>> = {
     'params.wild.think_ms': 'w.think_ms',
     'params.wild.tick_ms': 'w.tick_ms',
     'params.wild.wake_tiles': 'w.wake_tiles',
+    'params.wild.work_noise': 'bundle.params.wild.work_noise',
     'spots.x': 's.x',
     'spots.y': 's.y',
   },

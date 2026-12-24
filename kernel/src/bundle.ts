@@ -237,6 +237,7 @@ export interface Params {
     bolt_max_tiles: number;
     throw_ms: number;
     strike_noise: number;
+    work_noise: number;
     fire_keep_day: number;
     fire_keep_night: number;
     town_keep_day: number;
