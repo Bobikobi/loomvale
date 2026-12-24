@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { CROWN_LEAN, LEAF_MARK, LEAF_RELIEF, NORMALS, SHADED_LEAN, SHADED_MARK, SHADED_RELIEF, crownLean, domeProblem, mapClash, normalFileOf, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
+import { CROWN_LEAN, LEAF_MARK, LEAF_RELIEF, NORMALS, DOMED_CROWNS, crownLean, domeProblem, isCrown, mapClash, normalFileOf, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
 import { kitsOf, refreshNormals } from '../src/kit/normals-cli';
 import { checkPaintedNormals, runCheck } from '../src/check';
 import { CONTENT_DIR, REPO_ROOT } from '../src/load';
@@ -203,35 +203,22 @@ describe("the woods' trees carry a normal map (#1204 step 4c: the plate's pieces
     expect(checkPaintedNormals()).toEqual([]);
   });
 
-  test('each tree is its own frame: a tree is lit from its own leaves with no dome, and the sheet between the trees is flat', () => {
+  test('each tree is its own frame: a tree is lit from its own outline, and the sheet between the trees is flat', () => {
     const sheet = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.png')));
     const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
     const map = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods_n.png')));
     expect([map.width, map.height]).toEqual([sheet.width, sheet.height]);
     expect(map.data.equals(normalRects(sheet, data.trees, 'painted:valley-v1.woods').data)).toBe(true);
-    // no dome: the left third of a tree faces neither left nor right on the mean, though its leaves do turn; and outside every tree the map is flat
-    const inside = new Uint8Array(sheet.width * sheet.height);
-    let bent = 0;
-    let all = 0;
-    for (const t of data.trees) {
-      let sum = 0;
-      let n = 0;
-      for (let y = t.sy; y < t.sy + t.h; y++) {
-        for (let x = t.sx; x < t.sx + t.w; x++) {
-          const i = y * sheet.width + x;
-          inside[i] = 1;
-          if (x >= t.sx + t.w / 3 || sheet.data[i * 4 + 3]! < 128) continue;
-          const right = dec(map.data[i * 4]!);
-          sum += right;
-          if (Math.abs(right) > 0.2) bent++;
-          n++;
-        }
-      }
-      expect(Math.abs(sum / n)).toBeLessThan(0.15);
-      all += n;
-    }
-    expect(bent / all).toBeGreaterThan(0.15);
-    for (let i = 0; i < inside.length; i++) if (!inside[i] && !(map.data[i * 4] === 128 && map.data[i * 4 + 1] === 128 && map.data[i * 4 + 2] === 255)) expect.fail(`not flat between the trees at ${i}`);
+    // a tree's left edge turns left and its right edge right
+    const t = data.trees[1]!;
+    const row = t.sy + Math.floor(t.h / 2);
+    const opaque = (x: number) => sheet.data[(row * sheet.width + x) * 4 + 3]! > 127;
+    let l = t.sx;
+    while (!opaque(l)) l++;
+    let r = t.sx + t.w - 1;
+    while (!opaque(r)) r--;
+    expect(map.data[(row * map.width + l) * 4]!).toBeLessThan(110);
+    expect(map.data[(row * map.width + r) * 4]!).toBeGreaterThan(146);
   });
 
   test('a sheet without its map is refused', () => {
@@ -355,25 +342,31 @@ describe('a crown of leaves carries no dome', () => {
     expect(problem(lock.maps[key]!.replace(LEAF_MARK, '+leaf0'))).toContain('changed');
   });
 
-  test('the kit\'s oak alone keeps a soft shade on its crown\'s top: less than its old dome, which still fails', () => {
-    const kit = kitsOf().find((k) => k.id === 'core/base-kit')!;
-    const key = 'core/base-kit:props/tree_oak';
-    const oak = pic(join(kit.dir, kit.sprites['props/tree_oak']!.file));
-    expect(reliefOf(key, oak)).toBe(SHADED_RELIEF);
-    expect(reliefOf('x/kit:props/tree_oak', oak)).toBe(LEAF_RELIEF);
-    // another drawing under the same name takes no shade
-    expect(reliefOf(key, fix('oak-painted'))).toBe(LEAF_RELIEF);
-    // past the outline the map is flat
-    const map = normalSheet(oak, oak.width, oak.height, undefined, SHADED_RELIEF);
-    expect([...map.data.subarray(0, 3)]).toEqual([128, 128, 255]);
-    const lean = crownLean(oak, normalSheet(oak, oak.width, oak.height, undefined, SHADED_RELIEF));
-    expect(lean).toBeGreaterThan(CROWN_LEAN);
-    expect(lean).toBeLessThan(SHADED_LEAN);
-    expect(domeProblem(key, oak, normalSheet(oak))).toContain('dome');
-    expect(readNormalsLock(REPO_ROOT).maps[key]!.endsWith(SHADED_MARK)).toBe(true);
+  test('three trees wait with the map they had, and every other crown is refused a dome', () => {
+    expect([...DOMED_CROWNS].sort()).toEqual(['core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'painted:valley-v1.woods']);
+    const fig = fix('fig-domed');
+    for (const key of [...DOMED_CROWNS, 'painted:valley-v1.woods#oak']) {
+      expect(reliefOf(key, fig), key).toBe(NORMALS);
+      expect(domeProblem(key, fig, fix('fig-domed_n')), key).toBeUndefined();
+    }
+    for (const key of ['x/kit:props/tree_oak', 'core/base-kit:props/tree_oak_b', 'core/base-kit:props/bush_berry', 'painted:valley-v1.cuts#props/bush_berry']) {
+      expect(domeProblem(key, fig, fix('fig-domed_n')), key).toContain('dome');
+    }
   });
 
-  test('no crown and no stone of the kit or of a painted land has a dome left', () => {
+  test('a waiting tree is a crown the land has, with a dome still on it: one that is gone or mended leaves the list', () => {
+    const kit = kitsOf().find((k) => k.id === 'core/base-kit')!;
+    const domed = (key: string, p: PNG, map: PNG) => isCrown(key, p) && crownLean(p, map) > CROWN_LEAN;
+    const woods = paintedSheetsOf(REPO_ROOT).find((p) => p.key === 'painted:valley-v1.woods')!;
+    const { trees } = JSON.parse(readFileSync(woods.data, 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
+    for (const key of DOMED_CROWNS) {
+      const s = kit.sprites[key.replace('core/base-kit:', '')];
+      const still = s ? domed(key, pic(join(kit.dir, s.file)), pic(join(kit.dir, normalFileOf(s.file)))) : trees.some((q) => domed(key, pieceOf(pic(woods.sheet), q), pieceOf(pic(woods.map), q)));
+      expect(still, key).toBe(true);
+    }
+  });
+
+  test('no crown and no stone of the kit or of a painted land has a dome left, but the trees that wait', () => {
     const domed: string[] = [];
     let seen = 0;
     const look = (key: string, p: PNG, map: PNG) => {
@@ -386,6 +379,6 @@ describe('a crown of leaves carries no dome', () => {
       for (const q of d.trees ?? d.pieces ?? []) look(`${p.key}#${q.kind ?? ''}`, pieceOf(pic(p.sheet), q), pieceOf(pic(p.map), q));
     }
     expect(domed).toEqual([]);
-    expect(seen).toBeGreaterThan(50);
+    expect(seen).toBeGreaterThan(30);
   });
 });

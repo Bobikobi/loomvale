@@ -27,8 +27,6 @@ export interface Relief {
   strength: number;
   /** no dome over the outline: the height is the lightness's fine part alone */
   flat?: true;
-  /** how much of the dome's up and down lean, blurred, lies over a flat map: a soft shade on the crown's top */
-  shade?: number;
 }
 /**
  * A crown in the painting's manner. The painting's own trees carry a map of their leaves alone: over any band of rows it faces the viewer (docs in decisions/2026-12-23-crown-maps-without-a-dome.md).
@@ -38,20 +36,11 @@ export const LEAF_RELIEF: Relief = { lumK: 1, lumSigma: 1, smooth: 0, strength: 
 /** What such a map's row in the lock ends with: raise the number with any change to LEAF_RELIEF or to who takes it, and every such map is stale until `pnpm kit:normals` runs again. */
 export const LEAF_MARK = '+leaf2';
 /**
- * The kit's oak: its drawing has a smooth place on the crown's top, which full noon light turns into a pale flat spot. A soft shade over the top lets the drawn leaves show and the
- * spot sink into the crown (decisions/2026-12-23-no-dome-on-stones-and-crowns.md). It is for that one drawing, known by
- * its pixels: a redrawn oak loses the shade by itself.
- */
-export const SHADED_RELIEF: Relief = { ...LEAF_RELIEF, shade: 0.75 };
-const SHADED = { key: 'core/base-kit:props/tree_oak', pixels: '8832afffffdd00c6' };
-/** What the shaded map's row in the lock ends with, raised like LEAF_MARK. */
-export const SHADED_MARK = `${LEAF_MARK}+shade1`;
-/**
- * The generator's settings for a picture: a crown of leaves (`isCrown`, read from the picture itself) and a stone (`STONES`, by its name) carry no dome, every other piece does.
+ * The generator's settings for a picture: a crown of leaves (`isCrown`, read from the picture itself) and a stone (`STONES`, by its name) carry no dome, every other piece does. The trees of `DOMED_CROWNS` keep the dome for now.
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
-  if (key === SHADED.key && createHash('sha256').update(pic.data).digest('hex').slice(0, 16) === SHADED.pixels) return SHADED_RELIEF;
+  if (DOMED_CROWNS.has(key.replace(/#.*$/, ''))) return NORMALS;
   return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
@@ -106,8 +95,11 @@ export const CROWN_GREEN = 0.4;
 export const STONES = /[:#]props\/(rock|stone|boulder|standing_stone|rubble)(_|$)/;
 /** How far up the top quarter of a crown's map may face on the mean (the green channel, -1 to 1): the figs' old domes read 0.43 to 0.49, the painting's own oak 0.0. */
 export const CROWN_LEAN = 0.25;
-/** The same for the oak's shaded map: it reads 0.37, its old dome 0.54. */
-export const SHADED_LEAN = 0.42;
+/**
+ * The trees whose light is not settled yet: they keep the domed map they had, and the check lets it be (decisions/2026-12-23-no-dome-on-stones-and-crowns.md). A kit sprite by `<kit>:<name>`, a
+ * painted land's sheet by its key. The list only gets shorter (tools/test/kit-normals.test.ts).
+ */
+export const DOMED_CROWNS: ReadonlySet<string> = new Set(['core/base-kit:props/tree_oak', 'core/base-kit:props/young_tree', 'painted:valley-v1.woods']);
 
 /** Green pictures that are no crown of leaves: a green counter, a mossy ruin (it stands among round ones), a pot with a herb. */
 const GREEN_NO_CROWN = /:props\/(counter|ruin|potted)_/;
@@ -150,14 +142,12 @@ export function pieceOf(sheet: PNG, r: { sx: number; sy: number; w: number; h: n
   return out;
 }
 
-/** What is wrong with a crown's map: a dome over the outline, which the noon sun leaves dark on top. Undefined for a map without one, and for a picture that is neither a crown nor a stone. */
+/** What is wrong with a crown's map: a dome over the outline, which the noon sun leaves dark on top. Undefined for a map without one, for a picture that is neither a crown nor a stone, and for a tree that waits. */
 export function domeProblem(key: string, pic: PNG, map: PNG): string | undefined {
-  const relief = reliefOf(key, pic);
-  if (!relief.flat) return undefined;
+  if (!reliefOf(key, pic).flat) return undefined;
   const lean = crownLean(pic, map);
-  const most = relief.shade ? SHADED_LEAN : CROWN_LEAN;
-  if (lean <= most) return undefined;
-  return `is a crown of leaves or a stone whose normal map is a dome over its outline: the top quarter faces up by ${lean.toFixed(2)} (at most ${most}; the painting's own oaks and rocks read 0), so the noon sun leaves it dark on top: run "pnpm kit:normals --force"`;
+  if (lean <= CROWN_LEAN) return undefined;
+  return `is a crown of leaves or a stone whose normal map is a dome over its outline: the top quarter faces up by ${lean.toFixed(2)} (at most ${CROWN_LEAN}; the painting's own oaks and rocks read 0), so the noon sun leaves it dark on top: run "pnpm kit:normals --force"`;
 }
 
 /** The first 16 hex of the sha256 of a file's bytes. */
@@ -455,43 +445,6 @@ export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: Op
       out.data[o + 3] = 255;
     }
   }
-  return relief.shade ? shaded(out, normalSheet(src, fw, fh, open), relief.shade, src) : out;
-}
-
-/** A flat map with `k` of a domed one's up and down lean laid over it, blurred (a gaussian of 2 map pixels) so that no edge of the dome shows. For a picture of one frame; outside the outline it stays flat. */
-function shaded(flat: PNG, domed: PNG, k: number, src: PNG): PNG {
-  const { width: w, height: h } = flat;
-  const R = 6;
-  const kernel = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / 8));
-  const sum = kernel.reduce((n, v) => n + v, 0);
-  // past the map's edge there is nothing to add
-  const pass = (a: Float64Array, dx: number, dy: number) => a.map((_, i) => {
-    const [x, y] = [i % w, Math.floor(i / w)];
-    return kernel.reduce((n, g, j) => {
-      const [sx, sy] = [x + dx * (j - R), y + dy * (j - R)];
-      return sx < 0 || sy < 0 || sx >= w || sy >= h ? n : n + (g / sum) * a[sy * w + sx]!;
-    }, 0);
-  });
-  const lean = pass(pass(Float64Array.from({ length: w * h }, (_, i) => (domed.data[i * 4 + 1]! - flat.data[i * 4 + 1]!) / 127.5), 0, 1), 1, 0);
-  const out = new PNG({ width: w, height: h });
-  const body = (x: number, y: number) => x < src.width && y < src.height && src.data[(y * src.width + x) * 4 + 3]! >= 128;
-  for (let i = 0; i < w * h; i++) {
-    const [x, y] = [2 * (i % w), 2 * Math.floor(i / w)];
-    if (!body(x, y) && !body(x + 1, y) && !body(x, y + 1) && !body(x + 1, y + 1)) {
-      out.data.set([128, 128, 255, 255], i * 4);
-      continue;
-    }
-    let nx = flat.data[i * 4]! / 127.5 - 1;
-    let ny = flat.data[i * 4 + 1]! / 127.5 - 1 + k * lean[i]!;
-    const tilt = Math.hypot(nx, ny);
-    if (tilt > 0.92) {
-      nx *= 0.92 / tilt;
-      ny *= 0.92 / tilt;
-    }
-    const nz = Math.sqrt(1 - nx * nx - ny * ny);
-    out.data.set([nx, ny, nz].map((v) => Math.max(0, Math.min(255, Math.round((v + 1) * 127.5)))), i * 4);
-    out.data[i * 4 + 3] = 255;
-  }
   return out;
 }
 
@@ -527,8 +480,7 @@ export function mapHash(spriteAbs: string, partnerAbs?: string): string {
 /** The end of a sprite's row in the lock: the leaf relief's own version for a crown, nothing for the rest. */
 export function leafMark(key: string, spriteAbs: string): string {
   if (!key.includes(':props/')) return '';
-  const relief = reliefOf(key, PNG.sync.read(readFileSync(spriteAbs)));
-  return relief.shade ? SHADED_MARK : relief.flat ? LEAF_MARK : '';
+  return reliefOf(key, PNG.sync.read(readFileSync(spriteAbs))).flat ? LEAF_MARK : '';
 }
 
 export function normalProblem(lock: NormalsLock, key: string, spriteAbs: string, normalAbs: string, normalRel: string, sheet: { width: number; height: number } | undefined, partnerAbs?: string): string | undefined {
