@@ -7,12 +7,12 @@ import { Browser, sleep } from './cdp';
 import { closeBoxes, serve, wake } from './frame-probe';
 import { DESKTOP_1080 } from './viewports';
 const [dist, outdir, names = 'today,cloud'] = process.argv.slice(2);
-const HOLD: Record<string, string> = { today: 'nocloud', cloud: '', more: 'cloudmore' };
+const HOLD: Record<string, string> = { today: 'nocloud', cloud: '', more: 'cloudmore', most: 'cloudmost' };
 const FPS = 30; const SECONDS = Number(process.env.SECONDS ?? 13); const AT = (process.env.AT ?? '16,26').split(',').map(Number) as [number, number];
 const START = Number(process.env.START ?? -2400); // ms of the day's clock from the wolf's turn into sight
 mkdirSync(outdir!, { recursive: true });
 const { server, url } = await serve(resolve(dist!));
-if (names.split(',').some((n) => !(n in HOLD))) throw new Error('the name is today, cloud or more');
+if (names.split(',').some((n) => !(n in HOLD))) throw new Error('the name is today, cloud, more or most');
 const browser = await Browser.launch(); let code = 0;
 const eyes: Record<string, string> = {};
 try {
@@ -33,7 +33,7 @@ try {
     await page.eval(`(() => { const l = window.__game.world.game.loop; l.sleep(); l.smoothStep = false; window.__t = l.lastTime; window.__painted.fogTime = 400; return 1; })()`);
     const frames = join(outdir!, `frames-${name}`); rmSync(frames, { recursive: true, force: true }); mkdirSync(frames, { recursive: true });
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
-    const LOOK = `(() => { const g = window.__game, w = g.world, v = w.cameras.main.worldView, k = 1920 / v.width; const h = w.hazards.find((q) => q.rule && q.rule.id === 'core/bank-wolf'); const c = h.cloud; return { tick: g.session.tick, fog: window.__painted.fogTime, eye: !!(h.gaze && h.gaze.visible), at: h.art && h.art.foot ? [(h.art.foot.x - v.x) * k, (h.art.foot.y - v.y) * k] : null, cloud: c ? c.strength : 0, n: window.__painted.mist.cloudCount, chase: !!g.session.state.player.chase, box: !!document.querySelector('.dialog'), pos: g.session.pos }; })()`;
+    const LOOK = `(() => { const g = window.__game, w = g.world, v = w.cameras.main.worldView, k = 1920 / v.width; const h = w.hazards.find((q) => q.rule && q.rule.id === 'core/bank-wolf'); const c = h.cloud; return { tick: g.session.tick, fog: window.__painted.fogTime, eye: !!(h.gaze && h.gaze.visible), at: h.art && h.art.foot ? [(h.art.foot.x - v.x) * k, (h.art.foot.y - v.y) * k] : null, cloud: c ? c.strength : 0, off: (() => { if (!c || !h.gaze || !h.gaze.visible) return null; const [x, y] = window.__painted.scenePoint(h.gaze.x, h.gaze.y); return [(c.x - x) / 64, (c.y - y) / 64]; })(), gaze: h.gaze ? [(h.gaze.x - v.x) * k, (h.gaze.y - v.y) * k] : null, n: window.__painted.mist.cloudCount, chase: !!g.session.state.player.chase, box: !!document.querySelector('.dialog'), pos: g.session.pos }; })()`;
     const step = async () => { await page.eval(`(window.__t += ${1000 / FPS}, window.__game.world.game.loop.step(window.__t), 1)`); return page.eval<any>(LOOK); };
     // stepped without pictures until the wolf goes up the round's left side, seen from behind, START ms before it turns
     let s = await step(); let up = 0;
@@ -51,6 +51,8 @@ try {
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(frames, '%04d.jpg'), '-vf', 'format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', join(outdir!, `${name}.mp4`)]);
     console.log(name, JSON.stringify({ waited: up, tick0: log[0].tick, ticks: log.at(-1).tick - log[0].tick, eyeFirst: eyes[name]!.indexOf('1'), cloudFirst: log.findIndex((q) => q.cloud > 0), most: Math.max(...log.map((q) => q.cloud)), drawn: Math.max(...log.map((q) => q.n)), chase: log.some((q) => q.chase), box: log.some((q) => q.box), pos: s.pos, errors: page.errors.slice(0, 3) }));
     rmSync(frames, { recursive: true, force: true });
+    const offs = log.filter((q) => q.off && q.cloud > 0).map((q) => Math.hypot(q.off[0], q.off[1]));
+    if (offs.some((d) => d > 0.3)) throw new Error(`the cloud is ${Math.max(...offs)} tile from the eyes`);
     if (log.some((q) => q.chase || q.box) || page.errors.length > 0) throw new Error('a chase, a box or a page error: see the line above');
     console.log(`good: ${name}, ${log.length} frames, first tick ${log[0].tick}, eye first at ${eyes[name]!.indexOf('1')}`);
   }

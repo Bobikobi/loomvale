@@ -131,7 +131,7 @@ export class PaintedMist {
             set('uClouds', this.cloudCount);
             if (this.cloudCount) {
               set('uCloud[0]', this.clouds);
-              set('uDark', land.hold.has('cloudmore') ? CLOUD.more : CLOUD.dark);
+              set('uDark', land.hold.has('cloudmost') ? 0.55 : land.hold.has('cloudmore') ? CLOUD.more : CLOUD.dark);
             }
           } else {
             set('uNoise', 0);
