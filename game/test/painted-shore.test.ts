@@ -199,6 +199,23 @@ describe('what stays in reach', () => {
     }
   });
 
+  // the starts painted-blocks.test.ts leaves unjudged at the south parapet (its AT_THE_RIVER), as drawn feet
+  test.each([[408, 383], [539, 371], [601, 406]])('nobody is trapped at the bridge: from feet at %i,%i a held direction walks out to open ground', (fx, fy) => {
+    const [x, y] = [fx + ART_PX, fy - FOOT_DRAWN + ART_PX];
+    expect(boxFree(x, y, open, discs)).toBe(true);
+    const out = ([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const).filter((dir) => {
+      const w = new Walker();
+      [w.x, w.y] = [x, y];
+      for (let f = 0; f < 240; f++) {
+        w.frame([dir[0], dir[1]], 1000 / 60, LIGHT_STEP_MS, open, discs);
+        // open ground: two tiles off, with half a tile free to every side
+        if (Math.hypot(w.x - x, w.y - y) >= 2 * ART_PX && [[32, 0], [-32, 0], [0, 32], [0, -32]].every(([dx, dy]) => boxFree(w.x + dx!, w.y + dy!, open, discs))) return true;
+      }
+      return false;
+    });
+    expect(out.length).toBeGreaterThan(1);
+  });
+
   test('a save on a tile whose middle the edge takes is set down beside it, at most two steps off', () => {
     const middle = (t: string): P => t.split(',').map((n) => Number(n) * ART_PX + ART_PX / 2) as P;
     const added = trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }), 1, 1);
