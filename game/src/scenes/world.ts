@@ -181,7 +181,7 @@ import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../f
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
-import { type Flight, type FlightGround, flightAt, planFlight } from '../flight';
+import { type Flight, type FlightGround, flightAt, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
@@ -5216,13 +5216,13 @@ export class WorldScene extends Phaser.Scene {
     const at = m.at;
     const groundAt = (x: number, y: number): BurstTexture | undefined => groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     // a tile's spot is its feet line, where a body standing in it stands (`drawBody`): the ground's bits rise beside the feet, not off the thighs
-    const onTile = (t: readonly [number, number]) => ({ x: (t[0] + 0.5) * T, y: (t[1] + 1) * T, ground: groundAt(t[0], t[1]) });
+    const onTile = (t: readonly [number, number], off: readonly [number, number] = [0, 0]) => ({ x: (t[0] + off[0] + 0.5) * T, y: (t[1] + off[1] + 1) * T, ground: groundAt(t[0], t[1]) });
     let spot: { x: number; y: number; ground?: BurstTexture; row?: number; body?: Phaser.GameObjects.Sprite } | undefined;
     const lay = at.on === 'carcass' ? this.carcasses?.justGone(s.state) : undefined;
     // she stands beside it, and before it from the south: her body does not hide its answer
     if (lay) spot = { ...lay, row: Math.max(lay.y, this.player.y) };
     else if (at.on === 'player' || at.on === 'carcass') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
-    else if (at.on === 'tile') spot = (m.id === 'fish-catch' ? this.paintedFish(at.tile[0], at.tile[1]) : undefined) ?? onTile(at.tile);
+    else if (at.on === 'tile') spot = (m.id === 'fish-catch' ? this.paintedFish(at.tile[0], at.tile[1]) : undefined) ?? onTile(at.tile, at.off);
     else if (at.on === 'fire') {
       const f = this.fires.get(at.id);
       if (f) spot = { x: f.spr.x, y: f.spr.y };
@@ -5272,10 +5272,10 @@ export class WorldScene extends Phaser.Scene {
    * Where a jump or a thrown stone comes down: the pack's dust on dry ground (path, bank, town, ruin), the old puff on the rest
    * (leaves on a meadow), and the old puff on dry ground too when the sheet did not load.
    */
-  private dustAt(x: number, y: number): void {
+  private dustAt(x: number, y: number, off: readonly [number, number] = [0, 0]): void {
     const tag = this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag;
     if (landingDust(tag) && this.effects.has('landing-dust')) {
-      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
+      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x + off[0], y + off[1]] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
       if (app.painted) litInPainted(spr);
     } else this.puffAt(x, y);
   }
@@ -7667,7 +7667,7 @@ export class WorldScene extends Phaser.Scene {
       this.hopBusy = s.state.player.busyUntil;
       this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };
       // the feet leave the ground: a little of it kicked back where they stood
-      this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from } });
+      this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from, off: offMiddle(off, from) } });
     });
   }
 
@@ -8002,9 +8002,11 @@ export class WorldScene extends Phaser.Scene {
     s.pos = [hop.tile[0], hop.tile[1]];
     this.body.place(hop.tile);
     [this.body.x, this.body.y] = hop.to;
-    if (RICH.motion) this.dustAt(hop.tile[0], hop.tile[1]);
+    // the ground answers under her soles, where the arc ended
+    const off = offMiddle(hop.to, hop.tile);
+    if (RICH.motion) this.dustAt(hop.tile[0], hop.tile[1], off);
     // a landing that hurt (a fall of two levels or more) throws more of the ground out under the dust
-    if (hop.harm > 0) this.playMoment({ id: 'hard-landing', at: { on: 'tile', tile: hop.tile } });
+    if (hop.harm > 0) this.playMoment({ id: 'hard-landing', at: { on: 'tile', tile: hop.tile, off } });
     this.arrive(s);
     this.drawBody();
     // a hand still on the keys walks on from the landing: no landing clip to cut short
