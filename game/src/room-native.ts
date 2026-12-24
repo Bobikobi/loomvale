@@ -5,6 +5,8 @@
  * `painted-scale.ts` keeps in `uiOriginals`, and loads that sheet under its own name beside the reduced one.
  */
 import type { SpriteInfo } from '@game/kernel';
+import { type ClipSprites, clipFor } from './clips';
+import type { Dir } from './input';
 
 /** What the native copy of a sheet is called: the ref after this prefix. */
 export const NATIVE = 'room:';
@@ -12,11 +14,31 @@ export const NATIVE = 'room:';
 /** The furniture of the food room, by name under `props/` (the floor's tiles are 16 px and never reduced). */
 export const FOOD_PROPS: readonly string[] = ['room_wall_left', 'room_wall_right', 'runner', 'door_mat', 'hearth', 'shop_window', 'jar_shelf', 'counter', 'scale', 'shop_cat', 'pear_barrel', 'mushroom_crate', 'potted_herb', 'flour_sack', 'counter_stew', 'counter_tea'];
 
-/** The pieces of a character's home, by name under `props/` (the desk and the wall map of the cottage room, DECISIONS 2026-12-21): loaded only when a character has a home. */
-export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map'];
+/** The pieces of a character's home, by name under `props/` (the desk and the wall map of the cottage room, DECISIONS 2026-12-21; the shelf and the barrel from the existing kit; the lantern that lights the room at night): loaded only when a character has a home. The cellar's bed and the stairs down to it (DECISIONS 2026-12-22) are drawn in the kit. */
+export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map', 'shelf', 'pear_barrel', 'maru_bed', 'maru_stairs', 'hanging_lantern'];
 
 /** How tall the player stands in a room, in art pixels: the native walk sheet in its clothes (the head's top to the soles, 140 screen pixels at 1080). */
 export const PLAYER_ROOM_ART_H = 70;
+
+/** The row the soles stand on in every clip sheet of a body (128 px a side, the body 96 rows tall). */
+const CLIP_SOLE = 118;
+
+/** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */
+const SOLE_UP = 6.75;
+
+/** The origin (share of the frame's height) that stands a clip sheet's soles where the walk sheet's stood, at `scale` world units a sheet pixel. */
+export function clipSole(h: number, scale: number): number {
+  return (CLIP_SOLE + SOLE_UP / scale) / h;
+}
+
+/** What a distance walked in a room counts for on the walk sheet's reduced entry, so a pose covers the ground it covers as drawn: the reduced step over the native one, 1 where nothing was reduced. */
+export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string, dir: Dir): number {
+  const key = clipFor(sprites as ClipSprites, 'jog', race, dir)?.key;
+  const travel = (info: SpriteInfo | undefined): number | undefined => (info as ClipSprites[string] | undefined)?.clip?.travel_mpx;
+  const now = key === undefined ? undefined : travel(sprites[key]);
+  const drawn = key === undefined ? undefined : travel(originals.get(key));
+  return now && drawn ? now / drawn : 1;
+}
 
 /** The rows a keeper's drawing covers in its sheet (both 128 px a side at density 4), by ref. */
 export const KEEPER_ROWS: Readonly<Record<string, number>> = { 'core/base-kit:chars/trader': 96, 'core/base-kit:chars/trader_blink': 96 };

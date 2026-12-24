@@ -1,5 +1,5 @@
 /**
- * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun shaft's dust and fireflies
+ * The painted page's air that is light or gas, not a thing (a medium, DECISIONS 2026-12-12): motes by day, the sun's dust and fireflies
  * at night. Each is drawn smooth at the screen's pixels in the shared ramps, never on the art grid. This half is pure: what a piece is, where it
  * is at a moment and when the next one is born; painted-air.ts puts it on the screen. Where and when each kind shows, how long it lives, how it
  * moves and how many there are follow the classic door's emitters (world.ts `buildAtmosphere` and `buildAir`, counts in ambient.ts).
@@ -36,6 +36,8 @@ export interface Glow {
   rays?: number;
   /** a few uneven lobes instead of one disc, so smoke does not read as a ball */
   lobes?: boolean;
+  /** one thin soft line round an ellipse `ring` times as high as it is wide, instead of a disc: a ring lying on water */
+  ring?: number;
 }
 
 /** What a flight needs of a kind: how long, how fast, where from and how it fades. Glows (`AirSpec`) and bodies (`BodySpec`) both fly on it. */
@@ -456,10 +458,10 @@ export function pieceColumn(lx: number, frameWide: number, wide: number, flip: b
   return c >= 0 && c < wide ? c : undefined;
 }
 
-/** the share of the sun shaft's width a speck is born in, so its drift keeps it in the light */
+/** the share of the sun line's width a speck is born in, so its drift keeps it on the line */
 const IN_SHAFT = 0.65;
 
-/** A point inside the sun shaft: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
+/** A point along the sun's line: somewhere along its centre line (x1, y1)-(x2, y2), and to either side within `width`. */
 export function shaftSpot(rng: () => number, [x1, y1, x2, y2]: readonly [number, number, number, number], width: number): [number, number] {
   const along = rng();
   const aside = (rng() - 0.5) * width * IN_SHAFT;
@@ -486,11 +488,11 @@ export class AirFlight {
     this.put(this.free_, now, spot(), drift, riseScale);
   }
 
-  /** `n` pieces at once, past the rate and the cap. */
-  burst(now: number, n: number, spot: () => readonly [number, number, number?]): void {
+  /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
+  burst(now: number, n: number, spot: () => readonly [number, number, number?], gap = 0): void {
     for (let i = 0; i < n; i++) {
       this.sweep(now);
-      this.put(this.free_, now, spot());
+      this.put(this.free_, now + i * gap, spot());
     }
   }
 

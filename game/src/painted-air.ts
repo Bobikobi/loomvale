@@ -6,15 +6,17 @@
  * meadow's tiles.
  */
 import * as Phaser from 'phaser';
+import { app } from './app';
 import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
-import { burstLook, landsAt, type BitSpec } from './painted-bursts';
+import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
+import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
 import { ambientOf } from './ambient';
 import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { seeded } from './flicker';
-import { NIGHT_LAYERS, SHAFT } from './light';
+import { NIGHT_LAYERS, SUN_DUST } from './light';
 
 /** art px to a world px */
 const ART = 4;
@@ -24,6 +26,8 @@ const TEXELS = ART * PAINTED_SCREEN_PX_PER_ART_PX;
 const LIT_DEPTH = NIGHT_LAYERS.pool + 0.3;
 /** a source's own lights (embers, glints) at night: over a fire's flame too, which stands there (world.ts `fireNightDepth`) */
 const LIT_SOURCE_DEPTH = NIGHT_LAYERS.pool + 0.9;
+/** a ring lies on the water: over it (2.6) and the cast shadows, under the first thing that stands (3.6), as the rain's marks (painted-rain.ts `MARK_DEPTH`) */
+const RING_DEPTH = MARK_DEPTH;
 /** a source this far out of view (world px) gives nothing off: nothing it sends up would be seen */
 export const AIR_SOURCE_PAD = 64;
 /**
@@ -65,7 +69,7 @@ export interface AirNow {
   night: boolean;
   /** the hour's shade, 0 by day */
   darkness: number;
-  /** the sun shaft's line while the shaft lies across the view */
+  /** the sun dust's line while it drifts */
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
@@ -256,7 +260,7 @@ function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
   const [cw, ch] = spec.cell;
   const tex = scene.textures.createCanvas(spec.key, cw * spec.cuts.length, ch);
   if (!tex) return false;
-  const from = scene.textures.getFrame(spec.ref);
+  const from = scene.textures.getFrame(spec.skinned ? app.painted?.skinOf(spec.ref, 0, 0) ?? spec.ref : spec.ref);
   spec.cuts.forEach(([x, y, w, h], i) => {
     const [left, top] = [i * cw + ((cw - w) >> 1), (ch - h) >> 1];
     tex.getContext().drawImage(from.source.image as CanvasImageSource, from.cutX + x, from.cutY + y, w, h, left, top, w, h);
@@ -270,6 +274,7 @@ function bakeBits(scene: Phaser.Scene, spec: BitSpec): boolean {
 
 function bake(scene: Phaser.Scene, spec: AirSpec): void {
   if (scene.textures.exists(spec.key)) return;
+  if (spec.glow.ring !== undefined) return bakeRing(scene, spec, spec.glow.ring);
   const size = Math.round((spec.glow.across * TEXELS) / ART);
   const tex = scene.textures.createCanvas(spec.key, size, size);
   if (!tex) return;
@@ -325,6 +330,27 @@ function bake(scene: Phaser.Scene, spec: AirSpec): void {
     point.addColorStop(1, css(heart.ink, 0));
     g.fillStyle = point;
     g.fillRect(0, 0, size, size);
+  }
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+}
+
+/** The ring of a kind that lies on water: a soft pale line over a wider, fainter one. */
+function bakeRing(scene: Phaser.Scene, spec: AirSpec, squash: number): void {
+  const wide = Math.round((spec.glow.across * TEXELS) / ART);
+  // the widest line is as thick at the top as at the sides, so the canvas keeps the same 5 px clear all round
+  const rim = wide / 2 - 5;
+  const high = Math.ceil(rim * squash) * 2 + 10;
+  const tex = scene.textures.createCanvas(spec.key, wide, high);
+  if (!tex) return;
+  const g = tex.getContext();
+  const [line, halo] = spec.glow.ink;
+  for (const [ink, width, alpha] of [[halo, 9, 0.3], [halo, 6, 0.45], [line, 3, 1]] as const) {
+    g.strokeStyle = `rgba(${(ink >> 16) & 255}, ${(ink >> 8) & 255}, ${ink & 255}, ${alpha})`;
+    g.lineWidth = width;
+    g.beginPath();
+    g.ellipse(wide / 2, high / 2, rim, rim * squash, 0, 0, Math.PI * 2);
+    g.stroke();
   }
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
@@ -392,6 +418,20 @@ export class PaintedAir {
     return true;
   }
 
+  /** Lays `n` rings on the water at (x, y), one after the other (painted-bursts.ts `WATER_RINGS`). */
+  throwRings(kind: WaterRing, x: number, y: number, n: number): void {
+    const spec = WATER_RINGS[kind];
+    const id = `ring|${kind}`;
+    let t = this.thrown.get(id);
+    if (t?.kind !== 'medium') {
+      bake(this.scene, spec);
+      t = { live: false, kind: 'medium', of: { spec, flight: new AirFlight(spec, { every: 0, cap: 0 }, this.throwRng), imgs: [] } };
+      this.thrown.set(id, t);
+    }
+    t.live = true;
+    t.of.flight.burst(this.scene.time.now, n, () => [x, y, y], WATER_RING_GAP_MS);
+  }
+
   /** The thrown pieces of this frame; a pool with nothing in the air costs one test. */
   private stepThrown(time: number, darkness: number): void {
     for (const t of this.thrown.values()) {
@@ -435,7 +475,7 @@ export class PaintedAir {
     const dry = wet < 0.5;
     this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
-    this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
+    this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);
@@ -531,7 +571,7 @@ export class PaintedAir {
         .setPosition(now.x, now.y)
         .setScale((now.scale / TEXELS) * (1 - steam * FIRE_ANSWER_LOOK.steamWidth), now.scale / TEXELS)
         .setAlpha(now.alpha * (dusk?.alpha ?? 1) * fade)
-        .setDepth(lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
+        .setDepth(spec.glow.ring !== undefined ? RING_DEPTH : lit ? (darkness === undefined ? LIT_DEPTH : LIT_SOURCE_DEPTH) : spec.byRow ? rowDepth(piece.ground) : piece.ground + (spec.lit ? 0.02 : 0.005))
         .setVisible(!lit || !this.cover.covered(now.x, now.y, piece.ground));
     }
   }

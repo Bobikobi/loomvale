@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Bundle } from '@game/kernel';
 import { DIG_SPOT_SPRITE } from '../../game/src/config';
-import { drawingsOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf } from '../../game/src/nodedrawing';
 import type { CutsData } from '../../game/src/painted-cuts-core';
 import type { Rests } from '../../game/src/painted-rests';
 import { REPO_ROOT, type Issue } from './load';
@@ -26,6 +26,12 @@ export const JUDGED: Readonly<Record<string, { twin: string; on: string }>> = {
   'core/base-kit:props/lantern_post_stone_b': { twin: 'the painted columns and the ring of stones at the arch, by day and at 22:00', on: '2026-12-22' },
   'core/base-kit:props/dead_tree': { twin: "the living trunks at the wood's edge (35,3), by day and at 22:00; its dark wood is the owner's pick of 06.12, and the painting's own bare tree is paler than they are", on: '2026-12-22' },
   'core/base-kit:props/town_fire_low_cold': { twin: "the town's painted wall and paving, by day and at 22:00; the drawing is the owner's answer of 21.12", on: '2026-12-22' },
+  'ceosisrael/kit:props/fig_tree': { twin: 'the painted round tree at the glade\'s edge, by day', on: '2026-12-23' },
+  'ceosisrael/kit:props/fig_tree_b': { twin: 'the painted round tree at the glade\'s edge, by day', on: '2026-12-23' },
+  'ceosisrael/kit:props/fig_tree_c': { twin: 'the painted round tree at the glade\'s edge, by day', on: '2026-12-23' },
+  'ceosisrael/kit:props/fig_tree_empty': { twin: 'the painted round tree at the glade\'s edge, by day', on: '2026-12-23' },
+  'ceosisrael/kit:props/fig_tree_empty_b': { twin: 'the painted round tree at the glade\'s edge, by day', on: '2026-12-23' },
+  'ceosisrael/kit:props/fig_tree_empty_c': { twin: 'the painted round tree at the glade\'s edge, by day', on: '2026-12-23' },
 };
 
 /** Waiting for the painting's own drawing, each with why it still waits. All of 2026-12-22; no name may be added. */
@@ -42,17 +48,15 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/grass_tall': 'foreign: dark hard blades',
   'core/base-kit:props/mushroom_patch': 'foreign: a coarser grid',
   'core/base-kit:props/dig_spot': 'foreign: dark, a hard edge',
-  'core/base-kit:items/stone': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours, then it is judged again',
-  'core/base-kit:items/stone_small': 'not judged yet',
-  'core/base-kit:props/rock_mossy': 'not judged yet',
-  'core/base-kit:props/log_mossy': 'not judged yet',
-  'core/base-kit:props/herb_plant': 'not judged yet',
-  'core/base-kit:props/fallen_branches': 'not judged yet',
-  'core/base-kit:props/campfire_unlit': 'not judged yet',
-  'core/base-kit:props/crossing_mark': 'not judged yet',
+  'core/base-kit:items/stone': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours on the ground, in the lift and carry clips and in the air, then it is judged again',
+  'core/base-kit:items/stone_small': 'foreign: flat blue-grey, a dark ring; #1671 gives it the painting\'s colours on the ground, in the hand and in a pack (the bag\'s icon keeps the kit\'s), then it is judged again',
+  'core/base-kit:props/rock_mossy': 'foreign: blue stone, a dark ring',
+  'core/base-kit:props/log_mossy': 'foreign, milder: a black ring',
+  'core/base-kit:props/herb_plant': 'foreign: grey-violet, a dark ring',
+  'core/base-kit:props/fallen_branches': 'foreign: jagged black',
+  'core/base-kit:props/campfire_unlit': 'foreign: blue-grey stones; the painting holds a ring of pale ones',
+  'core/base-kit:props/crossing_mark': 'nothing of it is seen at noon; not judged by night',
   'core/base-kit:props/hazard_wolf': 'not judged yet',
-  'ceosisrael/kit:props/fig_bush': 'not judged yet',
-  'ceosisrael/kit:props/fig_bush_empty': 'not judged yet',
 };
 
 /** Every kit picture that stands on the land, with where the first one stands: the props but the ones the painting holds itself (`held`, by id), each node in all its stages, the
@@ -65,7 +69,7 @@ export function placedRefs(b: Pick<Bundle, 'map' | 'instances' | 'resources'> & 
   });
   for (const [id, i] of Object.entries(b.instances)) {
     const r = i.kind === 'resource' ? b.resources[i.source] : undefined;
-    if (r) for (const ref of [...drawingsOf(r), r.sprite_empty, ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
+    if (r) for (const ref of [...drawingsOf(r), ...emptiesOf(r), ...(r.growth ?? [])]) add(ref, `${id} at (${i.x}, ${i.y})`);
     if (i.kind === 'treasure' && b.treasures?.[i.source]?.tool !== undefined) add(DIG_SPOT_SPRITE, `${id} at (${i.x}, ${i.y})`);
   }
   for (const s of b.map.stones?.spots ?? []) add(b.params?.liftables[s.kind]?.sprite, `a loose stone at (${s.x}, ${s.y})`);

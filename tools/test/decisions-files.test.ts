@@ -108,13 +108,21 @@ describe('the fold', () => {
     expect(foldText(once, files)).toBe(once);
   });
 
-  it('refuses an entry over the cap and writes nothing', () => {
+  it('refuses an entry over twice the cap and writes nothing', () => {
     put('decisions/2026-12-22-a.md', entry('2026-12-22', 'A'));
-    put('decisions/2026-12-22-long.md', entry('2026-12-22', 'Long', 'x\n'.repeat(7)));
+    put('decisions/2026-12-22-long.md', entry('2026-12-22', 'Long', 'x\n'.repeat(13)));
     commit('both');
-    expect(() => fold(dir, 'HEAD')).toThrow(/^decisions\/2026-12-22-long\.md: a new entry has 7 body lines/);
+    expect(() => fold(dir, 'HEAD')).toThrow(/^decisions\/2026-12-22-long\.md: a new entry has 13 body lines/);
     expect(read('DECISIONS.md')).toBe(LOG);
     expect(decisionFiles(dir)).toHaveLength(2);
+  });
+
+  it('folds an entry that is over the cap by less than twice: its size was a notice when it landed', () => {
+    const long = entry('2026-12-22', 'Long', 'x\n'.repeat(7));
+    put('decisions/2026-12-22-long.md', long);
+    commit('long');
+    expect(fold(dir, 'HEAD')).toEqual(['2026-12-22-long.md']);
+    expect(read('DECISIONS.md')).toBe(`${LOG}\n${long}`);
   });
 });
 
@@ -141,6 +149,22 @@ describe('decisions-file', () => {
     expect(issues[0]).toMatchObject({ file: `decisions/${name}`, level: 'error' });
     expect(issues[0]!.message).toContain(message);
     expect(issues[0]!.message).not.toContain('\n');
+  });
+
+  it('gives a notice for a file whose only fault is its size, up to twice the cap, and refuses it beyond', () => {
+    const kept = readFileSync(join(import.meta.dirname, 'fixtures/decisions/2026-12-22-over-the-cap-174-words.md'), 'utf8');
+    const notice = checkDecisionFiles([{ name: '2026-12-22-over-the-cap-174-words.md', text: kept }]);
+    expect(notice).toHaveLength(1);
+    expect(notice[0]).toMatchObject({ file: 'decisions/2026-12-22-over-the-cap-174-words.md', level: 'warning' });
+    expect(notice[0]!.message).toContain('4 body lines and 174 words');
+    const essay = checkDecisionFiles([{ name: '2026-12-22-essay.md', text: entry('2026-12-22', 'Essay', 'word '.repeat(320).trim()) }]);
+    expect(essay.map((i) => i.level)).toEqual(['error']);
+    expect(essay[0]!.message).toContain('320 words');
+  });
+
+  it('keeps a broken name red even when the entry is also over the cap', () => {
+    const issues = checkDecisionFiles([{ name: 'long.md', text: entry('2026-12-22', 'Long', 'x\n'.repeat(7)) }]);
+    expect(issues.map((i) => i.level)).toEqual(['error']);
   });
 });
 

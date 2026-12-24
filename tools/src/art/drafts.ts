@@ -42,6 +42,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { moveRows, writeInGame } from './drafts-move.js';
 import { type IndexHome, indexHome, saveAtExit } from './drafts-home.js';
+import { type HeldRow, readHeld, withHeld } from './picks-home.js';
 import { type Explicit, tagRecord } from './tags-facts.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -415,9 +416,10 @@ export interface Hint {
   picked?: string;
 }
 
-export function hintsFrom(text: string): Hint[] {
+/** With `held`, a picks line gets back the seed the job files keep of it. */
+export function hintsFrom(text: string, held: readonly HeldRow[] = []): Hint[] {
   return text.split('\n').filter((l) => l.trim() !== '').flatMap((l) => {
-    const j = JSON.parse(l) as Partial<Hint>;
+    const j = withHeld(JSON.parse(l) as Partial<Hint>, held);
     return typeof j.name === 'string' && typeof j.at === 'string' ? [j as Hint] : [];
   });
 }
@@ -1114,7 +1116,7 @@ export function runCli(argv: readonly string[]): number {
       const text = (name: string): string | undefined => (typeof flags.get(name) === 'string' ? (flags.get(name) as string) : undefined);
       const provenance = text('provenance');
       const picks = text('picks');
-      const hints = picks === undefined ? [] : hintsFrom(readFileSync(picks, 'utf8'));
+      const hints = picks === undefined ? [] : hintsFrom(readFileSync(picks, 'utf8'), readHeld(ROOT));
       const base = { label, ...(provenance === undefined ? {} : { provenance }), hints, skipped, roundFromFolder: flags.has('round-from-folder') };
       const items: Collected[] = [];
       for (const target of positional) {
