@@ -73,13 +73,30 @@ const FAR = 99;
 
 /** Takes the cover (1 where a pixel is cover, `W` x `H` art px) onto the grid and reads its floor and its rays' stops. */
 export function coverMasks(cover: Uint8Array, W: number, H: number, cfg: CoverCfg = COVER): CoverMasks {
+  const steps = coverMaskSteps(cover, W, H, cfg);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Cells read between two yields of `coverMaskSteps`: well under a millisecond of any of its passes. */
+const STEP_CELLS = 8192;
+
+/** `coverMasks` with a yield every `STEP_CELLS` cells, for a caller that has a frame to keep (painted-fall.ts fallenCover). The answer is the same, byte for byte. */
+export function* coverMaskSteps(cover: Uint8Array, W: number, H: number, cfg: CoverCfg): Generator<void, CoverMasks, void> {
   const k = cfg.half;
   const w = Math.ceil(W / k);
   const h = Math.ceil(H / k);
   const n = w * h;
   // a cell is cover when at least half of its art pixels are
   const solid = new Uint8Array(n);
+  let done = 0;
+  /** whether `cells` more of them make it time to yield */
+  const pause = (cells: number): boolean => (done += cells) >= STEP_CELLS && ((done = 0), true);
   for (let cy = 0; cy < h; cy++) {
+    // a cell here is `half` x `half` art px, so its row weighs that much more
+    if (pause(w * k)) yield;
     for (let cx = 0; cx < w; cx++) {
       let s = 0;
       let all = 0;
@@ -96,7 +113,7 @@ export function coverMasks(cover: Uint8Array, W: number, H: number, cfg: CoverCf
   const span = cfg.span / k;
   const near = new Uint8Array(n);
   const q = cfg.fan;
-  const mark = (dx: number, dy: number): void => {
+  const mark = function* (dx: number, dy: number): Generator<void, void, void> {
     // d[i]: steps along (dx, dy) to the nearest canopy cell the side can see, the scan running against the direction so the cells ahead are done first. Along the axis one step
     // costs one; with a fan a jump of `q` steps may also move one cell across (a wedge of slope 1 : q)
     const d = new Uint8Array(n);
@@ -118,13 +135,19 @@ export function coverMasks(cover: Uint8Array, W: number, H: number, cfg: CoverCf
       if (d[i]! <= span) near[i] = near[i]! + 1;
     };
     // the loop runs along the direction, so every cell a step or a jump ahead (and the cells beside them) is done first
-    if (dx !== 0) for (let x = dx > 0 ? w - 1 : 0; x >= 0 && x < w; x += xs) for (let y = 0; y < h; y++) cell(x, y);
-    else for (let y = dy > 0 ? h - 1 : 0; y >= 0 && y < h; y += ys) for (let x = 0; x < w; x++) cell(x, y);
+    if (dx !== 0) for (let x = dx > 0 ? w - 1 : 0; x >= 0 && x < w; x += xs) {
+      for (let y = 0; y < h; y++) cell(x, y);
+      if (pause(h)) yield;
+    }
+    else for (let y = dy > 0 ? h - 1 : 0; y >= 0 && y < h; y += ys) {
+      for (let x = 0; x < w; x++) cell(x, y);
+      if (pause(w)) yield;
+    }
   };
-  mark(1, 0);
-  mark(-1, 0);
-  mark(0, 1);
-  mark(0, -1);
+  yield* mark(1, 0);
+  yield* mark(-1, 0);
+  yield* mark(0, 1);
+  yield* mark(0, -1);
   const wood = new Uint8Array(n);
   for (let i = 0; i < n; i++) wood[i] = !solid[i] && near[i]! >= cfg.sides ? 255 : 0;
   // the rays' stops: the cover grown by `grow` cells (a box, in two passes)
@@ -140,6 +163,7 @@ export function coverMasks(cover: Uint8Array, W: number, H: number, cfg: CoverCf
       }
       tmp[y * w + x] = v;
     }
+    if (pause(w)) yield;
   }
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -150,6 +174,7 @@ export function coverMasks(cover: Uint8Array, W: number, H: number, cfg: CoverCf
       }
       ray[y * w + x] = v;
     }
+    if (pause(w)) yield;
   }
   return { w, h, cfg, wood, ray };
 }

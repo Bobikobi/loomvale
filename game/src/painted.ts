@@ -947,6 +947,8 @@ function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
 }
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
+/** ms of a frame that go into the forest floor's masks after a tree fell or grew again (stepFallCover); all of a tree is about 40 ms, so the shade turns within a third of a second */
+const FALL_COVER_MS = 3;
 /** The most a frame spends making the named pieces' ground rows ahead of the night (stepLightRows). */
 const ROWS_SLICE_MS = 1;
 function bucketUp(n: number): number {
@@ -2549,7 +2551,7 @@ export class PaintedMount {
     return out;
   }
 
-  /** The forest floor's masks for the trees that lie felled now, a slice a frame; they are shown and read from the sun's next bake on (lightCover, coverBaked). */
+  /** The forest floor's masks for the trees that lie felled now, FALL_COVER_MS of them a frame; they are shown and read from the sun's next bake on (lightCover, coverBaked). */
   private stepFallCover(): boolean {
     const whole = this.coverWhole;
     if (!whole || (!this.fallCoverStale && !this.fallCoverJob)) return false;
@@ -2575,8 +2577,12 @@ export class PaintedMount {
         crowns.forEach((p, k) => { if (!this.isCleared(p.i)) near.set(p.i, shapes[k]!); });
       }
       this.fallCoverJob = fallenCover(whole, this.scene.width, this.scene.height, fallen, [...near.values()]);
+      // the crowns' gathering was this frame's part
+      return true;
     }
-    const r = this.fallCoverJob!.next();
+    const t0 = performance.now();
+    let r = this.fallCoverJob!.next();
+    while (!r.done && performance.now() - t0 < FALL_COVER_MS) r = this.fallCoverJob!.next();
     if (!r.done) return true;
     this.fallCoverJob = undefined;
     // a bake of the masks these replace is out and will not be laid: the sun is asked for again

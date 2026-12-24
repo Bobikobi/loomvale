@@ -7,7 +7,7 @@
  * does not). By tile and not by node id, so a new tree in the list renumbers nothing. The land is not cut a tree to a piece: a crown's tip often lies in a piece of its own, whatever that
  * piece is called, so a line names the piece with the trunk and beside it the others that go with it. Pure: no scene, no canvas, so tests hold every rule.
  */
-import { coverMasks, type CoverMasks } from './painted-cover';
+import { coverMaskSteps, type CoverMasks } from './painted-cover';
 import { pieceOf, type Pieces } from './painted-pieces';
 import type { Rect } from './standing';
 
@@ -141,7 +141,7 @@ export function restampBox(mask: Uint8Array, W: number, H: number, tree: Box, sh
 /**
  * The forest floor's masks with the `fallen` trees out of them. They are worked out from the land's own (`whole`, every tree standing), never from the last ones, so when the last tree is
  * grown again the land's own come back, the same object. A cell changes only where the rule (painted-cover.ts `coverMasks`) gives another answer without the fallen than with them, so the
- * exporter's reading is kept everywhere else. `standing` is every canopy piece that stands now. A yield after each of the two readings of each tree's box; the result is a new object, never
+ * exporter's reading is kept everywhere else. `standing` is every canopy piece that stands now. It yields after each crown and all through the two readings of each tree's box, less than a millisecond apart (painted-cover.ts `STEP_CELLS`), so the caller fills its own share of a frame; the result is a new object, never
  * `whole` written into, because the figure goes on reading the old masks until the new shade is laid.
  */
 export function* fallenCover(whole: CoverMasks, W: number, H: number, fallen: readonly Shape[], standing: readonly Shape[]): Generator<void, CoverMasks, void> {
@@ -160,11 +160,15 @@ export function* fallenCover(whole: CoverMasks, W: number, H: number, fallen: re
     const y0 = Math.max(0, iy0 - even(reach) - k);
     const box = { x0, y0, w: Math.min(W, ix1 + even(reach) + k) - x0, h: Math.min(H, iy1 + even(reach) + k) - y0 };
     const cover = new Uint8Array(box.w * box.h);
-    stampInto(cover, box, standing);
-    const without = coverMasks(cover, box.w, box.h, cfg);
+    for (const s of standing) {
+      if (!meets(box, s)) continue;
+      stampInto(cover, box, [s]);
+      yield;
+    }
+    const without = yield* coverMaskSteps(cover, box.w, box.h, cfg);
     yield;
     stampInto(cover, box, fallen);
-    const withThem = coverMasks(cover, box.w, box.h, cfg);
+    const withThem = yield* coverMaskSteps(cover, box.w, box.h, cfg);
     for (let cy = iy0 / k; cy < Math.ceil(iy1 / k); cy++) {
       for (let cx = ix0 / k; cx < Math.ceil(ix1 / k); cx++) {
         const from = (cy - y0 / k) * without.w + cx - x0 / k;

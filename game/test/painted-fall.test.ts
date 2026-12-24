@@ -142,6 +142,14 @@ describe('the forest floor under a tree that fell', () => {
     expect(patched([])).toBe(whole);
   });
 
+  test('the work comes in many small parts, so the caller can fill 3 ms of a frame and stop', () => {
+    const steps = fallenCover(whole, W, H, [wood[1]!], wood.filter((_, k) => k !== 1));
+    let parts = 0;
+    while (!steps.next().done) parts++;
+    // two readings of a box of about 400 x 400 art px, six passes each
+    expect(parts).toBeGreaterThan(40);
+  });
+
   test('what the exporter read otherwise stays as it read it, away from the tree', () => {
     const own: CoverMasks = { ...whole, wood: whole.wood.slice(), ray: whole.ray.slice() };
     own.ray[5] = 1;
