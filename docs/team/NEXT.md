@@ -199,9 +199,9 @@ A docs pull request: chapter 1 approved, and how the three races differ in it.
 
 ## 8. The 3D door at /play3d/
 
-**Locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). What follows is the record of the work, not an order.
-
 Status: built (#96)
+
+**Locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). What follows is the record of the work, not an order.
 
 Read DECISIONS 2026-10-11 "The 3D version is a second door" and "The 3D door lands", 2026-10-18 "The Meshy credits are spent, not saved", `docs/3d/meshy-notes.md` (plans, costs, the credits log), `docs/3d/style-compass.md` and `game/public3d/models/README.md`. The 3D game moves at its own pace and never holds the classic game back.
 
