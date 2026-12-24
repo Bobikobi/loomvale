@@ -146,50 +146,6 @@ describe('the state choice: idle, turn, action', () => {
   });
 });
 
-describe('a thunder over a person who stands outside', () => {
-  const AT = 2000;
-  const DUE = AT + THUNDER.delay;
-  /** Every tick of the game from `from` on, and the actions that began. */
-  const run = (m: Mind, from: number, to: number, over: (now: number) => Partial<Look> = () => ({})): string[] => {
-    const began: string[] = [];
-    for (let now = from; now < to; now += 16) {
-      const was = m.acted;
-      m.nextAlone = Infinity; // nothing of their own: only the thunder
-      step(MARU, m, look({ now, thunderAt: AT, ...over(now) }));
-      if (m.acted > was) began.push(m.action!);
-    }
-    return began;
-  };
-  it('looks up at the sky a moment after it, once, with the player near or far', () => {
-    for (const at of [{ dx: 20, dy: 20 }, { dx: -2, dy: 0 }]) {
-      const m = newMind('maru', 0);
-      expect(run(m, AT, DUE, () => at)).toEqual([]);
-      expect(run(m, DUE, DUE + 20_000, () => at)).toEqual(['sky']);
-      expect([m.action, m.move]).toEqual([null, 'idle']);
-    }
-  });
-  it('looks up again at the next one', () => {
-    const m = newMind('maru', 0);
-    expect(run(m, AT, 40_000, (now) => (now < 20_000 ? {} : { thunderAt: 20_000 }))).toEqual(['sky', 'sky']);
-  });
-  it('does not while the player talks with them, nor when the talk is over', () => {
-    const m = newMind('maru', 0);
-    expect(run(m, AT, 20_000, (now) => ({ talking: now < AT + 1000 }))).toEqual([]);
-  });
-  it('ends the action it is busy with first, and lets the thunder pass when that takes too long', () => {
-    for (const [left, want] of [[600, ['sky']], [THUNDER.late + 200, []]] as const) {
-      const m = newMind('maru', 0);
-      Object.assign(m, { action: 'beard', since: AT + left - 10 * FRAME_MS });
-      expect(run(m, AT, 20_000), String(left)).toEqual(want);
-    }
-  });
-  it('does not on coming back outside long after it, under reduced motion, or without the drawing', () => {
-    expect(run(newMind('maru', 0), AT + THUNDER.late + 1, 20_000)).toEqual([]);
-    expect(run(newMind('maru', 0), AT, 20_000, () => ({ motion: false }))).toEqual([]);
-    expect(run(newMind('maru', 0), AT, 20_000, () => ({ sheets: kit(['idle_front', 'beard_front']) }))).toEqual([]);
-  });
-});
-
 describe('the height of the sheets', () => {
   it('gives every sheet of a person one factor, standing Maru at the elder\'s 45.8 art px over its idle rows', () => {
     expect(townPersonFactor('chars/maru_idle_front')).toBe(townPersonFactor('chars/maru_sky_front'));
@@ -233,5 +189,49 @@ describe('the drawn height of each town person (the lever and the game place the
       const handle = f.split('_')[0] as keyof typeof TOWN_PEOPLE;
       for (const rows of rowsOf(f)) expect(Math.abs(rows * factorOf(ref(f)) - TOWN_PEOPLE[handle].height), f).toBeLessThanOrEqual(3);
     }
+  });
+});
+
+describe('a thunder over a person who stands outside', () => {
+  const AT = 2000;
+  const DUE = AT + THUNDER.delay;
+  /** Every tick of the game from `from` on, and the actions that began. */
+  const run = (m: Mind, from: number, to: number, over: (now: number) => Partial<Look> = () => ({})): string[] => {
+    const began: string[] = [];
+    for (let now = from; now < to; now += 16) {
+      const was = m.acted;
+      m.nextAlone = Infinity; // nothing of their own: only the thunder
+      step(MARU, m, look({ now, thunderAt: AT, ...over(now) }));
+      if (m.acted > was) began.push(m.action!);
+    }
+    return began;
+  };
+  it('looks up at the sky a moment after it, once, with the player near or far', () => {
+    for (const at of [{ dx: 20, dy: 20 }, { dx: -2, dy: 0 }]) {
+      const m = newMind('maru', 0);
+      expect(run(m, AT, DUE, () => at)).toEqual([]);
+      expect(run(m, DUE, DUE + 20_000, () => at)).toEqual(['sky']);
+      expect([m.action, m.move]).toEqual([null, 'idle']);
+    }
+  });
+  it('looks up again at the next one', () => {
+    const m = newMind('maru', 0);
+    expect(run(m, AT, 40_000, (now) => (now < 20_000 ? {} : { thunderAt: 20_000 }))).toEqual(['sky', 'sky']);
+  });
+  it('does not while the player talks with them, nor when the talk is over', () => {
+    const m = newMind('maru', 0);
+    expect(run(m, AT, 20_000, (now) => ({ talking: now < AT + 1000 }))).toEqual([]);
+  });
+  it('ends the action it is busy with first, and lets the thunder pass when that takes too long', () => {
+    for (const [left, want] of [[600, ['sky']], [THUNDER.late + 200, []]] as const) {
+      const m = newMind('maru', 0);
+      Object.assign(m, { action: 'beard', since: AT + left - 10 * FRAME_MS });
+      expect(run(m, AT, 20_000), String(left)).toEqual(want);
+    }
+  });
+  it('does not on coming back outside long after it, under reduced motion, or without the drawing', () => {
+    expect(run(newMind('maru', 0), AT + THUNDER.late + 1, 20_000)).toEqual([]);
+    expect(run(newMind('maru', 0), AT, 20_000, () => ({ motion: false }))).toEqual([]);
+    expect(run(newMind('maru', 0), AT, 20_000, () => ({ sheets: kit(['idle_front', 'beard_front']) }))).toEqual([]);
   });
 });
