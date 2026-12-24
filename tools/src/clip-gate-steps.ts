@@ -13,6 +13,8 @@
  * clip to today's game: the log of the other take of the pair (`compare.steps`), read on the same cells. The bar is then the most today's walk reads whatever moment its pictures change at against
  * the screen's frames (`MOMENTS`): that is the measure's own spread, for the same walk read twice differs by nothing else.
  *
+ * A walk sheet a decision entry names may slide up to the number written there (`clip-gate-known.ts`): the line passes and says so, the number and the bar side by side.
+ *
  * The sheet is one cycle of the gait: two steps, or the meta's `steps_per_cycle`.
  *
  * The log is `{ rows: [...] }`, one row a frame: `tex` and `frame` (sheet and picture), `flip`, `x` (the body's place, world units), `dw` (the cell's drawn width in the same units), `ox` (the
@@ -23,6 +25,7 @@ import type { PNG } from 'pngjs';
 
 import { FIGURE_ART_H } from '../../game/src/contact';
 import type { Check } from './clip-gate.js';
+import type { KnownSlip } from './clip-gate-known.js';
 
 /** The most the drawing may slide a planted foot over the ground in one stance, art px, the worst foot (the ruling of 2026-12-23; until then the whole slip was held to 0.1 of a step). */
 export const STEP_SLID_MAX_ART_PX = 1;
@@ -384,7 +387,7 @@ function footHold(body: string, sheet: PNG | undefined, cellWidth: number | unde
 }
 
 /** The lines. A missing or unreadable input fails: a clip whose feet were not read has not passed. `hold` names the gait of a front or back view, `today` the take beside a clip about something else than its walk. */
-export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, hold, meta = {}, today }: { slip?: boolean; hold?: string; meta?: StepMeta; today?: StepsToday } = {}): Check[] {
+export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, hold, meta = {}, today, known }: { slip?: boolean; hold?: string; meta?: StepMeta; today?: StepsToday; known?: (tex: string) => KnownSlip | undefined } = {}): Check[] {
   const source = 'the rulings of 2026-12-22 and 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
   const shadowBar = `no flat dark band wider than ${SHADOW.wide} px of a 128 px cell under the feet, any picture (a video's drop shadow left in the cells)`;
   const slipBar = `the drawing slides a planted foot at most ${STEP_SLID_MAX_ART_PX} art px in one stance, the worst foot (slid_art_px); of_it_held is the pose count and the screen, no bar; read from a take of ${STEPS_MIN_FPS} frames a second or more`;
@@ -415,8 +418,14 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
           : `${read.stances} planted feet over ${value.steps} steps: too few, or the feet were not told apart`);
         const seen = readable && !lost(read) ? value : { ...value, unread: doubt };
         const passes = readable && !lost(read) && slid.worst <= STEP_SLID_MAX_ART_PX + 1e-9;
-        const beside = passes || !readable || !today ? undefined : besideToday(read, today, cells, perCycle);
-        if (beside === undefined) add('step-slip', passes, seen, slipBar);
+        // only a take that is read well: a sheet's number says nothing of feet that were not told apart
+        const named = passes || !readable || lost(read) ? undefined : known?.(read.tex);
+        const allowed = named !== undefined && cut(slid).worst <= named.at_most; // the number the gate prints is the one an entry copies
+        const beside = passes || allowed || !readable || !today ? undefined : besideToday(read, today, cells, perCycle);
+        if (allowed) {
+          checks.push({ id: 'step-slip', pass: true, value: seen, bar: slipBar, source,
+            note: `known exception ${named.at_most} art px, bar ${STEP_SLID_MAX_ART_PX} art px: over the bar and named in ${named.entry}, not a good number` });
+        } else if (beside === undefined) add('step-slip', passes, named === undefined ? seen : { ...seen, known: `over its own number too: at most ${named.at_most} art px, ${named.entry}` }, slipBar);
         else if ('problem' in beside) add('step-slip', false, { ...seen, today: beside.problem }, slipBar);
         else {
           const { own, most, readings } = beside;

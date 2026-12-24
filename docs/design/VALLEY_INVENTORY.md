@@ -280,9 +280,9 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/wolf:walk:left | creature clip | - | drawn clip, 8 frames | core/base-kit:creatures/wolf_walk_left | content/core/map.json |
 | core/bank-axe#0 | dig spot | 4,8 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bank-axe.json |
 | core/bank-basket#0 | dig spot | 5,7 | rich | found by hand; core/base-kit:items/basket | content/core/treasures/bank-basket.json |
-| core/bridge-glint#0 | dig spot | 6,6 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
+| core/bridge-glint#0 | dig spot | 5,9 | rich | found by hand; core/base-kit:items/axe | content/core/treasures/bridge-glint.json |
 | core/lantern-foot#0 | dig spot | 29,15 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/lantern-foot.json |
-| core/meadow-staff#0 | dig spot | 3,7 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
+| core/meadow-staff#0 | dig spot | 4,3 | rich | found by hand; core/base-kit:items/walking-staff | content/core/treasures/meadow-staff.json |
 | core/ruins-deep#0 | dig spot | 27,11 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-deep#1 | dig spot | 29,9 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-deep.json |
 | core/ruins-gate#0 | dig spot | 22,12 | rich | dug with trowel; core/base-kit:props/dig_spot | content/core/treasures/ruins-gate.json |
@@ -329,7 +329,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/elf:hit_heavy:back | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
 | core/elf:hit_heavy:front | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
 | core/elf:hit_heavy:left | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
-| core/elf:idle:back | figure clip | - | drawn clip, 6 frames | core/base-kit:chars/elf_idle_back | content/core/races/elf.json |
+| core/elf:idle:back | figure clip | - | drawn clip, 3 frames | core/base-kit:chars/elf_idle_back | content/core/races/elf.json |
 | core/elf:idle:front | figure clip | - | drawn clip, 8 frames | core/base-kit:chars/elf_idle_front | content/core/races/elf.json |
 | core/elf:idle:left | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/elf.json |
 | core/elf:jog:back | figure clip | - | drawn clip, 4 frames | core/base-kit:chars/elf_jog_back | content/core/races/elf.json |
@@ -492,7 +492,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/skeleton:hit_heavy:front | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/skeleton.json |
 | core/skeleton:hit_heavy:left | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/skeleton.json |
 | core/skeleton:idle:back | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/skeleton.json |
-| core/skeleton:idle:front | figure clip | - | drawn clip, 7 frames | core/base-kit:chars/skeleton_idle_front | content/core/races/skeleton.json |
+| core/skeleton:idle:front | figure clip | - | drawn clip, 1 frames | core/base-kit:chars/skeleton_idle_front | content/core/races/skeleton.json |
 | core/skeleton:idle:left | figure clip | - | code-drawn | no sheet: the figure keeps its walk sheet or code-drawn motion | content/core/races/skeleton.json |
 | core/skeleton:jog:back | figure clip | - | drawn clip, 4 frames | core/base-kit:chars/skeleton_jog_back | content/core/races/skeleton.json |
 | core/skeleton:jog:front | figure clip | - | drawn clip, 4 frames | core/base-kit:chars/skeleton_jog_front | content/core/races/skeleton.json |

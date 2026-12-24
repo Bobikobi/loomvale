@@ -197,7 +197,7 @@ export function feetOffset(frames: number, w: number, h: number, alphaAt: (f: nu
   return median(mids);
 }
 
-/** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (FIGURE_SOLE 94.7 on row 94) */
+/** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (94.7 on row 94) */
 export const SOLE_BELOW_BOTTOM = 0.7;
 
 /**

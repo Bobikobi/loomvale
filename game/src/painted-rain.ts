@@ -29,8 +29,17 @@ export const STREAK_PX = 64;
 /** the rain's own steps of the shared ramps: the cool blue's lighter two, the head paler */
 const TAIL_RGB = RAMPS[3]![3]!;
 const HEAD_RGB = RAMPS[3]![4]!;
-/** away from every light the night's streak keeps this share of its opacity (the manager, 19.12: about a third down); a light lights the streaks that fall near it back to the day's */
-const NIGHT_ALPHA = 0.67;
+/** away from every light a night's mark on the ground keeps this share of its opacity (the manager, 19.12: about a third down); a light lights the marks near it back to the band's own */
+const NIGHT_MARK = 0.67;
+
+/**
+ * How strong a streak is drawn, of its drop's own opacity `own`: the day's times `RAIN_LOOK.dayAlpha`, held at 1. At full night away from every light it is the drop's own, and in a light's
+ * pool it rises with the light (`lit`, 0 to 1) to the day's: at two thirds of its own the night's streak was lost on dark stone, and on lit stone in a lamp's pool (24.12).
+ */
+export function streakAlpha(own: number, night: number, lit: number): number {
+  const day = Math.min(1, own * RAIN_LOOK.dayAlpha);
+  return day - (day - own) * night * (1 - lit);
+}
 
 /**
  * By day the streak's own blue is lifted toward white by `RAIN_LOOK.dayLight` (a screen tint: 1 - (1 - texture) x (1 - tint)), a light core with a slight cool lean at its tail: over pale stone and lit
@@ -236,12 +245,11 @@ export class PaintedRain {
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const f = this.field;
     f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: 1 + (RAIN_LOOK.dayDrops - 1) * (1 - night) });
-    const dim = 1 + (NIGHT_ALPHA - 1) * night;
+    const dim = 1 + (NIGHT_MARK - 1) * night;
     const lift = liftOf(night);
     // by day the streak is wider, stronger and lighter, the drops more and the marks stronger, fading to the band's own look as the night comes (rain-core.ts RAIN_LOOK)
     const day = 1 - night;
     const wideK = 1 + (RAIN_LOOK.dayWidth - 1) * day;
-    const alphaK = 1 + (RAIN_LOOK.dayAlpha - 1) * day;
     const markK = 1 + (RAIN_LOOK.dayMark - 1) * day;
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
@@ -269,7 +277,7 @@ export class PaintedRain {
         .setRotation(Math.atan2(-own, 1))
         // the length is the reference length grown with the zoom (in `step`); the width stays a screen width of 1 to 2 px at any zoom, as a drop's trail is a line, not a body
         .setScale((n.width * wideK) / zoom, (n.length * n.cut) / STREAK_PX / zoom)
-        .setAlpha(Math.min(1, n.alpha * alphaK) * (dim + (1 - dim) * lit))
+        .setAlpha(streakAlpha(n.alpha, night, lit))
         .setVisible(true);
     }
     const marks = f.marks;
@@ -295,7 +303,7 @@ export class PaintedRain {
         // a medium, drawn at the screen's pixels: the landing point itself (no rounding to the art grid) and a scale that follows the age smoothly
         .setPosition(m.x, m.y)
         .setScale(markScale(m.kind, m.size, u) / (ART * MARK_TEXELS))
-        // the streaks' night factor and the pool's light, so a splash is not the brightest thing on a dark square
+        // the night's factor and the pool's light, so a splash is not the brightest thing on a dark square
         .setAlpha(Math.min(1, markAlpha(m.kind, u) * markK) * (dim + (1 - dim) * lit))
         .setVisible(true);
     }
