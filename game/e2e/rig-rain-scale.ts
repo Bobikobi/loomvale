@@ -10,11 +10,12 @@ import { DESKTOP_1080 } from './viewports';
 const [dist = '', folder = '', name = 'stairs-night'] = process.argv.slice(2);
 const FPS = 60, SECONDS = Number(process.env.RIG_SECONDS ?? 20), SETTLE = Number(process.env.RIG_SETTLE ?? 8);
 const SCENE: Record<string, { at: [number, number]; minute: number }> = { 'stairs-night': { at: [17, 4], minute: 1350 }, 'stairs-noon': { at: [17, 4], minute: 780 }, 'bowls-night': { at: [21, 12], minute: 1350 } };
-if (!(name in SCENE)) throw new Error('the name is stairs-night, stairs-noon or bowls-night');
+const B = name.endsWith('-b'), scene = name.replace(/-b$/, ''); // -b: the fuller downpour, 2300 drops
+if (!(scene in SCENE)) throw new Error('the name is stairs-night, stairs-noon or bowls-night, with -b for the fuller downpour');
 /** the air's rain number at a second of the film: light, up to the downpour, held, and back */
 const RAIN: [number, number][] = [[0, 0.2], [1, 0.2], [8, 1], [12, 1], [19, 0.2], [99, 0.2]];
 const rainAt = (t: number): number => { const k = RAIN.findIndex((q) => q[0] > t), [a, b] = [RAIN[k - 1]!, RAIN[k]!]; return a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]); };
-const AT = SCENE[name]!.at, MINUTE = SCENE[name]!.minute, T0 = 3_600_000;
+const AT = SCENE[scene]!.at, MINUTE = SCENE[scene]!.minute, T0 = 3_600_000;
 const SEED = `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__reseed = () => { s = 123456789; }; })();`;
 const LOOK = `(() => { const g = window.__game, w = g.world, p = window.__painted, c = w.cameras.main; let sum = 0, live = 0; const f = p.rain && p.rain.field;
   if (f) for (const d of f.drops) if (d.live) { live++; sum += d.x + d.y + d.born; }
@@ -29,7 +30,7 @@ let code = 1;
 try {
   const page = await browser.newPage(DESKTOP_1080);
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEED });
-  await wake(page, local.url, 'core/west-bank', '&sky=rain&cloud=3&rain=0.2');
+  await wake(page, local.url, 'core/west-bank', `&sky=rain&cloud=3&rain=0.2${B ? '&pour=b' : ''}`);
   const renderer = String(await page.eval(`(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'n/a'; })()`));
   console.log('renderer', renderer);
   if (/swiftshader|llvmpipe|software|n\/a/i.test(renderer)) throw new Error('software renderer: set E2E_GPU=1');
