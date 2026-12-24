@@ -30,7 +30,8 @@
   "light": "lantern",
   "facing": "left",
   "hold": [
-   "nomist"
+   "nomist",
+   "grass"
   ]
  },
  {
@@ -42,7 +43,8 @@
   "hour": "22:00",
   "light": "lantern",
   "hold": [
-   "nomist"
+   "nomist",
+   "grass"
   ],
   "switches": [
    "testmoment=level"

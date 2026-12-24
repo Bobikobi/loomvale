@@ -260,22 +260,25 @@ async function countLit(page: Page, name: string): Promise<void> {
     }
     return;
   }
+  // her tile as well as her body: the game takes a body whose tile stayed behind back to it
+  const stand = (x: number, y: number): Promise<number> => page.eval<number>(`(() => { const g = window.__game, s = g.session, w = g.world; s.pos = [${x}, ${y}]; s.report(s.pos, false, 'walk'); w.placePlayer(${x}, ${y}); return 1; })()`);
   // where the most pieces stand behind her, tile by tile round the scene
   const [cx, cy] = (await at()).map(Math.floor) as [number, number];
   const found: [number, number, number][] = [];
   for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 6; x <= cx + 6; x++) {
     if (x < 2 || y < 1) continue;
-    await page.eval(`(window.__game.world.placePlayer(${x}, ${y}), 1)`);
+    await stand(x, y);
     await sleep(120);
     found.push([await page.eval<number>('window.__seen.behind'), x, y]);
   }
   found.sort((p, q) => q[0] - p[0] || p[2] - q[2] || p[1] - q[1]);
   console.log(`${name}: pieces behind her, tile by tile, the most first: ${found.slice(0, 12).map((f) => `${f[0]} at ${f[1]},${f[2]}`).join(' | ')}`);
   let walked = 0;
-  for (const [n, x, y] of found.slice(0, 40)) {
+  for (const [n, x, y] of found.slice(0, 12)) {
     if (walked >= 2 || n === 0) break;
-    await page.eval(`(window.__game.world.placePlayer(${x - 1}, ${y}), 1)`);
+    await stand(x - 1, y);
     await sleep(500);
+    await closeBoxes(page);
     const a = await at();
     await page.key('ArrowRight', 'keyDown');
     await count(`walking right past ${x},${y} (${n} behind her there)`);
