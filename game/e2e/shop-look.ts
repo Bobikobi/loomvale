@@ -123,6 +123,7 @@ async function main(): Promise<void> {
         const house = await page.eval<boolean>(`!!window.__game.world.room.house`);
         if (!house) await stand(3, 6, 'up'); else if (room === 'pell') await stand(5.75, 8, 'up'); else await stand(7, 7, 'left');
         await settle(`${room} ${name}`);
+        await sleep(5000); // the hour was just moved: the room stands some seconds before its picture
         await page.screenshot(join(OUT, `${room}-${name}.png`));
         console.log('SCENE', room, name, JSON.stringify(await page.eval(`(() => { const w = window.__game.world, r = w.room, h = r.house; return { house: !!h, look: r.shown ?? null, dark: w.darkness, sky: w.skyForce, shaft: h?.shaft?.alpha ?? null, prompt: document.querySelector('.prompt')?.textContent ?? '' }; })()`)));
         console.log('COUNT', room, name, JSON.stringify(await page.eval(counted(180))));
