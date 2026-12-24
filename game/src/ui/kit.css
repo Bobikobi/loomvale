@@ -662,13 +662,12 @@
     justify-content: center;
     min-height: 40px;
     /* the band lies on the frame's top, so it paints the rope, the crest and the knots again where the frame has them:
-       its own left edge stands 16 px inside the window and its top 4 px down */
-    top: 4px;
+       16 px in from the frame's left edge, and 2 px down from its top (the stall's band: 4 px) */
     background:
-      url('/ui/window/theme-c/crest.png') center -4px / 140px 38px no-repeat,
-      url('/ui/window/theme-c/tl.png') -16px -4px / 44px 42px no-repeat,
-      url('/ui/window/theme-c/tr.png') right -16px top -4px / 44px 42px no-repeat,
-      url('/ui/window/theme-c/cord-h.png') -16px -4px / 96px 12px repeat-x,
+      url('/ui/window/theme-c/crest.png') center -2px / 140px 38px no-repeat,
+      url('/ui/window/theme-c/tl.png') -16px -2px / 44px 42px no-repeat,
+      url('/ui/window/theme-c/tr.png') right -16px top -2px / 44px 42px no-repeat,
+      url('/ui/window/theme-c/cord-h.png') -16px -2px / 96px 12px repeat-x,
       var(--ui-gold-2);
     image-rendering: pixelated;
   }
@@ -676,6 +675,7 @@
   /* the stall's places run to the right edge: they start under the cross's foot */
   .panel.split-window.stall .window-top .window-band {
     min-height: 48px;
+    background-position-y: -4px;
   }
 
   /* what the band took comes back between the rows, so the line under them stays whole */
