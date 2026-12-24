@@ -925,7 +925,7 @@ export class UI {
         if (done) await say(this, giver?.name ?? null, named(done));
       }
       // a fall is one plain box (G33): what happened and what it cost, never where it was
-      if (e.e === 'fall') await say(this, null, fallLines(b, s.state.player.town, e.lost));
+      if (e.e === 'fall') await say(this, null, fallLines(b, s.state.player.town, e.lost, felledBy(events, e)));
       // the crossing's words: as the boat pulls away, when its event is met or missed, and as it puts in
       const passage = 'passage' in e ? b.passages[e.passage] : undefined;
       if (passage && e.e === 'board') await say(this, null, named(passage.board));
@@ -1233,16 +1233,28 @@ function rewardText(questId: string): string {
 }
 
 /**
- * The box after a fall (G33; the words are TONE.md section 4, the owner's of 19.10): "You died.", where the player woke, and what the
- * outing left. What it gathered lies where the body fell as a pack (G81), so the box says that and not what is in it, and never where it is.
+ * The box after a fall (G33; the words are TONE.md section 4, the owner's of 19.10): "You died.", what felled her when a wolf did, where the
+ * player woke, and what the outing left. What it gathered lies where the body fell as a pack (G81), so the box says that and not what is in it,
+ * and never where it is.
  */
-export function fallLines(b: typeof app.bundle, town: string, lost: readonly { item: string; qty: number }[]): string[] {
+export function fallLines(b: typeof app.bundle, town: string, lost: readonly { item: string; qty: number }[], by?: string): string[] {
   const label = findSlot(b.map, town)?.label;
   return [
     'You died.',
+    // every predator of the valley is a wolf
+    ...(by === 'predator' ? ['The wolf brought you down.'] : []),
     `You wake ${label ? `in the ${label.toLowerCase()}` : 'where you started'}.`,
     lost.length > 0 ? 'Your pack lies where you died.' : 'You had gathered nothing out there, so nothing is lost.',
   ];
+}
+
+/** What took the last of the health before this fall: the source of the last hurt told ahead of it in the same batch. */
+export function felledBy(events: readonly GameEvent[], fall: GameEvent): string | undefined {
+  for (let i = events.indexOf(fall) - 1; i >= 0; i -= 1) {
+    const e = events[i]!;
+    if (e.e === 'hurt') return e.by;
+  }
+  return undefined;
 }
 
 function setText(node: Text | HTMLElement, text: string): void {

@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, newState, packsAt, step } from '@game/kernel';
-import { fallLines } from '../src/ui/ui';
+import { fallLines, felledBy } from '../src/ui/ui';
 import { describe as describeEvent } from '../src/text';
 import { dropMotion, scatterPack } from '../src/pack-scatter';
 import { PackLayer } from '../src/scenes/packs';
@@ -29,6 +29,15 @@ describe('the box after a fall', () => {
     expect(lines).toContain('Your pack lies where you died.');
     expect(lines.join(' ')).not.toContain('gone');
     expect(lines.join(' ')).not.toContain('dark');
+  });
+
+  test('a fall to a wolf says so after "You died.", and a fall to anything else does not', () => {
+    const events = [{ e: 'hurt', by: 'predator', id: 'core/camp-wolf', hp: 0 }, { e: 'fall', from: [1, 1], at: [2, 2], lost: [] }] as const;
+    expect(felledBy(events as never, events[1] as never)).toBe('predator');
+    expect(fallLines(b as never, 'core/town-square', [], 'predator').slice(0, 2)).toEqual(['You died.', 'The wolf brought you down.']);
+    const pit = [events[0], { e: 'hurt', by: 'pit', hp: 0 }, events[1]] as const;
+    expect(felledBy(pit as never, pit[2] as never)).toBe('pit');
+    for (const by of [undefined, 'pit', 'fire', 'water']) expect(fallLines(b as never, 'core/town-square', [], by).join(' ')).not.toContain('wolf');
   });
 
   test('says there was nothing to lose, and names no pack, when the outing brought nothing', () => {
