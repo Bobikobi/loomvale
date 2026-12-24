@@ -146,6 +146,19 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
   expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0, constant: outside.constant });
 });
 
+test('the music glides to a share of its level and back, and is asked for nothing while the share stands', async () => {
+  const made = vi.spyOn(FakeContext.prototype, 'createGain');
+  const { sound } = await startAudio();
+  const music = made.mock.results.map((r) => r.value as FakeGain).find((g) => g.gain.value === 0.45)!;
+  sound.musicLevel(1);
+  expect(music.gain.targets).toHaveLength(0);
+  sound.musicLevel(0.3);
+  sound.musicLevel(0.3);
+  expect(music.gain.targets.map((g) => g.value)).toEqual([0.45 * 0.3]);
+  sound.musicLevel(1);
+  expect(music.gain.targets.at(-1)!.value).toBe(0.45);
+});
+
 test('the wind gain and band rise with the gust and fade to calm', async () => {
   const { sound, context, windOut, windBand, rainOut } = await startAudio();
   expect(windOut.gain.value).toBe(0);
