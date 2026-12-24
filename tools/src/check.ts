@@ -56,6 +56,7 @@ import { checkFacing } from './facing-check';
 import { MASK_SIDE } from '../../game/src/figure-mask';
 import { torchSheetOf } from '../../game/src/torch-compose';
 import { checkObjectSizes } from './object-sizes-check';
+import { checkRoomSizes } from './room-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
@@ -131,6 +132,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
+    // the painted rooms are the repo's own, so a test's copy or a world of its own is not held to them
+    if (root === undefined) issues.push(...checkRoomSizes(REPO_ROOT));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
     issues.push(...checkSchools(b, assembled.origin));

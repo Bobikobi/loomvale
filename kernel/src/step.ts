@@ -128,6 +128,8 @@ export type Action =
   | { t: 'set_snare' | 'check_snare'; tile: Tile; at: Tile }
   | { t: 'craft'; recipe: string; at: Tile }
   | { t: 'eat'; item: string }
+  /** eat the one free dish a character gives each player (`npc.treat`), beside them: it never enters the bag */
+  | { t: 'treat'; npc: string; at: Tile }
   | { t: 'feed'; fire: string; item: string; at: Tile }
   /** build the player's own fire on `fire`, a free tile beside `at`, outside the town (G30) */
   | { t: 'kindle'; fire: Tile; at: Tile }
@@ -517,6 +519,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     spoilHuntStock(ctx);
     sweepPacks(ctx);
     settleStones(bundle, ctx.s.player, tick);
+    trimFinds(ctx.s.player);
     ctx.walkOut = walkOutDue(ctx);
     firesOut(ctx, state.tick);
     // the valley's day turns at its dawn, before the action: the tally of the day that ended closes, and the nodes worked out are counted
@@ -524,6 +527,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     apply(ctx, action, options);
     autoQuests(ctx);
     expeditions(ctx);
+    trimFinds(ctx.s.player);
     const p = ctx.s.player;
     if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
       if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) { p.fireTouchRemainder = 0; delete p.fireTouchTold; }
@@ -639,6 +643,8 @@ function act(ctx: Ctx, a: Action): void {
       return craft(ctx, a.recipe, a.at);
     case 'eat':
       return eat(ctx, a.item);
+    case 'treat':
+      return treat(ctx, a.npc, a.at);
     case 'feed':
       return feed(ctx, a.fire, a.item, a.at);
     case 'kindle':
@@ -903,8 +909,10 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
     }
   }
   // the spot opens when any of its finds fits, so the one drawn may not: it lies at the feet, as a dressed animal's goods do
-  if (found && take(ctx, found, 1, true) < 1) layRest(ctx, found, 1);
-  else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
+  if (found && take(ctx, found, 1, true) < 1) {
+    layRest(ctx, found, 1);
+    markFinds(ctx, found, 1, d.pocket === undefined ? [] : [{ spot: spotId, item: found }]);
+  } else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
   if (!found) ctx.events.push({ e: 'nothing', verb: 'dig' });
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
@@ -1101,24 +1109,49 @@ function craft(ctx: Ctx, recipeId: string, at: Tile): void {
 
 function eat(ctx: Ctx, itemId: string): void {
   const { b, s } = ctx;
-  const item = b.items[itemId];
-  if (!item?.food) refuse('That is not something to eat.');
+  if (!b.items[itemId]?.food) refuse('That is not something to eat.');
   if ((s.player.bag[itemId] ?? 0) < 1) refuse('You do not have that.');
-  const cap = hpCap(b, s);
-  // only a food that does nothing but good can be too much; a bad fruit is eaten full or not
-  const hurts = item.food.hurt ?? 0;
-  if (hurts === 0 && s.player.hp >= cap) refuse('You are full.');
+  checkHungry(ctx, itemId);
+  removeItem(ctx, itemId, 1);
+  swallow(ctx, itemId);
+}
+
+/** Only a food that does nothing but good can be too much; a bad fruit is eaten full or not. */
+function checkHungry(ctx: Ctx, itemId: string): void {
+  const { b, s } = ctx;
+  if ((b.items[itemId]!.food!.hurt ?? 0) === 0 && s.player.hp >= hpCap(b, s)) refuse('You are full.');
+}
+
+/** What one of a food does to the body, wherever it came from. */
+function swallow(ctx: Ctx, itemId: string): void {
+  const { b, s } = ctx;
+  const item = b.items[itemId]!;
+  const food = item.food!;
   // a hearty eater gets more from a meal, not from a bandage; a body with nothing to digest gets less from food, never from a bandage (2026-10-23)
   const meal = item.kind === 'food';
   const fill = mulDiv(
-    mulDiv(item.food.satiety * 1000, 100 + (meal ? effectValue(b, s, 'meal_fill_pct') : 0), 100),
+    mulDiv(food.satiety * 1000, 100 + (meal ? effectValue(b, s, 'meal_fill_pct') : 0), 100),
     meal ? foodFillPermille(b, s) : 1000,
     1000,
   );
-  removeItem(ctx, itemId, 1);
-  s.player.hp = Math.min(cap, s.player.hp + fill);
+  s.player.hp = Math.min(hpCap(b, s), s.player.hp + fill);
   ctx.events.push({ e: 'eat', item: itemId, hp: s.player.hp });
+  const hurts = food.hurt ?? 0;
   if (hurts > 0) hurt(ctx, hurts * 1000, 'food');
+}
+
+/** The one free dish of a character, once for each player: eaten where it is given, so nothing enters the bag and no gold moves. */
+function treat(ctx: Ctx, npcId: string, at: Tile): void {
+  const { b, s } = ctx;
+  const gift = b.npcs[npcId]?.treat;
+  const tile = npcTile(b, npcId);
+  if (!gift || !tile) refuse('Nobody offers that.');
+  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  if (s.player.treated?.includes(npcId)) refuse('You already had that.');
+  // full, the offer is kept: it is not spent on a body that needs nothing
+  checkHungry(ctx, gift.item);
+  s.player.treated = [...(s.player.treated ?? []), npcId].sort();
+  swallow(ctx, gift.item);
 }
 
 function feed(ctx: Ctx, fireId: string, itemId: string, at: Tile): void {
@@ -2508,7 +2541,11 @@ function drop(ctx: Ctx, itemId: string, qty: number): void {
     if (why) refuse(why);
   }
   const uses = usesLeaving(p, itemId, qty);
+  const gained = p.outing?.gained[itemId] ?? 0;
+  const once = p.outing?.once ?? [];
   dropItem(ctx, itemId, qty, removeItem(ctx, itemId, qty, true));
+  // the finds leave the bag first: put down they are finds still
+  markFinds(ctx, itemId, gained - (p.outing?.gained[itemId] ?? 0), once.filter((f) => !(p.outing?.once ?? []).includes(f)));
   if (uses > 0) {
     const key = groundKey(p.at);
     const pile = p.ground![key]!;
@@ -2559,6 +2596,46 @@ function layRest(ctx: Ctx, itemId: string, qty: number): void {
   dropItem(ctx, itemId, qty, until === undefined ? [] : [{ qty, until }]);
 }
 
+/** A find that lies on the ground, put down, thrown or with no room in the bag, is not home yet (G33). On safe ground there is no walk and nothing is at stake. */
+function markFinds(ctx: Ctx, itemId: string, qty: number, once: readonly OnceFind[] = [], key = groundKey(ctx.s.player.at)): void {
+  const p = ctx.s.player;
+  if (!p.outing || qty < 1) return;
+  const finds = ((p.groundFinds ??= {})[key] ??= { items: {} });
+  finds.items[itemId] = (finds.items[itemId] ?? 0) + qty;
+  if (once.length > 0) finds.once = [...(finds.once ?? []), ...once];
+}
+
+/** `kept` of the `n` that lay on a tile went into the bag. What was brought from home goes first; the finds among the rest are at stake on this walk, or home when there is none. */
+function pickFinds(ctx: Ctx, key: string, itemId: string, n: number, kept: number): void {
+  const p = ctx.s.player;
+  const finds = p.groundFinds?.[key];
+  const lay = Math.min(finds?.items[itemId] ?? 0, n);
+  const up = Math.max(0, kept - (n - lay));
+  if (!finds || up < 1) return;
+  finds.items[itemId] = lay - up;
+  if (p.outing) p.outing.gained[itemId] = (p.outing.gained[itemId] ?? 0) + up;
+  const left = onceLeft(finds.once, finds.items);
+  for (const f of finds.once ?? []) if (f.item === itemId && !left.includes(f)) tookOnce(ctx, f.spot, f.item);
+  finds.once = left;
+}
+
+/** A pile that shrank (spoiled goods, a tool used up, a stone gone home) holds no more finds than units. */
+function trimFinds(p: State['player']): void {
+  if (!p.groundFinds) return;
+  for (const [key, finds] of Object.entries(p.groundFinds)) {
+    for (const [item, qty] of Object.entries(finds.items)) {
+      const left = Math.min(qty, p.ground?.[key]?.[item] ?? 0);
+      if (left > 0) finds.items[item] = left;
+      else delete finds.items[item];
+    }
+    const once = onceLeft(finds.once, finds.items);
+    if (once.length > 0) finds.once = once;
+    else delete finds.once;
+    if (Object.keys(finds.items).length === 0) delete p.groundFinds[key];
+  }
+  if (Object.keys(p.groundFinds).length === 0) delete p.groundFinds;
+}
+
 /** Pick up a dropped thing from the tile the player stands on: as much as the places and the weight take. */
 function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   const { b, s } = ctx;
@@ -2572,6 +2649,7 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (placeRoom(b, s, itemId) < 1) refuseRoom(ctx, [itemId]);
   if (weightRoom(b, s, itemId) < 1) refuse(TOO_HEAVY);
   const kept = addItem(ctx, itemId, Math.min(n, qty ?? n), false, false);
+  pickFinds(ctx, key, itemId, n, kept);
   if (b.params.liftables[itemId]?.class === 'hand') unloan(p, key, itemId, kept);
   const stock = p.huntStock?.ground[key];
   if (p.huntStock && stock) {
@@ -2701,10 +2779,14 @@ function throwLoose(ctx: Ctx, aim: Tile, requested?: string, power: number = FUL
     const why = whyNoRoom(b, s, flight.rest);
     if (why) refuse(why);
   }
+  const gained = p.outing?.gained[kind] ?? 0;
   if (b.params.liftables[kind]?.class === 'hand') removeItem(ctx, kind, 1, true);
   else delete p.stones!.carry;
   const key = flight.rest ? groundKey(flight.rest) : '';
-  if (flight.rest) placeLoose(b, p, key, kind);
+  if (flight.rest) {
+    placeLoose(b, p, key, kind);
+    markFinds(ctx, kind, gained - (p.outing?.gained[kind] ?? 0), [], key);
+  }
   lendStone(b, p, key, kind, tick);
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: flight.rest ?? null, ms: b.params.stones.throw_ms });
   busy(ctx, 'throw', b.params.stones.throw_ms);
@@ -2742,7 +2824,10 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   for (const g of goods) {
     // quiet: the drop event below says where the rest went
     const kept = take(ctx, g.item, g.qty, true);
-    if (kept < g.qty) layRest(ctx, g.item, g.qty - kept);
+    if (kept < g.qty) {
+      layRest(ctx, g.item, g.qty - kept);
+      markFinds(ctx, g.item, g.qty - kept);
+    }
   }
   p.carcasses = list.filter((x) => x.id !== carcassId);
   busy(ctx, 'dress', ms);
@@ -2838,6 +2923,9 @@ function spoilHuntStock(ctx: Ctx): void {
       const left = (pile[item] ?? 0) - qty;
       if (left > 0) pile[item] = left;
       else delete pile[item];
+      // the finds spoil first: what is left is hers before it is at stake
+      const finds = p.groundFinds?.[key]?.items;
+      if (finds?.[item]) finds[item] = Math.max(0, finds[item] - qty);
     }
     if (pile && Object.keys(pile).length === 0) delete p.ground![key];
     if (Object.keys(items).length === 0) delete stock.ground[key];

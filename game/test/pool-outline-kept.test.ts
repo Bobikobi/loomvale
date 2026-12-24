@@ -58,10 +58,10 @@ function rig() {
   p.blends = { gain: 1, max: 2 };
   return {
     pool,
-    frame(i: number, again = false): string[] {
+    frame(i: number, again = false, rise = 0): string[] {
       if (again) p.drawn = '';
       stamps = [];
-      pool.update(...(sceneAt(i) as Parameters<PaintedPool['update']>));
+      pool.update(...((rise ? inGrass(i, rise) : sceneAt(i)) as Parameters<PaintedPool['update']>));
       return stamps;
     },
   };
@@ -92,6 +92,44 @@ function sceneAt(i: number): unknown[] {
     { base: [0.1, 0.1, 0.2], night: 1, clock: i * 16, shadowBlur: 1.8, casters: [still('tree', 70, 55, true), still('stander', 84, 57, false), still('oak', 100, 52, true), { key: 'walker', maps, view: walker }, { key: 'her', maps, view: her, her: true }] },
   ];
 }
+
+/** Frame `i` of the walk with her and the walker in grass that cuts `rise` rows of their legs. */
+function inGrass(i: number, rise: number): unknown[] {
+  const [box, lights, world] = sceneAt(i) as [unknown, unknown, { casters: { key: string }[] }];
+  return [box, lights, { ...world, casters: world.casters.map((c) => (c.key === 'her' || c.key === 'walker' ? { ...c, rise } : c)) }];
+}
+
+describe('grass that cuts the legs lifts the shades and nothing else (grass-rise.ts)', () => {
+  it('lays the contacts of her and of a walker so many rows higher, makes no outline and no contact again', () => {
+    const { pool, frame } = rig();
+    // the walker has come into the lamp's pool by now: both have a contact
+    const f = 30;
+    for (let k = 0; k < 4; k++) frame(f, true);
+    const open = frame(f, true);
+    const { rasterLaid, contactFill } = pool.counters;
+    const cut = frame(f, false, 5);
+    expect(pool.counters).toMatchObject({ rasterLaid, contactFill });
+    expect(cut).toHaveLength(open.length);
+    const at = (s: string) => { const [place, ...what] = s.split(':'); return { x: Number(place!.split(',')[0]), y: Number(place!.split(',')[1]), what: what.join(':') }; };
+    // the pool's map holds more than one of its px to an art px: every stamp that moved went straight up by one same step
+    const moved = open.map((s, k) => [at(s), at(cut[k]!)] as const).filter(([a, b]) => a.y !== b.y || a.x !== b.x);
+    expect(moved).toHaveLength(2);
+    expect(new Set(moved.map(([a, b]) => a.y - b.y)).size).toBe(1);
+    for (const [a, b] of moved) {
+      expect(a.y - b.y).toBeGreaterThanOrEqual(5);
+      expect((a.y - b.y) % 5).toBe(0);
+      expect(b).toMatchObject({ x: a.x, what: a.what });
+    }
+  });
+
+  it('draws nothing again while the number holds', () => {
+    const { pool, frame } = rig();
+    for (let k = 0; k < 4; k++) frame(0, true, 5);
+    const drawn = pool.counters.redraw;
+    expect(frame(0, false, 5)).toHaveLength(0);
+    expect(pool.counters.redraw).toBe(drawn);
+  });
+});
 
 describe('a body whose covers moved keeps its outline', () => {
   it('stamps on every frame of a walk what a pool that kept nothing stamps', () => {

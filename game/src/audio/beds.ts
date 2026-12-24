@@ -20,6 +20,33 @@ export const INDOOR_CUTOFF = 1_300;
 /** The share of the thunder heard inside a house. */
 export const INDOOR_THUNDER = 0.4;
 
+/** The share of a place's own sound (the night, the stream, a fire outside) heard inside a house: what the roof leaves of the rain and the wind. */
+export const INDOOR_SHARE = 0.5;
+
+/** The way a sound made outside takes to the player: open to the top outside, and through a house's walls inside it, quieter and without its highs. */
+export class Walls {
+  readonly input: GainNode;
+  private readonly tone: BiquadFilterNode;
+  private sheltered = false;
+
+  constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
+    this.input = context.createGain();
+    this.tone = context.createBiquadFilter();
+    this.input.gain.value = 1;
+    this.tone.type = 'lowpass';
+    this.tone.frequency.value = context.sampleRate / 2;
+    this.input.connect(this.tone).connect(destination);
+  }
+
+  set(sheltered: boolean): void {
+    if (sheltered === this.sheltered) return;
+    this.sheltered = sheltered;
+    const now = this.context.currentTime;
+    this.input.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
+    this.tone.frequency.setTargetAtTime(sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2, now, WEATHER_GLIDE);
+  }
+}
+
 /** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house half the gain, and the band stays low: a gust swells there and never whistles. */
 export function windBedOf(wind: number, sheltered: boolean): { gain: number; band: number } {
   return sheltered ? { gain: wind * 0.16, band: 260 + wind * 420 } : { gain: wind * 0.32, band: 260 + wind * 940 };
@@ -53,15 +80,17 @@ export class BedPlayer {
   private prowls: ReturnType<typeof setTimeout> | null = null;
   private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
 
+  /** `place`: where the beds of the place itself go (through a house's walls); the rain and the wind know their own way through a roof. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
+    place: AudioNode = destination,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
       const pan = context.createStereoPanner();
       gain.gain.value = 0;
-      gain.connect(pan).connect(destination);
+      gain.connect(pan).connect(place);
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }

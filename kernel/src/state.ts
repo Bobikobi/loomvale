@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.61.0';
+export const KERNEL_VERSION = '0.63.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -30,6 +30,9 @@ export const FLAME_TOUCH_KERNEL = '0.54.0';
 
 /** The first kernel whose weather is the world's, one sky for every player (sky.ts): before it each player's own key drew it, so a reed picked in the rain replays differently (a replay break). */
 export const ONE_SKY_KERNEL = '0.61.0';
+
+/** The first kernel where a find put down and picked up again is still at stake on the walk (G33): a fall after it takes what an older log kept (a replay break). */
+export const FIND_DOWN_KERNEL = '0.63.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -119,6 +122,12 @@ export interface Outing {
   /** places first found on this outing and not yet counted (G63): they join `Player.explored` when it ends safe, and a fall drops them */
   found?: string[];
   /** finds that come once, taken on this outing and still in the bag: a fall lays them in the pack, and from there they go back to their spot */
+  once?: OnceFind[];
+}
+
+/** What of one pile the world gave and nobody has brought home yet: how many of each item, and the ones that come once. No more than the pile holds. */
+export interface GroundFinds {
+  items: Record<string, number>;
   once?: OnceFind[];
 }
 
@@ -274,6 +283,8 @@ export interface Player {
   camp: string[];
   rep: Record<string, number>;
   quests: Record<string, 'active' | 'done'>;
+  /** the characters whose one free dish this player has eaten (`npc.treat`, kernel 0.62), sorted; absent until the first, so an older save reads as none */
+  treated?: string[];
   /** riddle steps solved, "<quest id>#<step index>", sorted */
   solved: string[];
   /** the work clothes by place: their effects count. A worn item stays in the bag. */
@@ -304,6 +315,8 @@ export interface Player {
   ground?: Record<string, Record<string, number>>;
   /** uses already taken from a tool that lies on the ground, by tile and item: a tool put down worn is picked up worn. Absent until the first */
   groundWear?: Record<string, Record<string, number>>;
+  /** what of a pile is a find not brought home, by tile (`groundKey`): picked up on a walk it is at stake again (G33). Absent until the first */
+  groundFinds?: Record<string, GroundFinds>;
   /** animals taken and not yet dressed, oldest first; absent in a save from before the hunt */
   carcasses?: Carcass[];
   /** how many animals have fallen in this game: the next carcass takes the number after */
