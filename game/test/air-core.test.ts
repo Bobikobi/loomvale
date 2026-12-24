@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, HAZE_MOTE, bothEndsLit, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, smokeChimney, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -22,7 +22,7 @@ const FULL = ambientOf({ motion: true, motionFull: true });
 describe('the kinds', () => {
   test('wear the smooth air prefix and take their colours from the shared ramps', () => {
     const steps = new Set(RAMPS.flat());
-    for (const spec of [MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
+    for (const spec of [MOTE, HAZE_MOTE, DUST, FLY, SMOKE, CAMP_SMOKE, CHIMNEY_SMOKE, EMBER, CAMP_EMBER, POP, GLINT]) {
       expect(spec.key.startsWith(AIR_PREFIX)).toBe(true);
       const { ink, heart, sheen, rays } = spec.glow;
       for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, rays, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
@@ -76,7 +76,7 @@ describe('the kinds', () => {
       expect(spec.glow.heart, spec.key).toBeUndefined();
       expect(spec.glow.rays, spec.key).toBeUndefined();
     }
-    for (const spec of [MOTE, DUST]) {
+    for (const spec of [MOTE, HAZE_MOTE, DUST]) {
       // a solid speck: the soft edge is under a third of its radius, about a screen px
       expect(spec.glow.core, spec.key).toBeGreaterThanOrEqual(0.6);
       expect(spec.glow.across * PAINTED_SCREEN_PX_PER_ART_PX, spec.key).toBeLessThanOrEqual(8.0001);
@@ -155,6 +155,10 @@ describe('a flight', () => {
     flight.step(1000, false, () => [0, 0]);
     expect(flight.slots.filter(Boolean)).toHaveLength(1);
     flight.step(MOTE.life[1] + 1, false, () => [0, 0]);
+    // a place that gives none (a speck of the haze over a shaded ground) takes its turn and puts nothing in the air
+    const none = new AirFlight(HAZE_MOTE, FULL.motes, seeded(3));
+    none.step(0, true, () => undefined);
+    expect(none.slots.filter(Boolean)).toHaveLength(0);
     expect(flight.slots.filter(Boolean)).toHaveLength(0);
   });
 });
@@ -323,5 +327,18 @@ describe('the bodies: a leaf and a butterfly', () => {
     const a = born(BUTTERFLY, 1, 1000);
     const b = born(BUTTERFLY, 1, 1333);
     expect(bodyAt(a, BUTTERFLY, a.born + 100)!.wide).not.toBeCloseTo(bodyAt(b, BUTTERFLY, b.born + 100)!.wide, 3);
+  });
+});
+
+describe('a speck of the haze', () => {
+  test('is born only where both ends of its way are lit, and a turn that finds none gives none', () => {
+    const shaded = (x: number): boolean => x > 100;
+    const p = { born: 0, life: 5000, x: 95, y: 0, vx: 2, vy: -4, ground: 10 };
+    expect(bothEndsLit(p, shaded)).toBe(false);
+    expect(bothEndsLit({ ...p, vx: -2 }, shaded)).toBe(true);
+    expect(bothEndsLit({ ...p, x: 101, vx: -2 }, shaded)).toBe(false);
+    const none = new AirFlight(HAZE_MOTE, { every: 10, cap: 5 }, seeded(1), () => false);
+    for (let t = 0; t < 200; t += 10) none.step(t, true, () => [0, 0]);
+    expect(none.alive(200)).toBe(false);
   });
 });

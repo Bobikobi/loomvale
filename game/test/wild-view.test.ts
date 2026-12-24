@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { THINK_MS, type Creature } from '@game/kernel';
 import { creatureFrame, type CreatureSprites } from '../src/clips';
-import { wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildSplitSheets, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
+import { CROWN_REACH, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildSplitSheets, wildIdleElapsed, wildIdleTime, wildPose, wildRuns, wildSheet, wildTurnDir, wildVerb, FLIGHT_EASE_MS, TURN_STEP_MS, type WildEased } from '../src/wild-view';
 import { footRows } from '../src/cast';
 import params from '../../content/core/params.json';
 
@@ -220,6 +220,72 @@ describe('drawn bird flight', () => {
     expect(footRows(row, { base: -12 }, row)).toEqual(footRows(row, { base: -20 }, row));
     expect(footRows(row, { base: -12 }, row).shadow).toBe(row);
     expect(footRows(row, { base: -12 }).shadow).toBe(row - 12);
+  });
+});
+
+describe('a bird goes up into a crown in the rain and comes out of it', () => {
+  const T = 16;
+  const lead = 150;
+  const last = 1000;
+  const path = wildDrawnAt(animal({ path: [[6, 5], [7, 5], [8, 5]], c: { at: [8, 5], state: 'ROOST' } }), last);
+  const tile = [8, 5] as const;
+  /** a crown a third of a tile beside its tile's middle, a tile and a half up */
+  const crown = { x: 8.8, y: 4.5, foot: 6.2 };
+  const HEIGHT = 5;
+  const feet = (tx: number, ty: number) => [(tx + 0.5) * T, (ty + 1) * T] as const;
+  const drawn = (tx: number, ty: number, up: number) => {
+    const [x, y] = feet(tx, ty);
+    return wildCrownPlacement(x, wildFlightPlacement(x, y, HEIGHT * up), crown, tile, up, T);
+  };
+
+  test('it is a flight as an escape is, in the kernel and in the sheet it asks for', () => {
+    const start = wildFlightAt(undefined, 'ROOST', last, path, last, 0, lead, () => HEIGHT)!;
+    expect(start).toMatchObject({ start: 0, height: HEIGHT });
+    expect(wildFlightLift(start, last, 0, lead, 75)).toBe(0);
+    expect(wildVerb('walk', 'ROOST')).toBe('run');
+  });
+
+  test('one that comes out is on the wing from its first frame', () => {
+    const out = wildFlightAt(undefined, 'ROOST', last, path, last, 5_000, lead, () => HEIGHT, true)!;
+    expect(wildFlightLift(out, last, 5_000, lead, 75)).toBe(HEIGHT);
+  });
+
+  test('one that is down within the think it came out in is seen to fly down all the same', () => {
+    const out = wildFlightAt(undefined, 'IDLE', last, path, last, 5_000, lead, () => HEIGHT, true)!;
+    expect(out.end).toBe(last + THINK_MS);
+    expect(wildFlightLift(out, last, 5_000, lead, 75)).toBe(HEIGHT);
+    expect(wildFlightLift(out, last + THINK_MS - 1, 5_000 + THINK_MS - 1, lead, 75)).toBeLessThan(1);
+    expect(wildFlightAt(out, 'IDLE', last, path, last + THINK_MS, 5_000 + THINK_MS, lead, () => HEIGHT)).toBeUndefined();
+  });
+
+  test('over its tile its middle is at the middle of the crown and behind its leaves; out of reach nothing is changed', () => {
+    const there = drawn(8, 5, 1);
+    expect(there.near).toBe(1);
+    expect(there.x).toBeCloseTo(crown.x * T);
+    expect(there.y - HEIGHT / 2).toBeCloseTo(crown.y * T);
+    expect(there.depth).toBeLessThan(crown.foot * T);
+    expect(there.depth).toBeGreaterThan(crown.foot * T - 1);
+    expect(there.ground[1]).toBe(6 * T);
+    const [x, y] = feet(8 - CROWN_REACH, 5);
+    const place = wildFlightPlacement(x, y, HEIGHT);
+    expect(wildCrownPlacement(x, place, crown, tile, 1, T)).toEqual({ x, near: 0, ...place });
+  });
+
+  test('it rises there without a jump, and is on the ground beside the tree when it takes off or lands', () => {
+    let was = drawn(4, 5, 1);
+    for (let tx = 4; tx <= 8; tx += 0.02) {
+      const at = drawn(tx, 5, 1);
+      expect(Math.hypot(at.x - was.x, at.y - was.y)).toBeLessThan(0.02 * T * 1.9);
+      expect(at.y).toBeLessThanOrEqual(was.y + 1e-9);
+      was = at;
+    }
+    const down = drawn(7, 5, 1e-9);
+    expect(down.y).toBeCloseTo(6 * T, 5);
+    expect(down.x).toBeCloseTo(7.5 * T, 5);
+  });
+
+  test('a land that names no crown has one over every tile', () => {
+    expect(crownOver([3, 4])).toEqual({ x: 3.5, y: 3.75, foot: 5 });
   });
 });
 

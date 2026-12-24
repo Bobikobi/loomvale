@@ -19,6 +19,7 @@
     "painted:pieces": "tsx tools/src/painted-pieces.ts",
     "painted:crowns": "tsx tools/src/node-crowns.ts",
     "painted:walls": "tsx tools/src/painted-walls.ts",
+    "painted:shelter": "tsx tools/src/shelter-trees.ts",
     "values": "tsx tools/src/cli.ts values",
     "world:lock": "tsx tools/src/cli.ts lock",
     "bundle": "tsx tools/src/cli.ts bundle",
