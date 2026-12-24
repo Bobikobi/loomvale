@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { grownAlready, markWood, regrow, wholeOf } from '../src/painted-still';
+import { grownAlready, markWood, regrow, wholeOf, type Pixels } from '../src/painted-still';
 
 describe('the stored still water grown to the painted shore', () => {
   // 10 x 6 texels of 4 scene px: water in the four left columns, the plate's shallows two texels wider, sand after them
@@ -78,8 +78,19 @@ describe('the stored still water grown to the painted shore', () => {
     }
     const stands = new Uint8Array(w * h);
     expect(markWood(stands, bed, mask, ground, w, h)).toBe(64);
-    expect([stands[10 * w + 10], stands[10 * w + 30]]).toEqual([1, 0]);
+    expect([stands[10 * w + 10], stands[10 * w + 30]]).toEqual([2, 0]);
     expect(mask[10 * w + 10]).toBe(1);
+    // in the field the wood's own texels hold no water, and the water past its line reads the thing, not a bank
+    const px4 = (f: (x: number, y: number) => readonly number[]): Pixels => {
+      const data = new Uint8ClampedArray((w / 4) * (h / 4) * 4);
+      for (let i = 0; i < data.length / 4; i++) data.set(f(i % (w / 4), Math.floor(i / (w / 4))), i * 4);
+      return { width: w / 4, height: h / 4, data };
+    };
+    const wetBed = px4((x) => (x < 1 ? [16, 40, 16, 255] : [0, 0, 0, 0]));
+    const grown = regrow(wetBed, wetBed, ground, w, h);
+    expect(grown.wood).toBe(64);
+    expect(grown.field[(2 * 10 + 2) * 4 + 3]).toBe(0);
+    expect(grown.water[2 * 10 + 2]).toBe(1);
   });
 
   test('a field that is not this tool\'s own work is taken', () => {

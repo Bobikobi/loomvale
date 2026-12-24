@@ -23,7 +23,7 @@ const TEXEL = 4;
 /** texels a new piece of water looks for its neighbour's depth: as far as the water can grow */
 const REACH = Math.ceil((2 * SHALLOWS.reach + SHALLOWS.wet.reach) / TEXEL);
 /** the sha256 of a stored field that is this tool's own work: grown again it would creep further up the sand (5,513 scene px on the valley) and its tone would fade twice, so it is refused */
-export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', 'a98f984f8eac47c14de0994771a35a7edee400ecf07be4cf0454828ad59c747b'];
+export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', '7e4f58c821daf94b131897a53d0bed997c1fab52a56aabed6a7085718d7fe39c'];
 export const grownAlready = (file: Uint8Array): boolean => GROWN.includes(createHash('sha256').update(file).digest('hex'));
 
 /** One picture per unit laid into the whole land, RGBA. A unit's file may be wider than the unit (the last column is padded), so a row is read at the file's own width. */
@@ -50,8 +50,8 @@ export interface Pixels {
 
 /**
  * Wood and stone among what the growth took for wet sand: a grey patch of at least `size` scene px (its median red at most `grey` over blue) with a dark drawn line (no channel over `line`) on `rim` or more
- * of its dry rim. Wet sand has no such line and lies browner. Marked in `stands`: the patch stays in the mask as a thing that stands in the water, so the wave does not run over it and the water beside it does
- * not take its light.
+ * of its dry rim. Wet sand has no such line and lies browner. Marked in `stands` with 2: a thing that stands in the water, so the water beside it
+ * does not take its light, and no water at all in a texel that is less than half water without it (regrow).
  */
 export const WOOD = { size: 24, grey: 20, line: 84, rim: 0.4, blueOverRed: 30, greenOverRed: 6 } as const;
 export function markWood(stands: Uint8Array, bed: Uint8Array, mask: Uint8Array, plate: Uint8ClampedArray, sw: number, sh: number): number {
@@ -82,7 +82,7 @@ export function markWood(stands: Uint8Array, bed: Uint8Array, mask: Uint8Array, 
     }
     if (run.length < WOOD.size || line < WOOD.rim * dry || !dry) continue;
     if (run.map(over).sort((a, b) => a - b)[run.length >> 1]! > WOOD.grey) continue;
-    for (const i of run) stands[i] = 1;
+    for (const i of run) stands[i] = 2;
     marked += run.length;
   }
   return marked;
@@ -123,7 +123,19 @@ export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: 
   for (let i = 0; i < label.length; i++) if (label[i] && ramp.data[i * 4 + 3]! >= 128) votes[label[i]!]!.set(ramp.data[i * 4 + 1]!, (votes[label[i]!]!.get(ramp.data[i * 4 + 1]!) ?? 0) + 1);
   const strength = votes.map((v) => [...v].sort((a, b) => b[1] - a[1])[0]?.[0]);
   for (let i = 0; i < label.length; i++) if (label[i] && strength[label[i]!] !== undefined) deep[i * 4 + 1] = strength[label[i]!]!;
-  return { added, wood, field: fieldPixels(f), ramp: deep, water: f.water };
+  // the distances are taken with the wood standing in the water, so no foam rings it as a bank; then the wood itself is let go: no water is drawn on it
+  const drawn = f.water.slice();
+  for (let i = 0; i < drawn.length; i++) {
+    let wood = 0;
+    let water = 0;
+    for (let k = 0; k < TEXEL * TEXEL; k++) {
+      const p = (Math.floor(i / f.w) * TEXEL + (k >> 2)) * sw + (i % f.w) * TEXEL + (k & 3);
+      if (stands[p] === 2) wood++;
+      else if (mask[p]) water++;
+    }
+    if (wood && water * 2 < TEXEL * TEXEL) drawn[i] = 0;
+  }
+  return { added, wood, field: fieldPixels({ ...f, water: drawn }), ramp: deep, water: f.water };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
