@@ -67,7 +67,7 @@ describe('the lake by day', () => {
     expect(lightOf(1050).noon).toBeLessThan(0.01);
   });
 
-  test('from 17:30 to 20:00 the lake turns slowly from teal toward the night, one way, and is no grey veil', () => {
+  test('the lake turns slowly from teal toward the night and from the night to teal, one way, and is no grey veil', () => {
     const { low } = DAY;
     // the shader's maths for a low sun (dayHue) on the ramp's lower half, over the painted water that takes its place at dusk, through the hour's grade
     const c = [0.18, 0.39, 0.39] as const;
@@ -75,8 +75,9 @@ describe('the lake by day', () => {
       const l = lightOf(minute);
       const mean = (l.light[0] + l.light[1] + l.light[2]) / 3;
       const warm = Math.max(l.warm - low.warm, 0);
-      const dusk = Math.min(1, Math.max(0, (low.dusk[0] - mean) / (low.dusk[0] - low.dusk[1])));
-      const eve = [Math.min(c[0], (low.red - low.redWarm * warm) * c[1]), c[1], c[2] * (1 - low.blueWarm * warm * warm + low.blueDusk * dusk)];
+      const back = l.dir[0] > 0 ? low.dawn : low.dusk;
+      const blue = back[2] * Math.min(1, Math.max(0, (back[0] - mean) / (back[0] - back[1])));
+      const eve = [Math.min(c[0], (low.red - low.redWarm * warm) * c[1]), c[1], c[2] * (1 - low.blueWarm * warm * warm + blue)];
       expect(step(0, low.gone, l.noon)).toBe(0);
       const night = nightOf(l.light);
       const painted = [0.02, 0.24, 0.35].map((x, i) => x * l.light[i]! * l.hold[i]!);
@@ -90,6 +91,15 @@ describe('the lake by day', () => {
       expect(q.sat).toBeGreaterThan(0.48);
       if (i === 0) continue;
       const turn = q.hue - quarters[i - 1]!.hue;
+      expect(turn).toBeGreaterThan(-1);
+      expect(turn).toBeLessThan(6);
+    }
+    // the morning, from the hour the day's water is seen (5:45) to 7:30: the other way round
+    const dawn = Array.from({ length: 8 }, (_, i) => seen(345 + 15 * i));
+    for (const [i, q] of dawn.entries()) {
+      expect(q.sat).toBeGreaterThan(0.48);
+      if (i === 0) continue;
+      const turn = dawn[i - 1]!.hue - q.hue;
       expect(turn).toBeGreaterThan(-1);
       expect(turn).toBeLessThan(6);
     }

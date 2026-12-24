@@ -34,10 +34,11 @@ export type DayNumbers = {
   shore: { reach: number; every: number; speed: number; gap: number; stands: number; stray: number; bank: number; k: number; foam: number };
   /**
    * A low sun (whole where uNoon is 0, gone where it passes `gone`: 09:30 to 16:00, so the picked 13:00 is not touched). The lake is lit by the hour's mean light, not by its colour: the red is at most `red` of the green,
-   * less `redWarm` for each step of the sun's warmth over `warm`, and the blue loses `blueWarm` of itself times the square of the same, since the hour's grade turns the water toward blue as the sun reddens. From a mean light of `dusk[0]` to `dusk[1]`
-   * (19:30 to 19:50) the blue gains `blueDusk`: there the grade's own water band (grade-shader.ts) starts to turn the water back toward green.
+   * less `redWarm` for each step of the sun's warmth over `warm`, and the blue loses `blueWarm` of itself times the square of the same, since the hour's grade turns the water toward blue as the sun reddens. The blue comes back by a third
+   * number of `dusk` as the mean light falls from the first to the second (19:30 to 19:50: there the grade's own water band, grade-shader.ts, starts to turn the water toward green), and by that of `dawn` in the morning (the sun's screen
+   * direction, `uL.x`, is above 0 till noon), over a longer span, so the night's blue leaves the lake slowly.
    */
-  low: { gone: number; warm: number; red: number; redWarm: number; blueWarm: number; blueDusk: number; dusk: V2 };
+  low: { gone: number; warm: number; red: number; redWarm: number; blueWarm: number; dusk: readonly [number, number, number]; dawn: readonly [number, number, number] };
 };
 
 export const DAY: DayNumbers = {
@@ -52,7 +53,7 @@ export const DAY: DayNumbers = {
   gather: { lo: 0.04, hi: 1, cut: 0.65 },
   chain: { cell: [34, 22], share: 1, len: 8, slope: 0.45, life: 5, k: 1.6, bright: 3 },
   shore: { reach: 22, every: 10, speed: 2, gap: 37, stands: 0.55, stray: 5, bank: 0.6, k: 0.9, foam: 1.2 },
-  low: { gone: 0.6, warm: 0.47, red: 0.44, redWarm: 0.45, blueWarm: 1.05, blueDusk: 0.38, dusk: [0.605, 0.52] },
+  low: { gone: 0.6, warm: 0.47, red: 0.44, redWarm: 0.45, blueWarm: 1.05, dusk: [0.605, 0.52, 0.38], dawn: [0.9, 0.5, 0.36] },
 };
 
 /** a number as the shader's text: never without a point */
@@ -166,13 +167,14 @@ export function dayBody(D: DayNumbers, thing: V2): string {
 
 /**
  * The hue of the day's colour under the hour's light, after dayBody and for the lights' pass alone. By a high sun the colour takes the painted water's own hold (`uHold`, look.ts waterHoldTwilight), gated to exactly nothing at 13:00, the hour
- * the look was picked at. By a low sun it goes its own way (`low`), so the lake is no grey veil at 17:30 and moves slowly from teal toward the night's blue until 20:30, with no swing to slate blue and back at 19:30.
+ * the look was picked at. By a low sun it goes its own way (`low`), so the lake is no grey veil at 17:30 and moves slowly from teal toward the night's blue until 20:30, and back from it in the morning, with no swing to slate blue and back at 19:30.
  */
 export function dayHue(D: DayNumbers): string {
   const { low } = D;
   return `    float wMean = (uLight.x + uLight.y + uLight.z) / 3.0;
     float wWarm = max(uWarm - ${f(low.warm)}, 0.0);
-    vec3 wEve = vec3(min(wCol.r, (${f(low.red)} - ${f(low.redWarm)} * wWarm) * wCol.g), wCol.g, wCol.b * (1.0 - ${f(low.blueWarm)} * wWarm * wWarm + ${f(low.blueDusk)} * clamp((${f(low.dusk[0])} - wMean) / ${f(low.dusk[0] - low.dusk[1])}, 0.0, 1.0))) * wMean / max(uLight, vec3(0.001));
+    vec3 wBack = uL.x > 0.0 ? ${v(low.dawn)} : ${v(low.dusk)};
+    vec3 wEve = vec3(min(wCol.r, (${f(low.red)} - ${f(low.redWarm)} * wWarm) * wCol.g), wCol.g, wCol.b * (1.0 - ${f(low.blueWarm)} * wWarm * wWarm + wBack.z * clamp((wBack.x - wMean) / (wBack.x - wBack.y), 0.0, 1.0))) * wMean / max(uLight, vec3(0.001));
     wCol = mix(wCol * mix(vec3(1.0), uHold, smoothstep(0.0, 0.05, abs(uHold.r - 1.0))), wEve, 1.0 - smoothstep(0.0, ${f(low.gone)}, uNoon));
 `;
 }
