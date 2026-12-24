@@ -88,6 +88,8 @@ try {
   await free('at the place');
   await page.eval(`(() => { const g = __game, p = g.session.state.player; p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; g.session.facing = '${facing}'; g.world.look = '${facing}'; g.world.faceFrame(); g.world.refresh(); return 1; })()`);
   await free('with the torch');
+  // her lantern: the game lights it with the first dark's box, and the placing (world.bind) puts it out again
+  if (await page.eval<boolean>(`__game.world.night > 0.15`)) { await page.eval(`(void __game.world.lightLantern(), 1)`); await frames(10); }
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
   await frames(30);
