@@ -89,9 +89,14 @@ describe('one animal in the rain', () => {
     for (let i = 0; i < 300; i++) {
       const from: Tile = [rnd(30), rnd(30)];
       const to: Tile = [rnd(30), rnd(30)];
-      const way = airWay(from, to).reverse();
+      const way = airWay(from, to, OPEN.open).reverse();
+      if (from.join() === to.join()) {
+        expect(way.length).toBe(2);
+        expect(way[1]).toEqual(to);
+        continue;
+      }
       expect(way.length).toBe(Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]));
-      if (way.length) expect(way.at(-1)).toEqual(to);
+      expect(way.at(-1)).toEqual(to);
       let turns = 0;
       let was: string | undefined;
       let at = from;
@@ -103,6 +108,53 @@ describe('one animal in the rain', () => {
       }
       expect(turns).toBeLessThanOrEqual(1);
     }
+  });
+
+  test('a deer goes round a long wall to the one tree behind it, and starts again after it raised its head on the way', () => {
+    const rows = field(41).map((row, y) => (y === 22 ? `${row.slice(0, 14)}${'#'.repeat(20)}${row.slice(34)}` : row));
+    const map = grid(rows);
+    const c = standing();
+    const shelter = trees([20, 24]);
+    for (let i = 0; i < 40; i++) {
+      think(DEER, c, view(map, { anchorAt: HOME, tick: i * THINK_MS, rain: true, shelter, noises: i === 3 ? [{ at: [18, 20], r: 5 }] : [] }));
+      if (i === 3) expect(c.state).toBe('ALERT');
+      expect(map.open(c.at[0], c.at[1])).toBe(true);
+    }
+    expect(c.at).toEqual([20, 24]);
+    expect(c.cover).toEqual([20, 24]);
+  });
+
+  test('a bird on the only tree of its roam goes up into it, seen to fly', () => {
+    const c = standing();
+    const v = { rain: true, shelter: trees([20, 20]) };
+    thinks(CROW, c, 1, v);
+    expect(c.trail).toEqual([[20, 19], [20, 20]]);
+    expect([c.state, c.under ?? false]).toEqual(['ROOST', false]);
+    thinks(CROW, c, 1, v, 1);
+    expect(c.under).toBe(true);
+  });
+
+  test('a bird on the wing to its tree or down from it still turns away from a crash and from her', () => {
+    for (const cover of [[32, 20] as Tile, undefined]) {
+      for (const why of ['her', 'trunk'] as const) {
+        const c = standing({ at: [22, 20], state: 'ROOST', way: airWay([22, 20], [32, 20], OPEN.open), ...(cover ? { cover } : {}) });
+        let fled = false;
+        for (let i = 0; i < 3 && !fled; i++) {
+          think(CROW, c, view(OPEN, { anchorAt: HOME, tick: i * THINK_MS, rain: !!cover, shelter: trees([32, 20]),
+            ...(why === 'her' ? { player: player([26, 20], 5) } : { noises: [{ at: [26, 20] as Tile, r: WILD.loud }] }) }));
+          fled = c.state === 'FLEE';
+        }
+        expect(fled, `${why}, ${cover ? 'up' : 'down'}`).toBe(true);
+        expect(c.way).toBeUndefined();
+      }
+    }
+  });
+
+  test('one left on the wing when nobody was near is at its own place again, not where it flew', () => {
+    const c = standing({ at: [24, 20], state: 'ROOST', way: [[26, 20], [25, 20]], cover: [26, 20] });
+    settle(CROW, c, view(OPEN, { anchorAt: HOME }));
+    expect(c.at).toEqual(HOME);
+    expect([c.state, c.way, c.cover]).toEqual(['IDLE', undefined, undefined]);
   });
 
   test('her walking up puts each of them off its tree, and a trunk coming down does', () => {

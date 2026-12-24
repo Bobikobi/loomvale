@@ -624,28 +624,36 @@ function shelter(kind: WildKind, c: Creature, view: WildView): boolean {
     enterQuiet(kind, c, 'WANDER', view);
     return true;
   }
-  if (!c.cover) {
-    if (view.tick < (c.coverAfter ?? 0)) return false;
-    const tree = (kind.shelters === 'up' ? crownUp : coverUnder)(kind, c, view);
-    if (!tree) return treeless(c, view);
+  if (!c.cover && view.tick < (c.coverAfter ?? 0)) return false;
+  if (kind.shelters === 'up') {
+    const tree = crownUp(kind, c, view);
+    const way = tree && airWay(c.at, tree, view.open);
+    if (!way?.length) return treeless(c, view);
+    enter(c, 'ROOST', view);
+    delete c.target;
     c.cover = tree;
-    if (kind.shelters === 'up') {
-      enter(c, 'ROOST', view);
-      delete c.target;
-      fly(c, tree, view);
-      return true;
+    c.way = way;
+    fly(c, view);
+    return true;
+  }
+  if (c.cover && same(c.at, c.cover) && (c.state === 'IDLE' || c.state === 'GRAZE')) return false;
+  // a head raised on the way ends the walk: it looks for the nearest tree again from where it stands
+  if (!c.way) {
+    const way = coverUnder(kind, c, view);
+    if (!way) return treeless(c, view);
+    if (c.state !== 'WANDER') enter(c, 'WANDER', view);
+    c.way = way;
+    c.cover = c.target = way.length ? [way[0]![0], way[0]![1]] : [c.at[0], c.at[1]];
+  }
+  for (let n = stepsToMove(c, view.pace.walk); n > 0 && c.way.length; n--) {
+    const t = c.way.pop()!;
+    if (view.open(t[0], t[1])) moveTo(c, t);
+    else {
+      treeless(c, view);
+      break;
     }
   }
-  if (same(c.at, c.cover)) {
-    if (c.state === 'IDLE' || c.state === 'GRAZE') return false;
-  } else {
-    if (c.state !== 'WANDER') enter(c, 'WANDER', view);
-    c.target = [c.cover[0], c.cover[1]];
-    const went = walk(c, c.target, view.pace.walk, view);
-    if (went === 'on') return true;
-    if (went === 'stuck') treeless(c, view);
-  }
-  enterQuiet(kind, c, 'IDLE', view);
+  if (!c.cover || !c.way.length) enterQuiet(kind, c, 'IDLE', view);
   return true;
 }
 
@@ -656,23 +664,17 @@ function treeless(c: Creature, view: WildView): false {
   return false;
 }
 
-/** Sets a bird's way through the air, when it is given one, and flies this think's part of it. */
-function fly(c: Creature, to: Tile | undefined, view: WildView): void {
-  if (to) c.way = airWay(c.at, to);
+/** Flies this think's part of a bird's way through the air. */
+function fly(c: Creature, view: WildView): void {
   for (let n = stepsToMove(c, view.pace.run); n > 0 && c.way?.length; n--) moveTo(c, c.way.pop()!);
 }
 
 /**
- * A bird in the rain. It flies to its tree and is in the crown, out of sight, from the think after it got there, so its last tiles are seen. There it
- * keeps its senses: what would have put it up from the ground, after the same count, puts it up out of the crown. When the rain is over it flies down to
+ * A bird in the rain. It flies to its tree and is in the crown, out of sight, from the think after it got there, so its last tiles are seen. On the wing and
+ * in the crown it keeps its senses: what would have put it up from the ground, after the same count, sends it off. When the rain is over it flies down to
  * open ground near by.
  */
 function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: Notice | undefined, loudAt: Tile | undefined): void {
-  if (c.way?.length) {
-    fly(c, undefined, view);
-    if (!c.way.length && !c.cover) enterQuiet(kind, c, 'IDLE', view);
-    return;
-  }
   // out of its hours it sleeps where it sits, as it does at its perch, and comes down in the morning
   const isAwake = awake(kind, view.hour);
   const near = n && c.count >= threshold(n.dd, n.r) + WILD.alertMore && canFlee(c, n.at) ? n.at : undefined;
@@ -680,6 +682,11 @@ function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: No
   if (from) {
     c.under = false;
     return enterFlee(kind, c, from, view, out);
+  }
+  if (c.way?.length) {
+    fly(c, view);
+    if (!c.way.length && !c.cover) enterQuiet(kind, c, 'IDLE', view);
+    return;
   }
   if (view.rain || !isAwake) {
     c.under = true;
@@ -689,8 +696,9 @@ function roost(kind: WildKind, c: Creature, view: WildView, out: ThinkOut, n: No
   c.under = false;
   const lands = view.lands ?? view.open;
   const ground = ringTiles(c.at, WILD.roostFlight, 8).filter((t) => lands(t[0], t[1]) && d2(t, view.anchorAt) <= kind.roam * kind.roam && !avoids(c, view.tick, t));
-  fly(c, ground.length ? ground[roll(c, view, ground.length)] : view.anchorAt, view);
-  if (!c.way?.length) enterQuiet(kind, c, 'IDLE', view);
+  c.way = airWay(c.at, ground.length ? ground[roll(c, view, ground.length)]! : view.anchorAt, lands);
+  fly(c, view);
+  if (!c.way.length) enterQuiet(kind, c, 'IDLE', view);
 }
 
 /** The quiet states' own beats when nothing moved them (HUNTING 2). */
@@ -783,15 +791,17 @@ export function settle(kind: WildKind, c: Creature, view: WildView): void {
     rest(kind, c, view);
     return;
   }
-  if (c.under || d2(c.at, view.anchorAt) > kind.roam * kind.roam) c.at = [view.anchorAt[0], view.anchorAt[1]];
+  // a bird that was on the wing (ROOST) may have been over water or a wall
+  if (c.under || c.state === 'ROOST' || d2(c.at, view.anchorAt) > kind.roam * kind.roam) c.at = [view.anchorAt[0], view.anchorAt[1]];
   c.under = false;
   enter(c, 'IDLE', view);
   c.left = 2;
   // in the rain it has long been at its tree
-  const tree = !view.rain ? undefined : kind.shelters === 'up' ? crownUp(kind, c, view) : kind.shelters && coverUnder(kind, c, view);
+  if (!view.rain || !kind.shelters) return;
+  const tree = kind.shelters === 'up' ? crownUp(kind, c, view) : coverUnder(kind, c, view)?.[0] ?? (view.shelter?.(c.at[0], c.at[1]) ? c.at : undefined);
   if (!tree) return;
   c.at = [tree[0], tree[1]];
-  c.cover = tree;
+  c.cover = [tree[0], tree[1]];
   if (kind.shelters !== 'up') return;
   enter(c, 'ROOST', view);
   c.under = true;

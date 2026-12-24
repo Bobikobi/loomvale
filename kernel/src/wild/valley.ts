@@ -187,9 +187,15 @@ function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
 }
 
 /** The tree tiles free for an animal: the map's grove, where the land draws a tree over it, less those another that shelters the same way has. */
-function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnimal, crowns: ReadonlySet<number> | undefined): (x: number, y: number) => boolean {
-  const had = world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
-  return (x, y) => tagAt(bundle.map, x, y) === 'grove' && (!crowns || crowns.has(y * bundle.map.width + x)) && !had.some((t) => t[0] === x && t[1] === y);
+function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnimal): (x: number, y: number) => boolean {
+  const { map } = bundle;
+  // worked out only when it looks for a tree, which one that has its own does not
+  let had: Tile[] | undefined;
+  return (x, y) => {
+    if (tagAt(map, x, y) !== 'grove' || (world.crowns && !world.crowns.includes(y * map.width + x))) return false;
+    had ??= world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
+    return !had.some((t) => t[0] === x && t[1] === y);
+  };
 }
 
 /** The public behaviour draw for the map and the valley day: the same animal's two days do not walk alike (DECISIONS 2026-10-30). */
@@ -220,7 +226,6 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;
   const dry = world.dry ? new Set(world.dry) : undefined;
-  const crowns = world.rain?.on && world.crowns ? new Set(world.crowns) : undefined;
   const broken = brokenFootprints(bundle, state);  // the player's restores change only by an action, never inside one step
   const player = state.player.at;
   const noise = noiseRadius(bundle, sense.gait);
@@ -251,7 +256,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         },
         // tall grass and bushes are no tile tag yet: no cover, so sight is never cut short (HUNTING 3)
         cover: () => false,
-        ...(kind.shelters && mindsRain(world, a.c, now) ? { rain: true, shelter: treesFor(bundle, world, kind, a, crowns) } : {}),
+        ...(kind.shelters && mindsRain(world, a.c, now) ? { rain: true, shelter: treesFor(bundle, world, kind, a) } : {}),
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],

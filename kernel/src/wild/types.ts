@@ -105,7 +105,7 @@ export interface Creature {
   cover?: Tile;
   /** game ms before which it does not look for a tree again: there was none for it */
   coverAfter?: number;
-  /** ROOST: the rest of its way through the air, in reverse order for stepping */
+  /** the rest of its way to the tree it shelters at, or of a bird's down from it, in reverse order for stepping */
   way?: Tile[];
   /** the tile it bolts from at its next think (the flush, a later pull request) */
   flushed?: [number, number];
