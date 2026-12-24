@@ -43,6 +43,14 @@ export const FIRE_ANSWER_LOOK = {
   feedRiseMs: 150,
   feedHoldMs: 600,
   feedFallMs: 2200,
+  // Proposal (cooking, #2009): food put on the fire makes the flame jump once, by this share of a fed log's flare and in its times.
+  cookJump: 1,
+  // Proposal: food steams as a steady fire does in a full rain; with the rain's own steam on it, never past a full fire's.
+  cookSteam: 0.8,
+  // Proposal: while food cooks the camp's thin plume is as thick as a tended fire's: a third more opacity (0.45 to 0.6), with that plume's births and cap (air-core.ts).
+  cookSmoke: 0.33,
+  // Proposal: food that is ready sends up a last puff of this many at once; a lost try sends the same, dark (air-core.ts BURNT).
+  cookPuffs: 3,
   // Proposal: rain takes up to 24% of the soft light where it is drawn as its own image.
   rainLight: 0.24,
   // Proposal: ease a full-range change in at least 480 ms, including when the weather jumps.
@@ -55,7 +63,7 @@ export interface FireAnswer {
   flameWidth: number;
   /** the fed log's envelope, 0 to 1: rises, holds, settles; followed no faster than the rise's steepest slope, and the flame's size takes it as height x (1 + feedHeight x flare) */
   flare: number;
-  /** the gain of the rain's hiss, 0 to rainHiss */
+  /** the gain of the hiss of rain, and of food that cooks, 0 to rainHiss */
   hiss: number;
   flameLean: number;
   smokeAmount: number;
@@ -74,11 +82,25 @@ function smooth(u: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** A fed log's whole flare: up, held and settled. */
+const FLARE_MS = FIRE_ANSWER_LOOK.feedRiseMs + FIRE_ANSWER_LOOK.feedHoldMs + FIRE_ANSWER_LOOK.feedFallMs;
+const flareAt = (since: number): number =>
+  smooth(since / FIRE_ANSWER_LOOK.feedRiseMs) * (1 - smooth((since - FIRE_ANSWER_LOOK.feedRiseMs - FIRE_ANSWER_LOOK.feedHoldMs) / FIRE_ANSWER_LOOK.feedFallMs));
+
+/** How much a fire steams: the rain on its stage and the food on it together, up to a full fire's in a full rain. */
+const steamOf = (stage: FireStage, wet: number, cooking: boolean): number => Math.min(FIRE_ANSWER_LOOK.steam.full, wet * FIRE_ANSWER_LOOK.steam[stage] + (cooking ? FIRE_ANSWER_LOOK.cookSteam : 0));
+
 /** The gain of the rain's hiss on a fire that steams by `steam` (0 to 1): brought in between 0.4 and 0.6 of steam, so a shower never switches it on with a click. */
 export const hissOf = (steam: number): number => FIRE_ANSWER_LOOK.rainHiss * steam * smooth((steam - FIRE_ANSWER_LOOK.rainHissFrom) / 0.2);
 
-/** Ease the previous reading into the next one in caller-owned storage. Wind is signed, rain is 0 to 1, and the caller supplies both times. */
-export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number): void {
+/** The gain of the one hiss on the camp's fire in `rain` (0 to 1), with food on it or without: the two never add past the rain's own ceiling. */
+export const campHiss = (rain: number, cooking: boolean): number => hissOf(steamOf('full', Math.max(0, Math.min(1, rain)), cooking));
+
+/**
+ * Ease the previous reading into the next one in caller-owned storage. Wind is signed, rain is 0 to 1, and the caller supplies the times: since a log was fed, and since food last went on
+ * the fire (`cooking`: it is on it still). A fire nobody cooks at leaves both out.
+ */
+export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number, sinceCook = Infinity, cooking = false): void {
   if (stage === 'out') {
     out.flameHeight = out.flameWidth = out.flare = out.hiss = out.flameLean = out.smokeAmount = out.smokeLean = out.embers = out.steam = out.lightStrength = 0;
     out.stage = 'out';
@@ -94,7 +116,8 @@ export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain
   }
   const gust = Math.max(-1, Math.min(1, wind));
   const wet = Math.max(0, Math.min(1, rain));
-  const flareTo = smooth(sinceFeed / look.feedRiseMs) * (1 - smooth((sinceFeed - look.feedRiseMs - look.feedHoldMs) / look.feedFallMs));
+  const fed = flareAt(sinceFeed);
+  const flareTo = sinceCook < FLARE_MS ? Math.max(fed, look.cookJump * flareAt(sinceCook)) : fed;
   const step = Math.max(0, elapsed) / look.easeMs;
   const plume = stage !== 'embers';
   // a second log in the flare restarts the envelope: the reading follows it no faster than the rise's steepest slope, so the size never pops
@@ -102,10 +125,10 @@ export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain
   out.flameHeight = toward(out.flameHeight, look.height[stage] * (1 - look.rainHeight * wet), step);
   out.flameWidth = toward(out.flameWidth, 1 - look.rainWidth * wet, step);
   out.flameLean = toward(out.flameLean, gust * look.flameLean, 2 * look.flameLean * step);
-  out.smokeAmount = toward(out.smokeAmount, plume ? (1 + look.feedSmoke * flare) * (1 - look.rainSmoke * wet) : 0, (1 + look.feedSmoke) * step);
+  out.smokeAmount = toward(out.smokeAmount, plume ? (1 + look.feedSmoke * flare) * (1 - look.rainSmoke * wet) * (cooking ? 1 + look.cookSmoke : 1) : 0, (1 + look.feedSmoke) * step);
   out.smokeLean = toward(out.smokeLean, plume ? gust * look.smokeLean : 0, 2 * look.smokeLean * step);
   out.embers = toward(out.embers, plume ? (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet) : 0, (1 + look.feedEmbers) * step);
-  out.steam = toward(out.steam, wet * look.steam[stage], step);
+  out.steam = toward(out.steam, steamOf(stage, wet, cooking), step);
   out.lightStrength = toward(out.lightStrength, (1 + look.feedLight * flare) * (1 - look.rainLight * wet), (1 + look.feedLight) * step);
   out.hiss = hissOf(out.steam);
 }

@@ -473,7 +473,7 @@ export class RemoteSession implements GameSession {
     const busy = reply.events.find((e) => e.e === 'busy');
     if (busy?.e === 'busy') {
       this.deferred.push(...reply.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms });
+      this.emit('busy', { verb: busy.verb, ms: busy.ms, ...(action.t === 'craft' && { recipe: action.recipe }) });
     } else {
       this.emit('events', reply.events);
       this.emit('change', undefined);

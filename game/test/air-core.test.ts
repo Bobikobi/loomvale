@@ -11,7 +11,7 @@ import { FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX } from '../src/contact';
 import * as air from '../src/air-core';
 import type { AirSpec } from '../src/air-core';
 import { nightAt } from '../src/light';
-import { AirFlight, BODY_MAX_SHARE, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
+import { AirFlight, BODY_MAX_SHARE, BURNT, BUTTERFLY_REST_DARKNESS, FIREFLY_DARKNESS, FLY_MAX_SHARE, birth, BUTTERFLY, bodyAt, LEAF, CAMP_EMBER, CAMP_SMOKE, campAir, CHIMNEY_SMOKE, chimneyAir, DUST, duskShade, EMBER, fireAir, FLY, GLINT, glintAir, MOTE, pieceAt, pieceColumn, POP, rise, shaftSpot, SMOKE, type FireNow } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { seeded } from '../src/flicker';
 import { AIR_PREFIX } from '../src/idle-air';
@@ -27,6 +27,7 @@ describe('the kinds', () => {
       const { ink, heart, sheen, rays } = spec.glow;
       for (const c of [...ink, ...(heart ? [heart.ink] : []), ...[sheen, rays, spec.dusk?.tint].filter((c) => c !== undefined), ...(spec.tints ?? [])]) expect(steps.has(c)).toBe(true);
     }
+    expect(steps.has(BURNT)).toBe(true);
   });
 
   test('keep the dust apart from the firefly: a speck laid over, many, and only inside the shaft', () => {
@@ -228,6 +229,18 @@ describe('what rises from a source', () => {
     expect(flight.slots.filter(Boolean)).toHaveLength(3);
     expect(flight.alive(11)).toBe(true);
     expect(flight.alive(5000)).toBe(false);
+  });
+
+  test('a burst from a source leans and rises with it and may wear one tint, which no other piece keeps', () => {
+    const flight = new AirFlight(CAMP_SMOKE, { every: 1, cap: 9 }, seeded(5));
+    flight.burst(0, 3, () => [0, 0, 0], 0, 5, 2, BURNT);
+    for (const p of flight.slots) {
+      expect(p!.tint).toBe(BURNT);
+      expect(p!.vx).toBeGreaterThanOrEqual(CAMP_SMOKE.vx[0] + 5);
+      expect(p!.vy).toBeLessThanOrEqual(CAMP_SMOKE.vy[1] * 2);
+    }
+    flight.step(5, true, () => [0, 0, 0]);
+    expect(flight.slots[3]!.tint).toBeUndefined();
   });
 });
 

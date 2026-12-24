@@ -20,8 +20,8 @@ export interface LogEntry {
 export type ActResult = { ok: true; events: GameEvent[] } | { ok: false; error: string };
 
 export interface SessionEvents {
-  /** an action started that keeps the player busy for `ms` */
-  busy: { verb: string; ms: number };
+  /** an action started that keeps the player busy for `ms`; a craft names its recipe */
+  busy: { verb: string; ms: number; recipe?: string };
   /** what an action produced, shown once the player is free again */
   events: GameEvent[];
   /** the state changed: redraw what depends on it */
