@@ -22,6 +22,7 @@ describe('a large stone on a stair or in a narrow way', () => {
   test('open ground is fine', () => expect(largeStoneProblems(map(open, [3, 2]))).toEqual([]));
   test('beside a stair step, as on 23,22', () => expect(largeStoneProblems(map(open, [3, 2], [[2, 2]]))[0]?.message).toContain('on a stair'));
   test('in a way two tiles wide', () => expect(largeStoneProblems(map(['#######', '.......', '.......', '#######'], [3, 1]))[0]?.message).toContain('passage'));
+  test('at the mouth of a narrow way, still walled on both sides', () => expect(largeStoneProblems(map(['######.....', '...........', '...........', '######.....'], [5, 1]))[0]?.message).toContain('passage'));
   test('a gap between two lone things is no way', () => expect(largeStoneProblems(map(['.......', '.......', '.#...#.', '.......', '.......'], [3, 2]))).toEqual([]));
 });
 

@@ -30,7 +30,7 @@ export function largeStoneProblems(bundle: Bundle): { where: string; message: st
   };
   /** narrow across (dx, dy) here, and as narrow one tile before and one after: a way, and not a nook or a gap between two lone things */
   const narrowWay = (x: number, y: number, dx: number, dy: number) =>
-    [-1, 0, 1].every((k) => open(x + dy * k, y + dx * k) && run(x + dy * k, y + dx * k, dx, dy) <= NARROW);
+    [-2, -1, 0].some((from) => [0, 1, 2].every((i) => open(x + dy * (from + i), y + dx * (from + i)) && run(x + dy * (from + i), y + dx * (from + i), dx, dy) <= NARROW));
   const out: { where: string; message: string }[] = [];
   (map.stones?.spots ?? []).forEach((s, i) => {
     if (s.kind !== LARGE) return;
