@@ -2,11 +2,16 @@
  * The light table, pure (no Phaser, no browser): the rows of a world's day (painted-light.json), the rows a land takes from its world, and the light at a minute between two rows.
  * Moved out of painted.ts (round 5, 21.11) so a test can run the rules of the figure's presence on a generated map without a renderer. The row types stay in painted.ts (the private exporter reads them from its text) and come in here as types only.
  */
+import type { WeatherName } from '@game/schema';
+
 import lightTables from './painted-light.json';
+import { dayLit, dayWeight } from './day-light';
+import { waterHoldTwilight } from './look';
 import { coverDeep } from './painted-cover';
-import type { Evening } from './evening';
-import type { GradeRow } from './grade-shader';
+import { placeOf, SEASON_ENDS, turnOf, wetness } from './evening';
+import { gradeBetween, gradeOf, type GradeRow } from './grade-shader';
 import type { LightRow, Lit } from './painted';
+import type { Season } from './season';
 import { WIND_SEASON, windBetween, type Wind } from './wind';
 
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -83,14 +88,43 @@ export function lightRowsOf(scene: { id: string; hourset?: string }): LightRow[]
 /** A row with the hour it is named by and its grade: the table holds both, and the row's own type (painted.ts) leaves them out. */
 export type GradedRow = LightRow & { at: string; grade?: Partial<GradeRow> };
 
-/** The rows of a land for each evening (evening.ts): the land's own for the calm one, and for the others the same rows with the grades their set names. A world with no sets has its own rows on every evening. */
-export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<Evening, GradedRow[]> {
-  const calm = lightRowsOf(scene) as GradedRow[];
-  const worlds = lightTables.worlds as unknown as Record<string, { evenings?: { sets: Record<Exclude<Evening, 'calm'>, Record<string, Partial<GradeRow>>> } }>;
-  const sets = (worlds[worldOf(scene)] ?? worlds['river']!).evenings?.sets;
-  const of = (name: Exclude<Evening, 'calm'>): GradedRow[] => (sets ? calm.map((r) => (sets[name][r.at] ? { ...r, grade: sets[name][r.at] } : r)) : calm);
-  return { calm, cold: of('cold'), rain: of('rain'), haze: of('haze') };
+/** The eight evenings of a year, by season and weather (painted-light.json `evenings.year`). */
+export const YEAR_EVENINGS = ['spring-dry', 'spring-after-rain', 'summer-dry', 'summer-still-warm', 'autumn-broken-cloud', 'autumn-overcast', 'winter-clear-cold', 'winter-broken-cloud'] as const;
+export type YearEvening = (typeof YEAR_EVENINGS)[number];
+
+type Evenings = { year: Record<YearEvening, { grade: Partial<GradeRow> }>; gap: Record<Season, number> };
+
+/** The evenings of a land's world; none for a world whose table names none. */
+const eveningsOf = (scene: { hourset?: string }): Evenings | undefined => {
+  const worlds = lightTables.worlds as unknown as Record<string, { evenings?: Evenings }>;
+  return (worlds[worldOf(scene)] ?? worlds['river']!).evenings;
+};
+
+/** A land's rows with one grade on 18:30 and 19:30: an evening is one picture, held between them. */
+const withEvening = (scene: { id: string; hourset?: string }, grade: Partial<GradeRow>): GradedRow[] =>
+  (lightRowsOf(scene) as GradedRow[]).map((r) => (r.at === '18:30' || r.at === '19:30' ? { ...r, grade } : r));
+
+/** The rows of a land on one of the eight evenings as it was picked. A world with no evenings of its own keeps its rows. */
+export function yearEveningRowsOf(scene: { id: string; hourset?: string }, name: YearEvening): GradedRow[] {
+  const own = eveningsOf(scene);
+  return own ? withEvening(scene, own.year[name].grade) : (lightRowsOf(scene) as GradedRow[]);
 }
+
+/** The rows of a land on a day's own evening (evening.ts): between its season's two ends by the day and its weather, and between two seasons while one turns to the next. `season` is the real year's number (season.ts), `day` the world's. */
+export function eveningRowsOf(scene: { id: string; hourset?: string }, season: number, day: number, sky: WeatherName | undefined, cloud: number): GradedRow[] {
+  const own = eveningsOf(scene);
+  if (!own) return lightRowsOf(scene) as GradedRow[];
+  const wet = wetness(sky, cloud);
+  const of = (s: Season): GradeRow => {
+    const [dry, rainy] = SEASON_ENDS[s];
+    return gradeBetween(gradeOf(own.year[dry]), gradeOf(own.year[rainy]), placeOf(s, own.gap[s], day, wet));
+  };
+  const [from, to, turned] = turnOf(season);
+  return withEvening(scene, turned <= 0 ? of(from) : turned >= 1 ? of(to) : gradeBetween(of(from), of(to), turned));
+}
+
+/** What a row gives the still water by its own light at its own minute, the day's look laid over it as the frame has it: the side of a line that names none. */
+const twilightOf = (r: LightRow): [number, number, number] => waterHoldTwilight(dayLit(litAt([r], r.minute), { up: true, sx: 1, sy: 0, length: 1, alpha: 1 }, dayWeight(r.elev)));
 
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
 export function litAt(rows: readonly LightRow[], minute: number, hold = false, season: string = WIND_SEASON): Lit {
@@ -125,6 +159,7 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     // a row with no number takes the rule's at its own height, so a line between a named row and an unnamed one is a line between two numbers
     cover: a.cover === undefined && b.cover === undefined ? undefined : mix(a.cover ?? coverDeep(a.elev), b.cover ?? coverDeep(b.elev), t),
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
+    waterTwilight: a.waterTwilight || b.waterTwilight ? mix3(a.waterTwilight ?? twilightOf(a), b.waterTwilight ?? twilightOf(b), t) : undefined,
     wind: windBetween(a.wind, b.wind, t, season),
     fog: a.fog && b.fog ? { bottom: mix(a.fog.bottom, b.fog.bottom, t), top: mix(a.fog.top, b.fog.top, t) } : undefined,
   };
