@@ -4632,6 +4632,11 @@ export class PaintedMount {
     const n = o.w * o.h;
     const alpha = new Uint8Array(n);
     for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
+    // a piece taken out of the painting keeps its place in the list and shows nothing (the well and the sign the kit draws): it is no body, and the night's light spends no turn on it
+    if (!alpha.some((a) => a >= 128)) {
+      this.pieceMapsOf.set(i, null);
+      return undefined;
+    }
     const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
     const glass = this.glassOf(i, o.w, o.h, colour);
