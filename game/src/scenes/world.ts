@@ -3364,11 +3364,14 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * How far under her place the ground lies while a gait's sheet shows, world units: the drawn sole of the sheet she rests on in this view. The walk's bob is
-   * not in it; a leap's lift and a bite's flinch are, as they are in the drawing. undefined on every other sheet, and while her rest sheet is not here yet.
+   * not in it; a leap's lift and a bite's flinch are, as they are in the drawing. While a step's lift still runs out after a stop (BobEnds) it is the row of the sheet she
+   * stands on already, so the ground does not go up with the body for those frames. undefined on every other sheet, and while her rest sheet is not here yet.
    */
   gaitBelow(): number | undefined {
     const s = this.session;
-    if (!s || !showsGait(this.player.texture.key)) return undefined;
+    if (!s) return undefined;
+    const drawn = this.flinch[1] - this.lift * (T / ART_PX);
+    if (!showsGait(this.player.texture.key)) return this.bobEnds.running ? feetBelow(this.player) + drawn : undefined;
     // asked once a frame, not kept with the gait's sheet: her idle may arrive in the middle of a walk that began on the base body's sheet
     const frame = this.game.loop.frame;
     if (this.restRow?.frame !== frame || this.restRow.facing !== s.facing) {
@@ -3376,7 +3379,7 @@ export class WorldScene extends Phaser.Scene {
       this.restRow = { frame, facing: s.facing, below: rest && feetBelowSheet(rest.key, this.textures.get(rest.key)) };
     }
     const { below } = this.restRow;
-    return below === undefined ? undefined : below + this.flinch[1] - this.lift * (T / ART_PX);
+    return below === undefined ? undefined : below + drawn;
   }
 
   /** the row she stands on as this frame read it (gaitBelow): the ring, the contact patch, the cast shadow and the night's light all ask for it */
