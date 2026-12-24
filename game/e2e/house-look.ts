@@ -8,6 +8,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep, type Page } from './cdp';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
 import { FreeWalk } from './walk';
+import { RECORDER } from '../../tools/src/feel-record';
 
 const DIST = resolve(process.argv[2]!);
 const OUT = resolve(process.argv[3]!);
@@ -122,6 +123,26 @@ async function main(): Promise<void> {
           await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${d[0]}, ${d[1]} + 1]; s.facing = 'up'; g.world.placePlayer(${d[0]}, ${d[1]} + 1); })()`);
           await frames(10); await sleep(1500); await frames(4);
           await pair('2200-her');
+          if (name !== 'pell') continue;
+          // what the held-down room costs a frame: the same page without it (develop's own drawing) and with it, twice each, standing and walking; the frames that drew the pool again apart
+          await page.eval(`(() => { ${RECORDER}; return 1; })()`);
+          const cost = `new Promise((ok) => { const T = window.__feelTotals, C = window.__game.world.pool.counters, rows = []; let t = [T.calls, T.binds, T.ups, T.fbos, C.redraw];
+            const f = () => { const u = [T.calls, T.binds, T.ups, T.fbos, C.redraw]; rows.push(u.map((v, i) => v - t[i])); t = u; if (rows.length < 90) return requestAnimationFrame(f);
+              const med = (l, i) => l.map((r) => r[i]).sort((x, y) => x - y)[l.length >> 1], of = (l) => ({ frames: l.length, draws: med(l, 0), drawsMax: l.length ? Math.max(...l.map((r) => r[0])) : 0, binds: med(l, 1), uploads: med(l, 2), fbos: med(l, 3) });
+              ok({ redraws: rows.reduce((n, r) => n + r[4], 0), redrawFrames: of(rows.filter((r) => r[4])), between: of(rows.filter((r) => !r[4])) }); };
+            requestAnimationFrame(f); })`;
+          await page.eval(`window.__game.world.placePlayer(${d[0]} + 1, ${d[1]} + 1), 1`);
+          await frames(120);
+          for (const gait of ['standing', 'walking']) {
+            if (gait === 'walking') await page.eval(`(() => { let n = 0; const k = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true })); window.__pace = setInterval(() => { const c = n++ % 2 ? 'ArrowLeft' : 'ArrowRight'; k('keyup', 'ArrowLeft'); k('keyup', 'ArrowRight'); k('keydown', c); }, 500); })()`);
+            for (const on of [false, true, false, true]) {
+              await shut();
+              await page.eval(`(window.__doors.litRooms = ${on ? 'window.__rooms' : '() => []'}, 1)`);
+              await frames(20);
+              log('COST', gait, on ? 'new' : 'today', JSON.stringify(await page.eval(cost)));
+            }
+          }
+          await page.eval(`(() => { clearInterval(window.__pace); for (const c of ['ArrowLeft', 'ArrowRight']) window.dispatchEvent(new KeyboardEvent('keyup', { code: c, key: c, bubbles: true })); })()`);
         }
       } else if (MODE === 'feet') {
         // the figure on the boards of both rooms, each still once without the patch under the feet and once with it, in one page
