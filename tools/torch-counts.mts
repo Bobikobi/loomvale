@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Browser, sleep } from '../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../game/e2e/frame-probe';
+import { moveExpression } from '../game/e2e/teleport';
 import { DESKTOP_1080 } from '../game/e2e/viewports';
 import { RECORDER } from '../tools/src/feel-record';
 import { SKY_QUERY, placeTile, sceneOf } from '../tools/src/feel-scenes';
@@ -33,8 +34,11 @@ try {
   await page.eval(`(() => { const s = window.__step; window.__ms = []; window.__step = (d) => { const a = window.__realNow(); const r = s(d); window.__ms.push(window.__realNow() - a); return r; }; return 1; })()`);
   const step = async (n: number) => { for (let i = 0; i < n; i++) { await page.eval(`(window.__step(${STEP_MS}), 1)`); if (i % 8 === 7) await sleep(5); } };
   const place = async (at: [number, number]) => {
-    await page.eval(`(() => { const g = window.__game, t = ${JSON.stringify(at)}; g.session.pos = [...t]; g.session.state.player.at = [...t]; g.world.body.place(t); return 1; })()`);
+    // the game's own order (teleport.ts), so the drawn figure and the camera come along; the clock is stepped here, so the look back is ours
+    await page.eval(moveExpression(at[0], at[1], 'left'));
     await step(10);
+    const drawn = await page.eval<number[]>(`(() => { const p = window.__game.world.player; return [Math.floor(p.x / 16), Math.floor((p.y - 8) / 16)]; })()`);
+    if (drawn[0] !== at[0] || drawn[1] !== at[1]) throw new Error(`she is drawn on ${drawn}, not on ${at}`);
   };
   const HOME = ((await placeTile(page, scene.place)) ?? [14, 10]) as [number, number];
   console.log('home', HOME);
@@ -97,7 +101,7 @@ try {
   const blocks: Record<string, { draws: number[]; fill: number; frames: number; perTorch?: number }> = {};
   for (const mode of ['standing', 'walking']) {
     for (const n of base ? ['0', '0', '0', '0', '0', '0'] : ['0', '1', '0', '3', '0', '1', '0', '3', '0', '1', '0', '3', '0']) {
-      await place(HOME); await lay(sets[n]!); await step(40);
+      await place(HOME); await lay(sets[n]!); await settle();
       await record(`${mode} ${n}`, async () => {
         if (mode === 'standing') return step(120);
         await page.key(way![0], 'keyDown'); await step(60); await page.key(way![0], 'keyUp');
@@ -113,14 +117,20 @@ try {
     const r = { frames: b.frames, draws_mean: Math.round((b.draws.reduce((s, x) => s + x, 0) / b.draws.length) * 100) / 100, draws_p50: pct(b.draws, 0.5), draws_p90: pct(b.draws, 0.9), fills_per_100_frames: Math.round((b.fill / b.frames) * 1000) / 10 };
     out[`SUM ${k}`] = r; console.log(label, 'SUM', k, JSON.stringify(r));
   }
-  if (!base) {
-    await lay([]);
-    for (const [k, at] of [HOME, HOME, HOME, [33, 27] as [number, number]].entries()) {
+  await lay([]);
+  // a stone first, on both builds: what a throw costs today; then the torch. From a tile with open ground to the west (at the first place a tree stops every throw)
+  const THROW_AT: [number, number] = [33, 27];
+  await place(THROW_AT); await settle(); await step(200);
+  {
+    for (const [k, what] of (base ? ['stone', 'stone', 'stone'] : ['stone', 'stone', 'stone', 'torch', 'torch', 'torch']).entries()) {
+      const at = THROW_AT;
       await place(at);
-      await page.eval(`(() => { const g = window.__game, p = g.session.state.player; delete p.torches; p.busyUntil = g.session.tick; p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; g.session.facing = 'left'; g.world.look = 'left'; g.world.faceFrame(); g.world.refresh(); return 1; })()`);
+      await page.eval(`(() => { const g = window.__game, p = g.session.state.player; delete p.torches; p.busyUntil = g.session.tick; delete p.worn.hand; delete p.torchLit; delete p.bag['core/torch'];
+        if (${what === 'torch'}) { p.bag['core/torch'] = 1; p.worn.hand = 'core/torch'; p.torchLit = 'core/torch'; } else p.bag['core/stone'] = 3;
+        g.session.facing = 'left'; g.world.look = 'left'; g.world.faceFrame(); g.world.refresh(); return 1; })()`);
       await settle(); await free(`throw ${k}`);
-      if (k === 0) await shot('in-hand');
-      const name = `throw ${k} at ${at}`;
+      if (k === 3) await shot('in-hand');
+      const name = `throw ${k} ${what} at ${at}`;
       const marks: Record<string, number> = {};
       await record(name, async () => {
         await step(30);
@@ -131,21 +141,22 @@ try {
           const st = await page.eval<{ n: number; air: number }>(`({ n: (window.__game.session.state.player.torches ?? []).length, air: window.__game.world.stones ? window.__game.world.stones.inAir().length : 0 })`);
           if (st.n && marks.thrown === undefined) marks.thrown = 43 + i;
           if (st.air && marks.air === undefined) marks.air = 43 + i;
-          if (marks.air !== undefined && st.n === 1 && st.air === 0) { marks.landed = 43 + i; break; }
+          if (marks.air !== undefined && st.air === 0) { marks.landed = 43 + i; break; }
         }
         await step(120);
-        if (k === 0) await shot('lying');
+        if (k === 3) await shot('lying');
         marks.out = 43 + (marks.landed ?? 283) - 43 + 120;
         await page.eval(`(() => { const s = window.__game.session; for (const t of s.state.player.torches ?? []) t.until = s.tick; return 1; })()`);
         await step(90);
       });
+      if (marks.air === undefined || (what === 'torch' && marks.thrown === undefined)) { await shot('no-throw'); throw new Error(`${name}: nothing flew`); }
       const ms = await page.eval<number[]>('window.__ms');
       const near = Object.fromEntries(Object.entries(marks).map(([m, f]) => [m, ms.slice(Math.max(0, f - 2), f + 4).map((v) => Math.round(v * 10) / 10)]));
       Object.assign(out[name] as object, { marks, near, toast: await page.eval(`[...document.querySelectorAll('.toast')].map((e) => e.innerText)`) });
       console.log(label, name, JSON.stringify({ marks, near, toast: (out[name] as { toast: unknown }).toast }));
     }
-    out.torchBytes = await page.eval(`(() => { const t = window.__game.world.textures.list; const part = (want) => { let n = 0, bytes = 0; for (const k of Object.keys(t)) { if (!want(k)) continue; for (const s of t[k].source) { n++; bytes += s.width * s.height * 4; } } return { n, bytes }; }; return { sheets: part((k) => k.startsWith('torch:')), others: part((k) => !k.startsWith('torch:') && k.includes('torch:')), names: Object.keys(t).filter((k) => !k.startsWith('torch:') && k.includes('torch')).slice(0, 12) }; })()`);
-    console.log('torch sheets', JSON.stringify(out.torchBytes));
+if (!base) out.torchBytes = await page.eval(`(() => { const t = window.__game.world.textures.list; const part = (want) => { let n = 0, bytes = 0; for (const k of Object.keys(t)) { if (!want(k)) continue; for (const s of t[k].source) { n++; bytes += s.width * s.height * 4; } } return { n, bytes }; }; return { sheets: part((k) => k.startsWith('torch:')), others: part((k) => !k.startsWith('torch:') && k.includes('torch:')), names: Object.keys(t).filter((k) => !k.startsWith('torch:') && k.includes('torch')).slice(0, 12) }; })()`);
+    if (!base) console.log('torch sheets', JSON.stringify(out.torchBytes));
   }
   const lost = Object.entries(out).filter(([k, v]) => k.startsWith('throw') && (v as { marks: { landed?: number } }).marks.landed === undefined).map(([k]) => k);
   if (lost.length) { process.exitCode = 1; console.log('a throw never landed:', lost.join(', ')); }
