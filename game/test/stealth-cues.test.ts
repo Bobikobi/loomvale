@@ -32,7 +32,24 @@ import {
 } from '@game/kernel';
 import { app } from '../src/app';
 import { SONG_OF, musicState, signalsOf } from '../src/audio/state';
-import { CATCH_EARLY_MS, HOME_SPEED, type Run, SEEN, type Spot, WOLF_EYES, bangAt, firstStep, flareAt, DRAWN_EYE, glowAt, glowPixels, huntGround, predatorSpriteAt, roundStep, wolfDrawn } from '../src/predator';
+import {
+  CATCH_EARLY_MS,
+  HOME_SPEED,
+  type Run,
+  SEEN,
+  type Spot,
+  WOLF_EYES,
+  bangAt,
+  firstStep,
+  flareAt,
+  DRAWN_EYE,
+  glowAt,
+  glowPixels,
+  huntGround,
+  predatorSpriteAt,
+  roundStep,
+  wolfDrawn,
+} from '../src/predator';
 import type { Session } from '../src/session';
 import { describe as describeEvent } from '../src/text';
 import { eventToasts, urgent } from '../src/toasts';
