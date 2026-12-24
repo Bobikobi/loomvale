@@ -223,6 +223,13 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   let c = await trade(page, viewport, 'core/trader');
   if (!c.title.includes("Pell's shop")) throw new Error(`the counter is titled "${c.title}"`);
   if (!c.plaqueVisible) throw new Error('the counter does not show whose it is');
+  if (viewport.mobile) {
+    const ownLine = await page.eval<boolean>(`(() => {
+      const band = document.querySelector('.panel.shop .window-band'), stock = band.parentElement, pad = getComputedStyle(stock);
+      return band.getBoundingClientRect().width >= stock.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 1;
+    })()`);
+    if (!ownLine) throw new Error('the counter title does not keep a line of its own');
+  }
   expectGroups(
     c,
     [
