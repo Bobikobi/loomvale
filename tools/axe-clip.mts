@@ -1,6 +1,6 @@
 // one oak felled by a race, one take after another, on its own clock (a trial rig, never merged):
 // E2E_GPU=1 tsx tools/axe-clip.mts <built game> <out folder> elf,left,780 skeleton,front,1260 ...   (race, view left|front|back, minute of the day)
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -144,5 +144,8 @@ try {
   const got = Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', join(out, 'clip.mp4')], { encoding: 'utf8' }).trim().replace(/,$/, ''));
   if (got === n) rmSync(join(out, 'frames'), { recursive: true, force: true });
   else console.error(`the clip holds ${got} of ${n} pictures: frames/ is kept`);
+  // the gate on the clip just written, beside it; its verdict never changes the film's own code
+  const gate = spawnSync('pnpm', ['-s', 'clip:gate', join(out, 'clip.mp4'), '--meta', join(out, 'meta.json')], { encoding: 'utf8', timeout: 900_000 });
+  writeFileSync(join(out, 'gate.log'), `${gate.stdout ?? ''}${gate.stderr ?? ''}\nexit ${gate.status}\n`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
