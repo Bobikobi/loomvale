@@ -159,7 +159,7 @@ describe('a room', () => {
     const info = uiOriginals.get(`${kit}human_idle_front`) as ClipSprite;
     const scale = info.clip!.fit_permille! / 1000 / info.density;
     // the frame's row 118 lies 6.75 units over the origin
-    expect((clipSole(info.h, scale) * info.h - 118) * scale).toBeCloseTo(6.75, 6);
+    expect((clipSole(info.h, scale, 118) * info.h - 118) * scale).toBeCloseTo(6.75, 6);
     const key = `${kit}human_jog_left`;
     const native = (uiOriginals.get(key) as ClipSprite).clip!.travel_mpx!;
     const reduced = (b.sprites[key] as ClipSprite).clip!.travel_mpx!;
@@ -175,7 +175,7 @@ describe('a room', () => {
       const info = (uiOriginals.get(key) ?? b.sprites[key]) as ClipSprite;
       const png = readPng(join(chars, `${key.slice(kit.length)}.png`));
       const alpha = (n: number, x: number, y: number): number => png.data[(y * png.width + n * info.w + x) * 4 + 3] ?? 0;
-      return (bottomRow(0, info.w, info.h, alpha) - topRow(0, info.w, info.h, alpha) + 1) * clipLay(info, zoom).scale;
+      return (bottomRow(0, info.w, info.h, alpha) - topRow(0, info.w, info.h, alpha) + 1) * clipLay(info, 117, zoom).scale;
     };
     expect(tall('core/human')).toBeCloseTo(BODY, 1);
     // the owner, 2026-12-14: the elf about 1.13 of the human, the skeleton about 0.81

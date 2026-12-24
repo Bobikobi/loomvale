@@ -5,7 +5,7 @@ import { GAME_TITLE, RICH } from '../config';
 import { WireGap, WireRefusal, type RemoteSession } from '../remote';
 import { Session, debugSeed } from '../session';
 import type { GameSession } from '../session-surface';
-import { ATTRIBUTE_LABEL, ATTRIBUTE_TEXT } from '../text';
+import { attributeName, attributeText } from '../text';
 import { say } from './dialog';
 import { gameServer, offerSignup } from './signup';
 import { landscapeOnFirstStart, releaseLandscape, requestLandscape } from './orient';
@@ -278,7 +278,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
                 'div',
                 { class: 'mini-attrs' },
                 Object.entries(st.attributes).map(([a, v]) =>
-                  h('div', { title: ATTRIBUTE_TEXT[a] ?? a }, h('span', null, ATTRIBUTE_LABEL[a] ?? a), h('span', { class: 'pips' }, Array.from({ length: pipCount }, (_, i) => h('i', { class: i < v ? 'on' : '' })))),
+                  h('div', { title: attributeText(app.bundle, a) }, h('span', null, attributeName(app.bundle, a)), h('span', { class: 'pips' }, Array.from({ length: pipCount }, (_, i) => h('i', { class: i < v ? 'on' : '' })))),
                 ),
               ),
               // the race's one body fact, in words on the card (DECISIONS.md, 2026-10-23)

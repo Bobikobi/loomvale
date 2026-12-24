@@ -60,7 +60,8 @@ export type CastMode = 'drawn' | 'rest' | 'moving';
 export interface Caster {
   readonly image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   readonly layer: CastLayerName;
-  readonly mode: CastMode;
+  /** a person who only walks now and then is `moving` for the walk and `drawn` again where they stand (the next update hides the shadow of the other mode) */
+  mode: CastMode;
   enabled: boolean;
   /** a body (the player, the people): STYLE 4's body light, one step on each side, baked per sun key */
   readonly body: boolean;
@@ -442,10 +443,10 @@ export class CastLayer {
       const rest: Rest = this.flat ? 'standing' : caster.rest;
       if (caster.mode === 'moving') {
         const maskKey = `${tex}#${frame.name}${shareKey(caster)}`;
-        // feet in deep grass: the soft sun's shadow (cast.ts Sun.soft), whose sharp band at the feet is left out, under a key of its own
+        // feet in deep grass: the sharp band at the feet is left out (cast.ts Sun.bare), under a key of its own; the rest of the shadow stays as it lies in the open
         const hid = day.up && caster.feetHid === true && !!this.multiply;
-        const from = hid ? `${own}:s` : own;
-        const shadow = this.shadowUnder(maskKey, frame, density, flip, hid ? { ...sun, soft: true } : sun, mine, from, rest);
+        const from = hid ? `${own}:b` : own;
+        const shadow = this.shadowUnder(maskKey, frame, density, flip, hid ? { ...sun, bare: true } : sun, mine, from, rest);
         if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
         const added = mine ? mine[0]!.add : sun.add;
