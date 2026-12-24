@@ -120,7 +120,11 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     const refs = [standing];
     const empty = emptyOf(resource, standing);
     if (resource.solid && empty) refs.push(empty, ...(resource.growth ?? []));
-    const stages = new Map(refs.map((ref) => [ref, place(ref, inst.x, inst.y, 1, 1, resource.sprite)]));
+    const stages = new Map(refs.map((ref) => {
+      const feet = place(ref, inst.x, inst.y, 1, 1, resource.sprite);
+      // a small plant (a herb, a mushroom patch) stands on one circle: she leans past it. A trunk, a rock and a wide bush stop her as before.
+      return [ref, !resource.solid && feet.length === 1 ? feet.map((d): Disc => ({ ...d, lean: true })) : feet];
+    }));
     return [{ id, resource, standing, stages }];
   });
   // every piece the camp can have, its circles made here once: a step only takes those of the pieces that stand

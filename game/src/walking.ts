@@ -169,6 +169,8 @@ export interface Disc {
   x: number;
   y: number;
   r: number;
+  /** A small plant's lone foot: a walk that would meet it leans aside a little before (`leanAside`). */
+  lean?: true;
 }
 
 const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1];
@@ -538,6 +540,44 @@ function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, ne
   return { via: [], to: before, replaced: true, hit: true };
 }
 
+/** How far before a small plant's middle a walk starts to lean aside, art px: half a tile, so she turns by about 24 degrees and not at the leaves. */
+const LEAN_FROM = ART_PX / 2;
+
+/**
+ * The motion turned just enough to pass a small plant's foot on the side she already leans to, at her whole pace. Meeting such a foot dead centre and sliding round it
+ * took her pace down to a fifth for a few frames, which reads as a hitch of the game. The foot stays closed: with no free way past on that side the motion is left alone
+ * and the slide of `walkRoundPiece` answers, as at every other foot.
+ */
+export function leanAside(p: Point, motion: Point, open: Open, discs: readonly Disc[]): Point {
+  const pace = Math.hypot(...motion);
+  if (pace <= EPS) return motion;
+  const ux = motion[0] / pace;
+  const uy = motion[1] / pace;
+  let near: { disc: Disc; far: number; offset: number } | undefined;
+  for (const disc of discs) {
+    if (!disc.lean) continue;
+    const dx = disc.x - p[0];
+    const dy = disc.y - p[1];
+    const far = Math.hypot(dx, dy);
+    const radius = disc.r + FOOT_RADIUS;
+    if (far > LEAN_FROM || far <= radius + EPS || dx * ux + dy * uy <= 0 || (near && far >= near.far)) continue;
+    const offset = dx * uy - dy * ux;
+    if (Math.abs(offset) < radius - EPS) near = { disc, far, offset };
+  }
+  if (!near) return motion;
+  const { disc, far, offset } = near;
+  // a hair wider than the foot, so the way past never counts as a touch
+  const radius = Math.min(far, disc.r + FOOT_RADIUS + 0.01);
+  const side = offset < -EPS ? -1 : 1;
+  const sin = (side * radius) / far;
+  const cos = Math.sqrt(1 - sin * sin);
+  const cx = (disc.x - p[0]) / far;
+  const cy = (disc.y - p[1]) / far;
+  const way: Point = [cx * cos - cy * sin, cx * sin + cy * cos];
+  const past = Math.max(pace, far * cos);
+  return segmentFree(p, at(p, way, past), open, discs) ? [way[0] * pace, way[1] * pace] : motion;
+}
+
 /** Spend one piece of motion, calling visit in order only for the segments the foot actually walks. */
 export function walkRoundPiece(start: Point, motion: Point, open: Open, discs: readonly Disc[], visit: (p: Point) => void): boolean {
   const near = nearby(start, Math.hypot(...motion), discs.filter((d) => !isFace(d)));
@@ -788,7 +828,7 @@ export class Walker {
       const dx = (input[0] / length) * reach;
       const dy = (input[1] / length) * reach;
       const pieces = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / PIECE));
-      const motion: Point = [dx / pieces, dy / pieces];
+      const straight: Point = [dx / pieces, dy / pieces];
       let at = this.tile();
       const visit = ([x, y]: Point) => {
         const to: Point = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
@@ -813,9 +853,10 @@ export class Walker {
         this.x = x;
         this.y = y;
       };
-      const [mx, my] = motion;
       for (let i = 0; i < pieces; i++) {
         const before: Point = [this.x, this.y];
+        const motion = leanAside(before, straight, open, discs);
+        const [mx, my] = motion;
         let met = false;
         if (rounds.length > 0) met = walkRoundPiece(before, motion, open, rounds, visit);
         else {

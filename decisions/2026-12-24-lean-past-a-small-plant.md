@@ -1,0 +1,7 @@
+## 2026-12-24 ✅ A walk leans aside half a tile before a small plant and keeps its pace; every other foot answers as before
+- **The fault:** the owner saw "lags" on a clip of the west bank. She met the herb plant (tile 6,8) dead centre, and the slide round its foot took her pace to 0.32 of the full one and her way forward to 0.01, whole again after 9 frames. The slide of 2026-12-16 only cured being caught.
+- **Chosen:** `leanAside` in `game/src/walking.ts`. From 32 art px before the plant's middle the motion is turned just enough (24 degrees at most, dead centre) to pass on the side she is already on; the lone foot of a plant that is not solid carries the mark `lean` (`kit-feet.ts`). With no free way on that side the old slide answers. The foot stays closed.
+- **Measured:** dead centre, lowest pace 0.32 to 1.00, along the held way 0.01 to 0.90. On the valley's 18 such plants, 2324 legs of 4 s from all sides: stops within 40 px of the plant 88 and 88, all stops 1033 and 1040 (she gets further), mean way made 431 and 434 px. 6972 short legs at 30, 60 and 144 fps: no frame inside a foot, no trembling, before and after.
+- **Not taken:** keeping the pace along the edge after the contact. Her way forward would still fall to nothing for a frame, and that is what the camera shows.
+- **OPEN (the owner):** how much pace must stay, and whether posts, signs and trunks should be passed the same way; today they are not.
+- **Model:** Claude Opus 5.6. **Test:** `game/test/plant-lean.test.ts`.
