@@ -5326,7 +5326,7 @@
         "frames": 22,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3924, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "sneak", "frame_ms": 33, "travel_mpx": 3949, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_sneak_front": {
@@ -5336,7 +5336,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10791, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "front", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_sneak_back": {
@@ -5346,7 +5346,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10791, "anchor": [64, 108], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "back", "verb": "sneak", "frame_ms": 90, "travel_mpx": 10860, "anchor": [64, 108], "fit_permille": 1000},
         "scale": 0.84
       },
       "chars/human_idle_left": {
@@ -8983,7 +8983,7 @@
         "frames": 14,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5495, "anchor": [64, 107], "fit_permille": 1000},
+        "clip": {"race": "core/human", "view": "left", "verb": "slow_walk", "frame_ms": 34, "travel_mpx": 5532, "anchor": [64, 107], "fit_permille": 1000},
         "scale": 0.97
       },
       "chars/human_slow_walk_front": {
@@ -8993,7 +8993,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9616},
+        "clip": {"race": "core/human", "view": "front", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 107], "fit_permille": 1000, "travel_mpx": 9681},
         "scale": 1
       },
       "chars/human_slow_walk_back": {
@@ -9003,7 +9003,7 @@
         "frames": 8,
         "density": 4,
         "ramps": ["woman-top", "woman-shorts", "woman-hair", "woman-skin"],
-        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9616},
+        "clip": {"race": "core/human", "view": "back", "verb": "slow_walk", "frame_ms": 133, "anchor": [64, 108], "fit_permille": 1000, "travel_mpx": 9681},
         "scale": 1
       },
       "chars/elf_jog_left": {
@@ -10288,6 +10288,133 @@
           "maru-hair"
         ],
         "scale": 0.97
+      },
+      "props/pine_stump": {
+        "file": "props/pine_stump.png",
+        "w": 32,
+        "h": 32,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "skin"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:1"
+        },
+        "scale": 0.21
+      },
+      "props/pine_sapling": {
+        "file": "props/pine_sapling.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss",
+          "teal",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:2"
+        },
+        "scale": 0.37
+      },
+      "props/young_pine": {
+        "file": "props/young_pine.png",
+        "w": 64,
+        "h": 96,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss",
+          "teal",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:3"
+        },
+        "scale": 0.6
+      },
+      "items/pine_log": {
+        "file": "items/pine_log.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "skin"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:4"
+        }
+      },
+      "props/pine_cut": {
+        "file": "props/pine_cut.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "skin"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:5"
+        },
+        "scale": 0.18
+      },
+      "props/pine_cut_small": {
+        "file": "props/pine_cut_small.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood",
+          "skin"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:6"
+        },
+        "scale": 0.12
+      },
+      "props/oak_cut": {
+        "file": "props/oak_cut.png",
+        "w": 32,
+        "h": 32,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:7"
+        },
+        "scale": 0.3
+      },
+      "props/oak_cut_small": {
+        "file": "props/oak_cut_small.png",
+        "w": 16,
+        "h": 16,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/pine-set.json",
+          "manifest": "tools/kit-gen/pine-set.manifest.jsonl:8"
+        },
+        "scale": 0.21
       }
     },
     "ramps": [

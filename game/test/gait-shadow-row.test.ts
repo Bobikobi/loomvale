@@ -64,7 +64,7 @@ function columns(bottoms: readonly number[]): Pic {
 
 type Row = [number, number];
 interface Mount { drawnSole(p: unknown): Row; gaitGround?(p: unknown): Row | undefined }
-interface Laid { ring: number[]; cast: number[]; standing: number }
+interface Laid { ring: number[]; cast: number[]; standing: number; ends: number[]; castEnds: number[]; castStanding: number }
 
 /**
  * Every pose of a gait's sheet laid as the scene lays it, its bob (`bob` art px, a pose) and a leap's lift in the drawing's origin, beside the figure standing on its rest sheet: the
@@ -76,8 +76,8 @@ function lay(gait: { key: string; info: Sheet; png: Pic }, rest: { key: string; 
   const tex = { [gait.key]: texOf(gait.key, gait.png), [rest.key]: texOf(rest.key, rest.png) };
   const player = { x: 100, y: 200, originX: 0.5, originY: 0, displayWidth: 0, displayHeight: 0, scaleX: 0, flipX: false, texture: tex[gait.key]!, frame: { name: '0', cutHeight: 128 } };
   const scene = Object.assign(Object.create(WorldScene.prototype), {
-    session: {}, game: { loop: { frame: 0 } }, player, lift: 0, flinch: [0, 0], textures: { get: (k: string) => tex[k] }, restStand: () => ({ key: rest.key, flip: false }),
-  }) as { player: typeof player; lift: number; gaitBelow?(): number | undefined };
+    session: {}, game: { loop: { frame: 0 } }, player, lift: 0, flinch: [0, 0], textures: { get: (k: string) => tex[k] }, restStand: () => ({ key: rest.key, flip: false }), bobEnds: { running: false },
+  }) as { player: typeof player; lift: number; bobEnds: { running: boolean }; gaitBelow?(): number | undefined };
   const feet = new Map([gait, rest].map((s) => [s.key, { x: 0, stand: 0, sole: new Map(solesOf(s.png).map((r, f) => [String(f), r])) }]));
   const m = Object.assign(Object.create(PaintedMount.prototype), { world: scene, feetOff: feet }) as Mount;
   const show = (s: typeof gait, f: number, off: number): void => {
@@ -88,17 +88,29 @@ function lay(gait: { key: string; info: Sheet; png: Pic }, rest: { key: string; 
   };
   show(rest, BASE_FRAME, 0);
   const standing = m.drawnSole(player)[1] * ART;
+  const castRow = (r: number): number => {
+    // the cast layer's own row: the registered ground, else the frame's bottom edge less what is empty under its lowest row
+    const ground = m.gaitGround?.(player);
+    return (ground ? ground[1] : player.y + ((r - SOLE_BELOW_BOTTOM) / 128 - player.originY) * player.displayHeight) * ART;
+  };
+  const restSole = solesOf(rest.png)[BASE_FRAME]!;
+  const castStanding = castRow(restSole);
+  // stopped at the top of a step: she stands on her rest sheet while what is left of the lift runs out
+  scene.bobEnds.running = true;
+  const [ends, castEnds] = [[-3, -2, -1], [-3, -2, -1]].map((left, i) => left.map((off) => {
+    show(rest, BASE_FRAME, off);
+    return i === 0 ? m.drawnSole(player)[1] * ART : castRow(restSole);
+  })) as [number[], number[]];
+  scene.bobEnds.running = false;
   const ring: number[] = [];
   const cast: number[] = [];
   solesOf(gait.png).forEach((r, f) => {
     show(gait, f, bob(f) - lift);
     scene.lift = lift;
     ring.push(m.drawnSole(player)[1] * ART);
-    // the cast layer's own row: the registered ground, else the frame's bottom edge less what is empty under its lowest row
-    const ground = m.gaitGround?.(player);
-    cast.push((ground ? ground[1] : player.y + ((r - SOLE_BELOW_BOTTOM) / 128 - player.originY) * player.displayHeight) * ART);
+    cast.push(castRow(r));
   });
-  return { ring, cast, standing };
+  return { ring, cast, standing, ends, castEnds, castStanding };
 }
 const travel = (v: readonly number[]): number => Math.max(...v) - Math.min(...v);
 const made = (verb: string, bottoms: readonly number[]) => ({
@@ -124,6 +136,12 @@ describe('the ground under her does not move while she walks', () => {
     expect(travel(cast)).toBeLessThan(0.001);
     // no jump as she sets off or stops
     expect(Math.abs(ring[0]! - standing)).toBeLessThan(0.001);
+  });
+
+  test('the ground stays while the lift of the last step runs out on her rest sheet', () => {
+    const { standing, ends, castStanding, castEnds } = lay(made('jog', FLIGHT), made('idle', STAND), bob);
+    for (const row of ends) expect(Math.abs(row - standing)).toBeLessThan(0.001);
+    for (const row of castEnds) expect(Math.abs(row - castStanding)).toBeLessThan(0.001);
   });
 
   test('another clip keeps the frame\'s own sole, and a leap\'s lift stays in a gait\'s row', () => {
@@ -171,10 +189,11 @@ describe('every gait sheet of the game', () => {
     const base = standSheet(`chars/${race.split('/')[1]}_down`, ({ left: 'left', front: 'down', back: 'up' } as const)[view as 'left' | 'front' | 'back'])!.key;
     const rest = idle ?? base;
     expect(kit[rest], `${race} ${view} has a sheet to rest on`).toBeDefined();
-    const { ring, cast, standing } = lay(read(name), read(rest), (k) => (k % 2 ? -4 : 0));
+    const { ring, cast, standing, ends } = lay(read(name), read(rest), (k) => (k % 2 ? -4 : 0));
     expect(travel(ring)).toBeLessThanOrEqual(1);
     expect(travel(cast)).toBeLessThanOrEqual(1);
     expect(Math.abs(ring[0]! - standing)).toBeLessThanOrEqual(1);
+    for (const row of ends) expect(Math.abs(row - standing)).toBeLessThanOrEqual(1);
   });
 });
 
