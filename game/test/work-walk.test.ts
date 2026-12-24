@@ -7,7 +7,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { FELL_NEARER, FELL_TREE, workStand } from '../src/clips';
 import { footOf, kitFeetOf } from '../src/kit-feet';
 import { ART_PX, type Open, Walker, canEnter } from '../src/walking';
-import { LIFT_SHIFT, walkToSpot } from '../src/work-walk';
+import { LIFT_SHIFT, liftShift, walkToSpot } from '../src/work-walk';
 
 const base = loadBundle();
 const started = step(base, newState(base, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -74,4 +74,29 @@ describe('the walk to the tree', () => {
       expect(rows.filter((r) => r.left > LIFT_SHIFT)).toEqual([]);
     });
   }
+});
+
+test('the frame in which it stands moves the feet less than one art px, at 60 and at 30 pictures a second', () => {
+  for (const race of Object.keys(FELL_NEARER)) for (const side of [1, -1] as const) for (const ms of [FRAME, 2 * FRAME]) for (const [dx, dy] of [[-7, -7.5], [0, 0], [4, 4], [7.5, 7.5]] as const) {
+    const { body, open, discs, pace } = rig(side);
+    body.x += dx * PX;
+    body.y += dy * PX;
+    const way = workStand(FELL_TREE, race, side === 1 ? 'left' : 'right', from(body));
+    const spot = [body.x + way[0] * PX, body.y + way[1] * PX] as const;
+    let [stands, last, frames] = [false, 0, 0];
+    while (!stands && frames++ < 200) {
+      const [x, y] = [body.x, body.y];
+      stands = walkToSpot(body, spot, ms, pace, open, discs).stands;
+      last = Math.hypot(body.x - x, body.y - y);
+    }
+    expect(stands).toBe(true);
+    expect(last).toBeLessThan(1);
+  }
+});
+
+test('a walk the ground stopped early leaves no more than the lift\'s shift to the drawing', () => {
+  expect(liftShift([1, -1.5])).toEqual([1, -1.5]);
+  const [x, y] = liftShift([6, -8]);
+  expect(Math.hypot(x, y)).toBeCloseTo(LIFT_SHIFT);
+  expect(x / y).toBeCloseTo(6 / -8);
 });
