@@ -60,7 +60,8 @@ describe('tall grass that hides a leg', () => {
   });
 
   it('hides it by the whole height of the grass where a field stands before it, from the same threads and more', () => {
-    const field = [...grew, ...[855, 858, 861, 864, 867, 870, 873].map((x, k) => thread(x, 653 + (k % 3), 11))];
+    // close enough to fill the place: blades 3 px apart let the leg be seen between them
+    const field = [...grew, ...Array.from({ length: 21 }, (_, k) => thread(854 + k, 653 + (k % 3), 11))];
     for (const x of [857, 858, 870, 871]) expect(cutAt(field, x), `column ${x}`).toBeGreaterThanOrEqual(7);
   });
 

@@ -10,6 +10,7 @@ import {
   HALF,
   LEAN,
   LIES,
+  COVER,
   EDGE,
   FILL,
   SHORT_H,
@@ -310,7 +311,8 @@ describe('the layers', () => {
 
 describe('the cut at the feet', () => {
   const stand = (h: number): Seed[] => {
-    const shape = shapes().of.values().next().value!;
+    // the drawing of that height: what hides a leg is asked of the blades' own px
+    const shape = shapes().list.findIndex((s) => s.dx.length === h && s.dx.every((d) => d === 0));
     return Array.from({ length: 40 }, (_, i) => ({ x: 80 + i, y: 200, h, shape }));
   };
   const hidden = (h: number, capH?: number): number => {
@@ -373,7 +375,8 @@ describe('a column no thread stands beside', () => {
   });
 
   it('stays bare where grass stands on one side only, as at a path rim', () => {
-    expect(tipsAt([92], 92)).toBeLessThan(195);
+    // one blade alone hides no more than the short grass does
+    expect(tipsAt([92], 92)).toBeLessThan(197);
     expect(tipsAt([92], 104)).toBe(Infinity);
     expect(tipsAt([80, 115], 100)).toBe(Infinity);
   });
@@ -516,12 +519,33 @@ describe('the cut at the feet, worked out in reused buffers', () => {
       }
       last = c;
     }
+    // tall threads by a walker's feet: no higher than the blades fill the place, and no two columns far apart
+    const low = SHORT_H[1] * EDGE.short;
+    const tall = capH === undefined && full > 0 && threads.some((t) => {
+      const at = t.x + dx(t.shape) - x0;
+      return t.h > SHORT_H[1] && t.h * full >= 1 && Math.abs(t.y - body.ay) <= EDGE.band && at >= -EDGE.side && at < w + EDGE.side;
+    });
+    if (tall) {
+      const px = new Set(threads.flatMap((t) => shapes().list[t.shape]!.px.map(({ d, r }) => `${t.x + d - x0},${Math.floor(body.ay) - t.y + r}`)));
+      for (let c = 0; c < w; c++) {
+        if (hides[c] === undefined || hides[c]! <= low) continue;
+        let top = 0;
+        for (let y = 0, sum = 0; y < COVER.rows; y++) {
+          for (let k = c - COVER.side; k <= c + COVER.side; k++) if (px.has(`${k},${y}`)) sum++;
+          if (sum >= COVER.share * (2 * COVER.side + 1) * (y + 1)) top = y + 1;
+        }
+        hides[c] = Math.max(low, Math.min(hides[c]!, top));
+      }
+    }
     for (let c = 0; c < w; c++) {
       const hidden = hides[c];
       if (hidden === undefined) continue;
       tips[c] = Math.max(body.ay - hidden, ceiling) + tooth(x0 + c, amp) - 1;
-      high = Math.min(high, tips[c]!);
     }
+    if (tall) for (const [from, to, by] of [[1, w, -1], [w - 2, -1, 1]] as const) for (let c = from; c !== to; c -= by) {
+      if (tips[c]! < body.ay - low) tips[c] = Math.max(tips[c]!, Math.min(body.ay - low, Math.min(tips[c + by]!, body.ay) - COVER.step));
+    }
+    for (const t of tips) high = Math.min(high, t);
     return Number.isFinite(high) ? { x0, tips, high } : undefined;
   };
 
