@@ -226,20 +226,23 @@ describe('a rain day', () => {
 });
 
 describe('the mends of the 1:1 read (19.12)', () => {
-  test('a splash is dimmed at night as the streaks are, and lit by the pool near a light', () => {
+  test('in the rain of FULL a splash is dimmed at night, and lit by the pool near a light; in the downpour the ground answers more strongly', () => {
     const marksTop = (images: Fake[], near?: RainLight) =>
       Math.max(0, ...images.filter((i) => i.key === MARKS_KEY && i.visible && (!near || Math.hypot(i.x - near.x, i.y - near.y) < 6)).map((i) => i.alpha));
     const day = scene();
     const night = scene();
-    play(new PaintedRain(day.s as never, kindAt, () => false), 0, 6000, 1, 0);
-    play(new PaintedRain(night.s as never, kindAt, () => false), 0, 6000, 1, 1);
+    play(new PaintedRain(day.s as never, kindAt, () => false), 0, 6000, FULL, 0);
+    play(new PaintedRain(night.s as never, kindAt, () => false), 0, 6000, FULL, 1);
     expect(marksTop(night.images)).toBeLessThan(marksTop(day.images) * 0.75);
     expect(marksTop(night.images)).toBeGreaterThan(0);
     // under a lamp's core the splash is back at its day's strength
     const lamp: RainLight = { x: 40, y: 45, radius: 125, strength: 1 };
     const lit = scene();
-    play(new PaintedRain(lit.s as never, kindAt, () => false), 0, 12_000, 1, 1, [lamp, { ...lamp, x: 120 }]);
+    play(new PaintedRain(lit.s as never, kindAt, () => false), 0, 12_000, FULL, 1, [lamp, { ...lamp, x: 120 }]);
     expect(marksTop(lit.images)).toBeGreaterThan(marksTop(night.images));
+    const pour = scene();
+    play(new PaintedRain(pour.s as never, kindAt, () => false), 0, 6000, 1, 1);
+    expect(marksTop(pour.images)).toBeGreaterThan(marksTop(night.images) * 1.4);
   });
 
   test('a stone mark is a pale spray and then a dark damp spot, never a ring: the frames the stone shows are of those two kinds', () => {
@@ -399,8 +402,9 @@ describe('the scale of the rain', () => {
       }
     }
     // what he took on 24.12: the band's count and strength at night, 1.4 and 2.6 times them by day
-    expect(looks.map((l) => scaleAt(l, FULL, 1))).toEqual([1, 1, 1, 0.67, 1, 0.67]);
-    expect(looks.map((l) => scaleAt(l, FULL, 0))).toEqual([1.4, 2.6, 1.5, 2.3, 1, 2.3]);
+    const full = (night: number) => looks.map((l) => Number(scaleAt(l, FULL, night).toFixed(9)));
+    expect(full(1)).toEqual([1, 1, 1, 0.67, 1, 0.67]);
+    expect(full(0)).toEqual([1.4, 2.6, 1.5, 2.3, 1, 2.3]);
     expect(scaleAt('streak', LIGHT, 1)).toBeCloseTo(0.67, 9);
     expect(scaleAt('drops', 1, 1)).toBeGreaterThan(1.7);
   });
