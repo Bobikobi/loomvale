@@ -177,8 +177,9 @@ describe('trunk discs', () => {
 
   test('a diagonal sideways step reports both tile entries in order', () => {
     const w = new Walker();
-    w.x = 10 * ART_PX + 1;
-    w.y = 10 * ART_PX - 1;
+    // half a pixel from the corner: a step aside takes half of the frame across (walking.ts ACROSS), under 1 px a side here
+    w.x = 10 * ART_PX + 0.5;
+    w.y = 10 * ART_PX - 0.5;
     const corner = CONTACT * Math.SQRT1_2;
     const d: Disc = { x: w.x + corner, y: w.y + corner, r: R };
     expect(w.frame([1, 1], FRAME, STEP_MS, open, [d])).toEqual([[9, 9], [9, 10]]);
