@@ -4,5 +4,5 @@
 - **How:** blades of 13 to 19 art px, cells filled to 0.8 at least, `DEEP_HIDE` 0.45.
 - **Measured:** 6.0 to 6.7 px hidden on average. 12 to 13 px was not taken: one leg went up to the shorts.
 - **A dark box at a patch's rim** was the sharp band of the figure's own shadow: in deep grass it is laid without it.
-- **Off** unless the address asks (`?deepgrass=1`); the owner said yes on 23.12, and a pull request of its own turns them on.
+- **On for everyone** by the owner's yes of 23.12; `?deepgrass=0` takes them out. A crumb of toe up to 6 px wide, parted from its cut leg, is hidden too.
 - **Retry when:** the figure's height changes. Claude Opus 5.6, track #1310, card grass-deep-1223.

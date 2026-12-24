@@ -1069,6 +1069,12 @@ export class WorldScene extends Phaser.Scene {
     const firstKey = this.playerFrame('down').key;
     this.player = kitSprite(this, 0, 0, firstKey, standingFrame(this.b.sprites[firstKey], 1)).setOrigin(0.5, footOrigin(firstKey)).setVisible(false);
     performance.mark('boot:painted');
+    if (app.painted) {
+      // the grass's sheet, some 50 ms in one piece: a few ms a task, and its parts are not steps of the bar
+      this.priming = true;
+      yield* app.painted.grassSheet(this);
+      this.priming = false;
+    }
     app.painted?.build(this);
     // lamps painted into the ground have no prop to light them: the land's shine data gives each its pool and its head, for the night pool and the light layer alike
     if (app.painted) for (const l of app.painted.lamps()) this.addLamp(l);
