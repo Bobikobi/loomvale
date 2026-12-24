@@ -3,6 +3,8 @@
  * Moved out of painted.ts (round 5, 21.11) so a test can run the rules of the figure's presence on a generated map without a renderer. The row types stay in painted.ts (the private exporter reads them from its text) and come in here as types only.
  */
 import lightTables from './painted-light.json';
+import { dayLit, dayWeight } from './day-light';
+import { waterHoldTwilight } from './look';
 import { coverDeep } from './painted-cover';
 import type { Evening } from './evening';
 import type { GradeRow } from './grade-shader';
@@ -92,6 +94,9 @@ export function eveningRowsOf(scene: { id: string; hourset?: string }): Record<E
   return { calm, cold: of('cold'), rain: of('rain'), haze: of('haze') };
 }
 
+/** What a row gives the still water by its own light at its own minute, the day's look laid over it as the frame has it: the side of a line that names none. */
+const twilightOf = (r: LightRow): [number, number, number] => waterHoldTwilight(dayLit(litAt([r], r.minute), { up: true, sx: 1, sy: 0, length: 1 }, dayWeight(r.elev)));
+
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
 export function litAt(rows: readonly LightRow[], minute: number, hold = false, season: string = WIND_SEASON): Lit {
   const n = rows.length;
@@ -125,6 +130,7 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     // a row with no number takes the rule's at its own height, so a line between a named row and an unnamed one is a line between two numbers
     cover: a.cover === undefined && b.cover === undefined ? undefined : mix(a.cover ?? coverDeep(a.elev), b.cover ?? coverDeep(b.elev), t),
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
+    waterTwilight: a.waterTwilight || b.waterTwilight ? mix3(a.waterTwilight ?? twilightOf(a), b.waterTwilight ?? twilightOf(b), t) : undefined,
     wind: windBetween(a.wind, b.wind, t, season),
     fog: a.fog && b.fog ? { bottom: mix(a.fog.bottom, b.fog.bottom, t), top: mix(a.fog.top, b.fog.top, t) } : undefined,
   };
