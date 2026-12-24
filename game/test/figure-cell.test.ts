@@ -115,10 +115,7 @@ describe('a sheet with a cell of its own', () => {
       expect((was - sole) * 4).toBeGreaterThan(40);
       // the glow is laid from as far over her sole as on the sheet she stands on, whatever she holds over her head
       const stand = read.get(`chars/human_idle_${view}`)!;
-      // (the woman stands three rows lower in the first drawing's cell, so there it is laid 26 rows over her sole and here 23: 2.2 art px of a soft light)
-      const overStand = stand.soles[0]! - 94.7;
-      expect(overStand).toBeCloseTo(26, 9);
-      expect(r.soles.at(-1)! - glowRow(192, () => r.rows)).toBeCloseTo(23, 9);
+      expect(glowRow(192, () => r.rows) - r.soles.at(-1)!).toBeCloseTo(94.7 - stand.soles[0]!, 9);
     }
   });
 
@@ -156,11 +153,10 @@ describe('a sheet with a cell of its own', () => {
     };
     const { s, r } = body(88, 72);
     const cut = over(s, r, 4 / 5.36);
-    // the woman stands three rows lower in her cell, so its top edge, where the word begins, is 1.9 world units further over her sole
     for (const race of ['human', 'elf', 'skeleton']) {
       const name = `chars/${race}_idle_front`;
       const stand = kit[name]!;
-      expect(Math.abs(cut - over(stand, read.get(name)!, ((4 / 5.36) * stand.clip!.fit_permille!) / 1000)), race).toBeLessThan(race === 'human' ? 2 : 0.6);
+      expect(Math.abs(cut - over(stand, read.get(name)!, ((4 / 5.36) * stand.clip!.fit_permille!) / 1000)), race).toBeLessThan(0.6);
     }
   });
 
