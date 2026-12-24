@@ -43,7 +43,7 @@ const DT = 1000 / 60;
 type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
-  zeroWalkLines: [] as string[],
+  lateOf: [] as string[], zeroWalkLines: [] as string[],
   slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, late: 0, judged: 0 },
 };
 
@@ -161,6 +161,43 @@ describe('a held direction never takes her feet across a line', () => {
     expect(crossed).toEqual([]);
   }, 120_000);
 
+  test('the south ruin\'s corner is shut from the drawn stones to the wall\'s head, and its court stays in reach', () => {
+    // the break in the drawing: from the shut cell's corner to the first point of ruin-south-arc
+    const [c, d]: [P, P] = [[1728, 1411], [1757, 1452]];
+    const crossings: string[] = [];
+    let walks = 0;
+    for (let x = 1700; x <= 1830; x += 10) for (let y = 1390; y <= 1500; y += 10) {
+      const [bx, by] = bodyAt(x, y);
+      if (!boxFree(bx, by, open, withLines)) continue;
+      for (const dir of DIRS) {
+        walks++;
+        const w = new Walker();
+        w.x = bx;
+        w.y = by;
+        let prev = feetOf(w);
+        for (let f = 0; f < 60; f++) {
+          w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+          const now = feetOf(w);
+          if (cross(prev, now, c, d)) { crossings.push(`${x},${y} ${dir}`); break; }
+          prev = now;
+        }
+      }
+    }
+    expect(walks).toBeGreaterThan(500);
+    expect(crossings).toEqual([]);
+    // from the heather east of the corner to the court, in 8 px steps: 5.6 tiles now, where the way through the stones was 2.6
+    const STEP = 8;
+    const seen = new Map([['1800,1424', 0]]);
+    const queue: P[] = [[1800, 1424]];
+    for (const [x, y] of queue) for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]] as const) {
+      const at: P = [x + dx, y + dy];
+      if (seen.has(`${at}`) || !boxFree(...bodyAt(...at), open, withLines)) continue;
+      seen.set(`${at}`, seen.get(`${x},${y}`)! + 1);
+      queue.push(at);
+    }
+    expect(((seen.get('1688,1480') ?? Infinity) * STEP) / ART_PX).toBeLessThan(12);
+  }, 60_000);
+
   test('the test can fail: without the lines the scarecrow ring is crossed', () => {
     const ring = blocks.lines.find((l) => l.id === 'scarecrow-ring')!;
     const segs = segments(ring.pts as P[], true);
@@ -243,6 +280,71 @@ const SHUT_IN_STARTS: readonly (readonly [line: string, foot: number, dx: number
   ['rock-506', 28, 0, -16],
   ['stump-499', 0, 16, 0],
 ];
+
+describe('the south ruin is entered by its stair and round its ends, not through its north wall', () => {
+  /** the wall's own drawing, from the stair's west post to the shut cell in the corner; the ring rock-506 stands in it */
+  const WALL = ['ruin-gate-w', 'ruin-gate-e', 'ruin-north-wall'].flatMap((id) => segments(blocks.lines.find((l) => l.id === id)!.pts as P[]));
+
+  test('held at the wall from the heather and from the court, no walk goes through it, and the stair lets her down and up', () => {
+    const through: string[] = [];
+    let walks = 0;
+    const walk = (x: number, y: number, dir: readonly [number, number], frames: number): P | undefined => {
+      const [bx, by] = bodyAt(x, y);
+      if (!boxFree(bx, by, open, withLines)) return undefined;
+      walks++;
+      const w = walkerOn(withLines);
+      w.x = bx;
+      w.y = by;
+      let prev = feetOf(w);
+      for (let f = 0; f < frames; f++) {
+        w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        const now = feetOf(w);
+        if (WALL.some(([c, d]) => cross(prev, now, c, d))) { through.push(`${x},${y} ${dir}`); break; }
+        prev = now;
+      }
+      return prev;
+    };
+    for (let x = 1370; x <= 1660; x += 5) for (const dx of [-1, 0, 1]) {
+      walk(x, 1330, [dx, 1], 90);
+      walk(x, 1430, [dx, -1], 90);
+    }
+    expect(walks).toBeGreaterThan(250);
+    expect(through).toEqual([]);
+    // the stair, between the posts
+    expect(walk(1443, 1330, [0, 1], 90)![1]).toBeGreaterThan(1410);
+    expect(walk(1443, 1430, [0, -1], 90)![1]).toBeLessThan(1345);
+  }, 60_000);
+
+  test('the inner corner by the standing slabs stops her only up-right and straight up; the other six directions walk on', () => {
+    const walked = DIRS.map((dir) => {
+      const w = walkerOn(withLines);
+      [w.x, w.y] = bodyAt(1615, 1425);
+      for (let f = 0; f < 90; f++) w.frame([1, -1], DT, LIGHT_STEP_MS, open, withLines);
+      const [x, y] = feetOf(w);
+      expect(Math.hypot(x - 1642, y - 1385), 'she stands in the corner').toBeLessThan(16);
+      for (let f = 0; f < 30; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+      const [ex, ey] = feetOf(w);
+      return { dir: `${dir}`, px: Math.hypot(ex - x, ey - y) };
+    });
+    expect(walked.length).toBe(8);
+    expect(walked.filter((d) => d.px < 10 && d.dir !== '1,-1' && d.dir !== '0,-1')).toEqual([]);
+  });
+
+  test('the way round the wall is short: from behind its middle to the court under it in 6 tiles', () => {
+    const STEP = 8;
+    const seen = new Map([['1600,1328', 0]]);
+    const queue: P[] = [[1600, 1328]];
+    for (const [x, y] of queue) for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]] as const) {
+      const at: P = [x + dx, y + dy];
+      if (seen.has(`${at}`) || !boxFree(...bodyAt(...at), open, withLines)) continue;
+      seen.set(`${at}`, seen.get(`${x},${y}`)! + 1);
+      queue.push(at);
+    }
+    const tiles = ((seen.get('1600,1440') ?? Infinity) * STEP) / ART_PX;
+    expect(tiles).toBeGreaterThan(4);
+    expect(tiles).toBeLessThan(8);
+  }, 30_000);
+});
 
 describe('no body caught and no ground shut but the inside of a ring', () => {
   test('a body standing free against a line is never in a pocket: some direction walks on', () => {
@@ -412,7 +514,7 @@ describe('sliding along a line', () => {
         // only judge the run if she is still within the line's length: past its end she is free anyway
         const [fx, fy] = feetOf(w);
         const t = ((fx - a[0]) * ux + (fy - a[1]) * uy) / len;
-        if (t < 0.05 || t > 0.95) { tally.slide.late++; continue; }
+        if (t < 0.05 || t > 0.95) { tally.slide.late++; tally.lateOf.push(line.id); continue; }
         tally.slide.judged++;
         if (moved < 0.2 * pace) {
           // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
@@ -571,15 +673,21 @@ describe('what the walk tests left unjudged', () => {
   // judged to past the end because she walks further there and has left the line when the frames close: log-286 from 790,841 held down and left, where she stood at the
   // corner (0.0 of 35.2 px in the judged frames, the one corner stop) and now walks 33.1 px; log-291 from 880,818 held right, 31.2 px where she walked 29.3, which ends
   // her at 0.99 of the 59 px run, and the judged part ends at 0.95.
+  // Measured 24.12 on develop: the south ruin's north wall and its stair's west post
+  // add 7 starts, 2 judged and 5 that lean back past the line's start or run past the 40 px post. Those 5 are theirs by name; the 19 stays for the rest of the land
+  // (decisions/2026-12-24-south-ruin-north-wall-stops-a-body.md).
+  // With both on one land the walk along one outline keeps its 21 for the rest of the land, and the ruin's 5 stay by name.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
-    expect(candidates).toBeGreaterThanOrEqual(40);
-    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(11);
+    expect(candidates).toBeGreaterThanOrEqual(47);
+    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(15);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
     expect(corner).toBeLessThanOrEqual(2);
-    expect(late).toBeLessThanOrEqual(21);
+    const ruinWall = tally.lateOf.filter((id) => id === 'ruin-gate-w' || id === 'ruin-north-wall').length;
+    expect(ruinWall, "past the line's end at the south ruin's north wall and its west post").toBeLessThanOrEqual(5);
+    expect(late - ruinWall, `past the line's end on the rest of the land: ${tally.lateOf.join(', ')}`).toBeLessThanOrEqual(21);
   });
 
   test('no node to gather stands in a closed ring, laid or made to appear', () => {
