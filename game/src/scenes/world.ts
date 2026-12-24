@@ -1124,7 +1124,10 @@ export class WorldScene extends Phaser.Scene {
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
-      if (this.built) this.cutPlayer();
+      if (!this.built) return;
+      this.cutPlayer();
+      // every move and pose of the update is done, and the display list is not yet sorted: a flash is laid on its body again
+      this.effects.settle(this.time.now);
     });
     const syncTwins = (): void => {
       if (!this.built) return;
