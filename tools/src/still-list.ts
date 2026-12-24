@@ -1,4 +1,5 @@
 /** The list of scenes `pnpm stills` takes (painted-stills.ts), read and checked; pure, so `pnpm remote stills` refuses a bad list before a machine works for it. */
+import { eveningShows } from '../../game/src/evening';
 
 export interface Still {
   name: string;
@@ -8,6 +9,8 @@ export interface Still {
   body?: [number, number];
   /** "HH:MM" */
   hour: string;
+  /** the game's day, 0 the first (a day runs from noon to noon): which evening it has; left out, an evening is day 1's (`dayFor`) and any other hour the day the game stands in */
+  day?: number;
   sky: 'clear' | 'rain' | 'fog';
   /** 0 none to 3 heavy (sky.ts CLOUD_BUCKETS) */
   cloud: number;
@@ -30,6 +33,8 @@ export interface Still {
   done: boolean;
   /** items she carries besides what a new game gives, one of each, by id */
   bag: string[];
+  /** she holds a large stone over her head, in both hands */
+  carry: boolean;
   /** a trial's own words in the page's address, like "racefx=2" or "nocuts" */
   switches: string[];
   hold: string[];
@@ -40,7 +45,7 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -67,6 +72,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const inside = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n, k) => typeof n === 'number' && Math.floor(n) === at[k]);
     if (s.body !== undefined && !inside(s.body)) throw bad('`body` is a point inside the tile of `at`, in tiles, like [20.31, 11.81] for `at` [20, 11]');
     if (typeof s.hour !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.hour)) throw bad('`hour` is "HH:MM"');
+    if (s.day !== undefined && (!Number.isInteger(s.day) || (s.day as number) < 0 || (s.day as number) > 999)) throw bad('`day` is a whole number, 0 to 999');
     const sky = s.sky ?? 'clear';
     if (!SKIES.includes(sky as string)) throw bad(`\`sky\` is ${SKIES.join(', ')}`);
     const cloud = s.cloud ?? 0;
@@ -90,6 +96,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     if (s.done !== undefined && typeof s.done !== 'boolean') throw bad('`done` is true or false');
     const bag = s.bag ?? [];
     if (!ids(bag)) throw bad('`bag` is a list of items, like "core/trowel"');
+    if (s.carry !== undefined && typeof s.carry !== 'boolean') throw bad('`carry` is true or false');
     const switches = s.switches ?? [];
     if (!Array.isArray(switches) || switches.some((w) => typeof w !== 'string' || !/^[a-z0-9]+(=[a-z0-9.-]+)?$/.test(w))) throw bad('`switches` is a list of words for the page, like "racefx=2"');
     const own = (switches as string[]).find((w) => OWN_WORDS.includes(w.split('=')[0]!));
@@ -99,7 +106,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, switches, hold, moving: s.moving ?? false } as Still;
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false } as Still;
   });
 }
 
@@ -120,6 +127,9 @@ export function byPage(stills: readonly Still[]): Map<string, Still[]> {
 }
 
 export const minuteOf = (hour: string): number => Number(hour.slice(0, 2)) * 60 + Number(hour.slice(3));
+
+/** The day a scene is taken on. Between 17:30 and 20:00 the day's number is in the picture (evening.ts), so a scene that names none is always on day 1, whose clear evening is the calm one, whatever scene the page drew before it. */
+export const dayFor = (s: Pick<Still, 'day' | 'hour'>): number | undefined => s.day ?? (eveningShows(minuteOf(s.hour)) ? 1 : undefined);
 
 /** WIDTHxHEIGHT, or nothing when it is not one. */
 export function readSize(text: string): { width: number; height: number } | undefined {
