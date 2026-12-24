@@ -106,7 +106,7 @@ function harness({ omitAltSide = false } = {}) {
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'hopFrame', 'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
+    'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
     'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
@@ -114,6 +114,7 @@ function harness({ omitAltSide = false } = {}) {
     faceFrame(): void;
     playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
+    hopFrame: (_s: unknown, ms: number) => ms,
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),

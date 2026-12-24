@@ -406,6 +406,12 @@ function actionTile(action: Action, current: Tile): Tile {
   return 'at' in action ? action.at : current;
 }
 
+/** The pace an action's own way is paid at: a jump keeps her run through the air, so it is paid as a run; a move names its gait; anything else is a walk. */
+export function paceOf(action: Action): Gait | undefined {
+  if (action.t === 'jump') return 'run';
+  return action.t === 'move' ? action.gait : undefined;
+}
+
 function refused(error: string): never {
   throw new RequestError(error, 409, 'refused');
 }
@@ -560,6 +566,8 @@ async function route(request: IncomingMessage, response: ServerResponse, options
         body.tick,
         movementAt,
         movementCreditMs,
+        null,
+        paceOf(body.action),
       );
     }
     const result = step(options.bundle, state, body.action, body.tick, { validateTravel: true });

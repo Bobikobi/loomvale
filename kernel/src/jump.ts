@@ -1,7 +1,7 @@
 /**
  * The jump and the fall (DECISIONS.md, 2026-11-22). A jump goes up one level (`jump.up_levels`) anywhere a step
  * between levels is otherwise refused (G68), down from any height, and across a gap of water one tile wide. It
- * costs a little breath and is refused in the first minute after the first wake. A fall hurts by the levels it
+ * costs a little breath and is hers from the first second after waking. A fall hurts by the levels it
  * drops: one costs nothing, two a share of the health cap, three a larger share, and `jump.death_levels` or more
  * is death (G33). Pure and integer-only, like the rest of the kernel.
  *
@@ -12,10 +12,10 @@
 import type { Bundle } from './bundle';
 import { idiv, mulDiv } from './num';
 import { attrAt, hpCap, type PublicState } from './state';
-import type { Tile } from './step';
+import { type Tile, stepRuleFor } from './step';
 import { levelAt, tagAt } from './world';
 
-/** The four directions a jump goes in; a jump never cuts a corner. */
+/** The four directions of a jump from standing. A jump from a walk or a run goes the way she moves (`flightRule`). */
 export const JUMP_DIRS: readonly Tile[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 /** The ground tag of a gap a jump crosses: water, a stream or a ditch one tile wide. Never a wall, a tree, rubble or a gate. */
@@ -55,7 +55,55 @@ export function jumpRule(bundle: Bundle): (from: Tile, to: Tile) => Hop {
   };
 }
 
-/** The rule's tiles from `from`: every landing a jump could reach from there by line and height, walkable or not. */
+/** The furthest a jump from a run lands on either axis, in tiles: what her fastest pace covers in the air (`jump.air_ms`). */
+const FLIGHT_TILES = 2;
+
+/**
+ * Where a jump from a walk or a run may land. Her body leaves from where it is and lands where the arc ends, so the landing can be her own tile, a tile
+ * on a diagonal or one two tiles on. It is a jump of `jumpRule` or steps she could have walked over open ground with at most one such jump among them,
+ * each toward the landing: so no tile is reached that a jump of one tile and a walk do not reach (G71 stays as measured), and a wall, a tree or two
+ * tiles of water stop a flight as they stop her feet. The whole climb is at most one jump's; `drop` is from the tile she left to the one she lands on.
+ * `open` is the ground under a foot between the two; whether the landing can be stood on is the caller's, as in `jumpRule`.
+ */
+export function flightRule(bundle: Bundle, open: (x: number, y: number) => boolean): (from: Tile, to: Tile) => Hop {
+  const m = bundle.map;
+  const rule = jumpRule(bundle);
+  const walks = stepRuleFor(bundle);
+  return (from, to) => {
+    const one = rule(from, to);
+    if (one.ok) return one;
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > FLIGHT_TILES) return { ok: false, why: 'That is further than a jump goes.' };
+    if (to[0] < 0 || to[1] < 0 || to[0] >= m.width || to[1] >= m.height) return one;
+    const drop = levelAt(m, from[0], from[1]) - levelAt(m, to[0], to[1]);
+    if (-drop > bundle.params.jump.up_levels) return { ok: false, why: 'That is too high to jump up.' };
+    const lands = (x: number, y: number): boolean => (x === to[0] && y === to[1]) || open(x, y);
+    // whether the landing is reached from here, the one jump still in hand or spent; `across` says it went over water
+    const goes = (x: number, y: number, spent: boolean, across: boolean): { across: boolean } | undefined => {
+      if (x === to[0] && y === to[1]) return { across };
+      for (const [sx, sy] of [[Math.sign(to[0] - x), 0], [0, Math.sign(to[1] - y)]] as const) {
+        if (sx === 0 && sy === 0) continue;
+        const far = Math.abs(sx !== 0 ? to[0] - x : to[1] - y);
+        for (const len of far > 1 && !spent ? [1, 2] : [1]) {
+          const nx = x + sx * len;
+          const ny = y + sy * len;
+          if (!lands(nx, ny)) continue;
+          const step = len === 1 && walks(x, y, nx, ny);
+          const hop = step || spent ? undefined : rule([x, y], [nx, ny]);
+          if (!step && !hop?.ok) continue;
+          const end = goes(nx, ny, spent || !step, across || (hop?.ok === true && hop.across));
+          if (end) return end;
+        }
+      }
+      return undefined;
+    };
+    const way = goes(from[0], from[1], false, false);
+    return way ? { ok: true, drop, across: way.across } : one;
+  };
+}
+
+/** The rule's tiles from `from`: every landing a jump from standing could reach from there by line and height, walkable or not. */
 export function jumpTargets(bundle: Bundle, from: Tile): { to: Tile; drop: number; across: boolean }[] {
   const rule = jumpRule(bundle);
   const out: { to: Tile; drop: number; across: boolean }[] = [];

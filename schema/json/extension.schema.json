@@ -21050,7 +21050,6 @@
               "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
               "type": "object",
               "required": [
-                "first_minute_ms",
                 "up_levels",
                 "breath_cost",
                 "breath_refill_per_s",
@@ -21060,33 +21059,6 @@
                 "death_levels"
               ],
               "properties": {
-                "first_minute_ms": {
-                  "additionalProperties": false,
-                  "type": "object",
-                  "required": [
-                    "value",
-                    "min",
-                    "max",
-                    "step"
-                  ],
-                  "properties": {
-                    "value": {
-                      "type": "integer"
-                    },
-                    "min": {
-                      "type": "integer"
-                    },
-                    "max": {
-                      "type": "integer"
-                    },
-                    "step": {
-                      "minimum": 0,
-                      "description": "Largest change one decision may make.",
-                      "type": "integer"
-                    }
-                  },
-                  "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-                },
                 "up_levels": {
                   "additionalProperties": false,
                   "type": "object",

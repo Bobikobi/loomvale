@@ -1,0 +1,93 @@
+/**
+ * A jump from a walk or a run (JUMP_FALL section 1): she leaves from where her body is, keeps the speed and the way of her last frame, and lands where the
+ * arc ends. This plans the landing before the kernel is asked; the scene then lays her body along the line. A landing obeys the same map as a step: the
+ * tiles, the drawn foot lines and the round feet. Nothing here runs in a frame, only at the press. A jump from standing is `jumpTarget`'s (walking.ts).
+ */
+import { type Tile, type flightRule } from '@game/kernel';
+
+import { ART_PX, FOOT_RADIUS, type Disc, type Open, boxFree, segmentFree } from './walking';
+
+type Point = readonly [number, number];
+
+/** What a flight is planned on. */
+export interface FlightGround {
+  /** the kernel's rule from tile to tile (`flightRule`) */
+  rule: ReturnType<typeof flightRule>;
+  /** a tile her feet may be on or a gap she flies over, whatever its height */
+  air: (x: number, y: number) => boolean;
+  /** the walk's own rule of a step, for the ground she lands on */
+  walk: Open;
+  /** a tile the kernel lets a jump land on */
+  land: (x: number, y: number) => boolean;
+  /** a body point inside a drawn block */
+  shut: (x: number, y: number) => boolean;
+  discs: readonly Disc[];
+}
+
+export interface Flight {
+  from: Point;
+  to: Point;
+  tile: Tile;
+  ms: number;
+}
+
+/** The step (art px) between two landings looked at along the line. */
+const LOOK = 4;
+/** The shortest flight taken when something stands in the way, as a share of the whole: under it a jump is a twitch, and there is nothing to land on. */
+const SHORTEST = 0.5;
+/** The longest flight over a drawn line (a fence's feet, a log), art px: a tile and the foot's width, as a jump from standing crosses it. */
+const OVER_LINE = ART_PX + 2 * FOOT_RADIUS;
+/** The longest flight over water one tile wide, art px: two tiles and the foot's width, a little more than her run covers in the air. */
+const OVER_WATER = 2 * ART_PX + 2 * FOOT_RADIUS;
+
+const tileOf = (p: Point): Tile => [Math.floor(p[0] / ART_PX), Math.floor(p[1] / ART_PX)];
+
+/** Whether the line is free, asked in pieces of at most a foot's width: a stone face is met at a piece's end only (`segmentFree`). */
+function clear(from: Point, to: Point, open: Open, discs: readonly Disc[]): boolean {
+  const n = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (2 * LOOK)));
+  const at = (i: number): [number, number] => [from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n];
+  for (let i = 0; i < n; i++) if (!segmentFree(at(i), at(i + 1), open, discs)) return false;
+  return true;
+}
+
+/**
+ * The flight from `from` at `speed` (art px a ms, along the unit `way`), `air` ms long when nothing stands in it. Where the whole flight has no ground to land
+ * on, water one tile wide ahead lengthens it to the far bank, and anything else shortens it: she lands sooner at the same speed, never slower. A line of drawn
+ * feet is flown over only when no landing before it is left. Undefined when there is nothing to land on.
+ */
+export function planFlight(g: FlightGround, from: Point, way: Point, speed: number, air: number): Flight | undefined {
+  const start = tileOf(from);
+  const whole = speed * air;
+  // a small plant's foot is leaned past on a walk and flown over here; every other round foot stops the line
+  const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < OVER_WATER + ART_PX && Math.abs(d.y - from[1]) < OVER_WATER + ART_PX);
+  const stops = near.filter((d) => d.lean === undefined);
+  const sky: Open = (x, y) => (x === start[0] && y === start[1]) || g.air(x, y);
+  const landing = (far: number, overLine: boolean): { flight: Flight; across: boolean } | undefined => {
+    const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
+    const tile = tileOf(to);
+    if (!g.land(tile[0], tile[1]) || g.shut(to[0], to[1])) return undefined;
+    const hop = g.rule(start, tile);
+    if (!hop.ok || !boxFree(to[0], to[1], g.walk, near) || !clear(from, to, sky, overLine ? [] : stops)) return undefined;
+    // over the water she is as quick as she must be to reach the far bank in the same time; short of the whole flight the time is cut and never the speed
+    return { flight: { from, to, tile, ms: Math.min(air, far / speed) }, across: hop.across };
+  };
+  const full = landing(whole, false);
+  if (full) return full.flight;
+  for (const overLine of [false, true]) {
+    for (let far = whole + LOOK; far <= OVER_WATER; far += LOOK) {
+      const found = landing(far, overLine);
+      if (found?.across) return found.flight;
+    }
+    for (let far = overLine ? Math.min(whole, OVER_LINE) : whole - LOOK; far >= whole * SHORTEST; far -= LOOK) {
+      const found = landing(far, overLine);
+      if (found) return found.flight;
+    }
+  }
+  return undefined;
+}
+
+/** Her place `gone` ms into a flight. */
+export function flightAt(f: Pick<Flight, 'from' | 'to' | 'ms'>, gone: number): Point {
+  const k = Math.min(1, gone / f.ms);
+  return [f.from[0] + (f.to[0] - f.from[0]) * k, f.from[1] + (f.to[1] - f.from[1]) * k];
+}
