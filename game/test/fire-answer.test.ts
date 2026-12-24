@@ -279,11 +279,19 @@ describe('the scene’s fire response', () => {
     expect(heard(0, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss, 6);
     expect(heard(5, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss * soundscape(b, state as never, 0, fx + 5.5, fy + 0.5).fire.level, 6);
     expect(heard(5, 1)).toBeLessThan(FIRE_ANSWER_LOOK.rainHiss);
+    // it comes from the fire's own side
+    const beside = soundscape(b, state as never, 0, fx + 5.5, fy + 0.5);
+    expect(beside.fire.pan).toBeLessThan(0);
+    expect(hiss.mock.lastCall![1]).toBe(beside.fire.pan);
     expect(heard(0, 0)).toBe(0);
     // out of its earshot it adds nothing to what a stone bowl there says
     const away = heard(FIRE_RANGE[1] + 1, 1);
     state.player.camp = [];
     expect(heard(FIRE_RANGE[1] + 1, 1)).toBe(away);
+    // and there the side is the bowl's
+    const bowl = soundscape(b, state as never, 0, fx + 0.5 + FIRE_RANGE[1] + 1, fy + 0.5).crackle;
+    expect(bowl.bowl && away > 0).toBe(true);
+    expect(hiss.mock.lastCall![1]).toBe(bowl.pan);
     // a fire nobody has built is silent
     expect(heard(0, 1)).toBe(0);
     state.player.camp = [id];
