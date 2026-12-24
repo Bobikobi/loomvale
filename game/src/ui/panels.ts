@@ -1238,6 +1238,8 @@ export function openMap(ui: UI): void {
       note = 'The empty corner is not on your map yet. Walk into town to find it.';
     }
 
+    // on a phone on its side the list is what scrolls: a tap on a low row must not throw it back to the top
+    const listAt = p.body.querySelector('.map-list')?.scrollTop ?? 0;
     p.body.replaceChildren(
       h(
         'div',
@@ -1257,6 +1259,8 @@ export function openMap(ui: UI): void {
       rows.length || regionRows.length ? h('div', { class: 'map-list' }, [...regionRows, ...rows]) : h('p', { class: 'map-empty' }, 'Nothing walked yet. The map draws only what you have walked; go and look.'),
       h('div', { class: 'map-foot' }, h('p', { class: 'map-status', 'aria-live': 'polite' }, note), action),
     );
+    const list = p.body.querySelector('.map-list');
+    if (list) list.scrollTop = listAt;
   };
 
   render();
