@@ -41,7 +41,8 @@ import { type MistUnit, PaintedMist } from './painted-mist';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
 import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
-import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
+import { riseOf, type Rise } from './grass-rise';
+import { PaintedBlades, readBlades, type BladesLoad, type GrassEdge } from './painted-blades';
 import { cutFoot, deepNow, grassTrialOf, setDeep, type GrassTrial } from './grass-trial';
 import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
@@ -52,7 +53,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
-import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
+import { type GroundKinds, type WaterMask, kindAt, onSteps, parseGround, restOn } from './painted-kinds';
 import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -306,6 +307,8 @@ interface WorldShape extends Phaser.Scene {
   noCast: Set<Phaser.GameObjects.GameObject>;
   /** the tiles of the land's doors into a room (world.ts roomDoorTiles); absent on a scene without rooms */
   roomDoorTiles?(): readonly (readonly [number, number])[];
+  /** lights the windows that follow the one who lives there (world.ts lightHomes): asked once as the windows are made */
+  lightHomes?(): void;
   /** gives the sheet she shows its torch copy when she holds one (world.ts torchDress): absent on a scene without it */
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
@@ -349,7 +352,7 @@ interface WorldShape extends Phaser.Scene {
     weaken?: (x: number, y: number) => number;
     canvasBox(): { x: number; y: number; w: number; h: number } | undefined;
     /** the caster an image was registered as (a streamed land's leaning piece turns to its rest frame once its unit's wind is baked) */
-    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rest: import('./cast').Rest } | undefined;
+    of(image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): { mode: 'drawn' | 'rest' | 'moving'; feetHid?: boolean; rise?: number; rest: import('./cast').Rest } | undefined;
     /** each moving caster's own shadow as it shows now (the figure's and the animals', for the walls over them) */
     eachOwnShadow(fn: (caster: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Image) => void): void;
     version: number;
@@ -1724,6 +1727,8 @@ export class PaintedMount {
   /** deep grass hid the figure's feet last frame (stepGrassCut) */
   private feetHid = false;
   private feetHidOf?: Phaser.GameObjects.Sprite;
+  /** each body whose shades grass lifts (stepRises) */
+  private readonly rises = new Map<object, Rise>();
   /** screen pixels per art pixel asked by the query (`figzoom`), 0 = the default, PAINTED_SCREEN_PX_PER_ART_PX */
   figZoom = 0;
   private feetOff = new Map<string, { x: number; sole: Map<string, number>; stand: number }>();
@@ -1921,6 +1926,7 @@ export class PaintedMount {
       this.stepGrassCut();
       this.stepHalo(); // after what crops and masks her: its cut-out is cut the same way
       this.stepCreatureCuts();
+      this.stepRises();
       this.stepWoods();
     });
     const scene = this.scene;
@@ -2486,6 +2492,12 @@ export class PaintedMount {
     if (!this.ground && !this.waterMask) return undefined;
     const [ox, oy] = this.origin;
     return kindAt(this.ground, this.waterMask, (x - ox) * ART, (y - oy) * ART);
+  }
+
+  /** The world row a drop comes to rest on when it would end at a world point: the top below, where the picture has the front of a step. */
+  restAt(x: number, y: number): number {
+    const [ox, oy] = this.origin;
+    return oy + restOn(this.ground?.steps, (x - ox) * ART, (y - oy) * ART) / ART;
   }
 
   /** The land's footings, once read (a land without them draws every figure whole). */
@@ -5248,7 +5260,14 @@ export class PaintedMount {
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
       this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows')) ?? 0;
+      this.world.lightHomes?.();
     }
+  }
+
+  /** The windows of the house whose room door stands on `door` follow the one who lives there (home-hours.ts homeLamp); undefined gives them back their house's own minutes. A change is a fade, one step a call, unless it is `atOnce`. */
+  lightHome(door: readonly [number, number], share: number | undefined, atOnce: boolean): void {
+    const house = this.doors?.houseOf(door);
+    if (house !== undefined) this.windows?.follow(house, share, this.minuteNow(), atOnce);
   }
 
   /** Every window's glass of the land's pieces, [x0, y0, x1, y1] in scene px (a scene px is an art px of the standing mask). */
@@ -5747,7 +5766,7 @@ export class PaintedMount {
       sources: [...w.airSources(), ...this.chimneyRising.map((c) => c.source)],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
-      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.wet ?? 0),
+      wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
     });
   }
 
@@ -5777,7 +5796,7 @@ export class PaintedMount {
         return;
       }
       // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
-      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
+      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0), (x, y) => this.restAt(x, y), (x, y) => onSteps(this.ground?.steps, (x - this.origin[0]) * ART, (y - this.origin[1]) * ART));
     }
     if (level <= 0 && !this.rain.busy) {
       w.hearRain(-1);
@@ -5789,7 +5808,7 @@ export class PaintedMount {
     this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, darkness: w.darkness, lights: w.rainLights() });
     // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
     // with motion off the drops ease out on a rainy day and the sound is the day's, not theirs (the setting is about what moves, not what is heard)
-    w.hearRain(RICH.motion ? this.rain.wet : -1);
+    w.hearRain(RICH.motion ? this.rain.heard : -1);
   }
 
   /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. */
@@ -6443,7 +6462,7 @@ export class PaintedMount {
         w.noCast.add(this.contact);
       } else this.contact.setTexture(key);
     }
-    const [fx, sy] = this.drawnSole(p);
+    const [fx, sy] = this.shadeFoot(p);
     const ax = Math.round(fx * ART), ay = Math.round(sy * ART);
     // where a trial's deep grass cuts the feet they are not seen, nor is what lies under them: asked of the blades that cut, for at a patch's rim the sole itself stands outside it
     const deep = !!this.blades?.edge?.deep;
@@ -6500,7 +6519,7 @@ export class PaintedMount {
       this.circle = w.add.image(0, 0, key).setOrigin(0.5).setScale(1 / ART);
       w.noCast.add(this.circle);
     }
-    const [fx, sy] = this.drawnSole(p);
+    const [fx, sy] = this.shadeFoot(p);
     this.layCircle(this.circle, key, fx, sy, p.depth, p.visible);
     this.stepFolkCircles(key);
   }
@@ -6849,6 +6868,40 @@ export class PaintedMount {
       if (body && body.w === w && body.h === h) cutFoot(rows, body.d, h, left, sx, sy, flip);
       for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
     });
+  }
+
+  /**
+   * How far grass lifts the shades of each body it cuts (grass-rise.ts): hers and the tracked creatures', one rule. Read again only when the body moved a whole art px, changed its sheet, turned or
+   * the grass was made anew; a body out of the grass comes down a px a frame and is let go. The ring, the patch, the cast layer and the night's pool lay their shades by it.
+   */
+  private stepRises(): void {
+    const blades = this.blades;
+    const cuts = new Map<Phaser.GameObjects.Sprite, GrassEdge>(blades?.creatureEdges() ?? []);
+    const p = this.world.player;
+    if (blades?.edge && p.visible && !this.world.falling) cuts.set(p, blades.edge);
+    for (const s of this.rises.keys()) if (!cuts.has(s as Phaser.GameObjects.Sprite)) this.riseStep(s as Phaser.GameObjects.Sprite, undefined);
+    for (const [s, e] of cuts) this.riseStep(s, e);
+  }
+
+  private riseStep(s: Phaser.GameObjects.Sprite, e: GrassEdge | undefined): void {
+    const at = e ? `${Math.round(s.x * ART)},${Math.round(s.y * ART)},${s.texture?.key},${s.flipX},${this.blades!.cutV}` : '-';
+    const r = riseOf(this.rises.get(s), at, () => (e ? this.blades!.hiddenOn(s, e) : 0));
+    const gone = !s.active || (!e && r.now === 0);
+    if (gone) this.rises.delete(s);
+    else this.rises.set(s, r);
+    const cast = this.world.cast?.of(s);
+    if (cast) cast.rise = gone ? 0 : r.now / ART;
+  }
+
+  /** How many art px over its ground a body's shades lie now, because grass cuts its legs; 0 in the open. */
+  riseOn(s: object): number {
+    return this.rises.get(s)?.now ?? 0;
+  }
+
+  /** Where the shades under her lie: her drawn feet, and up to where her legs go into the grass. */
+  private shadeFoot(p: Phaser.GameObjects.Sprite): [number, number] {
+    const [x, row] = this.drawnSole(p);
+    return [x, row - this.riseOn(p) / ART];
   }
 
   /**

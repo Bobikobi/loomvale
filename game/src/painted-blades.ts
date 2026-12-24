@@ -7,6 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
+import { hiddenRows } from './grass-rise';
 import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
 import { alphaKnown, maskOfSheet, sheetAlpha } from './sheet-alpha';
@@ -1046,6 +1047,17 @@ export class PaintedBlades {
     const out: [Phaser.GameObjects.Sprite, GrassEdge][] = [];
     for (const [a, edge] of this.skirts) if (edge && a.active) out.push([a, edge]);
     return out;
+  }
+
+  /** Changes when the grass that can cut a body was made anew. */
+  get cutV(): string {
+    return `${this.meadowV}.${this.threads?.cutV ?? 0}`;
+  }
+
+  /** The rows of `a`'s feet that `edge` hides (grass-rise.ts), from where it stands this frame. */
+  hiddenOn(a: Phaser.GameObjects.Sprite, edge: GrassEdge): number {
+    const t = this.thingOfSprite.get(a);
+    return t ? hiddenRows(edge, t) : 0;
   }
 
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */

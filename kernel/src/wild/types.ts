@@ -78,6 +78,12 @@ export interface Creature {
   beats?: number;
   /** ALERT entered from FLEE's end by a kind that looks back: sight + 2, then WANDER */
   back?: boolean;
+  /** ALERT entered at a work blow, another's call or a raised head in its group: it senses no threat itself, so it makes no call and its group does not copy it. Gone, and the call made, once it does sense one. */
+  glance?: boolean;
+  /** the trees and rocks it knows are being worked, each until a game ms: a blow there before then lifts its head no more and moves that time on */
+  knownWork?: { at: [number, number]; until: number }[];
+  /** the bolt is a flier's way to open ground after its flight: `capped` as that flight ended */
+  landing?: { capped: boolean };
   /** WANDER and RETURN target */
   target?: [number, number];
   /** the tile of what it is alert to, flees from or stalks */
@@ -102,10 +108,11 @@ export interface Creature {
   trail?: [number, number][];
 }
 
-/** A sound in the world other than the player's own: another kind's alarm, a strike. */
+/** A sound in the world other than the player's own: another kind's alarm, a strike. `work`: a blow of an axe or a pick, which comes again and again. */
 export interface Noise {
   at: Tile;
   r: number;
+  work?: boolean;
 }
 
 /** What one think step sees of the world; built by the caller, read only. */
@@ -116,6 +123,8 @@ export interface WildView {
   hour: number;
   /** walkable for this kind's flight */
   open(x: number, y: number): boolean;
+  /** Where a flier may come down and stand; absent when it may anywhere it flies. */
+  lands?(x: number, y: number): boolean;
   /** stops sight (a solid or dense tile) */
   blocks(x: number, y: number): boolean;
   /** tall grass or a bush */
@@ -179,6 +188,8 @@ export const WILD = {
   alertMore: 3,
   /** ALERT: blank steps before IDLE */
   alertQuiet: 4,
+  /** Think steps without a blow at a tree or rock after which an animal has forgotten the work there and lifts its head at the next one (16 s: five times the 3.2 s a head stays up, so it has long gone back to feeding) */
+  workKnown: 20,
   /** FLEE ends this far past its sight */
   fleeExtra: 4,
   /** FLEE ends after this many steps out of sense */
@@ -187,6 +198,8 @@ export const WILD = {
   fleeMax: 8,
   /** Minimum tile clearance on a bolt past the threat */
   boltClearance: 2,
+  /** How far a flier whose flight ends over a wall or water looks for ground to come down on, in tiles */
+  landingTiles: 10,
   /** A burrower startled nearer its den than this dashes at least `dash` to `dash + dashMore - 1` tiles before it goes to ground */
   dash: 6,
   dashMore: 4,
