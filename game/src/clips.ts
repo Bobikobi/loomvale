@@ -341,9 +341,23 @@ export type ClipTrace =
   | { e: 'end'; at: number }
   | { e: 'release'; key: string | undefined; frame: number | undefined; due: number; at: number };
 
+/** A clip that was started, and what its start asked for. */
+interface ClipRun {
+  found: Found;
+  start: number;
+  lasts?: number;
+  stretch?: boolean;
+  hold?: { at: number; ms: number };
+  tool?: { item: string; hand: ToolHand };
+}
+
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number }; tool?: { item: string; hand: ToolHand } } | null = null;
+  private run: ClipRun | null = null;
+  /** The work clip that `run` was laid over (`cover`): it keeps its own start, so it comes back at the frame it would have reached. */
+  private below: ClipRun | null = null;
+  /** `run` was laid over the work (`cover`), with or without a work clip under it. */
+  private laid = false;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -360,6 +374,8 @@ export class ClipPlayer {
 
   /** Begins a clip at `now`; one already playing is replaced, so a new blow restarts the swing. */
   start(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    this.below = null;
+    this.laid = false;
     this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}),
       ...(tool === undefined ? {} : { tool: { item: tool, hand: { point: [0, 0], angle: 0, layer: 'behind' } } }) };
     this.shown = -1;
@@ -373,23 +389,62 @@ export class ClipPlayer {
     if (this.run) this.run.hold = { at, ms: holdMs };
   }
 
+  /** Plays a clip once over the work under way, whose own clip (when it has one) goes on under it and shows again when this one ends. */
+  cover(found: Found, now: number): void {
+    const below = this.run;
+    this.start(found, now);
+    this.below = below;
+    this.laid = true;
+  }
+
+  /** Whether a clip is laid over the work's. */
+  get covering(): boolean {
+    return this.laid;
+  }
+
+  /** The work's next unit begins under the clip laid over it, which plays on; the new unit's shows after it. */
+  startBelow(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    const over = this.run;
+    this.start(found, now, lasts, stretch, tool);
+    this.below = this.run;
+    this.run = over;
+    this.laid = true;
+  }
+
+  /** Ends the clip laid over the work's, or the only one. */
+  uncover(): void {
+    this.run = this.below;
+    this.below = null;
+    this.laid = false;
+    this.shown = -1;
+  }
+
+  /** The work is over: its clip ends, and one laid over it plays on. */
+  endWork(): void {
+    if (this.laid) this.below = null;
+    else this.run = null;
+  }
+
   /** Ends the clip without a word: the caller puts the figure back. */
   stop(): void {
     this.run = null;
+    this.below = null;
+    this.laid = false;
   }
 
   /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
   frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
+    const sceneNow = now;
     if (r.tool) now = workTick;
     let age = now - r.start;
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
-      this.run = null;
+      this.uncover();
       this.trace?.push({ e: 'end', at: now });
-      return undefined;
+      return this.run ? this.frameAt(sceneNow, workTick) : undefined;
     }
     if (this.trace && frame !== this.shown) this.trace.push({ e: 'frame', frame, at: now });
     this.shown = frame;

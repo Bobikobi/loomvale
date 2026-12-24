@@ -23,6 +23,14 @@ export function sceneFor(race: string): string | undefined {
 }
 
 /** Where a school's medallion stands on its wing's axis, how big it is, how far a combat spoke and a fading trunk reach: in steps (treelayout.ts), between the centre (1.1) and the first nodes (2.4). */
+/**
+ * The scale of a node's item picture (16 px at scale 1, drawn from the 64 px art). The longest pictures reach 0.69 of their side
+ * from the middle, so a 24 px one stays inside the ring only from a 38 px node, a small node's size at zoom 1.
+ */
+export function iconScale(size: number): number {
+  return size >= 40 ? 2 : size >= 38 ? 1.5 : size >= 22 ? 1 : 0;
+}
+
 export const HUB_AT = 1.62;
 export const HUB_RADIUS = 0.24;
 export const SPOKE_LENGTH = 3.2;
