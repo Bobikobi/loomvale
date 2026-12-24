@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['kernel/test/**/*.test.ts', 'tools/test/**/*.test.ts', 'schema/test/**/*.test.ts', 'mcp/test/**/*.test.ts', 'game/test/**/*.test.ts', 'server/test/**/*.test.ts'],
+    include: ['kernel/test/**/*.test.ts', 'tools/test/**/*.test.ts', 'schema/test/**/*.test.ts', 'mcp/test/**/*.test.ts', 'game/test/**/*.test.ts', 'server/test/**/*.test.ts', 'relay/test/**/*.test.ts'],
     // every temp folder a test makes lands in the run's own and goes with it at the end
     globalSetup: ['tools/test/setup/run-tmp.ts'],
     testTimeout: 30000,

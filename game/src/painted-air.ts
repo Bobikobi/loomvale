@@ -16,7 +16,7 @@ import { RICH, T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { FIRE_ANSWER_LOOK } from './fire-answer';
 import { seeded } from './flicker';
-import { NIGHT_LAYERS, SHAFT } from './light';
+import { NIGHT_LAYERS, SUN_DUST } from './light';
 
 /** art px to a world px */
 const ART = 4;
@@ -69,7 +69,7 @@ export interface AirNow {
   night: boolean;
   /** the hour's shade, 0 by day */
   darkness: number;
-  /** the sun shaft's line while the shaft lies across the view */
+  /** the sun dust's line while it drifts */
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
@@ -475,7 +475,7 @@ export class PaintedAir {
     const dry = wet < 0.5;
     this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
-    this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SHAFT.width * T));
+    this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
     this.stepThrown(time, darkness);
     for (const b of this.bodies) this.drawBody(b, time, night, darkness, zones, wet);

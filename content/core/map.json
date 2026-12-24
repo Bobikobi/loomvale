@@ -20,6 +20,12 @@
     ],
     "moved_nodes": [
       {
+        "id": "ceosisrael/glade-figs#0",
+        "x": 3,
+        "y": 13,
+        "last_content": "0.1.22"
+      },
+      {
         "id": "core/ruins-gate#2",
         "x": 22,
         "y": 10,
@@ -254,6 +260,12 @@
       {
         "spot": 7,
         "x": 38,
+        "y": 12,
+        "last_content": "0.1.22"
+      },
+      {
+        "spot": 2,
+        "x": 1,
         "y": 12,
         "last_content": "0.1.22"
       }
@@ -2625,8 +2637,8 @@
           "kind": "core/stone"
         },
         {
-          "x": 1,
-          "y": 12,
+          "x": 2,
+          "y": 14,
           "kind": "core/stone"
         },
         {
@@ -3227,7 +3239,22 @@
         "x": 2,
         "y": 12,
         "w": 3,
-        "h": 4
+        "h": 4,
+        "tiles": [
+          {
+            "x": 1,
+            "y": 11
+          },
+          {
+            "x": 2,
+            "y": 12
+          },
+          {
+            "x": 4,
+            "y": 12
+          }
+        ],
+        "tiles_for": "ceosisrael/glade-figs"
       },
       {
         "id": "core/grove-clearing",
@@ -3584,7 +3611,7 @@
         "kind": "npc",
         "tag": "town",
         "label": "Trainers' stall",
-        "x": 21,
+        "x": 15,
         "y": 3,
         "w": 2,
         "h": 1,
