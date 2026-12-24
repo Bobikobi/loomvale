@@ -7,7 +7,7 @@
   "creator": "core",
   "npc": {
     "name": "Trial B",
-    "sprite": "core/base-kit:chars/maru_idle_front",
+    "sprite": "core/base-kit:chars/ketil_idle_front",
     "place": {
       "slot": "core/grove-clearing"
     },
