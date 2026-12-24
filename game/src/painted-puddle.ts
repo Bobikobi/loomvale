@@ -170,13 +170,19 @@ export class PuddleMirror {
     return !!this.tex && !!this.box && this.shown !== '';
   }
 
+  /** The picture was lost (a new context): it is drawn again at the next step. */
+  forget(): void {
+    this.shown = '';
+    this.last = -Infinity;
+  }
+
   /** `view`: patches, with a margin. Asked when the view or the water changed; draws only when the box or the pieces did. */
-  step(time: number, view: { x: number; y: number; w: number; h: number }, water: (x: number, y: number) => number, pieces: () => Iterable<MirrorPiece>): void {
+  step(time: number, view: { x: number; y: number; w: number; h: number }, water: (x: number, y: number) => number, pieces: (box: MirrorBox) => Iterable<MirrorPiece>): void {
     if (time - this.last < MIRROR_MS) return;
     this.last = time;
     const box = mirrorBox(water, view);
     if (!box) return;
-    const found = mirrored(pieces(), box, water);
+    const found = mirrored(pieces(box), box, water);
     const id = `${box.x},${box.y},${box.side}:${found.map((f) => `${f.key}/${f.frame}/${f.x},${f.y}${(f.panes ?? []).map((p) => `+${p.key}*${Math.round(p.a * 8)}`).join('')}`).join(';')}`;
     if (id === this.shown) return;
     this.tex ??= this.scene.textures.addDynamicTexture(MIRROR_KEY, MIRROR, MIRROR, false) ?? undefined;

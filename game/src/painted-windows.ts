@@ -22,6 +22,7 @@ interface Entry {
 
 export class PaintedWindows {
   readonly entries: Entry[] = [];
+  private readonly byPiece = new Map<number, Entry[]>();
   /** the depth a pane lies at on a piece that is drawn row by row (painted-stand-draw.ts `over`); nothing for a piece drawn by its sprite */
   depthOver?: (obj: number, x0: number, y0: number, x1: number, y1: number) => number | undefined;
   /** each house's place among the land's houses, so the land holds the night's profile (light.ts HouseRank) */
@@ -38,7 +39,12 @@ export class PaintedWindows {
     this.ranks = houseRanks(windows.map((w) => w.house), seed);
     for (const win of windows) {
       const spr = sprites[win.obj];
-      if (spr) this.entries.push({ win, spr, tex: `painted:window:${this.entries.length}`, built: '' });
+      if (!spr) continue;
+      const e: Entry = { win, spr, tex: `painted:window:${this.entries.length}`, built: '' };
+      this.entries.push(e);
+      const on = this.byPiece.get(win.obj);
+      if (on) on.push(e);
+      else this.byPiece.set(win.obj, [e]);
     }
   }
 
@@ -55,7 +61,7 @@ export class PaintedWindows {
 
   /** The lit panes a piece shows now, world px, each with how lit it is (a puddle's mirror picture lays them over the piece). */
   shownOn(obj: number): { key: string; x: number; y: number; w: number; h: number; a: number }[] {
-    return this.entries.flatMap(({ win, img }) => (win.obj === obj && img?.visible ? [{ key: img.texture.key, x: img.x, y: img.y, w: img.displayWidth, h: img.displayHeight, a: img.alpha }] : []));
+    return (this.byPiece.get(obj) ?? []).flatMap(({ img }) => (img?.visible ? [{ key: img.texture.key, x: img.x, y: img.y, w: img.displayWidth, h: img.displayHeight, a: img.alpha }] : []));
   }
 
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all. */
@@ -120,5 +126,6 @@ export class PaintedWindows {
   destroy(): void {
     for (const e of this.entries) this.drop(e);
     this.entries.length = 0;
+    this.byPiece.clear();
   }
 }

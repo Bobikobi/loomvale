@@ -9,10 +9,11 @@
  * How dark, how shiny and how a puddle looks are the owner's to pick from pictures: the numbers are in LOOK.
  */
 import * as Phaser from 'phaser';
+import { RICH } from './config';
 import type { CoverMasks } from './painted-cover';
 import { BEAT_MS, weatherAt, type RainDays } from './wet-core';
 import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
-import { COLOUR_WIDE, PRINTS, PUDDLE_GLSL, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type Print, type Toucher } from './puddle-core';
+import { COLOUR_WIDE, PRINTS, PUDDLE_GLSL, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
 import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
 
@@ -233,7 +234,7 @@ export interface WetNow {
   /** ms on the scene's clock */
   time: number;
   /** the pieces that stand on the land and could be mirrored, asked at most a few times a second and only with water in view */
-  pieces: () => Iterable<MirrorPiece>;
+  pieces: (box: MirrorBox) => Iterable<MirrorPiece>;
   /** her, as she is drawn now; undefined when she is not on the land */
   her?: WetBody;
   /** the drops' rings on the ground now (x, y, radius, strength each, art px) */
@@ -246,6 +247,8 @@ export interface WetBody {
   /** the middle of its drawn feet */
   x: number;
   sole: number;
+  /** where it stands on the ground, with no step's bob and no frame's own lifted foot: a print's way is read from this */
+  ground: readonly [number, number];
   /** the frame's box */
   box: readonly [number, number, number, number];
   /** its way so far and its stride, for the feet */
@@ -318,7 +321,10 @@ export class PaintedWet {
     const r = this.field?.rect;
     return r && x >= 0 && y >= 0 && x < r.w && y < r.h ? this.standingAt(y * r.w + x) : 0;
   };
-  private readonly restored = (): void => this.window.forget(true);
+  private readonly restored = (): void => {
+    this.window.forget(true);
+    this.mirror.forget();
+  };
   private readonly shutdown = (): void => this.destroy();
 
   constructor(
@@ -375,6 +381,8 @@ export class PaintedWet {
   }
 
   private wave(x: number, y: number, by: Toucher, born = this.time): void {
+    // with motion off the water lies still under her, as the rain does (painted.ts rainAir)
+    if (!RICH.motion) return;
     this.rings.add(x, y, TOUCH[by], born);
     if (by === 'step' || by === 'thrown') this.marks.splash(x, y, by === 'step' ? 1 : 1.4, born);
   }
@@ -486,7 +494,7 @@ export class PaintedWet {
       let had = this.quads.get(u.key);
       // a unit streamed out and back in has a new texture under the old name
       if (had && had.plate !== this.scene.textures.get(u.key)) {
-        had.q.destroy();
+        this.drop(had.q);
         had = undefined;
       }
       (had?.q ?? this.quad(land, u)).setVisible(true);
@@ -496,7 +504,7 @@ export class PaintedWet {
       if (shown.has(key)) continue;
       q.setVisible(false);
       if (!this.scene.textures.exists(key)) {
-        q.destroy();
+        this.drop(q);
         this.quads.delete(key);
       }
     }
@@ -511,7 +519,7 @@ export class PaintedWet {
     // what stands past the view's edge is still in the water
     this.mirror.step(now.time, { x: view.x - 1, y: view.y - 1, w: view.w + 2, h: view.h + 2 }, this.waterAt, now.pieces);
     const her = now.her;
-    if (her) this.soles.step(her.x, her.sole, her.walked, her.stride, now.time, (x, y) => this.pooled(x, y), (x, y) => this.wave(x, y, 'step'));
+    if (her) this.soles.step(...her.ground, her.walked, her.stride, now.time, (x, y) => this.pooled(x, y), (x, y) => this.wave(x, y, 'step'));
     const prints = her && this.pose !== undefined ? this.strike(her, this.pose) : this.soles.prints;
     this.ringCount = this.rings.lay(now.time, now.drops());
     this.marks.step(now.time, prints, now.light);
@@ -618,8 +626,13 @@ export class PaintedWet {
   }
 
   private remake(): void {
-    for (const { q } of this.quads.values()) q.destroy();
+    for (const { q } of this.quads.values()) this.drop(q);
     this.quads.clear();
+  }
+
+  private drop(q: Phaser.GameObjects.Shader): void {
+    this.noCast.delete(q);
+    q.destroy();
   }
 
   destroy(): void {

@@ -50,7 +50,7 @@ import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
 import { PaintedWet, type WetBody } from './painted-wet';
 import type { MirrorPiece } from './painted-puddle';
-import { RINGS, mirrorCuts, type MirrorCut } from './puddle-core';
+import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
@@ -125,6 +125,8 @@ export const RIVER_LAYERS = ['water', 'water-d', 'water-refl', 'flow-s', 'flow-n
 const T = 16;
 const ART = 4;
 /** the depths of what stands and walks on a land: a foot's row in world px. Under it lie the ground's own layers and the flat decals (2 to 3.5); from 4000 on, the sky's effects; the fog lies over the night's pool (light.ts NIGHT_LAYERS) */
+/** art px round a puddles' mirror box in which a piece is looked at closer: its picture at rest may stand a little off its own box */
+const MIRROR_NEAR = 32;
 const STRIP_DEPTH_MIN = 8;
 const STRIP_DEPTH_MAX = 4000;
 /**
@@ -5391,6 +5393,7 @@ export class PaintedMount {
             sprite: p,
             x: (fx - ox) * ART,
             sole: Math.round((sole - oy) * ART),
+            ground: [w.body.x - ox * ART, w.body.y + ART_PX / 2 - oy * ART + feetBelow(p) * ART],
             box: [(p.x - ox) * ART + (left - f.realWidth * originX) * kx, (p.y - oy) * ART + (f.y - f.realHeight * p.originY) * ky, f.cutWidth * kx, f.cutHeight * ky],
             walked: w.body.walked,
             stride: ART_PX,
@@ -5412,7 +5415,7 @@ export class PaintedMount {
       all.length = n;
       return all;
     };
-    this.wet.step(land, { tick, view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: () => this.wetPieces(), her, drops });
+    this.wet.step(land, { tick, view, units, light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: (box) => this.wetPieces(box), her, drops });
   }
 
   private readonly wetDrops: number[] = [];
@@ -5425,7 +5428,7 @@ export class PaintedMount {
   }
 
   /** What stands on the land with a picture loaded, for the puddles' mirror: each at rest, so a crown that sways does not draw the mirror again. */
-  private *wetPieces(): Generator<MirrorPiece> {
+  private *wetPieces(box: MirrorBox): Generator<MirrorPiece> {
     const [ox, oy] = this.origin;
     const of = (s: Phaser.GameObjects.Sprite, foot: number): MirrorPiece | undefined => {
       if (!s.active || s.alpha === 0 || s.texture.key === '__DEFAULT') return undefined;
@@ -5436,6 +5439,8 @@ export class PaintedMount {
     };
     for (let k = 0; k < this.sprites.length; k++) {
       const o = this.spriteObj[k]!;
+      // most of the land's pieces are nowhere near the water in view: puddle-core.ts `mirrored`'s own bounds, before anything is made for one
+      if (o.x0 >= box.x + box.side + MIRROR_NEAR || o.x0 + o.w <= box.x - MIRROR_NEAR || o.fy >= box.y + box.side + MIRROR_NEAR || 2 * o.fy - o.y0 <= box.y - MIRROR_NEAR) continue;
       if (GROUND_COVER.has(o.kind) || this.massOf(o)) continue;
       const piece = of(this.sprites[k]!, o.fy + 1);
       if (!piece) continue;
