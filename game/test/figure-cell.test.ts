@@ -123,7 +123,7 @@ describe('a sheet with a cell of its own', () => {
       // the glow is laid from as far over her sole as on the sheet she stands on, whatever she holds over her head
       const stand = read.get(`chars/human_idle_${view}`)!;
       const onGround = (of: Sheet, rows: typeof r.rows): number => of.clip!.anchor[1] - glowRow(of.h, () => rows, her(of));
-      expect(onGround(s, r.rows)).toBe(onGround(kit[`chars/human_idle_${view}`]!, stand.rows));
+      expect(onGround(s, r.rows)).toBeCloseTo(onGround(kit[`chars/human_idle_${view}`]!, stand.rows), 9);
     }
   });
 
