@@ -58,6 +58,8 @@ export interface Found {
   poseTravel?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
+  /** The frames in which the body hides the hand, and what it holds with it. */
+  handHidden?: readonly number[];
   /** The lean and layer that go with each `hand` point in a work clip. */
   handTool?: ReadonlyArray<readonly [number, 'front' | 'behind']>;
 }
@@ -127,9 +129,9 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
+  const { travel_mpx, hand, hand_hidden, hand_tool, frame_ms, anchor, lead } = info.clip;
   return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_hidden ? { handHidden: hand_hidden } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
@@ -141,6 +143,11 @@ export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number)
   const pts = found.hand;
   if (!pts || pts.length === 0 || !(found.frame_ms > 0) || !(elapsed >= 0)) return undefined;
   return pts[Math.min(pts.length - 1, Math.floor(elapsed / found.frame_ms))]!;
+}
+
+/** Whether the body hides the hand in the frame that shows `elapsed` ms into the clip. */
+export function handHiddenAt(found: Pick<Found, 'handHidden' | 'frame_ms'>, elapsed: number): boolean {
+  return found.handHidden?.includes(Math.floor(elapsed / found.frame_ms)) ?? false;
 }
 
 export interface ToolHand {

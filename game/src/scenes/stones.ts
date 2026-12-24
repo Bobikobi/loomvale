@@ -149,7 +149,7 @@ export class StoneLayer {
   }
 
   /** The stone in the hand before it is thrown, if any: the picture and its size's share of the flying one. */
-  private inHand?: { image: Phaser.GameObjects.Image; scale: number; torch: boolean; footY: number };
+  private inHand?: { image: Phaser.GameObjects.Image; scale: number; torch: boolean; footY: number; laid: boolean };
 
   /**
    * Puts a stone in the figure's hand: drawn at `share` of its flying size, moved with `moveInHand` every frame until `letGo`
@@ -161,7 +161,7 @@ export class StoneLayer {
     const scale = baseOf(image) * (kind === ARMS_STONE_KIND ? STONE_SCALE.large : SMALL_STONE_SCALE) * share;
     image.setScale(scale);
     image.setVisible(false);
-    this.inHand = { image, scale, torch: isTorch(this.b, kind), footY: 0 };
+    this.inHand = { image, scale, torch: isTorch(this.b, kind), footY: 0, laid: false };
   }
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
@@ -172,12 +172,13 @@ export class StoneLayer {
     return image.setOrigin(0.5);
   }
 
-  /** Lays the stone in the hand at a world point (pixels), in front of the figure whose feet are on `footY`. */
-  moveInHand(x: number, y: number, footY: number): void {
+  /** Lays the stone in the hand at a world point (pixels), in front of the figure whose feet are on `footY`; `hidden` while the body hides the hand. */
+  moveInHand(x: number, y: number, footY: number, hidden = false): void {
     const h = this.inHand;
     if (!h) return;
     h.footY = footY;
-    h.image.setPosition(x, y).setVisible(true).setDepth(Math.round(footY + T / 2) + 2);
+    h.laid = true;
+    h.image.setPosition(x, y).setVisible(!hidden).setDepth(Math.round(footY + T / 2) + 2);
   }
 
   /** Whether a stone is in the hand. */
@@ -195,7 +196,7 @@ export class StoneLayer {
   inAir(): AirTorch[] {
     const out: AirTorch[] = [];
     const h = this.inHand;
-    if (h?.torch && h.image.visible) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth });
+    if (h?.torch && h.laid) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth, hidden: !h.image.visible });
     for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y, share: f.image.alpha, depth: f.image.depth });
     return out;
   }

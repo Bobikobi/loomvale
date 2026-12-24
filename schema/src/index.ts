@@ -2210,6 +2210,14 @@ export const ClipBody = Type.Object(
           'Where the drawn hand is in each frame, one point a frame from the first, in pixels of the frame (the same grid as `anchor`): the hand that throws, or the middle between the two hands that push or hold a stone. What a thing the figure holds is laid at the point of the frame that shows, and glides in a straight line to the next frame\'s point, so it follows the hand from the first frame to the one that lets it go. Points run from the first frame on, as many as the clip needs the hand for (never more than its frames). Left out, the clip has no hand to hold anything by.',
       }),
     ),
+    hand_hidden: Type.Optional(
+      Type.Array(Int(0, 63), {
+        minItems: 1,
+        maxItems: 64,
+        uniqueItems: true,
+        description: 'The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.',
+      }),
+    ),
     hand_tool: Type.Optional(
       Type.Array(Type.Tuple([Int(-180, 180), Type.Union([Type.Literal('front'), Type.Literal('behind')])]), {
         minItems: 1,

@@ -167,7 +167,7 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handHiddenAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -7574,7 +7574,7 @@ export class WorldScene extends Phaser.Scene {
     const g = this.grip;
     if (!g || !this.stones?.gripped) return;
     const at = this.handNow(g.found, now - g.start);
-    if (at) this.stones.moveInHand(at.x, at.y, this.player.y);
+    if (at) this.stones.moveInHand(at.x, at.y, this.player.y, handHiddenAt(g.found, now - g.start));
   }
 
   /** Stones waiting for the release frame of the throw clip, to leave the hand at `at` (the scene clock, ms). */
@@ -7808,7 +7808,8 @@ export class WorldScene extends Phaser.Scene {
         layer.fly(leaving, this.time.now, (tile, sank) => {
           sound.sfx('step');
           if (sank) this.splashAt(tile);
-          else if (RICH.motion) this.dustAt(tile[0], tile[1], true);
+          // a light stick raises no dust
+          else if (RICH.motion && !isTorch(this.b, thrown.kind)) this.dustAt(tile[0], tile[1], true);
           // the crack of a stone coming down is heard by the animals near it (a hare goes to ground); a hit and a miss each have a moment
           this.wild?.noise(tile, s.tick);
           if (struck) this.playMoment({ id: 'game-hit', at: { on: 'tile', tile: struck } });
