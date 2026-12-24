@@ -133,7 +133,10 @@ async function tradeWindowsSayMore(page: Page): Promise<void> {
   await page.eval(`(() => { __game.ui.closeAll(); const bag = __game.session.state.player.bag; for (const id of Object.keys(__game.bundle.items)) bag[id] ||= 1; })()`);
   const look = (scroller: string, host: string) => page.eval<{ cut: boolean; mark: boolean }>(`(() => {
     const s = document.querySelector('${scroller}'), m = document.querySelector('${host} > .window-more');
-    return { cut: s.scrollHeight - s.clientHeight - s.scrollTop >= 2, mark: !!m && !m.hidden && m.getBoundingClientRect().right <= innerWidth };
+    const at = m && !m.hidden ? m.getBoundingClientRect() : undefined;
+    // shown inside the window, at the foot of what it speaks of
+    const beside = !!at && at.right <= s.closest('.panel').getBoundingClientRect().right && Math.abs(at.bottom - s.getBoundingClientRect().bottom) <= 8;
+    return { cut: s.scrollHeight - s.clientHeight - s.scrollTop >= 2, mark: beside };
   })()`);
   const says = async (what: string, scroller: string, host: string): Promise<void> => {
     await sleep(400);
