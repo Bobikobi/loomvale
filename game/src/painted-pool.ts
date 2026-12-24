@@ -327,6 +327,8 @@ const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high, CASTER_LIGHT.built.hi
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
 /** The steady pieces (PoolCaster.steady) lit again in one frame at most: a safety net for nightfall or a land coming into view, not a pace (a flame's flicker lights none of them). */
 const STEADY_FILLS = 2;
+/** The steady pieces whose covers alone moved that are looked at again in one drawing (the mask taken back, the shade's share read): the others keep the light they have and are first in the next. */
+const COVER_LOOKS = 4;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
 const LIFT = liftTable(PAINTED_POOL.passes);
 /** What a share of her shadow leaves of each texel byte's added light (pool-casters.ts shadeLut). */
@@ -399,7 +401,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyDark: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -991,6 +993,7 @@ export class PaintedPool {
           }
         : undefined;
       let steadyLeft = STEADY_FILLS;
+      let coverLooks = COVER_LOOKS;
       const owed = this.steadyOwed;
       this.steadyOwed = new Set();
       const bodies: CasterTex[] = [];
@@ -1008,8 +1011,16 @@ export class PaintedPool {
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
           const baseKey = casterKey(cs.key, cs.view, undefined, ART, landOx, landOy);
-          // only what stands before it moved (her next frame): its own raster is taken back here, so a cover that takes the very pixels it took costs no turn below
-          if (had?.raster?.count && had.full && had.place !== undefined && had.place !== casterKeys[c] && keyHead(had.place) === baseKey) this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy);
+          // the pieces that waited in the drawing before go first (else the first two behind her take every turn while she breathes)
+          const behind = owed.size > 0 && !owed.has(slots[c]!);
+          // only what stands before it moved (her next frame): its own raster is taken back here, so a cover that takes the very pixels it took costs no turn below. A few pieces a drawing: the others wait
+          const moved = had?.raster?.count && had.full && had.place !== undefined && had.place !== casterKeys[c] && keyHead(had.place) === baseKey;
+          const look = moved && !behind && steadyLeft > 0 && coverLooks > 0;
+          if (look) {
+            coverLooks--;
+            this.counters.coverLook++;
+            this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy);
+          }
           // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
           const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot, rows: cs.maps.rows }, cs.view.lying);
           // the shades it stands in take its texture only through the share each light keeps per texel (bodyKeep), so a shade that moves without changing that share lights it no more than a
@@ -1059,11 +1070,12 @@ export class PaintedPool {
             }
           }
           // the texture it has is this piece's own, lit where it stands: it stays while the piece waits, under the covers it was lit with (its slot may still hold a piece that has left: then none)
-          const lit = !fresh && had?.raster?.count && had.place === casterKeys[c] && had.coveredBase?.startsWith(`${baseKey};`) ? had : undefined;
+          const lit = !fresh && had?.raster?.count && had.place !== undefined && keyHead(had.place) === baseKey && had.coveredBase?.startsWith(`${baseKey};`) ? had : undefined;
+          const waits = !fresh && (steadyLeft <= 0 || (lit !== undefined && (behind || (moved && !look))));
           // a piece that shows no pixel is never filled, so it is never fresh: it takes no turn, or two of them hold both turns of every frame and the pieces behind them stay unlit for ever
-          if (!fresh && steadyLeft > 0 && !this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy)) ct = undefined;
-          else if (!fresh && (steadyLeft <= 0 || (lit && owed.size > 0 && !owed.has(slots[c]!)))) {
-            // over the frame's budget, or behind the pieces that waited in the drawing before (else the first two behind her take every turn while she breathes): the pool is drawn again next frame
+          if (!fresh && !waits && !this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy)) ct = undefined;
+          else if (waits) {
+            // over the frame's budget: the pool is drawn again next frame
             this.drawn = '';
             this.counters.steadyWait++;
             this.steadyOwed.add(slots[c]!);
