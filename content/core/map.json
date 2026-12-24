@@ -3208,13 +3208,13 @@
         "kind": "ruin",
         "tag": "grove",
         "label": "Collapsed hall",
-        "x": 24,
+        "x": 23,
         "y": 13,
-        "w": 5,
+        "w": 6,
         "h": 5,
         "tiles": [
           {
-            "x": 26,
+            "x": 23,
             "y": 14
           },
           {
