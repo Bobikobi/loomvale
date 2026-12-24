@@ -49,9 +49,14 @@ function stop(open: Open, discs: readonly Disc[], x: number, y: number, dir: rea
   body.place([Math.floor(x / ART_PX), Math.floor(y / ART_PX)]);
   body.x = x;
   body.y = y;
+  let full = 0;
   for (let i = 0; i < 90; i++) {
+    const was = body.y;
     body.frame(dir, 16, 280, open, discs);
-    if (discs.some((d) => Math.hypot(d.x - body.x, d.y - body.y) < d.r + FOOT_RADIUS + 0.01)) return body;
+    // a row of circles is met on the line that joins them, between two circles and touching neither: the meeting is also the first frame that makes under half a free step
+    const made = (body.y - was) * dir[1];
+    full = Math.max(full, made);
+    if (made < full / 2 || discs.some((d) => Math.hypot(d.x - body.x, d.y - body.y) < d.r + FOOT_RADIUS + 0.01)) return body;
   }
   throw new Error('met nothing');
 }
