@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   const frames = (n: number) => page.eval(`new Promise((ok) => { let n = ${n}; const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok(1)); f(); })`);
   const shot = async (name: string) => { await page.screenshot(join(OUT, `${name}.png`)); log('shot', name); };
   try {
-      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=12&normals=${NORMALS}`);
+      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=12&hold=nomist,nofog&normals=${NORMALS}`);
       await page.waitFor(`!!document.querySelector('.title-screen button')`, 'title', 240_000);
       await page.tap('.title-screen button', 'New game');
       const ask = await page.waitFor<string>(`document.querySelector('.card.race') ? 'cards' : [...document.querySelectorAll('.title-screen button')].some((b) => b.textContent.includes('Start a new game')) ? 'ask' : ''`, 'race cards', 60_000);
@@ -86,6 +86,8 @@ async function main(): Promise<void> {
           await frames(10);
           await sleep(900);
           await frames(4);
+          const lost = await page.eval<string[]>(`${JSON.stringify(Object.values(people))}.filter((k) => !window.__game.world.textures.exists("core/base-kit:" + k))`);
+          if (lost.length) log("SHEETS NOT HERE", lost.join(" "));
           log('WHERE', name, pass, JSON.stringify(await where()));
           await shot(`${name}-${pass}`);
         }
