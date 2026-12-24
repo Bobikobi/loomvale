@@ -41,6 +41,13 @@ export function leafShadeTint(l: Lit, v: number): [number, number, number] {
   return [f(0), f(1), f(2)];
 }
 
+/** Trial B: the leaf's share with the evening's warmth on red and blue, its red never past its green; green as `leafShadeTint`. */
+export function leafWarmTint(l: Lit, v: number): [number, number, number] {
+  const [r, g, b] = leafShadeTint(l, v);
+  const s = Math.min(1, Math.max(0, 1 - v));
+  return [Math.max(r, Math.min(g, r * (1 + (l.warm[0] - 1) * s))), g, b * (1 + (l.warm[2] - 1) * s)];
+}
+
 /** The world a land belongs to (its hourset through the aliases): the key of its table in painted-light.json */
 export function worldOf(scene: { hourset?: string }): string {
   return (lightTables.aliases as Record<string, string>)[scene.hourset ?? 'river'] ?? scene.hourset ?? 'river';
