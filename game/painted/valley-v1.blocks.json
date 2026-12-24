@@ -15,7 +15,7 @@
       "kind": "fence",
       "height": 17,
       "why": "The L of rail fence round the well's north and east sides (scene x1852-1991, y1190-1294), open on the west and south. The line lies 12 px above the posts' ground: her soles are drawn 12 px under the feet that stop, so from inside they stay behind the rail and from the road they stay before it.",
-      "pts": [[1854, 1217], [1877, 1205], [1901, 1190], [1921, 1202], [1945, 1216], [1971, 1229], [1991, 1244], [1968, 1258], [1944, 1270], [1922, 1282]]
+      "pts": [[1854, 1217], [1877, 1205], [1901, 1190], [1921, 1202], [1971, 1229], [1991, 1244], [1968, 1258], [1944, 1270], [1922, 1282]]
     },
     {
       "id": "well-ring",
@@ -23,14 +23,14 @@
       "height": 24,
       "closed": true,
       "why": "The well's stone ring inside its fence, painted into the ground (scene x1881-1918, front edge y1262). The line lies 12 px above the ring's ground, as the fence's. She walked straight through it.",
-      "pts": [[1888, 1238], [1911, 1238], [1911, 1242], [1888, 1242]]
+      "pts": [[1887, 1240], [1893, 1236], [1906, 1236], [1912, 1240], [1906, 1242], [1893, 1242]]
     },
     {
       "id": "well-barrel",
       "kind": "barrel",
       "height": 28,
       "why": "The barrel at the fence's outer corner (scene x1969-1992, foot y1298), painted into the ground. The line lies 12 px above its ground.",
-      "pts": [[1977, 1274], [1984, 1274]]
+      "pts": [[1972, 1275], [1989, 1275]]
     },
     {
       "id": "hut-rail",
