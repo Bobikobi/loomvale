@@ -278,6 +278,19 @@ class Tender {
     throw new Error(`${npc} offered no options`);
   }
 
+  /**
+   * Waits for the day summary and closes it. It opens on a later tick than the night that called for it, so idle() alone can pass
+   * first and the card then covers the next steps.
+   */
+  async closeMorning(): Promise<void> {
+    await this.page.waitFor(
+      `[...document.querySelectorAll('.panel.day-summary .btn')].some((b) => b.textContent === 'On we go')`,
+      'the day summary of the night the clock was turned over',
+      10_000,
+    );
+    await this.idle('the day summary to close');
+  }
+
   async idle(what: string): Promise<void> {
     // a night played through to dawn tells the day summary (GAME_RULES G16), which holds the world: a player closes it with "On we go"
     await this.page.waitFor(
@@ -454,8 +467,9 @@ async function run(page: Page, url: string): Promise<void> {
   if ((await me.prompt()).includes('Build a fire')) throw new Error('Build a fire shows inside the town');
 
   // a build inside the bank wolf's round is refused and keeps the logs
+  // begin() left the clock at 17:00 and time has run since, so this turns it over a whole day and a day summary is due
   await me.setHour(17);
-  await me.idle('the world before the watch build');
+  await me.closeMorning();
   let stand: (typeof WOLF_STANDS)[number] | undefined;
   for (const w of WOLF_STANDS) {
     await me.place(w.at, w.facing);
