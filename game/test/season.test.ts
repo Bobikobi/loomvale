@@ -67,16 +67,19 @@ describe('every picture and measure holds one date', () => {
         const path = `${dir}/${e.name}`;
         if (e.isDirectory()) {
           if (!['node_modules', 'dist', '.scratch', '__pycache__'].includes(e.name)) walk(path);
-        } else if (/\.(ts|mts|mjs|js|py)$/.test(e.name) && /remote-debugging-p|playwright|puppeteer/.test(readFileSync(join(REPO_ROOT, path), 'utf8'))) own.push(path);
+        } else if (/\.(ts|mts|mjs|js|py)$/.test(e.name) && /remote-debugging-p|--headless|playwright|puppeteer/.test(readFileSync(join(REPO_ROOT, path), 'utf8'))) own.push(path);
       }
     };
     for (const dir of ['game/e2e', 'game/scripts', 'tools']) walk(dir);
     expect(own.sort()).toEqual([...NOT_THE_GAME, 'game/e2e/cdp.ts'].sort());
   });
 
-  test('nothing else in the game asks what season the calendar has', () => {
+  test('in the game the season is asked of the calendar in one place, and its number is worked out where the air is', () => {
     const src = join(REPO_ROOT, 'game/src');
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));
-    expect(files.filter((f) => /\bgetMonth\(|\bgetUTCMonth\(/.test(readFileSync(join(src, f), 'utf8')))).toEqual([]);
+    const having = (re: RegExp) => files.filter((f) => re.test(readFileSync(join(src, f), 'utf8'))).sort();
+    expect(having(/\bgetMonth\(|\bgetUTCMonth\(/)).toEqual([]);
+    // a new caller takes its date from RealDate and is added here
+    expect(having(/\bseasonOf\(/)).toEqual(['air.ts', 'season.ts']);
   });
 });

@@ -10,11 +10,18 @@ export type Season = (typeof SEASONS)[number];
 /** The middle of winter (December to February), from where the number counts. */
 const midwinter = (year: number): number => Date.UTC(year, 0, 15, 12);
 
+/** the last date asked and its answer: a date holds for a whole day of the game, so the calendar is read once for it */
+let lastDate = NaN;
+let lastSeason = 0;
+
 /** The season's number on a real date (UTC ms), 0 up to 4. */
 export function seasonOf(dateMs: number): number {
+  if (dateMs === lastDate) return lastSeason;
   const year = new Date(dateMs).getUTCFullYear();
   const from = dateMs < midwinter(year) ? year - 1 : year;
-  return (4 * (dateMs - midwinter(from))) / (midwinter(from + 1) - midwinter(from));
+  lastDate = dateMs;
+  lastSeason = (4 * (dateMs - midwinter(from))) / (midwinter(from + 1) - midwinter(from));
+  return lastSeason;
 }
 
 const BY_NUMBER: readonly Season[] = ['winter', 'spring', 'summer', 'autumn'];
