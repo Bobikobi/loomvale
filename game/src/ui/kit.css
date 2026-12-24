@@ -1337,9 +1337,10 @@ body:has(.panel.dock-window) #game canvas {
   }
 }
 
-/* the tree's attribute bar needs a phone's top row: corners and cord, no crest */
-@media (max-height: 500px), (max-width: 899px) {
-  .panel.skills::after {
+/* on a phone the tree's attribute bar needs the top row, and the map's title stands off centre: corners and cord, no crest */
+@media (max-height: 520px) and (orientation: landscape), (max-width: 899px) {
+  .panel.skills::after,
+  .panel.map::after {
     background:
       url('/ui/window/theme-c/tl.png') left top / 44px 42px no-repeat,
       url('/ui/window/theme-c/tr.png') right top / 44px 42px no-repeat,
@@ -1853,7 +1854,8 @@ body:has(.panel.dock-window) #game canvas {
     grid-template-columns: 52vw minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(96px, 1fr) auto;
     gap: 4px 10px;
-    padding: 18px 12px 12px;
+    /* 12 px of air between any word and the cord */
+    padding: 18px 24px 24px 12px;
     overflow-y: auto;
   }
 
