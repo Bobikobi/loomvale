@@ -9,12 +9,21 @@ import type { Check } from '../src/clip-gate';
 import { knownSlipOf, knownSlips, type KnownSlip } from '../src/clip-gate-known';
 import { checkSteps } from '../src/clip-gate-steps';
 
-/** A real walk over the bar: the skeleton's four poses in the built game, 2.71 art px in its worst stance. */
-const FIXTURES = join(import.meta.dirname, 'fixtures/clip-steps');
-const cells = readFileSync(join(FIXTURES, 'four-pose-cells.png'));
-const { columns, rows } = JSON.parse(readFileSync(join(FIXTURES, 'four-pose-ours.json'), 'utf8')) as { columns: string[]; rows: unknown[][] };
-const walk = rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]])));
-const TEX = 'core/base-kit:chars/skeleton_jog_left';
+/** A run of 16 pictures, 64 art px a cycle, each up for two frames of 60 a second. One foot of the two is drawn 3 art px off its place from its fourth picture on: over the bar of 1. */
+const PICTURE_PX = 4;
+const drawn = new PNG({ width: 16 * 128, height: 128 });
+const box = (cell: number, x: number, y: number, w: number, h: number): void => {
+  for (let j = y; j < y + h; j++) drawn.data.fill(Buffer.from([200, 200, 200, 255]), (j * drawn.width + cell * 128 + x) * 4, (j * drawn.width + cell * 128 + x + w) * 4);
+};
+for (let n = 0; n < 16; n++) {
+  const at = n % 8;
+  box(n, 56, 60, 8, 40);
+  if (at < 6) box(n, 70 - at * PICTURE_PX + (n >= 8 && at >= 3 ? 3 : 0), 100, 14, 22);
+  else box(n, 58, 96, 14, 14);
+}
+const cells = PNG.sync.write(drawn);
+const TEX = 'core/base-kit:chars/human_jog_left';
+const walk = Array.from({ length: 260 }, (_, i) => ({ take: 0, tex: TEX, frame: String(Math.floor(i / 2) % 16), flip: false, x: (1000 + i * 2) / 4, dw: 32, ox: 0.5, bpx: 1000 + i * 2, bpy: 0, speed: 120, moving: true }));
 
 const line = (known?: (tex: string) => KnownSlip | undefined, take: readonly object[] = walk): Check =>
   checkSteps({ sheet: PNG.sync.read(cells), log: JSON.stringify({ rows: take }) }, { known }).find((c) => c.id === 'step-slip')!;
@@ -22,12 +31,12 @@ const named = (at_most: number) => (tex: string): KnownSlip | undefined => (tex 
 
 describe('step-slip of a sheet a decision entry names', () => {
   test('passes up to the number written there, and says the number and the bar', () => {
-    expect(line(named(2.71))).toMatchObject({ pass: true, value: { slid_art_px: { worst: 2.71 } }, bar: expect.stringContaining('at most 1 art px'), note: expect.stringContaining('known exception 2.71 art px, bar 1 art px') });
+    expect(line(named(3.05))).toMatchObject({ pass: true, value: { slid_art_px: { worst: expect.closeTo(3, 1) } }, bar: expect.stringContaining('at most 1 art px'), note: expect.stringContaining('known exception 3.05 art px, bar 1 art px') });
   });
 
   test('the same film fails with a ceiling below its slip', () => {
-    expect(line(named(2.7))).toMatchObject({ pass: false, value: { known: expect.stringContaining('at most 2.7 art px') } });
-    expect(line(named(2.7)).note).toBeUndefined();
+    expect(line(named(2.9))).toMatchObject({ pass: false, value: { known: expect.stringContaining('at most 2.9 art px') } });
+    expect(line(named(2.9)).note).toBeUndefined();
   });
 
   test('a sheet that is not on the list fails, as it does with no list', () => {
@@ -69,8 +78,8 @@ describe('the cells of an exception', () => {
   afterAll(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'content/kit/core/chars'), { recursive: true });
   mkdirSync(join(root, 'decisions'));
-  writeFileSync(join(root, 'content/kit/core/chars/skeleton_jog_left.png'), cells);
-  writeFileSync(join(root, 'decisions/a.md'), '- **Known slip:** `skeleton_jog_left` at most 2.8 art px.\n');
+  writeFileSync(join(root, 'content/kit/core/chars/human_jog_left.png'), cells);
+  writeFileSync(join(root, 'decisions/a.md'), '- **Known slip:** `human_jog_left` at most 3.1 art px.\n');
 
   test("are the kit's own picture, byte for byte", () => {
     expect(line(knownSlipOf(root, cells))).toMatchObject({ pass: true, note: expect.stringContaining('decisions/a.md') });
