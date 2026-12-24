@@ -49,9 +49,10 @@ export function roomCloths(d: RoomSheet): Rect[] {
   return d.objects.filter((o) => CLOTHS.has(o.id)).map(({ at, frame }) => [(at[0] - d.inside[0]) / d.px, (at[1] - d.inside[1]) / d.px, frame[2] / d.px, frame[3] / d.px]);
 }
 
-/** The runner of a room of kit pieces, from its first row down to the way in (scenes/room.ts lays it on the door's column). */
-export function kitRunner(door: number, top: number): Rect {
-  return [door * T + T / 2 - 12, top, 24, 64];
+/** The cloths of a room of kit pieces, as scenes/room.ts lays them on the door's column: the runner, and the mat inside the door, which a cellar has not. */
+export function kitCloths(door: number, rows: number, cellar: boolean): Rect[] {
+  const runner: Rect = [door * T + T / 2 - 12, cellar ? 5 * T : 5 * T - 12, 24, 64];
+  return cellar ? [runner] : [runner, [door * T, rows * T - 8, 16, 8]];
 }
 
 /** How loud a step is at (x, y): softer on a cloth. */

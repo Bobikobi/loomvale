@@ -25,7 +25,7 @@ import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, HOST_TILE, typ
 import { ROOM_DOORS } from '../room-door';
 import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
 import { roomContact, solesUp } from '../room-contact';
-import { RoomSound, kitRunner, roomCloths, walkCycle } from '../room-sound';
+import { RoomSound, kitCloths, roomCloths, walkCycle } from '../room-sound';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
 import { FIRST_CELL } from '../figure-cell';
@@ -291,7 +291,7 @@ export class RoomScene extends Phaser.Scene {
       app.ui.setPrompt('');
     });
     const sheet = this.house?.room.data;
-    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : [kitRunner(this.grid.door, this.cellar ? 5 * T : 5 * T - 12)]);
+    this.ear = new RoomSound(sheet, sheet ? roomCloths(sheet) : kitCloths(this.grid.door, this.grid.rows, this.cellar));
     // the fire's voice begins here, behind the fade, and never on a step
     this.ear.listen(0, this.player.x, this.player.y);
     this.fit();

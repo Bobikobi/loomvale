@@ -5639,8 +5639,13 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: eye, alpha: 0, duration: 140, onComplete: () => this.dropEye(eye) });
       }
     }
-    // nothing haunts a player who is in a house
-    if (this.night < 0.6 || app.ui.blocking || this.room) return;
+    if (this.room) {
+      // nothing haunts a player who is in a house, nor in the first moment outside
+      this.nextEyes = Math.max(this.nextEyes, time + 5000);
+      this.nextWhisper = Math.max(this.nextWhisper, time + 18_000);
+      return;
+    }
+    if (this.night < 0.6 || app.ui.blocking) return;
     if (time >= this.nextEyes) {
       this.nextEyes = time + 5000 + Math.random() * 7000;
       if (this.eyes.size < 2) this.openEyes(px, py);

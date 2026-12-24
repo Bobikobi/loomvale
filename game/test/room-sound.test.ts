@@ -9,8 +9,9 @@ import { sound } from '../src/audio';
 import { type ClipSprites, gaitPose } from '../src/clips';
 import { type RoomSheet, houseLights, pictureBox } from '../src/house-room';
 import { CELL, HOUSES, houseReach } from '../src/room-house';
-import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, RoomSound, hearthHeard, kitRunner, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
+import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, RoomSound, hearthHeard, kitCloths, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
 import { RoomScene } from '../src/scenes/room';
+import { WorldScene } from '../src/scenes/world';
 import { ART_PX } from '../src/walking';
 
 vi.mock('phaser', () => {
@@ -65,7 +66,14 @@ test("Maru's hearth is the open voice, and a fire in something with no voice is 
   expect(FIRE_VOICE.iron_stove!.near).toBeLessThan(FIRE_VOICE.stone_hearth!.near);
   expect(FIRE_VOICE.iron_stove!.cutoff).toBeLessThan(1300);
   expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'nothing' } }, 60, 80)).toBeUndefined();
-  expect(kitRunner(3, 68)).toEqual([44, 68, 24, 64]);
+});
+
+test('a room of kit pieces has its runner and the mat inside its door, a cellar the runner alone', () => {
+  const home = kitCloths(3, 9, false);
+  expect(stepLevel(home, 56, 100)).toBe(CLOTH_STEP);
+  expect(stepLevel(home, 56, 140)).toBe(CLOTH_STEP);
+  expect(stepLevel(home, 20, 100)).toBe(BOARD_STEP);
+  expect(stepLevel(kitCloths(3, 9, true), 56, 146)).toBe(BOARD_STEP);
 });
 
 test('the fire follows the player on a beat, not every frame, and goes quiet with the visit', () => {
@@ -135,4 +143,20 @@ describe('the steps', () => {
     to(65);
     expect(boards).toHaveBeenCalledTimes(2);
   });
+});
+
+test('no whisper by the ruins and no eyes for a player in a house, nor as they step out of it', () => {
+  app.ui = { blocking: false } as unknown as typeof app.ui;
+  const whisper = vi.fn();
+  const openEyes = vi.fn();
+  const world = Object.assign(Object.create(WorldScene.prototype) as object, { eyes: new Set(), night: 1, nextEyes: 0, nextWhisper: 0, room: {}, whisper, openEyes }) as unknown as { haunt(s: unknown, time: number): void; room: object | undefined };
+  const s = { pos: [0, 0] };
+  world.haunt(s, 60_000);
+  world.room = undefined;
+  world.haunt(s, 60_016);
+  expect(whisper).not.toHaveBeenCalled();
+  expect(openEyes).not.toHaveBeenCalled();
+  world.haunt(s, 90_000);
+  expect(whisper).toHaveBeenCalledTimes(1);
+  expect(openEyes).toHaveBeenCalledTimes(1);
 });
