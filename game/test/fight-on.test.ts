@@ -134,8 +134,7 @@ describe('the valley fight (#1375)', () => {
       // on safe ground there is no fight to press in
       if (!isSafeGround(b, under(from + press), true)) got[onePress(b, wolf, from, press, under)] += 1;
     }
-    expect(got.blow).toBeGreaterThan(100);
-    expect(got.nothing).toBe(0);
+    expect(got).toEqual({ refused: 0, blow: 320, nothing: 0 });
   });
 
   it('a press is not lost in a slow frame that catches up several pulses at once', () => {

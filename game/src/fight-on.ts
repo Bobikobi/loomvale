@@ -125,7 +125,7 @@ export class FightOn {
       this.pending = this.pending.filter((i) => i.tick > t);
       const r = fightTick(b, w, inputs, t);
       this.world = r.world;
-      // what is left to stagger her is her own breath running out, which the screen does not show either: the next press counts
+      // what is left to stagger her is her own breath running out, which the screen does not show either: cleared, so it holds no press once her breath is back
       const me = r.world.players[FIGHT_PLAYER];
       if (me) me.stagger = 0;
       for (const [id, f] of Object.entries(r.world.creatures)) this.health.set(id, f.health);
