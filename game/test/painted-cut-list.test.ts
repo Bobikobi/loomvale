@@ -42,6 +42,7 @@ const CUT: Record<string, Fate> = {
   // drawn at the screen's or the rich pixel size, and kept by hand
   'fx-hurt-edge': kept('scenes/world.ts', 'the wound at the screen edge, a gradient at the screen resolution'),
   'fx-pvfx-campfire': kept('effect-layer.ts', 'a tended fire\'s flame loop, rich pixels (`make`)'),
+  'fx-bowl-wet': kept('effect-layer.ts', 'a stone bowl\'s flame pressed by rain (bowl-flames.ts): the same kept sprite, on another sheet'),
   'fx-pvfx-hit-spark': kept('scenes/world.ts', 'a landed hit, rich pixels'),
   'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit and a bite, rich pixels'),
   'fx-glow': hidden('the stepped light of a moment: a new level and a thing just made have their own smooth light (made-light.ts), a finished quest and a safe place have none on a painted land (decisions/2026-12-23-light-at-a-new-level.md), and the lantern and lamps have the pool'),
