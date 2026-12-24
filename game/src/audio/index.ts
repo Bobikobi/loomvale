@@ -100,6 +100,8 @@ export interface SoundApi {
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
+  /** One stroke of the night bell, far and low (night-bell.ts names the hours). */
+  nightBell(): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
@@ -513,6 +515,11 @@ function ambience(kind: AmbienceKind | null): void {
   syncRequests();
 }
 
+function nightBell(): void {
+  loadPreference();
+  if (graph && context?.state === 'running' && !globalThis.document?.hidden) graph.ambiencePlayer.bell();
+}
+
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
@@ -613,6 +620,7 @@ export const sound: SoundApi = {
   footsteps,
   boards,
   ambience,
+  nightBell,
   bed,
   weather,
   rain,

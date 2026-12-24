@@ -1,4 +1,4 @@
-/** The procedural night bed with cancellable cricket and bell timers. */
+/** The procedural night bed with its cancellable cricket timers, and the night bell over it. */
 import { HUSH_FADE, RETURN_FADE } from './nature-schedule';
 import { playSfx } from './sfx';
 import { wavePeriodic } from './synth';
@@ -7,7 +7,7 @@ export type AmbienceKind = 'day' | 'night';
 
 interface Bed {
   gain: GainNode;
-  /** the crickets alone: they fall silent for a wolf while the drone and the bell go on */
+  /** the crickets alone: they fall silent for a wolf or the bell while the drone goes on */
   crickets: GainNode;
   /** what sounds until the bed is replaced; a cricket ends by itself and is not held */
   sources: AudioScheduledSourceNode[];
@@ -15,9 +15,14 @@ interface Bed {
   stopped: boolean;
 }
 
+/** Seconds the crickets hold their breath from a stroke of the bell: as long as it rings. */
+export const BELL_BREATH = 3;
+
 export class AmbiencePlayer {
   private active: Bed | null = null;
   private hushed = false;
+  /** the context's second until which the crickets listen to the bell */
+  private bellUntil = 0;
 
   constructor(
     private readonly context: AudioContext,
@@ -53,8 +58,16 @@ export class AmbiencePlayer {
     this.active = bed;
   }
 
-  /** Silences the crickets while a wolf is near, and lets them back after it; four looks a second ask this. */
-  hush(on: boolean): void {
+  /** One stroke of the far bell, and the crickets hold their breath. It does not go through the bed, which may only be fading in at that hour. */
+  bell(): void {
+    playSfx(this.context, this.destination, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
+    this.bellUntil = this.context.currentTime + BELL_BREATH;
+    this.hush(this.hushed);
+  }
+
+  /** Silences the crickets while a wolf is near or the bell rings, and lets them back after it; four looks a second ask this. */
+  hush(wolf: boolean): void {
+    const on = wolf || this.context.currentTime < this.bellUntil;
     if (on === this.hushed) return;
     this.hushed = on;
     this.active?.crickets.gain.setTargetAtTime(on ? 0 : 1, this.context.currentTime, on ? HUSH_FADE : RETURN_FADE);
@@ -98,13 +111,6 @@ export class AmbiencePlayer {
       this.later(bed, crickets, randomBetween(2, 6));
     };
     this.later(bed, crickets, randomBetween(2, 6));
-
-    const ruinsBell = (): void => {
-      if (bed.stopped) return;
-      playSfx(this.context, bed.gain, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
-      this.later(bed, ruinsBell, randomBetween(60, 120));
-    };
-    this.later(bed, ruinsBell, randomBetween(60, 120));
   }
 
   private later(bed: Bed, callback: () => void, seconds: number): void {
