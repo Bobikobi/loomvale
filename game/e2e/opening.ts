@@ -1291,7 +1291,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if ((await me.quest(taken)) !== 'active') throw new Error(`${taken} was not accepted`);
     const tracker = await page.eval<string>(`document.querySelector('.tracker')?.textContent ?? ''`);
     if (/\d+\/\d+/.test(tracker)) throw new Error(`the tracker counts instead of hinting: "${tracker}"`);
-    if (!viewport.mobile && !tracker.includes('mist is thin at noon')) throw new Error(`the tracker does not show the clue: "${tracker}"`);
+    if (!viewport.mobile && !tracker.includes('south of the old bridge')) throw new Error(`the tracker does not show the clue: "${tracker}"`);
     log(`helps ${viewport.mobile ? 'Maru' : 'Pell'} first: ${first}`);
 
     // 8. the desktop spends the bridge's purse on a basket, and the shop says what it opens (G12)

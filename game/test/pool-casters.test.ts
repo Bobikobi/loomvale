@@ -11,8 +11,9 @@ import { join } from 'node:path';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { withinReach } from '../src/pool-casters';
-import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, glassTexel, glowTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, bodyTexels, flameBase, glassTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
+import { washVeil } from '../src/rain';
 import { type PieceStand, lightRows, lowestRow } from '../src/painted-stand';
 
 /** how many times laying a body's raster lighting it may take (the timing test below): 14 to 18 measured on 13.12 (lit 1.3 to 2.5 ms); the trial's every-box refill was about four times today's light, near 60 */
@@ -451,17 +452,30 @@ describe('a texel the body covers only in part is the body\'s (#1204, 4b: the ed
 describe('a fire stood in the pool shows its flame as drawn and turns its stones to it (#1204, 4b: the hearth stones)', () => {
 
 
-  test('a glowing pixel ends at its drawn colour under the night\'s light, held under white', () => {
-    const base = [0.17315, 0.19546, 0.39625];
-    const t = glowTexel(base, PAINTED_POOL.passes);
+  test('a glowing pixel ends at its drawn colour under the hour\'s light, at dusk and under rain too, and the knee leaves it', () => {
     const lift = liftTable(PAINTED_POOL.passes);
-    for (let c = 0; c < 3; c++) expect(base[c]! * lift[(t >>> (8 * c)) & 0xff]!).toBeCloseTo(1, 1);
-    // the palest flame pixel is held by the knee as any lit pixel is
-    const pale = new Float32Array([1, 0xf3 / 255, 0xa8 / 255]);
-    const k = kneeTexel(t, pale, 0, base, lift, PAINTED_POOL.passes);
-    const shown = [0, 1, 2].map((c) => pale[c]! * base[c]! * lift[(k >>> (8 * c)) & 0xff]!);
-    expect(Math.max(...shown)).toBeLessThanOrEqual(KNEE.top + 1e-6);
-    expect(Math.max(...shown)).toBeGreaterThan(KNEE.from);
+    const pale = [1, 0xf3 / 255, 0xa8 / 255];
+    const glow = new Uint8Array(64).fill(1);
+    const colours = { idx: new Uint16Array(64), pal: new Uint8Array([255, 0xf3, 0xa8]) };
+    const maps: SheetMaps = { normal: new Uint8ClampedArray(64 * 4).fill(255), nw: 8, nh: 8, full: true, alpha: new Uint8Array(64).fill(255), aw: 8, ah: 8, colours, glow };
+    const v = { bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 };
+    const r = rasterCaster(v, maps, 4, 0, 0);
+    const lights: CasterLight[] = [{ x: 4, y: 8, R: 160, held: false }];
+    const body = lightBody(r, readyLights(r, lights));
+    const luts = [casterLut([1, 0.7, 0.4], 512)];
+    // night; 18:30, where a body facing the whole sun takes over twice the flat ground's light; 18:30 in the rain
+    for (const [flat, whole, veil] of [
+      [[0.173, 0.195, 0.396], [0.18, 0.2, 0.4], undefined],
+      [[0.91, 0.69, 0.63], [2.1, 1.36, 0.96], undefined],
+      [[0.91, 0.69, 0.63], [2.1, 1.36, 0.96], washVeil(1)],
+    ] as const) {
+      const out = new Uint32Array(r.w * r.h);
+      const under = flameBase(flat, veil);
+      bodyTexels(r, body, luts, 511 / 255, whole, whole, lift, PAINTED_POOL.passes, undefined, { flame: under }, out, r.w);
+      const t = out[r.w * 4 + 4]!;
+      const shown = [0, 1, 2].map((c) => pale[c]! * under[c]! * lift[(t >>> (8 * c)) & 0xff]!);
+      for (let c = 0; c < 3; c++) expect(Math.abs(shown[c]! - pale[c]!)).toBeLessThan(0.02);
+    }
   });
 
   test('a laid sheet marks its glowing texels, a sheet with none marks none', () => {
@@ -1036,6 +1050,17 @@ describe('the night contact under a standing body (track #1204 contact step 1)',
   const lamp = (x: number, y: number, R = 120): CasterLight => ({ x, y, R, held: false });
   const keepAt = (s: ContactShade, gx: number, gy: number) => s.keep[(gy - s.y) * s.w + (gx - s.x)]!;
 
+  test('a foot in the air leans as the foot on the ground does: the light and the lean are read at the ground\'s row', () => {
+    const [stands, flies] = [body(), { ...body(), y: 86 }];
+    // a light level with the ground, and one whose pool ends between the ground's row and the lifted foot
+    for (const light of [lamp(125, 109), lamp(103, 160, 115)]) {
+      const ground = contactFeet(stands, [light])!;
+      expect(ground).toBeDefined();
+      expect(contactFeet(flies, [light])?.turn).not.toBe(ground.turn);
+      expect(contactFeet(flies, [light], undefined, undefined, 14)!.turn).toBe(ground.turn);
+    }
+  });
+
   test('the feet kept from the mask read the same as the feet read in the call (a cover moving over the body changes neither)', () => {
     const b = body();
     // a mask with a notch in its lowest row, so the columns' lowest pixels differ
@@ -1314,6 +1339,16 @@ describe('a piece whose parts stand on rows of their own is lit from each part\'
     // one that carries the walls on along their row is the walls'
     const wall = lightRows({ base: [[0, 40], [49, 40]], parts: [{ box: [50, 0, 70, 42], ground: 42 }, { box: [50, 60, 70, 90], ground: 90 }] }, H - 1, W, H)!.body;
     expect([wall[20], wall[60], wall[70 * W + 60]]).toEqual([1, 1, 2]);
+    // where no foot line runs beside a part, the walls there stand on the one foot row: a part on that row is the walls', one that stands off it is its own
+    const foot = lightRows({ parts: [{ box: [50, 0, 70, H - 1], ground: H - 2 }, { box: [90, 0, 99, 50], ground: 50 }] }, H - 1, W, H)!.body;
+    expect([foot[20], foot[60], foot[95]]).toEqual([1, 1, 2]);
+    const past = lightRows({ base: [[0, 40], [20, 40]], parts: [{ box: [50, 0, 70, H - 1], ground: H - 2 }] }, H - 1, W, H)!.body;
+    expect([past[30], past[60]]).toEqual([1, 1]);
+    // past the picture's edge, and on baked ground, there is no wall to join: the walls here stand on row 40
+    const edge = lightRows({ base: [[0, 40], [W - 1, 40]], parts: [{ box: [W - 20, 60, W - 1, H - 1], ground: H - 2 }] }, H - 1, W, H)!.body;
+    expect([edge[20], edge[(H - 2) * W + W - 5]]).toEqual([1, 2]);
+    const baked = lightRows({ base: [[0, 40], [49, 40]], parts: [{ box: [50, 60, 70, H - 1], ground: H - 2 }], flat: [[[71, 0], [W, 0], [W, H], [71, H]]] }, H - 1, W, H)!.body;
+    expect([baked[20], baked[(H - 2) * W + 60]]).toEqual([1, 2]);
   });
   test('a raster used again for a body without rows reads its one foot', () => {
     const r = rasterCaster(at, maps(), 4, 0, 0);

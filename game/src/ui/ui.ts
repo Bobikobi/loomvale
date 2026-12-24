@@ -50,6 +50,7 @@ import { seaView } from '../sea';
 import { say, type Option } from './dialog';
 import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
 import { carveName } from './carve';
+import { standAside } from './clear-figure';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
 import { BANNER_MS, banner, feedback } from './feedback';
@@ -209,7 +210,10 @@ export class UI {
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
     mountTouch(root, (on) => this.holdForTurn(on));
-    window.addEventListener('resize', () => this.clearTouchControls());
+    window.addEventListener('resize', () => {
+      this.clearTouchControls();
+      if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
+    });
     // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
     window.addEventListener(
       'keydown',
@@ -793,6 +797,8 @@ export class UI {
   setPrompt(label: string): void {
     this.promptEl.hidden = label === '';
     this.promptEl.replaceChildren(h('b', null, 'A'), ' ', label);
+    // after a frame: the camera of a room just entered writes its view when it first draws
+    if (label && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {

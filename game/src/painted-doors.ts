@@ -5,7 +5,7 @@
  */
 import * as Phaser from 'phaser';
 import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
-import { roomPicture } from './door-room';
+import { houseView, roomPicture } from './door-room';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -164,13 +164,14 @@ export class PaintedDoors {
 
   /**
    * The room seen through a door of a box `w` x `h`: the drawn picture of the land's floor kind (`DOOR_FLOOR`, or `?debug&doorfloor=boards|tiles` for the stills that put the two side by side),
-   * taken to the opening's size once per rebuild. One picture per floor kind, not per house.
+   * taken to the opening's size once per rebuild. A house with a finished room shows that room.
    */
-  private room(w: number, h: number): RoomPicture | undefined {
+  private room(w: number, h: number, door: RoomDoor): RoomPicture | undefined {
     const q = new URLSearchParams(window.location.search);
     const asked = q.has('debug') ? q.get('doorfloor') : null;
-    const kind: DoorFloor = asked === 'boards' || asked === 'tiles' ? asked : DOOR_FLOOR;
-    return fitRoom(roomPicture(kind), openingCols(w), openingRows(h));
+    const kind: DoorFloor | undefined = asked === 'boards' || asked === 'tiles' ? asked : undefined;
+    const own = kind === undefined && door.room ? houseView(door.house) : undefined;
+    return fitRoom(own ?? roomPicture(kind ?? DOOR_FLOOR), openingCols(w), openingRows(h));
   }
 
   /** a box of a piece's colour (or its normal map) as RGBA, or undefined while the piece has no picture */
@@ -208,7 +209,7 @@ export class PaintedDoors {
       const normal = new Uint8ClampedArray(w * h * 4);
       for (let y = 0; y < h; y++) normal.set(relief.data.subarray(((y0 + y) * relief.w + x0) * 4, ((y0 + y) * relief.w + x1) * 4), y * w * 4);
       const inside = this.insideColour();
-      const room = this.room(w, h);
+      const room = this.room(w, h, e.door);
       e.room = !!room;
       for (let f = 1; f <= LEAF_FRAMES; f++) {
         const frame = leafFrame(colour, normal, w, h, f, inside, 'l', room);
