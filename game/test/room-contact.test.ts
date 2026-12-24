@@ -32,7 +32,7 @@ describe("the patch under the player's feet", () => {
   it('makes its texture once, whatever the number of rooms', () => {
     const made: string[] = [];
     const image: Record<string, unknown> = {};
-    for (const m of ['setDisplaySize', 'setTint', 'setAlpha', 'setDepth']) image[m] = () => image;
+    for (const m of ['setOrigin', 'setDisplaySize', 'setTint', 'setAlpha', 'setDepth']) image[m] = () => image;
     const ctx = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: () => undefined };
     const scene = {
       textures: { exists: (k: string) => made.includes(k), createCanvas: (k: string) => (made.push(k), { getContext: () => ctx, refresh: () => undefined, setFilter: () => undefined }) },
