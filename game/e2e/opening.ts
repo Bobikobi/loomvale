@@ -220,12 +220,12 @@ window.__e2e = (() => {
      * once it is taken. The shortest walk that may pass ready nodes, and the first node on it ({ id, source, x, y }); null when no walk of
      * that kind gets there either, and inside a shop.
      */
-    blocker(rect) {
+    blocker(rect, shut = []) {
       if (room()) return null;
       const s = g().session, w = g().world, b = g().bundle;
       // the same player with every node taken: the one thing this search forgets
       const taken = { pos: s.pos, tick: s.tick, state: { ...s.state, nodes: Object.fromEntries(Object.keys(b.instances).map((id) => [id, { readyAt: Infinity, draws: 0 }])) } };
-      const found = search(rect, s.pos, (x, y, from) => w.canWalk(taken, x, y, from));
+      const found = search(rect, s.pos, (x, y, from) => w.canWalk(taken, x, y, from) && !shut.includes(from + '>' + x + ',' + y));
       if (!found) return null;
       let at = [s.pos[0], s.pos[1]];
       for (const d of found.path) {
@@ -473,6 +473,12 @@ class Player {
       if (plan) return plan;
       // a tree felled or a place restored since can have opened a step noted as walled: with no other road, the notes are dropped and tried again
       if (this.walled.length > 0) {
+        // the other road may be shut only by a ready plant, stone or log: that is taken before the notes are dropped
+        const past = cleared < 3 ? await this.page.eval<Blocker | null>(`__e2e.blocker(${JSON.stringify(rect)}, ${JSON.stringify(this.walled)})`) : null;
+        if (past) {
+          await this.clear(past);
+          continue;
+        }
         this.walled.length = 0;
         cleared--; // no blocker was taken
         continue;
@@ -1439,7 +1445,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.leaveShop();
       if ((await me.quest('core/a-whole-one')) !== 'active') throw new Error('a-whole-one was not accepted');
       let digs = 0;
-      const hour = async () => clock(await page.eval<number>(DAY_MINUTE));
+      const gameClock = async () => clock(await page.eval<number>(DAY_MINUTE));
       const hallBy = Date.now() + 300_000;
       while ((await me.bag('core/whole-bowl')) < 1) {
         if (Date.now() > hallBy) throw new Error(`no whole bowl after ${digs} digs in the collapsed hall`);
@@ -1456,7 +1462,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
           if (!(await page.eval<{ id: string; ready: boolean }[]>('__e2e.nodes("core/ruins-hall")')).find((x) => x.id === n.id)?.ready) return;
           await me.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
           await me.expectPrompt(/^Dig here/, n.id);
-          if (digs === 0) log(`first dig in the collapsed hall at ${await hour()}`);
+          if (digs === 0) log(`first dig in the collapsed hall at ${await gameClock()}`);
           await me.a();
           await me.expectWorking(`digging ${n.id}`);
           await me.idle(`digging ${n.id}`);
@@ -1472,7 +1478,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.talkThrough('A whole one');
       const bowl = await me.talkThrough();
       await me.idle('handing in the bowl');
-      const bowlAt = await hour();
+      const bowlAt = await gameClock();
       await me.pastDusk('the way out of the shop', () => me.leaveShop());
       if ((await me.quest('core/a-whole-one')) !== 'done') throw new Error('a-whole-one is not done');
       if ((await me.bag('core/reed-basket')) < 1) throw new Error('no reed basket from Pell');
@@ -1532,7 +1538,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if ((await me.quest('core/something-warm')) !== 'done') throw new Error('something-warm is not done');
       if ((await me.bag('core/branch')) !== branches + 2) throw new Error('no dry branches from Maru');
       if (!warm.some((l) => l.includes('a fire of your own'))) throw new Error(`Maru's done line does not point to the night: ${warm.join(' / ')}`);
-      log(`cooked a herb stew for Maru and handed it in at ${await hour()}: dry branches, and the long night opens`);
+      log(`cooked a herb stew for Maru and handed it in at ${await gameClock()}: dry branches, and the long night opens`);
       log(`the stew's errand took ${((await page.eval<number>(DAY_MINUTE)) - errandFrom - groveWait + 1440) % 1440} game minutes from ${clock(errandFrom)}, ${groveWait} more waiting for the grove`);
       // the lucky digger reaches the grove earliest: its wait is the longest the fillers leave (criterion 8); the rest is the phone run's
       if (run.lucky) {
@@ -1549,6 +1555,13 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         log(`WARN the stew came at ${Math.floor(stewAt / 60)}:${String(stewAt % 60).padStart(2, '0')}, too late to dig before dark: the player waits in town for the next dusk`);
         // Stop at 05:00 to see and dismiss Day 1's summary before waiting for 19:00.
         if (!lateErrand) await checkFirstDawn(me, viewport, log);
+        // after a late errand this is day 2 already, and the next dusk lies past a dawn: its summary holds the feet until it is closed
+        if (lateErrand && stewAt >= LATEST_HILL_MINUTE) {
+          await page.eval('__e2e.setHour(5)');
+          await page.waitFor(`!!document.querySelector('.panel.day-summary')`, 'the second day summary', 15_000);
+          await page.eval(`[...document.querySelectorAll('.panel.day-summary .btn')].find((b) => b.textContent === 'On we go').click()`);
+          await me.idle('closing the second day summary');
+        }
         me.lantern = []; // the next night has its own warning
         await page.eval('__e2e.setHour(19)');
       }
