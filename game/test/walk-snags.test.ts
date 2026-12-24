@@ -47,7 +47,7 @@ function moves(x: number, y: number, dir: readonly [number, number], open: Open,
 }
 
 /** Hold `dir` for `seconds`; the spot where she ended if she was stopped for the last 0.3 s. */
-function leg(start: readonly [number, number], dir: readonly [number, number], open: Open, discs: readonly Disc[], seconds: number, step: number = LIGHT_STEP_MS): { stopped: boolean; x: number; y: number; walked: number } {
+function leg(start: readonly [number, number], dir: readonly [number, number], open: Open, discs: readonly Disc[], seconds: number, step: number = LIGHT_STEP_MS): { stopped: boolean; held: boolean; x: number; y: number; walked: number } {
   const walker = new Walker();
   walker.x = start[0];
   walker.y = start[1];
@@ -60,7 +60,8 @@ function leg(start: readonly [number, number], dir: readonly [number, number], o
     walked += d;
     run = d < STOP_SHARE * paceOf(step) ? run + 1 : 0;
   }
-  return { stopped: run >= STOP_FRAMES, x: walker.x, y: walker.y, walked };
+  const held = (walker as unknown as { held?: { stalled: boolean } }).held?.stalled === true;
+  return { stopped: run >= STOP_FRAMES, held, x: walker.x, y: walker.y, walked };
 }
 
 /** The feet a stopped walker touches: within 3 art px of contact. */
@@ -118,8 +119,8 @@ describe("a held direction across the painted valley's trunks", () => {
   const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
   const open: Open = (x, y) => walkableCell(scene.cells[y - ORIGIN]?.[x - ORIGIN]);
   const discs = trunkDiscsOf(scene.feet, ORIGIN, ORIGIN);
-  test('is not caught at one round foot, nor in a gap wider than her foot, and the rate of stops is printed', () => {
-    // a fixed seed: the same 50 starts, 800 legs (two paces) on every machine
+  /** A fixed seed: the same starts on every machine, the first ones the same however many are asked for. */
+  const startsOf = (count: number): [number, number][] => {
     let seed = 20261216;
     const random = () => {
       seed = (seed + 0x6d2b79f5) | 0;
@@ -127,15 +128,32 @@ describe("a held direction across the painted valley's trunks", () => {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-
     const starts: [number, number][] = [];
-    while (starts.length < 50) {
+    while (starts.length < count) {
       const cx = Math.floor(random() * scene.cols);
       const cy = Math.floor(random() * scene.rows);
       const x = (cx + ORIGIN) * ART_PX + ART_PX / 2;
       const y = (cy + ORIGIN) * ART_PX + ART_PX / 2;
       if (walkableCell(scene.cells[cy]?.[cx]) && boxFree(x, y, open, discs)) starts.push([x, y]);
     }
+    return starts;
+  };
+
+  // The sweep's 1200 legs at the light pace. One is known to be held, at stone faces alone (east from 2272,800, ends 2430.5,796.6; held at 30 and 60 fps, free at 120):
+  // the first case for a later look at the stones. The count is here so that a second one shows.
+  test('is held by the guard in at most one of the 1200 legs', () => {
+    const held: string[] = [];
+    for (const [name, dx, dy] of DIRECTIONS) {
+      for (const start of startsOf(150)) {
+        if (leg(start, [dx, dy], open, discs, 8).held) held.push(`${name} from ${start}`);
+      }
+    }
+    console.info(`walk snags (INFO): the guard holds her in ${held.length} of 1200 legs: ${held.join('; ')}`);
+    expect(held.length, held.join('; ')).toBeLessThanOrEqual(1);
+  }, 120_000);
+
+  test('is not caught at one round foot, nor in a gap wider than her foot, and the rate of stops is printed', () => {
+    const starts = startsOf(50); // 800 legs (two paces)
     const stops: Stop[] = [];
     let walked = 0;
     for (const step of STEPS) {

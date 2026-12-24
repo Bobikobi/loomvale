@@ -22,10 +22,10 @@
  * the same on every run, so a change to how an animal moves, or to what it does, is not covered by a frozen run: it needs its own clip or test.
  * Every frame that differs prints where: each clump of pixels the controls do not explain, its box and how many levels it is off, the faint ones (5 levels or fewer) apart; `--out`
  * keeps the two sides of the worst such frame, of the first and of the last differing one.
- * The walk scenes mx and my take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
+ * The walk scenes mx, my and we take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
- * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
+ * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my, we) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
  * three controls all of them read 0 and B was called DIFFERENT on 19 frames, up to 6970 px; with six, four of them showed those same counts on the same 19 frames and B read 0.
  * The still scenes keep three.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
@@ -38,7 +38,10 @@
  * (x 135-174, y 516-545 of the frame) between two runs of one build.
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
- * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view).
+ * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings the
+ * lake's water into view after the hour has moved; refused when no water comes in). It does not catch a picture on the card left behind while its water was out of view: each tile the
+ * view moves paints the shadows again (cast-layer.ts SNAP) and sends every unit in view, so the old picture lasts less than a tile, at the frame's edge (24.12: a planted fault read 0 px,
+ * from two starts). game/test/waterstill.test.ts counts the uploads instead.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,6 +66,10 @@ export interface SceneDef {
   lantern: boolean;
   /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
   walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
+  /** once the picture has settled, the hour moves to this minute and is given MINUTE_STEPS to land before the first picture: what the walk then brings into view must show the new hour's shadows */
+  minuteThen?: number;
+  /** the walk must bring still water into view: none at the first picture, some at the last (still.shades.inView), else the run is refused. A build from before that count is not asked */
+  waterComes?: boolean;
   /** `hold=` levers this scene always takes, on every side (A, B and the controls): a layer its pictures cannot hold still */
   holds?: readonly string[];
 }
@@ -80,7 +87,10 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
   { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 21], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
 ];
+/** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
+export const MINUTE_STEPS = 240;
 /** In a walk scene she must have gone at least this far by the last picture, else the run is refused: a walk against a post proves nothing about a moving view. */
 export const WALK_MIN_TILES = 3;
 /** the fewest pictures a walk scene is asked for with: 75 cover 6.5 tiles, so the default 30 fall short of WALK_MIN_TILES after the whole recording */
@@ -418,7 +428,16 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
-export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + (P.hold.has('noshine') ? 0 : P.shine?.waiting ?? 0) + (P.shadeShare?.waiting ?? 0) + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+
+/** In the page: how many units' still water is in view, or null in a build that does not count it. */
+export const WATER_IN_VIEW = `(window.__painted?.still?.shades?.inView ?? null)`;
+/** What is wrong with a walk that must bring water into view, or null: two pictures without any water are equal too (23.12: the first `we` never reached the lake and passed a planted fault). */
+export function waterMissed(before: number | null, after: number | null): string | null {
+  if (before === null && after === null) return null;
+  if (before !== 0) return `the water of ${before} units is in view before the walk, none should be`;
+  return after ? null : 'the walk brought no water into view';
+}
 
 /** In the page: null when the camera follows her and the view holds her, else what is wrong. */
 export const VIEW_AWAY = `(() => {
@@ -497,6 +516,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       }
       await page.eval(`window.__step(${dt})`);
     }
+    if (scene.minuteThen !== undefined) {
+      await page.eval(stillSceneWrite({ minute: scene.minuteThen }));
+      for (let i = 0; i < MINUTE_STEPS; i++) await page.eval(`window.__step(${dt})`);
+      const lit = await page.eval<number>('window.__painted.litMinute');
+      if (Math.abs(lit - scene.minuteThen) > 6) throw new PixelRunError(`scene ${scene.id}: the light stands at minute ${lit}, not at ${scene.minuteThen}, after ${MINUTE_STEPS} steps`);
+    }
     // her standing loop counts from the real moment she stopped: it starts again from the (virtual) now, the same on every run
     if (freeze?.clock) await page.eval(`(() => { const w = window.__game.world; if (w.restLoop) w.restLoop.from = w.time.now; return 1; })()`);
     const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
@@ -509,6 +534,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     };
     await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
+    const water = scene.waterComes ? await page.eval<number | null>(WATER_IN_VIEW) : null;
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
       for (let k = 0; k < (scene.walk?.every ?? 1); k++) await page.eval(`window.__step(${dt})`);
@@ -516,6 +542,12 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       out.push(Buffer.from(r.data, 'base64'));
     }
     await holdsHer('after the last picture');
+    if (scene.waterComes) {
+      const now = await page.eval<number | null>(WATER_IN_VIEW);
+      console.log(`[${label}] scene ${scene.id}: units with water in view ${water ?? 'not counted'} before the walk, ${now ?? 'not counted'} after it`);
+      const missed = waterMissed(water, now);
+      if (missed) throw new PixelRunError(`scene ${scene.id}: ${missed}`);
+    }
     if (from) {
       const to = await body();
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);

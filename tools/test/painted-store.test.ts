@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { type BlobSource, type Manifest, fetchAll, fetchPainted, makeManifest, manifestProblems, readSet, sha256, storeSource } from '../src/painted-store';
+import { type BlobSource, type Manifest, fetchAll, fetchPainted, makeManifest, manifestProblems, placeRooms, readSet, sha256, storeSource } from '../src/painted-store';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -302,5 +302,19 @@ describe('the fetch', () => {
     writeFileSync(join(store, unit.sha256), blob);
     put(join(manifests, 'test-vale.json'), JSON.stringify({ ...m, store }));
     expect(await run()).toEqual(['painted test-vale: 6 files, 0.0 MB (0 in place, 0 from the cache, 6 from the store)']);
+  });
+});
+
+describe('the painted rooms', () => {
+  it('are placed beside the lands, sheet and rows; a folder without them places nothing', () => {
+    const root = tmp();
+    const from = join(root, 'painted');
+    const out = join(root, 'out');
+    expect(placeRooms(from, out)).toEqual([]);
+    put(join(from, 'rooms', 'a-house.json'), '{}');
+    put(join(from, 'rooms', 'a-house.png'), new Uint8Array([1]));
+    put(join(from, 'rooms', 'notes.txt'), 'x');
+    expect(placeRooms(from, out)).toEqual(['painted rooms: 2 files placed']);
+    expect(readdirSync(join(out, 'rooms')).sort()).toEqual(['a-house.json', 'a-house.png']);
   });
 });

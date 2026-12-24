@@ -50,10 +50,9 @@ Your branch starts from `develop`, not from `main`. `main` is the default branch
 
 ## 2. Copy the template (1 minute)
 
-Your handle is your GitHub name in lowercase: letters, digits, `-` and `_`, up to 39 characters. Copy the template into a folder with that name (`content/extensions/` does not exist until the first extension, so make it):
+Your handle is your GitHub name in lowercase: letters, digits, `-` and `_`, up to 39 characters. Copy the template into a folder with that name:
 
 ```bash
-mkdir -p content/extensions
 cp -r templates/extension content/extensions/<your-handle>
 ```
 
@@ -68,7 +67,7 @@ Rename `content/extensions/<your-handle>/npcs/wren.json` to your character's nam
 - the top-level `title` (up to 40 characters, the character's name and what they do) and `description` (what a reviewer reads first).
 - `npc.name` - the name above the dialogue box.
 - `npc.sprite` - how they look. It points at a frame of the core art: `core/base-kit:chars/woman_idle_down` is a standing figure, and the other `*_idle_down` frames in `content/kit/core/chars/` are the same kind. `elder` and `trader` belong to Maru and Pell: leave those two to them.
-- `npc.place.slot` - where they stand. It must be a slot of the kind `npc` that no one has filled. The template uses the currently free `core/trainers-stall` (in town, three tiles north of Pell's stall). If you move them, ask the `slots` tool of the MCP server, or run `pnpm slots --free --kind npc`, for the current list. One extension per slot, so if another townsperson is already waiting for review there, yours competes with it and the vote decides ([CONTRIBUTING.md](../../CONTRIBUTING.md)). A shop is the core's: leave `shop` out.
+- `npc.place.slot` - where they stand. It must be a slot of the kind `npc` that no one has filled. The template uses the currently free `core/trainers-stall` (in town, between Maru's house and the town fire). If you move them, ask the `slots` tool of the MCP server, or run `pnpm slots --free --kind npc`, for the current list. One extension per slot, so if another townsperson is already waiting for review there, yours competes with it and the vote decides ([CONTRIBUTING.md](../../CONTRIBUTING.md)). A shop is the core's: leave `shop` out.
 - `npc.dialogue` - what they say: one list of boxes for each standing the player has with them, which grows as the player comes back.
   - `first`: the first time the player talks to them (at most three boxes).
   - `stranger`, `acquaintance`, `friend`: one box or two each, said as the player returns and the standing grows.
@@ -80,7 +79,7 @@ The words follow the valley's rules ("Dialogue and voice" in [GAME_RULES.md](../
 - One voice. Two of your character's lines next to two of another's must be tellable apart with the names hidden. Decide how they talk, what they want and what they never say; put it in two sentences in your pull request, because the owner approves a new voice before the character speaks.
 - The past has a speaker. The narrator never states the past, and neither does a bare line: a thing about how the valley was is said by someone, as their own memory or hearsay ("my gran said", "I heard"), so a reader can doubt it. Your character is that speaker. Wren's lines are an example: she says what her gran said and what she herself saw, and never what the bells "really" are. See [STORY.md](../design/STORY.md), rules S1 to S6.
 
-- `items` - the file also holds one thing only your character gives, the mended cup that Wren's quest pays (see [Your next step](#your-next-step)). Keep it for then or delete the block. You never set its value: the game works it out, as for a fruit.
+- `items` - the file also holds one thing only your character gives, the mended cup that Wren's quest pays (see [Your next step](#your-next-step)). Keep it only with the quest: a townsperson alone deletes the block, because an item nothing gives gets a `!` line from the check. You never set its value: the game works it out, as for a fruit.
 
 A townsperson has no price, stat or reward of their own. What they ask of the player is a quest (below).
 
@@ -114,7 +113,7 @@ Commit only your own folders (`content/extensions/<your-handle>/`, and `content/
 - `Player eye:` asked (a notice, not a failed check, for now) when you add a new prop or item picture: one line, `pass`, `fail - ...` or `unsure - ...`, from the repository's player-eye skill (`.claude/skills/player-eye`). It looks at your picture as a player would (does it read as what it is, does it fit beside the same kind of thing). Without the owner's API credit run `python3 tools/player-eye/review.py --print-prompt --image <your picture>.png --role "<name>=an item"` and answer the four questions yourself or with your own AI tool; "no new picture" while you add none.
 - `Tree:` `none:` and why, for example "none: a townsperson with words, nothing a player can grow in changes".
 
-Before you push, run `pnpm check`: it is the part that matters for content. Then run `pnpm test:changed --stage handover` (the suites your change touches): for files under `content/` that is nearly every test, so it can take more than ten minutes. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
+Before you push, run `pnpm check`: it is the part that matters for content. Then run `pnpm test:changed --stage handover` (the tests your change touches): when every file you changed is under your own `content/` folders, that is the check and the tests that read the content, so a few tests that only play the rules on the whole valley are left to the pull request. The whole of `pnpm verify` runs on the pull request automatically, and you can run it yourself (it takes a few minutes) to debug a red run. The pull request template lists what reviewers look at. A preview of the game with your change is built for the pull request; for a first pull request from a fork, a maintainer approves that build first.
 
 ## Your next step
 
@@ -174,9 +173,9 @@ Save this as `content/extensions/<your-handle>/recipes/reed-whistle.json`, with 
 }
 ```
 
-The item ids you can ask for are in the files of `content/core/`. Keep the recipe: an item that no recipe, node, find, quest or shop gives still passes the check, but no player can ever hold it.
+The item ids you can ask for are in the files of `content/core/`. Keep the recipe: an item that no recipe, node, find, quest or shop gives gets a `!` line from the check, because no player can ever hold it, and the tests on your pull request fail on it.
 
-Run `pnpm check`. It passes with the core's reed picture. For your own picture, on a clear or plain background:
+Run `pnpm check`. It passes with the core's reed picture, and a warning says that the whistle still shows another item's picture. For your own picture, on a clear or plain background:
 
 ```bash
 pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64
@@ -222,6 +221,7 @@ Open `content/extensions/<your-handle>/resources/wild-plums.json`. Rename the fi
 - `node.game` - retired: no minigame is played and no timing is read (every work is a click and a repeating animation, one unit each work interval). Still accepted, and ignored, so an older file loads. A node fished with `rod` shows the cast, the wait and the reel.
 - `node.solid` - optional. `true` keeps the tile blocked ready or not, as a tree does: the stump stays in the way until the tree is grown again. Left out, the player walks through it.
 - `node.sprite_more` - optional, up to 7 more drawings of the same thing, beside `sprite`, which stays the first of them. Each place wears one of them, picked by its tile and kept away from its copies, the same for every player. A new drawing needs only its picture in a kit and its name in this list: on the painted land it takes the size and the colours of `sprite`, and in the 3D game its model. Draw it on a sheet of the same scale, with its light from the same side: a mirrored copy is not a second drawing (its light falls on the wrong side). The check refuses a picture no kit has, one named twice, and one that is already the look of something else.
+- `node.sprite_empty_more` - optional, the gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a leaning tree still leans when it is picked. `sprite_empty` stays the one of `sprite`, and one picture may serve several drawings. Each takes the size and the colours of `sprite_empty` on the painted land, and where that land paints its own picture of `sprite_empty` (the empty berry bush), it shows that one instead. Left out, every drawing shows `sprite_empty` when it is gathered. The check refuses a list of another length, a picture no kit has, and one that is already the look of something else.
 - `node.growth` - optional, up to 3 sprites between `sprite_empty` and `sprite`. While the node grows back, the game shows them one after the other by how much of `respawn_ms` has passed, so a felled oak goes stump, sapling, young tree, oak. Needs a `sprite_empty`.
 - `node.place.water` - optional. `true` puts the node on the slot's water tiles beside the bank, for a fishing spot; the slot needs water in it. Left out, a node stands on the ground.
 - `node.place.slot` - where it grows. The template still names `core/west-glade`, now filled by glade figs; replace it with the resource slot named by the open call. One extension per slot, and the `slots` tool of the MCP server (below) is the current list.
@@ -378,10 +378,11 @@ Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next 
 
 - Two grids. A new sprite is drawn at 64 art pixels per tile and says `"density": 4` in its kit entry: items and tiles 64x64, character frames 128x128 (the animation tool's frame, from `tools/anim/anim.json`), props up to 384x384 (six tiles a side). The 16 pixel grid (no `density`, or `"density": 1`: items and tiles 16x16, character frames 16x24, props up to 64x64) is closed to new art: the whole game is drawn rich (DECISIONS.md, 2026-10-23), `pnpm check` refuses a new sprite on it, and only the core kit's sprites still waiting for their redraw keep it, by name in `tools/src/kit/rich.ts`. A size that belongs to the other grid is an error: a 64x64 tile with no `density: 4` is refused, and the message says so.
 - Character work poses have two frames, tool raised, then tool down: 128x128 at density 4, 32x32 at density 1.
+- A clip of a figure (a `chars/` sprite at density 4 with a `clip`) may have a cell of its own, cut close round the drawing: both sides even, 128 at most, the `anchor` on the middle column, and one clear pixel all round in every frame. The game reads where she stands from the first frame, so the soles may be on any row, and a gait begins on the frame that stands lowest. A sheet that takes the torch (stand, hit, jog, slow walk) keeps 128x128 until the torch's pieces are drawn for its cell. A walk sheet (`stride`) and a still keep 128x128.
 - A picture that is a light says so in its kit entry: `"emitters": [{ "row": "lamp", "at": [32, 39], "foot": 192 }]` puts a lamp in the night pool wherever the sprite stands (`at` is the light on the glass and `foot` the row its pool falls on, in pixels of the frame). Where a prop's own pixels glow (a flame, a lit glass, drawn in the core `fire` ramp), `pnpm kit:emissive <sprite name>` writes the mask `<name>_e.png` beside it. A piece with a mask keeps its own colours at night as a whole, so give one to a thing that is a light (a lamp, a flame), not to a house with one lit window.
 - A generated sprite may name where it came from: `"source": {"spec": "tools/kit-gen/<spec>.json", "manifest": "<path>/manifest.jsonl:<line>"}`.
 - Only the 32 colors of the core palette, and every pixel fully clear or fully solid.
-- Every sprite at density 4, except ground tiles and animals, wears a one-pixel edge of the ink colour `#1b1a2e`. `pnpm kit:ink content/kit/<your-handle>` paints it onto your own sprites; always name your folder, because with none it repaints the core's.
+- Every sprite at density 4, except ground tiles and animals, wears a one-pixel edge of the ink colour `#1b1a2e`. `pnpm kit:ink content/kit/<your-handle>` paints it onto your own sprites; always name your folder: with none it stops and changes nothing.
 - How the world looks (grounds, light and shadow, height): [docs/design/STYLE.md](../design/STYLE.md). Never draw a shadow into a sprite; the game casts it.
 - AI images are welcome. Run any image through the importer and it snaps to the grid and the palette: `pnpm kit:import my-plum.png content/kit/<your-handle>/items/plum.png 64 64`.
 - Frames, sheets and a prompt-to-sprite path: the `um` tool of universal-modder (free sprite commands; the drawing recipes on your own fal.ai key). The recipe and its limits: [docs/design/ASSET_PATH.md](../design/ASSET_PATH.md) section 2. List it in `ai_tools` like any other tool.

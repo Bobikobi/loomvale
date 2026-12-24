@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   BODY_NIGHT, bodyMean, bodyNightLift, CASTER_LIGHT, twinLift, DUSK, HEAD_GLOW, headGlowEnd, headGlowPct, HOLE, LIGHT_POOL, NIGHT, POOL_DITHER, POOL_RADIUS, POOL_STEPS, READ, bankAt, bodyLight, bodyStep, cloudAt, cutAt, cutKeep, dappleAt, duskAt, frameAlpha, frameAt, hourAt,
-  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, shaftAt, tableOf, washAt, warmth, wearsBodyLight,
+  lampPoolWeight, litSide, lumaOf, nightAt, poolAt, poolColour, poolDisc, poolStep, poolSun, readableAlpha, shadeAt, sunDustAt, tableOf, washAt, warmth, wearsBodyLight,
   PAINTED_POOL,
   NIGHT_LAYERS,
   paintedFogDepth,
@@ -25,6 +25,7 @@ import {
 } from '../src/light.js';
 import { FIGURE_ART_H, lstar, standSole } from '../src/contact.js';
 import { groundLightOf, waterLook, type GroundLight } from '../src/look.js';
+import { skyLook } from '../src/rain';
 import { SQUASH } from '../src/ring.js';
 import lightTables from '../src/painted-light.json';
 import params from '../../content/core/params.json';
@@ -328,13 +329,19 @@ describe('the standing lamp pool', () => {
   });
 });
 
-describe('the sun shaft', () => {
-  test('in the late afternoon of a cloudy day, at 6%, and never with the sun down or the sky clear', () => {
-    expect(shaftAt(17 * 60, true, true)).toBeCloseTo(0.06, 6);
-    expect(shaftAt(16 * 60, true, true)).toBeCloseTo(0.03, 6);
-    expect(shaftAt(12 * 60, true, true)).toBe(0);
-    expect(shaftAt(17 * 60, false, true)).toBe(0);
-    expect(shaftAt(17 * 60, true, false)).toBe(0);
+describe('the sun dust', () => {
+  test('in the late afternoon of a cloudy day, and never with the sun down or the sky clear', () => {
+    expect(sunDustAt(17 * 60, true, true, false)).toBe(true);
+    expect(sunDustAt(15 * 60 + 31, true, true, false)).toBe(true);
+    expect(sunDustAt(15 * 60 + 30, true, true, false)).toBe(false);
+    expect(sunDustAt(12 * 60, true, true, false)).toBe(false);
+    expect(sunDustAt(17 * 60, false, true, false)).toBe(false);
+    expect(sunDustAt(17 * 60, true, false, false)).toBe(false);
+  });
+
+  test('never in rain or fog, though their skies are full of cloud', () => {
+    for (const sky of ['rain', 'fog'] as const) expect(sunDustAt(17 * 60, true, true, skyLook(sky, undefined).overcast), sky).toBe(false);
+    expect(sunDustAt(17 * 60, true, true, skyLook('clear', undefined).overcast)).toBe(true);
   });
 });
 
@@ -703,6 +710,26 @@ describe('the night fog lies over the light pool, never under its lift (#1204, 4
   test('the painted fog stands over the pool, and over every piece on the land', () => {
     expect(NIGHT_LAYERS.fog).toBeGreaterThan(NIGHT_LAYERS.pool);
     expect(paintedFogDepth()).toBeGreaterThan(NIGHT_LAYERS.pool);
+  });
+
+  test("a wolf's red eye stands over the mist, for every wolf: the one hint of a body the mist hides", () => {
+    expect(NIGHT_LAYERS.eye).toBeGreaterThan(paintedFogDepth());
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    // made for any predator with its drawn sheets, not only for one that walks a round, and placed for both kinds by one function
+    expect(src).toMatch(/const gaze = rule && creature \? [^\n]*setDepth\(NIGHT_LAYERS\.eye\)/);
+    expect(src.match(/this\.placeGaze\(h, found, /g)?.length).toBe(2);
+  });
+
+  test("the same eye never shows through what stands before the wolf, and asking so starts no read of a picture", () => {
+    const src = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+    expect(src).toMatch(/\.setVisible\(!this\.gazeCovered\(h, x, y\)\)/);
+    expect(src).toMatch(/painted\.standsOver\(x, y, depth, true\)/);
+    const painted = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
+    // each place that would read a picture gives its answer first when only what is known may be used
+    const asks = painted.slice(painted.indexOf('  standsOver(x: number'), painted.indexOf('  private stepWind('));
+    expect(asks).toMatch(/if \(known && !alphaKnown\(source\)\) return false;\n\s+const sheet = sheetAlpha\(source\)/);
+    expect(asks).toMatch(/if \(!got && known\) return false;\n\s+if \(!got\) this\.airFrames\.set/);
+    expect(asks).toMatch(/if \(!got && known\) return 255;\n\s+if \(!got\) blocks\.set/);
   });
 
   test('every painted fog quad takes that depth: none is set back under the pool by a number of its own', () => {
