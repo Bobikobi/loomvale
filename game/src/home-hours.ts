@@ -36,7 +36,7 @@ export const JUMP_MS = 3000;
 
 const WALK_VIEWS: readonly View[] = ['left', 'back', 'front'];
 
-/** The pace a person walks between their place and their door at, or undefined while a walk sheet of theirs is missing: then they change place with no walk. */
+/** The pace a person walks between their place and their door at, or undefined while a walk sheet of theirs is missing: then they change place only where nobody sees it (`homeMove`). */
 export function homePace(person: string | undefined, sheets: Sheets | undefined): WalkPace | undefined {
   const pace = person === undefined ? undefined : WALK_PACE[person];
   return pace && sheets && WALK_VIEWS.every((v) => sheets.has('walk', v)) ? pace : undefined;
@@ -69,11 +69,14 @@ export interface MoveAsk {
   clear: boolean;
 }
 
-/** What a character does about it now: nothing, change place at once, or walk. A walk waits while the player stands in the way; until then the character stays where they were. */
+/**
+ * What a character does about it now: nothing, change place at once, or walk. Nobody is seen to change place with no walk: while none is drawn for them they stay where they were until their place and
+ * their door are out of view, or the player goes through a door. A walk waits while the player stands in the way.
+ */
 export function homeMove(a: MoveAsk): 'stay' | 'place' | 'walk' {
   if (a.want === a.inside) return 'stay';
-  if (a.jumped || !a.seen || !a.walks) return 'place';
-  return a.clear ? 'walk' : 'stay';
+  if (a.jumped || !a.seen) return 'place';
+  return a.walks && a.clear ? 'walk' : 'stay';
 }
 
 export type Point = readonly [number, number];

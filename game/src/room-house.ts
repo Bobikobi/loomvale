@@ -63,7 +63,7 @@ export const HOUSES: Readonly<Record<string, House>> = {
     door: 6,
     hearth: 'right',
     outside: { piece: '6d8881128304', wall: [4, 78], chimney: 0.8 },
-    // before the bare stretch of the back wall, seen whole from the way in, off the way to the kitchen
+    // before the washroom door in the back wall, which can still be faced behind them; seen whole from the way in, off the way to the kitchen
     host: [7, 6, 2, 1],
     // measured from the pieces as they are cut out of the approved picture; a body takes the cells its foot covers, and a small thing whose larger part lies in a neighbour's cell has none
     pieces: [

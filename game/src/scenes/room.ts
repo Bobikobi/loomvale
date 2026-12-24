@@ -455,7 +455,7 @@ export class RoomScene extends Phaser.Scene {
     const ref = this.sheet(`${h.prefix}${sheetPath(h.spec.person, h.mind.move, h.mind.view)}`);
     // every sheet of a person is cut in one frame, so the size set in seatHost holds for all of them
     if (spr.texture.key !== ref) spr.setTexture(ref, h.mind.frame);
-    else if (spr.frame.name !== String(h.mind.frame)) spr.setFrame(h.mind.frame);
+    else if (String(spr.frame.name) !== String(h.mind.frame)) spr.setFrame(h.mind.frame);
     if (spr.flipX !== h.mind.flip) spr.setFlipX(h.mind.flip);
   }
 

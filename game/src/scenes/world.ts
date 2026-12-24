@@ -7789,6 +7789,9 @@ export class WorldScene extends Phaser.Scene {
   /** Back on the doorstep, facing out. */
   private outside(): void {
     this.room = undefined;
+    // a visit indoors is a change of picture: whoever has a house is where the hour has them as she steps out, however short it was
+    this.homesMinute = -1;
+    this.homesTick = undefined;
     const s = this.session;
     const cam = this.cameras.main;
     cam.setVisible(true);

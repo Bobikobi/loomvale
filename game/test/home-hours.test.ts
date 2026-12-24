@@ -109,12 +109,16 @@ describe('where Maru is now', () => {
 
 describe('how he changes place', () => {
   const ask = { want: true, inside: false, jumped: false, seen: true, walks: true, clear: true };
-  test('he walks when she can see it, and is put in his place at a load, after a slept night, out of view or with no walk drawn', () => {
+  test('he walks when she can see it, and is put in his place at a load, after a slept night or out of view, but never in view with no walk drawn', () => {
     expect(homeMove(ask)).toBe('walk');
     expect(homeMove({ ...ask, want: false, inside: true })).toBe('walk');
     expect(homeMove({ ...ask, jumped: true })).toBe('place');
     expect(homeMove({ ...ask, seen: false })).toBe('place');
-    expect(homeMove({ ...ask, walks: false })).toBe('place');
+    for (const at of [{ want: true, inside: false }, { want: false, inside: true }]) {
+      expect(homeMove({ ...ask, ...at, walks: false })).toBe('stay');
+      expect(homeMove({ ...ask, ...at, walks: false, seen: false })).toBe('place');
+      expect(homeMove({ ...ask, ...at, walks: false, jumped: true })).toBe('place');
+    }
   });
   test('he waits while she stands in his way, and does nothing where he already is', () => {
     expect(homeMove({ ...ask, clear: false })).toBe('stay');
