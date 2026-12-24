@@ -998,7 +998,7 @@
   bottom: 24px;
 }
 
-.panel.skills {
+.panel.ui-window.skills {
   padding-top: 24px;
 }
 
@@ -1320,7 +1320,7 @@ body:has(.panel.dock-window) #game canvas {
     bottom: 14px;
   }
 
-  .panel.skills {
+  .panel.ui-window.skills {
     padding-top: 12px;
   }
 
