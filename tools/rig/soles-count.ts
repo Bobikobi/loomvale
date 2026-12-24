@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { Browser, sleep } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
+import { ART_PX } from '../../game/src/walking';
 import { SETTLED } from '../src/painted-gate';
 import { BUSY, knownHolds } from '../src/pixel-compare';
 import { pageQuery, readStills } from '../src/still-list';
@@ -38,11 +39,11 @@ const RECORD = `(() => {
   G.loop.callback = function (...a) {
     if (S.done) return step.apply(this, a);
     const at = legs[leg][Math.max(0, k)], p = w.pool, c = p.counters;
-    w.body.x = at[0] * 16; w.body.y = at[1] * 16; w.drawBody();
+    w.body.x = at[0] * ${ART_PX}; w.body.y = at[1] * ${ART_PX}; w.drawBody();
     const n = sum(p), s = c.steadyFill || 0, r = c.redraw || 0, q = c.keepCalls || 0, b = fbo;
     try { return step.apply(this, a); }
     finally {
-      if (Math.abs(w.body.x - at[0] * 16) + Math.abs(w.body.y - at[1] * 16) > 0.01) S.fault = 'the body left the path';
+      if (Math.abs(w.body.x - at[0] * ${ART_PX}) + Math.abs(w.body.y - at[1] * ${ART_PX}) > 0.01) S.fault = 'the body left the path';
       if (k >= 0) S.rows.push([leg, sum(p) - n, (c.steadyFill || 0) - s, (c.redraw || 0) - r, fbo - b, (c.keepCalls || 0) - q]);
       if (++k >= legs[leg].length) { leg++; k = -40; if (leg >= legs.length) S.done = true; }
     }
