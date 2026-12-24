@@ -79,8 +79,9 @@ describe('the scene table', () => {
     expect(parseFeelArgs(['--clouds', '--scene', 'meadow-wind'])).toMatchObject({ clouds: true, scene: 'meadow-wind' });
     // the rain day has its own sky and is not put under the clear sky's clouds
     expect(() => underClouds(SCENES['town-rain'])).toThrow(SceneFault);
+    expect(() => underClouds(SCENES['town-rain-night'])).toThrow(SceneFault);
     expect(() => underClouds(SCENES['future-load'])).toThrow(SceneFault);
-    for (const n of SCENE_NAMES.filter((x) => x !== 'town-rain' && x !== 'future-load')) {
+    for (const n of SCENE_NAMES.filter((x) => x !== 'town-rain' && x !== 'town-rain-night' && x !== 'future-load')) {
       const { query, ...rest } = underClouds(SCENES[n]);
       expect(query).toBe(SCENES[n].query.replace('cloud=0', 'cloud=2'));
       expect(rest).toEqual((({ query: _q, ...r }) => r)(SCENES[n]));
