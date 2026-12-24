@@ -32,15 +32,21 @@ export function shadeTint(l: Lit, v: number): [number, number, number] {
   return [red * warm(0), g * warm(1), f(2) * warm(2)];
 }
 
+/** The evening warmth of red (`LightRow.warm`) from which a shaded leaf has its own tint whole: the river's 19:30 row. Under it the leaf goes back to `shadeTint` by degrees. */
+export const LEAF_WARM = 0.03;
+
 /**
- * What a shadow leaves on leaves: the light table's own share per channel, with the evening's warmth on red and blue and never red past green by it. `shadeTint` keeps more red than green for pale
- * stone and takes green away for a sunset's ground; on a leaf both turned a shaded green tree brown among its neighbours at 18:30. The depth (green) is the table's here too.
+ * What a shadow leaves on leaves. In the evening: the light table's own share per channel, with the evening's warmth on red and blue and never red past green by it, because `shadeTint` turned a shaded
+ * green tree brown among its neighbours at 18:30. At an hour with no warmth (every morning, and a world whose table has none) it is `shadeTint`, as before.
  */
 export function leafShadeTint(l: Lit, v: number): [number, number, number] {
+  const ground = shadeTint(l, v);
+  const e = Math.min(1, Math.max(0, (l.warm[0] - 1) / LEAF_WARM));
+  if (e === 0) return ground;
   const f = (c: 0 | 1 | 2): number => (l.amb[c] + l.sun[c] * l.elev * v) / (l.amb[c] + l.sun[c] * l.elev);
   const s = Math.min(1, Math.max(0, 1 - v));
   const warm = (c: 0 | 2): number => 1 + (l.warm[c] - 1) * s;
-  return [Math.max(f(0), Math.min(f(1), f(0) * warm(0))), f(1), f(2) * warm(2)];
+  return mix3(ground, [Math.max(f(0), Math.min(f(1), f(0) * warm(0))), f(1), f(2) * warm(2)], e);
 }
 
 /** The world a land belongs to (its hourset through the aliases): the key of its table in painted-light.json */
