@@ -418,7 +418,7 @@ export function parseArgs(argv: readonly string[], known?: ReadonlySet<string>):
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
 
 /** The streams and jobs the painted page still has queued (stepwalk.ts's own list): the capture starts when they are empty. */
-export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + (P.shine?.waiting ?? 0) + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
+export const BUSY = `(() => { const P = window.__painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + (P.hold.has('noshine') ? 0 : P.shine?.waiting ?? 0) + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
 
 /** In the page: null when the camera follows her and the view holds her, else what is wrong. */
 export const VIEW_AWAY = `(() => {
