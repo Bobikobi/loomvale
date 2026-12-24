@@ -179,6 +179,7 @@ import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../f
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { type Hands, type KeptButton, KeptPress } from '../kept-press';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
@@ -974,6 +975,8 @@ export class WorldScene extends Phaser.Scene {
   private hop: { from: [number, number]; to: [number, number]; start: number; ms: number; peak: number; harm: number } | null = null;
   /** a jump asked of the kernel and not answered yet (a server answers later): the hop's wait stands from now */
   private hopAsked = false;
+  /** the last act, jump or throw pressed while her hands were busy (kept-press.ts) */
+  private readonly kept = new KeptPress();
   /** a fall that the hop in the air holds back until it lands: where the body fell, and where it wakes */
   private fellAfterHop: { from: [number, number]; to: [number, number]; pack?: number } | null = null;
   /** how high the drawing rides above the body, in art pixels: the hop's arc (the shadow keeps the ground) */
@@ -1188,7 +1191,7 @@ export class WorldScene extends Phaser.Scene {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
       if (this.packTap(pointer.x, pointer.y)) return;
       const tile = this.pointerTile(pointer);
-      if (tile) this.throwMousePress(tile);
+      if (tile && !this.keepPress('mouse', tile)) this.throwMousePress(tile);
     });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (!(pointer.event instanceof MouseEvent) || this.charge?.source !== 'mouse') return;
@@ -1199,6 +1202,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.event instanceof MouseEvent) {
         if (!pointer.leftButtonReleased()) return;
+        this.kept.release('mouse', this.time.now);
         if (this.charge?.source === 'mouse') {
           this.releaseCharge('mouse');
           return;
@@ -3449,6 +3453,7 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
+    this.kept.drop();
     // another valley's clock: whoever has a house is put where this one has them
     this.homesMinute = -1;
     this.homesTick = undefined;
@@ -4452,6 +4457,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.hopFrame(s);
     this.walk(s, real);
+    if (this.kept.waits) this.playKept(s, real);
     // she stands already, and the walk draws her no more: the jog's lift runs out by itself
     if (this.bobEnds.running && !this.falling) this.standOnFeet();
     this.releaseStones(this.time.now);
@@ -5001,6 +5007,35 @@ export class WorldScene extends Phaser.Scene {
     // while an action waits for the server the player has no control: nothing is sent twice
     // and none in the dark of a waking: she would walk blind, and a door's fade would be cut by the waking's
     return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.busy && !s.waiting && !app.ui.blocking && !this.peek.active;
+  }
+
+  /** What holds her hands now (kept-press.ts): what ends by itself is `busy`, what takes the control from her is `away`. */
+  private hands(s: GameSession): Hands {
+    if (this.canControl(s) && !this.hop && !this.hopAsked && !this.auto && !this.falling) return 'free';
+    const away = this.room !== undefined || this.falling || this.entering || this.wakeHeld !== undefined || s.paused || app.ui.blocking || this.peek.active || s.tick < (s.state.player.asleepUntil ?? 0);
+    return away ? 'away' : 'busy';
+  }
+
+  /** A press of act, jump or throw that comes while her hands are busy is kept for a moment; true when it was, and the press is done with. */
+  keepPress(button: KeptButton, tile?: KernelTile): boolean {
+    const s = this.session;
+    if (!s || this.hands(s) !== 'busy') return false;
+    this.kept.keep(button, this.time.now, app.controls.vector(), tile);
+    return true;
+  }
+
+  /** The kept press, played once her hands are free. After the walk's frame, so a jump pressed in the air leaves at the pace she lands with. */
+  private playKept(s: GameSession, ms: number): void {
+    const p = this.kept.frame(ms, LONGEST_FRAME_MS, this.time.now, this.hands(s), app.controls.vector());
+    if (!p) return;
+    if (p.button === 'a') return this.interact();
+    if (p.button === 'jump') return this.jump();
+    if (p.button === 'b') this.throwPress();
+    else if (p.tile) this.throwMousePress([p.tile[0], p.tile[1]]);
+    // let go before her hands were free: the throw leaves now, at the power its own hold reached
+    if (p.heldMs === undefined || !this.charge) return;
+    this.charge.start = this.time.now - p.heldMs;
+    this.releaseCharge(this.charge.source);
   }
 
   /**
@@ -7806,6 +7841,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** B released: the throw leaves at the power reached. */
   throwRelease(): void {
+    this.kept.release('b', this.time.now);
     this.releaseCharge('key');
   }
 
@@ -7821,7 +7857,9 @@ export class WorldScene extends Phaser.Scene {
   /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
   private listenOutside(): void {
     this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.event instanceof MouseEvent && pointer.leftButtonReleased()) this.releaseCharge('mouse');
+      if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonReleased()) return;
+      this.kept.release('mouse', this.time.now);
+      this.releaseCharge('mouse');
     });
   }
 

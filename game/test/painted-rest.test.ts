@@ -2,6 +2,7 @@ import type { Bundle } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BobEnds } from '../src/feel';
 import { app } from '../src/app';
+import { KeptPress } from '../src/kept-press';
 import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
 import { RICH } from '../src/config';
 import type { Dir } from '../src/input';
@@ -114,6 +115,7 @@ function harness({ omitAltSide = false } = {}) {
     faceFrame(): void;
     playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
+    kept: new KeptPress(),
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
