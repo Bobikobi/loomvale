@@ -9,6 +9,8 @@ export const LEANS = new Set(['fir', 'tree', 'oak', 'pine', 'bush', 'plant', 'fl
  * from the figure; there is no setting per land and no list of places. (Grass painted into the ground plate is not an object and stays still.)
  */
 export const GROUND_COVER = new Set(['grass', 'tuft', 'fern', 'plant', 'flower']);
+/** The kinds that are leaves standing off the ground, a crown or a bush: in another piece's shade they stay leaf green (painted-table.ts leafShadeTint); ground cover takes the floor's own shade. */
+export const LEAFY = new Set([...LEANS].filter((k) => !GROUND_COVER.has(k)));
 /**
  * The painted kinds that grow: by night a crown takes the lamp's light as a living body does, at half the pool's level (light.ts CASTER_LIGHT.mean), so it does not glow beside a lamp. Every
  * other piece of a painting (a house, a stall, a sign; the split's `rock` is also its lamp posts, logs and low walls) is built or lies there and takes the pool whole.
