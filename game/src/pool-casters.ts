@@ -1223,7 +1223,7 @@ export function contactGridAll(r: CasterRaster, f: ContactFeet): ContactShade {
  * the light, soft, its footprint `thick`), each texel the share of that light it takes away in sixteenths (`s`, 0..SHARE_STEPS): the shadow's share, falling along its length (the
  * 12-08 fade, composeShadows). Row 0 of the shadow is her lowest row, as the cast layer lays it (cast.ts footRows). undefined for a lying body or one with no pixel.
  * `oval`: the footprint swept along the shadow is an oval as wide as each foot in a row of the body, not a block (a `round` thing follows its own outline and is left as it was). A light level with a wide thing lays every row on the same `thick` ground rows, and a tree's
- * roots came out as a bar with square ends (#1204, the dead trees). Only a tree on spread roots asks for it (PoolCaster.roots): under a straight front an oval let light in at the corners.
+ * roots came out as a bar with square ends (#1204, the dead trees). A leafy crown's row is deeper, up to CROWN_DEEP, and whole. Only a tree on spread roots asks for it (PoolCaster.roots): under a straight front an oval let light in at the corners.
  * `blur` is the cast layer's edge blur (painted.ts edgeBlur, a Gaussian's sigma in art px): each pixel is spread by its band's share of it (FALLOFF.bands, L15), so the shadow is sharp
  * near the ground and soft away from it as every other shadow of the land; 0 lays it unblurred.
  */
@@ -1241,6 +1241,8 @@ const NO_HEIGHT = 0x7fff;
 const CROWN_SHARE = 0.3;
 /** The deepest such row, art px. */
 const CROWN_DEEP = 28;
+/** The drawn share of a tree between the first and last pixel of its rows from which it is in leaf (the valley's oaks 0.80 to 1.00, the kit's 0.93 up); under it, bare limbs (the dead tree 0.63), which keep the shallow foot. */
+const LEAFY = 0.72;
 
 /** `herShade`'s two grids, kept between casts and grown when a shadow needs more: the lowest height that reaches each texel, and its share in sixteenths. */
 let lowestAt = new Int16Array(0);
@@ -1256,6 +1258,8 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   const mw = r.w;
   let feet = -1;
   let top = -1;
+  let spans = 0;
+  let drawn = 0;
   for (let y = 0; y < r.h; y++) {
     const row = y * mw;
     let x = 0;
@@ -1263,13 +1267,19 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
     if (x === mw) continue;
     if (top < 0) top = y;
     feet = y;
+    if (!oval) continue;
+    let last = mw - 1;
+    while (!mask[row + last]) last--;
+    spans += last - x + 1;
+    for (let g = x; g <= last; g++) if (mask[row + g]) drawn++;
   }
   if (feet < 0) return undefined;
+  const leafy = oval && !round && drawn >= LEAFY * spans;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
   // softer below, so no sharp slab of her own lies at her feet (#1277)
   const tall = feet - top;
   const thick = Math.max(0, Math.round(sun.thick ?? 0));
-  const most = oval ? Math.max(thick, CROWN_DEEP) : thick;
+  const most = leafy ? Math.max(thick, CROWN_DEEP) : thick;
   const k0 = -(most >> 1);
   const k1 = k0 + Math.max(1, most) - 1;
   // a round thing casts from each column's own foot, no higher than `line`, and presses a seam into the ground along it (cast.ts ROUND)
@@ -1312,6 +1322,7 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
       const row = y * mw;
       let x = 0;
       // the part of the row this run belongs to: runs no more than twice the footprint's depth apart are one foot (a tree's roots), a table's legs are two
+      let left = 0;
       let right = -1;
       while (x < mw) {
         while (x < mw && !mask[row + x]) x++;
@@ -1326,19 +1337,20 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
           reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
           continue;
         }
-        // this run lies in the foot already laid
-        if (start <= right) continue;
-        const left = start;
-        right = x - 1;
-        for (let g = x; g < mw && g - right <= 2 * thick; g++) if (mask[row + g]) right = g;
-        // a crown is round, so its row sweeps an oval that grows with it, no deeper than the row is high: a trunk's and its roots' stay `thick`. The whole foot is laid, its gaps too: the light between two boughs of one crown is no stripe on the ground
+        if (start > right) {
+          left = start;
+          right = x - 1;
+          for (let g = x; g < mw && g - right <= 2 * thick; g++) if (mask[row + g]) right = g;
+        } else if (leafy) continue;
+        // a crown is round, so its row sweeps an oval that grows with it (no deeper than twice the row's height: a trunk and low roots keep `thick`), and its gaps are laid too: the light between
+        // two boughs of one crown is no stripe on the ground. Bare limbs keep `thick`, and every gap of theirs stays lit
         const half = (right + 1 - left) / 2;
-        const deep = Math.min(most, Math.max(thick, Math.min(Math.round(2 * half * CROWN_SHARE), z)));
+        const deep = leafy ? Math.min(most, Math.max(thick, Math.min(Math.round(2 * half * CROWN_SHARE), 2 * z))) : Math.max(1, thick);
         const d0 = -(deep >> 1);
         for (let n = 0; n < deep; n++) {
           const off = Math.floor(half * (1 - Math.sqrt(1 - ((2 * n + 1 - deep) / deep) ** 2)));
-          const from = left + off + dx;
-          const to = right + 1 - off + dx;
+          const from = (leafy ? left + off : Math.max(start, left + off)) + dx;
+          const to = (leafy ? right + 1 - off : Math.min(x, right + 1 - off)) + dx;
           if (from >= to) continue;
           const at = (dy + d0 + n - gy0) * gw - gx0;
           low.fill(z, at + from, at + to);

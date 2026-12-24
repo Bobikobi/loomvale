@@ -90,7 +90,7 @@ describe('a standing thing sweeps an oval footprint, so a light level with it la
   /** the share at a texel of the land, 0 outside the shadow's box */
   const at = (sh: NonNullable<ReturnType<typeof herShade>>, x: number, y: number): number => (x < sh.x || y < sh.y || x >= sh.x + sh.w || y >= sh.y + sh.h ? 0 : sh.s[(y - sh.y) * sh.w + x - sh.x]!);
 
-  test('from every side each of its texels lies in the block', () => {
+  test('from every side each texel of a trunk on low roots lies in the block', () => {
     for (let turn = 0; turn < 16; turn++) {
       const block = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0)!;
       const oval = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0, undefined, false, true)!;
@@ -134,6 +134,22 @@ describe('a standing thing sweeps an oval footprint, so a light level with it la
       for (let x = first; x <= last; x++) if (!row[x]) holes++;
     }
     expect(holes).toBe(0);
+  });
+
+  test('bare limbs keep the light between them: each of their texels lies in the block', () => {
+    // three limbs 4 px wide, 14 px of air between them, on a trunk
+    const lw = 40;
+    const lh = 80;
+    const limbs = new Uint8Array(lw * lh);
+    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) if (y < 50 ? x % 18 < 4 : Math.abs(x - 19.5) < 3) limbs[y * lw + x] = 1;
+    const l = { x: 100, y: 50, w: lw, h: lh, count: limbs.reduce((a, b) => a + b, 0), lying: false };
+    for (let turn = 0; turn < 16; turn++) {
+      const block = herShade(l, nightSun(turn, 0.5, 1, true), limbs, 0)!;
+      const oval = herShade(l, nightSun(turn, 0.5, 1, true), limbs, 0, undefined, false, true)!;
+      let out = 0;
+      for (let y = oval.y; y < oval.y + oval.h; y++) for (let x = oval.x; x < oval.x + oval.w; x++) if (at(oval, x, y) > 0 && at(block, x, y) === 0) out++;
+      expect(out, `turn ${turn}`).toBe(0);
+    }
   });
 
   test('its far end still runs down to nothing under a light from the corner', () => {
