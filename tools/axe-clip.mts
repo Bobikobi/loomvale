@@ -148,12 +148,13 @@ try {
     }
   };
   const hold = async (label: string, secs: number) => { for (let i = 0; i < Math.round(FPS * secs); i++) await shot(label); };
-  await hold('the tree stands', 3);
+  await hold('the tree stands', env.AXE_SECS ? 0.2 : 3);
   await page.eval(`(void __game.world.startWork('${id}'), 1)`);
-  for (let i = 0; i < FPS * 14; i++) { await shot('the axe'); if (await page.eval<boolean>(`!__game.world.working && (__game.session.state.nodes['${id}']?.taken ?? 0) === 0 && (__game.session.state.nodes['${id}']?.readyAt ?? 0) > __game.session.tick`)) break;
+  // AXE_SECS: a short look at the chop alone, without the fall
+  for (let i = 0; i < FPS * (Number(env.AXE_SECS) || 14); i++) { await shot('the axe'); if (await page.eval<boolean>(`!__game.world.working && (__game.session.state.nodes['${id}']?.taken ?? 0) === 0 && (__game.session.state.nodes['${id}']?.readyAt ?? 0) > __game.session.tick`)) break;
     if (i === 45 && !(await page.eval<boolean>(`__game.world.working`))) throw new Error('the work did not start: ' + (await page.eval<string>(`JSON.stringify([...document.querySelectorAll('.toast')].map((e) => e.innerText)) + JSON.stringify(__game.session.pos) + ' chase ' + JSON.stringify(__game.session.state.player.chase ?? null)`)));
   }
-  await hold('the last log and the fall', 4.5);
+  if (!env.AXE_SECS) await hold('the last log and the fall', 4.5);
   const feet = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, m = w.nodes.get('${id}'), f = [m.x, m.y]; return [(f[0] - c.worldView.x) * c.zoom / c.width * 1920, (f[1] - c.worldView.y) * c.zoom / c.height * 1080].map(Math.round); })()`);
   writeFileSync(join(out, 'take.json'), JSON.stringify({ fps: FPS, renderer: rend, tree: id, frames: n, rows }));
   writeFileSync(join(out, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the oak', x: feet[0], y: feet[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: "today: the same tree felled with empty hands", view: VIEW === 'left' || VIEW === 'right' ? 'side' : VIEW }, null, 1));
