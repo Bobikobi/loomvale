@@ -157,7 +157,7 @@ import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
 import { eveningOf, eveningShows } from '../evening';
-import { type GradedRow, eveningRowsOf } from '../painted-table';
+import { type GradedRow, YEAR_EVENINGS, eveningRowsOf, yearEveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
@@ -5311,7 +5311,7 @@ export class WorldScene extends Phaser.Scene {
     this.eveningSky = sky;
     this.eveningCloud = cloud;
     this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
-    this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
+    this.gradeRows = YEAR_EVENINGS[day - 100] ? yearEveningRowsOf(m.scene, YEAR_EVENINGS[day - 100]!) : (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)]; // TRIAL ONLY: the days 100 to 107
   }
 
   private shadeFor(s: GameSession): void {
