@@ -23,8 +23,9 @@ export const LIGHT_POOL = { r: 34, edge: 2, dark: 0.7, tint: 0xf0dcc0 } as const
 /**
  * The night's layers over the painted land, back to front: the pool's lift (the scene's glow depth) and the fog over it. The fog is a light added on screen; under the
  * pool it was lifted with the ground (x4.8 left of the camp fire), and where a bank drifted in it burnt the animals there white (#1204, 4b, 08.12). Over the pool it adds its own light only.
+ * A wolf's red eye stands over both: the mist hides the wolf's body and never its eye (GAME_RULES G31).
  */
-export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5 } as const;
+export const NIGHT_LAYERS = { pool: 9600, fog: 9600.5, eye: 9600.6 } as const;
 
 /** The depth of every painted fog quad (the land's own, the lit one and each map unit's): over the night's pool. */
 export function paintedFogDepth(): number {
@@ -126,6 +127,14 @@ export function poolGroundLevel(d: number, R: number = poolRadiusArt()): number 
   const end = Math.min(R, last + (last - x0));
   if (d >= end) return 0;
   return y0 * (1 - (d - x0) / Math.max(1e-6, end - x0));
+}
+
+/**
+ * The level of a moment's light (PAINTED_LIGHTS.moment) at the ground distance `d`: strongest at its middle and falling all the way out, with no flat core, so on dark ground it reads as a
+ * glow and not as a lit plate with an edge (the look lead, 23.12). 0 at the full radius `R`, art px, and beyond.
+ */
+export function momentLevel(d: number, R: number): number {
+  return Math.max(0, 1 - d / R) ** 1.5;
 }
 
 /**
@@ -293,7 +302,7 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -311,6 +320,9 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a lit window (track #1204): its pool on the ground in front of its wall, a tile across as the light layer's was (POOL_RADIUS.window), and like every night pool at the camera's
   // slant; the colour its lit glass shows (WINDOW.lit), steady, and weaker than a lamp's open glass
   window: { lamp: [0.93, 0.66, 0.23], reach: POOL_WINDOW_REACH, strength: 0.3, flicker: { strength: 0, radius: 0, every: 0 } },
+  // a new level (moment-light.ts): gold on the ground for under a second, on its own curve (momentLevel).
+  // The brighter of two lights shows, so beside a lit lantern it adds little: the lantern's shadows and the bushes in it keep their look
+  moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 0.7, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /**
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).
