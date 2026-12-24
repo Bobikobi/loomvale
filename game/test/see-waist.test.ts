@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { parsePieces } from '../src/painted-pieces';
-import { type NotStone, WAIST_WINDOW, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from '../src/see-waist';
+import { type NotStone, WAIST_WINDOW, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from '../src/see-waist';
 
 /** drawn heights, art px: the skeleton's, the human's and the elf's sheets differ, and a scene may draw them at another size */
 const BODIES = [37, 46, 50, 52, 67, 93];
@@ -12,9 +12,10 @@ const BODIES = [37, 46, 50, 52, 67, 93];
 const rowsFor = (body: number): number => 2 * Math.ceil(body / 2 + 1 + 8.5) + 2;
 
 describe('which things end the window at the waist', () => {
-  test('stone, houses, huts and stalls; a crown, a bush, a fence, wood or a thing with no kind keeps the whole window', () => {
+  test('stone, houses, huts and stalls end it at the waist; a crown, a bush, a snag or a wood\'s tree are leaves; a fence, a sign or a well keep the whole window', () => {
     for (const k of ['arch', 'pillar', 'ruin', 'rock', 'house', 'hut', 'stall']) expect(windowSort(k)).toBe('waist');
-    for (const k of ['oak', 'pine', 'bush', 'snag', 'dead-tree', 'terrace', 'fence', 'sign', 'barrel', 'totem', 'well', undefined]) expect(windowSort(k)).toBe('body');
+    for (const k of ['oak', 'pine', 'bush', 'snag', undefined]) expect(windowSort(k)).toBe('leaves');
+    for (const k of ['dead-tree', 'terrace', 'fence', 'sign', 'barrel', 'totem', 'well']) expect(windowSort(k)).toBe('body');
   });
   test('painted.ts names no kind and no height of its own for it', () => {
     const src = readFileSync(join(__dirname, '../src/painted.ts'), 'utf8');
@@ -35,10 +36,11 @@ describe('the "rock" pieces that are no stone (a bridge until the land\'s own ki
     expect(Object.keys(file.pieces).filter((id) => kinds.get(id) !== 'rock')).toEqual([]);
     expect(named.size).toBeGreaterThanOrEqual(Object.keys(file.pieces).length);
   });
-  test('they keep the whole window, and the real rocks end it at the waist', () => {
-    const sort = (o: { i: number; kind: string }): string => windowSort(o.kind, named.has(o.i));
+  test('a bush among them is leaves, the others keep the whole window, and the real rocks end it at the waist', () => {
+    const sort = (o: { i: number; kind: string }): string => windowSort(o.kind, named.get(o.i));
     const rocks = objects.filter((o) => o.kind === 'rock');
-    expect(rocks.filter((o) => sort(o) === 'body').map((o) => o.i).sort((a, b) => a - b)).toEqual([...named].sort((a, b) => a - b));
+    expect(rocks.filter((o) => sort(o) !== 'waist').map((o) => o.i).sort((a, b) => a - b)).toEqual([...named.keys()].sort((a, b) => a - b));
+    for (const o of rocks.filter((r) => named.has(r.i))) expect(sort(o)).toBe(named.get(o.i) === 'bush' ? 'leaves' : 'body');
     expect(rocks.some((o) => sort(o) === 'waist')).toBe(true);
   });
   test('a file that is missing, of another land or of another format names nothing', () => {
@@ -100,5 +102,15 @@ describe('behind leaves the figure reads as behind the tree (the owner\'s record
       for (const up of [0.04, 0]) expect(windowLeft(windowSort(kind), up), `${kind ?? 'a wood\'s tree'} at ${up}`).toBe(0);
       expect(windowLeft(windowSort(kind), 0.7), `${kind ?? 'a wood\'s tree'} at the chest`).toBe(1);
     }
+  });
+  test('about a third of the leaves stay over the head and chest, and the window takes twice as long as stone\'s, in even steps of no more than a tenth', () => {
+    const taken = windowFade(windowSort('oak'), 0.95);
+    expect(1 - taken).toBeGreaterThanOrEqual(0.3);
+    expect(1 - taken).toBeLessThanOrEqual(0.35);
+    expect(windowFade(windowSort('ruin'), 0.95)).toBe(0.95);
+    expect(windowMs(windowSort('oak'), 150)).toBe(300);
+    expect(windowMs(windowSort('ruin'), 150)).toBe(150);
+    // at 30 frames a second and up, one frame moves the leaves by no more than a tenth
+    expect(taken * (1000 / 30) / windowMs('leaves', 150)).toBeLessThanOrEqual(0.1);
   });
 });
