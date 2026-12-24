@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { expect, test } from 'vitest';
 
 test('way out', () => {
-  const r = spawnSync('pnpm', ['exec', 'tsx', 'game/e2e/room-out.ts', 'compare', 'game/dist/room-out', 'game/dist', 'game/dist', 'pell', 'hour'], { encoding: 'utf8', timeout: 45 * 60_000, env: { ...process.env, E2E_SOFT: '1' } });
+  const r = spawnSync('pnpm', ['exec', 'tsx', 'game/e2e/room-out.ts', 'compare', 'game/dist/room-out', 'game/dist', 'game/dist', 'pell', 'hour'], { encoding: 'utf8', timeout: 45 * 60_000, env: { ...process.env, E2E_SOFT: '1', ROOM_VIEW: 'small' } });
   console.log(r.stdout, r.stderr);
   expect(r.status).toBe(0);
 }, 46 * 60_000);

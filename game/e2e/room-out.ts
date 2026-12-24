@@ -31,7 +31,7 @@ async function open(dist: string, holds: readonly string[], frozen: boolean): Pr
   console.log('BROWSER PID', (browser as unknown as { proc?: { pid?: number } }).proc?.pid ?? 'unknown');
   const close = async (): Promise<void> => { await browser.close(); await new Promise<void>((ok) => local.server.close(() => ok())); };
   try {
-    const page = await browser.newPage(DESKTOP_1080);
+    const page = await browser.newPage(process.env.ROOM_VIEW ? { width: 480, height: 270, mobile: false } : DESKTOP_1080);
     if (frozen) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
     await wake(page, local.url, 'core/west-bank', (frozen ? SEED_QUERY : '&sky=clear&cloud=2') + (holds.length ? `&hold=${holds.join(',')}` : ''));
     await closeBoxes(page);
