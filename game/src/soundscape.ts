@@ -90,11 +90,8 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
   };
 }
 
-/**
- * The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. `indoors`: in a house the position is its door's, what is outside comes
- * through the walls (audio/beds.ts `Walls`), and no dread comes in at all.
- */
-export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number, indoors = false): Scape {
+/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. */
+export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number): Scape {
   const none = { level: 0, pan: 0 };
   const scape: Scape = { fire: none, stream: none, dread: none, crackle: none };
 
@@ -109,9 +106,9 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   const water = groundSound(tiles(b).water, x, y, STREAM_RANGE[1]);
   scape.stream = { level: falloff(water.distance, ...STREAM_RANGE), pan: water.pan };
 
-  // dread: the ruins, and a predator's ground while it hunts; never on safe ground or in a house, softer by day
+  // dread: the ruins, and a predator's ground while it hunts; never on safe ground, softer by day
   const here: [number, number] = [Math.floor(x), Math.floor(y)];
-  if (!indoors && !isSafe(b, state, here)) {
+  if (!isSafe(b, state, here)) {
     const ruin = nearest(tiles(b).ruin, x, y);
     let near = ruin.distance;
     for (const h of hazardsOf(b)) {
