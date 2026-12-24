@@ -153,6 +153,7 @@ import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
+import { Blooms } from '../bloom';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -160,6 +161,7 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
+import { rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { eveningShows } from '../evening';
 import { RealDate } from '../real-date';
@@ -788,6 +790,7 @@ export class WorldScene extends Phaser.Scene {
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
+  private blooms!: Blooms;
   private empty: Slot[] = [];
   private eyeSpots: [number, number][] = [];
   private eyes = new Set<Phaser.GameObjects.Image>();
@@ -2432,6 +2435,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNodes(): void {
+    // a new one with the scene: a plant met again simply stands as the hour has it
+    this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     for (const [id, inst] of Object.entries(this.b.instances)) {
       const cx = inst.x * T + T / 2;
       const bottom = (inst.y + 1) * T;
@@ -4186,7 +4191,7 @@ export class WorldScene extends Phaser.Scene {
     this.rainHeard = level;
     this.rainHeardAt = this.time.now;
     if (level >= 0) sound.rain(level, this.room !== undefined);
-    else sound.rainOff(this.rainNow);
+    else sound.rainOff(rainAnswer(this.rainNow));
   }
 
   /**
@@ -4202,7 +4207,7 @@ export class WorldScene extends Phaser.Scene {
    * the drops and not with the day's word for them (about 4 s apart). Where no painted drops fall (the classic door, `?hold=air`) it is the day's.
    */
   rainOnFires(): number {
-    return app.painted && !app.painted.hold.has('air') ? Math.max(0, this.rainHeard) : this.rainAir();
+    return app.painted && !app.painted.hold.has('air') ? Math.max(0, this.rainHeard) : rainAnswer(this.rainAir());
   }
 
   /** The night pool's lights as it laid them last frame, none by day: a streak of rain that falls near one is lit by it (painted-rain.ts). */
@@ -4281,9 +4286,21 @@ export class WorldScene extends Phaser.Scene {
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
-      const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
-      if (img.texture.key !== ref) retex(img, ref);
-      img.setAlpha(!look.flat && ready && !inHours ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
+      let ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
+      // a plant with a sheet of hours closes (bloom.ts) where another is only see-through; gathered, it looks as any other
+      const sheet = r.hours ? r.sprite_hours : undefined;
+      let frame: number | undefined;
+      if (sheet) {
+        const frames = this.b.sprites[sheet]?.frames ?? 1;
+        const inst = this.b.instances[id]!;
+        const at = this.blooms.frame(id, inHours, frames, inst.x, inst.y, (next) => {
+          if (this.ready(s, id) && !this.held.has(id)) retex(img, sheet, next);
+        });
+        // open and still, it is the drawing itself
+        if (ready && at < frames - 1) [ref, frame] = [sheet, at];
+      }
+      if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -4357,11 +4374,11 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : rainAnswer(this.rainNow), wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
     }
-    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.rainNow, this.room !== undefined, app.perf?.settings);
+    const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
       this.thunderAt = this.clockMs;
@@ -4742,7 +4759,7 @@ export class WorldScene extends Phaser.Scene {
   private tuneRain(): void {
     if (!this.rainDrops) return;
     const view = this.cameras.main.worldView;
-    const alive = dropsAlive(view.width * view.height, Math.max(0, this.rainNow) * ambientOf(RICH).rain);
+    const alive = dropsAlive(view.width * view.height, rainAnswer(this.rainNow) * ambientOf(RICH).rain);
     // the rate first: start() counts down from it, so a rain day does not begin a second late
     if (alive > 0) this.rainDrops.frequency = RAIN_LIFE / alive;
     this.setEmitting(this.rainDrops, alive > 0);
@@ -4750,7 +4767,11 @@ export class WorldScene extends Phaser.Scene {
     for (const m of this.rainMarks) {
       m.zone.refresh(view);
       const perSecond = landingsPerSecond(alive, m.zone.count, viewTiles);
-      if (perSecond > 0) m.emitter.frequency = 1000 / perSecond;
+      if (perSecond > 0) {
+        m.emitter.frequency = 1000 / perSecond;
+        // the wait already counting was set by a weaker rain
+        m.emitter.flowCounter = Math.min(m.emitter.flowCounter, m.emitter.frequency);
+      }
       this.setEmitting(m.emitter, perSecond > 0);
     }
   }
@@ -4765,7 +4786,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.meadowZone && (this.butterflies || RICH.motion)) {
       this.meadowZone.refresh(view);
       // they rest in the rain, as the painted page's bodies and the fireflies do (the rain's share past half)
-      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && !(this.rainNow >= 0.5));
+      if (this.butterflies) this.setEmitting(this.butterflies, day && this.meadowZone.count > 0 && !(rainAnswer(this.rainNow) >= 0.5));
     }
     if (this.groveZone && (this.leaves || RICH.motion)) {
       this.groveZone.refresh(view);
@@ -5240,11 +5261,14 @@ export class WorldScene extends Phaser.Scene {
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
-    // the rain's hiss on the fire that crackles: the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
+    // the rain's hiss on the fire that crackles or on the camp's built fire, the louder of the two; a crackling one takes the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
     const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
-    // a stone bowl's fire hisses as the camp's at full wood, and is as quiet as the camp's while the answers rest (a pause, a room, motion off)
-    const bowl = scape.crackle.bowl && this.fireAnswers && !this.fireAnswersPaused ? bowlHiss(this.rainOnFires()) : 0;
-    sound.hiss(scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : bowl), scape.crackle.pan);
+    // a stone bowl's fire hisses as one at full wood, and is as quiet as the others while the answers rest (a pause, a room, motion off)
+    const whole = this.fireAnswers && !this.fireAnswersPaused ? bowlHiss(this.rainOnFires()) : 0;
+    const crackling = scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : scape.crackle.bowl ? whole : 0);
+    // the camp's built fire always burns at full wood and is no crackle but a bed of its own: it hisses as near as that bed sounds; of two fires the louder hiss is heard, so they never add up
+    const camp = scape.fire.level * whole;
+    sound.hiss(Math.max(crackling, camp), camp > crackling ? scape.fire.pan : scape.crackle.pan);
     this.hearThreats(s);
   }
 
@@ -5746,7 +5770,7 @@ export class WorldScene extends Phaser.Scene {
     return this.night;
   }
 
-  /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, so it changes only with the clock. */
+  /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
     const minute = Math.floor(minuteOfDay(this.b, s.tick));
     const air = this.air.read(s, this.skyForce, this.cloudForce);
@@ -5755,7 +5779,7 @@ export class WorldScene extends Phaser.Scene {
     const { width, height } = this.b.map;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: air.rain, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
