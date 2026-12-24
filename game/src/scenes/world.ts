@@ -5962,7 +5962,14 @@ export class WorldScene extends Phaser.Scene {
     if (!s.busy || this.auto) return;
     const free = !this.falling && !this.entering && !this.room && !s.paused && !app.ui.blocking;
     // with an account the server has made the step already and nothing comes back: she stays at it
-    if (!this.stepAway.asks(app.controls.vector(), free) || !s.cancelWork()) return;
+    if (this.stepAway.asks(app.controls.vector(), free)) this.dropHandwork(s);
+  }
+
+  /** The craft, build, fire, mend or dressing under way is taken back whole. */
+  private dropHandwork(s: GameSession): void {
+    if (!this.stepAway.on) return;
+    this.stepAway.on = false;
+    if (!s.cancelWork()) return;
     this.busyMs = 0;
     this.busyBlows = undefined;
     this.faceFrame();
@@ -7293,7 +7300,9 @@ export class WorldScene extends Phaser.Scene {
   /** Drops the work under way, if any, before a panel reads the state. */
   dropWork(): void {
     const s = this.session;
-    if (s && this.auto) this.stopWork(s, this.auto);
+    if (!s) return;
+    if (this.auto) this.stopWork(s, this.auto);
+    else this.dropHandwork(s);
   }
 
   /** Whether work started by one press is under way. */

@@ -941,7 +941,7 @@ export class World3D implements WorldView {
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
     // a direction pressed ends a craft, a build or a mend, by the 2D scene's rule (work.ts)
-    if (s.busy && !this.auto && this.stepAway.asks(app.controls.vector(), !s.paused && !app.ui.blocking) && s.cancelWork()) this.busyMs = 0;
+    if (s.busy && !this.auto && this.stepAway.asks(app.controls.vector(), !s.paused && !app.ui.blocking)) this.dropHandwork(s);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
     this.shade(s, dt);
@@ -1209,7 +1209,15 @@ export class World3D implements WorldView {
   /** Drops the work under way, if any, before a panel reads the state. */
   dropWork(): void {
     const s = this.session;
-    if (s && this.auto) this.stopWork(s, this.auto);
+    if (!s) return;
+    if (this.auto) this.stopWork(s, this.auto);
+    else this.dropHandwork(s);
+  }
+
+  /** The craft, build, fire, mend or dressing under way is taken back whole. */
+  private dropHandwork(s: GameSession): void {
+    if (this.stepAway.on && s.cancelWork()) this.busyMs = 0;
+    this.stepAway.on = false;
   }
 
   private workTick(s: GameSession): void {

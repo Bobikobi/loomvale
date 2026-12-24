@@ -87,7 +87,7 @@ function rig() {
     room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, fellAfterHop: null, lift: 0, lockedTold: '', look: 'down', auto: null, busyMs: 0,
     stepAway: (work as { StepAway?: new () => unknown }).StepAway && new work.StepAway(),
     arrive: nothing, drawBody: nothing, faceFrame: nothing, walkFrame: nothing, fallDown: nothing, burst: nothing, puffAt: nothing, dustAt: nothing, playMoment: nothing, effects: { burst: nothing },
-  }) as unknown as { busyMs: number; startBusy(verb: string, ms: number, tick: number): void; stepEndsWork?(s: Session): void; walk(s: Session, ms: number): void };
+  }) as unknown as { busyMs: number; startBusy(verb: string, ms: number, tick: number): void; dropWork(): void; stepEndsWork?(s: Session): void; walk(s: Session, ms: number): void };
   session.on('busy', ({ verb, ms }) => world.startBusy(verb, ms, session.tick));
   const heard: string[] = [];
   session.on('events', (events) => heard.push(...events.map((e) => e.e)));
@@ -174,6 +174,15 @@ describe('a direction pressed half way', () => {
     expect(r.session.busy).toBe(false);
   });
 
+  test('a half turn is as quick off as from standing', () => {
+    const r = rig();
+    begin(r, 'craft');
+    r.until(300);
+    const idle = rig();
+    way = [0, -1];
+    expect(framesToMove(r)).toBe(framesToMove(idle));
+  });
+
   test('a wobble of a thumb already pushed is no press', () => {
     const r = rig();
     way = [0.9, 0.1];
@@ -208,4 +217,37 @@ test('starting and stopping a craft wins nothing: the luck is the same each time
   }
   begin(r, 'craft');
   expect(got(r)).toEqual(fair);
+});
+
+test('a window that reads her state takes the work back first, so it never shows the luck of a craft she can still leave', () => {
+  const r = rig();
+  const before = whole(r.session.state);
+  begin(r, 'craft');
+  r.until(300);
+  r.world.dropWork();
+  expect(whole(r.session.state)).toBe(before);
+  expect(r.session.busy).toBe(false);
+  // a throw is no work: a window leaves it as it is
+  r.session.state.player.bag['core/stone'] = 1;
+  expect(r.session.act({ t: 'throw', at: [...HER], aim: [12, 9], kind: 'core/stone' } as Action).ok).toBe(true);
+  r.world.dropWork();
+  expect(r.session.busy).toBe(true);
+});
+
+test('a report of where she stands goes on under the work: a step still ends it, and what the world did to her stays', () => {
+  const r = rig();
+  const { log } = (r.session as unknown as { opening: { log: { a: Action }[] } }).opening;
+  begin(r, 'craft');
+  r.until(300);
+  const bag = { ...r.session.state.player.bag };
+  r.session.report(r.session.pos, true);
+  const reported = r.session.tick;
+  r.until(100);
+  way = [-1, 0];
+  r.frame();
+  expect(r.session.busy).toBe(false);
+  expect(r.session.state.player.bag).not.toEqual(bag);
+  expect(r.session.state.tick).toBe(reported);
+  // the log a sign-up replays holds the report and not the craft
+  expect(log.map((e) => e.a.t)).toEqual(['start', 'move']);
 });

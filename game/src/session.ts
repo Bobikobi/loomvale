@@ -567,10 +567,11 @@ export class Session implements GameSession {
     const action: Action = gait === 'walk' ? { t: 'move', at: [at[0], at[1]] } : { t: 'move', at: [at[0], at[1]], gait };
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return;
+    // the world goes on under her work: the state to go back to hears the same report, so a step still takes back the work and nothing else
+    const under = this.undo && this.busy ? step(this.bundle, this.undo.state, action, this.tick) : undefined;
+    this.undo = this.undo && under?.ok && !under.events.some((e) => e.e === 'fall') ? { ...this.undo, state: under.state } : null;
     this.state = r.state;
     this.keep(action, this.tick, r.state.seed);
-    // a hunt heard during work changes the world under it: that work can no longer be taken back
-    this.undo = null;
     if (r.events.length === 0) return;
     this.wake(r.events);
     this.emit('events', r.events);
@@ -657,7 +658,7 @@ export class Session implements GameSession {
     if (!this.busy || !this.undo) return false;
     this.state = this.undo.state;
     this.tail = this.undo.tail;
-    if (this.opening && !this.opening.full) this.opening.log.length = Math.min(this.opening.log.length, this.undo.opening);
+    if (this.opening && !this.opening.full) this.opening.log.splice(this.undo.opening, 1);
     this.deferred = [];
     this.pickup = null;
     this.undo = null;
