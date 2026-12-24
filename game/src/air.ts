@@ -338,6 +338,12 @@ export function steadyCard(base: RegionCardDef | undefined, own: RegionCardDef |
   return own ? { ...NO_CARD, ...airCard(base ?? own, own) } : NO_CARD;
 }
 
+/** Where the rain as it was approved stands on the air's one scale of 0 to 1; above it the rain grows to a downpour. A rain that is held, or has no plan, stands here. */
+export const FULL_RAIN = 0.65;
+
+/** What answers the rain and is not its painted drawing (its sound, a fire, a window's streaks, the butterflies): whole from the approved rain on, so a downpour above it takes nothing from them. */
+export const rainAnswer = (rain: number): number => clamp(rain / FULL_RAIN);
+
 export const newSteadyAir = (): SteadyAir => ({ cloud: 0, rain: 0, charge: 0, light: 1, mist: 0 });
 
 /**
@@ -348,8 +354,8 @@ export const newSteadyAir = (): SteadyAir => ({ cloud: 0, rain: 0, charge: 0, li
 export function steadyAir(word: WeatherName | undefined, day: number, card: SteadyCard, out: SteadyAir, held?: number): SteadyAir {
   const deck = word === 'rain' || word === 'fog';
   out.cloud = CLOUD_BUCKETS[held ?? (deck ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)))]!;
-  out.rain = word === 'rain' ? card['look.rain'] : 0;
-  out.charge = out.rain >= 1 ? 1 : 0;
+  out.rain = word === 'rain' ? card['look.rain'] * FULL_RAIN : 0;
+  out.charge = word === 'rain' && card['look.rain'] >= 1 ? 1 : 0;
   out.light = deck ? card['light.overcast'] : 1;
   out.mist = word === 'fog' ? card['fog.floor'] * card['look.fog'] : 0;
   return out;

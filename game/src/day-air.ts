@@ -33,7 +33,7 @@ export class DayAir {
 
   constructor(private readonly b: Bundle) {}
 
-  /** Reads the air at the player's place and tick into `now`. `sky` and `cloud` are what a still or a test holds; a held rain is the day's whole rain, so a picture of it does not depend on the hour. */
+  /** Reads the air at the player's place and tick into `now`. `sky` and `cloud` are what a still or a test holds; a held rain is the approved one (`FULL_RAIN`), so a picture of it does not depend on the hour. */
   read(s: UnderSky, sky?: WeatherName | null, cloud?: number | null): SteadyAir {
     this.region = cardAt(this.b, s.pos[0]!, s.pos[1]!);
     this.word = sky ?? s.sky();

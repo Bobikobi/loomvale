@@ -4,7 +4,7 @@
 
 **Thunder** read "the rain is 1", which a moving rain hardly ever is. It reads the air's `charge` now and sounds inside a storm's rain only, one rain day in three. The card's `storm.rain` becomes `storm.from`.
 
-**What stays the day's:** the cloud, the weaker sun, the evening, and the ground's wetness (one strength a day). A sky a tool or a test holds is the whole rain, so no picture depends on the hour it is taken.
+**What stays the day's:** the cloud, the weaker sun, the evening, and the ground's wetness (one strength a day). A sky a tool or a test holds is the approved rain, 0.65 (`FULL_RAIN`), so no picture depends on the hour it is taken. What answers the rain and is not its painted drawing (the sound, a fire, a window, the butterflies, the classic door's drops) is whole from 0.65 on (`rainAnswer`).
 
 **Not alone.** Today's drawing shows its full look at 1 only. This lands in one batch with the drawing of the scale, in which 0.65 is the rain as it is approved today (record: card night-rain-1224), or a strong rain would be drawn weaker than before.
 

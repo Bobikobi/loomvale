@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { airCard, spellsOf } from '../src/air';
+import { airCard, FULL_RAIN, spellsOf } from '../src/air';
 import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
@@ -35,7 +35,7 @@ describe('the air over the player', () => {
 
   test('a new region and a new day answer on the very read that asks', () => {
     const day = new DayAir(twoCards());
-    for (const [at, id] of [[COAST, 'bay-coast'], [SOUTH, 'undead-south'], [COAST, 'bay-coast']] as const) expect(day.read(under('rain', at), 'rain').rain).toBe(lookOf(id).rain / 1000);
+    for (const [at, id] of [[COAST, 'bay-coast'], [SOUTH, 'undead-south'], [COAST, 'bay-coast']] as const) expect(day.read(under('rain', at), 'rain').rain).toBe((lookOf(id).rain / 1000) * FULL_RAIN);
     const length = b.params.day_length_ms;
     for (let d = 0; d < 30; d++) {
       const cover = CLOUD_BUCKETS[cloudBucket(cloudCover(d))];
@@ -44,7 +44,7 @@ describe('the air over the player', () => {
     }
   });
 
-  test('the rain moves through its day as the air has it, and a held rain is the whole of it', () => {
+  test('the rain moves through its day as the air has it, and a held rain is the approved one', () => {
     const day = new DayAir(b);
     const D = b.params.day_length_ms;
     const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
@@ -64,7 +64,7 @@ describe('the air over the player', () => {
         was = rain;
         levels[rain <= 0 ? 'none' : rain <= 0.4 ? 'light' : rain <= 0.8 ? 'strong' : 'downpour']++;
         thunder ||= charge >= THUNDER_CHARGE;
-        if (at % 60_000 === 0) expect(day.read(s, 'rain')).toMatchObject({ rain: 1, charge: 1 });
+        if (at % 60_000 === 0) expect(day.read(s, 'rain')).toMatchObject({ rain: FULL_RAIN, charge: 1 });
       }
       expect(thunder, `day ${n}`).toBe(spells.some((x) => x.charged));
       if (thunder) storms++;
