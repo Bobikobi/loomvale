@@ -10,7 +10,7 @@ ink edge) are resampled nearest-neighbour about the stone's bottom middle by `k`
 and never under 1), the gaps that opens inside its outline are filled with the nearest drawn stone pixel of the same row, and the figure's
 own pixels are laid back on top so hands and face stay as drawn. A frame where the body hides most of the stone (it measures under 60%
 of the clip's largest) takes the clip's own factor instead of its own measure. The `hand` point (the stone's middle) moves with the stone.
-Colours stay the ones drawn (no blend), so `pnpm check` finds no new colour and no half-transparent pixel. After a write run `pnpm kit:ink` (the ink edge of the grown stone). Without --write nothing is
+Colours stay the ones drawn (no blend), so `pnpm check` finds no new colour and no half-transparent pixel. After a write run `pnpm kit:ink content/kit/core` (the ink edge of the grown stone). Without --write nothing is
 written; the table of factors is printed. Python 3 with numpy and Pillow only."""
 import argparse, json, sys
 from collections import deque

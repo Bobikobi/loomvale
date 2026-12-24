@@ -3611,7 +3611,7 @@
         "kind": "npc",
         "tag": "town",
         "label": "Trainers' stall",
-        "x": 21,
+        "x": 15,
         "y": 3,
         "w": 2,
         "h": 1,

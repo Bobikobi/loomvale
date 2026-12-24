@@ -35,7 +35,8 @@ import { emptySlots } from '../../game/src/places';
 import { drawingAt, emptiesOf } from '../../game/src/nodedrawing';
 import { canopyGroups } from '../../game/src/richground';
 import type { Assembled } from './assemble';
-import { rewardItems } from './play';
+import { itemSources } from './play';
+export { itemSources };
 import { REPO_ROOT } from './load';
 import { SIXTEEN_PX_LEFT } from './kit/rich';
 
@@ -188,26 +189,6 @@ export function edgeCounts(b: Bundle): Map<string, number> {
 function digSprite(b: Bundle, source: string): string {
   const t = b.treasures[source];
   return t && !t.tool ? (b.items[t.finds[0]!.item]?.sprite ?? DIG_SPOT_SPRITE) : DIG_SPOT_SPRITE;
-}
-
-/** Items some source gives, with the sources named: found, made, bought, a quest's reward, a pocket's ground, a creature's drop. */
-export function itemSources(b: Bundle): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  const add = (item: string | undefined, how: string) => {
-    if (item === undefined) return;
-    if (!out.has(item)) out.set(item, new Set());
-    out.get(item)!.add(how);
-  };
-  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
-  for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
-  for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
-  for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');
-  for (const s of Object.values(b.shops)) for (const o of s.sells) add(o.item, 'bought');
-  for (const q of Object.values(b.quests)) for (const i of rewardItems([q.reward])) add(i, 'quest reward');
-  for (const e of Object.values(b.expeditions)) for (const i of rewardItems([e.reward])) add(i, 'expedition reward');
-  for (const p of Object.values(b.pockets)) for (const g of p.ground ?? []) add(g.item, 'wake ground');
-  for (const k of Object.values(b.map.creatures?.kinds ?? {})) for (const d of k.hunt?.drops ?? []) add(d.item, 'hunted');
-  return out;
 }
 
 function sixteenCheck(rows: Row[]): Inventory['sixteen_px_left'] {
