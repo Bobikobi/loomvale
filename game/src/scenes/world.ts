@@ -64,7 +64,7 @@ import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
 import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
-import { LyingTorches } from './lying-torches';
+import { LyingTorches, TORCH_SHEET } from './lying-torches';
 import { torchTargetAt } from '../torch-target';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
@@ -5145,21 +5145,21 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Where a jump or a thrown stone comes down: the pack's dust on dry ground (path, bank, town, ruin), the old puff on the rest
-   * (leaves on a meadow), and the old puff on dry ground too when the sheet did not load.
+   * (leaves on a meadow), and the old puff on dry ground too when the sheet did not load. A jump's is at the drawn soles, a thrown thing's under the thing.
    */
-  private dustAt(x: number, y: number): void {
+  private dustAt(x: number, y: number, thrown = false): void {
     const tag = this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag;
     if (landingDust(tag) && this.effects.has('landing-dust')) {
-      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
+      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted && !thrown ? LAY_PAINTED : LAY);
       if (app.painted) litInPainted(spr);
-    } else this.puffAt(x, y);
+    } else this.puffAt(x, y, thrown ? [(x + 0.5) * T, (y + LAY['landing-dust'][1]) * T] : undefined);
   }
 
-  /** A little dust at the feet as a step starts, in the colour of the ground left behind. */
-  private puffAt(x: number, y: number): void {
+  /** A little dust at the feet as a step starts, in the colour of the ground left behind; or at `at`, world px. */
+  private puffAt(x: number, y: number, at: readonly [number, number] = [this.player.x, this.player.y]): void {
     const texture = groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     if (!texture) return;
-    this.effects.burst(texture, this.player.x, this.player.y - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, this.player.y - 0.5);
+    this.effects.burst(texture, at[0], at[1] - 1, texture === 'fx-leaf' ? 1 : 2 + Math.floor(Math.random() * 2), 'step', DEPTH.puff, at[1] - 0.5);
   }
 
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
@@ -6391,6 +6391,8 @@ export class WorldScene extends Phaser.Scene {
       const sheet = sheetKeyOf(g.texture.key);
       // the kit's objects only: a figure drawn from the kit (her outline's copies, a town person) is lit as a body (townCasters) or not at all
       if (!sheet.includes(':props/') && !LYING_PIECES.test(sheet)) continue;
+      // a thrown or lying torch is the light itself, and turned: it throws no shadow of its own
+      if (sheet === TORCH_SHEET) continue;
       // a lamp's post is listed too: its own lamp leaves its body as drawn (pool-casters.ts readyLights, the own post) and another light lights it by its relief, where the
       // ground's lift under the pool would light its drawn colours a second time
       if (!takesHour(sheet) && !(selfLit(sheet) && (g.lighting || lampsOf(sheet).length > 0))) continue;
@@ -7759,7 +7761,7 @@ export class WorldScene extends Phaser.Scene {
         layer.fly(leaving, this.time.now, (tile, sank) => {
           sound.sfx('step');
           if (sank) this.splashAt(tile);
-          else if (RICH.motion) this.dustAt(tile[0], tile[1]);
+          else if (RICH.motion) this.dustAt(tile[0], tile[1], true);
           // the crack of a stone coming down is heard by the animals near it (a hare goes to ground); a hit and a miss each have a moment
           this.wild?.noise(tile, s.tick);
           if (struck) this.playMoment({ id: 'game-hit', at: { on: 'tile', tile: struck } });

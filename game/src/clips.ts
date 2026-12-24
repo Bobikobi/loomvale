@@ -133,20 +133,14 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
 }
 
 /**
- * Where the drawn hand is `elapsed` ms into the clip, in sheet pixels: the point of the frame that shows, gliding in a straight line to
- * the next frame's point, so what the hand holds moves with it and not in steps. Past the last point it stays on it. Nothing when the
- * clip names no hand (or it is not begun).
+ * Where the drawn hand is `elapsed` ms into the clip, in sheet pixels: the point of the frame that shows. The drawing stands still for the whole of a frame, so what the hand
+ * holds stands with it: gliding toward the next point took a torch off a hand still hanging down. Past the last point it stays on it. Nothing when the clip names no hand (or
+ * it is not begun).
  */
 export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number): readonly [number, number] | undefined {
   const pts = found.hand;
   if (!pts || pts.length === 0 || !(found.frame_ms > 0) || !(elapsed >= 0)) return undefined;
-  const at = elapsed / found.frame_ms;
-  const i = Math.floor(at);
-  if (i >= pts.length - 1) return pts[pts.length - 1]!;
-  const a = pts[i]!;
-  const b = pts[i + 1]!;
-  const u = at - i;
-  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  return pts[Math.min(pts.length - 1, Math.floor(elapsed / found.frame_ms))]!;
 }
 
 export interface ToolHand {

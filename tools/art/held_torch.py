@@ -11,8 +11,8 @@ Nobody draws pixels here: a patch is moved to the stand pose the figure's own sh
 
 Writes:
   content/kit/core/chars/<race>_torch_<view>.png  the stand with the torch in her hand (box of the stand replaced by the patch, what the box cut loose dropped)
-  content/kit/core/props/torch.png                the torch alone (thrown, lying): rows cut out of its stick as in the hand, its stick on the middle of the frame
-  content/kit/core/props/torch_flame_<h>.png      the flame, 8 frames, a one-pixel ink ring each; _e is its mask (the flame keeps its own colour by night)
+  content/kit/core/props/torch.png                the torch alone (thrown, lying): with its flame as long as the one in the hand is on the screen, whoever holds it
+  content/kit/core/props/torch_flame_<h>.png      the flame, 8 frames, a one-pixel ink ring each (10: the torch alone's, for the hand's flame is drawn at the figure's fit); _e is its mask (the flame keeps its own colour by night)
   game/src/held-torch.data.json                   boxes, flame anchors, each frame's offset from the stand, the rubbed-out old hands, and `light`:
                                                   where the drawn flame's centre stands from her standing sole, art px (the held light's place, light.ts)
 """
@@ -35,6 +35,8 @@ INK = (27, 26, 46, 255)
 # the flame sprite's foot lies this far under its anchor on the torch's head (held-torch.ts FLAME_SEAT)
 FLAME_SEAT = 4
 LOOSE = 220
+# the frame of the torch alone, px: odd, so its middle is the middle of a head five wide
+ALONE = 31
 VIEWS = {'human': ['front', 'left', 'back'], 'elf': ['front', 'left', 'back'], 'skeleton': ['front', 'left', 'back']}
 
 
@@ -90,6 +92,19 @@ def inked(c):
     edge = solid & (~pad[:-2, 1:-1] | ~pad[2:, 1:-1] | ~pad[1:-1, :-2] | ~pad[1:-1, 2:])
     out = c.copy()
     out[edge] = INK
+    return out
+
+
+def ringed(c):
+    """A one-pixel ink ring laid round the drawn pixels, over none of them."""
+    on = c[:, :, 3] > 127
+    near = np.zeros_like(on)
+    near[1:] |= on[:-1]
+    near[:-1] |= on[1:]
+    near[:, 1:] |= on[:, :-1]
+    near[:, :-1] |= on[:, 1:]
+    out = c.copy()
+    out[near & ~on] = INK
     return out
 
 
@@ -189,17 +204,26 @@ def build(out_root, cuts=True):
     s = json.dumps(data, separators=(',', ':')).replace('},"', '},\n"').replace(']],"', ']],\n"')
     with open(os.path.join(out_root, DATA), 'w') as f:
         f.write(s + '\n')
-    # the torch alone: its own drawing (tools/kit-gen/torch.json) with rows of the stick cut to the held torch's length, the stick's middle on the frame's
-    alone = src['alone']
-    im = np.array(Image.open(os.path.join(SRC, alone['full'])).convert('RGBA'))
-    kept = im[[y for y in range(im.shape[0]) if im[y, :, 3].any() and y not in alone['cut_rows']]]
-    prop = np.zeros_like(im)
-    top = (im.shape[0] - kept.shape[0]) // 2
-    prop[top:top + kept.shape[0]] = np.roll(kept, im.shape[1] // 2 - alone['stick'], axis=1)
-    Image.fromarray(prop).save(os.path.join(out_root, PROPS, 'torch.png'))
+    # the torch alone, at the size a hand holds it: the head is the hand's own (rows of its patch cut), the stick is cut from the torch's own drawing
+    # (tools/kit-gen/torch.json) in the hand's woods, and the ink is laid round both, over none of them
+    head, stick = (np.array(Image.open(os.path.join(SRC, src['alone'][k]['full'])).convert('RGBA')) for k in ('head', 'stick'))
+    x0, y0, x1, y1 = src['alone']['head']['box']
+    head = head[[y for y in range(y0, y1 + 1) if y not in src['alone']['head']['cut_rows']], x0:x1 + 1].copy()
+    # the patch's ink is the ring this tool lays itself
+    head[(head == INK).all(axis=2)] = 0
+    stick = stick[[y for y in range(stick.shape[0]) if y not in src['alone']['stick']['cut_rows']]]
+    prop = np.zeros((ALONE, ALONE, 4), np.uint8)
+    rows = head.shape[0] + stick.shape[0]
+    top, left = (ALONE - rows) // 2, (ALONE - head.shape[1]) // 2
+    prop[top:top + head.shape[0], left:left + head.shape[1]] = head
+    at = left + src['alone']['stick']['at']
+    prop[top + head.shape[0]:top + rows, at:at + stick.shape[1]] = stick
+    Image.fromarray(ringed(prop)).save(os.path.join(out_root, PROPS, 'torch.png'))
     # the flames: props (their own frame size), a one-pixel ink ring round each frame as every sprite wears, and the mask that keeps the flame its own colour by night
-    for h in sorted(set(src['flames'].values())):
-        im = np.array(Image.open(os.path.join(SRC, f'flame-h{h}.png')).convert('RGBA'))
+    small = src['alone']['flame']
+    for h, of, cut in [(h, h, []) for h in sorted(set(src['flames'].values()))] + [(small['of'] - len(small['cut_rows']), small['of'], small['cut_rows'])]:
+        im = np.array(Image.open(os.path.join(SRC, f'flame-h{of}.png')).convert('RGBA'))
+        im = im[[y for y in range(of) if y not in cut]]
         fw = im.shape[1] // 8
         sheet = np.zeros((h + 2, (fw + 2) * 8, 4), np.uint8)
         mask = np.zeros_like(sheet)
@@ -207,13 +231,7 @@ def build(out_root, cuts=True):
             f = np.zeros((h + 2, fw + 2, 4), np.uint8)
             f[1:h + 1, 1:fw + 1] = im[0:h, i * fw:(i + 1) * fw]
             on = f[:, :, 3] > 127
-            near = np.zeros_like(on)
-            near[1:] |= on[:-1]
-            near[:-1] |= on[1:]
-            near[:, 1:] |= on[:, :-1]
-            near[:, :-1] |= on[:, 1:]
-            f[near & ~on] = INK
-            sheet[:, i * (fw + 2):(i + 1) * (fw + 2)] = f
+            sheet[:, i * (fw + 2):(i + 1) * (fw + 2)] = ringed(f)
             mask[:, i * (fw + 2):(i + 1) * (fw + 2)][on] = (255, 255, 255, 255)
         Image.fromarray(sheet).save(os.path.join(out_root, PROPS, f'torch_flame_{h}.png'))
         Image.fromarray(mask).save(os.path.join(out_root, PROPS, f'torch_flame_{h}_e.png'))
@@ -224,7 +242,7 @@ def outputs():
     for race, views in VIEWS.items():
         out += [CHARS + f'{race}_torch_{v}.png' for v in views]
     out += [PROPS + 'torch.png']
-    out += [PROPS + f'torch_flame_{h}{e}.png' for h in (13, 14, 18) for e in ('', '_e')]
+    out += [PROPS + f'torch_flame_{h}{e}.png' for h in (10, 13, 14, 18) for e in ('', '_e')]
     return out
 
 

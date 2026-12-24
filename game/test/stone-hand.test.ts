@@ -57,13 +57,13 @@ describe('the hand points are data beside the clips', () => {
   });
 });
 
-describe('the hand glides between frames', () => {
+describe('the hand stands where its frame draws it', () => {
   const found = { frame_ms: 100, hand: [[0, 0], [10, 20], [30, 20]] as const };
-  test('on a frame\'s start it is that frame\'s point, between frames a straight line, after the last it stays', () => {
+  test('through a whole frame it is that frame\'s point, after the last it stays', () => {
     expect(handAt(found, 0)).toEqual([0, 0]);
-    expect(handAt(found, 50)).toEqual([5, 10]);
+    expect(handAt(found, 99)).toEqual([0, 0]);
     expect(handAt(found, 100)).toEqual([10, 20]);
-    expect(handAt(found, 150)).toEqual([20, 20]);
+    expect(handAt(found, 199)).toEqual([10, 20]);
     expect(handAt(found, 200)).toEqual([30, 20]);
     expect(handAt(found, 9999)).toEqual([30, 20]);
   });
