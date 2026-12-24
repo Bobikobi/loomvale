@@ -14,8 +14,8 @@ vi.mock('phaser', () => {
 const W = 40;
 const H = 60;
 
-/** Forty frames of eight pieces that stand still under one lamp, the first `empty` of them with no pixel to show: how the turns went. */
-function town(empty: number): { fills: number; waitsAtEnd: number; lit: number } {
+/** Forty frames of `all` pieces that stand still under one lamp, the first `empty` of them with no pixel to show: how the turns went. */
+function town(empty: number, all = 8): { fills: number; waitsAtEnd: number; lit: number } {
   const map: Record<string, unknown> = new Proxy({}, { get: () => () => map });
   const textures = {
     exists: () => false,
@@ -32,10 +32,10 @@ function town(empty: number): { fills: number; waitsAtEnd: number; lit: number }
   inside.images = [map];
   inside.blends = { gain: 1, max: 2 };
   const normal = new Uint8ClampedArray(W * H * 4).fill(128);
-  const casters = Array.from({ length: 8 }, (_, k) => ({
+  const casters = Array.from({ length: all }, (_, k) => ({
     key: `piece${k}`,
     maps: { aw: W, ah: H, nw: W, nh: H, alpha: new Uint8Array(W * H).fill(k < empty ? 0 : 255), normal },
-    view: { bx: 40 + k * 16, by: 50 + k, bw: W / 4, bh: H / 4, cutX: 0, cutY: 0, cutW: W, cutH: H, flipX: false, footY: 50 + k + H / 4 },
+    view: { bx: 40 + (k % 8) * 16, by: 50 + k / 8, bw: W / 4, bh: H / 4, cutX: 0, cutY: 0, cutW: W, cutH: H, flipX: false, footY: 50 + k / 8 + H / 4 },
     steady: true,
     rest: 'standing',
   }));
@@ -55,6 +55,9 @@ describe('the turns of the pieces that stand still', () => {
   });
   it('lights the pieces behind two that show no pixel', () => {
     expect(town(2)).toEqual({ fills: 6, waitsAtEnd: 0, lit: 6 });
+  });
+  it('lights the eight real ones behind 77 that show no pixel', () => {
+    expect(town(77, 85)).toEqual({ fills: 8, waitsAtEnd: 0, lit: 8 });
   });
 });
 
@@ -84,8 +87,8 @@ describe('a piece of a streamed sheet that shows no pixel', () => {
       world: { textures: { exists: (k: string) => there.has(k), get: () => ({ getSourceImage: () => ({}) }), remove: (k: string) => there.delete(k) } },
     }) as unknown as { pieceMaps(i: number, budget: { left: number }): unknown; dropUnit(key: string, layer: { name: string }, unit: object, was: boolean): void };
     const ask = (): unknown => mount.pieceMaps(0, { left: 2 });
-    expect(ask()).toBeUndefined();
-    expect(ask()).toBeUndefined();
+    // the colour and the relief, read once: the frames after it cost nothing while the sheet stays
+    for (let frame = 0; frame < 100; frame++) expect(ask()).toBeUndefined();
     expect(reads).toBe(2);
     mount.dropUnit('painted:objects@0,0', { name: 'objects' }, unit, true);
     there.add('painted:objects@0,0');
