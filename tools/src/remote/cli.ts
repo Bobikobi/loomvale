@@ -4,6 +4,7 @@
  *   pnpm remote test [--ref BRANCH] [--files A B ...] [--stage build|handover|all] [--steps typecheck,build,test] [--wait] [--out DIR]
  *   pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH | --of BRANCH] [--size 1920x1080 | --phone] [--wait] [--out DIR]
  *   pnpm remote get <run id> [--wait] [--out DIR]
+ *   pnpm remote card ...   the same work on a rented machine with a graphics card (card.ts)
  *
  * `test` sends the pushed commit of a branch (this one, or --ref): typecheck, the painted build and the tests, which are
  * `pnpm test:changed --stage handover` unless --files or --stage says otherwise. It prints the run's link. With --wait it asks every 30 s and
@@ -41,7 +42,8 @@ const RUNNER = 'tools/src/remote/runner.ts';
 const STILLS = 'tools/src/painted-stills.ts';
 const USAGE = `usage: pnpm remote test [--ref BRANCH] [--files A B ...] [--stage ${STAGES.join('|')}] [--steps ${TEST_STEPS.join(',')}] [--wait] [--max-minutes N] [--out DIR]
        pnpm remote stills --scenes FILE.json [--ref BRANCH] [--beside BRANCH | --of BRANCH] [--size 1920x1080 | --phone] [--wait] [--max-minutes N] [--out DIR]
-       pnpm remote get <run id> [--wait] [--max-minutes N] [--out DIR]`;
+       pnpm remote get <run id> [--wait] [--max-minutes N] [--out DIR]
+       pnpm remote card ... --cap USD (card.ts)`;
 
 export class Refused extends Error {}
 
@@ -205,7 +207,7 @@ interface Run {
   updated_at: string;
 }
 
-const git = (args: readonly string[], input?: string): string =>
+export const git = (args: readonly string[], input?: string): string =>
   execFileSync('git', [...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim();
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -217,7 +219,7 @@ function gh(args: readonly string[]): string {
 }
 
 /** An ask to GitHub that a dropped connection may break: tried again before it counts. */
-async function again<T>(times: number, waitMs: number, ask: () => T): Promise<T> {
+export async function again<T>(times: number, waitMs: number, ask: () => T): Promise<T> {
   for (let i = 1; ; i += 1) {
     try {
       return ask();
@@ -228,7 +230,7 @@ async function again<T>(times: number, waitMs: number, ask: () => T): Promise<T>
   }
 }
 
-const api = <T>(path: string): T => JSON.parse(gh(['api', path])) as T;
+export const api = <T>(path: string): T => JSON.parse(gh(['api', path])) as T;
 
 /** Pushes a commit without history that holds the workflow, the runner and the job. The index and the working tree are not touched. */
 function pushRun(job: Job, branch: string): string {
@@ -404,13 +406,15 @@ export function dropOld(root: string, ref: string): string[] {
 }
 
 /** Where the files go. A folder that holds something is refused: an old result must never answer for a new run. */
-function outDir(asked: string | undefined, id: string): string {
+export function outDir(asked: string | undefined, id: string): string {
   const dir = resolve(process.env.INIT_CWD ?? '.', asked ?? join(git(['rev-parse', '--show-toplevel']), '.scratch/remote', id));
   if (existsSync(dir) && readdirSync(dir).length > 0) throw new Refused(`${dir} is not empty: name a new folder with --out`);
   return dir;
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
+  // loaded only when asked for: card.ts reads from this file
+  if (argv[0] === 'card') return (await import('./card')).cardMain(argv.slice(1));
   try {
     const ask = parseArgs(argv);
     // the folder is judged before a machine works for it
@@ -437,4 +441,8 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)
+  // not awaited here: card.ts imports this file, and would wait for it for ever
+  void main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
