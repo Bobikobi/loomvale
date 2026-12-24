@@ -111,9 +111,11 @@ test('a picked bush has no foot, a picked fig tree keeps its trunk and a felled 
 test('a herb plant is a foot she leans past; a rock, an oak and a wide bush are not', () => {
   for (const id of ['core/wild-herbs', 'core/bank-herbs']) {
     const { discs } = rig(id);
-    expect(discs, id).toHaveLength(1);
-    expect(discs[0]!.lean, id).toBe(true);
-    expect(discs[0]!.r + FOOT_RADIUS, id).toBeCloseTo(0.2 * ART_PX, 0);
+    // the mark is on the first circle of its row and says where the row ends
+    expect(discs.map((d) => d.lean), id).toEqual([discs.at(-1)!.x, ...discs.slice(1).map(() => undefined)]);
+    expect(discs.at(-1)!.x - discs[0]!.x, id).toBeGreaterThan(8);
+    expect(discs.at(-1)!.x - discs[0]!.x + 2 * discs[0]!.r, id).toBeLessThanOrEqual(ART_PX / 4);
+    expect(new Set(discs.map((d) => d.y)).size, id).toBe(1);
   }
   for (const id of [OAK, BERRIES, SIGN]) for (const disc of rig(id).discs) expect(disc.lean, id).toBeUndefined();
 });
@@ -160,11 +162,12 @@ function serverWalk(b: Bundle, start: State, body: Walker, open: Open, discs: re
 
 test.each([FIG, SIGN, OAK])('the server accepts the reported steps past and around %s', (kind) => {
   const { b, s, body, open, discs } = rig(kind);
-  for (const offset of [-ART_PX / 4, 0]) {
+  for (const offset of [-ART_PX / 4, 0, ART_PX / 4]) {
     body.place(s.pos);
     body.y = discs[0]!.y + offset;
     const steps = serverWalk(b, s.state, body, open, discs, [1, 0]);
-    expect(steps).toContainEqual(AT);
+    // a quarter tile north of a raised foot she passes behind it, on the tile before
+    expect(steps).toContainEqual([AT[0], Math.floor((discs[0]!.y + offset) / ART_PX)]);
     expect(body.x).toBeGreaterThan((AT[0] + 1) * ART_PX);
   }
 });
