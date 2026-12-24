@@ -52,7 +52,7 @@ export function checkSeen(meta: SeenMeta | undefined, body: string | undefined, 
 /** The share of the picture that changes from each frame to the next. */
 export function changes(clip: string): number[] {
   const size = SMALL.width * SMALL.height;
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', clip, '-vf', `scale=${SMALL.width}:${SMALL.height}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30 });
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-i', clip, '-vf', `scale=${SMALL.width}:${SMALL.height}:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30 });
   const out: number[] = [];
   for (let f = 1; (f + 1) * size <= raw.length; f++) {
     let moved = 0;
