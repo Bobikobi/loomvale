@@ -534,11 +534,7 @@ describe('sliding along a line', () => {
         if (moved < 0.2 * pace) stuck.push(`${line.id} ${a.map((v) => v.toFixed(0))} dir ${dir} side ${side}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
       }
     }
-    // One known start, by name. At the south ruin's inner corner the joined outline bridges the two arms with a flat that this way meets almost square: she creeps
-    // about 5 px along it and stands 9 px short of the corner (a walk into the corner stands there at full pace). The name is removed by the creep PR, the change that
-    // follows #1855.
-    const creeps = ['ruin-gate-w 1403,1358 dir 1,1 side 1'].filter((name) => name.startsWith(`${_id} `));
-    expect(stuck.map((s) => s.slice(0, s.indexOf(':'))), stuck.join(' | ')).toEqual(creeps);
+    expect(stuck).toEqual([]);
   });
 });
 
