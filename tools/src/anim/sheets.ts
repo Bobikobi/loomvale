@@ -385,11 +385,11 @@ export function buildSheets(settings: Settings, write = true): SheetsResult {
       result.widths[name] = cycleWidth(v.strip, v.frames, fw);
     }
   }
-  // the number written is a ceiling: a worse drawing never raises it
+  // the number written is a ceiling: a worse drawing never raises it, and one that cannot be measured never drops it
   const before = existsSync(FEET_FILE) ? (JSON.parse(readFileSync(FEET_FILE, 'utf8')) as Partial<FeetFile>).held : undefined;
   for (const [name, now] of Object.entries(heldGaits(kit, fw))) {
     const was = before?.[name];
-    feet.held[name] = was !== undefined && was.slide !== null && now.slide !== null && was.slide < now.slide ? was : now;
+    feet.held[name] = was !== undefined && was.slide !== null && (now.slide === null || was.slide < now.slide) ? was : now;
   }
   result.problems.push(...widthProblems(result.widths, settings.clothed_width));
   if (write && result.problems.length === 0) {
