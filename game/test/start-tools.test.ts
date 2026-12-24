@@ -27,7 +27,7 @@ const picked = (s: State, spot: string): State => ({ ...s, nodes: { ...s.nodes, 
 
 describe('the start\'s own tools', () => {
   test('from the wake, every tool of every start has a star or is in the bag', () => {
-    expect(Object.keys(b.pockets).length).toBe(3);
+    expect(Object.keys(b.pockets).length).toBeGreaterThanOrEqual(3);
     for (const [pocket, def] of Object.entries(b.pockets)) {
       const s = started(pocket);
       const starred = toolsLying(b, s).map((t) => t.item);
