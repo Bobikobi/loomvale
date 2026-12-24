@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { SHELTER_RAIN, type WildSense, hourOf, tagAt, wildShown, wildStep, wildWorld } from '@game/kernel';
 
-import { airCard, spellsOf } from '../../game/src/air';
+import { airCard, newSteadyAir, rainNow, spellsOf } from '../../game/src/air';
 import { crownTiles } from '../../game/src/painted-wild';
 import { countFauna } from '../src/fauna-count';
 import { SHELTER } from '../src/shelter-trees';
@@ -31,32 +31,21 @@ beforeAll(async () => {
   crowns = [...trees.keys()];
 }, 120_000);
 
-const ease = (x: number, a: number, b: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** The rain in thousandths at a tick of a run of rain days, as #2025 plans it: spellsOf with its peak (0.3 up, most of them light) and its swell of a quarter up and down. */
+/** The rain in thousandths at a tick of a run of rain days, by the game's own plan (air.ts spellsOf and rainNow, in develop since 24.12). A copy of that plan stood here before it landed and would now weaken its rain twice. */
 function moving(seed: number): (tick: number) => number {
   const card = airCard(v.b.map.cards!.find((c) => c.id === 'valley-floor')!);
   const D = v.b.params.day_length_ms;
-  const hour = D / 24;
-  const days = new Map<number, { first: number; onset: number; end: number; body: number; peak: number; phase: number }[]>();
-  const plan = (day: number) => {
-    const r = draws(seed * 1000 + day);
-    const draw = Math.floor(r() * 4294967296);
-    return spellsOf({ word: 'rain', draw }, card, D).map((s) => ({
-      first: s.first, onset: s.onset, body: s.body, end: s.first + s.onset + s.body, phase: r() * 2 * Math.PI,
-      peak: s.charged ? 1000 : 300 + 700 * Math.min(1, Math.max(0, (s.peak - 550) / 450)) ** 1.5,
-    }));
-  };
+  const out = newSteadyAir();
+  const days = new Map<number, { draw: number; spells: ReturnType<typeof spellsOf> }>();
   return (tick) => {
     const day = Math.floor(tick / D);
-    if (!days.has(day)) days.set(day, plan(day));
-    const at = tick - day * D;
-    let rain = 0;
-    for (const s of days.get(day)!) {
-      if (at <= s.first || at >= s.end) continue;
-      rain = Math.max(rain, s.peak * ease(at, s.first, s.first + s.onset) * (1 - ease(at, s.end - 0.75 * hour, s.end)) * (0.75 + 0.25 * Math.sin((4 * Math.PI * (at - s.first)) / s.body + s.phase)));
+    let plan = days.get(day);
+    if (!plan) {
+      const draw = Math.floor(draws(seed * 1000 + day)() * 4294967296);
+      days.set(day, plan = { draw, spells: spellsOf({ word: 'rain', draw }, card, D) });
     }
-    return Math.round(rain);
+    rainNow(plan.spells, card, plan.draw, tick - day * D, D, out);
+    return Math.round(out.rain * 1000);
   };
 }
 
