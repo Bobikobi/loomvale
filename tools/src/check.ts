@@ -28,6 +28,7 @@ import {
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
+import { checkDrawings } from './clip-gate-many';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
 import { readBoard } from './board';
@@ -1215,6 +1216,21 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
   return undefined;
 }
 
+/** The joints file of a sheet: beside it, under its name. */
+export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
+
+/**
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for.
+ */
+export function shortHoldProblem(s: { w: number; frames: number; clip?: { view: string; verb: string; hold_ms?: number } }, abs: string): string | undefined {
+  if (s.clip?.hold_ms === undefined) return undefined;
+  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  const joints = jointsFileOf(abs);
+  const bad = checkDrawings({ sheet: readFileSync(abs), cellWidth: s.w, ...(existsSync(joints) ? { joints: readFileSync(joints, 'utf8') } : {}) }, s.frames).filter((c) => !c.pass);
+  return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
+}
+
 /**
  * V-1: every sprite exists, has the published size, and uses the core palette and its own declared ramps;
  * and it is drawn rich at 64 px per tile unless the core kit still waits to redraw it (DECISIONS.md, 2026-10-23).
@@ -1291,6 +1307,8 @@ export function checkKits(a: Assembled): Issue[] {
           level: 'error',
         });
       } else {
+        const hold = shortHoldProblem(s, abs);
+        if (hold) issues.push({ file: kitFile, where: `${where}.clip.hold_ms`, message: hold, level: 'error' });
         const cut = ownCellProblem(name, s, png);
         if (cut) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: cut, level: 'error' });
       }

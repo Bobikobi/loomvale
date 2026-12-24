@@ -56,6 +56,8 @@ export interface Found {
   fit: number;
   /** Art pixels walked per pose at the clip's display fit. */
   poseTravel?: number;
+  /** The shortest a pose of this sheet stays on screen, ms; a sheet that names none keeps `MIN_POSE_HOLD_MS`. */
+  holdMs?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
   /** The lean and layer that go with each `hand` point in a work clip. */
@@ -127,9 +129,9 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
+  const { travel_mpx, hold_ms, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
   return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hold_ms === undefined ? {} : { holdMs: hold_ms }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
@@ -257,7 +259,7 @@ export function isGaitSheet(info: ClipSprite | undefined): boolean {
  */
 export const WALK_POSE_STRETCH = 1.08;
 
-/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30). */
+/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30), for every sheet that names no `hold_ms` of its own. */
 export const MIN_POSE_HOLD_MS = 33;
 
 /** The pose last shown on a walking figure: its sheet, its frame, and the scene time it appeared. */
@@ -269,10 +271,10 @@ export interface PoseSeen {
 
 /**
  * The pose to show now, and what to remember. The pose is the one for the distance walked; a frame that comes late carries the body several poses on, and the next frame's pose
- * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen `MIN_POSE_HOLD_MS` yet stays, and the pose for the distance
+ * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen the sheet's hold (`holdMs`, else `MIN_POSE_HOLD_MS`) yet stays, and the pose for the distance
  * shows from the next frame on: at the pace's own rate a pose lasts about 63 ms, so this only acts after a hitch.
  */
-export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number }, now: number, minMs = MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
+export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number; holdMs?: number }, now: number, minMs = found.holdMs ?? MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
   if (seen && seen.key === found.key && seen.frame !== found.frame && now - seen.at < minMs) return { frame: seen.frame, seen };
   if (seen && seen.key === found.key && seen.frame === found.frame) return { frame: found.frame, seen };
   return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
