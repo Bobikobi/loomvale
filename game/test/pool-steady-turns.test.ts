@@ -39,7 +39,7 @@ function town(empty: number, all = 8): { fills: number; waitsAtEnd: number; lit:
     steady: true,
     rest: 'standing',
   }));
-  const frame = (): void => pool.update({ x: 0, y: 0, width: 240, height: 135 }, [{ kind: 'lamp', x: 100, y: 80, high: 14 }], { base: [0.3, 0.3, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], casters } as never);
+  const frame = (): void => pool.update({ x: 0, y: 0, width: 240, height: 135 } as never, [{ kind: 'lamp', x: 100, y: 80, high: 14 }], { base: [0.3, 0.3, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], casters } as never);
   for (let i = 0; i < 39; i++) frame();
   const before = pool.counters.steadyWait;
   frame();
