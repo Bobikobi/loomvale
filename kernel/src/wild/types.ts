@@ -8,7 +8,8 @@
 import { mulDiv } from '../num';
 import { type Seed, draw } from '../rng';
 
-export type WildState = 'SLEEP' | 'IDLE' | 'GRAZE' | 'WANDER' | 'DRINK' | 'ALERT' | 'FLEE' | 'DEFEND' | 'STALK' | 'CHASE' | 'RETURN';
+/** ROOST: a bird in the rain, on the wing up to a tree, out of sight in its crown (`under`) or on the wing down again. */
+export type WildState = 'SLEEP' | 'IDLE' | 'GRAZE' | 'WANDER' | 'DRINK' | 'ALERT' | 'FLEE' | 'DEFEND' | 'STALK' | 'CHASE' | 'RETURN' | 'ROOST';
 /** How FLEE runs and ends (BEHAVIOUR 1: G F S C B). Swim and climb run as ground until a kind needs them. */
 export type Flight = 'ground' | 'fly' | 'swim' | 'climb' | 'burrow';
 /** How a group moves and flees (BEHAVIOUR 5.1.1). */
@@ -42,6 +43,8 @@ export interface WildKind {
   drink?: { hours: readonly Tile[]; steps: number };
   /** a small kind, for the tools that fit it */
   small: boolean;
+  /** what it does in the rain: under a tree, or up into its crown; absent, nothing (CREATURE_BEHAVIOUR 2, Rain and storm) */
+  shelters?: 'under' | 'up';
 }
 
 /** One live animal. Integers only; every field a JSON value, so it can live in a saved state. */
@@ -96,8 +99,14 @@ export interface Creature {
   fleeEnd?: { at: Tile; dd: number };
   /** ms of movement not yet spent, so pace stays integer */
   credit: number;
-  /** gone to ground: in its den or out of hours; not drawn and not sensed */
+  /** gone to ground, in its den or out of hours, or up in a crown (ROOST): not drawn and not sensed */
   under?: boolean;
+  /** the tree tile it shelters at from the rain, or is on its way to: no other animal that shelters the same way takes it */
+  cover?: Tile;
+  /** game ms before which it does not look for a tree again: there was none for it */
+  coverAfter?: number;
+  /** the rest of its way to the tree it shelters at, or of a bird's down from it, in reverse order for stepping */
+  way?: Tile[];
   /** the tile it bolts from at its next think (the flush, a later pull request) */
   flushed?: [number, number];
   /** fixed when it appears (HUNTING 5), from the secret seed */
@@ -129,6 +138,10 @@ export interface WildView {
   blocks(x: number, y: number): boolean;
   /** tall grass or a bush */
   cover(x: number, y: number): boolean;
+  /** It rains, and this animal has had its time to mind it. */
+  rain?: boolean;
+  /** A tree tile free for this animal to shelter at. */
+  shelter?(x: number, y: number): boolean;
   /** Water tiles and the game day counted from midnight, for a scheduled drink. */
   water?: { day: number; at(x: number, y: number): boolean };
   /** the player; `noise` is the radius of its gait (HUNTING 4) */
@@ -217,6 +230,10 @@ export const WILD = {
   denStay: 8,
   /** a group member within this many tiles follows another into ALERT or FLEE */
   spread: 8,
+  /** think steps before an animal that found no tree in the rain looks again (24 s) */
+  coverAgain: 30,
+  /** a bird flies at least this far to its tree when it has the choice, in tiles: a shorter flight does not read as one */
+  roostFlight: 3,
   /** STALK holds when the player faces it within this many tiles for 2 steps */
   stalkFaced: 4,
   /** STALK turns to CHASE this close */
