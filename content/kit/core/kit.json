@@ -880,14 +880,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "stone",
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:12"
+          "spec": "tools/kit-gen/angle-ref.json",
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
         },
-        "scale": 0.81
+        "scale": 0.34
       },
       "props/hazard_trap": {
         "file": "props/hazard_trap.png",
@@ -960,6 +959,87 @@
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:150"
         },
         "scale": 2.87
+      },
+      "props/lantern_post_stone": {
+        "file": "props/lantern_post_stone.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              65
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:185"
+        },
+        "scale": 2.18
+      },
+      "props/lantern_post_stone_b": {
+        "file": "props/lantern_post_stone_b.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              32,
+              80
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:186"
+        },
+        "scale": 1.93
+      },
+      "props/lantern_post_stone_c": {
+        "file": "props/lantern_post_stone_c.png",
+        "emitters": [
+          {
+            "row": "lamp",
+            "at": [
+              33,
+              78
+            ],
+            "foot": 192
+          }
+        ],
+        "w": 64,
+        "h": 192,
+        "density": 4,
+        "ramps": [
+          "bone",
+          "linen",
+          "fire",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/stone-fire-bowls.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:187"
+        },
+        "scale": 1.9
       },
       "props/log_fallen": {
         "file": "props/log_fallen.png",
@@ -1316,15 +1396,15 @@
         "h": 128,
         "density": 4,
         "ramps": [
+          "stone",
           "wood",
-          "moss",
-          "green"
+          "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-ruins.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:182"
+          "spec": "tools/kit-gen/props-wave-1.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:188"
         },
-        "scale": 1.64
+        "scale": 1.91
       },
       "props/stump": {
         "file": "props/stump.png",
@@ -2230,7 +2310,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2305,7 +2385,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2330,7 +2410,7 @@
           "frame_ms": 32,
           "anchor": [
             64,
-            103
+            102
           ],
           "fit_permille": 719
         },
@@ -2355,7 +2435,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2428,7 +2508,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2453,7 +2533,7 @@
           "frame_ms": 14,
           "anchor": [
             64,
-            103
+            102
           ],
           "fit_permille": 719
         },
@@ -2577,7 +2657,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2652,7 +2732,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2726,7 +2806,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2800,7 +2880,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2875,7 +2955,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2950,7 +3030,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            101
           ],
           "fit_permille": 790
         },
@@ -3023,7 +3103,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3097,7 +3177,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -3170,7 +3250,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3244,7 +3324,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3318,7 +3398,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            101
           ],
           "fit_permille": 790
         },
@@ -4002,7 +4082,7 @@
           "frame_ms": 100,
           "anchor": [
             96,
-            167
+            163
           ],
           "fit_permille": 698,
           "hand": [
@@ -4164,7 +4244,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698,
           "hand": [
@@ -4286,7 +4366,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698,
           "hand": [
@@ -4444,7 +4524,7 @@
           "frame_ms": 100,
           "anchor": [
             96,
-            166
+            165
           ],
           "fit_permille": 790,
           "hand": [
@@ -4606,7 +4686,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790,
           "hand": [
@@ -4732,7 +4812,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790,
           "hand": [
@@ -5323,7 +5403,7 @@
           "frame_ms": 67,
           "anchor": [
             96,
-            167
+            163
           ],
           "fit_permille": 698,
           "hand": [
@@ -5509,7 +5589,7 @@
           "frame_ms": 67,
           "anchor": [
             96,
-            166
+            165
           ],
           "fit_permille": 790,
           "hand": [
@@ -6707,7 +6787,7 @@
           "frame_ms": 60,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -6779,7 +6859,7 @@
           "frame_ms": 33,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -6851,7 +6931,7 @@
           "frame_ms": 50,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -6923,7 +7003,7 @@
           "frame_ms": 60,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -6971,7 +7051,7 @@
           "frame_ms": 120,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -7018,7 +7098,7 @@
           "verb": "dig",
           "frame_ms": 70,
           "anchor": [
-            64,
+            63,
             103
           ],
           "fit_permille": 840
@@ -7043,7 +7123,7 @@
           "frame_ms": 70,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -7195,7 +7275,8 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ]
       },
       "tiles/planks_1": {
@@ -7205,7 +7286,8 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ]
       },
       "tiles/planks_2": {
@@ -7215,21 +7297,27 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ]
       },
       "props/hearth": {
         "file": "props/hearth.png",
         "w": 256,
-        "h": 172,
+        "h": 192,
         "density": 4,
         "ramps": [
           "stone",
-          "fire",
-          "red"
+          "red",
+          "bark",
+          "fire"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:10"
+        },
         "frames": 3,
-        "scale": 2.57
+        "scale": 2.85
       },
       "props/shop_window": {
         "file": "props/shop_window.png",
@@ -7238,22 +7326,33 @@
         "density": 4,
         "ramps": [
           "wood",
-          "water"
+          "linen",
+          "bark"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:3"
+        },
         "frames": 2,
-        "scale": 1.1
+        "scale": 1.19
       },
       "props/jar_shelf": {
         "file": "props/jar_shelf.png",
-        "w": 88,
-        "h": 104,
+        "w": 76,
+        "h": 72,
         "density": 4,
         "ramps": [
           "wood",
+          "bark",
           "plum",
-          "fire"
+          "green",
+          "linen"
         ],
-        "scale": 1.51
+        "scale": 1.04,
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:7"
+        }
       },
       "props/maru_desk": {
         "file": "props/maru_desk.png",
@@ -7287,16 +7386,52 @@
         },
         "scale": 0.96
       },
-      "props/counter": {
-        "file": "props/counter.png",
-        "w": 320,
-        "h": 72,
+      "props/maru_bed": {
+        "file": "props/maru_bed.png",
+        "w": 128,
+        "h": 96,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/maru-cellar.json",
+          "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:1"
+        },
+        "scale": 1.43
+      },
+      "props/maru_stairs": {
+        "file": "props/maru_stairs.png",
+        "w": 64,
+        "h": 64,
         "density": 4,
         "ramps": [
           "wood",
           "bark"
         ],
-        "scale": 0.99
+        "source": {
+          "spec": "tools/kit-gen/maru-cellar.json",
+          "manifest": "tools/kit-gen/maru-cellar.manifest.jsonl:2"
+        },
+        "scale": 0.78
+      },
+      "props/counter": {
+        "file": "props/counter.png",
+        "w": 320,
+        "h": 80,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:9"
+        },
+        "scale": 1.18
       },
       "props/scale": {
         "file": "props/scale.png",
@@ -7304,22 +7439,31 @@
         "h": 40,
         "density": 4,
         "ramps": [
+          "linen",
+          "wood",
           "fire",
           "grey"
         ],
-        "scale": 0.51
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:14"
+        },
+        "scale": 0.58
       },
       "props/shop_cat": {
         "file": "props/shop_cat.png",
-        "w": 56,
-        "h": 36,
+        "w": 48,
+        "h": 42,
         "density": 4,
         "ramps": [
           "fire",
-          "wood"
+          "rust"
         ],
-        "frames": 3,
-        "scale": 0.45
+        "scale": 0.58,
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:8"
+        }
       },
       "props/runner": {
         "file": "props/runner.png",
@@ -7328,8 +7472,13 @@
         "density": 4,
         "ramps": [
           "red",
-          "water"
+          "stone",
+          "linen"
         ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:4"
+        },
         "scale": 3.82
       },
       "props/door_mat": {
@@ -7339,53 +7488,127 @@
         "density": 4,
         "ramps": [
           "red",
-          "fire"
+          "linen"
         ],
-        "scale": 0.39
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:5"
+        },
+        "scale": 0.48
       },
-      "props/pear_barrel": {
-        "file": "props/pear_barrel.png",
-        "w": 56,
-        "h": 68,
+      "props/counter_stew": {
+        "file": "props/counter_stew.png",
+        "w": 32,
+        "h": 28,
         "density": 4,
         "ramps": [
-          "wood",
+          "rust",
+          "bark",
+          "moss",
           "green"
         ],
-        "scale": 0.97
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:15"
+        },
+        "scale": 0.39
       },
-      "props/mushroom_crate": {
-        "file": "props/mushroom_crate.png",
-        "w": 72,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "bark"
-        ],
-        "scale": 0.87
-      },
-      "props/flour_sack": {
-        "file": "props/flour_sack.png",
-        "w": 52,
-        "h": 60,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "bark"
-        ],
-        "scale": 0.81
-      },
-      "props/potted_herb": {
-        "file": "props/potted_herb.png",
-        "w": 48,
-        "h": 52,
+      "props/counter_tea": {
+        "file": "props/counter_tea.png",
+        "w": 32,
+        "h": 28,
         "density": 4,
         "ramps": [
           "green",
-          "red"
+          "moss"
         ],
-        "scale": 0.69
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:16"
+        },
+        "scale": 0.4
+      },
+      "props/hanging_lantern": {
+        "file": "props/hanging_lantern.png",
+        "w": 20,
+        "h": 40,
+        "density": 4,
+        "ramps": [
+          "grey",
+          "fire"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:17"
+        },
+        "frames": 2,
+        "scale": 0.58
+      },
+      "props/pear_barrel": {
+        "file": "props/pear_barrel.png",
+        "w": 40,
+        "h": 50,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "stone",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:6"
+        },
+        "scale": 0.73
+      },
+      "props/mushroom_crate": {
+        "file": "props/mushroom_crate.png",
+        "w": 48,
+        "h": 40,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "bark",
+          "linen"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:12"
+        },
+        "scale": 0.58
+      },
+      "props/flour_sack": {
+        "file": "props/flour_sack.png",
+        "w": 36,
+        "h": 40,
+        "density": 4,
+        "ramps": [
+          "linen",
+          "wood",
+          "bark"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:11"
+        },
+        "scale": 0.57
+      },
+      "props/potted_herb": {
+        "file": "props/potted_herb.png",
+        "w": 32,
+        "h": 40,
+        "density": 4,
+        "ramps": [
+          "green",
+          "red",
+          "bark",
+          "moss"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:13"
+        },
+        "scale": 0.57
       },
       "props/shop_sign_food": {
         "file": "props/shop_sign_food.png",
@@ -7405,9 +7628,14 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
-        "scale": 2.82
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:1"
+        },
+        "scale": 2.87
       },
       "props/room_wall_right": {
         "file": "props/room_wall_right.png",
@@ -7416,9 +7644,14 @@
         "density": 4,
         "ramps": [
           "wood",
-          "bark"
+          "bark",
+          "linen"
         ],
-        "scale": 2.82
+        "source": {
+          "spec": "tools/kit-gen/rooms.json",
+          "manifest": "tools/kit-gen/rooms.manifest.jsonl:2"
+        },
+        "scale": 2.87
       },
       "tiles/worn_n": {
         "file": "tiles/worn_n.png",
@@ -10038,7 +10271,7 @@
           "travel_mpx": 19750,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10063,7 +10296,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10088,7 +10321,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10113,7 +10346,7 @@
           "travel_mpx": 12500,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10138,7 +10371,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10163,7 +10396,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10212,7 +10445,7 @@
           "frame_ms": 120,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790,
           "travel_mpx": 14250
@@ -10310,7 +10543,7 @@
           "verb": "jog",
           "frame_ms": 120,
           "anchor": [
-            64,
+            63,
             103
           ],
           "fit_permille": 562,
@@ -10363,29 +10596,6 @@
           ],
           "fit_permille": 562,
           "travel_mpx": 16500
-        },
-        "scale": 0.81
-      },
-      "chars/skeleton_run_front": {
-        "file": "chars/skeleton_run_front.png",
-        "w": 128,
-        "h": 128,
-        "frames": 4,
-        "density": 4,
-        "ramps": [
-          "stone",
-          "bark"
-        ],
-        "clip": {
-          "race": "core/skeleton",
-          "view": "front",
-          "verb": "run",
-          "frame_ms": 120,
-          "anchor": [
-            64,
-            103
-          ],
-          "fit_permille": 562
         },
         "scale": 0.81
       },
@@ -11178,6 +11388,159 @@
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:7"
         }
       },
+      "chars/pell_idle_front": {
+        "file": "chars/pell_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 0.99
+      },
+      "chars/pell_idle_left": {
+        "file": "chars/pell_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 1
+      },
+      "chars/pell_idle_back": {
+        "file": "chars/pell_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 0.97
+      },
+      "chars/pell_walk_left": {
+        "file": "chars/pell_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "pell-coat",
+          "pell-hair",
+          "pell-skin",
+          "pell-shirt",
+          "pell-sash",
+          "pell-trousers",
+          "pell-boots"
+        ],
+        "scale": 1
+      },
+      "chars/ketil_idle_front": {
+        "file": "chars/ketil_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_idle_left": {
+        "file": "chars/ketil_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_idle_back": {
+        "file": "chars/ketil_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 12,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_walk_left": {
+        "file": "chars/ketil_walk_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
+      "chars/ketil_walk_back": {
+        "file": "chars/ketil_walk_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "ketil-coat",
+          "ketil-hair",
+          "ketil-skin",
+          "ketil-pot",
+          "ketil-legs",
+          "ketil-boots",
+          "ketil-shirt"
+        ],
+        "scale": 0.99
+      },
       "chars/wenna_idle_front": {
         "file": "chars/wenna_idle_front.png",
         "w": 128,
@@ -11237,6 +11600,90 @@
           "wenna-shoes"
         ],
         "scale": 0.99
+      },
+      "chars/maru_idle_front": {
+        "file": "chars/maru_idle_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_idle_left": {
+        "file": "chars/maru_idle_left.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 1
+      },
+      "chars/maru_idle_back": {
+        "file": "chars/maru_idle_back.png",
+        "w": 128,
+        "h": 128,
+        "frames": 16,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_shift_front": {
+        "file": "chars/maru_shift_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.99
+      },
+      "chars/maru_beard_front": {
+        "file": "chars/maru_beard_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.97
+      },
+      "chars/maru_sky_front": {
+        "file": "chars/maru_sky_front.png",
+        "w": 128,
+        "h": 128,
+        "frames": 9,
+        "density": 4,
+        "ramps": [
+          "maru-robe",
+          "maru-staff",
+          "maru-skin",
+          "maru-hair"
+        ],
+        "scale": 0.97
       }
     },
     "ramps": [
@@ -11505,6 +11952,160 @@
         ]
       },
       {
+        "id": "pell-coat",
+        "steps": [
+          "#482c22",
+          "#573728",
+          "#68442d",
+          "#744e33",
+          "#81593c",
+          "#946f5a"
+        ]
+      },
+      {
+        "id": "pell-hair",
+        "steps": [
+          "#472821",
+          "#553327",
+          "#613b2b",
+          "#704530",
+          "#7d4f36",
+          "#875d4c"
+        ]
+      },
+      {
+        "id": "pell-skin",
+        "steps": [
+          "#856855",
+          "#a07465",
+          "#b1806c",
+          "#c49174",
+          "#d7a07d",
+          "#eeb285"
+        ]
+      },
+      {
+        "id": "pell-shirt",
+        "steps": [
+          "#a38e6d",
+          "#b19976",
+          "#beaa86",
+          "#c7b691",
+          "#d2c39f",
+          "#e0d3af"
+        ]
+      },
+      {
+        "id": "pell-sash",
+        "steps": [
+          "#5c1b1e",
+          "#692021",
+          "#7a2625",
+          "#892c28",
+          "#97302b",
+          "#a7382c"
+        ]
+      },
+      {
+        "id": "pell-trousers",
+        "steps": [
+          "#4b3b25",
+          "#534128",
+          "#5a472b",
+          "#634c2e",
+          "#6b5230",
+          "#755b33"
+        ]
+      },
+      {
+        "id": "pell-boots",
+        "steps": [
+          "#412822",
+          "#4e3127",
+          "#59392c",
+          "#664431",
+          "#734c35",
+          "#82583a"
+        ]
+      },
+      {
+        "id": "ketil-coat",
+        "steps": [
+          "#544940",
+          "#5f544b",
+          "#6c6158",
+          "#786e63",
+          "#857c6f",
+          "#8c8578"
+        ]
+      },
+      {
+        "id": "ketil-hair",
+        "steps": [
+          "#38322e",
+          "#423935",
+          "#4a403a",
+          "#534840",
+          "#5b4f44",
+          "#6e5d50"
+        ]
+      },
+      {
+        "id": "ketil-skin",
+        "steps": [
+          "#7c5747",
+          "#8b6551",
+          "#9f765f",
+          "#b1866c",
+          "#c39577",
+          "#d5a685"
+        ]
+      },
+      {
+        "id": "ketil-pot",
+        "steps": [
+          "#77594a",
+          "#8a6553",
+          "#9b725b",
+          "#ac7e62",
+          "#bc8969",
+          "#d69c75"
+        ]
+      },
+      {
+        "id": "ketil-legs",
+        "steps": [
+          "#4c4137",
+          "#584c41",
+          "#66594b",
+          "#736456",
+          "#807264",
+          "#8d8173"
+        ]
+      },
+      {
+        "id": "ketil-boots",
+        "steps": [
+          "#4b3f38",
+          "#56483f",
+          "#625246",
+          "#6f5c4d",
+          "#796653",
+          "#89715b"
+        ]
+      },
+      {
+        "id": "ketil-shirt",
+        "steps": [
+          "#6d5d4e",
+          "#7a6957",
+          "#877764",
+          "#95866f",
+          "#a19077",
+          "#cc9c7f"
+        ]
+      },
+      {
         "id": "wenna-dress",
         "steps": [
           "#5f3a2d",
@@ -11557,6 +12158,50 @@
           "#6f4d36",
           "#7e573b",
           "#8f6441"
+        ]
+      },
+      {
+        "id": "maru-robe",
+        "steps": [
+          "#4c342e",
+          "#593e34",
+          "#66493a",
+          "#74533f",
+          "#846145",
+          "#8f6848"
+        ]
+      },
+      {
+        "id": "maru-staff",
+        "steps": [
+          "#53382d",
+          "#5f4134",
+          "#6c4b39",
+          "#785640",
+          "#856046",
+          "#936e5b"
+        ]
+      },
+      {
+        "id": "maru-skin",
+        "steps": [
+          "#9d715b",
+          "#b17f66",
+          "#c28e72",
+          "#d59d7c",
+          "#e1ad88",
+          "#eabb95"
+        ]
+      },
+      {
+        "id": "maru-hair",
+        "steps": [
+          "#6c534b",
+          "#7d6c62",
+          "#928176",
+          "#a4958a",
+          "#b8ab9d",
+          "#cbc2b3"
         ]
       }
     ]

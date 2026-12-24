@@ -33,7 +33,7 @@ const DIST = join(GAME_DIR, 'dist');
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
 /** In a shop's room (scenes/room.ts): the tile of the counter the keeper stands behind, and the door in the bottom row. */
 const COUNTER: readonly [number, number] = [3, 4];
-const DOOR_TILE: readonly [number, number] = [3, 8];
+const DOOR_TILE: readonly [number, number] = [2, 8];
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -776,6 +776,9 @@ class Player {
   async leaveShop(): Promise<void> {
     // the tile above the door is the last one inside the room that is not the door itself
     await this.walkTo({ x: DOOR_TILE[0], y: DOOR_TILE[1], w: 1, h: 1 }, 'the door');
+    // the door has open floor beside it, so the walk may end there with the door at the side (3,8 on the desktop): the push down needs the tile above
+    const above: [number, number] = [DOOR_TILE[0], DOOR_TILE[1] - 1];
+    if ((await this.state()).pos.join(',') !== above.join(',')) await this.walk.holdTo(above, 'the tile above the door');
     await this.walk.pushUntil('down', '!!(__game.world.room && __game.world.room.leaving) || !__game.world.room', 'the door to open');
     await this.page.waitFor('!__game.world.room && !__e2e.state().moving', 'the valley to come back', 5000);
     await this.idle('leaving the shop');
@@ -1717,13 +1720,21 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       log(`walked under the arch at ${await page.eval<number>('__e2e.hour()')}:00 and reached the threshold of the night ruins`);
       await stretches(page, log, name, 'the threshold');
 
-      // 12. the threshold is safe and the night hunts one step past it (P-5c): the pit, then the wolf, then a fall.
+      // 12. the threshold is safe and the danger starts one step past it: the pit, 30% of the health each time she steps in.
+      // No wolf hunts beside the arch (tools/test/first-night.test.ts), so she steps in and back until the pit fells her.
       // The safe threshold has just closed the outing, so the fall takes nothing back: the bag and the quests stay.
       const kept = await page.eval<string>('JSON.stringify({ bag: __e2e.player().bag, quests: __e2e.player().quests })');
-      // the pit lies under one of the threshold's two tiles
-      if ((await me.state()).pos[0] !== (await page.eval<Rect>(`__e2e.prop('core/doorstep-pit')`)).x) await me.step('left');
-      if (!(await me.step('down'))) throw new Error('no step past the threshold');
-      await page.waitFor('__e2e.player().falls > 0', 'the fall in the night ruins', 15_000);
+      const pit = await page.eval<Rect>(`__e2e.prop('core/doorstep-pit')`);
+      if ((await me.state()).pos[0] !== pit.x) await me.step('left');
+      const crossings = await page.eval<number>('Math.ceil(100 / __game.bundle.params.hazard.pit.harm_pct)');
+      for (let k = 1; k <= crossings; k++) {
+        const hp = await page.eval<number>('__e2e.player().hp');
+        if (!(await me.step('down')) && k < crossings) throw new Error('no step past the threshold');
+        if (k === crossings) break;
+        await page.waitFor(`__e2e.player().hp < ${hp}`, 'the pit to hurt one step past the threshold', 5000);
+        if (!(await me.step('up'))) throw new Error('no step back to the threshold');
+      }
+      await page.waitFor('__e2e.player().falls > 0', `the fall in the pit after ${crossings} steps into it`, 15_000);
       await page.waitFor('!!__e2e.dialog()', 'the fall box', 5000);
       const fell = await me.talkThrough();
       await me.idle('the fall');

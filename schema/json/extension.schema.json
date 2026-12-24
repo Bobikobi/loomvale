@@ -928,6 +928,18 @@
               "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
               "type": "string"
             },
+            "sprite_empty_more": {
+              "minItems": 1,
+              "maxItems": 7,
+              "description": "The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.",
+              "type": "array",
+              "items": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+                "maxLength": 120,
+                "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+                "type": "string"
+              }
+            },
             "growth": {
               "minItems": 1,
               "maxItems": 3,
@@ -2087,7 +2099,7 @@
         },
         "search": {
           "additionalProperties": false,
-          "description": "A searchable: a table of rows drawn once a day. It takes no tool. A treasure file carries `search` or `dig`, never both.",
+          "description": "A searchable: a table of rows drawn once a day (or once a player, with `once`). It takes no tool. A treasure file carries `search` or `dig`, never both.",
           "type": "object",
           "required": [
             "rows",
@@ -2123,7 +2135,7 @@
             },
             "place": {
               "additionalProperties": false,
-              "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
+              "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn, or never with `once` (docs/design/SEARCH.md).",
               "type": "object",
               "properties": {
                 "prop": {
@@ -2137,8 +2149,19 @@
                   "maxLength": 80,
                   "description": "The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home's door while the home's `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).",
                   "type": "string"
+                },
+                "piece": {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "maxLength": 40,
+                  "description": "Only beside `home`: the piece of the room it is searched at, by its name in the room's own data (\"wood_basket\"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).",
+                  "type": "string"
                 }
               }
+            },
+            "once": {
+              "description": "A find that comes once: the rows are drawn at a player's first search and never again, and what is not taken stays inside. Each row then has chance_pct 100, so nobody who looks finds nothing for good. What only such a find gives is a bonus: nothing else in the content may ask for it (docs/design/GAME_RULES.md G104).",
+              "const": true,
+              "type": "boolean"
             }
           }
         }
@@ -6710,6 +6733,12 @@
                         "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
                         "maxLength": 80,
                         "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      },
+                      "where": {
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Where the camp part is built, in the words after \"build a Campfire\": \"by the mill, south of the road\". What a player can see from there, no name nobody told them.",
                         "type": "string"
                       }
                     }
@@ -28288,7 +28317,7 @@
             },
             "moved_nodes": {
               "maxItems": 400,
-              "description": "Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.",
+              "description": "Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -28303,7 +28332,7 @@
                   "id": {
                     "minLength": 1,
                     "maxLength": 160,
-                    "description": "The node: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
+                    "description": "The node or the dig spot: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
                     "type": "string"
                   },
                   "x": {
@@ -28320,6 +28349,84 @@
                     "minLength": 1,
                     "maxLength": 40,
                     "description": "The last release whose map had the node on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "moved_props": {
+              "maxItems": 100,
+              "description": "Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "The id of the prop, e.g. \"core/hollow-log\".",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the prop on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "moved_stones": {
+              "maxItems": 100,
+              "description": "Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "spot",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "spot": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "description": "The place of the spot in `stones.spots`, counted from 0: a save keeps a lifted stone by it, so the list is never sorted.",
+                    "type": "integer"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the stone on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
                     "type": "string"
                   }
                 }
@@ -28989,6 +29096,27 @@
                         "maximum": 12,
                         "description": "A predator on a round only: how many tiles ahead it sees. The params hold the default.",
                         "type": "integer"
+                      },
+                      "facing": {
+                        "description": "A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.",
+                        "anyOf": [
+                          {
+                            "const": "left",
+                            "type": "string"
+                          },
+                          {
+                            "const": "right",
+                            "type": "string"
+                          },
+                          {
+                            "const": "up",
+                            "type": "string"
+                          },
+                          {
+                            "const": "down",
+                            "type": "string"
+                          }
+                        ]
                       }
                     }
                   }
@@ -29580,6 +29708,39 @@
                     "minLength": 1,
                     "maxLength": 120,
                     "description": "A slot a decision holds for something named (a character, a stall, a camp), empty on the map but not free for a creator: the DECISIONS heading that reserves it.",
+                    "type": "string"
+                  },
+                  "tiles": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "description": "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "A tile inside the slot, in map tiles.",
+                      "type": "object",
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "properties": {
+                        "x": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "tiles_for": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
                     "type": "string"
                   }
                 }

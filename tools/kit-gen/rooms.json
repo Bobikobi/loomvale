@@ -1,0 +1,426 @@
+{
+ "note": "The rooms' real pieces (the owner's yes of 22.12, card valley-rooms-1222; decisions/2026-12-22-rooms-look-and-size.md; the card docs/design/places/valley-room.md). Same names and sizes as the code-drawn stopgap they replace. References: crops of the approved frame, today's own pieces with their colours quieted, and our own barrel draft 969eb571e591b178. The floor and the two wall runs in the kit are not drawn from this spec: they are laid from our pier draft e930fb1cf15b903b (docs/art/reuse/rooms/lay.py); the walls keep their entries here for a later draw, and because \"outline\": false says why they carry no ink edge (two runs meet in the middle of the wall).",
+ "entries": [
+  {
+   "name": "shop_window",
+   "ref": ".scratch/rooms/ref/window.png",
+   "what": "small cottage window of four panes seen from inside the room",
+   "width": 88,
+   "height": 80,
+   "anchor": "center",
+   "canvas": 880,
+   "style": "rich",
+   "seen": "a square window with four panes in a wooden frame with a deep sill, daylight sky outside and small flowers at the sill",
+   "confirmed_by": "the owner, on the approved frames (docs/design/frames/2026-10-11-shop-interior.png and 2026-12-22-room-direction-mock.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "wood",
+    "linen",
+    "bark"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/house_small.png"
+   ],
+   "subject": "core/props/shop_window",
+   "verb": "still",
+   "view": "front",
+   "detail": "seen straight from the front from inside a dim room, a little wider than tall: a thick worn oak-brown timber frame with a cross of slim bars making four panes, the panes set deep so the frame throws a thin shadow on them at the top and left; through the glass a soft bright morning, pale blue sky fading to warm cream near the bottom, one low soft green hill, no hard shapes; a deep wooden sill under it catching the light along its top edge, with one small clay pot of green herbs at its left end; a short undyed linen curtain gathered to the right side. No light rays, no wall around it. The four panes are the brightest thing in the picture and each pane is at least a sixth of its width; the timber stays a muted mid brown, a little lighter than a dark board wall. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "runner",
+   "ref": ".scratch/rooms/ref/runner_quiet.png",
+   "what": "long woven floor runner",
+   "width": 96,
+   "height": 256,
+   "anchor": "center",
+   "canvas": 768,
+   "style": "rich",
+   "seen": "a long narrow woven runner with a dark red border along each long side and a dark blue field, short fringes at its two ends",
+   "confirmed_by": "the owner, on the approved frames (docs/design/frames/2026-10-11-shop-interior.png and 2026-12-22-room-direction-mock.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "red",
+    "stone",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/house_small.png"
+   ],
+   "subject": "core/props/runner",
+   "verb": "still",
+   "view": "top",
+   "detail": "one flat piece of cloth seen from straight above, filling the full height: a long narrow runner, two and two thirds times as long as wide, straight upright sides, short undyed fringes only at its top and bottom ends; a faded dark madder red border along both long sides, each about an eighth of the width, with one thin linen thread line inside it; a field of deep dusty indigo blue, nearly navy, with one simple repeating diamond outlined in dull undyed linen thread down the middle, six or seven diamonds in all, the weave shown by fine even rows only a shade apart; the middle a little worn and paler where people walk. Old plant-dyed wool: muted, dusty, dark colours, nothing bright, no checkerboard, no yellow dots. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "door_mat",
+   "ref": ".scratch/rooms/ref/door_mat_quiet.png",
+   "what": "small woven door mat",
+   "width": 64,
+   "height": 32,
+   "anchor": "center",
+   "canvas": 1024,
+   "style": "rich",
+   "seen": "a small dark red door mat, twice as wide as tall",
+   "confirmed_by": "the owner, on the approved frames (docs/design/frames/2026-10-11-shop-interior.png and 2026-12-22-room-direction-mock.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "red",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/house_small.png"
+   ],
+   "subject": "core/props/door_mat",
+   "verb": "still",
+   "view": "top",
+   "detail": "one flat piece of thick woven cloth lying flat, seen from straight above: a small door mat, exactly twice as wide as tall, a rectangle with four square corners and no thickness. A faded dark madder red field; all round it, on all four sides, one woven border band in a darker wine red with a thin dull linen line on its inner side; at the left and right ends a short fringe of separate undyed linen tassels, clearly thread and not a rolled edge. The weave shown by a few fine even rows only a shade apart, the same light over the whole mat, no shaded sides, not a roll, not a cushion, the middle a little worn. Muted, dusty, dark colours, nothing bright, no letters, no pattern. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "pear_barrel",
+   "ref": ".scratch/rooms/ref/barrel.png",
+   "what": "round wooden barrel heaped with pears",
+   "width": 40,
+   "height": 50,
+   "anchor": "bottom",
+   "canvas": 1000,
+   "style": "rich",
+   "seen": "a round wooden barrel with two dark iron hoops, its top heaped over the rim",
+   "confirmed_by": "the owner, on the approved frames (docs/design/frames/2026-10-11-shop-interior.png and 2026-12-22-room-direction-mock.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "wood",
+    "bark",
+    "stone",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/house_small.png"
+   ],
+   "subject": "core/props/pear_barrel",
+   "verb": "still",
+   "view": "front",
+   "detail": "the same round oak barrel, slightly taller than wide, seen from the front and a little above, upright staves in a muted mid brown, two dark grey iron hoops, but heaped with ripe pears instead of blue stones: seven or eight big plump pears, dull yellow-green with a soft russet blush, short brown stems, one small leaf, each pear clearly pear-shaped and separate. No blue, no crystals, no floor, no shadow under it. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "room_wall_left",
+   "ref": ".scratch/rooms/ref/wall.png",
+   "what": "back wall of upright old timber boards inside a cottage",
+   "width": 224,
+   "height": 192,
+   "anchor": "center",
+   "outline": false,
+   "canvas": 1344,
+   "style": "rich",
+   "seen": "a flat inside wall of upright wooden boards under a dark timber beam, with a skirting board at the floor",
+   "confirmed_by": "the owner, on the approved frame (DECISIONS 2026-10-11, the shop interior, frame C)",
+   "palette": "ramp-added",
+   "ramps": [
+    "bark",
+    "wood",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/market_stall.png",
+    "content/kit/core/props/house_small.png"
+   ],
+   "detail": "one flat rectangular panel of an inside wall seen straight from the front, seven units wide and six high, filled to its four edges with square corners: across the whole top a thick dark hewn timber beam about a tenth of the height, with a soft shadow falling below it on the boards; under it upright boards side by side, eight or nine of them of slightly unequal width, with thin dark gaps between them, each board its own quiet red-brown tone, long upright grain lines, a few knots, here and there one nail head; along the whole bottom a plain darker skirting board about a twelfth of the height with one lit top edge. The wall is a deeper, redder and darker brown than a floor would be, so that lighter furniture and a window stand out against it; its upper part a little darker than its middle. The left edge continues the right edge. Nothing hangs on it: no window, no shelf, no door, no post, no floor. The style images set the colour depth and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate grain lines, no speckle, no noise, no scattered dots, no dithering.",
+   "subject": "core/props/room_wall_left",
+   "verb": "still",
+   "view": "front"
+  },
+  {
+   "name": "room_wall_right",
+   "ref": ".scratch/rooms/ref/wall.png",
+   "what": "back wall of upright old timber boards inside a cottage",
+   "width": 224,
+   "height": 192,
+   "anchor": "center",
+   "outline": false,
+   "canvas": 1344,
+   "style": "rich",
+   "seen": "a flat inside wall of upright wooden boards under a dark timber beam, with a skirting board at the floor",
+   "confirmed_by": "the owner, on the approved frame (DECISIONS 2026-10-11, the shop interior, frame C)",
+   "palette": "ramp-added",
+   "ramps": [
+    "bark",
+    "wood",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/market_stall.png",
+    "content/kit/core/props/house_small.png"
+   ],
+   "detail": "one flat rectangular panel of an inside wall seen straight from the front, seven units wide and six high, filled to its four edges with square corners: across the whole top a thick dark hewn timber beam about a tenth of the height, with a soft shadow falling below it on the boards; under it upright boards side by side, eight or nine of them of slightly unequal width, with thin dark gaps between them, each board its own quiet red-brown tone, long upright grain lines, a few knots, here and there one nail head; along the whole bottom a plain darker skirting board about a twelfth of the height with one lit top edge. The wall is a deeper, redder and darker brown than a floor would be, so that lighter furniture and a window stand out against it; its upper part a little darker than its middle. The left edge continues the right edge. Nothing hangs on it: no window, no shelf, no door, no post, no floor. The style images set the colour depth and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate grain lines, no speckle, no noise, no scattered dots, no dithering.",
+   "subject": "core/props/room_wall_right",
+   "verb": "still",
+   "view": "front"
+  },
+  {
+   "name": "jar_shelf",
+   "ref": ".scratch/art-drafts/b134b2452401e718.png",
+   "what": "low standing wooden shelf with six bottles and jars",
+   "width": 76,
+   "height": 72,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "plum",
+    "green",
+    "linen"
+   ],
+   "subject": "core/props/jar_shelf",
+   "verb": "still",
+   "view": "front",
+   "detail": "Not drawn from this spec: the library drawing b134b2452401e718 brought in by docs/art/reuse/rooms/library.py.",
+   "seen": "a standing wooden shelf with two boards, five corked bottles in purple, amber and green and one rolled cloth",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
+  },
+  {
+   "name": "shop_cat",
+   "ref": ".scratch/art-drafts/a6723585527d4929.png",
+   "what": "curled sleeping ginger cat",
+   "width": 48,
+   "height": 42,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "fire",
+    "rust"
+   ],
+   "subject": "core/props/shop_cat",
+   "verb": "still",
+   "view": "front",
+   "detail": "Not drawn from this spec: the library drawing a6723585527d4929 brought in by docs/art/reuse/rooms/library.py.",
+   "seen": "a cat curled asleep, its tail round its body, seen from the front and a little above",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
+  },
+  {
+   "name": "counter",
+   "ref": ".scratch/rooms/ref/counter.png",
+   "what": "long wooden shop counter",
+   "width": 320,
+   "height": 80,
+   "anchor": "bottom",
+   "canvas": 1280,
+   "style": "rich",
+   "seen": "a long low shop counter seen from the front, a pale worn top over six square panels",
+   "confirmed_by": "the owner, on the approved frame (docs/design/frames/2026-10-11-shop-interior.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "wood",
+    "bark",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/pear_barrel.png"
+   ],
+   "subject": "core/props/counter",
+   "verb": "still",
+   "view": "front",
+   "detail": "one long low shop counter, exactly four times as wide as tall, seen from the front and a little above: a thick worn plank top in a lighter honey-brown wood, its upper face visible as a band about a quarter of the height, with a rounded front edge and a thin shadow under it; below it the front of six equal square recessed panels between plain upright posts, in a quiet mid brown; a darker plinth along the foot; both ends straight and square. The top is empty: nothing stands on it. No drawers, no handles, no metal, no floor, no shadow on the ground. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "hearth",
+   "ref": ".scratch/rooms/ref/hearth.png",
+   "what": "wide brick chimney with a small iron stove in it",
+   "width": 256,
+   "height": 192,
+   "anchor": "bottom",
+   "canvas": 768,
+   "style": "rich",
+   "seen": "a wide brick chimney opening against a wall, a squat iron stove burning in it on the left, a clay crock on the right",
+   "confirmed_by": "the owner, on the approved frame (docs/design/frames/2026-10-11-shop-interior.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "stone",
+    "red",
+    "bark",
+    "fire"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/pear_barrel.png"
+   ],
+   "subject": "core/props/hearth",
+   "verb": "still",
+   "view": "front",
+   "detail": "one wide brick chimney breast seen straight from the front, a third wider than tall, standing on the floor: an old timber mantel beam across it near the top, two brick piers left and right, and between them a wide dark opening. In the opening, left of the middle, a squat dark iron stove on short feet with a straight iron pipe going up into the chimney, its small square fire door open on a low orange fire; right of it one plain round-bellied clay crock with a lid. The bricks are old, dusty, dark madder red-brown and uneven, with thin darker joints, never bright red. The inside of the opening is a dark warm brown-grey. The fire is small and is the only bright spot. No smoke, no sparks, no glow painted on the bricks, no tools, no floor. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "mushroom_crate",
+   "ref": ".scratch/rooms/ref/crate.png",
+   "what": "open wooden crate full of brown mushrooms",
+   "width": 48,
+   "height": 40,
+   "anchor": "bottom",
+   "canvas": 1200,
+   "style": "rich",
+   "seen": "a low open wooden crate, wider than tall, heaped over its rim",
+   "confirmed_by": "the owner, on the approved frame (docs/design/frames/2026-10-11-shop-interior.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "wood",
+    "bark",
+    "linen"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/pear_barrel.png"
+   ],
+   "subject": "core/props/mushroom_crate",
+   "verb": "still",
+   "view": "front",
+   "detail": "The crate stands square to the viewer: its long front face is a flat upright rectangle with a level bottom edge and a level top edge, both ends straight and vertical, no corner turned towards us and no side face visible; only the opening above the front board is seen a little from above. one low open crate of rough pale-brown slats, a little wider than tall, seen from the front and a little above, two horizontal slats on its front nailed to a post at each corner, heaped with seven or eight plump forest mushrooms: rounded caps in soft tan and chestnut brown, short cream stems, each clearly a mushroom and separate. No green, no straw, no writing, no floor, no shadow under it. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "flour_sack",
+   "ref": ".scratch/rooms/ref/sack.png",
+   "what": "full sack of flour with an open rolled top",
+   "width": 36,
+   "height": 40,
+   "anchor": "bottom",
+   "canvas": 720,
+   "style": "rich",
+   "seen": "a plump upright sack, a little taller than wide",
+   "confirmed_by": "the owner, on the approved frame (docs/design/frames/2026-10-11-shop-interior.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "linen",
+    "wood",
+    "bark"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/pear_barrel.png"
+   ],
+   "subject": "core/props/flour_sack",
+   "verb": "still",
+   "view": "front",
+   "detail": "one plump sack of undyed coarse linen standing upright, a little taller than wide, seen from the front and a little above, its top open and rolled down into a thick soft collar, white-cream flour heaped just above the collar, a few broad soft folds in the cloth, a slightly slumped base, one small plain stitched patch low on one side. Muted oatmeal and tan. No writing, no symbol, no scoop, no spilled flour, no floor, no shadow under it. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "potted_herb",
+   "ref": ".scratch/rooms/ref/herb.png",
+   "what": "bushy green herb in a clay pot",
+   "width": 32,
+   "height": 40,
+   "anchor": "bottom",
+   "canvas": 1280,
+   "style": "rich",
+   "seen": "a round bushy herb over a small clay pot",
+   "confirmed_by": "the owner, on the approved frame (docs/design/frames/2026-10-11-shop-interior.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "green",
+    "red",
+    "bark",
+    "moss"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/pear_barrel.png"
+   ],
+   "subject": "core/props/potted_herb",
+   "verb": "still",
+   "view": "front",
+   "detail": "one round bushy kitchen herb in a plain clay pot, seen from the front and a little above: the herb a soft dome a little wider than the pot, made of a dozen clear broad leaves in two or three quiet greens with darker gaps between, three tiny pale violet flowers; the pot of dusty terracotta with a thick rim, tapering to a narrower foot. No saucer, no label, no fallen leaves, no floor, no shadow under it. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "scale",
+   "ref": ".scratch/rooms/ref/scale.png",
+   "what": "small brass balance scale",
+   "width": 44,
+   "height": 40,
+   "anchor": "bottom",
+   "canvas": 880,
+   "style": "rich",
+   "seen": "a small balance: a post with a cross beam and a hanging pan at each end",
+   "confirmed_by": "the owner, on the approved frame (docs/design/frames/2026-10-11-shop-interior.png)",
+   "palette": "ramp-added",
+   "ramps": [
+    "linen",
+    "wood",
+    "fire",
+    "grey"
+   ],
+   "style_refs": [
+    "content/kit/core/props/maru_desk.png",
+    "content/kit/core/props/pear_barrel.png"
+   ],
+   "subject": "core/props/scale",
+   "verb": "still",
+   "view": "front",
+   "detail": "one small shop balance, a little wider than tall, seen straight from the front: a slim upright brass post on a round stepped foot, a level cross beam on its top with a small round finial, and at each end of the beam a shallow round pan hung on two short thick cords, both pans empty and level. Aged dull brass, not shiny gold; the pans a little darker. Every part thick enough to read at a very small size. No weights, no chain links, no box, no table under it, no shadow. The style images set the colour depth, the wood and the clean shading; keep every surface calm: broad flat shapes in few tones, a few deliberate lines, no speckle, no noise, no scattered dots, no dithering."
+  },
+  {
+   "name": "counter_stew",
+   "ref": ".scratch/art-drafts/bddd4fc3f140b854.png",
+   "what": "clay bowl full of green stew",
+   "width": 32,
+   "height": 28,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "rust",
+    "bark",
+    "moss",
+    "green"
+   ],
+   "subject": "core/props/counter_stew",
+   "verb": "still",
+   "view": "front",
+   "detail": "Not drawn from this spec: the library drawing bddd4fc3f140b854, the one its item was made from, brought to the counter's size by docs/art/reuse/rooms/fit.py.",
+   "seen": "a round clay bowl of green stew with a wooden spoon on its rim (its two curls of steam are left out at this size)",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
+  },
+  {
+   "name": "counter_tea",
+   "ref": ".scratch/art-drafts/77c2d43ddd02722c.png",
+   "what": "clay mug of green herb tea",
+   "width": 32,
+   "height": 28,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "moss"
+   ],
+   "subject": "core/props/counter_tea",
+   "verb": "still",
+   "view": "front",
+   "detail": "Not drawn from this spec: the library drawing 77c2d43ddd02722c, the one its item was made from, brought to the counter's size by docs/art/reuse/rooms/fit.py.",
+   "seen": "a round green-glazed mug with a loop handle, full of dark tea, a sprig of leaves on it",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
+  },
+  {
+   "name": "hanging_lantern",
+   "ref": ".scratch/art-drafts/c6f4f8f118a9c582.png",
+   "what": "small iron lantern hanging on a chain",
+   "width": 20,
+   "height": 40,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "fire"
+   ],
+   "subject": "core/props/hanging_lantern",
+   "verb": "still",
+   "view": "front",
+   "detail": "Not drawn from this spec: the head and the chain of the library drawing c6f4f8f118a9c582, our own lantern post, cut off its post by docs/art/reuse/rooms/fit.py at the drawing's own cells; lantern-day.py adds the day frame with the flame out.",
+   "seen": "a four-sided iron lantern with a stepped roof on three links of chain, amber glass with one candle flame",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
+  }
+ ]
+}

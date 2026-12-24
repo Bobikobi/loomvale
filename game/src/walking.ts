@@ -85,19 +85,23 @@ export function throwAim(b: Bundle, s: Pick<GameSession, 'pos' | 'facing'>, look
  * foot can stand there, else two when the tile between is a gap of water. The line and the heights are the kernel's own
  * `jumpRule` (the very function `step` and G71's walk read), so the client never aims at a landing the kernel refuses by shape;
  * breath, the first minute and the rest are the kernel's to answer. Undefined when there is nothing to land on.
+ *
+ * `shut` names a tile whose middle is no place to stand although a foot can stand on the tile: on the painted land, inside a closed foot line or on a line's own feet
+ * (painted.ts `inBlock`). A hop lands on the tile's middle, so such a landing is refused as a blocked tile is, and she is never set down inside a thing.
  */
 export function jumpTarget(
   b: Bundle,
   walkable: Walkable,
   nodeAt: ReadonlyMap<string, string>,
   s: Pick<GameSession, 'pos' | 'tick' | 'state' | 'facing'>,
+  shut: (x: number, y: number) => boolean = () => false,
 ): Tile | undefined {
   const rule = jumpRule(b);
   const [dx, dy] = DIRS[s.facing];
   for (const len of [1, 2]) {
     const to: Tile = [s.pos[0] + dx * len, s.pos[1] + dy * len];
     if (!rule([s.pos[0], s.pos[1]], to).ok) continue;
-    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1])) continue;
+    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1]) || shut(to[0], to[1])) continue;
     return to;
   }
   return undefined;
@@ -169,8 +173,8 @@ export interface Disc {
 
 const dot = (a: Point, b: Point): number => a[0] * b[0] + a[1] * b[1];
 const at = (p: Point, v: Point, t: number): Point => [p[0] + v[0] * t, p[1] + v[1] * t];
-const firstTile = (left: number): number => Math.floor((left + EPS) / ART_PX);
-const lastTile = (right: number): number => Math.ceil((right - EPS) / ART_PX) - 1;
+const firstTile = (left: number, cell = ART_PX): number => Math.floor((left + EPS) / cell);
+const lastTile = (right: number, cell = ART_PX): number => Math.ceil((right - EPS) / cell) - 1;
 
 interface TileHit {
   time: number;
@@ -182,7 +186,7 @@ interface TileHit {
  * would span just after crossing, including a simultaneous corner entry. Check each step from the
  * tile behind it and each seam across the newly entered line, as in the axis-aligned tile walk.
  */
-function sweepTiles(p: Point, v: Point, open: Open): TileHit {
+function sweepTiles(p: Point, v: Point, open: Open, cell = ART_PX): TileHit {
   let time = 1;
   let normals: Point[] = [];
   for (const axis of [0, 1] as const) {
@@ -191,16 +195,16 @@ function sweepTiles(p: Point, v: Point, open: Open): TileHit {
     const across = axis === 0 ? 1 : 0;
     const dir = d > 0 ? 1 : -1;
     const leading = p[axis] + dir * HALF[axis];
-    const firstLine = d > 0 ? Math.ceil((leading - EPS) / ART_PX) : Math.floor((leading + EPS) / ART_PX);
+    const firstLine = d > 0 ? Math.ceil((leading - EPS) / cell) : Math.floor((leading + EPS) / cell);
     for (let line = firstLine; ; line += dir) {
-      const t = Math.max(0, (line * ART_PX - leading) / d);
+      const t = Math.max(0, (line * cell - leading) / d);
       if (t >= 1 - EPS || t > time + EPS) break;
       const edge = d > 0 ? line : line - 1;
       const side = p[across] + t * v[across];
       // Sample the open intervals to either side of a corner without moving the contact point.
       const nudge = 2 * EPS * Math.sign(v[across]);
-      const first = firstTile(side - HALF[across] + nudge);
-      const last = lastTile(side + HALF[across] + nudge);
+      const first = firstTile(side - HALF[across] + nudge, cell);
+      const last = lastTile(side + HALF[across] + nudge, cell);
       const permits = (i: number, fromEdge: number, fromSide: number) => axis === 0
         ? open(edge, i, [fromEdge, fromSide])
         : open(i, edge, [fromSide, fromEdge]);
@@ -282,6 +286,25 @@ export function nearestClearTile(from: readonly [number, number], open: Open, di
     if (best) return best;
   }
   return undefined;
+}
+
+/**
+ * The tile a body set down in a block steps out to: the nearest clear tile that a walk of two steps, four ways, reaches from hers, each step one `open` lets by. Two such
+ * steps are the least one report to the kernel may cover (`walkDistance`, the server's check), so the step out is never refused and asked again: a clear tile across a face
+ * between levels is passed over, though it lies beside her.
+ */
+export function stepOutTile(from: readonly [number, number], open: Open, discs: readonly Disc[], shut: (x: number, y: number) => boolean): [number, number] | undefined {
+  const walked = (tx: number, ty: number): boolean => {
+    const dx = tx - from[0];
+    const dy = ty - from[1];
+    const far = Math.abs(dx) + Math.abs(dy);
+    if (far <= 1) return far === 0 || open(tx, ty, from);
+    if (far !== 2) return false;
+    // two steps: straight through the tile between, or round the corner by either side
+    const vias: [number, number][] = dx === 0 || dy === 0 ? [[from[0] + dx / 2, from[1] + dy / 2]] : [[tx, from[1]], [from[0], ty]];
+    return vias.some(([vx, vy]) => open(vx, vy, from) && open(tx, ty, [vx, vy]));
+  };
+  return nearestClearTile(from, open, discs, (x, y) => shut(x, y) || !walked(Math.floor(x / ART_PX), Math.floor(y / ART_PX)), 2);
 }
 
 /** A round foot's radial push out, for inspecting placement overlap. Walking can leave a save or regrown foot under its own motion. */
@@ -555,6 +578,14 @@ export function walkRoundPiece(start: Point, motion: Point, open: Open, discs: r
 export const FOOT_DRAWN = ART_PX / 2;
 
 /**
+ * How far (art px) the lowest row of the standing figure's drawn feet lies under the body's point: the sheets draw the soles about 12 art px under the ground point they name
+ * (the human's three views; `game/test/camp-feet.test.ts` holds every race seen from behind).
+ */
+export const SOLE_DRAWN = FOOT_DRAWN + 12;
+/** How high (art px) a bare foot is drawn, seen from behind: a figure whose sole stands this far under a thing's lowest row has no foot on the thing. */
+export const FOOT_TALL = 9;
+
+/**
  * A painted land's trunk discs in the world's art px, from its `feet` ([x, y, r] in scene px, at the painted trunk's foot) and the land's tile origin. Each disc is kept where the body's point stands
  * when the drawn feet stand on the trunk's foot, FOOT_DRAWN over it: a disc at the drawn foot itself stopped a walk north half a tile short of the bark and let a walk south tread over the trunk's foot
  * (private #44 H1w, the trunk bars' frames).
@@ -700,8 +731,8 @@ export function boxRoute(
  */
 export class Walker {
   /** the feet's centre, in art pixels */
-  x = ART_PX / 2;
-  y = ART_PX / 2;
+  x: number;
+  y: number;
   /** art pixels walked since the body was placed: the stride moves one leg per tile */
   walked = 0;
   /** whether the body moved in the last frame; standing still is a frame with no motion */
@@ -713,10 +744,16 @@ export class Walker {
   private faceSide: { way: Point; steer: Point } | undefined;
   private held: { steer: readonly [number, number]; move: readonly [number, number]; turns: boolean[]; spots: Point[]; stalled: boolean } | undefined;
 
+  /** `cell`: the side of a tile of the walk map, in art pixels. A house's own map is finer (room-house.ts); it blocks whole cells only and gives `frame` no discs. */
+  constructor(private readonly cell = ART_PX) {
+    this.x = cell / 2;
+    this.y = cell / 2;
+  }
+
   /** Stand in the middle of a tile. */
   place(tile: readonly [number, number]): void {
-    this.x = tile[0] * ART_PX + ART_PX / 2;
-    this.y = tile[1] * ART_PX + ART_PX / 2;
+    this.x = tile[0] * this.cell + this.cell / 2;
+    this.y = tile[1] * this.cell + this.cell / 2;
     this.moving = false;
     this.previousTile = undefined;
     this.faceSide = undefined;
@@ -725,7 +762,7 @@ export class Walker {
 
   /** The tile under the feet's centre. */
   tile(): [number, number] {
-    return [Math.floor(this.x / ART_PX), Math.floor(this.y / ART_PX)];
+    return [Math.floor(this.x / this.cell), Math.floor(this.y / this.cell)];
   }
 
   /** The session moved the player elsewhere (a load, a fall, the server's tile taken back): the body stands there. True when it moved. */
@@ -746,25 +783,26 @@ export class Walker {
     const length = Math.hypot(input[0], input[1]);
     const x0 = this.x;
     const y0 = this.y;
+    if (discs.length > 0 && this.cell !== ART_PX) throw new Error('discs are read on whole tiles: a finer walk map gives none');
     const left = this.previousTile;
     const faces = discs.filter(isFace);
     const rounds = faces.length === 0 ? discs : discs.filter((d) => !isFace(d));
     let walked = 0;
     let unimpeded = false;
     if (length > 0 && ms > 0) {
-      // A slow frame walks at most a tile, even on a tab returning from sleep.
-      const reach = Math.min(ART_PX, (Math.min(1, length) * ART_PX * ms) / stepMs);
+      // A slow frame walks at most a cell of the walk map, even on a tab returning from sleep.
+      const reach = Math.min(this.cell, (Math.min(1, length) * ART_PX * ms) / stepMs);
       const dx = (input[0] / length) * reach;
       const dy = (input[1] / length) * reach;
       const pieces = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / PIECE));
       const motion: Point = [dx / pieces, dy / pieces];
       let at = this.tile();
       const visit = ([x, y]: Point) => {
-        const to: Point = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+        const to: Point = [Math.floor(x / this.cell), Math.floor(y / this.cell)];
         const cross = (axis: 0 | 1, from: number): number => {
           if (at[axis] === to[axis]) return Infinity;
           const edge = at[axis] + Number(to[axis] > at[axis]);
-          return (edge * ART_PX - from) / ((axis === 0 ? x : y) - from);
+          return (edge * this.cell - from) / ((axis === 0 ? x : y) - from);
         };
         while (to[0] !== at[0] || to[1] !== at[1]) {
           const tx = cross(0, this.x);
@@ -867,7 +905,7 @@ export class Walker {
   private slide(axis: 0 | 1, d: number, open: Open, visit: (p: Point) => void): void {
     if (Math.abs(d) <= EPS) return;
     const step: Point = axis === 0 ? [d, 0] : [0, d];
-    const { time } = sweepTiles([this.x, this.y], step, open);
+    const { time } = sweepTiles([this.x, this.y], step, open, this.cell);
     if (time > 0) visit([this.x + step[0] * time, this.y + step[1] * time]);
   }
 
@@ -880,7 +918,7 @@ export class Walker {
     const next = axis === 1 ? open(tx + ahead, ty, [tx, ty]) : open(tx, ty + ahead, [tx, ty]);
     if (!next) return;
     const pos = axis === 0 ? this.x : this.y;
-    const middle = (axis === 0 ? tx : ty) * ART_PX + ART_PX / 2;
+    const middle = (axis === 0 ? tx : ty) * this.cell + this.cell / 2;
     const step = Math.sign(middle - pos) * Math.min(budget, Math.abs(middle - pos));
     if (!discs.length) this.slide(axis, step, open, visit);
     else {

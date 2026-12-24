@@ -305,7 +305,7 @@ describe('the packed kit', () => {
     // the runs and sneaks the kit holds, by race and view; every other cell has no sheet of its own and takes the jog's
     const OWN: Record<string, readonly string[]> = {
       'core/elf|run': ['left', 'back'],
-      'core/skeleton|run': ['front', 'back'],
+      'core/skeleton|run': ['back'],
       'core/elf|sneak': [],
       'core/skeleton|sneak': ['left'],
     };
@@ -400,7 +400,7 @@ describe('the packed kit', () => {
         expect(loaded, `${race} ${verb}`).toContain(found!.key);
       }
     }
-    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(181);
+    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(180);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 
