@@ -7190,6 +7190,9 @@ export class PaintedMount {
       if (l.cover) l.cover.push = 0;
       l.spr.setFrame(`${l.o.i}:0`);
     }
+    // which pieces shade and which hours they are read at hang on the levers: worked out anew
+    this.shadeMass = undefined;
+    this.shadeShare = undefined;
     this.litMinute = -1;
   }
 

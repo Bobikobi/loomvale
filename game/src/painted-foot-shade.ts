@@ -132,7 +132,8 @@ export class ShadeShare {
    */
   set(minute: number, state: number): void {
     if (minute === this.minute && state === this.state && this.waiting === 0) return;
-    const jumped = this.minute < 0 || apart(minute, this.minute) > HALF;
+    const moved = this.minute < 0 ? DAY : apart(minute, this.minute);
+    const jumped = moved > HALF;
     const anew = state !== this.state && (jumped || this.waiting === 0);
     if (anew) this.state = state;
     this.minute = minute;
@@ -147,14 +148,24 @@ export class ShadeShare {
       this.make(minute);
       const own = this.ring[minute % SHADE_MINUTES]!;
       for (let i = 0; i < own.length; i++) this.shown[i] = own[i]! / this.foot.points;
-    } else if (!anew) this.next();
+    } else if (!anew) {
+      this.next();
+      // a clock that runs over minutes loses them faster than one a call makes them: the mean of those it holds, so what is shown does not stand still
+      if (this.waiting > 0 && moved > 1) this.lay();
+      // that was the old pieces' last minute: the round for these begins, one a call of `next`
+      if (this.waiting === 0 && state !== this.state) {
+        this.state = state;
+        for (let k = 0; k < SHADE_MINUTES; k++) this.drop(k);
+        this.waiting = SHADE_MINUTES;
+      }
+    }
   }
 
-  /** Works out one minute that is waiting; true when it was the last and `shown` is the mean again (call `set` then: the pieces may have changed on the way). */
+  /** Works out one minute that is waiting, the clock's own first and then outwards; true when it was the last and `shown` is the mean again (call `set` then: the pieces may have changed on the way). */
   next(): boolean {
     if (this.waiting === 0) return false;
-    for (let d = -HALF; d <= HALF; d++) {
-      const m = (this.minute + d + DAY) % DAY;
+    for (let k = 0; k < SHADE_MINUTES; k++) {
+      const m = (this.minute + (k % 2 ? (k + 1) >> 1 : -(k >> 1)) + DAY) % DAY;
       if (this.minuteOf[m % SHADE_MINUTES] === m) continue;
       this.make(m);
       break;
@@ -180,8 +191,9 @@ export class ShadeShare {
     this.minuteOf[k] = -1;
   }
 
+  /** Shows the mean of the minutes held. */
   private lay(): void {
-    const most = SHADE_MINUTES * this.foot.points;
+    const most = (SHADE_MINUTES - this.waiting) * this.foot.points;
     for (let i = 0; i < this.sum.length; i++) this.shown[i] = this.sum[i]! / most;
   }
 }

@@ -204,6 +204,30 @@ describe('the shade of the minutes round this one', () => {
     expect([settle(share), share.shown[0]]).toEqual([SHADE_MINUTES, shown]);
   });
 
+  test('pieces that arrive on the old round\'s last minute begin their own round at once', () => {
+    const { share } = make(1098);
+    share.set(1100, 0);
+    while (share.waiting > 1) share.next();
+    share.set(1100, 1);
+    expect(share.waiting).toBe(SHADE_MINUTES);
+    expect(settle(share)).toBe(SHADE_MINUTES);
+  });
+
+  test('a clock that runs over minutes, two to four a call, does not hold the shade still', () => {
+    for (const step of [2, 3, 4]) {
+      const { share, asked } = make(1098);
+      share.set(1080, 0);
+      settle(share);
+      for (let m = 1080 + step; m <= 1120; m += step) {
+        const n = asked.length;
+        share.set(m, 0);
+        expect(asked.length - n).toBe(1);
+        if (m < 1094) expect(share.shown[0]).toBe(0);
+        if (m > 1102 + step) expect(share.shown[0]).toBe(1);
+      }
+    }
+  });
+
   test('a piece that arrives on every frame does not hold the shade back: the round under way is finished, then a new one begins', () => {
     // piece 0 is there from the start, piece 1 is read on frame 30 of 60
     let frame = 0;
