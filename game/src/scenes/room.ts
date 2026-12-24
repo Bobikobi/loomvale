@@ -38,7 +38,8 @@ import { figureBox, type Box } from '../signature';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { poseFrame, standingFrame, strideFrame } from '../work';
-import { madeLight } from '../made-light';
+import { MADE_LIGHT_RED, madeLight } from '../made-light';
+import { type RoomGlow, shareTint, skinShare } from '../room-skin';
 import { gainBlend } from '../painted-pool';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
@@ -179,6 +180,8 @@ export class RoomScene extends Phaser.Scene {
   private lampGlow: Phaser.GameObjects.Image | undefined;
   /** the most of `lampGlow` at full night */
   private glowMost = LAMP_GLOW;
+  /** the lights and the glow a person's skin is held under white in (room-skin.ts); none: the room has no glow */
+  private burns: { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean } | undefined;
   /** the night over the whole room (room-shade.ts) */
   private shade: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
@@ -234,6 +237,7 @@ export class RoomScene extends Phaser.Scene {
     this.stormTint = undefined;
     this.lampGlow = this.shade = undefined;
     this.glowMost = LAMP_GLOW;
+    this.burns = undefined;
     this.lamp = undefined;
     this.motes = undefined;
   }
@@ -387,9 +391,11 @@ export class RoomScene extends Phaser.Scene {
       this.light = this.add.graphics().setDepth(1.3).setBlendMode(Phaser.BlendModes.ADD);
       const soft = this.lamp ? madeLight(this) : undefined;
       // a room goes dark only around a light it has
-      if (this.lamp) this.darken('home', { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach });
+      const lantern = { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
+      if (this.lamp) this.darken('home', lantern);
       if (soft) this.lampGlow = this.add.image(LAMP.x, LAMP.flame, soft).setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
       if (this.lampGlow) {
+        this.burns = { lights: [lantern], glows: [{ x: LAMP.x, y: LAMP.flame, r: LAMP_SPAN / 2, red: MADE_LIGHT_RED }], adds: true };
         const part = glowCrop({ x: LAMP.x, y: LAMP.flame }, LAMP_SPAN, this.lampGlow.width, NIGHT);
         this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
       }
@@ -498,6 +504,7 @@ export class RoomScene extends Phaser.Scene {
       if (soft) {
         const gain = gainBlend(this);
         if (gain !== undefined) this.glowMost = FIRE_GAIN;
+        this.burns = { lights, glows: [{ x: fire.x, y: fire.y, r: LAMP_SPAN / 2, red: MADE_LIGHT_RED }], adds: gain === undefined };
         this.lampGlow = this.add.image(fire.x, fire.y, soft).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setDisplaySize(LAMP_SPAN, LAMP_SPAN).setVisible(false);
         const part = glowCrop(fire, LAMP_SPAN, this.lampGlow.width, box);
         this.lampGlow.setCrop(part.x, part.y, part.w, part.h);
@@ -607,6 +614,19 @@ export class RoomScene extends Phaser.Scene {
     if (this.motes) this.motes.emitting = night < 0.5;
   }
 
+  /** Nobody's skin burns white by the fire: everyone in the room is drawn darker by what its glow would lift past white where they stand. */
+  private holdSkin(): void {
+    const by = this.burns;
+    if (!by) return;
+    const dark = this.world.darkness;
+    const night = { dark, glow: dark > LAMP_LIT ? this.glowMost * dark : 0, adds: by.adds };
+    for (const [spr, tall] of [[this.player, this.tall], [this.host, BODY]] as const) {
+      if (!spr) continue;
+      const tint = shareTint(skinShare({ x: spr.x - tall / 4, y: spr.y - tall, w: tall / 2, h: tall }, by.lights, by.glows, night));
+      if (spr.tintTopLeft !== tint) spr.setTint(tint);
+    }
+  }
+
   // ------------------------------------------------------------ the player
 
   /** The sprite where the body stands, on the art's pixel grid: the feet at the tile's foot when the body stands mid-tile. */
@@ -703,6 +723,7 @@ export class RoomScene extends Phaser.Scene {
     this.liveHost(time);
     this.daylight(s, time);
     this.walk(s, delta);
+    this.holdSkin();
     this.updatePrompt(s);
   }
 
