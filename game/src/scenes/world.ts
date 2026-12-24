@@ -76,7 +76,8 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
-import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight } from '../painted-pool';
+import { MomentLight, momentPicture, momentPool } from '../moment-light';
+import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
@@ -98,8 +99,8 @@ import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels }
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
 import { ECHOES, WHISPERS, pickOf } from '../lore';
-import { EffectLayer } from '../effect-layer';
-import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
+import { EffectLayer, type LevelPicture } from '../effect-layer';
+import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
@@ -125,7 +126,7 @@ import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLAN
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
-import { edgeAlpha, joltOf, shakeIntensity } from '../jolt';
+import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
 import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
@@ -878,6 +879,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly wolfCast = new Map<Phaser.GameObjects.GameObject, Caster>();
   /** the player's flinch at a bite, in game px, folded into the feet's origin */
   private flinch: [number, number] = [0, 0];
+  /** the hit clip a bite started and the way the player faced then (`bittenClip`) */
+  private bitten: { found: Found; facing: Dir } | undefined;
   /** the reports a player standing still owes the kernel while a predator watches or a hunt runs */
   private readonly stillReports = new StandingReports();
   /** the lantern's light around the player, and the night it was lit for (G31) */
@@ -989,6 +992,13 @@ export class WorldScene extends Phaser.Scene {
     this.makeFx();
     yield;
     this.effects = new EffectLayer(this, { fx: DEPTH.fx, water: DEPTH.fx - 1 }, T);
+    if (app.painted) this.effects.levelLight = (x, foot) => {
+      const light = this.levelPicture(foot);
+      // at night the level lights the ground through the pool and its picture is not laid (moment-light.ts); with no pool made the picture stays
+      if (!light || !this.pool || !(this.night > 0)) return light;
+      this.momentGlow.start(x, foot);
+      return { ...light, weight: momentPicture(this.night) };
+    };
     yield;
     const read = this.b.params.light?.read;
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
@@ -3188,6 +3198,7 @@ export class WorldScene extends Phaser.Scene {
     this.packs?.destroy();
     this.packs = undefined;
     this.effects.clear();
+    this.momentGlow.clear();
     this.fightWords.clear();
     this.foeBars.clear();
     this.stillReports.reset();
@@ -3691,15 +3702,50 @@ export class WorldScene extends Phaser.Scene {
       return false;
     }
     const held = work && found.handTool ? tool : undefined;
-    this.figure.start(found, held === undefined ? this.time.now : s.tick, lasts, stretch, held);
+    const begun = held === undefined ? this.time.now : s.tick;
+    // a unit of work that begins while a bite's clip plays goes on under it
+    if (this.figure.covering && this.auto && verb === VERB_OF_AUTO[this.auto.kind]) this.figure.startBelow(found, begun, lasts, stretch, held);
+    else this.figure.start(found, begun, lasts, stretch, held);
     this.drawClip(this.time.now);
     return true;
+  }
+
+  /**
+   * A wolf's bite on a player who stands: the body plays the kit's hit clip once, the way it faces. It never holds the player: a step or a
+   * turn ends it at once, and a body on the move keeps its walk or run. A strike, a throw or a jump under way plays on, and so does the last
+   * bite's clip (no restart); an idle clip is replaced, and work goes on under it. Display only.
+   */
+  private bittenClip(): void {
+    const s = this.session;
+    const race = s?.state.player.race;
+    if (!s || !race || !RICH.motion || !this.figureIsClipFigure(s)) return;
+    if (this.falling || this.hop || this.hopAsked || this.lifting || this.body.moving || this.holdsLarge()) return;
+    const sprites = this.b.sprites as ClipSprites;
+    const playing = this.figure.current;
+    const verb = playing && sprites[playing.key]?.clip?.verb;
+    const work = this.auto !== null && verb === VERB_OF_AUTO[this.auto.kind];
+    if (playing && !work && verb !== 'idle') return;
+    const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
+    if (!found || !this.textures.exists(found.key)) return;
+    if (this.auto) this.figure.cover(found, this.time.now);
+    else this.figure.start(found, this.time.now);
+    this.bitten = { found, facing: s.facing };
+    this.drawClip(this.time.now);
   }
 
   /** The frame of the clip under way, drawn last in the frame so it wins over the stance, the blink and the work pose; a clip over puts the stance back. */
   private drawClip(now: number): void {
     // a body that walks is no longer in the clip: the walk draws it
     if (this.body.moving && this.figure.active) this.figure.stop();
+    // a turn on the spot is the player's answer too: the bite's clip gives way to it
+    if (this.bitten && (this.figure.current !== this.bitten.found || this.session?.facing !== this.bitten.facing)) {
+      const turned = this.figure.current === this.bitten.found;
+      this.bitten = undefined;
+      if (turned) {
+        this.figure.uncover();
+        if (!this.figure.active) this.faceFrame();
+      }
+    }
     if (!this.figure.active) return this.workTool?.hide();
     const shown = this.figure.frameAt(now, this.session?.tick);
     if (!shown) {
@@ -4747,6 +4793,28 @@ export class WorldScene extends Phaser.Scene {
     return Math.max(foot + feetBelow(this.player), this.player.depth) + OVER_BODY;
   }
 
+  /** A new level's light on a painted land: the smooth light a thing just made has, over the body at `foot`. undefined when its texture could not be made. */
+  private levelPicture(foot: number): LevelPicture | undefined {
+    const key = madeLight(this);
+    // the span is the disc's at the doubled size a thing just made is given
+    return key ? { key, scale: MADE_LIGHT_SPAN / 2 / this.textures.get(key).getSourceImage().width, depth: this.overBodies(foot), weight: 1 } : undefined;
+  }
+
+  /** the light of a new level on the ground at night */
+  private readonly momentGlow = new MomentLight();
+  /** `testmoment`'s picture, held for a still */
+  private stillGlow: Phaser.GameObjects.Image | undefined;
+
+  /** What is left at this hour of a new level's picture, held over her at its fullest (`testmoment=level`). */
+  private holdLevelPicture(up: number, scale: number): void {
+    if (!this.stillGlow) {
+      const light = this.levelPicture(this.player.y);
+      if (!light) return;
+      this.stillGlow = this.add.image(0, 0, light.key).setBlendMode(Phaser.BlendModes.ADD).setDepth(light.depth).setScale(scale * light.scale);
+    }
+    this.stillGlow.setPosition(this.player.x, this.player.y - up).setAlpha(SUCCESS_LIGHT.alpha * momentPicture(this.night));
+  }
+
   /** what was earned in the window now open, waiting for it to close */
   private earned: Earned | undefined;
 
@@ -4975,6 +5043,7 @@ export class WorldScene extends Phaser.Scene {
     const fresh = this.bites.take(events, this.time.now);
     if (fresh.length === 0) return;
     app.ui.meterHit(t.hit_ms);
+    this.bittenClip();
     for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55, pan: 0 });
   }
 
@@ -6110,6 +6179,22 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
+  /** The sprites a new level's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. A deck and a fire's ring lie on the ground and take the light as it does. */
+  private unlitBodies(brief: PoolLight, lasting: readonly PoolLight[]): UnlitBody[] {
+    const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...this.kitCasters().filter((g) => !LYING_PIECES.test(g.texture.key)), ...(app.painted?.woodsCasters()?.sprites ?? [])]
+      .filter((spr) => spr.active && spr.visible && spr.alpha > 0)
+      .map((spr) => {
+        const b = spr.getBounds();
+        return { x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr };
+      });
+    const reached = bodiesInReach(near, [brief], POOL_ART);
+    const lit = new Set(bodiesInReach(reached, lasting, POOL_ART));
+    return reached
+      .filter((b) => !lit.has(b))
+      // a flip turns the frame about its middle, a negative scale about the origin
+      .map(({ spr: p }) => ({ key: p.texture.key, frame: p.frame.name, x: p.x, y: p.y, originX: p.flipX ? 1 - p.originX : p.originX, originY: p.originY, scaleX: p.flipX ? -p.scaleX : p.scaleX, scaleY: p.scaleY, rotation: p.rotation }));
+  }
+
   /**
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
@@ -6647,6 +6732,10 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
       const given = poolLightsUnder(painted.hold, lights);
+      // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
+      const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
+      if (still) this.holdLevelPicture(still.up, still.scale);
+      const brief = still && this.night > 0 ? momentPool(...painted.standingSole(this.player)) : this.momentGlow.at(this.time.now);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();
       const noonLight = painted.noonLight();
@@ -6665,7 +6754,7 @@ export class WorldScene extends Phaser.Scene {
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
       const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, given, { base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
@@ -6889,7 +6978,7 @@ export class WorldScene extends Phaser.Scene {
 
   private endWork(w: Auto): void {
     this.auto = null;
-    this.figure.stop();
+    this.figure.endWork();
     this.workTool?.hide();
     this.busyMs = 0;
     this.held.delete(w.node);
