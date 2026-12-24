@@ -94,7 +94,7 @@ import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
-import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, moteAt } from '../mist';
+import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, MOTE_BESIDE, moteAt } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
@@ -5470,7 +5470,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * The explorer's mote (NEXT 16 c): a find picked up by hand that this start can see in the mist's thickening or
    * beyond lies hidden, so a mote of light stands on the way to it, at the pocket's edge from where the character is,
-   * and on the find itself once it is near. Gone once the find is taken, or when the find stands in the clear.
+   * and at the find once it is near: on it at the classic scale, at its top right edge on a painted land. Gone once the find is taken, or when the find stands in the clear.
    */
   private placeMote(s: GameSession, clears: Clear[], time: number): void {
     let want: { x: number; y: number } | undefined;
@@ -5480,7 +5480,7 @@ export class WorldScene extends Phaser.Scene {
         const t = this.b.treasures[inst.source];
         if (!t || t.tool || !spotOpen(this.b, s.state, id) || !this.ready(s, id)) continue;
         if (mistDensity(clears, this.b.map.width, this.b.map.height, inst.x + 0.5, inst.y + 0.5) === 0) continue;
-        want = moteAt(s.pos, [inst.x, inst.y], clears[0]?.r ?? 5);
+        want = moteAt(s.pos, [inst.x, inst.y], clears[0]?.r ?? 5, app.painted ? MOTE_BESIDE : undefined);
         break;
       }
     }
@@ -5490,8 +5490,12 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!this.mote) {
       makeSensesTextures(this);
-      this.mote = this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+      // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
+      this.mote = app.painted
+        ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
+        : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
     }
+    if (app.painted) want = { x: Math.round(want.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(want.y * ART_PX - MOTE_ART_PX / 2) / ART_PX };
     // the twinkle is slow and small: a sign, not an alarm
     this.mote.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? 0.7 + 0.3 * Math.sin(time / 380) : 1);
   }
