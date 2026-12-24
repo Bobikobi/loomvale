@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { type State, type Tile, makeWalkable, newState, step } from '@game/kernel';
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import type { GameSession } from '../src/session-surface';
 import { STEP_MS } from '../src/config';
 import { ART_PX, BODY_BOX, type Disc, type Open, Walker, boxFree, boxRoute, canEnter, trunkDiscsOf } from '../src/walking';
@@ -71,6 +72,23 @@ describe('the road over the painted valley', () => {
     expect(route, `no walk for the box from the wake ${wake.join(',')} to the fire ${fire.join(',')}`).toBeDefined();
     expect(walkable(route!, from, free)).toBe(true);
   });
+
+  test('the drawn north wall of the ruined hall shuts the step 26,8 to 26,9, which the tiles call open, and the hill lantern is still reached from there', () => {
+    const { open } = rig();
+    const blocks = JSON.parse(readFileSync(join(LAND, 'blocks.json'), 'utf8')) as BlocksFile;
+    const all = [...discs(), ...trunkDiscsOf(blockFeet(blocks), ORIGIN, ORIGIN)];
+    const from: [number, number] = [1676, 520];
+    expect(open(26, 9, [26, 8])).toBe(true);
+    // the way round within three tiles of the feet, as the test walk's `holdStep` looks for one
+    const near: Open = (x, y, f) => Math.abs(x - 26) <= 3 && Math.abs(y - 8) <= 3 && open(x, y, f);
+    expect(boxRoute(from, { tile: [26, 9] }, near, all, 4)).toBeUndefined();
+    // a player's road to the lantern on 29,14, whose foot is read from 29,15, goes round the ruin's east side
+    const lantern = bundle.map.props.find((p) => p.id === 'core/hill-lantern')!;
+    expect([lantern.x, lantern.y]).toEqual([29, 14]);
+    const road = boxRoute(from, { tile: [29, 15] }, open, all, GRID);
+    expect(road, 'no road for the body from the hall to the hill lantern').toBeDefined();
+    expect(walkable(road!, from, (x, y) => boxFree(x, y, open, all))).toBe(true);
+  }, 60_000);
 
   test('the same walk refuses a way the box cannot pass: a row of trunks 16 px apart shuts a lane that the tiles call open', () => {
     const open: Open = (x, y) => x >= 0 && x < 3 && y >= 0 && y < 1;
