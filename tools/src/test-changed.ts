@@ -19,7 +19,7 @@ export type TestRun = {
 
 type ReadTestSources = () => Iterable<[string, string]>;
 
-const ROOT_TESTS = ['kernel', 'tools', 'schema', 'mcp', 'game', 'server'] as const;
+const ROOT_TESTS = ['kernel', 'tools', 'schema', 'mcp', 'game', 'server', 'relay'] as const;
 const ROOT_SOURCE = new Set(ROOT_TESTS);
 const TEST_FILE = /(?:^|\/)test\/.*\.test\.[cm]?[jt]sx?$/;
 // Inputs and outputs checked by generated-docs-fresh.test.ts.

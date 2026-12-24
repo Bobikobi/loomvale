@@ -44,5 +44,6 @@ Each sentence ends with the inventory row it rests on, in `[brackets]`. The brac
 
 ## Not yet to say
 
+- Nothing about other players seeing you move [SV-14]: the relay is off. Before it is switched on, this page says what players near you see of you, and what it keeps.
 - Anything about Discord's own rules or Google's: they have their own policies; the page links them. [SV-4]
 - The staging box's disk, firewall and backups location: the page says only what the rows say.

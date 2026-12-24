@@ -710,6 +710,23 @@
   margin-bottom: 6px;
 }
 
+/* the bag's row and the stall's note go on below their edge (ui/more-below.ts): the mark stands in the window's
+   side margin, over no cell and no word */
+.kit-grid-room,
+.panel.stall > .panel-body {
+  position: relative;
+}
+
+.kit-grid-room > .window-more,
+.panel.stall > .panel-body > .window-more {
+  right: -18px;
+  padding: 0 2px;
+}
+
+.panel.stall > .panel-body > .window-more {
+  grid-area: 1 / 1;
+}
+
 /* the item's card beside the window, framed and headed in the colour of its rarity */
 .panel.item-plaque {
   --rarity: var(--ui-rarity-common);
