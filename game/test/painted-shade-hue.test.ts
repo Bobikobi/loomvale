@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import tables from '../src/painted-light.json';
-import { litAt, lightRowsOf, shadeTint } from '../src/painted-table.js';
+import { leafShadeTint, litAt, lightRowsOf, shadeTint } from '../src/painted-table.js';
 
 const river = lightRowsOf({ id: 'valley', hourset: 'river' });
 
@@ -25,4 +25,26 @@ test('the depth is the table\'s own, and a lit surface and the night are not tin
   expect(shadeTint(noon, v)[1]).toBeCloseTo(g, 9);
   for (const c of shadeTint(noon, 1)) expect(c).toBeCloseTo(1, 9);
   for (const c of shadeTint(litAt(river, 0), 0.25)) expect(c).toBeCloseTo(1, 2);
+});
+
+test('a leaf in shade is as dark as the ground and never redder than it is green while the sun is up, so a green crown does not turn brown', () => {
+  for (const hourset of worlds) {
+    const rows = lightRowsOf({ id: hourset, hourset });
+    for (let m = 0; m < 1440; m += 10) {
+      const l = litAt(rows, m);
+      const [r, g, b] = leafShadeTint(l, 1 - l.al);
+      expect(g, `${hourset} at ${m}`).toBeCloseTo((l.amb[1] + l.sun[1] * l.elev * (1 - l.al)) / (l.amb[1] + l.sun[1] * l.elev), 9);
+      if (l.sunUp && g <= 0.95) {
+        expect(r, `${hourset} at ${m}: red`).toBeLessThanOrEqual(g + 1e-9);
+        expect(b, `${hourset} at ${m}: blue`).toBeGreaterThanOrEqual(g - 1e-9);
+      }
+    }
+  }
+  // the fault: at 18:30 the ground's tint has more red than green, the leaf's has less
+  const l = litAt(river, 1110);
+  const [gr, gg] = shadeTint(l, 1 - l.al * 0.85);
+  const [lr, lg] = leafShadeTint(l, 1 - l.al * 0.85);
+  expect(gr).toBeGreaterThan(gg);
+  expect(lr).toBeLessThan(lg);
+  for (const c of leafShadeTint(l, 1)) expect(c).toBeCloseTo(1, 9);
 });

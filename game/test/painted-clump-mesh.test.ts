@@ -4,7 +4,7 @@ import { BushMesh, layoutMesh, meshGeometry, paintMesh, stripWidth, leanMesh, ty
 import { CLUMP_BLEED, CLUMP_LEAN, clumpMasks, cutClumps, shiftWeight, type ClumpBush } from '../src/painted-clumps.js';
 import { leanCopy } from '../src/painted-wind.js';
 import { PaintedMount, type Lit } from '../src/painted';
-import { shadeTint } from '../src/painted-table.js';
+import { leafShadeTint } from '../src/painted-table.js';
 
 // painted.ts is driven below with plain objects in place of a scene: Phaser itself is not loaded
 vi.mock('phaser', () => {
@@ -266,7 +266,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
     expect(spr.tintTopLeft).not.toBe(0xffffff);
     expect(mesh.tint).toBe(spr.tintTopLeft);
     // the sprite's own rule: one share of the shadow, times the sun's weight, times 0.85, as a packed colour
-    const want = shadeTint(l, 1 - 0.8 * 0.85).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255));
+    const want = leafShadeTint(l, 1 - 0.8 * 0.85).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255));
     expect(mesh.tint).toBe((want[0]! << 16) | (want[1]! << 8) | want[2]!);
   });
   test('the tint changes after the mesh is on (the hour moves): the mesh follows the sprite', () => {
