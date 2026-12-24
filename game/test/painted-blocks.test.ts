@@ -171,6 +171,56 @@ describe('a held direction never takes her feet across a line', () => {
   });
 });
 
+describe('the south ruin is entered by its stair and round its ends, not through its north wall', () => {
+  /** the wall's own drawing, from the stair's west post to the shut cell in the corner; the ring rock-506 stands in it */
+  const WALL = ['ruin-gate-w', 'ruin-gate-e', 'ruin-north-wall'].flatMap((id) => segments(blocks.lines.find((l) => l.id === id)!.pts as P[]));
+
+  test('held at the wall from the heather and from the court, no walk goes through it, and the stair lets her down and up', () => {
+    const through: string[] = [];
+    let walks = 0;
+    const walk = (x: number, y: number, dir: readonly [number, number], frames: number): P | undefined => {
+      const [bx, by] = bodyAt(x, y);
+      if (!boxFree(bx, by, open, withLines)) return undefined;
+      walks++;
+      const w = new Walker();
+      w.x = bx;
+      w.y = by;
+      let prev = feetOf(w);
+      for (let f = 0; f < frames; f++) {
+        w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+        const now = feetOf(w);
+        if (WALL.some(([c, d]) => cross(prev, now, c, d))) { through.push(`${x},${y} ${dir}`); break; }
+        prev = now;
+      }
+      return prev;
+    };
+    for (let x = 1370; x <= 1660; x += 5) for (const dx of [-1, 0, 1]) {
+      walk(x, 1330, [dx, 1], 90);
+      walk(x, 1430, [dx, -1], 90);
+    }
+    expect(walks).toBeGreaterThan(250);
+    expect(through).toEqual([]);
+    // the stair, between the posts
+    expect(walk(1443, 1330, [0, 1], 90)![1]).toBeGreaterThan(1410);
+    expect(walk(1443, 1430, [0, -1], 90)![1]).toBeLessThan(1345);
+  }, 60_000);
+
+  test('the way round the wall is short: from behind its middle to the court under it in 6 tiles', () => {
+    const STEP = 8;
+    const seen = new Map([['1600,1328', 0]]);
+    const queue: P[] = [[1600, 1328]];
+    for (const [x, y] of queue) for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]] as const) {
+      const at: P = [x + dx, y + dy];
+      if (seen.has(`${at}`) || !boxFree(...bodyAt(...at), open, withLines)) continue;
+      seen.set(`${at}`, seen.get(`${x},${y}`)! + 1);
+      queue.push(at);
+    }
+    const tiles = ((seen.get('1600,1440') ?? Infinity) * STEP) / ART_PX;
+    expect(tiles).toBeGreaterThan(4);
+    expect(tiles).toBeLessThan(8);
+  }, 30_000);
+});
+
 describe('no body caught and no ground shut but the inside of a ring', () => {
   test('a body standing free against a line is never in a pocket: some direction walks on', () => {
     const bad: string[] = [];
