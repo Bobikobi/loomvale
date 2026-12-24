@@ -7,15 +7,17 @@
 import * as Phaser from 'phaser';
 
 import type { TwinSource } from './body-twins';
-import { type AirRules, type BirthPoints, SmokeFlight, airHour, birthPoints, linkTexel, puffTexel } from './race-fx';
+import { type AirRules, type BirthPoints, SmokeFlight, airHour, birthPoints, glowTexel, linkTexel, puffTexel } from './race-fx';
 
 const KEY = 'fx-race-puff';
-/** each of its two drawings across, px: the puff, then the trail's link, with a clear column between them */
+/** each of its three drawings across, px: the puff, the trail's link, the light's glow, with two clear columns between them */
 const SIZE = 32;
 /** art px a world px */
 const ART = 4;
 /** Under the body and over its outline (painted.ts layEdge, half a step under); over the body and its twin (TWIN_STEP). */
 const BEHIND = 0.001;
+/** a light lies under the outline too, or it would turn it grey */
+const BEHIND_OUTLINE = 0.501;
 const BEFORE = 0.001;
 
 /** What the smoke reads of a body: where it stands and the frame it shows. */
@@ -80,10 +82,10 @@ export class RaceSmoke {
 
   private make(air: AirRules): Smoke {
     if (!this.scene.textures.exists(KEY)) {
-      const tex = this.scene.textures.createCanvas(KEY, SIZE * 2 + 2, SIZE)!;
+      const tex = this.scene.textures.createCanvas(KEY, SIZE * 3 + 4, SIZE)!;
       const g = tex.getContext();
-      const data = g.createImageData(SIZE * 2 + 2, SIZE);
-      for (const [n, texel] of [puffTexel, linkTexel].entries()) {
+      const data = g.createImageData(SIZE * 3 + 4, SIZE);
+      for (const [n, texel] of [puffTexel, linkTexel, glowTexel].entries()) {
         const x0 = n * (SIZE + 2);
         for (let y = 0; y < SIZE; y++) {
           for (let x = 0; x < SIZE; x++) {
@@ -101,7 +103,7 @@ export class RaceSmoke {
     const flight = new SmokeFlight(air, this.made++);
     const imgs: Phaser.GameObjects.Image[] = [];
     // made loose, then put into a layer: the scene's list gains the two layers only
-    for (let i = 0; i < flight.count; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY, i < flight.puffs ? 0 : 1).setTint(air.tint));
+    for (let i = 0; i < flight.count; i++) imgs.push(new Phaser.GameObjects.Image(this.scene, 0, 0, KEY, air.light ? 2 : i < flight.puffs ? 0 : 1).setTint(air.tint).setBlendMode(air.light ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL));
     const front = (i: number): boolean => i < flight.puffs && i % air.front === 0;
     return {
       flight,
@@ -126,7 +128,7 @@ export class RaceSmoke {
     // setting a depth has the scene sort its whole list again, the same depth too
     if (s.depth !== src.depth) {
       s.depth = src.depth;
-      s.back.setDepth(src.depth - BEHIND);
+      s.back.setDepth(src.depth - (f.air.light ? BEHIND_OUTLINE : BEHIND));
       s.fore.setDepth(src.depth + BEFORE);
     }
     const w = src.frame.cutWidth;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { AIR_JUMP, ELF_LIGHT, ELF_OUT, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfShare, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
+import { AIR_JUMP, ELF_LIGHT, ELF_OUT, HALO, SMOKE, SmokeFlight, airHour, airOf, birthPoints, elfShare, glowFade, glowTexel, linkTexel, puffFade, puffTexel, raceFxOf } from '../src/race-fx';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lightDepth, lightNow } from '../src/light';
 
 /** Two bones with a gap between them, 16 x 32. */
@@ -225,5 +225,44 @@ describe('the skeleton smoke', () => {
     expect(airHour(HALO, 0)).toBe(0);
     expect(puffFade(0)).toBe(0);
     expect(puffFade(1)).toBe(0);
+  });
+});
+
+describe('the elf halo is a light', () => {
+  const points = birthPoints(body, W, H);
+  /** how bright it is at (`x`, `y`) art px from her soles' middle, all of its glows together */
+  const bright = (f: SmokeFlight, x: number, y: number): number => {
+    let sum = 0;
+    for (let i = 0; i < f.count; i++) sum += f.shade[i]! * HALO.alpha * glowTexel(Math.hypot(f.x[i]! * 4 - x, f.y[i]! * 4 - y) / (f.wide[i]! * 2));
+    return sum;
+  };
+
+  test('its glows come and go so evenly that together they never change', () => {
+    for (const t of [0, 0.013, 0.4, 0.77]) {
+      const sum = Array.from({ length: HALO.puffs }, (_, i) => glowFade((t + i / HALO.puffs) % 1)).reduce((a, b) => a + b, 0);
+      expect(sum).toBeCloseTo(HALO.puffs / 2, 9);
+    }
+  });
+
+  test('is brightest at her body and falls off evenly on both sides, standing and running, at every moment', () => {
+    for (const vx of [0, 1]) {
+      const f = new SmokeFlight(HALO);
+      for (let k = 0; k < 600; k++) {
+        f.step(k * FRAME, k * PACE * vx, 0, points, 8, H, 0.25, 0.25, 4);
+        if (k < 120 || k % 7) continue;
+        for (const side of [-1, 1]) {
+          const out = [6, 10, 14, 18, 22].map((d) => bright(f, side * d, -H / 2));
+          for (let i = 1; i < out.length; i++) expect(out[i]!, `${vx} ${side}`).toBeLessThanOrEqual(out[i - 1]!);
+          expect(out[0]!).toBeGreaterThan(0.1);
+          expect(out[4]!).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  test('keeps to its cost: at most 32 images, 30 art px across, 300,000 screen px', () => {
+    expect(HALO.puffs).toBeLessThanOrEqual(32);
+    expect(Math.max(...HALO.across)).toBeLessThanOrEqual(30);
+    expect(HALO.puffs * (Math.max(...HALO.across) * 3) ** 2).toBeLessThanOrEqual(300_000);
   });
 });

@@ -59,6 +59,8 @@ export interface TrailRules {
 export interface AirRules {
   /** how many puffs a body gives */
   puffs: number;
+  /** Light and not smoke: it is added to what is behind it, its puffs are the round glow (glowTexel) and come and go so evenly that their sum never changes, and it lies under the body's outline. */
+  light?: boolean;
   /** their colour, and the most of it a puff lays */
   tint: number;
   alpha: number;
@@ -118,24 +120,26 @@ export const SMOKE: AirRules = {
   trail: { at: [0.76, 0.58, 0.42], links: 6, lag: [50, 85, 66], tall: 0.5, droop: 6, lean: 2, root: 4, across: [6.5, 2], dark: [0.55, 0.14], upright: 0.6, wave: 1500, bend: 2.5, breath: 0.2, root_ms: 90 },
 };
 
-/** Its twin about the elf: pale, light and slow. It rises a little, stands round the whole of her and not only the upper part, follows her softly and leaves no trail; nothing of it by day. */
+/** The elf's halo is the light itself, glowing a little (the owner, 24.12): brightest at her body and falling off evenly, moving slowly and always, with no puff to be seen; nothing of it by day. */
 export const HALO: AirRules = {
-  puffs: 48,
-  tint: 0xc9d8f4,
-  alpha: 0.17,
-  life: 2400,
-  fall: -5,
-  out: 3,
-  across: [13, 18],
+  puffs: 30,
+  light: true,
+  tint: 0xbed4ff,
+  alpha: 0.1,
+  life: 4200,
+  fall: -3,
+  out: -4,
+  across: [28, 28],
   sway: 2,
   tilt: 0,
   turns: 5200,
   day: 0,
-  front: 3,
-  frontShare: 0.3,
-  low: [0.02, 0.14],
-  lag: 60,
-  over: 0.5,
+  front: 5,
+  frontShare: 0.25,
+  // her feet too
+  low: [-0.05, 0],
+  lag: 20,
+  over: 1,
   draw: 220,
   close: 0.8,
 };
@@ -154,7 +158,7 @@ const GOING = 24;
 /** a move longer than this in one frame (world px) is a jump, not a walk: the smoke starts over at the new place */
 export const AIR_JUMP = 32;
 
-/** The two drawings the smoke is made of, as a darkness 0 to 1 at `r` of the half width: a soft round puff, */
+/** The three drawings an air is made of, as a darkness 0 to 1 at `r` of the half width: a soft round puff, */
 export function puffTexel(r: number): number {
   const q = Math.max(0, Math.min(1, (1 - r) / 0.8));
   return q * q * (3 - 2 * q);
@@ -162,6 +166,12 @@ export function puffTexel(r: number): number {
 /** and a trail's link, whose edge can be read. */
 export function linkTexel(r: number): number {
   return Math.max(0, Math.min(1, (1 - r) / 0.35));
+}
+
+/** The elf's round glow: no flat middle and no edge, so many of them add up to one light. */
+export function glowTexel(r: number): number {
+  const q = Math.max(0, 1 - r * r);
+  return q * q;
 }
 
 /** The share of its strength an air has at a night of `night` (0 by day to 1): its row's by day, whole in the dark. */
@@ -210,6 +220,11 @@ function draw(a: number, b: number): number {
 /** A puff's darkness over its life, 0 to 1: in over `come`, then out in a straight line. */
 export function puffFade(age: number): number {
   return age < COME ? age / COME : (1 - age) / (1 - COME);
+}
+
+/** A glow's strength over its life: evenly spaced ones always add up to the same. */
+export function glowFade(age: number): number {
+  return Math.sin(Math.PI * age) ** 2;
 }
 
 /**
@@ -345,7 +360,7 @@ export class SmokeFlight {
       const up = (soles - this.y[i]!) / tall;
       // the thinning goes by the height before the tilt, so a side that hangs lower also ends lower
       this.y[i] = this.y[i]! + Math.max(0, this.side[i]! * tilt);
-      this.shade[i] = puffFade(age) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (i % R.front === 0 ? R.frontShare : 1);
+      this.shade[i] = (R.light ? glowFade(age) : puffFade(age)) * Math.max(0, Math.min(1, (up - R.low[0]) / (R.low[1] - R.low[0]))) * (i % R.front === 0 ? R.frontShare : 1);
     }
   }
 
