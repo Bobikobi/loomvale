@@ -1,4 +1,4 @@
-import { OWN_FIRE } from '@game/kernel';
+import { OWN_FIRE, campTile, newState } from '@game/kernel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { campAir, type AirSource } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
@@ -8,7 +8,10 @@ import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
+import { sound } from '../src/audio';
 import { WorldScene } from '../src/scenes/world';
+import { FIRE_RANGE, soundscape } from '../src/soundscape';
+import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, { get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub, apply: () => stub });
@@ -254,6 +257,47 @@ describe('the scene’s fire response', () => {
     hold.add('air');
     world.rainHeard = -1;
     expect(world.rainOnFires()).toBe(1);
+  });
+
+  it('hisses at the built camp fire in a heavy rain, as near as the fire itself sounds, and is quiet there when dry, in a pause and out of earshot', () => {
+    const { world, session } = scene();
+    const b = loadBundle();
+    const [fx, fy] = campTile(b, 'fire')!;
+    const id = Object.entries(b.camps).find(([, c]) => c.slot === 'fire')![0];
+    // the camp of a new player, its fire built and no other fire burning
+    const state = { ...newState(b, 7), tick: 0 };
+    state.player.camp = [id];
+    Object.assign(session, { state, tick: 0 });
+    Object.assign(world, { b, hearThreats: () => {}, crackleGain: () => 1 });
+    const hiss = vi.spyOn(sound, 'hiss').mockImplementation(() => {});
+    const heard = (dx: number, rain: number): number => {
+      world.player = { x: (fx + 0.5 + dx) * T, y: (fy + 1) * T };
+      world.rainNow = rain;
+      world.hearPlace(session);
+      return hiss.mock.lastCall![0];
+    };
+    expect(heard(0, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss, 6);
+    expect(heard(5, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss * soundscape(b, state as never, 0, fx + 5.5, fy + 0.5).fire.level, 6);
+    expect(heard(5, 1)).toBeLessThan(FIRE_ANSWER_LOOK.rainHiss);
+    // it comes from the fire's own side
+    const beside = soundscape(b, state as never, 0, fx + 5.5, fy + 0.5);
+    expect(beside.fire.pan).toBeLessThan(0);
+    expect(hiss.mock.lastCall![1]).toBe(beside.fire.pan);
+    expect(heard(0, 0)).toBe(0);
+    // out of its earshot it adds nothing to what a stone bowl there says
+    const away = heard(FIRE_RANGE[1] + 1, 1);
+    state.player.camp = [];
+    expect(heard(FIRE_RANGE[1] + 1, 1)).toBe(away);
+    // and there the side is the bowl's
+    const bowl = soundscape(b, state as never, 0, fx + 0.5 + FIRE_RANGE[1] + 1, fy + 0.5).crackle;
+    expect(bowl.bowl && away > 0).toBe(true);
+    expect(hiss.mock.lastCall![1]).toBe(bowl.pan);
+    // a fire nobody has built is silent
+    expect(heard(0, 1)).toBe(0);
+    state.player.camp = [id];
+    world.fireAnswersPaused = true;
+    expect(heard(0, 1)).toBe(0);
+    hiss.mockRestore();
   });
 
   it('keeps the painted low tongue visible and eases it and the steam through rain and back at night', () => {

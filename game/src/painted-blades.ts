@@ -293,29 +293,38 @@ export class PaintedBlades {
   /**
    * A fallen log's seat: the log's own lower edge drawn again, one px of the sheet at a time, as a dark line that fades into the grass (SEAT: darkest at the edge, gone in a few px), multiplied in the
    * hour's shadow tint under the log. Baked once per drawing from its alpha; it follows a tilted log's edge where the old round ellipse stood under its middle only, and stopped short of the sheet's
-   * empty rows (the log floated, owner 07.12).
+   * empty rows (the log floated, owner 07.12). True when the shade's picture was baked now; without `mayBake` a thing whose picture is not there yet waits.
    */
-  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }): void {
+  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }, mayBake = true): boolean {
     const world = this.world;
-    if (!world) return;
+    if (!world) return false;
     const f = o.frame;
     let m = this.maskOf(f);
-    if (!m || this.seats.has(o)) return;
-    // a standing tree on stone: only its root band casts the line (the crown's underside gets none), and the shade lies under its faded base px too
+    if (!m || this.seats.has(o)) return false;
+    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
+    const from = under?.from ?? 0;
+    const whole = m.h;
     if (under) {
-      const d = m.d.slice();
-      d.fill(0, 0, under.from * m.w);
-      for (const i of under.open) d[i] = 0;
-      m = { w: m.w, h: m.h, d };
+      const d = m.d.slice(from * m.w);
+      for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
+      m = { w: m.w, h: m.h - from, d };
     }
     const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
-    if (!world.textures.exists(key)) this.makeSeat(world, key, m);
+    const fresh = !world.textures.exists(key);
+    if (fresh && !mayBake) return false;
+    if (fresh) this.makeSeat(world, key, m);
     const h = m.h + SEAT.pad;
-    const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * m.h) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     // a tree's seat shows only while the tree stands in that drawing: a stump after the axe casts none
     im.setData('of', f.texture.key);
     world.noCast.add(im);
     this.seats.set(o, im);
+    return fresh;
+  }
+
+  /** Whether a thing has its shade. */
+  seated(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+    return this.seats.has(o);
   }
 
   /** Whether a placed sprite stands in the grass and gets the grass's own height as its foot band: a plate bush, tree, rock or snag, or a kit prop (not a log, which lies). */

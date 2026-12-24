@@ -11,7 +11,7 @@ vi.mock('phaser', () => {
   return new Proxy(known as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
 const shown: (number | undefined)[] = [];
-vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), retex: (_s: unknown, _k: string, frame?: number) => void shown.push(frame), kitSprite: () => ({ setOrigin() { /* the figure */ } }) }));
+vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), retex: (_s: unknown, _k: string, frame?: number) => void shown.push(frame), kitSprite: () => ({ x: 0, y: 0, setOrigin() { return this; } }) }));
 const opened = vi.fn(() => new Promise<void>(() => undefined));
 vi.mock('../src/ui/panels', async (real) => ({ ...(await real<object>()), openDaySummary: () => opened() }));
 vi.mock('@game/kernel', async (real) => ({ ...(await real<object>()), isSafe: () => true, walkStepMs: () => 364 }));
@@ -24,7 +24,7 @@ function figure(frames: number, stride: boolean) {
   const body = { walked: 0, moving: false, frame() { /* the test moves it */ } };
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
     b: { sprites: { walk: info } } as unknown as Bundle, world: { playerFrame: () => ({ key: 'walk', flip: false }) }, textures: { exists: () => false },
-    player: { setFlipX() {}, setOrigin() {} }, body, facing: 'up', look: 'up', drawBody() {}, canControl: () => false, atDoor: () => false, facesCounter: () => false,
+    player: { setFlipX() {}, setOrigin() {} }, body, facing: 'up', look: 'up', drawBody() {}, canControl: () => false, atDoor: () => false,
   }) as unknown as { faceFrame(): void; walk(s: unknown, delta: number): void };
   const at = (walked: number) => { body.walked = walked; body.moving = true; room.walk({ state: {} }, 16); return shown.at(-1); };
   return { room, at };

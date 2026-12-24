@@ -37,6 +37,7 @@ const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'chec
   sleep: { t: 'sleep', place: 'a', at },
   craft: { t: 'craft', recipe: 'a', at },
   eat: { t: 'eat', item: 'a' },
+  treat: { t: 'treat', npc: 'a', at },
   feed: { t: 'feed', fire: 'a', item: 'a', at },
   kindle: { t: 'kindle', fire: at, at },
   buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
