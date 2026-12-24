@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayLit, dayWeight } from '../src/day-light';
 import { applyGrade, gradeAt } from '../src/grade-shader';
-import { waterHold, waterHoldTwilight } from '../src/look';
+import { groundLightOf, waterHold, waterHoldTwilight } from '../src/look';
 import type { LightRow, Lit } from '../src/painted';
 import { lightRowsOf, litAt } from '../src/painted-table';
 import { stillLightOf } from '../src/waterstill';
@@ -49,6 +49,25 @@ describe('a light row may name the still water\'s twilight hold', () => {
       const c = riverAt(rows, m);
       c.forEach((v, i) => expect(Math.abs(v - p[i]!)).toBeLessThanOrEqual(1));
       p = c;
+    }
+  });
+});
+
+describe('the light ground does not burn by day', () => {
+  /** the ground before any light, read back from the game's frames of 10:00: the paving's lightest tenth and the open sand */
+  const seen = (own: readonly number[], m: number): number[] =>
+    applyGrade(own.map((v, i) => Math.min(1, v * groundLightOf(lit(rows, m)).flat[i]!)) as [number, number, number], gradeAt(rows, m)).map((v) => v * 255);
+
+  it('the paving\'s lightest stones stay under white in every channel, 08:30 to 16:00 (they stood at 255 before)', () => {
+    for (let m = 510; m <= 960; m += 10) expect(Math.max(...seen([0.768, 0.611, 0.46], m))).toBeLessThan(251);
+  });
+
+  it('the open sand keeps a step between its red and its green, so it reads as sand and not as white or yellow', () => {
+    for (let m = 510; m <= 960; m += 10) {
+      const [r, g, b] = seen([0.845, 0.738, 0.435], m);
+      expect(g).toBeLessThan(236);
+      expect(r! - g!).toBeGreaterThan(5);
+      expect(b).toBeLessThan(g! * 0.6);
     }
   });
 });
