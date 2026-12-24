@@ -48,6 +48,7 @@ import {
   gaitStepMs,
   type Gait,
   sheetGrid,
+  skyNumber,
   treasureKind,
   windowOpen,
   type WorkKind,
@@ -159,9 +160,11 @@ import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
 import { DayAir } from '../day-air';
-import { eveningOf, eveningShows } from '../evening';
+import { eveningShows } from '../evening';
+import { RealDate } from '../real-date';
+import { seasonOf } from '../season';
 import { isOvercast } from '../painted-sun';
-import { type GradedRow, eveningRowsOf } from '../painted-table';
+import { type GradedRow, eveningRowsOf, lightRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
@@ -641,9 +644,10 @@ export class WorldScene extends Phaser.Scene {
   private hurtEdge: Phaser.GameObjects.Image | undefined;
   /** the painted valley's one grade pass over the whole frame (painted-grade.ts); none on the classic door */
   private grade: GradePass | undefined;
-  /** the land's rows for each evening, built once, and the ones of the day's own evening (evening.ts), with the day, the sky and the clouds they were chosen by */
-  private evenings: ReturnType<typeof eveningRowsOf> | undefined;
-  private gradeRows: ReturnType<typeof eveningRowsOf>['calm'] | undefined;
+  /** the land's rows on the day's own evening (evening.ts), with the day, the sky and the clouds they were chosen by */
+  private gradeRows: GradedRow[] | undefined;
+  /** the real date, for the season of the evening */
+  private realDate: RealDate | undefined;
   private eveningDay = -1;
   private eveningSky: WeatherName | undefined;
   private eveningCloud = -1;
@@ -3269,7 +3273,7 @@ export class WorldScene extends Phaser.Scene {
     const m = app.painted;
     if (!g || !m) return;
     const cam = this.cameras.main;
-    const rows = (this.gradeRows ??= (this.evenings ??= eveningRowsOf(m.scene)).calm);
+    const rows = (this.gradeRows ??= lightRowsOf(m.scene) as GradedRow[]);
     const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
     const v = cam.worldView;
@@ -5587,7 +5591,9 @@ export class WorldScene extends Phaser.Scene {
     this.eveningSky = sky;
     this.eveningCloud = cloud;
     this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
-    this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
+    const date = (this.realDate ??= new RealDate(this.b.params.day_length_ms));
+    // the world's own number of the day, not the player's: everyone under one sky has one evening
+    this.gradeRows = eveningRowsOf(m.scene, seasonOf(date.at(s.tick)), skyNumber(s.state, day), sky, cloud);
   }
 
   private shadeFor(s: GameSession): void {

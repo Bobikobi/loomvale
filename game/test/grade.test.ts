@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import lightTables from '../src/painted-light.json';
-import { eveningRowsOf } from '../src/painted-table';
+import { lightRowsOf, YEAR_EVENINGS, yearEveningRowsOf, type GradedRow } from '../src/painted-table';
 import { GRADE_FS, IDENTITY_GRADE, SECOND_CENTRES_DEG, applyGrade, figureRect, gradeAt, gradeTop, gradeTopOf, gradeBetween, gradeOf, isIdentity, waterWeight, type GradeRow } from '../src/grade-shader.js';
 
 /**
@@ -307,7 +307,8 @@ describe('by day the figure keeps her own colour through the grade', () => {
 });
 
 describe("in the evening the figure takes the hour's light", () => {
-  const sets = eveningRowsOf({ id: 'valley-v1' });
+  const valley = { id: 'valley-v1' };
+  const sets: Record<string, GradedRow[]> = { calm: lightRowsOf(valley) as GradedRow[], ...Object.fromEntries(YEAR_EVENINGS.map((n) => [n, yearEveningRowsOf(valley, n)])) };
   const SKIN = [[222, 124, 45], [167, 74, 21], [110, 45, 18]].map((c) => c.map((v) => v / 255) as [number, number, number]);
   const STONE: [number, number, number] = [214 / 255, 159 / 255, 96 / 255];
   /** the most any channel moves from the minute before to `m`, of 255, over the pool's two ends */
@@ -329,9 +330,11 @@ describe("in the evening the figure takes the hour's light", () => {
     test(`${name}: no minute of the day moves her skin by a step`, () => {
       for (const c of SKIN) {
         for (let m = 0; m < 1440; m++) {
-          // the grey evening turns the whole picture to the row of 20:00 in half an hour, the ground at 3.8 a minute: there she may pass 3, up to 4.1, but only with the pale stone beside her
-          const turns = name === 'cold' && m > 1170 && m <= 1200;
-          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.1, step(rows, STONE, m) + 0.3)) : 3);
+          // An evening is held whole to 19:30 and the plain row of 20:00 is another picture, so the whole frame turns in that half hour: there she may pass 3, but only with the pale stone
+          // beside her, at most 0.4 over it and 4.5 in all. The picked overcast evening measures 4.40 and 0.36 (the old grey one, for which the bar was 4.1 and 0.3, was slower); the look lead
+          // allowed it on 24.12.2026 and closed it there: an evening that goes over 4.5 gets a softer turn, not a wider bar.
+          const turns = m > 1170 && m <= 1200;
+          expect(step(rows, c, m), `${c} at ${m}`).toBeLessThanOrEqual(turns ? Math.max(3, Math.min(4.5, step(rows, STONE, m) + 0.4)) : 3);
         }
       }
     });
