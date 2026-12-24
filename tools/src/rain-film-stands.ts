@@ -22,11 +22,11 @@ export interface RainStand {
 
 /**
  * Found on 24.12 by the kernel over 24 places and 34 moments of the day (find-rain-stand.test.ts): no picture of the valley holds the calm ways of more than two of the four kinds to their trees, so there are two stands and
- * the four kinds between them. In both nothing hides an animal at its tree and no two set off in one picture.
+ * the four kinds between them. In both nothing hides an animal at its tree and no two set off in one picture. The pictures stand a little lower than the search had them: on the first stills the deer at its tree was cut by the lower edge.
  */
 export const STANDS: RainStand[] = [
-  { name: 'deer-and-sparrow', stand: [16, 22], minute: 720, wait: 15, look: [6, 11.31], cast: { roe: 16, sparrow: 28 }, crop: { x: 192, w: 1344 } },
-  { name: 'hare-and-crow', stand: [4, 3], minute: 720, wait: 15, look: [25, 18.31], cast: { hare: 35, crow: 31 }, crop: { x: 480, w: 1440 } },
+  { name: 'deer-and-sparrow', stand: [16, 22], minute: 720, wait: 15, look: [6, 12.1], cast: { roe: 16, sparrow: 28 }, crop: { x: 192, w: 1344 } },
+  { name: 'hare-and-crow', stand: [4, 3], minute: 720, wait: 15, look: [25, 18.9], cast: { hare: 35, crow: 31 }, crop: { x: 480, w: 1440 } },
 ];
 
 /** The rain lasts this long, and the film goes on this long after its last drop: a first minute of each, with the two seconds before the drops end. */
