@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
 
-import { AIR_DIALS, VALLEY_AIR, airAt, airCard, moonFace, newAir, spellsOf, sunOf, type Air, type Sky, type SkyDay } from '../src/air';
+import { RegionCard, type RegionCardDef } from '@game/schema';
+import { airAt, airCard, moonFace, newAir, spellsOf, sunOf, type Air, type Dial, type Sky, type SkyDay } from '../src/air';
 import { THUNDER_RAIN } from '../src/audio/nature-schedule';
 import { OVERCAST } from '../src/painted-sun';
 import { FOG_DAY_FLOOR } from '../src/rain';
@@ -20,13 +21,56 @@ const DATE = Date.UTC(2026, 11, 23);
 const light = JSON.parse(readFileSync(join(REPO_ROOT, 'game/src/painted-light.json'), 'utf8')) as { worlds: Record<string, { rows: { minute: number; elev: number; wind?: Record<string, number[]> }[] }> };
 const ROWS = light.worlds['river']!.rows;
 
+const MAP = (JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')) as { map: { card: string; cards: RegionCardDef[] } }).map;
+const VALLEY = MAP.cards.find((c) => c.id === MAP.card)!;
+const VALLEY_AIR = airCard(VALLEY);
+
+/** Where each of the valley's dials comes from: `today` is the game's own number now, `decided` is written in a decision or a design page, and one that waits is a starting number nothing reads. */
+const FROM: Readonly<Record<Exclude<Dial, 'look.rain' | 'look.fog'>, string>> = {
+  'fog.floor': "today: rain.ts FOG_DAY_FLOOR",
+  'light.overcast': "today: painted-sun.ts OVERCAST",
+  'light.deck': "today: sky.ts, the heaviest cloud bucket",
+  'light.fall_from': "waits for the strip",
+  'storm.rain': "today: nature-schedule.ts THUNDER_RAIN",
+  'storm.share': "decided: one rain day in three as a starting number (the manager, 23.12)",
+  'night.dark': "decided: NATURE 5, the night rule",
+  'night.dusk_sun': "waits for the strip",
+  'moon.lift': "decided: NATURE 5, a full moon takes the night from 92% to 88%",
+  'dim.cloud': "waits for the strip",
+  'dim.rain': "decided: NATURE 4, rain takes 30% of the day",
+  'dim.storm': "decided: NATURE 4, a storm takes 40%",
+  'dim.cap': "waits for the strip",
+  'wind.strength': "today: the one wind of every row of the light table, taken as 1",
+  'wind.from': "today: the light table, the way the gust travels (0.97, 0.24)",
+  'wind.front': "waits for the strip",
+  'wind.storm': "waits for the strip",
+  'wind.gust': "waits for the strip",
+  'clear.cloudless': "today: sky.ts, half the valley days carry no cloud",
+  'clear.grey': "waits for the strip",
+  'clear.windy': "waits for the strip",
+  'spell.gather': "waits for the strip",
+  'spell.wind_lead': "waits for the strip",
+  'spell.hush': "waits for the strip",
+  'spell.onset_min': "waits for the strip",
+  'spell.onset_max': "waits for the strip",
+  'spell.clear_min': "waits for the strip",
+  'spell.clear_max': "waits for the strip",
+  'spell.dry_min': "waits for the strip",
+  'spell.dry_max': "waits for the strip",
+  'spell.deck': "waits for the strip",
+  'rain.peak_min': "waits for the strip",
+  'mist.after_rain': "waits for the strip",
+  'haze.max': "waits for the strip",
+  'warm.day': "waits for the strip",
+};
+
 /** A sky of the test's own: the kernel owns the word, so here a day's word is drawn from the card's odds by a plain hash. */
 function dayAt(n: number, seed = 7): SkyDay {
   let h = (Math.imul(n + 1000, 0x9e3779b1) ^ Math.imul(seed, 0x85ebca6b)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = (h ^ (h >>> 12)) >>> 0;
   const roll = h % 10_000;
-  const word = roll < VALLEY_AIR['odds.rain'] ? 'rain' : roll < VALLEY_AIR['odds.rain'] + VALLEY_AIR['odds.fog'] ? 'fog' : 'clear';
+  const word = roll < VALLEY.weather.rain ? 'rain' : roll < VALLEY.weather.rain + VALLEY.weather.fog ? 'fog' : 'clear';
   return { word, draw: Math.imul(h, 0xc2b2ae35) >>> 0 };
 }
 const skyOn = (n: number, seed = 7): Sky => ({ dayLengthMs: D, rows: ROWS, ago: dayAt(n - 2, seed), yesterday: dayAt(n - 1, seed), today: dayAt(n, seed), tomorrow: dayAt(n + 1, seed) });
@@ -34,28 +78,18 @@ const skyOn = (n: number, seed = 7): Sky => ({ dayLengthMs: D, rows: ROWS, ago: 
 const at = (tick: number, out: Air = newAir(), card = VALLEY_AIR): Air => airAt(skyOn(Math.floor(tick / D)), card, tick, DATE, out);
 
 describe('the card', () => {
-  test('a world that writes nothing gets the valley, number for number', () => {
-    expect(airCard({})).toEqual(VALLEY_AIR);
-    for (const [key, min, max, valley] of AIR_DIALS) {
-      expect(VALLEY_AIR[key], key).toBe(valley);
-      expect(valley >= min && valley <= max, `${key} lies in its own range`).toBe(true);
-    }
-  });
-
-  test('an unknown dial and a value out of range are refused by name', () => {
-    expect(() => airCard({ 'odds.snow': 100 })).toThrow('no dial is called "odds.snow"');
-    expect(() => airCard({ 'fog.floor': 1.5 })).toThrow('"fog.floor" is 1.5, outside 0 to 1');
-    expect(() => airCard({ 'odds.rain': Number.NaN })).toThrow('"odds.rain"');
-    expect(airCard({ 'odds.rain': 500 })['odds.rain']).toBe(500);
+  test('the map\'s own card holds every dial, and a region lays its own over them', () => {
+    const groups = RegionCard.properties.air.properties as Record<string, { properties: Record<string, { minimum: number; maximum: number }> }>;
+    const names = Object.entries(groups).flatMap(([group, g]) => Object.keys(g.properties).map((key) => `${group}.${key}`));
+    expect(Object.keys(VALLEY_AIR).sort()).toEqual([...names, 'look.rain', 'look.fog'].sort());
+    expect(Object.keys(FROM).sort()).toEqual(names.sort());
+    const { air: _air, ...bare } = VALLEY;
+    expect(airCard(VALLEY, bare)).toEqual(VALLEY_AIR);
+    const dry = airCard(VALLEY, { ...bare, look: { rain: 600, fog: 1300 }, air: { spell: { dry_max: 4000 } } });
+    expect(dry).toEqual({ ...VALLEY_AIR, 'look.rain': 0.6, 'look.fog': 1.3, 'spell.dry_max': 4 });
   });
 
   test("today's own numbers come out of the card", () => {
-    const map = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')) as { map: { cards: { id: string; weather: { rain: number; fog: number }; look: { rain: number; fog: number } }[] } };
-    const valley = map.map.cards.find((c) => c.id === 'valley-floor')!;
-    expect(VALLEY_AIR['odds.rain']).toBe(valley.weather.rain);
-    expect(VALLEY_AIR['odds.fog']).toBe(valley.weather.fog);
-    expect(VALLEY_AIR['look.rain']).toBe(valley.look.rain);
-    expect(VALLEY_AIR['look.fog']).toBe(valley.look.fog);
     expect(VALLEY_AIR['fog.floor']).toBe(FOG_DAY_FLOOR);
     expect(VALLEY_AIR['light.overcast']).toBe(OVERCAST);
     expect(VALLEY_AIR['light.deck']).toBe(CLOUD_BUCKETS[CLOUD_BUCKETS.length - 1]);
@@ -72,9 +106,9 @@ describe('the card', () => {
     // half the valley's days carry no cloud: the share of sky.ts over a thousand days, within a tenth
     let cloudless = 0;
     for (let d = 0; d < 1000; d++) if (cloudCover(d) < CLOUD_BUCKETS[1]) cloudless++;
-    expect(Math.abs(cloudless - VALLEY_AIR['clear.cloudless'])).toBeLessThan(100);
+    expect(Math.abs(cloudless - 1000 * VALLEY_AIR['clear.cloudless'])).toBeLessThan(100);
     // every dial says where its value is from
-    for (const [key, , , , from] of AIR_DIALS) expect(/^(today: |decided: |waits for the strip$)/.test(from), key).toBe(true);
+    for (const [key, from] of Object.entries(FROM)) expect(/^(today: |decided: |waits for the strip$)/.test(from), key).toBe(true);
   });
 });
 
@@ -107,7 +141,7 @@ describe('one air', () => {
     const out = newAir();
     const seen = { rain: 0, fog: 0, clear: 0 };
     const bad: string[] = [];
-    const floor = VALLEY_AIR['fog.floor'] * (VALLEY_AIR['look.fog'] / 1000) - 1e-9;
+    const floor = VALLEY_AIR['fog.floor'] * VALLEY_AIR['look.fog'] - 1e-9;
     for (let n = 0; n < 1000; n++) {
       const sky = skyOn(n);
       const word = sky.today.word;
@@ -183,7 +217,7 @@ describe('one air', () => {
     const out = newAir();
     const bad: string[] = [];
     // On the valley's card the two meet on about one rain day in 600, so the test takes a card whose rain leaves slowly and whose wind leads long
-    const slow = airCard({ 'spell.clearMin': 3, 'spell.clearMax': 3, 'spell.windLead': 3 });
+    const slow = airCard(VALLEY, { ...VALLEY, air: { spell: { clear_min: 3000, clear_max: 3000, wind_lead: 3000 } } });
     let met = 0;
     for (let i = 1; i <= 200; i++) {
       const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: { word: 'clear', draw: 5 }, yesterday: { word: 'clear', draw: 6 }, today: { word: 'rain', draw: i * 7919 }, tomorrow: { word: 'rain', draw: i * 104_729 + 1 } };
@@ -206,7 +240,7 @@ describe('one air', () => {
     const bare = [...Array(200).keys()].find((d) => [12, 14, 16, 18].every((h) => airAt({ dayLengthMs: D, rows: ROWS, ago: clear(5), yesterday: clear(6), today: clear(d), tomorrow: clear(d) }, VALLEY_AIR, h * HOUR, DATE, out).cloud < 0.13))!;
     expect(bare).toBeGreaterThanOrEqual(0);
     for (const gather of [0.5, 0.75, 1]) {
-      const card = airCard({ 'spell.gather': gather });
+      const card = airCard(VALLEY, { ...VALLEY, air: { spell: { gather: gather * 1000 } } });
       const sky: Sky = { dayLengthMs: D, rows: ROWS, ago: clear(5), yesterday: clear(6), today: clear(bare), tomorrow: { word: 'rain', draw: 14 } };
       const wrong: string[] = [];
       let last = 0;
@@ -245,7 +279,7 @@ describe('one air', () => {
       for (let m = 15; m < 1440; m += 30) {
         const a = at(n * D + m * MINUTE, out);
         expect(Math.abs(a.light * 20 - Math.round(a.light * 20))).toBeLessThan(1e-9);
-        if (a.cloud <= VALLEY_AIR['light.fallFrom']) {
+        if (a.cloud <= VALLEY_AIR['light.fall_from']) {
           expect(a.light).toBe(1);
           clear++;
         }

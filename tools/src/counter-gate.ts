@@ -3,7 +3,7 @@
  *
  *   pnpm counter:gate [--dist game/dist] [--scenes town-noon,town-night] [--frames 90] [--runs 1] [--baseline tools/counter-baseline.json] [--update] [--json FILE]
  *
- * It loads the painted page ONCE and walks every scene inside it (tools/src/counter-record.ts): she is set down at the scene's place, the hour is set, and a fixed number of frames is
+ * It loads the painted page afresh for every scene (tools/src/counter-record.ts): she is set down at the scene's place, the hour is set, and a fixed number of frames is
  * recorded under the stepped clock (tools/src/stepped-clock.ts: a frame is a step of 1000/60 ms of game time, the layers that move on their own are held, `Math.random` is seeded), so the counts
  * of a frame are those of the same moment of game time on every run and do not depend on how fast the machine draws. It compares the counters a frame did (feel-counters.ts: draw calls,
  * texture binds, framebuffers made) with the committed baseline (`tools/counter-baseline.json`, one row of counters a scene).
@@ -107,6 +107,11 @@ export function medianRow(rows: readonly Row[]): Row {
     if (xs.length > 0) out[key] = round(median([...xs].sort((a, b) => a - b)));
   }
   return out;
+}
+
+/** What `--json` writes: each scene's median, and under `each` every run it was taken from (the night's history keeps one row a run). */
+export function gateFile(frames: number, runs: number, each: Readonly<Record<string, readonly Row[]>>) {
+  return { frames, runs, scenes: Object.fromEntries(Object.entries(each).map(([scene, rows]) => [scene, medianRow(rows)])), each };
 }
 
 export interface Finding {
@@ -241,7 +246,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   process.env.E2E_GPU ??= '1';
   const runs: Record<string, Row[]> = Object.fromEntries(a.scenes.map((sc) => [sc, [] as Row[]]));
   for (let n = 1; n <= a.runs; n++) {
-    // one page load a run, every scene walked through inside it (counter-record.ts)
+    // a fresh page a scene (counter-record.ts)
     try {
       const logs = await recordCounters({ dist: a.dist, scenes: a.scenes, frames: a.frames, ...(a.warm !== undefined ? { warmSteps: a.warm } : {}), ...(a.viewport ? { viewport: a.viewport } : {}), label: `run ${n}/${a.runs}` });
       for (const scene of a.scenes) {
@@ -257,7 +262,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
   }
   const measured: Record<string, Row> = Object.fromEntries(a.scenes.map((sc) => [sc, medianRow(runs[sc]!)]));
-  if (a.json) writeFileSync(a.json, `${JSON.stringify({ frames: a.frames, runs: a.runs, scenes: measured }, null, 2)}\n`);
+  if (a.json) writeFileSync(a.json, `${JSON.stringify(gateFile(a.frames, a.runs, runs), null, 2)}\n`);
   if (a.update) {
     const old = readBaseline(a.baseline);
     const next: Baseline = { note: `taken ${new Date().toISOString().slice(0, 10)} on build ${process.env.GIT_COMMIT ?? 'of the working tree'}, ${a.runs} run${a.runs === 1 ? '' : 's'} a scene, median`, scenes: { ...(old?.scenes ?? {}), ...measured } };

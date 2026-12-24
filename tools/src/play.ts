@@ -90,6 +90,26 @@ export function rewardItems(rewards: readonly { items?: readonly { item: string;
   return new Set(rewards.flatMap((r) => (r.items ?? []).flatMap((s) => (s.instead === undefined ? [s.item] : [s.item, s.instead]))));
 }
 
+/** Items some source gives, with the sources named: found, made, bought, a quest's reward, a pocket's ground, a creature's drop. */
+export function itemSources(b: Bundle): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const add = (item: string | undefined, how: string) => {
+    if (item === undefined) return;
+    if (!out.has(item)) out.set(item, new Set());
+    out.get(item)!.add(how);
+  };
+  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
+  for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
+  for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
+  for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');
+  for (const s of Object.values(b.shops)) for (const o of s.sells) add(o.item, 'bought');
+  for (const q of Object.values(b.quests)) for (const i of rewardItems([q.reward])) add(i, 'quest reward');
+  for (const e of Object.values(b.expeditions)) for (const i of rewardItems([e.reward])) add(i, 'expedition reward');
+  for (const p of Object.values(b.pockets)) for (const g of p.ground ?? []) add(g.item, 'wake ground');
+  for (const k of Object.values(b.map.creatures?.kinds ?? {})) for (const d of k.hunt?.drops ?? []) add(d.item, 'hunted');
+  return out;
+}
+
 /**
  * Where a quest step is on the map, for the kinds of step that name a place: a visit's slot, a restore's slot, a build's camp
  * tile, a riddle's props and its answer (the slot to stand in, or the dig spot's slot), and a tend step's fire.

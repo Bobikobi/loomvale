@@ -1,7 +1,7 @@
 /**
  * The hand that holds a work tool (DECISIONS 2026-12-20, "Work clips can carry their action's tool on the existing hand track"): every frame
  * of a fell sheet names a point of the drawn hand, so the axe is never hung on air. A point is held when the 3 x 3 px round it are all drawn
- * and lit skin or bone lies within 3 px. It cannot tell a hand from a lit chest, and it does not judge the lean or the layer: those were read by
+ * and at least 9 px of lit skin or bone lie within 3 px of it. It cannot tell a hand from a lit chest, and it does not judge the lean or the layer: those were read by
  * eye, frame by frame. It catches a point that a changed sheet leaves on air or on the outline.
  */
 import { readFileSync } from 'node:fs';
