@@ -1241,6 +1241,8 @@ export class PaintedMount {
   private waterReach?: WaterReach;
   /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
   private ground?: GroundKinds;
+  /** the land's file of the trees its animals shelter at (painted-wild.ts crownTiles reads it), when it has one */
+  shelter?: unknown;
   private waterMask?: WaterMask;
   /** the swimmers' dry tiles and the field they were read from (dryTiles) */
   private dryFor?: { of: WaterReach | undefined; tiles: number[] };
@@ -7414,6 +7416,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const ground = sideFile('ground.json', 'rain lands by the map\'s tile tags');
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
+  const shelter = sideFile('shelter.json', 'no animal goes to a tree from the rain');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
@@ -7437,6 +7440,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setStand(await stand);
   mount.setGround(await ground);
   mount.setWalls(await walls);
+  mount.shelter = await shelter;
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);

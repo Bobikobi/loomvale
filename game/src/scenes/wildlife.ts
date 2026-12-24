@@ -14,7 +14,7 @@ import type { Dir } from '../input';
 import { baseOf, baseScale, kitSprite, retex, setRel } from '../kitart';
 import type { Crown } from '../painted-wild';
 import { BIRD_HEIGHT, isWildBird, type WildEased, type WildFlight, type WildTurn, type WildVerb, crownOver, wildCrownPlacement, wildDrawnAt, wildFlightAt, wildFlightEase, wildFlightLift, wildFlightPlacement, wildFlightSettle, wildGridPx, wildIdleElapsed, wildPose, wildSheet, wildRuns, wildSplitSheets, wildTurnDir } from '../wild-view';
-import { atDevice, CARDS, type Chaser, chase, moving, viewDir, walkCap } from '../wild-motion';
+import { atDevice, CARDS, type Chaser, chase, leanOn, moving, viewDir, walkCap } from '../wild-motion';
 
 interface Drawn {
   spr: Phaser.GameObjects.Sprite;
@@ -33,6 +33,8 @@ interface Drawn {
   body?: Chaser;
   /** the scene clock the body was last stepped at */
   bodyAt?: number;
+  /** how far from its tile's own point the body is aimed, in tiles: its place before the trunk of the tree it shelters at */
+  lean?: [number, number];
   /** the kernel's interpolated place the body chased this frame, in tiles: what the leash is held against (a test and the clip log read it) */
   aim?: [number, number];
 }
@@ -78,7 +80,7 @@ export class WildLife {
     private readonly dry?: () => readonly number[],
     /** a muzzle comes down to drink at this world point, heading left (-1) or right (+1): a painted land lays a ring there when it is at the water */
     private readonly drinks?: (x: number, y: number, toward: number) => void,
-    /** the tiles with a drawn tree over them and its crown (painted-wild.ts crownTiles), when the land is a painted one: where the animals shelter from the rain */
+    /** the trees an animal shelters at from the rain, by their tile (painted-wild.ts crownTiles), when the land is a painted one */
     private readonly crowns?: ReadonlyMap<number, Crown>,
   ) {
     this.world = this.fresh();
@@ -145,9 +147,11 @@ export class WildLife {
         // the body chases the kernel's place (held within half a tile of it); while it still moves it shows a walk, facing where it heads
         // a walk is never drawn faster than the kind's paws hold the ground (a run, a flight, has no planted step to hold)
         const walking = a.c.state !== 'FLEE' && !wildRuns(drawn.tiles, this.b.params.walk_step_ms);
-        d.body = chase(d.body, pose.at, d.bodyAt === undefined ? 0 : now - d.bodyAt, card, undefined, walking ? walkCap(a.kind) : undefined);
+        const dt = d.bodyAt === undefined ? 0 : now - d.bodyAt;
+        d.lean = leanOn(d.lean, this.leanOf(a.c), dt);
+        d.aim = [pose.at[0] + d.lean[0], pose.at[1] + d.lean[1]];
+        d.body = chase(d.body, d.aim, dt, card, undefined, walking ? walkCap(a.kind) : undefined);
         d.bodyAt = now;
-        d.aim = [pose.at[0], pose.at[1]];
         const run = moving(d.body);
         view = run ? (d.dir = viewDir(d.body.heading, d.dir)) : undefined;
         pose = { ...pose, at: d.body.at, pose: run && pose.pose === 'idle' ? 'walk' : pose.pose, ...(run ? { heading: [Math.cos(d.body.heading), Math.sin(d.body.heading)] as [number, number] } : {}) };
@@ -163,6 +167,12 @@ export class WildLife {
       setRel(d.spr, 1, dip ? 0.91 : 1);
       d.spr.setVisible(true);
     }
+  }
+
+  /** Where one at its tree stands from its tile's own point: before the trunk, under the leaves, as the land's drawing has them. */
+  private leanOf(c: Pick<Creature, 'at' | 'cover' | 'state'>): readonly [number, number] {
+    const home = c.state !== 'FLEE' && c.cover && c.cover[0] === c.at[0] && c.cover[1] === c.at[1];
+    return (home && this.crowns?.get(c.at[1] * this.b.map.width + c.at[0])?.lean) || [0, 0];
   }
 
   /** The foot of a drawn flight for the night pool, even when the cast layer is off. */
@@ -181,7 +191,7 @@ export class WildLife {
 
   private hide(d: Drawn): void {
     d.spr.setVisible(false);
-    d.flight = d.ease = d.turn = d.crown = undefined;
+    d.flight = d.ease = d.turn = d.crown = d.lean = undefined;
     this.setFlightGround(d);
   }
 
@@ -198,7 +208,9 @@ export class WildLife {
     const tick = this.world.pulse * this.b.params.wild.tick_ms;
     for (const a of this.world.animals) {
       if (!wildShown(a)) continue;
-      out.push({ spot: a.spot, kind: a.kind, tile: [a.c.at[0], a.c.at[1]], at: wildDrawnAt(a, tick).at, state: a.c.state });
+      const { at } = wildDrawnAt(a, tick);
+      const [lx, ly] = this.drawn.get(a.spot)?.lean ?? [0, 0];
+      out.push({ spot: a.spot, kind: a.kind, tile: [a.c.at[0], a.c.at[1]], at: [at[0] + lx, at[1] + ly], state: a.c.state });
     }
     if (near) {
       const d = (s: ShownAnimal) => (s.tile[0] - near[0]) ** 2 + (s.tile[1] - near[1]) ** 2;
