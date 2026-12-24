@@ -256,8 +256,8 @@ const TAKE_CLOCK = `(() => { const game = window.__game.world.game, loop = game.
   return 1; })()`;
 const FRAME_MS = 1000 / 60;
 /** Frames after the first blow, and after the trunk starts to go, that are pictured. */
-const AFTER_BLOW = [12, 48];
-const AFTER_FALL = [24, 60, 120, 240, 330];
+const AFTER_BLOW = [12, 48, 60];
+const AFTER_FALL = [2, 14, 30, 60, 120, 240, 330];
 
 type FellRow = { hits: string | null; working: boolean; beasts: Beast[] };
 interface FellShot { label: string; frame: number; png: Buffer; beasts: Beast[] }
@@ -279,8 +279,8 @@ async function fell(page: Page, s: Still, keep: (shot: FellShot) => void): Promi
     const last = new Map<number, string>();
     const note = (r: FellRow): void => {
       for (const b of r.beasts) {
-        const now = `${b.state}/${b.verb ?? '-'}${b.under ? ' under' : ''}`;
-        if (last.get(b.spot) !== now) log.push(`frame ${n} ${b.kind}#${b.spot} ${now} at ${b.at.join(',')} box ${b.box?.join(',') ?? 'none'}`);
+        const now = `${b.state}/${b.verb ?? '-'}${b.under ? ' under' : ''} at ${b.at.join(',')}`;
+        if (last.get(b.spot) !== now) log.push(`frame ${n} ${b.kind}#${b.spot} ${now} box ${b.box?.join(',') ?? 'none'}`);
         last.set(b.spot, now);
       }
     };
