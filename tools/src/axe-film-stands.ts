@@ -16,8 +16,8 @@ export interface FellingStand {
   who: number[];
 }
 
-/** Found on 24.12 by the kernel over every oak, 7:00 to 18:00: she at the oak's side near the right edge, the hare on open ground six tiles off near the left one. */
-export const STANDS: FellingStand[] = [{ tree: 'core/oak-trees#16', at: [28, 20], stand: [29, 20], minute: 720, wait: 8, look: [26.5, 20.23], who: [35] }];
+/** Found on 24.12 by the kernel over every oak, 7:00 to 18:00: she at the oak's side near the right edge, the hare on open ground six tiles off near the left one; a deer behind two bushes at the edge, whole since the picture was set 0.9 tiles further west. */
+export const STANDS: FellingStand[] = [{ tree: 'core/oak-trees#16', at: [28, 20], stand: [29, 20], minute: 720, wait: 8, look: [25.6, 20.23], who: [35, 42] }];
 
 /** How long an animal must stay calm there without the axe, from when it would first swing: longer than the film. */
 export const LONG_MS = 12_000;
