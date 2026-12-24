@@ -141,7 +141,7 @@ import { hitstopMs } from '../feel';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { JUMP_MS, LEFT_OUTSIDE, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
-import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
+import { SensesFind, fineGlint, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
 import { SnareLayer } from './snares';
@@ -163,7 +163,7 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, NEARER_PX_S, WalkWatch, workStand, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
@@ -3510,6 +3510,8 @@ export class WorldScene extends Phaser.Scene {
 
   private placePlayer(x: number, y: number): void {
     this.body.place([x, y]);
+    this.nearer.at = this.nearer.to = [0, 0];
+    this.drawNearer();
     this.drawBody();
   }
 
@@ -3522,10 +3524,34 @@ export class WorldScene extends Phaser.Scene {
     const zoom = this.cameras.main.zoom;
     const x = deviceAt(this.body.x, unit, zoom);
     const y = deviceAt(this.body.y, unit, zoom) + T / 2;
-    this.player.setPosition(x, y);
+    this.player.setPosition(x + this.nearer.drawn[0], y + this.nearer.drawn[1]);
     this.standOnFeet();
     this.sortPlayer();
     // the cast layer draws the player's shadow (buildCasters); light-cast has no fx-shadow ellipse
+  }
+
+  /** The figure's step toward the tree it fells from the side (`workStand`): where it goes, where it is, and that in whole art px, as it is drawn. */
+  private readonly nearer = { to: [0, 0] as readonly [number, number], at: [0, 0] as readonly [number, number], drawn: [0, 0] as [number, number] };
+
+  /** Moves the drawn figure on its way to the tree or back; nothing to do while it stands in its place. */
+  private standNearer(ms: number): void {
+    const { to, at } = this.nearer;
+    if (at[0] === to[0] && at[1] === to[1]) return;
+    this.nearer.at = easeBack(at, to, ms, NEARER_PX_S);
+    if (this.drawNearer()) this.drawBody();
+  }
+
+  /** Takes the step's whole art px; the camera follows the body's own place, so the land does not move. True when the drawn step changed. */
+  private drawNearer(): boolean {
+    const { at, drawn } = this.nearer;
+    const unit = T / ART_PX;
+    const x = Math.round(at[0] / unit) * unit;
+    const y = Math.round(at[1] / unit) * unit;
+    if (x === drawn[0] && y === drawn[1]) return false;
+    drawn[0] = x;
+    drawn[1] = y;
+    this.cameras.main.setFollowOffset(x, y);
+    return true;
   }
 
   /**
@@ -4251,7 +4277,9 @@ export class WorldScene extends Phaser.Scene {
     this.animate(time, delta);
     // the day's own patch is the one wanted: it gets the frame's spare ms, the others a few
     if (this.cloudBake.length > 0) this.bakeClouds(this.session?.started && this.cloudBake[0]!.k === this.cloudDay ? 10 : 3);
-    if (this.stream) this.stream.update(this.player ? Math.floor(this.player.x / T) : 0, this.player ? Math.floor(this.player.y / T) : 0);
+    // her body's own tile: a figure drawn nearer to the tree it fells streams nothing
+    const [nx, ny] = this.nearer.drawn;
+    if (this.stream) this.stream.update(this.player ? Math.floor((this.player.x - nx) / T) : 0, this.player ? Math.floor((this.player.y - ny) / T) : 0);
     const at = this.stream?.centre;
     this.chunks?.update(this.cameras.main.worldView, at ? `${at.cx},${at.cy}` : '');
     if (this.chunks && !this.warmed) this.warmGround();
@@ -4307,6 +4335,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.hopFrame(s);
     this.walk(s, real);
+    this.standNearer(real);
     // she stands already, and the walk draws her no more: the jog's lift runs out by itself
     if (this.bobEnds.running && !this.falling) this.standOnFeet();
     this.releaseStones(this.time.now);
@@ -5459,7 +5488,10 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!this.mote) {
       makeSensesTextures(this);
-      this.mote = this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+      // one picture px to one art px on a painted land
+      this.mote = app.painted
+        ? this.add.image(0, 0, fineGlint(this)).setDepth(DEPTH.motes).setScale(T / ART_PX)
+        : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
     }
     // the twinkle is slow and small: a sign, not an alarm
     this.mote.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? 0.7 + 0.3 * Math.sin(time / 380) : 1);
@@ -7090,7 +7122,8 @@ export class WorldScene extends Phaser.Scene {
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
-    this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
+    const played = this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
+    this.nearer.to = played && app.painted ? workStand(w.kind, this.session!.state.player.race, w.facing) : [0, 0];
     w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
@@ -7173,6 +7206,7 @@ export class WorldScene extends Phaser.Scene {
     this.auto = null;
     this.figure.endWork();
     this.workTool?.hide();
+    this.nearer.to = [0, 0];
     this.busyMs = 0;
     this.held.delete(w.node);
     // the line is drawn in whenever the cast ends

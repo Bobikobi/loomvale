@@ -37,6 +37,38 @@ export function makeTextures(scene: Phaser.Scene): void {
   g.destroy();
 }
 
+/** The reach of the painted land's glint from its middle, in art px. */
+const FINE_ARM = 13;
+
+/**
+ * The one glint a painted land shows (the explorer's mote), in the land's own art px: a small heart, a soft gold round it and four thin rays that fade and
+ * taper. The 5x5 glint drawn there at twice its size had arms eight art px wide, a coarse cross beside the find. Returns its key.
+ */
+export function fineGlint(scene: Phaser.Scene): string {
+  const key = 'senses-glint-fine';
+  if (scene.textures.exists(key)) return key;
+  const g = scene.add.graphics();
+  const mid = FINE_ARM;
+  const dot = (dx: number, dy: number, ink: number, alpha: number): void => void g.fillStyle(ink, alpha).fillRect(mid + dx, mid + dy, 1, 1);
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const far = Math.hypot(dx, dy) / 5.5;
+    if (far < 1) dot(dx, dy, GOLD, 0.5 * (1 - far) ** 1.5);
+  }
+  for (let k = 1; k <= FINE_ARM; k++) {
+    const alpha = (1 - k / (FINE_ARM + 1)) ** 1.2;
+    for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      dot(ux * k, uy * k, WHITE, alpha);
+      if (k > 3) continue;
+      dot(ux * k + uy, uy * k + ux, WHITE, 0.45 * alpha);
+      dot(ux * k - uy, uy * k - ux, WHITE, 0.45 * alpha);
+    }
+  }
+  dot(0, 0, WHITE, 1);
+  g.generateTexture(key, 2 * FINE_ARM + 1, 2 * FINE_ARM + 1);
+  g.destroy();
+  return key;
+}
+
 export class SensesFind {
   /** The find itself: the world scene sets its alpha as it does a dig spot's. */
   readonly find: Phaser.GameObjects.Image;

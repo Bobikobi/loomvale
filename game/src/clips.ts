@@ -582,13 +582,32 @@ export function biteStand(dx: number, dy: number, clearX: number, clearY: number
  */
 export const BACK_PX_S = 64;
 
-/** The hold-back `ms` later, on its way from `from` to `to`. */
-export function easeBack(from: readonly [number, number], to: readonly [number, number], ms: number): [number, number] {
+/** The hold-back `ms` later, on its way from `from` to `to`, at `speed` game px a second. */
+export function easeBack(from: readonly [number, number], to: readonly [number, number], ms: number, speed = BACK_PX_S): [number, number] {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const far = Math.hypot(dx, dy);
-  const step = (BACK_PX_S * ms) / 1000;
+  const step = (speed * ms) / 1000;
   return far <= step ? [to[0], to[1]] : [from[0] + (dx * step) / far, from[1] + (dy * step) / far];
+}
+
+/**
+ * How far toward a tree the drawn figure stands while it fells it from the side, in game px: along the row to the trunk, and up the screen. A race's own
+ * measure, read off its blow (tools/test/fell-reach.test.ts): the arms and the lean differ, and from the middle of the next tile the blade stops short of the
+ * trunk. Display only: the tile, the reach and the camera stay. A race with no axe in its hand yet has no row.
+ */
+export const FELL_NEARER: Readonly<Record<string, readonly [along: number, up: number]>> = {
+  'core/elf': [3.25, 2.5],
+  'core/skeleton': [5, 0.5],
+};
+/** The figure goes there and back at this many game px a second: within the axe's first lift. */
+export const NEARER_PX_S = 24;
+const IN_PLACE: readonly [number, number] = [0, 0];
+
+/** Where the drawn figure stands from its body's place at a work, in game px; its own place for every work but felling from the side. */
+export function workStand(kind: WorkKind, race: string, facing: Dir): readonly [number, number] {
+  const near = kind === 'fell' && (facing === 'left' || facing === 'right') ? FELL_NEARER[race] : undefined;
+  return near ? [facing === 'left' ? -near[0] : near[0], -near[1]] : IN_PLACE;
 }
 
 /** The share of a root shift still held `walked` ms after the creature set off: 1 while it stands, easing to 0 over `ROOT_EASE_MS`. */

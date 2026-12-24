@@ -85,6 +85,7 @@ describe('what the painted page cuts, key by key', () => {
     'fx-land-ripple': true,
     'senses-glow': true,
     'senses-glint': true,
+    'senses-glint-fine': true,
     // the smooth air: shown
     [MOTE.key]: false,
     [DUST.key]: false,
