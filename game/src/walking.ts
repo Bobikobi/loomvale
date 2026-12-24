@@ -542,6 +542,8 @@ function shoveFaces(landing: Point, before: Point, motion: Point, open: Open, ne
 
 /** How far before a small plant's middle a walk starts to lean aside, art px: half a tile, so she turns by about 24 degrees and not at the leaves. */
 const LEAN_FROM = ART_PX / 2;
+/** The widest lean, as the share of her pace that still goes the held way (35 degrees): a walk that starts right beside the plant is not swung sideways, it slides. */
+const LEAN_KEEPS = 0.82;
 
 /**
  * The motion turned just enough to pass a small plant's foot on the side she already leans to, at her whole pace. Meeting such a foot dead centre and sliding round it
@@ -574,8 +576,11 @@ export function leanAside(p: Point, motion: Point, open: Open, discs: readonly D
   const cx = (disc.x - p[0]) / far;
   const cy = (disc.y - p[1]) / far;
   const way: Point = [cx * cos - cy * sin, cx * sin + cy * cos];
-  const past = Math.max(pace, far * cos);
-  return segmentFree(p, at(p, way, past), open, discs) ? [way[0] * pace, way[1] * pace] : motion;
+  if (way[0] * ux + way[1] * uy < LEAN_KEEPS) return motion;
+  // the way to the plant's side, the place beside it and the straight way on are all free: she is never led into a notch between the plant and its neighbour
+  const beside: Point = [disc.x - side * uy * radius, disc.y + side * ux * radius];
+  const free = segmentFree(p, at(p, way, Math.max(pace, far * cos)), open, discs) && boxFree(beside[0], beside[1], open, discs) && segmentFree(beside, at(beside, [ux, uy], 2 * radius), open, discs);
+  return free ? [way[0] * pace, way[1] * pace] : motion;
 }
 
 /** Spend one piece of motion, calling visit in order only for the segments the foot actually walks. */

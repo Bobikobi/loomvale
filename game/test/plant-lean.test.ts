@@ -1,5 +1,5 @@
 /**
- * A small plant does not hitch a walk (the owner's "it looks like there are lags" at the west bank, 23.12). Met dead centre, the foot of the herb plant took her pace down to a fifth for some frames
+ * A small plant does not hitch a walk. Met dead centre, the foot of the herb plant took her pace down to a fifth for some frames
  * while she slid round it; now she leans aside half a tile before it and keeps her pace. The foot itself stays closed, and every other foot answers as before.
  */
 import { describe, expect, test } from 'vitest';
@@ -53,6 +53,36 @@ describe('a walk into a small plant', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  test('a walk that starts right beside the plant is not swung sideways', () => {
+    for (let from = HERB + FOOT_RADIUS + 0.5; from < 32; from += 0.5) {
+      const body = new Walker();
+      body.x = 1000 - from;
+      body.y = 1000;
+      body.frame([1, 0], 1000 / 60, LIGHT_STEP_MS, FIELD, [{ x: 1000, y: 1000, r: HERB, lean: true }]);
+      const dx = body.x - (1000 - from);
+      // the first frame goes the held way within 35 degrees, or is the slide's own (from contact, within one frame of it)
+      if (from > HERB + FOOT_RADIUS + 3) expect(dx / Math.hypot(dx, body.y - 1000), `from ${from}`).toBeGreaterThan(0.81);
+    }
+  });
+
+  test('she is not led into the notch between a plant and its neighbour: she gets as far as past a plain foot', () => {
+    const short: string[] = [];
+    for (const r of [4, 8, 9]) for (let gap = 2; gap <= 14; gap += 1.5) for (let turn = -90; turn <= 90; turn += 10) for (let offset = -12; offset <= 12; offset += 2) {
+      const reach = HERB + r + gap;
+      const mate: Disc = { x: 1000 + Math.cos((turn * Math.PI) / 180) * reach, y: 1000 + Math.sin((turn * Math.PI) / 180) * reach, r };
+      const [plain, plant] = [undefined, true as const].map((lean) => {
+        const body = new Walker();
+        body.x = 900;
+        body.y = 1000 + offset;
+        const discs: Disc[] = [{ x: 1000, y: 1000, r: HERB, ...(lean ? { lean } : {}) }, mate];
+        for (let i = 0; i < 120; i++) body.frame([1, 0], 1000 / 60, LIGHT_STEP_MS, FIELD, discs);
+        return body.x;
+      });
+      if (plain! > 1040 && plant! < 1040) short.push(`r ${r} gap ${gap} turn ${turn} offset ${offset}: ${plant!.toFixed(0)} against ${plain!.toFixed(0)}`);
+    }
+    expect(short).toEqual([]);
   });
 
   test('a big foot answers as before: the mark alone changes the walk', () => {
