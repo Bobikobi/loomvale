@@ -73,14 +73,29 @@ describe('the shine is cut in turns', () => {
     expect(l.cut()).toBe(0);
   });
 
-  it('keeps a piece its last masks until its turn', () => {
+  it('shows the new masks of every piece in one frame, once the last of them is cut', () => {
     const l = land(3);
     for (let i = 0; i < 3; i++) l.step();
-    const before = l.held.size;
-    expect(before).toBeGreaterThanOrEqual(3);
+    const first = l.shine.entries.map((e) => e.now);
+    expect(first.every((cut) => cut?.img)).toBe(true);
+    for (let i = 0; i < 2; i++) {
+      l.step(LATER);
+      expect(l.shine.entries.map((e) => e.now)).toEqual(first);
+      expect(l.shine.waiting).toBe(2 - i);
+    }
     l.step(LATER);
-    expect(l.held.size).toBe(before);
-    expect(l.shine.entries.every((e) => e.img !== undefined)).toBe(true);
+    expect(l.shine.waiting).toBe(0);
+    expect(l.shine.entries.every((e) => e.now!.across !== first[0]!.across && e.next === undefined)).toBe(true);
+  });
+
+  it('lets the old masks go, a piece a frame, and keeps one set a piece', () => {
+    const l = land(3);
+    for (let i = 0; i < 3; i++) l.step();
+    const one = l.held.size;
+    for (let i = 0; i < 6; i++) l.step(LATER);
+    expect(l.held.size).toBe(one);
+    l.shine.destroy();
+    expect(l.held.size).toBe(0);
   });
 
   it('cuts a piece whose picture has just come before the ones the sun moved on from, the nearest to the view first', () => {
@@ -104,7 +119,7 @@ describe('the shine is cut in turns', () => {
     for (const s of l.sprites) s.visible = false;
     l.step();
     expect(l.held.size).toBe(0);
-    expect(l.shine.entries.some((e) => e.img ?? e.stand ?? e.band)).toBe(false);
+    expect(l.shine.entries.some((e) => e.now ?? e.next)).toBe(false);
     for (const s of l.sprites) s.visible = true;
     l.step(); l.step();
     expect(l.cut()).toBe(2);
