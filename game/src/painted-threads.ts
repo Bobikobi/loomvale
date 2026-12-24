@@ -1159,7 +1159,7 @@ export class PaintedThreads {
     s.layer.setDepth(world.player.depth + 0.001);
   }
 
-  /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame; only a slot that changed is written. */
+  /** Each thread's tint again after the shadows were drawn again, at most once a second, a slot a frame, those in the view first; only a slot that changed is written. */
   private shade(time: number): void {
     const fresh = this.host.shadeVersion() !== this.shadeSeen;
     if (!this.stale.length && time - this.shadeAt > 1000 && (fresh || (this.settle > 0 && time > this.settle))) {
@@ -1167,7 +1167,12 @@ export class PaintedThreads {
       this.shadeAt = time;
       this.shadeSeen = this.host.shadeVersion();
       this.passes++;
-      this.stale = this.slots.map((c, n) => (c ? n : -1)).filter((n) => n >= 0);
+      const { vx, vy, vw, vh } = this.view();
+      const seen: number[] = [];
+      this.stale = [];
+      this.slots.forEach((c, n) => { if (c) (inView(c.i, c.j, vx, vy, vw, vh) ? seen : this.stale).push(n); });
+      // taken from the end
+      this.stale.push(...seen);
       for (const s of this.skirt) {
         const tint = this.tint(s.t as Thread, SKIRT_BASE);
         if (tint[0] === s.tint[0] && tint[1] === s.tint[1]) continue;
