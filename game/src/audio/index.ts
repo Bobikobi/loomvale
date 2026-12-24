@@ -108,6 +108,8 @@ export interface SoundApi {
   rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
   storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
+  /** How many thunders `storm` has brought so far, with the sound on or off. */
+  readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   crackle(level: number, pan?: number): void;
   /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
@@ -607,6 +609,9 @@ export const sound: SoundApi = {
   hiss,
   hearth,
   level,
+  get thunders() {
+    return lightning.rolls;
+  },
   get muted() {
     loadPreference();
     return isMuted;
