@@ -167,7 +167,7 @@ describe('the skeleton smoke', () => {
     for (const r of reach) expect(r / reach[1]!).toBeCloseTo(1, 1);
   });
 
-  test('the ground at the soles stays clear (4% dark at most), and nothing stands up over the head, whichever way it goes', () => {
+  test('the ground at the soles stays clear (4% dark at most), and no puff has its middle 2 art px over the head, whichever way it goes', () => {
     for (const [vx, vy] of [[0, 0], [1, 0], [0, 1], [0, -1], [0.7, 0.7]] as const) {
       const f = new SmokeFlight(SMOKE);
       go(f, 240, vx, vy, undefined, () => {
@@ -182,7 +182,7 @@ describe('the skeleton smoke', () => {
           }
           expect(1 - clear, `${vx} ${vy}`).toBeLessThanOrEqual(0.04);
         }
-        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) expect(up(f, i), `${vx} ${vy}`).toBeLessThan(1.05);
+        for (let i = 0; i < f.count; i++) if (f.shade[i]! >= 0.05) expect((up(f, i) - 1) * H, `${vx} ${vy}`).toBeLessThan(2);
       });
     }
   });
