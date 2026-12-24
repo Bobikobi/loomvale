@@ -82,6 +82,7 @@ try {
   if (missing.length) throw new Error(`the build has no ${missing.join(', ')}`);
   await page.waitFor(`document.querySelectorAll('.toasts > *').length === 0`, 'the toasts to leave', 60_000);
   // the quest line goes away by itself after 6 s; a take that starts before that holds it for as long as the window is open
+  await page.waitFor(`document.querySelector('#hud-tracker')?.hidden === false`, 'the quest line to come', 5_000).catch(() => console.log('the quest line did not come'));
   await page.waitFor(`document.querySelector('#hud-tracker')?.hidden !== false`, 'the quest line to leave', 20_000).catch(() => console.log('the quest line stayed'));
   await page.eval(STEPPED_CLOCK);
   await page.eval(HELD);
