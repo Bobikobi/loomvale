@@ -129,6 +129,10 @@ describe('G24: visible HUD beats have sound rows', () => {
     return visible;
   }
 
+  test('learning a node of the tree sounds as learning a recipe does', () => {
+    expect(EVENT_SOUNDS.node).toEqual(EVENT_SOUNDS.learn);
+  });
+
   test('every visible kernel event kind has a sound row or a listed reason', async () => {
     const kinds = kernelEventKinds();
     const visible = await visibleHudKinds(kinds);
