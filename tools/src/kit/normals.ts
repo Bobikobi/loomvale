@@ -36,13 +36,14 @@ export interface Relief {
  */
 export const LEAF_RELIEF: Relief = { lumK: 1, lumSigma: 1, smooth: 0, strength: 2, flat: true };
 /** What such a map's row in the lock ends with: raise the number with any change to LEAF_RELIEF or to who takes it, and every such map is stale until `pnpm kit:normals` runs again. */
-export const LEAF_MARK = '+leaf1';
+export const LEAF_MARK = '+leaf2';
 /**
  * The kit's oak: its drawing has a smooth place on the crown's top, which full noon light turns into a pale flat spot. A soft shade over the top lets the drawn leaves show and the
- * spot sink into the crown (decisions/2026-12-23-no-dome-on-stones-and-crowns.md). It is for that one drawing; a crown whose leaves are drawn to the top needs none.
+ * spot sink into the crown (decisions/2026-12-23-no-dome-on-stones-and-crowns.md). It is for that one drawing, known by
+ * its pixels: a redrawn oak loses the shade by itself.
  */
 export const SHADED_RELIEF: Relief = { ...LEAF_RELIEF, shade: 0.75 };
-const SHADED = 'core/base-kit:props/tree_oak';
+const SHADED = { key: 'core/base-kit:props/tree_oak', pixels: '8832afffffdd00c6' };
 /** What the shaded map's row in the lock ends with, raised like LEAF_MARK. */
 export const SHADED_MARK = `${LEAF_MARK}+shade1`;
 /**
@@ -50,7 +51,7 @@ export const SHADED_MARK = `${LEAF_MARK}+shade1`;
  * `key` is `<kit>:<sprite name>`, or `<sheet key>#<kind>` for a piece of a painted land's sheet.
  */
 export function reliefOf(key: string, pic: PNG): Relief {
-  if (key === SHADED) return SHADED_RELIEF;
+  if (key === SHADED.key && createHash('sha256').update(pic.data).digest('hex').slice(0, 16) === SHADED.pixels) return SHADED_RELIEF;
   return STONES.test(key) || isCrown(key, pic) ? LEAF_RELIEF : NORMALS;
 }
 
@@ -108,8 +109,8 @@ export const CROWN_LEAN = 0.25;
 /** The same for the oak's shaded map: it reads 0.37, its old dome 0.54. */
 export const SHADED_LEAN = 0.42;
 
-/** Green pictures that are no crown of leaves. */
-const GREEN_NO_CROWN = /:props\/counter_/;
+/** Green pictures that are no crown of leaves: a green counter, a mossy ruin (it stands among round ones), a pot with a herb. */
+const GREEN_NO_CROWN = /:props\/(counter|ruin|potted)_/;
 
 /** Whether a picture is a crown of leaves: a prop, or a piece of a painted land's sheet, green on `CROWN_GREEN` of its opaque pixels. */
 export function isCrown(key: string, pic: PNG): boolean {
@@ -454,11 +455,11 @@ export function normalSheet(src: PNG, fw = src.width, fh = src.height, open?: Op
       out.data[o + 3] = 255;
     }
   }
-  return relief.shade ? shaded(out, normalSheet(src, fw, fh, open), relief.shade) : out;
+  return relief.shade ? shaded(out, normalSheet(src, fw, fh, open), relief.shade, src) : out;
 }
 
-/** A flat map with `k` of a domed one's up and down lean laid over it, blurred (a gaussian of 2 map pixels) so that no edge of the dome shows. */
-function shaded(flat: PNG, domed: PNG, k: number): PNG {
+/** A flat map with `k` of a domed one's up and down lean laid over it, blurred (a gaussian of 2 map pixels) so that no edge of the dome shows. For a picture of one frame; outside the outline it stays flat. */
+function shaded(flat: PNG, domed: PNG, k: number, src: PNG): PNG {
   const { width: w, height: h } = flat;
   const R = 6;
   const kernel = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / 8));
@@ -473,7 +474,13 @@ function shaded(flat: PNG, domed: PNG, k: number): PNG {
   });
   const lean = pass(pass(Float64Array.from({ length: w * h }, (_, i) => (domed.data[i * 4 + 1]! - flat.data[i * 4 + 1]!) / 127.5), 0, 1), 1, 0);
   const out = new PNG({ width: w, height: h });
+  const body = (x: number, y: number) => x < src.width && y < src.height && src.data[(y * src.width + x) * 4 + 3]! >= 128;
   for (let i = 0; i < w * h; i++) {
+    const [x, y] = [2 * (i % w), 2 * Math.floor(i / w)];
+    if (!body(x, y) && !body(x + 1, y) && !body(x, y + 1) && !body(x + 1, y + 1)) {
+      out.data.set([128, 128, 255, 255], i * 4);
+      continue;
+    }
     let nx = flat.data[i * 4]! / 127.5 - 1;
     let ny = flat.data[i * 4 + 1]! / 127.5 - 1 + k * lean[i]!;
     const tilt = Math.hypot(nx, ny);

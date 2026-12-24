@@ -319,6 +319,7 @@ describe('a crown of leaves carries no dome', () => {
     for (const name of ['rock_mossy', 'stone', 'standing_stone', 'rubble']) expect(domeProblem(`x/kit:props/${name}`, rock, normalSheet(rock))).toContain('dome');
     expect(domeProblem('x/kit:props/barrel', rock, normalSheet(rock))).toBeUndefined();
     expect(domeProblem('x/kit:props/lantern_post_stone', rock, normalSheet(rock))).toBeUndefined();
+    for (const name of ['ruin_pillar', 'potted_herb']) expect(reliefOf(`x/kit:props/${name}`, fix('fig-domed')), name).toBe(NORMALS);
     expect(domeProblem('core/base-kit:chars/elf_left', fix('fig-domed'), fix('fig-domed_n'))).toBeUndefined();
   });
 
@@ -360,6 +361,11 @@ describe('a crown of leaves carries no dome', () => {
     const oak = pic(join(kit.dir, kit.sprites['props/tree_oak']!.file));
     expect(reliefOf(key, oak)).toBe(SHADED_RELIEF);
     expect(reliefOf('x/kit:props/tree_oak', oak)).toBe(LEAF_RELIEF);
+    // another drawing under the same name takes no shade
+    expect(reliefOf(key, fix('oak-painted'))).toBe(LEAF_RELIEF);
+    // past the outline the map is flat
+    const map = normalSheet(oak, oak.width, oak.height, undefined, SHADED_RELIEF);
+    expect([...map.data.subarray(0, 3)]).toEqual([128, 128, 255]);
     const lean = crownLean(oak, normalSheet(oak, oak.width, oak.height, undefined, SHADED_RELIEF));
     expect(lean).toBeGreaterThan(CROWN_LEAN);
     expect(lean).toBeLessThan(SHADED_LEAN);
