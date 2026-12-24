@@ -7,29 +7,53 @@ export interface FootPiece {
   h: number;
 }
 
+/** How the feet are read: `points` of them a piece, side by side on its foot's row over the middle `across` of its width, so a piece half in shade is half dark. */
+export const FOOT_POINTS = { points: 5, across: 0.6 } as const;
+
 /**
  * Which pieces' feet stand in another piece's shadow, the standard's rule: a piece's silhouette laid down by the hour's shear, a foot shaded where it is solid. The feet never move, so they are
  * sorted by column once and each shadow asks only the feet its own columns hold: on the valley that is a small share of the 653 x 653 pairs a game minute cost (DECISIONS 2026-12-19).
+ * With one point a piece it is that rule at the foot's own pixel; with more, each point is asked for itself.
  */
 export class FootShade {
-  /** the pieces by their foot's column */
+  /** the pieces by the column of their foot's first point */
   private readonly order: Int32Array;
   private readonly column: Float64Array;
+  /** each piece's points, `points` columns a piece from the left */
+  private readonly cols: Float64Array;
+  /** from the first point to the last, on the piece where they lie widest apart */
+  private readonly widest: number;
+  private readonly all: number;
   private readonly out: Uint8Array;
-  /** the pairs the last call looked at: the counter of the cost */
+  /** the pairs and the silhouette's pixels the last call looked at: the counters of the cost */
   pairs = 0;
+  reads = 0;
 
-  constructor(private readonly pieces: readonly FootPiece[]) {
-    this.order = Int32Array.from(pieces.keys()).sort((a, b) => pieces[a]!.fx - pieces[b]!.fx);
-    this.column = Float64Array.from(this.order, (i) => pieces[i]!.fx);
-    this.out = new Uint8Array(pieces.length);
+  constructor(private readonly pieces: readonly FootPiece[], readonly points = 1, across: number = FOOT_POINTS.across) {
+    const n = pieces.length;
+    this.cols = new Float64Array(n * points);
+    let widest = 0;
+    pieces.forEach((q, i) => {
+      const span = points > 1 ? q.w * across : 0;
+      widest = Math.max(widest, span);
+      for (let p = 0; p < points; p++) this.cols[i * points + p] = points > 1 ? q.fx + span * (p / (points - 1) - 0.5) : q.fx;
+    });
+    this.widest = widest;
+    this.all = (1 << points) - 1;
+    this.order = Int32Array.from(pieces.keys()).sort((a, b) => this.cols[a * points]! - this.cols[b * points]!);
+    this.column = Float64Array.from(this.order, (i) => this.cols[i * points]!);
+    this.out = new Uint8Array(n);
   }
 
-  /** 1 for every foot in shade at the hour's shear, 0 for the rest. `mass` pieces neither shade nor are shaded; `solid` reads piece j's silhouette at a row and a column. The array is this object's own, written over by the next call. */
+  /**
+   * A bit for every point in shade at the hour's shear, the leftmost the lowest: 0 for a piece in the light. `mass` pieces neither shade nor are shaded; `solid` reads piece j's silhouette at a
+   * row and a column. The array is this object's own, written over by the next call.
+   */
   at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean): Uint8Array {
-    const { pieces, order, column, out } = this;
+    const { pieces, order, column, cols, points, all, out } = this;
     out.fill(0);
     this.pairs = 0;
+    this.reads = 0;
     for (let j = 0; j < pieces.length; j++) {
       if (mass[j]) continue;
       const q = pieces[j]!;
@@ -37,17 +61,22 @@ export class FootShade {
       const run = Math.trunc(sh * l.sl * 1.9);
       const py = q.fy - sh + 1 + Math.trunc(q.h * 0.03);
       const end = q.x0 + q.w + run + 2;
-      for (let k = this.from(q.x0); k < order.length && column[k]! < end; k++) {
+      for (let k = this.from(q.x0 - this.widest); k < order.length && column[k]! < end; k++) {
         const i = order[k]!;
         this.pairs++;
-        if (i === j || out[i] || mass[i]) continue;
-        const o = pieces[i]!;
-        const yy = o.fy - py;
+        if (i === j || out[i] === all || mass[i]) continue;
+        const yy = pieces[i]!.fy - py;
         if (yy < 0 || yy >= sh) continue;
-        const sx = Math.floor(o.fx - q.x0 + (run * yy) / sh - run);
         const sy = Math.floor((yy * q.h) / sh);
-        if (sx < 0 || sx >= q.w || sy < 0 || sy >= q.h) continue;
-        if (solid(j, sy, sx)) out[i] = 1;
+        if (sy < 0 || sy >= q.h) continue;
+        for (let p = 0; p < points; p++) {
+          const x = cols[i * points + p]!;
+          if (out[i]! & (1 << p) || x < q.x0 || x >= end) continue;
+          const sx = Math.floor(x - q.x0 + (run * yy) / sh - run);
+          if (sx < 0 || sx >= q.w) continue;
+          this.reads++;
+          if (solid(j, sy, sx)) out[i]! |= 1 << p;
+        }
       }
     }
     return out;
@@ -63,6 +92,99 @@ export class FootShade {
       else hi = mid;
     }
     return lo;
+  }
+}
+
+/** The game minutes a piece's shade is the mean of, the minute itself in the middle: a point that goes dark moves it by a ninth of a fifth. The day's 1,440 divide by it, so a minute's place in the ring is its rest. */
+export const SHADE_MINUTES = 9;
+const DAY = 1440;
+const HALF = SHADE_MINUTES >> 1;
+
+/** How many minutes lie between two minutes of the day, round the clock. */
+const apart = (a: number, b: number): number => {
+  const d = Math.abs(a - b) % DAY;
+  return Math.min(d, DAY - d);
+};
+
+const BITS = Uint8Array.from({ length: 256 }, (_, m) => [...m.toString(2)].filter((c) => c === '1').length);
+
+/**
+ * How much of each piece's foot lies in shade (`shown`, 0 to 1), the mean over the minutes round this one, so no piece goes dark or light in one jump. Each minute's shade is worked out once and
+ * kept in a ring, with the sum of them: a new game minute works out one, the last of its window. After a jump of the clock the minute itself is worked out and shown at once, the others one a call of
+ * `next`, and their mean is shown when the last is in (`waiting` 0). When only the pieces changed (`state`: a picture read, a unit gone), what was shown stays until then.
+ */
+export class ShadeShare {
+  readonly shown: Float32Array;
+  /** the minutes of the window still to be worked out */
+  waiting = 0;
+  /** minutes worked out so far: the counter of the cost */
+  made = 0;
+  private readonly ring: Uint8Array[];
+  private readonly minuteOf = new Int16Array(SHADE_MINUTES).fill(-1);
+  private readonly sum: Uint16Array;
+  private minute = -1;
+  private state = -1;
+
+  constructor(readonly foot: FootShade, count: number, private readonly work: (minute: number) => Uint8Array) {
+    this.shown = new Float32Array(count);
+    this.sum = new Uint16Array(count);
+    this.ring = Array.from({ length: SHADE_MINUTES }, () => new Uint8Array(count));
+  }
+
+  /** The clock is at `minute` (whole, 0 to 1,439) and the pieces are as `state` says (any number that moves when a silhouette comes or goes). */
+  set(minute: number, state: number): void {
+    const jumped = this.minute < 0 || apart(minute, this.minute) > HALF;
+    if (minute === this.minute && state === this.state) return;
+    let kept = 0;
+    for (let k = 0; k < SHADE_MINUTES; k++) {
+      const m = this.minuteOf[k]!;
+      if (m < 0) continue;
+      if (state === this.state && apart(m, minute) <= HALF) kept++;
+      else this.drop(k);
+    }
+    this.minute = minute;
+    this.state = state;
+    this.waiting = SHADE_MINUTES - kept;
+    if (jumped) {
+      if (this.minuteOf[minute % SHADE_MINUTES] !== minute) this.make(minute);
+      const own = this.ring[minute % SHADE_MINUTES]!;
+      for (let i = 0; i < own.length; i++) this.shown[i] = own[i]! / this.foot.points;
+    } else if (this.waiting === 1) this.next();
+  }
+
+  /** Works out one minute that is waiting; true when it was the last and `shown` is the mean again. */
+  next(): boolean {
+    if (this.waiting === 0) return false;
+    for (let d = -HALF; d <= HALF; d++) {
+      const m = (this.minute + d + DAY) % DAY;
+      if (this.minuteOf[m % SHADE_MINUTES] === m) continue;
+      this.make(m);
+      break;
+    }
+    if (this.waiting > 0) return false;
+    this.lay();
+    return true;
+  }
+
+  private make(minute: number): void {
+    const k = minute % SHADE_MINUTES;
+    const to = this.ring[k]!;
+    const bits = this.work(minute);
+    for (let i = 0; i < to.length; i++) this.sum[i]! += to[i] = BITS[bits[i]!]!;
+    this.minuteOf[k] = minute;
+    this.waiting--;
+    this.made++;
+  }
+
+  private drop(k: number): void {
+    const from = this.ring[k]!;
+    for (let i = 0; i < from.length; i++) this.sum[i]! -= from[i]!;
+    this.minuteOf[k] = -1;
+  }
+
+  private lay(): void {
+    const most = SHADE_MINUTES * this.foot.points;
+    for (let i = 0; i < this.sum.length; i++) this.shown[i] = this.sum[i]! / most;
   }
 }
 
