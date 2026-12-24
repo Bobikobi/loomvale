@@ -1,0 +1,27 @@
+/**
+ * The random player's short run: a few seeds of `pnpm play:random` (tools/src/random-player), on every run of the tests. After every
+ * step no count is below zero, no item comes from nowhere, the bag keeps its limits, a refusal changes nothing, and no quest is left
+ * without an end; at the end the log replays to the same state byte for byte. The rules are in `tools/src/random-player/rules.ts`.
+ */
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import type { Bundle } from '@game/kernel';
+
+import { play } from '../../tools/src/random-player/player';
+import { loadBundle } from '../../tools/test/helpers/world.js';
+
+let bundle: Bundle;
+
+beforeAll(() => {
+  bundle = loadBundle();
+});
+
+describe('a player who plays at random', () => {
+  test.each([1, 2, 3, 6])('seed %i breaks no rule in 1500 steps', (seed) => {
+    const run = play(bundle, seed, 1500);
+    expect(run.faults).toEqual([]);
+    // the run went somewhere: most asks are taken, and the first tasks end
+    expect(run.accepted).toBeGreaterThan(1000);
+    expect(Object.values(run.state.player.quests)).toContain('done');
+  });
+});

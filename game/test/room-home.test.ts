@@ -50,7 +50,7 @@ describe("Maru's room", () => {
   test("the map's line is Maru's, one box, and the room loads the pieces' sheets", () => {
     const note = b.npcs['core/elder']!.home!.note!;
     expect(note.length).toBeLessThanOrEqual(80);
-    expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map', 'shelf', 'pear_barrel', 'maru_bed', 'maru_stairs']);
+    expect(HOME_PROPS).toEqual(['maru_desk', 'maru_map', 'shelf', 'pear_barrel', 'maru_bed', 'maru_stairs', 'hanging_lantern']);
   });
 });
 
