@@ -3048,6 +3048,8 @@ export class PaintedMount {
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
         this.pieceAlpha.delete(i);
+        // a piece that showed nothing is asked again of the next sheet: it may be drawn there
+        if (this.pieceMapsOf.get(i) === null) this.pieceMapsOf.delete(i);
         this.piecesVersion++;
         this.mist?.forget(i);
         this.standingFull = true;
