@@ -52,7 +52,7 @@ import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
-import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
+import { type GroundKinds, type WaterMask, kindAt, parseGround, restOn } from './painted-kinds';
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
@@ -2480,6 +2480,12 @@ export class PaintedMount {
     if (!this.ground && !this.waterMask) return undefined;
     const [ox, oy] = this.origin;
     return kindAt(this.ground, this.waterMask, (x - ox) * ART, (y - oy) * ART);
+  }
+
+  /** The world row a drop comes to rest on when it would end at a world point: the top below, where the picture has the front of a step. */
+  restAt(x: number, y: number): number {
+    const [ox, oy] = this.origin;
+    return oy + restOn(this.ground?.steps, (x - ox) * ART, (y - oy) * ART) / ART;
   }
 
   /** The land's footings, once read (a land without them draws every figure whole). */
@@ -5713,7 +5719,7 @@ export class PaintedMount {
         return;
       }
       // ground 0: a mark lies under everything that stands, so whatever has a pixel over the point covers it
-      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0));
+      this.rain = new PaintedRain(w, (x, y) => this.landingAt(x, y) ?? w.rainKindAt(x, y), (x, y) => this.standsOver(x, y, 0), (x, y) => this.restAt(x, y));
     }
     if (level <= 0 && !this.rain.busy) {
       w.hearRain(-1);

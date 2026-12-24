@@ -7,6 +7,7 @@ import { seeded } from '../src/flicker';
 import { WIND_NONE, gustStrengthAt, leanSignal, leanSignalAt } from '../src/wind';
 import {
   BASE_LEAN,
+  ALIVE_MAX,
   DROPS_MAX,
   EASE_MS,
   LANDINGS_PER_S,
@@ -319,7 +320,8 @@ describe('drops are born as a Poisson stream and the count is the decided one', 
     expect(SCREEN_DROPS).toBeGreaterThanOrEqual(500);
     expect(SCREEN_DROPS).toBeLessThanOrEqual(700);
     expect(dropsFor(full, 0)).toBe(0);
-    expect(dropsFor(full * 100, 1)).toBe(DROPS_MAX);
+    expect(dropsFor(full * 100, 1)).toBe(ALIVE_MAX);
+    expect(ALIVE_MAX).toBeLessThan(DROPS_MAX);
   });
 });
 
@@ -592,5 +594,29 @@ describe('the rain starts and stops as one: births follow the live level, frame 
     expect(bornAtZero).toBeGreaterThan(0);
     run(f, t, 2000, { target: 0 });
     expect(f.dropsBorn).toBe(bornAtZero);
+  });
+});
+
+describe('a downpour and a step', () => {
+  test('a pool asked for all it may hold loses no birth: the count holds near what the view asks for, with no pulses', () => {
+    const f = new RainField(seeded(7), () => undefined, () => false);
+    let t = run(f, 0, 8000, { more: 9 });
+    const counts: number[] = [];
+    for (let k = 0; k < 60; k++) {
+      t = run(f, t, 160, { more: 9 });
+      counts.push(liveDrops(f).length);
+    }
+    expect(Math.max(...counts)).toBeLessThan(DROPS_MAX);
+    expect(Math.min(...counts)).toBeGreaterThan(ALIVE_MAX * 0.85);
+  });
+
+  test('a drop comes to rest on the row the ground gives it, and its mark lies there', () => {
+    const f = new RainField(seeded(7), () => 'ring', () => false, () => 5);
+    run(f, 0, 6000);
+    expect(liveDrops(f).length).toBeGreaterThan(0);
+    for (const d of liveDrops(f)) expect(d.y).toBe(5);
+    const marks = f.marks.filter((m) => m.live);
+    expect(marks.length).toBeGreaterThan(0);
+    for (const m of marks) expect(m.y).toBe(5);
   });
 });
