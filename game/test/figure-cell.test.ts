@@ -74,7 +74,7 @@ describe("the first drawing's sheets keep every number", () => {
   });
 
   test('where she stands in a room and a house (room-native.ts): the sheets a room shows stand on row 118', () => {
-    const inRooms = first.filter(([, s]) => s.clip && ['idle', 'hit', 'jog'].includes(s.clip.verb));
+    const inRooms = first.filter(([, s]) => s.clip && ['idle', 'hit', 'jog', 'slow_walk', 'run', 'sneak'].includes(s.clip.verb));
     expect(inRooms.length).toBeGreaterThan(20);
     for (const [name, s] of inRooms) {
       const { bottom } = read.get(name)!.rows;
