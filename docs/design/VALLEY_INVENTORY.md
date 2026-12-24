@@ -414,7 +414,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/human:idle:front | figure clip | - | drawn clip, 16 frames | core/base-kit:chars/human_idle_front | content/core/races/human.json |
 | core/human:idle:left | figure clip | - | drawn clip, 12 frames | core/base-kit:chars/human_idle_left | content/core/races/human.json |
 | core/human:jog:back | figure clip | - | drawn clip, 16 frames | core/base-kit:chars/human_jog_back | content/core/races/human.json |
-| core/human:jog:front | figure clip | - | drawn clip, 12 frames | core/base-kit:chars/human_jog_front | content/core/races/human.json |
+| core/human:jog:front | figure clip | - | drawn clip, 16 frames | core/base-kit:chars/human_jog_front | content/core/races/human.json |
 | core/human:jog:left | figure clip | - | drawn clip, 16 frames | core/base-kit:chars/human_jog_left | content/core/races/human.json |
 | core/human:jump:back | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/human_jump_back | content/core/races/human.json |
 | core/human:jump:front | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/human_jump_front | content/core/races/human.json |
@@ -438,7 +438,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/human:quarry:front | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/human_quarry_front | content/core/races/human.json |
 | core/human:quarry:left | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/human_quarry_left | content/core/races/human.json |
 | core/human:run:back | figure clip | - | drawn clip, 8 frames | core/base-kit:chars/human_run_back | content/core/races/human.json |
-| core/human:run:front | figure clip | - | drawn clip, 8 frames | core/base-kit:chars/human_run_front | content/core/races/human.json |
+| core/human:run:front | figure clip | - | drawn clip, 16 frames | core/base-kit:chars/human_run_front | content/core/races/human.json |
 | core/human:run:left | figure clip | - | drawn clip, 16 frames | core/base-kit:chars/human_run_left | content/core/races/human.json |
 | core/human:slow_walk:back | figure clip | - | drawn clip, 8 frames | core/base-kit:chars/human_slow_walk_back | content/core/races/human.json |
 | core/human:slow_walk:front | figure clip | - | drawn clip, 8 frames | core/base-kit:chars/human_slow_walk_front | content/core/races/human.json |
@@ -456,7 +456,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/human:walk-alt:front | figure clip | - | drawn clip, 11 frames | core/base-kit:chars/human_w_down | content/core/races/human.json |
 | core/human:walk-alt:left | figure clip | - | drawn clip, 11 frames | core/base-kit:chars/human_w_left | content/core/races/human.json |
 | core/human:walk:back | figure clip | - | drawn clip, 17 frames | core/base-kit:chars/human_up | content/core/races/human.json |
-| core/human:walk:front | figure clip | - | drawn clip, 13 frames | core/base-kit:chars/human_down | content/core/races/human.json |
+| core/human:walk:front | figure clip | - | drawn clip, 17 frames | core/base-kit:chars/human_down | content/core/races/human.json |
 | core/human:walk:left | figure clip | - | drawn clip, 17 frames | core/base-kit:chars/human_left | content/core/races/human.json |
 | core/skeleton:carry:back | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/skeleton_carry_back | content/core/races/skeleton.json |
 | core/skeleton:carry:front | figure clip | - | drawn clip, 9 frames | core/base-kit:chars/skeleton_carry_front | content/core/races/skeleton.json |

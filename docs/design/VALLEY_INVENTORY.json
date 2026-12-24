@@ -3814,7 +3814,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 12,
+      "frames": 16,
       "note": "core/base-kit:chars/human_jog_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jog_front.png"
@@ -4054,7 +4054,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 8,
+      "frames": 16,
       "note": "core/base-kit:chars/human_run_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_run_front.png"
@@ -4234,7 +4234,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 13,
+      "frames": 17,
       "note": "core/base-kit:chars/human_down",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_down.png"
