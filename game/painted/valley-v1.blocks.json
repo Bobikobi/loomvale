@@ -833,6 +833,34 @@
       "height": 20,
       "why": "The upper stones of the heap, piece 582 (scene x1208-1251, y1580-1618).",
       "pts": [[1216, 1594], [1238, 1588]]
+    },
+    {
+      "id": "wood-116",
+      "kind": "stump",
+      "height": 12,
+      "why": "Broken wood on the bare earth, piece 116 (scene x2389-2411, y332-349).",
+      "pts": [[2396, 331], [2406, 331]]
+    },
+    {
+      "id": "rock-134",
+      "kind": "rock",
+      "height": 18,
+      "why": "Stones set in the bare earth, piece 134 (scene x2411-2436, y461-488).",
+      "pts": [[2418, 468], [2431, 468]]
+    },
+    {
+      "id": "rock-238",
+      "kind": "rock",
+      "height": 16,
+      "why": "Upright stone by the terraces, piece 238 (scene x2323-2342, y733-752).",
+      "pts": [[2328, 734], [2338, 734]]
+    },
+    {
+      "id": "root-443",
+      "kind": "stump",
+      "height": 12,
+      "why": "Dead wood at an oak's foot, piece 443 (scene x1373-1391, y1231-1248).",
+      "pts": [[1378, 1230], [1388, 1230]]
     }
   ]
 }
