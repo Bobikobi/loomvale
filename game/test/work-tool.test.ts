@@ -90,6 +90,19 @@ describe('held work tool', () => {
     expect(player.frameAt(1430)).toEqual({ found, frame: 0 });
   });
 
+  test('a piece that is over keeps its last picture and the tool while the next one is asked for, and nothing without a tool does', () => {
+    const player = new ClipPlayer();
+    player.start(found, 1000, 200, false, 'core/axe');
+    expect(player.frameAt(1150)).toMatchObject({ frame: 1 });
+    for (const at of [1200, 1900]) expect(player.frameAt(at, at, true)).toMatchObject({ frame: 1, tool: { item: 'core/axe', hand: { point: [16, 20] } } });
+    player.start(found, 1900, 200, false, 'core/axe');
+    expect(player.frameAt(1900)).toMatchObject({ frame: 0, tool: { hand: { point: [8, 12] } } });
+    expect(player.frameAt(2100)).toBeUndefined();
+    player.start(found, 3000, 200);
+    expect(player.frameAt(3150)).toMatchObject({ frame: 1 });
+    expect(player.frameAt(3200, 3200, true)).toBeUndefined();
+  });
+
   test('the next work unit carries the kernel reply’s tool, including the tool that wore out', async () => {
     const b = bundle();
     const start = step(b, newState(b, 7), { t: 'start', race: 'core/human', name: 'Tester' }, 0);
@@ -210,6 +223,23 @@ test('a resumed quarry clip shows the selected tool at the work tick, then the b
   expect(ui.handle('bag')).toBe(true);
   expect(openBag).toHaveBeenCalledWith(ui);
   expect(world.working).toBe(false);
+  expect(picture.visible).toBe(false);
+});
+
+test('the tool stays in the hand between two pieces, and leaves it when the work ends', async () => {
+  const { world, s, time, picture, clipKey } = await quarry();
+  let answer!: (r: { ok: false; error: string }) => void;
+  Object.assign(s, { act: () => new Promise((done) => { answer = done; }) });
+  Object.assign(world, { ready: () => true, refreshNodes: vi.fn() });
+  Object.assign(app.ui, { toast: vi.fn() });
+  while (s.tick < s.state.player.busyUntil) s.advance(16);
+  world.workTick(s);
+  world.drawClip(time.now);
+  expect(world.working).toBe(true);
+  expect(world.showPlayer).toHaveBeenLastCalledWith(clipKey, expect.any(Number), true);
+  expect(picture.visible).toBe(true);
+  answer({ ok: false, error: 'Nothing is left here.' });
+  await vi.waitFor(() => expect(world.working).toBe(false));
   expect(picture.visible).toBe(false);
 });
 

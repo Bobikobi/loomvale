@@ -3655,13 +3655,13 @@ export class WorldScene extends Phaser.Scene {
     // a body that walks is no longer in the clip: the walk draws it
     if (this.body.moving && this.figure.active) this.figure.stop();
     if (!this.figure.active) return this.workTool?.hide();
-    const shown = this.figure.frameAt(now, this.session?.tick);
+    const shown = this.figure.frameAt(now, this.session?.tick, this.auto?.pending);
     if (!shown) {
       this.workTool?.hide();
       return this.faceFrame();
     }
     this.showPlayer(shown.found.key, shown.frame, shown.found.flip);
-    if (shown.tool && this.auto && !this.auto.pending && !this.falling) {
+    if (shown.tool && this.auto && !this.falling) {
       (this.workTool ??= new WorkToolView(this, this.b, this.hazeCut)).show(shown.tool.item, shown.tool.hand, this.player);
     } else this.workTool?.hide();
   }
@@ -6751,7 +6751,6 @@ export class WorldScene extends Phaser.Scene {
       if (spot) this.playMoment({ id: 'fish-catch', at: { on: 'tile', tile: [spot.x, spot.y] } });
     }
     w.pending = true;
-    this.workTool?.hide();
     const next = await nextUnit({ ready: () => this.ready(s, w.node), act: (a) => s.act(a) }, w.action, leaving);
     w.pending = false;
     // the work was dropped or the player fell while the answer was on its way
