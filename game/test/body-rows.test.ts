@@ -9,10 +9,11 @@ import { STAND_ROWS, bodyVars } from '../src/body-rows';
 const KIT = 'core/base-kit:chars/';
 const css = (file: string): string => readFileSync(fileURLToPath(new URL(`../src/${file}`, import.meta.url)), 'utf8');
 /** each size the windows use: its name, the scale the window gives a frame that is filled, the CSS px a sheet px has before it, and the style sheet that reads it */
-const SIZES = [['card', 1, 0.75, 'style.css'], ['phone', 1.25, 1, 'ui/kit.css'], ['small', 2, 1, 'ui/kit.css'], ['large', 3, 1, 'ui/kit.css']] as const;
+type Size = readonly [name: string, step: number, px: number, file: string];
+const SIZES: readonly Size[] = [['card', 1, 0.75, 'style.css'], ['phone', 1.25, 1, 'ui/kit.css'], ['small', 2, 1, 'ui/kit.css'], ['large', 3, 1, 'ui/kit.css']];
 
 /** where a race's head and soles stand, CSS px under the middle of its box, at one size */
-function stands(race: string, [name, step, px]: (typeof SIZES)[number]): { top: number; sole: number; scale: number } {
+function stands(race: string, [name, step, px]: Size): { top: number; sole: number; scale: number } {
   const ref = `${KIT}${race}_idle_front`;
   const vars = new Map(bodyVars(ref, 128, px).split(';').map((v) => v.split(':') as [string, string]));
   const scale = Number(vars.get(`--body-${name}`) ?? step);
@@ -30,7 +31,7 @@ describe('a body in the page\'s windows', () => {
     expect(share).toBeLessThan(13 / 12);
   });
   test('on a card and in the large gear window her pixels stay even: whole CSS px a sheet px', () => {
-    for (const size of [SIZES[0], SIZES[2], SIZES[3]]) expect(stands('human', size).scale).toBeCloseTo(Math.round(stands('human', size).scale), 3);
+    for (const size of SIZES.filter(([name]) => name !== 'phone')) expect(stands('human', size).scale).toBeCloseTo(Math.round(stands('human', size).scale), 3);
   });
   test('a sheet that fills its frame, and one nobody measured, are left alone', () => {
     for (const race of ['elf', 'skeleton']) expect(bodyVars(`${KIT}${race}_idle_front`, 128, 1), race).toBe('');
