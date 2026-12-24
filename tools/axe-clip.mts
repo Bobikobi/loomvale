@@ -5,6 +5,7 @@ import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSyn
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from '../game/e2e/cdp';
+import { teleport } from '../game/e2e/teleport';
 import { SQUASH } from '../game/src/ring';
 
 const env = process.env;
@@ -69,18 +70,31 @@ try {
   // the oaks by their distance from the open path below the town stair; the first one beside which she stays where she is put is felled (the painted land moves her off a drawn block)
   const ART_PX = 2 * (await page.eval<number>(`(__game.world.body.place([0, 0]), __game.world.body.x)`)); // the body's own unit: the middle of tile 0 is half a tile
   const oaks = await page.eval<{ id: string; tree: [number, number]; spot: [number, number] }[]>(`(() => { const g = __game, s = g.session, all = [];
-    for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees' && g.world.canWalk(s, i.x + (${SIDE[0]}), i.y + (${SIDE[1]})) && !__painted.inBlock((i.x + (${SIDE[0]}) + 0.5) * ${ART_PX}, (i.y + (${SIDE[1]}) + 0.5) * ${ART_PX})) all.push({ id, tree: [i.x, i.y], spot: [i.x + (${SIDE[0]}), i.y + (${SIDE[1]})], d: Math.abs(i.x - 18) + Math.abs(i.y - 7) });
+    for (const [id, i] of Object.entries(g.bundle.instances)) if (i.source === 'core/oak-trees' && g.world.canWalk(s, i.x + (${SIDE[0]}), i.y + (${SIDE[1]})) && !__painted.inBlock((i.x + (${SIDE[0]}) + 0.5) * ${ART_PX}, (i.y + (${SIDE[1]}) + 0.5) * ${ART_PX})) all.push({ id, tree: [i.x, i.y], spot: [i.x + (${SIDE[0]}), i.y + (${SIDE[1]})], d: Math.abs(i.x - 18) + Math.abs(i.y - 7) + 6 * __painted.sprites.filter((p) => p.visible && Math.abs(p.x / 16 - i.x - 0.5) < 1.3 && Math.abs(p.y / 16 - i.y - 0.5) < 1.6).length });
     return all.sort((a, b) => a.d - b.d); })()`);
   let pick: (typeof oaks)[number] | undefined;
   for (const o of oaks) {
-    await page.eval(`(() => { const g = __game; g.session.pos = ${JSON.stringify(o.spot)}; g.session.state.player.at = ${JSON.stringify(o.spot)}; g.world.body.place(${JSON.stringify(o.spot)}); g.session.state.player.bag['core/axe'] = 1; return 1; })()`);
-    await frames(20);
-    const at = await page.eval<number[]>(`[__game.world.body.x / ${ART_PX} - 0.5, __game.world.body.y / ${ART_PX} - 0.5, ...__game.session.pos]`);
-    console.log('oak', JSON.stringify(o), 'she stands at', JSON.stringify(at));
-    if (Math.hypot(at[0]! - o.spot[0], at[1]! - o.spot[1]) < 0.6 && at[2] === o.spot[0] && at[3] === o.spot[1]) { pick = o; break; }
+    // the game's own way of putting her somewhere: it throws when the drawn figure does not stand there (a drawn block moves her off)
+    try { await teleport(page, o.spot[0], o.spot[1], { facing: { left: 'left', front: 'down', back: 'up' }[VIEW]!, tries: 200 }); } catch (e) { console.log('oak', o.id, String(e).slice(0, 200)); continue; }
+    console.log('oak', JSON.stringify(o));
+    pick = o;
+    break;
   }
   if (!pick) throw new Error('no oak beside which she stays');
   const { id } = pick;
+  // what opens at an hour (the first dark says its line in a box) holds her until it is closed, as a player closes it
+  const free = async (why: string) => {
+    await sleep(1500);
+    let clear = 0;
+    for (let i = 0; i < 40 && clear < 3; i++) {
+      if (await page.eval<boolean>(`__game.world.canControl(__game.session)`)) clear++;
+      else { clear = 0; await page.press('Enter'); }
+      await sleep(300);
+    }
+    if (clear < 3) throw new Error(`she is held (${why}): ` + (await page.eval<string>(`JSON.stringify({ box: [...document.querySelectorAll('.dialog')].map((e) => e.innerText), busy: __game.session.busy, blocking: true })`)));
+  };
+  await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, 1)`);
+  await free('beside the oak');
   const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob].filter(Boolean).length; })()`;
   for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
   await frames(30);
