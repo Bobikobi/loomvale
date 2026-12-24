@@ -599,6 +599,14 @@ describe('the standard valley walk', () => {
     expect(report).toHaveBeenCalledWith(world.body.tile(), false, 'run');
     expect(footsteps.mock.lastCall?.[5]).toBe(false);
   });
+
+  test('a sneaking step is almost silent, and a walking one whole, whatever is carried', () => {
+    const footsteps = vi.spyOn(sound, 'footsteps');
+    valley('sneak');
+    expect(footsteps.mock.lastCall?.[6].level).toBe(0.2);
+    valley('walk');
+    expect(footsteps.mock.lastCall?.[6].level).toBe(1);
+  });
 });
 
 describe('turning mid-walk is drawn in the view of the way she turns to', () => {
