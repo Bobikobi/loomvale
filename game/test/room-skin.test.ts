@@ -1,8 +1,11 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { madeLightAt } from '../src/made-light';
 import { SHADE_NEAR, type RoomLight, shadeUnder } from '../src/room-shade';
 import { SKIN_CAP, SKIN_RED, type RoomGlow, glowAt, shareTint, skinShare } from '../src/room-skin';
+
+// made-light.ts loads the engine for its texture; only its fall is read here
+vi.mock('phaser', () => ({ default: {} }));
 
 /** Maru's fire as the room draws it: 72 units across, 0.55 of the made light's warm yellow (scenes/room.ts) */
 const FIRE = { x: 112, y: 54 };
