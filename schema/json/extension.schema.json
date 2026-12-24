@@ -940,6 +940,12 @@
                 "type": "string"
               }
             },
+            "sprite_hours": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+              "maxLength": 120,
+              "description": "A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.",
+              "type": "string"
+            },
             "growth": {
               "minItems": 1,
               "maxItems": 3,

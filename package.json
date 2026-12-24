@@ -61,6 +61,7 @@
     "kit:notes": "tsx tools/src/kit/notes.ts",
     "kit:import": "tsx tools/src/kit/import.ts",
     "kit:normals": "tsx tools/src/kit/normals-cli.ts",
+    "kit:hours": "tsx tools/src/kit/hour-stages.ts",
     "kit:emissive": "tsx tools/src/kit/emissive-cli.ts",
     "kit:ink": "tsx tools/src/kit/ink.ts",
     "kit:sketches": "tsx tools/src/kit/sketches.ts",

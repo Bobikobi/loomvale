@@ -424,6 +424,11 @@ export const ResourceBody = Type.Object(
           'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
       }),
     ),
+    sprite_hours: Type.Optional({
+      ...SpriteRef,
+      description:
+        'A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.',
+    }),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
