@@ -15,7 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
-import type { ShelterFile, ShelterTree } from '../../game/src/painted-wild';
+import { type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
 import { type Cover, type CrownsFile, pieceCover, setCovers } from './node-crowns';
@@ -80,11 +80,14 @@ export function crownOf(tree: Cover, trunk: Point): { at: Point; half: number } 
   return best;
 }
 
-/** The trees to shelter at, by their tile, row by row. `trunks` are the land's feet, `pieces` its shapes, `covers` everything that can stand before an animal. */
-export function shelterTrees(trunks: readonly (readonly [number, number, number])[], pieces: readonly Cover[], covers: readonly Cover[], cols: number, rows: number): ShelterTree[] {
+/** The trees to shelter at, by their tile, row by row. `land` is the painted scene with its trunks, `pieces` its shapes, `covers` everything that can stand before an animal. */
+export function shelterTrees(land: WildGround, pieces: readonly Cover[], covers: readonly Cover[]): ShelterTree[] {
+  const { cols, rows } = land;
+  // where the land lets nobody stand, no animal stands under a tree
+  const shut = new Set(shutTiles(land, 0, 0, cols, rows));
   const trees = pieces.filter((p) => CROWNED.test(p.who));
   const found: { tree: ShelterTree; lean: number }[] = [];
-  for (const [tx, ty, r] of trunks) {
+  for (const [tx, ty, r] of land.feet ?? []) {
     if (r === FACE) continue;
     // the foot of the piece may lie a little under its trunk's
     const tree = trees.filter((p) => tx >= p.x && tx < p.x + p.w && ty >= p.y && ty <= p.foot + 4 && on(p, tx, ty - 6)).sort((a, b) => a.foot - b.foot)[0];
@@ -96,7 +99,7 @@ export function shelterTrees(trunks: readonly (readonly [number, number, number]
       for (let dx = -ASIDE; dx <= ASIDE; dx += 2) {
         const at: Point = [Math.round(tx) + dx, Math.round(ty) + dy];
         const cell: Point = [Math.floor(at[0] / CELL), Math.round(at[1] / CELL) - 1];
-        if (cell[0] < 0 || cell[1] < 0 || cell[0] >= cols || cell[1] >= rows) continue;
+        if (cell[0] < 0 || cell[1] < 0 || cell[0] >= cols || cell[1] >= rows || shut.has(cell[1] * cols + cell[0])) continue;
         const lean = Math.hypot(at[0] / CELL - cell[0] - 0.5, at[1] / CELL - cell[1] - 1);
         if (lean > LEAN || (best && lean >= best.lean)) continue;
         if (share(at, 16, OVER[0], OVER[1], 4, (x, y) => on(tree, x, y)) < LEAVES || hiddenAt(at, covers).share > HIDDEN) continue;
@@ -137,19 +140,20 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
 }
 
 export async function writeShelter(repo = REPO_ROOT): Promise<number> {
-  const scene = JSON.parse(Buffer.from(await openPaintedScene(SCENE)('scene.json')).toString()) as { feet: [number, number, number][]; cols: number; rows: number };
+  const scene = JSON.parse(Buffer.from(await openPaintedScene(SCENE)('scene.json')).toString()) as WildGround;
   // asked for here alone: the check reads this file
   const { runCheck } = await import('./check');
   const bundle = runCheck().assembled.bundle;
   if (!bundle) throw new Error('the content does not assemble: run "pnpm check"');
   const shapes = read<CrownsFile>(repo, CROWNS);
   const pieces = shapes.pieces.map(pieceCover);
-  const trees = shelterTrees(scene.feet, pieces, [...pieces, ...setCovers(bundle, repo)], scene.cols, scene.rows);
+  const trees = shelterTrees(scene, pieces, [...pieces, ...setCovers(bundle, repo)]);
   const head = { format: 1, scene: SCENE, from: shapes.from };
   writeFileSync(join(repo, SHELTER), `${JSON.stringify(head, null, 1).slice(0, -2)},\n "trees": [\n${trees.map((t) => `  ${JSON.stringify(t)}`).join(',\n')}\n ]\n}\n`);
   return trees.length;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(`${SHELTER}: ${await writeShelter()} trees`);
+  // never awaited up here: the check it asks for reads this file too, and the two would wait for each other
+  void writeShelter().then((n) => console.log(`${SHELTER}: ${n} trees`));
 }

@@ -152,6 +152,12 @@ describe('one animal in the rain', () => {
     settle(CROW, c, view(OPEN, { anchorAt: HOME }));
     expect(c.at).toEqual(HOME);
     expect([c.state, c.way, c.cover]).toEqual(['IDLE', undefined, undefined]);
+    // in a flight too, when it was over water or a wall; over open ground it stands where it was
+    for (const [land, at] of [[() => true, [24, 20]], [(x: number) => x < 22, HOME]] as [(x: number, y: number) => boolean, Tile][]) {
+      const f = standing({ at: [24, 20], state: 'FLEE' });
+      settle(CROW, f, view(OPEN, { anchorAt: HOME, lands: land }));
+      expect([f.state, f.at]).toEqual(['IDLE', at]);
+    }
   });
 
   test('her walking up puts each of them off its tree, and a trunk coming down does', () => {

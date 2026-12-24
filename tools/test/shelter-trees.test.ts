@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { ShelterFile } from '../../game/src/painted-wild';
+import type { ShelterFile, WildGround } from '../../game/src/painted-wild';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
 import { type Cover, pieceCover, setCovers } from '../src/node-crowns';
@@ -20,7 +20,10 @@ const tree = ([tx, ty]: readonly [number, number, number], half = 48, who = 'oak
   return { who, x, y, w: 2 * half, h: 110, foot: ty + 1, opaque: (px, py) => ((px - half) / half) ** 2 + ((py - 40) / 40) ** 2 <= 1 || (Math.abs(px - half) <= 4 && py >= 40) };
 };
 const bush = (x: number, foot: number, w = 60, h = 60): Cover => ({ who: 'bush #2', x: x - w / 2, y: foot - h, w, h, foot, opaque: () => true });
-const read = (pieces: Cover[], covers: Cover[] = [], trunks = [TRUNK] as readonly (readonly [number, number, number])[]) => shelterTrees(trunks, pieces, [...pieces, ...covers], 10, 10);
+/** A land of 10 by 10 open tiles, its `closed` ones shut. */
+const land = (feet: WildGround['feet'], closed: readonly string[] = []): WildGround =>
+  ({ cell: 64, cols: 10, rows: 10, feet, cells: Array.from({ length: 10 }, (_, y) => Array.from({ length: 10 }, (_, x) => (closed.includes(`${x},${y}`) ? '#' : '.')).join('')) });
+const read = (pieces: Cover[], covers: Cover[] = [], trunks: WildGround['feet'] = [TRUNK], closed: readonly string[] = []) => shelterTrees(land(trunks, closed), pieces, [...pieces, ...covers]);
 
 describe('a tree to shelter at', () => {
   it('has its animal before the trunk, on the tile nearest that point, and its bird in the middle of the leaves', () => {
@@ -37,6 +40,12 @@ describe('a tree to shelter at', () => {
     expect(read([tree(TRUNK, 48, 'bush #1')])).toEqual([]);
     expect(read([tree(TRUNK, 20)])).toEqual([]);
     expect(read([tree(TRUNK)], [], [[TRUNK[0], TRUNK[1], 0.5]])).toEqual([]);
+  });
+
+  it('never has its animal on a tile the land shuts', () => {
+    // the trunk stands in the middle of its tile, so no other tile is near enough
+    expect(read([tree(TRUNK)], [], [TRUNK], ['4,4'])).toEqual([]);
+    expect(read([tree(TRUNK)], [], [TRUNK], ['5,4', '4,5'])).toHaveLength(1);
   });
 
   it('is read by its leaves and not by the box of its piece: a clump gives one tree for each trunk and none for the grass between them', () => {
@@ -89,8 +98,8 @@ describe('the valley', () => {
   };
 
   it('keeps the file the tool makes from the drawing of today', async () => {
-    const scene = JSON.parse(Buffer.from(await openPaintedScene('valley-v1')('scene.json')).toString()) as { feet: [number, number, number][]; cols: number; rows: number };
-    expect(shelterTrees(scene.feet, shapes, [...shapes, ...setCovers(bundle)], scene.cols, scene.rows)).toEqual(kept.trees);
+    const scene = JSON.parse(Buffer.from(await openPaintedScene('valley-v1')('scene.json')).toString()) as WildGround;
+    expect(shelterTrees(scene, shapes, [...shapes, ...setCovers(bundle)])).toEqual(kept.trees);
     expect(kept.trees.length).toBeGreaterThan(30);
   });
 
