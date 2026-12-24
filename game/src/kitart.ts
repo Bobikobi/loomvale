@@ -7,7 +7,7 @@
 import type * as Phaser from 'phaser';
 import { app } from './app';
 import { type ClipSprite, type CreatureSprite, isGaitSheet } from './clips';
-import { BODY_ART_PX, bottomRow, feetBelowAnchor, isBodyPath } from './contact';
+import { BODY_ART_PX, bottomRow, feetBelowAnchor, topRow, isBodyPath } from './contact';
 import { BASE_FRAME } from './figure-base';
 import { untorched } from './held-torch';
 import { castFactor, groundFit } from './painted-scale';
@@ -49,27 +49,34 @@ export function bodyOf(ref: string): number {
   return castFactor.has(k) && isBodyPath(k.slice(k.indexOf(':') + 1)) ? BODY_ART_PX : 1;
 }
 
-// per sheet: the rows from its ground point down to its drawn feet (contact.ts feetBelowAnchor), read once from the pixels of its standing frame
-const feetRows = new WeakMap<Phaser.Textures.Texture, number>();
+// per sheet: the rows its standing frame is drawn on, read once from the pixels
+const standRows = new WeakMap<Phaser.Textures.Texture, { top: number; bottom: number; h: number }>();
 
-/** The rows from a sprite's ground point down to its drawn sole in its standing frame, in sheet rows (0 for a sheet that names no ground point), read once per texture. */
-function feetRowsOf(key: string, tex: Phaser.Textures.Texture): number {
-  const info = app.bundle?.sprites[key] as ClipSprite | undefined;
-  const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
-  if (!info || !anchor) return 0;
-  let rows = feetRows.get(tex);
+/** The first and the last opaque row of a sheet's standing frame and the frame's height, in the texture's own rows (-1 when the frame is empty), read once per texture. */
+export function standingRows(tex: Phaser.Textures.Texture): { top: number; bottom: number; h: number } {
+  let rows = standRows.get(tex);
   if (rows === undefined) {
-    const f = tex.get(standingFrame(app.bundle?.sprites[key], BASE_FRAME));
+    const f = tex.get(standingFrame(app.bundle?.sprites[tex.key], BASE_FRAME));
     const c = document.createElement('canvas');
     c.width = f.cutWidth;
     c.height = f.cutHeight;
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
-    rows = feetBelowAnchor(bottomRow(0, c.width, c.height, (_, x, y) => px[(y * c.width + x) * 4 + 3] ?? 0), (anchor[1] / info.h) * c.height);
-    feetRows.set(tex, rows);
+    const at = (_: number, x: number, y: number): number => px[(y * c.width + x) * 4 + 3] ?? 0;
+    rows = { top: topRow(0, c.width, c.height, at), bottom: bottomRow(0, c.width, c.height, at), h: c.height };
+    standRows.set(tex, rows);
   }
   return rows;
+}
+
+/** The rows from a sprite's ground point down to its drawn sole in its standing frame, in sheet rows (0 for a sheet that names no ground point), read once per texture. */
+function feetRowsOf(key: string, tex: Phaser.Textures.Texture): number {
+  const info = app.bundle?.sprites[key] as ClipSprite | undefined;
+  const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
+  if (!info || !anchor) return 0;
+  const { bottom, h } = standingRows(tex);
+  return feetBelowAnchor(bottom, (anchor[1] / info.h) * h);
 }
 
 /**
@@ -171,11 +178,15 @@ export function layOnGround<T extends Art>(o: T): T {
 
 /** Swaps the texture and keeps whatever effect the scale carries (a squash, a breath) on the new base. */
 export function retex<T extends Art>(o: T, ref: string, frame?: string | number): T {
+  return retexAt(o, ref, frame, baseScale(ref) * (o.getData('ground') ? groundFit(ref) : 1));
+}
+
+/** `retex` at a base scale the caller names: a room draws a sheet the valley shows reduced at the size it is drawn for. */
+export function retexAt<T extends Art>(o: T, ref: string, frame: string | number | undefined, b: number): T {
   const old = baseOf(o);
   const rx = o.scaleX / old;
   const ry = o.scaleY / old;
   o.setTexture(ref, frame);
-  const b = baseScale(ref) * (o.getData('ground') ? groundFit(ref) : 1);
   o.setData('base', b);
   o.setScale(rx * b, ry * b);
   return o;
