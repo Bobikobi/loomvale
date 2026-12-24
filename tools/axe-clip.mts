@@ -53,7 +53,7 @@ const dt = 1000 / FPS;
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&hold=cloud,nofog&sky=clear&cloud=0`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&seethrough=1&hold=cloud,nofog&sky=clear&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -136,7 +136,7 @@ try {
   let n = 0;
   const shot = async (label: string) => {
     await page.eval(`window.__step(${dt})`);
-    rows.push({ n, label, ...(await page.eval<object>(`(() => { const n = __game.session.state.nodes['${id}']; const W = __game.world, T = W.workTool && W.workTool.shown; return { body: [W.body.x, W.body.y].map((v) => Math.round(v * 100) / 100), drawn: [W.player.x * 4, W.player.y * 4].map((v) => Math.round(v * 100) / 100), shift: W.nearer.at.map((v) => Math.round(v * 400) / 100), gait: W.gaitNow, race: __game.session.state.player.race, sheet: W.player.texture.key, cell: W.player.frame.name, tool: T ? [T.texture.key, Math.round(T.x * 10) / 10, Math.round(T.y * 10) / 10, Math.round(T.angle)] : null, tick: __game.session.tick, readyAt: n ? n.readyAt : 0, taken: n ? n.taken : 0, float: [...document.querySelectorAll('.gain-float')].filter((e) => !e.hidden).map((e) => e.textContent + ' ' + e.style.transform + ' ' + (+e.style.opacity).toFixed(2)), band: [...document.querySelectorAll('.toast')].map((e) => e.innerText) }; })()`)) });
+    rows.push({ n, label, ...(await page.eval<object>(`(() => { const n = __game.session.state.nodes['${id}']; const W = __game.world, T = W.workTool && W.workTool.shown; return { see: Math.round(__painted.seeAmount * 100) / 100, hidden: __painted.hidden.now, body: [W.body.x, W.body.y].map((v) => Math.round(v * 100) / 100), drawn: [W.player.x * 4, W.player.y * 4].map((v) => Math.round(v * 100) / 100), shift: W.nearer.at.map((v) => Math.round(v * 400) / 100), gait: W.gaitNow, race: __game.session.state.player.race, sheet: W.player.texture.key, cell: W.player.frame.name, tool: T ? [T.texture.key, Math.round(T.x * 10) / 10, Math.round(T.y * 10) / 10, Math.round(T.angle)] : null, tick: __game.session.tick, readyAt: n ? n.readyAt : 0, taken: n ? n.taken : 0, float: [...document.querySelectorAll('.gain-float')].filter((e) => !e.hidden).map((e) => e.textContent + ' ' + e.style.transform + ' ' + (+e.style.opacity).toFixed(2)), band: [...document.querySelectorAll('.toast')].map((e) => e.innerText) }; })()`)) });
     const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
     // the same instant again without loss: the clock is stepped by hand, so nothing has moved
