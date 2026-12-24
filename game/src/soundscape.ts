@@ -73,8 +73,8 @@ function groundSound(spots: readonly Spot[], x: number, y: number, far: number):
   return { distance, pan: spot ? panFor(spot.x + 0.5 - x, far) : 0 };
 }
 
-/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units. */
-export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE): NatureFrame {
+/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out. */
+export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE, hunter = Infinity): NatureFrame {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   const ground = tiles(b);
@@ -87,6 +87,8 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
     warmMeadow: tagAt(b.map, tx, ty) === 'meadow' && cardAt(b, tx, ty)?.climate !== 'cold',
     water: groundSound(ground.water, x, y, FROG_RANGE[1]),
     grove: groundSound(ground.grove, x, y, GROVE_RANGE[1]),
+    at: [x, y],
+    hunter,
   };
 }
 

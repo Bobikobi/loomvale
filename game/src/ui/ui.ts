@@ -55,7 +55,7 @@ import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
 import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
-import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
+import { FULL_BAG, HEAVY_LINE, NO_ROOM, filledUp, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
   openBag,
   openCraft,
@@ -181,6 +181,8 @@ export class UI {
   private warnedFires = new Set<string>();
   /** the pace at the last look, so turning heavy is said once */
   private loadSeen: { band?: 'light' | 'steady' | 'heavy' } = {};
+  /** the bag at the last look, so becoming full is said once (load.ts) */
+  private readonly bagSeen: Parameters<typeof filledUp>[0] = {};
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -556,6 +558,10 @@ export class UI {
     const load = loadView(b, st);
     paintLoad(p.load, load);
     if (turnedHeavy(this.loadSeen, load.band)) this.toast(HEAVY_LINE, 'info');
+    if (filledUp(this.bagSeen, s, load)) {
+      flashFull(this.hud);
+      sound.sfx('bag');
+    }
     p.log.hidden = !unlocked.log;
     this.renderTracker(s);
     this.renderHudMap(s);
@@ -802,6 +808,8 @@ export class UI {
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {
+    // a refusal has no event to sound for it; what a step left behind is sounded by its event (feedback.ts)
+    if (NO_ROOM.test(text)) sound.sfx('bag');
     this.queueToast({ lines: [text], tone, ...(icon ? { icon } : {}) });
     this.runBand();
   }
