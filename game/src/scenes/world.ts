@@ -3410,9 +3410,11 @@ export class WorldScene extends Phaser.Scene {
     this.foeBars.clear();
     this.stillReports.reset();
     for (const h of this.hazards) h.run = undefined;
-    this.wild?.reset();
-    // the animals' first step comes before the scene's first reading of the air (`shadeFor`), and one that finds the rain on has them at their trees already
-    this.air.read(session, this.skyForce, this.cloudForce);
+    if (this.wild) {
+      this.wild.reset();
+      // the animals' first step comes before the scene's first reading of the air (`shadeFor`), and one that finds the rain on has them at their trees already
+      this.air.read(session, this.skyForce, this.cloudForce);
+    }
     this.wolfGround = undefined;
     this.musicHold.reset();
     this.lanternFor = undefined;
