@@ -23,7 +23,7 @@ import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTo
 import { type Outside, windowLook } from '../room-window';
 import { BARREL, BED, DESK, HOME_BACK_ROWS, HOME_COLS, HOME_ROWS, type HomeFace, LAMP, SHELF, STAIRS, STAIRS_TOP, CELLAR_LINE, WALL_PIECE, homeBlocked, homeFaces } from '../room-home';
 import { ROOM_DOORS } from '../room-door';
-import { type Mind, type PersonSpec, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
+import { type Mind, type PersonSpec, type Sheets, aliveWith, newMind, personOf, sheetPath, step as stepPerson } from '../townsfolk';
 import { RICH, T } from '../config';
 import { type ClipSprite } from '../clips';
 import { roomFigure } from '../figure-base';
@@ -180,7 +180,7 @@ export class RoomScene extends Phaser.Scene {
   private nextFlame = 0;
   private flame = 0;
   /** the keeper's own life where the kit holds sheets of theirs (townsfolk.ts); undefined for a keeper who is one still */
-  private life: { spec: PersonSpec; prefix: string; mind: Mind; spokenAt: number | undefined } | undefined;
+  private life: { spec: PersonSpec; prefix: string; sheets: Sheets; mind: Mind; spokenAt: number | undefined } | undefined;
   private nextKeeperBlink = 0;
   private keeperBlinkUntil = 0;
   private prompt = '';
@@ -499,8 +499,9 @@ export class RoomScene extends Phaser.Scene {
     const ky = COUNTER_ROW * T + 2;
     const spec = personOf(npc.sprite);
     const prefix = npc.sprite.slice(0, npc.sprite.indexOf(':') + 1);
-    const alive = spec !== undefined && aliveWith(this.world.sheetsOf(spec, prefix));
-    if (alive) this.life = { spec, prefix, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
+    const sheets = spec && this.world.sheetsOf(spec, prefix);
+    const alive = spec !== undefined && sheets !== undefined && aliveWith(sheets);
+    if (alive) this.life = { spec, prefix, sheets, mind: newMind(this.npcId, this.time.now), spokenAt: undefined };
     this.keeper = alive
       ? kitSprite(this, kx, ky, `${prefix}${sheetPath(spec.person, 'idle', 'front')}`, 0)
       : RICH.motion && this.textures.exists(blink) && (this.b.sprites[blink]?.frames ?? 1) > 1
@@ -637,7 +638,7 @@ export class RoomScene extends Phaser.Scene {
       dy: (this.player.y - spr.y) / T,
       spokenAt: l.spokenAt,
       motion: RICH.motion,
-      sheets: this.world.sheetsOf(l.spec, l.prefix),
+      sheets: l.sheets,
     });
     const ref = `${l.prefix}${sheetPath(l.spec.person, l.mind.move, l.mind.view)}`;
     // every sheet of a person is cut in one frame, so the size and the origin set with the first hold for all
@@ -853,8 +854,7 @@ export class RoomScene extends Phaser.Scene {
     if (this.facesCounter()) {
       if (this.life) this.life.spokenAt = this.time.now;
       void app.ui.talk(this.npcId);
-    }
-    else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
+    } else if (piece?.act.kind === 'search') void app.ui.search(piece.act.spot);
     else if (piece?.act.kind === 'note') app.ui.note(piece.act.text, piece.act.by || undefined);
     else if (piece?.act.kind === 'stairs') this.stairs(true);
     else if (piece?.act.kind === 'sleep') void this.sleep(piece.act.place);
