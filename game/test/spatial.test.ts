@@ -145,7 +145,7 @@ describe('soundscape', () => {
     expect(at(4).pan).toBeLessThan(0);
     expect(at(7).level).toBe(0);
     expect(BOWL_CRACKLE).toBeLessThan(1);
-    // the hiss, as a gain on that level: a dry day, a room and motion off are a rain of 0 (rainAir), and a light rain does not reach it
+    // the hiss, as a gain on that level: a dry day, a room and motion off are a rain of 0 (rainOnFires), and a light rain does not reach it
     const hiss = (d: number, rain: number) => at(d).level * bowlHiss(rain);
     for (const d of [1, 4, 7]) for (const rain of [0, FIRE_ANSWER_LOOK.rainHissFrom]) expect(hiss(d, rain)).toBe(0);
     expect(hiss(1, 1)).toBeCloseTo(FIRE_ANSWER_LOOK.rainHiss, 9);
@@ -155,7 +155,7 @@ describe('soundscape', () => {
 
   test('of a camp fire and a bowl only the nearest is heard, so the two never add up', () => {
     const bowl = b.map.props.find((p) => p.sprite in BOWL_FLAMES)!;
-    const fire = { ...bowl, id: 'core/test-fire', x: bowl.x + 6, fire: true, sprite: 'core/base-kit:props/campfire_lit' };
+    const fire = { ...bowl, id: 'core/test-fire', x: bowl.x + 6, fire: true as const, sprite: 'core/base-kit:props/campfire_lit' };
     const state = newState(b, 1);
     state.player.fires['core/test-fire'] = { lit: 0, until: 100_000 };
     for (const props of [[bowl, fire], [fire, bowl]]) {
