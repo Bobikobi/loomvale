@@ -1,6 +1,6 @@
 // one oak felled by a race, one take after another, on its own clock (a trial rig, never merged):
 // E2E_GPU=1 tsx tools/axe-clip.mts <built game> <out folder> elf,left,780 skeleton,front,1260 ...   (race, view left|right|front|back, minute of the day)
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -20,10 +20,11 @@ if (takes.length > 1) {
   }
   process.exit(bad ? 1 : 0);
 }
-const [who, VIEW = 'left', minute = '780'] = takes[0]!.split(',');
+// a fourth part `far` sets her in the corner of her tile furthest from the tree (the longest walk to it); without it she starts in the tile's middle
+const [who, VIEW = 'left', minute = '780', start] = takes[0]!.split(',');
 const RACE = `core/${who}`;
 const MINUTE = Number(minute);
-const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}`);
+const out = join(resolve(process.argv[3]!), `${who}-${VIEW}-${minute}${start ? `-${start}` : ''}`);
 // where she stands beside the tree: facing left she is east of it, facing right west of it, facing the viewer north of it, facing away south of it
 const SIDE = { left: [1, 0], right: [-1, 0], front: [0, -1], back: [0, 1] }[VIEW]!;
 mkdirSync(join(out, 'frames'), { recursive: true });
@@ -52,7 +53,7 @@ const dt = 1000 / FPS;
 try {
   const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&hold=cloud&sky=clear&cloud=0`);
+  await page.goto(`${url}?debug&seed=7&frame=off&painted=valley-v1&base=1&hold=cloud,nofog&sky=clear&cloud=0`);
   await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
@@ -107,6 +108,11 @@ try {
     }
     if (clear < 3) throw new Error(`she is held (${why}): ` + (await page.eval<string>(`JSON.stringify({ box: [...document.querySelectorAll('.dialog')].map((e) => e.innerText), busy: __game.session.busy, blocking: true })`)));
   };
+  if (start === 'far') {
+    const at = await page.eval<number[]>(`(() => { const w = __game.world, b = w.body; b.x += ${28 * SIDE[0]!}; b.y += 28; w.drawBody(); w.faceFrame(); return [b.x, b.y, ...b.tile()]; })()`);
+    if (at[2] !== pick.spot[0] || at[3] !== pick.spot[1]) throw new Error('the far corner is another tile: ' + JSON.stringify(at));
+    console.log('far start', JSON.stringify(at));
+  }
   await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, 1)`);
   await free('beside the oak');
   // her lantern: the game lights it with the first dark's box, and the placing (world.bind) puts it out again
@@ -130,7 +136,7 @@ try {
   let n = 0;
   const shot = async (label: string) => {
     await page.eval(`window.__step(${dt})`);
-    rows.push({ n, label, ...(await page.eval<object>(`(() => { const n = __game.session.state.nodes['${id}']; const W = __game.world, T = W.workTool && W.workTool.shown; return { race: __game.session.state.player.race, sheet: W.player.texture.key, cell: W.player.frame.name, tool: T ? [T.texture.key, Math.round(T.x * 10) / 10, Math.round(T.y * 10) / 10, Math.round(T.angle)] : null, tick: __game.session.tick, readyAt: n ? n.readyAt : 0, taken: n ? n.taken : 0, float: [...document.querySelectorAll('.gain-float')].filter((e) => !e.hidden).map((e) => e.textContent + ' ' + e.style.transform + ' ' + (+e.style.opacity).toFixed(2)), band: [...document.querySelectorAll('.toast')].map((e) => e.innerText) }; })()`)) });
+    rows.push({ n, label, ...(await page.eval<object>(`(() => { const n = __game.session.state.nodes['${id}']; const W = __game.world, T = W.workTool && W.workTool.shown; return { body: [W.body.x, W.body.y].map((v) => Math.round(v * 100) / 100), drawn: [W.player.x * 4, W.player.y * 4].map((v) => Math.round(v * 100) / 100), shift: W.nearer.at.map((v) => Math.round(v * 400) / 100), gait: W.gaitNow, race: __game.session.state.player.race, sheet: W.player.texture.key, cell: W.player.frame.name, tool: T ? [T.texture.key, Math.round(T.x * 10) / 10, Math.round(T.y * 10) / 10, Math.round(T.angle)] : null, tick: __game.session.tick, readyAt: n ? n.readyAt : 0, taken: n ? n.taken : 0, float: [...document.querySelectorAll('.gain-float')].filter((e) => !e.hidden).map((e) => e.textContent + ' ' + e.style.transform + ' ' + (+e.style.opacity).toFixed(2)), band: [...document.querySelectorAll('.toast')].map((e) => e.innerText) }; })()`)) });
     const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     writeFileSync(join(out, 'frames', `${String(n++).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
     // the same instant again without loss: the clock is stepped by hand, so nothing has moved
@@ -145,7 +151,7 @@ try {
   await hold('the tree stands', 3);
   await page.eval(`(void __game.world.startWork('${id}'), 1)`);
   for (let i = 0; i < FPS * 14; i++) { await shot('the axe'); if (await page.eval<boolean>(`!__game.world.working && (__game.session.state.nodes['${id}']?.taken ?? 0) === 0 && (__game.session.state.nodes['${id}']?.readyAt ?? 0) > __game.session.tick`)) break;
-    if (i === 10 && !(await page.eval<boolean>(`__game.world.working`))) throw new Error('the work did not start: ' + (await page.eval<string>(`JSON.stringify([...document.querySelectorAll('.toast')].map((e) => e.innerText)) + JSON.stringify(__game.session.pos) + ' chase ' + JSON.stringify(__game.session.state.player.chase ?? null)`)));
+    if (i === 45 && !(await page.eval<boolean>(`__game.world.working`))) throw new Error('the work did not start: ' + (await page.eval<string>(`JSON.stringify([...document.querySelectorAll('.toast')].map((e) => e.innerText)) + JSON.stringify(__game.session.pos) + ' chase ' + JSON.stringify(__game.session.state.player.chase ?? null)`)));
   }
   await hold('the last log and the fall', 4.5);
   const feet = await page.eval<number[]>(`(() => { const w = __game.world, c = w.cameras.main, m = w.nodes.get('${id}'), f = [m.x, m.y]; return [(f[0] - c.worldView.x) * c.zoom / c.width * 1920, (f[1] - c.worldView.y) * c.zoom / c.height * 1080].map(Math.round); })()`);
@@ -156,5 +162,12 @@ try {
   const got = Number(execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', join(out, 'clip.mp4')], { encoding: 'utf8' }).trim().replace(/,$/, ''));
   if (got === n) rmSync(join(out, 'frames'), { recursive: true, force: true });
   else console.error(`the clip holds ${got} of ${n} pictures: frames/ is kept`);
+  // where the feet were in every picture, from the start of the work to the first blow, in art px: a step over 1 px while she does not walk is a slide
+  const r2 = rows as { label: string; drawn: number[]; gait: string; sheet: string; cell: string }[];
+  const slides = r2.flatMap((r, i) => { const b = r2[i - 1]; const d = b ? Math.hypot(r.drawn[0]! - b.drawn[0]!, r.drawn[1]! - b.drawn[1]!) : 0; return d > 0 ? [`${i} ${r.label} ${r.gait} ${r.sheet.split('/').pop()}:${r.cell} ${d.toFixed(2)}`] : []; });
+  writeFileSync(join(out, 'feet.log'), slides.join('\n') + '\n');
+  // the gate on the clip just written, beside it; its verdict never changes the film's own code
+  const gate = spawnSync('pnpm', ['-s', 'clip:gate', join(out, 'clip.mp4'), '--meta', join(out, 'meta.json')], { encoding: 'utf8', timeout: 900_000 });
+  writeFileSync(join(out, 'gate.log'), `${gate.stdout ?? ''}${gate.stderr ?? ''}\nexit ${gate.status}\n`);
   console.log('done', n, 'frames', 'errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { await browser.close(); server.close(); }
