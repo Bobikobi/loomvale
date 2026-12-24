@@ -133,13 +133,13 @@ export function gridOf(b: Bundle): [number, number][][] {
   return lines.filter((l) => l.length > 0);
 }
 
-export function countFauna(b: Bundle, hour: number, seed = 963, sweep: 'paths' | 'grid' = 'paths'): Count {
+export function countFauna(b: Bundle, hour: number, seed = 963, sweep: 'paths' | 'grid' = 'paths', sky: { rain?: number; crowns?: readonly number[] } = {}): Count {
   const state = (() => {
     const r = step(b, newState(b, seed), { t: 'start', race: 'core/human', name: 'Count' }, 0);
     if (!r.ok) throw new Error(r.error);
     return r.state;
   })();
-  const world: WildWorld = wildWorld(b);
+  const world: WildWorld = wildWorld(b, undefined, undefined, sky.crowns);
   const spots = b.map.creatures?.spots ?? [];
   const w = b.params.wild;
   const walkMs = b.params.walk_step_ms;
@@ -167,14 +167,14 @@ export function countFauna(b: Bundle, hour: number, seed = 963, sweep: 'paths' |
   for (const line of sweep === 'grid' ? gridOf(b) : walkOf(b)) {
     state.player.at = [line[0]![0], line[0]![1]];
     // a few seconds beside the first tile, so the animals that woke here have thought once
-    wildStep(b, world, state, STILL, ms + warm);
+    wildStep(b, world, state, { ...STILL, rain: sky.rain ?? 0 }, ms + warm);
     ms += warm;
     for (const tile of line) {
       state.player.at = [tile[0], tile[1]];
       ms += walkMs;
       // the pulses of this tile of the walk, timed as one call
       const t0 = performance.now();
-      wildStep(b, world, state, { face: [1, 0], gait: 'walk', asleep: false }, ms);
+      wildStep(b, world, state, { face: [1, 0], gait: 'walk', asleep: false, rain: sky.rain ?? 0 }, ms);
       times.push(performance.now() - t0);
       samples += 1;
       const count: Record<string, number> = {};

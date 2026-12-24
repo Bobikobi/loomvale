@@ -57,8 +57,8 @@ export interface WildWorld {
    */
   dry?: number[];
   /**
-   * Tiles (y * width + x) the caller's land draws a tree over (the painted valley's oaks and pines, game/src/painted-wild.ts). The map's grove is whole fields with a tree here and there, so where
-   * it is given an animal shelters from the rain on these grove tiles alone. Absent for a map whose every grove tile is a tree.
+   * Tiles (y * width + x) the caller's land draws a tree over (the painted valley's oaks and pines, game/src/painted-wild.ts). The map's grove is whole fields with a tree here and there, and a
+   * tree stands in the open meadow too, so where it is given an animal shelters from the rain on these tiles alone, whatever the map calls them. Absent for a map whose every grove tile is a tree.
    */
   crowns?: number[];
   /** whether the rain is one to shelter from (`SHELTER_RAIN`), and the game ms since when it is so; absent until it first is */
@@ -184,24 +184,21 @@ export const SHELTER_RAIN = 400;
 /** Within how long of the rain being that hard, and of its last drop, every animal has set off: each in its own time inside it. */
 export const RAIN_SPREAD_MS = 30_000;
 
-/** Trial branch only, never merged: what the count of `count-shelter.test.ts` moves. `spread` is how long after the rain's turn the last animal sets off, `out` the rain under which they come out (1: the last drop). */
-export const RAIN_TRIAL = { spread: RAIN_SPREAD_MS as number, out: 1, /** every drawn tree, not the grove's alone */ all: false, /** the farthest an animal that shelters notices her while the rain is on, in tiles */ notice: 99 };
-
 /** Whether an animal minds the rain now: it goes to its tree its own time after the rain is hard enough, and once there leaves it its own time after the rain ends. */
 function mindsRain({ rain }: WildWorld, c: Creature, now: number): boolean {
   if (!rain) return false;
   if (rain.on && c.cover) return true;
-  const own = mulDiv(draw(WILD_KEY, `rain:${c.id}`, rain.on ? 0 : 1), RAIN_TRIAL.spread, 4_294_967_296);
+  const own = mulDiv(draw(WILD_KEY, `rain:${c.id}`, rain.on ? 0 : 1), RAIN_SPREAD_MS, 4_294_967_296);
   return rain.on ? now - rain.since >= own : !!c.cover && now - rain.since < own;
 }
 
-/** The tree tiles free for an animal: the map's grove, where the land draws a tree over it, less those another that shelters the same way has. */
+/** The tree tiles free for an animal: every tree the land draws, the map's grove for a land that names none, less those another that shelters the same way has. */
 function treesFor(bundle: Bundle, world: WildWorld, kind: WildKind, a: WildAnimal): (x: number, y: number) => boolean {
   const { map } = bundle;
   // worked out only when it looks for a tree, which one that has its own does not
   let had: Tile[] | undefined;
   return (x, y) => {
-    if ((!RAIN_TRIAL.all && tagAt(map, x, y) !== 'grove') || (world.crowns && !world.crowns.includes(y * map.width + x))) return false;
+    if (world.crowns ? !world.crowns.includes(y * map.width + x) : tagAt(map, x, y) !== 'grove') return false;
     had ??= world.animals.filter((o) => o !== a && o.stepped && o.c.cover && wildKindOf(bundle, o.kind)?.shelters === kind.shelters).map((o) => o.c.cover!);
     return !had.some((t) => t[0] === x && t[1] === y);
   };
@@ -228,11 +225,11 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
   const fresh = world.pulse < 0 || target - world.pulse > longest;
   if (fresh) world.pulse = target - round;
   const falls = sense.rain ?? 0;
-  const minded = falls >= SHELTER_RAIN || (falls >= RAIN_TRIAL.out && !fresh && !!world.rain?.on);
+  const minded = falls >= SHELTER_RAIN || (falls > 0 && !fresh && !!world.rain?.on);
   if (minded !== !!world.rain?.on) {
     const now = (world.pulse + 1) * tickMs;
     // what the first step finds, and what changed while nobody looked, is long since so
-    world.rain = { on: minded, since: fresh ? now - RAIN_TRIAL.spread : now };
+    world.rain = { on: minded, since: fresh ? now - RAIN_SPREAD_MS : now };
   }
   const events: WildEvent[] = [];
   const shut = world.shut ? new Set(world.shut) : undefined;
@@ -253,9 +250,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
     const rand = randOf(valleyDay(bundle, now));
     for (const a of world.animals) {
       if (!a.stepped || a.c.id % round !== phase) continue;
-      const own = wildKindOf(bundle, a.kind)!;
-      const dull = !!own.shelters && !!world.rain?.on;
-      const kind: WildKind = dull && RAIN_TRIAL.notice < own.sight ? { ...own, sight: RAIN_TRIAL.notice } : own;
+      const kind = wildKindOf(bundle, a.kind)!;
       const spot = seatOfAnimal(bundle, state, a);
       const anchorAt: Tile = [spot.x, spot.y];
       const view: WildView = {
@@ -271,7 +266,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         cover: () => false,
         ...(kind.shelters && mindsRain(world, a.c, now) ? { rain: true, shelter: treesFor(bundle, world, kind, a) } : {}),
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
-        player: { at: player, face: sense.face, noise: dull ? Math.min(noise, RAIN_TRIAL.notice) : noise, asleep: sense.asleep },
+        player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
         noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })),
         anchorAt,

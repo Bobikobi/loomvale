@@ -211,13 +211,13 @@ function go(w: WildWorld, s: State, from: number, to: number, how: WildSense, ea
 }
 const sheltersOf = (a: WildAnimal) => wildKindOf(b, a.kind)?.shelters;
 const minding = (w: WildWorld) => w.animals.filter((a) => a.stepped && sheltersOf(a));
-/** The grove tiles inside an animal's roam, those with a drawn tree where they are given. */
-function groveOf(a: WildAnimal, crowns?: number[]): number {
+/** The trees inside an animal's roam: the drawn ones where they are given, else the tiles of the grove. */
+function treesOf(a: WildAnimal, crowns?: number[]): number {
   const spot = b.map.creatures!.spots[a.spot]!;
   const roam = wildKindOf(b, a.kind)!.roam;
   let n = 0;
   for (let y = 0; y < b.map.height; y++) for (let x = 0; x < b.map.width; x++) {
-    if (tagAt(b.map, x, y) === 'grove' && d2([x, y], [spot.x, spot.y]) <= roam * roam && (!crowns || crowns.includes(y * b.map.width + x))) n++;
+    if ((crowns ? crowns.includes(y * b.map.width + x) : tagAt(b.map, x, y) === 'grove') && d2([x, y], [spot.x, spot.y]) <= roam * roam) n++;
   }
   return n;
 }
@@ -237,7 +237,7 @@ describe('the valley in the rain', () => {
     go(w, s, start, start + 60_000, sense(true), (ms) => {
       for (const a of minding(w)) if (a.c.cover && !off.has(a.spot)) off.set(a.spot, ms - start);
     });
-    const housed = minding(w).filter((a) => groveOf(a) > 0);
+    const housed = minding(w).filter((a) => treesOf(a) > 0);
     expect(housed.length).toBeGreaterThan(3);
     for (const a of housed) {
       expect(off.get(a.spot), `${a.kind} at spot ${a.spot}`).toBeLessThanOrEqual(RAIN_SPREAD_MS + 2 * THINK_MS);
@@ -251,7 +251,7 @@ describe('the valley in the rain', () => {
       const had = housed.filter((a) => sheltersOf(a) === how).map((a) => a.c.at.join());
       expect(new Set(had).size).toBe(had.length);
     }
-    for (const a of minding(w)) if (groveOf(a) === 0) expect(a.c.cover).toBeUndefined();
+    for (const a of minding(w)) if (treesOf(a) === 0) expect(a.c.cover).toBeUndefined();
 
     const after = start + 60_000;
     go(w, s, after, after + RAIN_SPREAD_MS + 8_000, sense(false));
@@ -295,18 +295,23 @@ describe('the valley in the rain', () => {
     expect(runs[0]).toBe(runs[1]);
   });
 
-  test('only a tree the land draws counts, and a sparrow never stands on a tree the land shuts', () => {
-    const grove: number[] = [];
-    for (let i = 0; i < b.map.width * b.map.height; i++) if (tagAt(b.map, i % b.map.width, Math.floor(i / b.map.width)) === 'grove') grove.push(i);
+  test('every tree the land draws counts, in the grove, the meadow or over the water, and no other; a sparrow never stands on a tree the land shuts', () => {
+    const tag = (i: number) => tagAt(b.map, i % b.map.width, Math.floor(i / b.map.width));
+    const tiles = Array.from({ length: b.map.width * b.map.height }, (_, i) => i);
     const rnd = lcg(74);
-    const crowns = grove.filter(() => rnd(2) === 0);
-    const shut = grove.filter((i) => !crowns.includes(i) || rnd(4) === 0);
+    const crowns = tiles.filter((i) => rnd(tag(i) === 'grove' ? 3 : 12) === 0);
+    const shut = tiles.filter((i) => (crowns.includes(i) ? rnd(4) === 0 : tag(i) === 'grove'));
+    const had = new Set<string | undefined>();
     for (const place of PLACES) {
       const { s, w } = at(place, crowns, shut);
       const stood = (ms: number) => {
         if (ms % THINK_MS) return;  // each animal thinks once in this time
         for (const a of minding(w)) {
-          if (a.c.cover) expect(crowns).toContain(tileOf(a.c.cover));
+          if (a.c.cover) {
+            expect(crowns).toContain(tileOf(a.c.cover));
+            had.add(tag(tileOf(a.c.cover)));
+            if (sheltersOf(a) === 'under') expect(walkableFor(b)(a.c.at[0], a.c.at[1], s.player), `${a.kind} ${a.spot} at ${a.c.at.join()}`).toBe(true);
+          }
           else if (a.kind === 'core/sparrow' && a.c.state !== 'FLEE' && a.c.state !== 'ROOST' && a.c.anchor !== `core/sparrow@${a.c.at.join()}`) {
             expect(shut.includes(tileOf(a.c.at)), `sparrow ${a.spot} at ${a.c.at.join()}, ${ms - T0} ms`).toBe(false);
             expect(walkableFor(b)(a.c.at[0], a.c.at[1], s.player)).toBe(true);
@@ -316,9 +321,21 @@ describe('the valley in the rain', () => {
       go(w, s, T0, T0 + 10_000, sense(false), stood);
       go(w, s, T0 + 10_000, T0 + 70_000, sense(true), stood);
       expect(minding(w).some((a) => a.c.cover)).toBe(true);
-      for (const a of minding(w)) if (groveOf(a, crowns) === 0) expect(a.c.cover).toBeUndefined();
+      for (const a of minding(w)) if (treesOf(a, crowns) === 0) expect(a.c.cover).toBeUndefined();
       go(w, s, T0 + 70_000, T0 + 130_000, sense(false), stood);
     }
+    expect(had.has('grove') && had.has('meadow')).toBe(true);
+  });
+
+  test('on a land that draws no tree each stays as it is, the grove round it included', () => {
+    const runs = [true, false].map((rain) => {
+      const { s, w } = at([20, 14], []);
+      go(w, s, T0, T0 + 10_000, sense(false));
+      go(w, s, T0 + 10_000, T0 + 70_000, sense(rain));
+      return minding(w).map(({ c: { coverAfter: _, ...c } }) => c);
+    });
+    expect(runs[0]!.length).toBeGreaterThan(5);
+    expect(runs[0]).toEqual(runs[1]);
   });
 
   test('a trunk coming down in the rain puts the birds out of the crowns near it, and they go up again', () => {
@@ -338,7 +355,7 @@ describe('the valley in the rain', () => {
   test('she comes to the valley in the rain: they are at their trees from the first step', () => {
     const { s, w } = at([20, 14]);
     go(w, s, T0, T0 + THINK_MS + 100, sense(true));
-    for (const a of minding(w)) if (groveOf(a) > 0) expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
+    for (const a of minding(w)) if (treesOf(a) > 0) expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
   });
 
   test('with no rain nothing is different, whether the caller speaks of it or not', () => {

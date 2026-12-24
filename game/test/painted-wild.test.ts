@@ -219,11 +219,11 @@ describe('the trees the animals shelter at from the rain', () => {
     }
   });
 
-  test('the painted valley: in the rain the animals that shelter are at the trees of the grove', () => {
+  test('the painted valley: in the rain the animals that shelter are at its drawn trees, in the grove and in the meadow', () => {
     const { width, height } = bundle.map;
     const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
-    const grove = [...crowns.keys()].filter((i) => tagAt(bundle.map, i % width, Math.floor(i / width)) === 'grove');
-    expect(grove.length).toBeGreaterThan(12);
+    const tag = (i: number) => tagAt(bundle.map, i % width, Math.floor(i / width));
+    for (const [ground, least] of [['grove', 12], ['meadow', 12]] as const) expect([...crowns.keys()].filter((i) => tag(i) === ground).length, ground).toBeGreaterThan(least);
     const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
     if (!r.ok) throw new Error(r.error);
     const s: State = r.state;
@@ -235,13 +235,12 @@ describe('the trees the animals shelter at from the rain', () => {
       for (const a of world.animals) {
         if (!a.stepped || !a.c.cover) continue;
         expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
-        expect(grove).toContain(a.c.at[1] * width + a.c.at[0]);
+        expect(crowns.has(a.c.at[1] * width + a.c.at[0])).toBe(true);
         housed.set(a.spot, a.kind);
       }
     }
     const count = (kind: string) => [...housed.values()].filter((k) => k === kind).length;
-    // counted on 24.12: 9 of the 9 crows, 6 of the 7 deer, 7 of the 10 hares and 4 of the 10 sparrows. A deer and a hare find every tree in reach taken, and the rest have no grove tree in their roam;
-    // the bounds leave room for a tree that moves
-    for (const [kind, least] of [['core/crow', 7], ['core/roe', 5], ['core/hare', 5], ['core/sparrow', 3]] as const) expect(count(kind), kind).toBeGreaterThanOrEqual(least);
+    // counted on 24.12: 9 of the 9 crows, 5 of the 7 deer, 10 of the 10 hares and 8 of the 10 sparrows; the other four have no drawn tree in reach or find it taken. The bounds leave room for a tree that moves
+    for (const [kind, least] of [['core/crow', 7], ['core/roe', 4], ['core/hare', 7], ['core/sparrow', 6]] as const) expect(count(kind), kind).toBeGreaterThanOrEqual(least);
   });
 });

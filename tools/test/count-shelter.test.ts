@@ -5,12 +5,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { RAIN_SPREAD_MS, RAIN_TRIAL, SHELTER_RAIN, type WildSense, hourOf, tagAt, wildShown, wildStep, wildWorld } from '@game/kernel';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { SHELTER_RAIN, type WildSense, hourOf, tagAt, wildShown, wildStep, wildWorld } from '@game/kernel';
 
 import { airCard, spellsOf } from '../../game/src/air';
 import { crownTiles } from '../../game/src/painted-wild';
-import { SHELTER, writeShelter } from '../src/shelter-trees';
+import { countFauna } from '../src/fauna-count';
+import { SHELTER } from '../src/shelter-trees';
 import { type Tile, type Valley, draws, hiddenAt, inPicture, valley, wayOf } from './helpers/picture.js';
 import { loadBundle } from './helpers/world.js';
 import { REPO_ROOT } from '../src/load';
@@ -26,13 +27,9 @@ let trees: ReturnType<typeof crownTiles>;
 let crowns: number[];
 beforeAll(async () => {
   v = await valley(loadBundle());
-  await writeShelter();
-  const text = readFileSync(join(REPO_ROOT, SHELTER), 'utf8');
-  for (const line of text.split('\n')) console.log(`FILE|${line}`);
-  trees = crownTiles(JSON.parse(text), 'valley-v1', v.scene.cell, 1, 1, v.b.map.width);
+  trees = crownTiles(JSON.parse(readFileSync(join(REPO_ROOT, SHELTER), 'utf8')), 'valley-v1', v.scene.cell, 1, 1, v.b.map.width);
   crowns = [...trees.keys()];
 }, 120_000);
-afterEach(() => { RAIN_TRIAL.spread = RAIN_SPREAD_MS; RAIN_TRIAL.out = 1; RAIN_TRIAL.all = false; RAIN_TRIAL.notice = 99; });
 
 const ease = (x: number, a: number, b: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -195,13 +192,17 @@ describe('how often an animal goes to shelter inside her picture', () => {
   for (const place of ['walk', 'camp'] as const) {
     test(`a dry hour, ${place}`, () => { expect(report('dry', SEEDS, 'dry', place)).toBeGreaterThanOrEqual(0); }, 900_000);
   }
-  test.each([['grove', 99], ['all', 99], ['all', 4], ['all', 3], ['all', 2], ['grove', 3]] as const)('%s trees, noticed from %i tiles', (which, notice) => {
-    RAIN_TRIAL.all = which === 'all';
-    RAIN_TRIAL.notice = notice;
-    for (const place of ['walk', 'camp'] as const) expect(report(`${which} trees notice ${notice}`, SEEDS, 'moving', place)).toBeGreaterThanOrEqual(0);
-  }, 900_000);
-  test.each(['grove', 'all'] as const)('who has a tree: %s', (which) => {
-    RAIN_TRIAL.all = which === 'all';
+  for (const place of ['walk', 'camp'] as const) {
+    test(`the rule as it lands, ${place}`, () => { expect(report('shipped', SEEDS, 'moving', place)).toBeGreaterThanOrEqual(0); }, 900_000);
+  }
+  test('animals in a whole frame of 30 x 17 tiles on the walk, dry and in the rain', () => {
+    for (const rain of [0, 1000]) {
+      const c = countFauna(v.b, 10, 963, 'paths', { rain, crowns });
+      console.log(`FRAME ${JSON.stringify({ rain, samples: c.samples, full: c.windows.full.all, phone: c.windows.phone.all })}`);
+      expect(c.samples).toBeGreaterThan(0);
+    }
+  }, 600_000);
+  test('who has a tree', () => {
     const { b } = v;
     const housed = new Map<number, string>();
     const left = new Map<number, string>();
@@ -213,7 +214,7 @@ describe('how often an animal goes to shelter inside her picture', () => {
       for (const a of world.animals) if (a.stepped) (a.c.cover ? housed : left).set(a.spot, a.kind);
     }
     const count = (m: Map<number, string>): Record<string, number> => { const o: Record<string, number> = {}; for (const [spot, k] of m) if (m === housed || !housed.has(spot)) o[k] = (o[k] ?? 0) + 1; return o; };
-    console.log(`WHO ${JSON.stringify({ which, trees: crowns.length, grove: crowns.filter((i) => tagAt(b.map, i % b.map.width, Math.floor(i / b.map.width)) === 'grove').length, housed: count(housed), none: count(left) })}`);
+    console.log(`WHO ${JSON.stringify({ trees: crowns.length, grove: crowns.filter((i) => tagAt(b.map, i % b.map.width, Math.floor(i / b.map.width)) === 'grove').length, noTree: [...left].filter(([spot]) => !housed.has(spot)).map(([spot, k]) => `${k}#${spot}`).filter((q) => !/trout|wolf/.test(q)), housed: count(housed), none: count(left) })}`);
     expect(housed.size).toBeGreaterThan(0);
   });
 });

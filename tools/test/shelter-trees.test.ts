@@ -27,7 +27,8 @@ describe('a tree to shelter at', () => {
     const [found, ...more] = read([tree(TRUNK)]);
     expect(more).toEqual([]);
     expect(found).toMatchObject({ cell: [4, 4], stand: [288, 320], foot: 310, piece: 'oak #1' });
-    expect(found!.crown[0]).toBe(288);
+    // the shape is read in steps of 4 px
+    expect(Math.abs(found!.crown[0] - 288)).toBeLessThanOrEqual(4);
     expect(Math.abs(found!.crown[1] - 240)).toBeLessThanOrEqual(8);
   });
 
@@ -42,12 +43,14 @@ describe('a tree to shelter at', () => {
     const [left, right] = [tree(TRUNK, 40), tree([TRUNK[0] + 192, TRUNK[1], 6], 40)];
     const clump: Cover = { who: 'oak #7', x: left.x, y: left.y, w: right.x + right.w - left.x, h: left.h, foot: left.foot, opaque: (x, y) => (x < left.w ? left.opaque(x, y) : x >= 192 && right.opaque(x - 192, y)) };
     const found = read([clump], [], [TRUNK, [TRUNK[0] + 192, TRUNK[1], 6], [TRUNK[0] + 96, TRUNK[1], 6]]);
-    expect(found.map((t) => [t.cell, t.crown[0]])).toEqual([[[4, 4], 288], [[7, 4], 480]]);
+    expect(found.map((t) => t.cell)).toEqual([[4, 4], [7, 4]]);
+    expect(Math.abs(found[0]!.crown[0] - 288)).toBeLessThanOrEqual(4);
+    expect(Math.abs(found[1]!.crown[0] - 480)).toBeLessThanOrEqual(4);
   });
 
   it('is left out when a thing before it hides the animal, and an animal with half a step to the side to be seen takes it', () => {
     expect(read([tree(TRUNK)], [bush(288, 350)])).toEqual([]);
-    const [aside] = read([tree(TRUNK)], [bush(264, 350, 30)]);
+    const [aside] = read([tree(TRUNK)], [bush(270, 350, 40)]);
     expect(aside!.stand[0]).toBeGreaterThan(288);
     // the same bush behind it hides nothing
     expect(read([tree(TRUNK)], [bush(288, 312)])[0]!.stand).toEqual([288, 320]);
@@ -94,11 +97,12 @@ describe('the valley', () => {
   it('passes as it stands', () => expect(shelterIssues(bundle)).toEqual([]));
 
   it('fails when a prop is set before a sheltering animal, and names the tree and what hides it', () => {
-    // a real tree of the map set on the tile below: it stands lower on the screen, before the animal
-    const oak = bundle.map.props.find((p) => /oak/.test(p.sprite))!;
+    // the tallest prop of the map, set with its foot one tile below the animal's: it stands lower on the screen, before the animal
+    const tall = setCovers(bundle).filter((c) => c.who.startsWith('prop ') && c.w >= 48).sort((a, z) => z.h - a.h)[0]!;
+    const prop = bundle.map.props.find((p) => tall.who.endsWith(`(${p.x},${p.y})`))!;
     const hit = kept.trees.find((t) => hiddenAt(t.stand, shapes).share < 0.1)!;
-    const [x, y] = [hit.cell[0] + 1, hit.cell[1] + 2];
-    const issues = shelterIssues({ ...bundle, map: { ...bundle.map, props: [...bundle.map.props, { ...oak, id: 'core/set-before', x, y }] } });
+    const [x, y] = [hit.cell[0] + 1 - Math.floor((prop.w ?? 1) / 2), hit.cell[1] + 3 - (prop.h ?? 1)];
+    const issues = shelterIssues({ ...bundle, map: { ...bundle.map, props: [...bundle.map.props, { ...prop, id: 'core/set-before', x, y }] } });
     expect(issues.length).toBeGreaterThan(0);
     expect(issues[0]).toMatchObject({ level: 'error', file: SHELTER });
     expect(issues.some((i) => i.where === `tree:${hit.cell[0] + 1},${hit.cell[1] + 1}` && i.message.includes('core/set-before'))).toBe(true);
