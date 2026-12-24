@@ -217,7 +217,7 @@ interface CasterTex {
   /** the place whose covers the raster's mask has taken out already (a steady piece reads its shade share from the covered body, as the fill does) */
   coveredAt?: string;
   /** a steady piece: the light over it when its texels were filled (pool-casters.ts pieceLevel) */
-  level?: number;
+  level?: { mean: number; peak: number };
   /** how much the held texture is turned as a whole in this drawing (turnOf): 1, as it was filled */
   turn?: number;
 }
@@ -339,8 +339,8 @@ const STEADY_FILLS = 2;
 const STEADY_WAIT = 20;
 /** Under this much light (pieceLevel, 0 to about 1) a held texture is too dark to be turned: it says nothing about how the piece looks lit */
 const DARK_LEVEL = 0.004;
-/** What a waiting piece's texture is turned by: the light over it now against the light it was filled for, at most twice as bright (one stamp more). */
-const turnOf = (now: number, then: number | undefined): number => (then === undefined || then < DARK_LEVEL ? 1 : Math.min(2, now / then));
+/** What a waiting piece's texture is turned by: the light over it now against the light it was filled for, at most twice as bright (one stamp more) and never so far that its brightest part passes a light's core. */
+const turnOf = (now: { mean: number }, then: { mean: number; peak: number } | undefined): number => (then === undefined || then.mean < DARK_LEVEL ? 1 : Math.min(now.mean / then.mean, 2, Math.max(1, 1 / then.peak)));
 /** A grey tint of `v`, 0 to 1. */
 const grey = (v: number): number => Math.round(255 * v) * 0x010101;
 /** The steady pieces whose covers alone moved that take their mask back here in one drawing: the others keep the light they have and are first in the next. A piece that throws a shade had its mask back before (the shades' pass) and is not counted. */
@@ -1021,7 +1021,8 @@ export class PaintedPool {
         const y0 = Math.floor((v.by - landOy) * ART);
         return { x0, x1: x0 + Math.ceil(v.bw * ART) + 1, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: Math.round((v.footY - landOy) * ART), rows: cs.maps.rows };
       });
-      const levels = boxes.map((b, c) => (b ? pieceLevel(b, casters[c]!.view.lying === true, steady!.all, steady!.gains) : 0));
+      const most = steady ? steady.gains.map((g) => Math.max(...g)) : [];
+      const levels = boxes.map((b, c) => (b ? pieceLevel(b, casters[c]!.view.lying === true, steady!.all, most) : undefined));
       // the turns: first the pieces with no light, then those that waited STEADY_WAIT drawings, the longest first, then those whose light changed most since they were lit. In the list's own order the
       // same few took every turn, and by the wait alone each of a wood's trees held its old light for a quarter of a second and then jumped (25.12)
       const order = casters.map((_, c) => c);
@@ -1029,9 +1030,11 @@ export class PaintedPool {
         const ranks = order.map((c): number => {
           if (!boxes[c]) return 0;
           const o = owed.get(slots[c]!);
-          if (o?.dark) return 1e9 + o.waited;
+          const had = this.casterTex[slots[c]!];
+          // no light of its own to stand with: its slot is empty, or holds a piece that has left
+          if (!had?.raster || had.place === undefined || keyHead(had.place) !== keyHead(casterKeys[c]!) || o?.dark) return 1e9 + (o?.waited ?? 0);
           if (o && o.waited >= STEADY_WAIT) return 1e6 + o.waited;
-          return Math.abs(levels[c]! - (this.casterTex[slots[c]!]?.level ?? levels[c]!));
+          return had.level ? Math.abs(levels[c]!.mean - had.level.mean) : 0;
         });
         order.sort((a, b) => ranks[b]! - ranks[a]! || a - b);
       }
@@ -1120,7 +1123,8 @@ export class PaintedPool {
             if (!lit || this.steadyWas.get(slots[c]!)?.light !== lightKey) this.counters.steadyDark++;
             ct = lit;
             // its light goes on with the player's: the texture it has, turned as a whole by the light over it now against the light it was filled for, so its turn brings no jump
-            if (lit) turn = turnOf(levels[c]!, lit.level);
+            // (not a piece whose parts stand on rows of their own, nor one with a flame or lit glass: one number does not hold for all of it)
+            if (lit && !cs.maps.rows && !cs.maps.glow && !cs.maps.glass) turn = turnOf(levels[c]!, lit.level);
           } else {
             if (!fresh) {
               steadyLeft--;
@@ -1146,7 +1150,7 @@ export class PaintedPool {
             }
             const tf = performance.now();
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
-            if (ct) ct.level = levels[c]!;
+            if (ct) ct.level = levels[c];
             this.counters.fillSteadyMs += performance.now() - tf;
           }
         } else {

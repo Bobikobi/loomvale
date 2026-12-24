@@ -407,18 +407,28 @@ function smoothOf(R: number): Float32Array {
   return t;
 }
 
-/** Where pieceLevel reads a box, as shares of its sides. */
+/** What a texture holds of the smooth level (light.ts poolTexelValue) at every quarter art px of the distance, per radius: a texel is not bright in proportion to its level. */
+const SMOOTH_VALUE = new Map<number, Float32Array>();
+function smoothValueOf(R: number): Float32Array {
+  let t = SMOOTH_VALUE.get(R);
+  if (!t) SMOOTH_VALUE.set(R, (t = smoothOf(R).map((v) => poolTexelValue(v))));
+  return t;
+}
+
+/** Where pieceLevel reads a box, as shares of its sides (not its corners: a tree's box is empty there, and read with them its light stepped more on a walk). */
 const LEVEL_AT = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
 
 /**
- * How much light the pool lays over a piece's box now: the mean over 25 points of it of the strongest light's level there (as `lightCaster` reads it, by the piece's foot row) times that light's gain.
- * Read against the same number at the piece's last fill, it tells how far its held texture is from the light that falls on it now (painted-pool.ts `since`).
+ * How much light the pool lays over a piece's box now, 0 to about 1: at 25 points of it what a texture holds of the strongest light there (its distance as `lightCaster` reads it, by the piece's foot row)
+ * times that light's gain (`most`: each light's largest channel); their mean, and the brightest of them. Read against the same numbers at the piece's last fill, it tells how far its held texture is from
+ * the light that falls on it now (painted-pool.ts CasterTex.level, turnOf).
  */
-export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], gains: readonly (readonly number[])[]): number {
+export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], most: readonly number[]): { mean: number; peak: number } {
   let sum = 0;
+  let peak = 0;
   for (const u of LEVEL_AT) {
+    const x = b.x0 + u * (b.x1 - b.x0);
     for (const v of LEVEL_AT) {
-      const x = b.x0 + u * (b.x1 - b.x0);
       const y = b.y0 + v * (b.y1 - b.y0);
       let best = 0;
       for (let k = 0; k < lights.length; k++) {
@@ -426,13 +436,14 @@ export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly Cas
         const px = x - L.x;
         const ground = lying ? (y - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (y - b.foot);
         const q = Math.round(Math.sqrt(px * px + ground * ground) * 4);
-        const table = smoothOf(L.R);
-        if (q < table.length) best = Math.max(best, table[q]! * Math.max(...gains[k]!));
+        const table = smoothValueOf(L.R);
+        if (q < table.length && table[q]! * most[k]! > best) best = table[q]! * most[k]!;
       }
       sum += best;
+      if (best > peak) peak = best;
     }
   }
-  return sum / (LEVEL_AT.length * LEVEL_AT.length);
+  return { mean: sum / (LEVEL_AT.length * LEVEL_AT.length), peak };
 }
 
 /** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, its smooth level's table, and the body's mean shade under it. */
