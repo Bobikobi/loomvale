@@ -39,12 +39,16 @@ export type PlantBox = { x: number; y: number; w: number; h: number };
 /**
  * The ground row of each plant and whether it is tall, in the order given: a part of a tree stands on the tree's foot, not in the air. A plant TALL px high is a tree of its own and stands on its own
  * foot, however close the one in front is: a wood whose trees hung on one another stood whole on its lowest one.
+ * `under`: for a crown the painting's cut parted from its tree on a level row (painted-stand.ts CUT_CROWNS), the place in the list of the piece it was cut from. The two boxes only touch, so nothing
+ * above tells it from a tree behind: left on its own last row the crown lay in the full mist and the half under it stood out, a level line across the leaves.
  */
-export function groundLines(plants: readonly PlantBox[]): { foot: number; tall: boolean }[] {
+export function groundLines(plants: readonly PlantBox[], under: readonly (number | undefined)[] = []): { foot: number; tall: boolean }[] {
   const own = plants.map((p) => p.y + p.h);
   const over = (p: PlantBox, q: PlantBox): number => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
   const backed = plants.map((q, j) => q.h >= TALL && plants.some((r, k) => r.h >= TALL && own[k]! < own[j]! && own[k]! > q.y && over(q, r) > 0));
   const foot = plants.map((p, i) => {
+    const tree = under[i];
+    if (tree !== undefined) return own[tree]!;
     if (p.h >= TALL) return own[i]!;
     let near = Infinity;
     plants.forEach((q, j) => {

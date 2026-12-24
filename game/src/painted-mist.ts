@@ -94,10 +94,16 @@ export class PaintedMist {
   fresh = false;
   private looked = false;
 
-  constructor(private readonly world: Phaser.Scene, private readonly land: MistLand, objects: readonly SheetPiece[]) {
+  /** `under`: the piece a cut crown was cut from, by their numbers (painted.ts crownOver) */
+  constructor(private readonly world: Phaser.Scene, private readonly land: MistLand, objects: readonly SheetPiece[], under: (i: number) => number | undefined = () => undefined) {
     this.map = new HeightMap(land.width, land.height, (px, x, y) => this.lay(px, x, y), this.startWorker());
     const plants = objects.filter((o) => PLANTS.has(o.kind));
-    groundLines(plants.map((o) => ({ x: o.x0, y: o.y0, w: o.w, h: o.h }))).forEach((g, k) => this.grounds.set(plants[k]!.i, g));
+    const at = new Map(plants.map((o, k) => [o.i, k]));
+    const cut = plants.map((o) => {
+      const tree = under(o.i);
+      return tree === undefined ? undefined : at.get(tree);
+    });
+    groundLines(plants.map((o) => ({ x: o.x0, y: o.y0, w: o.w, h: o.h })), cut).forEach((g, k) => this.grounds.set(plants[k]!.i, g));
   }
 
   /** Lays the mist's quad, before the land's first frame: `texels` is the side of the fog's noise tile (noise), (x, y) the land's origin in world px and `art` its scene px a world px. */

@@ -7,6 +7,16 @@ const scratch = new HeightScratch();
 const at = (pieces: readonly StandingPiece[], x: number, y: number): number => heightTile(pieces, x - (x % TILE), y - (y % TILE), scratch)?.[(y % TILE) * TILE + (x % TILE)] ?? 0;
 
 describe('how high a tree stands out of the mist', () => {
+  it('a crown cut from its tree on a level row stands on the tree\'s foot once it is named, and moves nothing else', () => {
+    // the lake's oak (pieces 392 over 424) and a tall crown over a tall tree (381 over 405), as the land has them
+    const wood = [{ x: 710, y: 1048, w: 101, h: 57 }, { x: 683, y: 1103, w: 95, h: 94 }, { x: 1767, y: 989, w: 106, h: 97 }, { x: 1773, y: 1054, w: 121, h: 88 }];
+    const today = groundLines(wood);
+    expect(today.map((g) => g.foot)).toEqual([1105, 1197, 1086, 1142]);
+    expect(today[0]!.tall).toBe(false);
+    expect(groundLines(wood, [1, undefined, 3, undefined])).toEqual([1197, 1197, 1142, 1142].map((foot) => ({ foot, tall: true })));
+    expect(groundLines(wood, [1])[2]).toEqual(today[2]);
+  });
+
   it('a part cut from a tree stands on the tree\'s foot, a plant beside it on its own', () => {
     const tree = { x: 5, y: 60, w: 60, h: 100 };
     const leaves = { x: 0, y: 40, w: 50, h: 40 };
