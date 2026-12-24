@@ -130,15 +130,16 @@ export function hourFrames(data: Uint8Array, w: number, h: number, f: Flower): U
   const narrow = (): Grid => {
     const out = blank(w, h);
     const tip = bud.findIndex((r) => r.some((c) => c !== undefined));
-    const [light, dark, deep] = [f.petals[0]!, f.petals[1]!, f.petals[2]!];
+    const [light, dark] = [f.petals[0]!, f.petals[1]!];
     lay(out, body.map((r, y) => (y < tip + 5 ? r.map(() => undefined) : r)), f.ink);
     for (const side of [-1, 1]) {
       const petal = blank(w, h);
       for (let y = tip; y < tip + 6; y++) {
-        const lean = y < tip + 2 ? 2 : y < tip + 4 ? 1 : 0;
+        const lean = y < tip + 2 ? 3 : y < tip + 4 ? 2 : 1;
         bud[y]!.forEach((c, x) => {
           if (c === undefined || (x - f.heart[0]) * side < 0) return;
-          petal[y]![x + side * lean] = Math.abs(x - f.heart[0]) < 1 ? deep : side < 0 ? light : dark;
+          // lit along its outer edge, shaded toward the middle, both alike
+          petal[y]![x + side * lean] = Math.abs(x - f.heart[0]) < 2 ? dark : light;
         });
       }
       lay(out, petal, f.ink);
