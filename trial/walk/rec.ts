@@ -3,7 +3,8 @@
 // usage: E2E_GPU=1 pnpm exec tsx trial/walk/rec.ts <dist> <outdir> <col,row> <right|left|up|down> [race card, default Human]
 // writes <outdir>/frames/NNNN.jpg (840 of them, removed once clip.mp4 is encoded), rec.json, steps.json (the log clip:gate --steps reads) and, with ffmpeg, clip.mp4
 import { execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Browser, sleep } from '../../game/e2e/cdp';
@@ -88,7 +89,9 @@ try {
     try { for (let i = 0; i < FPS * 8; i++) { await page.eval(`window.__step(${dt})`); const r = await page.eval(stepRow) as Record<string, unknown>; r.take = 1; r.phase = 'ArrowRight'; steps.push(r); } }
     finally { await page.key('ArrowRight', 'keyUp'); }
   }
-  writeFileSync(join(out, 'steps.json'), JSON.stringify({ rows: steps }));
+  // which build the take was made on, as clip:gate's buildSha reads it (the sha of the page, which names the scripts by content); the page is kept beside it
+  copyFileSync(join(dist, 'index.html'), join(out, 'page.html'));
+  writeFileSync(join(out, 'steps.json'), JSON.stringify({ build: createHash('sha256').update(readFileSync(join(dist, 'index.html'))).digest('hex'), rows: steps }));
   writeFileSync(join(out, 'rec.json'), JSON.stringify({ fps: FPS, dt, dir: DIR, columns: ['loop_delta_ms', 'her_x_device', 'her_y_device', 'scroll_x_device', 'scroll_y_device', 'shadow_place_x_device', 'zoom'], rows }));
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(out, 'frames', '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', join(out, 'clip.mp4')]);
     rmSync(join(out, 'frames'), { recursive: true, force: true }); // only after a good encode: ~900 MB of frames did not come back from a rented card within its 300 s
