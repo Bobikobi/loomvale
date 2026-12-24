@@ -45,16 +45,13 @@ class FakeContext {
   readonly sampleRate = 8_000;
   readonly destination = new FakeNode();
   readonly sources: FakeSource[] = [];
-  readonly gains: FakeGain[] = [];
 
   async resume(): Promise<void> {
     this.state = 'running';
   }
 
   createGain(): FakeGain {
-    const gain = new FakeGain();
-    this.gains.push(gain);
-    return gain;
+    return new FakeGain();
   }
 
   createStereoPanner(): FakeNode {
@@ -144,8 +141,9 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
 });
 
 test('the music glides to a share of its level and back, and is asked for nothing while the share stands', async () => {
-  const { sound, context } = await startAudio();
-  const music = context.gains.find((g) => g.gain.value === 0.45)!;
+  const made = vi.spyOn(FakeContext.prototype, 'createGain');
+  const { sound } = await startAudio();
+  const music = made.mock.results.map((r) => r.value as FakeGain).find((g) => g.gain.value === 0.45)!;
   sound.musicLevel(1);
   expect(music.gain.targets).toHaveLength(0);
   sound.musicLevel(0.3);
