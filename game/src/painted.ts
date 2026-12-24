@@ -27,7 +27,7 @@ import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
-import { LEAVES_WINDOW, type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from './see-waist';
+import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
@@ -1181,9 +1181,8 @@ export class PaintedMount {
   /** the sprites that carry a see-through mask right now, with their mask image and how much of it is on (0..1) */
   /** how much of the object the mask takes at the figure's middle (a rig sets 0 to test that the filter alone changes nothing) */
   seeFade: number = SEE_LOCAL.fade;
-  /** A TRIAL for one row of stills, gone with the pick (`seewin=`, read once; nothing without it): `off` behind leaves takes as much of them as behind stone; `whole` thins the whole piece evenly, with no window. */
+  /** A TRIAL for the pictures the owner picks from, gone with the pick (`seewin=off`, read once; nothing without it): behind leaves the window takes as much of them as behind stone. */
   seeTrial: string | null = null;
-  private readonly trialThin = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, number>();
   readonly seeDefault = SEE_LOCAL;
   /** how far (art px) the full-strength capsule stands out from the figure's outline, and the width of the ramp after it; read when the first mask is made, so a rig sets them first */
   seeGrow: number = SEE_LOCAL.grow;
@@ -6693,10 +6692,6 @@ export class PaintedMount {
         }
         if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
       }
-      if (this.seeTrial === 'whole' && windowSort(o?.kind, o === undefined ? undefined : this.notStone.get(o.i)) === 'leaves') {
-        this.thinWhole(s, want, delta);
-        continue;
-      }
       let m = this.seeMasks.get(s);
       if (!m) {
         if (want === 0) continue;
@@ -6734,12 +6729,8 @@ export class PaintedMount {
     for (const { o, spr, imgs } of stand.shown()) {
       const want = spr.visible && spr.alpha > 0 && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
-      if (had === 0 && want === 0 && this.seeTrial !== 'whole') continue;
+      if (had === 0 && want === 0) continue;
       const sort = windowSort(spr.getData('kind') as string | undefined, this.notStone.get(o.i));
-      if (this.seeTrial === 'whole' && sort === 'leaves') {
-        for (const im of [spr, ...imgs]) this.thinWhole(im, want, delta);
-        continue;
-      }
       const step = delta / windowMs(sort, SEE_LOCAL.ms);
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;
@@ -6768,17 +6759,6 @@ export class PaintedMount {
   /** The share of a thing its window takes where it is deepest: one number a sort (see-waist.ts), the picture itself stays whole in the middle. */
   private fadeOf(sort: WindowSort): number {
     return this.seeTrial === 'off' ? this.seeFade : windowFade(sort, this.seeFade);
-  }
-
-  /** The trial's even thinning (`seewin=whole`): the whole picture, eased as its window would be. */
-  private thinWhole(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, want: number, delta: number): void {
-    const step = delta / LEAVES_WINDOW.ms;
-    const had = this.trialThin.get(s) ?? 0;
-    const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
-    if (had === 0 && k === 0) return;
-    this.trialThin.set(s, k);
-    this.seeAmount = Math.max(this.seeAmount, k);
-    s.setAlpha(1 - LEAVES_WINDOW.fade * k);
   }
 
   private seeKey(sort: WindowSort): string {
