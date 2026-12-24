@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "773 rows (713 with art, 60 n/a): 1 16px, 307 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "775 rows (715 with art, 60 n/a): 1 16px, 309 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 307,
+    "rich": 309,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 6,
+      "rich": 8,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -5772,12 +5772,12 @@
     {
       "id": "ceosisrael/glade-figs#0",
       "kind": "node",
-      "where": "3,13",
+      "where": "1,11",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree.png"
     },
     {
       "id": "ceosisrael/glade-figs#1",
@@ -5785,9 +5785,9 @@
       "where": "2,12",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree_b",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree_b.png"
     },
     {
       "id": "ceosisrael/glade-figs#2",
@@ -5795,9 +5795,9 @@
       "where": "4,12",
       "state": "rich",
       "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_bush",
+      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree_c",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree_c.png"
     },
     {
       "id": "core/bank-herbs#0",
@@ -6365,9 +6365,29 @@
       "where": "3 nodes",
       "state": "rich",
       "frames": null,
-      "note": "ceosisrael/kit:props/fig_bush_empty",
+      "note": "ceosisrael/kit:props/fig_tree_empty",
       "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_bush_empty.png"
+      "sheet": "content/kit/ceosisrael/props/fig_tree_empty.png"
+    },
+    {
+      "id": "ceosisrael/glade-figs:empty 2",
+      "kind": "node stage",
+      "where": "3 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "ceosisrael/kit:props/fig_tree_empty_b",
+      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
+      "sheet": "content/kit/ceosisrael/props/fig_tree_empty_b.png"
+    },
+    {
+      "id": "ceosisrael/glade-figs:empty 3",
+      "kind": "node stage",
+      "where": "3 nodes",
+      "state": "rich",
+      "frames": null,
+      "note": "ceosisrael/kit:props/fig_tree_empty_c",
+      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
+      "sheet": "content/kit/ceosisrael/props/fig_tree_empty_c.png"
     },
     {
       "id": "core/bell-bushes:empty",
@@ -7770,16 +7790,6 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/stone@1,12",
-      "kind": "stone",
-      "where": "1,12",
-      "state": "rich",
-      "frames": null,
-      "note": "core/stone; core/base-kit:items/stone_small",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/items/stone_small.png"
-    },
-    {
       "id": "core/stone@11,13",
       "kind": "stone",
       "where": "11,13",
@@ -7803,6 +7813,16 @@
       "id": "core/stone@17,11",
       "kind": "stone",
       "where": "17,11",
+      "state": "rich",
+      "frames": null,
+      "note": "core/stone; core/base-kit:items/stone_small",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/items/stone_small.png"
+    },
+    {
+      "id": "core/stone@2,14",
+      "kind": "stone",
+      "where": "2,14",
       "state": "rich",
       "frames": null,
       "note": "core/stone; core/base-kit:items/stone_small",

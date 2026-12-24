@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { campAir, type AirSource } from '../src/air-core';
 import { ambientOf } from '../src/ambient';
 import { app } from '../src/app';
+import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer } from '../src/fire-answer';
 import { fireSpot, type FireStage } from '../src/fires';
@@ -209,6 +210,17 @@ describe('the scene’s fire response', () => {
     session.tick = 800;
     world.celebrate([{ e: 'fire', id, until }]);
     expect(fire.fedAt).toBe(fed ? session.tick : -Infinity);
+  });
+
+  it('asks the pool to light a map fire by its own sprite from 16:30 to 07:30, the hours its light falls', () => {
+    const { world, fire, session } = scene();
+    const asked = (world.fireCasts = vi.fn(() => false));
+    for (const [minute, lit] of [[720, false], [989, false], [990, true], [1110, true], [1350, true], [449, true], [450, false]] as const) {
+      session.tick = (minute * 100 + 72000) % 144000;
+      world.night = nightAt(minute);
+      world.refreshFires(session);
+      expect(asked, `at ${minute}`).toHaveBeenLastCalledWith(fire.spr, lit);
+    }
   });
 
   it('keeps an online relight quiet when only the client frame clock has advanced', () => {

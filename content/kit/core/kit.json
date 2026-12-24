@@ -880,14 +880,13 @@
         "h": 64,
         "density": 4,
         "ramps": [
-          "stone",
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/rich-props-small.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:12"
+          "spec": "tools/kit-gen/angle-ref.json",
+          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
         },
-        "scale": 0.81
+        "scale": 0.34
       },
       "props/hazard_trap": {
         "file": "props/hazard_trap.png",
@@ -1397,15 +1396,15 @@
         "h": 128,
         "density": 4,
         "ramps": [
+          "stone",
           "wood",
-          "moss",
-          "green"
+          "moss"
         ],
         "source": {
-          "spec": "tools/kit-gen/pixellab/valley-last-16px-ruins.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:182"
+          "spec": "tools/kit-gen/props-wave-1.json",
+          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:188"
         },
-        "scale": 1.64
+        "scale": 1.91
       },
       "props/stump": {
         "file": "props/stump.png",
@@ -2311,7 +2310,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2386,7 +2385,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2411,7 +2410,7 @@
           "frame_ms": 32,
           "anchor": [
             64,
-            103
+            102
           ],
           "fit_permille": 719
         },
@@ -2436,7 +2435,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2509,7 +2508,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2534,7 +2533,7 @@
           "frame_ms": 14,
           "anchor": [
             64,
-            103
+            102
           ],
           "fit_permille": 719
         },
@@ -2658,7 +2657,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2733,7 +2732,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2807,7 +2806,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698
         },
@@ -2881,7 +2880,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -2956,7 +2955,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3031,7 +3030,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            101
           ],
           "fit_permille": 790
         },
@@ -3104,7 +3103,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3178,7 +3177,7 @@
           "frame_ms": 22,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -3251,7 +3250,7 @@
           "frame_ms": 110,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3325,7 +3324,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790
         },
@@ -3399,7 +3398,7 @@
           "frame_ms": 20,
           "anchor": [
             64,
-            103
+            101
           ],
           "fit_permille": 790
         },
@@ -4083,7 +4082,7 @@
           "frame_ms": 100,
           "anchor": [
             96,
-            167
+            163
           ],
           "fit_permille": 698,
           "hand": [
@@ -4245,7 +4244,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698,
           "hand": [
@@ -4367,7 +4366,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            103
+            99
           ],
           "fit_permille": 698,
           "hand": [
@@ -4525,7 +4524,7 @@
           "frame_ms": 100,
           "anchor": [
             96,
-            166
+            165
           ],
           "fit_permille": 790,
           "hand": [
@@ -4687,7 +4686,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790,
           "hand": [
@@ -4813,7 +4812,7 @@
           "frame_ms": 78,
           "anchor": [
             64,
-            102
+            101
           ],
           "fit_permille": 790,
           "hand": [
@@ -5404,7 +5403,7 @@
           "frame_ms": 67,
           "anchor": [
             96,
-            167
+            163
           ],
           "fit_permille": 698,
           "hand": [
@@ -5590,7 +5589,7 @@
           "frame_ms": 67,
           "anchor": [
             96,
-            166
+            165
           ],
           "fit_permille": 790,
           "hand": [
@@ -6788,7 +6787,7 @@
           "frame_ms": 60,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -6860,7 +6859,7 @@
           "frame_ms": 33,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -6932,7 +6931,7 @@
           "frame_ms": 50,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -7004,7 +7003,7 @@
           "frame_ms": 60,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -7052,7 +7051,7 @@
           "frame_ms": 120,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -7124,7 +7123,7 @@
           "frame_ms": 70,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790
         },
@@ -10272,7 +10271,7 @@
           "travel_mpx": 19750,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10297,7 +10296,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10322,7 +10321,7 @@
           "travel_mpx": 12344,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10347,7 +10346,7 @@
           "travel_mpx": 12500,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10372,7 +10371,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            99
           ],
           "fit_permille": 698
         },
@@ -10397,7 +10396,7 @@
           "travel_mpx": 6250,
           "anchor": [
             64,
-            118
+            100
           ],
           "fit_permille": 698
         },
@@ -10446,7 +10445,7 @@
           "frame_ms": 120,
           "anchor": [
             64,
-            91
+            101
           ],
           "fit_permille": 790,
           "travel_mpx": 14250

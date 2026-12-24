@@ -1500,8 +1500,8 @@ function build(ctx: Ctx, campId: string, at: Tile): void {
   const tile = campTile(b, camp.slot);
   if (!tile) refuse('The camp is missing from the map.');
   checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
-  // a built part blocks its tile, so building under your own feet would strand you
-  if (at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
+  // a first part would rise under your own feet; an upgrade replaces the part the painted walk already keeps the feet off, inside the tile or beside it
+  if (base === undefined && at[0] === tile[0] && at[1] === tile[1]) refuse('Step off that spot first.');
   // and what lies there would be shut in for good: it is picked up only from its own tile
   if (walkableFor(b)(tile[0], tile[1], s.player) && s.player.ground?.[groundKey(tile)]) refuse('Something is already there.');
   for (const input of camp.inputs) {

@@ -96,14 +96,18 @@ describe("the valley's stand file", () => {
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
   });
 
-  // Until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md): when that lands, LIT_FROM_FOOT empties and this test goes with it.
-  test('house 403 alone is lit from its one foot row, and still covers bodies by its reading', () => {
+  // Until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md): when that lands, house 403 leaves LIT_FROM_FOOT; the six trunk ends stay until their light is looked at again.
+  test('house 403 and the six trunk ends with a skirt of ferns are lit from their one foot row, and still cover bodies by their reading', () => {
     const stands = parseStands(raw, 'valley-v1')!;
-    const house = file<Pieces>('valley-v1.pieces.json').pieces['403']!;
-    expect([...LIT_FROM_FOOT]).toEqual([house]);
-    expect(stands.pieces[house]?.base).toBeDefined();
-    expect(litStand(stands, house)).toBeUndefined();
-    const others = Object.keys(raw.pieces).filter((id) => id !== house);
+    const names = file<Pieces>('valley-v1.pieces.json').pieces;
+    const foot = ['403', '547', '556', '558', '559', '560', '567'].map((i) => names[i]!);
+    expect([...LIT_FROM_FOOT].sort()).toEqual([...foot].sort());
+    expect(stands.pieces[foot[0]!]?.base).toBeDefined();
+    for (const id of foot) {
+      expect(stands.pieces[id]).toBeDefined();
+      expect(litStand(stands, id)).toBeUndefined();
+    }
+    const others = Object.keys(raw.pieces).filter((id) => !foot.includes(id));
     expect(others.length).toBeGreaterThan(20);
     for (const id of others) expect(litStand(stands, id)).toBe(stands.pieces[id]);
     expect(litStand(stands, undefined)).toBeUndefined();
@@ -217,15 +221,23 @@ describe('a ruin whose stone ends higher than its frontmost row does not cover a
     return n / (49 * 15);
   }
 
-  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these ruins reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
+  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these pieces reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
   const SPOTS: [name: string, id: string, front: [number, number], behind: [number, number]][] = [
     ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
     ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
     ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
     ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
+    ['the slanting rock 401', 'aa4924da2c16', [910, 1136], [896, 1136]],
   ];
   test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each(SPOTS)('%s', (_name, id, front, behind) => {
     expect(covered(id, ...front)).toBeLessThan(0.1);   // a column that does stand in front may still touch it
     expect(covered(id, ...behind)).toBeGreaterThan(0.14);
   });
+});
+
+test("the valley's stand file reads no piece that lies along the ground: a reading turns off the foot line such a piece sorts by, and covers a player it lay under", () => {
+  const file = (name: string): unknown => JSON.parse(readFileSync(new URL(`../painted/valley-v1.${name}.json`, import.meta.url), 'utf8'));
+  const rests = file('rests') as { lying: string[]; embedded: string[] };
+  const read = Object.keys((file('stand') as Stands).pieces);
+  expect([...rests.lying, ...rests.embedded].filter((id) => read.includes(id))).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile, weatherOn } from '@game/kernel';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
@@ -155,7 +155,7 @@ function standing(state: State): string[] {
 
 /** The day's sky over the player's tile, as the server draws it (issue 581). */
 function skyOf(state: State): string {
-  return skyAt(bundle, state.seed, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
+  return weatherOn(bundle, state, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
 }
 
 function move(at: Tile, tick: number): { kind: 'move'; at: Tile; tick: number } {

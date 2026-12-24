@@ -7,6 +7,7 @@
  */
 import type * as Phaser from 'phaser';
 import { type Bundle, type PublicState, type Tile, isTorch, lyingAt, settled, stoneSpots } from '@game/kernel';
+import { app } from '../app';
 import { T } from '../config';
 import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
@@ -37,6 +38,9 @@ interface Flying {
   touched: boolean;
   onTouch: (tile: Tile, sank: boolean) => void;
 }
+
+/** The picture a loose stone is drawn from at a place (world units): on a painted land its copy in the painting's stone colours (painted-bark.ts), else its own. */
+const skinAt = (ref: string, x: number, y: number): string => app.painted?.skinOf(ref, x, y) ?? ref;
 
 export class StoneLayer {
   private readonly shown = new Map<string, Shown>();
@@ -93,7 +97,8 @@ export class StoneLayer {
       const images = pileLayout(kinds.length, others).map((slot, i) => {
         const kind = kinds[i % kinds.length]!;
         const ref = slot.picture === 'heap' ? 'core/base-kit:props/rock_stones' : this.b.params.liftables[kind]!.sprite;
-        const img = kitImage(this.scene, (x + 0.5 + slot.dx) * T, (y + 1 - slot.dy) * T - 2, ref).setOrigin(0.5, 1).setDepth(this.depth);
+        const [px, py] = [(x + 0.5 + slot.dx) * T, (y + 1 - slot.dy) * T - 2];
+        const img = kitImage(this.scene, px, py, skinAt(ref, px, py)).setOrigin(0.5, 1).setDepth(this.depth);
         const scale = slot.size === 'large' && kind !== ARMS_STONE_KIND ? slot.scale / STONE_SCALE.large : slot.scale;
         img.setScale(baseOf(img) * scale);
         if (this.cast) {
@@ -160,7 +165,7 @@ export class StoneLayer {
 
   private throwImage(kind: string): Phaser.GameObjects.Image {
     if (isTorch(this.b, kind)) return torchImage(this.scene, this.b, kind, this.last?.state.player.race.split('/').pop() ?? 'human');
-    const image = kitImage(this.scene, 0, 0, this.b.params.liftables[kind]!.sprite);
+    const image = kitImage(this.scene, 0, 0, skinAt(this.b.params.liftables[kind]!.sprite, 0, 0));
     if (kind === ARMS_STONE_KIND) return image.setOrigin(...STONE_CENTRE.large);
     if (kind === HAND_STONE_KIND) return image.setOrigin(...STONE_CENTRE.small);
     return image.setOrigin(0.5);

@@ -37,6 +37,7 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
@@ -52,7 +53,7 @@ import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
-import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
+import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
@@ -175,7 +176,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   }
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
-  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
+  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE, APPROVED_FILE], repo) : null;
   const log = readHead(DECISIONS_FILE);
   const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
   issues.push(...checkDecisionsCap(log, baseLog));
@@ -194,6 +195,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
     if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
+  issues.push(...approvedIssues(readHead(APPROVED_FILE), capBase?.get(APPROVED_FILE) ?? null, repo));
   issues.push(...raceHeightIssues(repo));
   issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
@@ -1211,6 +1213,10 @@ export function checkKits(a: Assembled): Issue[] {
         const partnerAbs = partner && kit.sprites[partner.name] ? join(kit.dir, kit.sprites[partner.name]!.file) : undefined;
         const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs), partnerAbs);
         if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
+        else {
+          const dome = domeProblem(`${kitId}:${name}`, readPng(abs), readPng(join(kit.dir, nf)));
+          if (dome) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${dome}`, level: 'error' });
+        }
       }
       let png: PNG;
       try {
@@ -1330,6 +1336,8 @@ export function formatIssues(result: CheckResult): string {
   return lines.join('\n');
 }
 
+type SheetPiece = { id: string; kind?: string; sx: number; sy: number; w: number; h: number };
+
 /** A painted land's sheet of plate pieces (the woods) carries a current normal map (tools/src/kit/normals.ts normalRects; the depth track, public #1204 step 4c). */
 export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   const lock = readNormalsLock(root);
@@ -1337,6 +1345,13 @@ export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   for (const p of paintedSheetsOf(root)) {
     const problem = paintedMapProblem(lock, p);
     if (problem) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${p.key} ${problem}`, level: 'error' });
+    if (problem || DOMED_CROWNS.has(p.key)) continue;
+    const { trees, pieces } = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: SheetPiece[]; pieces?: SheetPiece[] };
+    const [pic, map] = [readPng(p.sheet), readPng(p.map)];
+    for (const q of trees ?? pieces ?? []) {
+      const dome = domeProblem(`${p.key}#${q.kind ?? ''}`, pieceOf(pic, q), pieceOf(map, q));
+      if (dome) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${q.id} ${dome}`, level: 'error' });
+    }
   }
   return out;
 }
