@@ -2087,6 +2087,10 @@ export const ParamsBody = Type.Object(
       },
     ),
     starting_gold_mg: Bounded,
+    attribute_names: Type.Object(
+      { might: Type.String(), senses: Type.String(), agility: Type.String(), luck: Type.String(), stamina: Type.String(), spirit: Type.String() },
+      { additionalProperties: false, description: 'The one name each attribute goes by on screen, everywhere: the start cards, the level window, the tree and the toasts.' },
+    ),
     per_point: Type.Object(
       { might: Bounded, senses: Bounded, agility_pct: Bounded, luck_permille: Bounded, stamina: Bounded, spirit: Bounded },
       {
