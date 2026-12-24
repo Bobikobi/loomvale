@@ -12,17 +12,16 @@ export const FOOT_POINTS = { points: 5, across: 0.6 } as const;
 
 /**
  * Which pieces' feet stand in another piece's shadow, the standard's rule: a piece's silhouette laid down by the hour's shear, a foot shaded where it is solid. The feet never move, so they are
- * sorted by column once and each shadow asks only the feet its own columns hold: on the valley that is a small share of the 653 x 653 pairs a game minute cost (DECISIONS 2026-12-19).
+ * sorted by row once and each shadow asks only the feet its own rows hold: on the valley that is a small share of the 653 x 653 pairs a game minute cost (DECISIONS 2026-12-19). By row and not by
+ * column, because a shadow is flat and wide and a foot's points lie side by side: however many they are, they share the row, and no more pairs are met.
  * With one point a piece it is that rule at the foot's own pixel; with more, each point is asked for itself.
  */
 export class FootShade {
-  /** the pieces by the column of their foot's first point */
+  /** the pieces by their foot's row */
   private readonly order: Int32Array;
-  private readonly column: Float64Array;
+  private readonly row: Float64Array;
   /** each piece's points, `points` columns a piece from the left */
   private readonly cols: Float64Array;
-  /** from the first point to the last, on the piece where they lie widest apart */
-  private readonly widest: number;
   private readonly all: number;
   private readonly out: Uint8Array;
   /** the pairs and the silhouette's pixels the last call looked at: the counters of the cost */
@@ -32,16 +31,13 @@ export class FootShade {
   constructor(private readonly pieces: readonly FootPiece[], readonly points = 1, across: number = FOOT_POINTS.across) {
     const n = pieces.length;
     this.cols = new Float64Array(n * points);
-    let widest = 0;
     pieces.forEach((q, i) => {
       const span = points > 1 ? q.w * across : 0;
-      widest = Math.max(widest, span);
       for (let p = 0; p < points; p++) this.cols[i * points + p] = points > 1 ? q.fx + span * (p / (points - 1) - 0.5) : q.fx;
     });
-    this.widest = widest;
     this.all = (1 << points) - 1;
-    this.order = Int32Array.from(pieces.keys()).sort((a, b) => this.cols[a * points]! - this.cols[b * points]!);
-    this.column = Float64Array.from(this.order, (i) => this.cols[i * points]!);
+    this.order = Int32Array.from(pieces.keys()).sort((a, b) => pieces[a]!.fy - pieces[b]!.fy);
+    this.row = Float64Array.from(this.order, (i) => pieces[i]!.fy);
     this.out = new Uint8Array(n);
   }
 
@@ -50,7 +46,7 @@ export class FootShade {
    * row and a column. The array is this object's own, written over by the next call.
    */
   at(l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean): Uint8Array {
-    const { pieces, order, column, cols, points, all, out } = this;
+    const { pieces, order, row, cols, points, all, out } = this;
     out.fill(0);
     this.pairs = 0;
     this.reads = 0;
@@ -61,12 +57,11 @@ export class FootShade {
       const run = Math.trunc(sh * l.sl * 1.9);
       const py = q.fy - sh + 1 + Math.trunc(q.h * 0.03);
       const end = q.x0 + q.w + run + 2;
-      for (let k = this.from(q.x0 - this.widest); k < order.length && column[k]! < end; k++) {
+      for (let k = this.from(py); k < order.length && row[k]! < py + sh; k++) {
         const i = order[k]!;
         this.pairs++;
         if (i === j || out[i] === all || mass[i]) continue;
-        const yy = pieces[i]!.fy - py;
-        if (yy < 0 || yy >= sh) continue;
+        const yy = row[k]! - py;
         const sy = Math.floor((yy * q.h) / sh);
         if (sy < 0 || sy >= q.h) continue;
         for (let p = 0; p < points; p++) {
@@ -82,13 +77,13 @@ export class FootShade {
     return out;
   }
 
-  /** The first place in the sorted feet at or right of a column. */
-  private from(x: number): number {
+  /** The first place in the sorted feet at or under a row. */
+  private from(y: number): number {
     let lo = 0;
-    let hi = this.column.length;
+    let hi = this.row.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (this.column[mid]! < x) lo = mid + 1;
+      if (this.row[mid]! < y) lo = mid + 1;
       else hi = mid;
     }
     return lo;
