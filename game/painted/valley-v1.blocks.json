@@ -729,6 +729,13 @@
       "pts": [[2179, 1494], [2198, 1513], [2216, 1526], [2250, 1526]]
     },
     {
+      "id": "reeds-river",
+      "kind": "water's edge",
+      "height": 2,
+      "why": "The reeds on the river's north bank (scene x303-487, y885-931) stand in water painted into the ground, which the still water's field leaves out: the line follows the drawn bank, and comes back through the reeds so no pocket is left in them.",
+      "pts": [[306, 932], [314, 928], [326, 924], [336, 915], [346, 906], [360, 905], [400, 905], [440, 905], [478, 906], [489, 901], [502, 888], [494, 912], [480, 922], [440, 922], [400, 922], [350, 922], [326, 924]]
+    },
+    {
       "id": "terr-mid",
       "kind": "terrace wall",
       "height": 28,
@@ -748,7 +755,7 @@
       "height": 60,
       "closed": true,
       "why": "The small stone house by the square, piece 85 (scene x809-891, y144-227): the walls' own ground; behind the roof she passes.",
-      "pts": [[831, 186], [869, 186], [869, 202], [831, 202]]
+      "pts": [[826, 186], [875, 186], [875, 202], [826, 202]]
     },
     {
       "id": "post-94",

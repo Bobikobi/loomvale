@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 import { makeWalkable } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
-import { ART_PX, type Open, SOLE_DRAWN, boxFree } from '../src/walking';
+import { ART_PX, FOOT_RADIUS, type Open, SOLE_DRAWN, boxFree } from '../src/walking';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, '..', ...p), 'utf8')) as T;
@@ -31,12 +31,14 @@ const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], cam
 /** trees and bushes: a trunk's foot is the woods' own, leaves are walked through */
 const LEAVES = /oak|pine|bush/;
 
-/** The pieces 14 px tall and 300 px large or more, on ground she can stand on, with no foot at their lower edge. */
+/** The pieces 14 px tall and 300 px large or more, on ground she can stand on, whose lower edge has feet over less than a quarter of its width: a neighbour's foot in passing is not its own. */
 function unfooted(objects: readonly Piece[], feet: readonly Foot[]): string[] {
   return objects.flatMap((o, i) => {
     if (LEAVES.test(o.kind) || o.h < 14 || o.w * o.h < 300) return [];
     const foot = o.y0 + o.h;
-    if (feet.some(([x, y]) => x >= o.x0 - 4 && x <= o.x0 + o.w + 4 && y >= foot - Math.max(24, Math.min(o.h, 44)) && y <= foot + 6)) return [];
+    const near = feet.filter(([x, y]) => x >= o.x0 - 4 && x <= o.x0 + o.w + 4 && y >= foot - Math.max(24, Math.min(o.h, 44)) && y <= foot + 6);
+    const across = Array.from({ length: Math.floor(o.w / 2) }, (_, k) => o.x0 + 1 + 2 * k);
+    if (across.filter((x) => near.some(([fx, , r]) => Math.abs(fx - x) <= r + FOOT_RADIUS)).length >= across.length / 4) return [];
     let all = 0;
     let free = 0;
     for (let x = o.x0 + o.w / 4; x <= o.x0 + (o.w * 3) / 4; x += 4) for (let y = foot - 8; y <= foot; y += 4) {

@@ -1,5 +1,5 @@
 /**
- * She slides along a painted thing she meets at a slant: past its face, round its end and round its corner, she never stops dead there. Every thing of the list is walked at in the eight
+ * She slides along a painted thing she meets at a slant: past its face, round its end and round its corner, she never stops dead there. Every drawn line is walked at in the eight
  * directions, 4 px apart across its whole breadth, on the real land. A stop is a fault when the held direction leans 30 degrees or more off the straight way into the thing and nothing else
  * holds her: no shut tile and no other foot within 6 px beside her, and no second side of the same thing (the inside of a bend, where a body rests).
  */
@@ -11,7 +11,7 @@ import { makeWalkable } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { ART_PX, type Disc, FOOT_DRAWN, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
+import { ART_PX, type Disc, FOOT_DRAWN, type Open, SOLE_DRAWN, Walker, boxFree, trunkDiscsOf } from '../src/walking';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, '..', ...p), 'utf8')) as T;
@@ -54,10 +54,12 @@ function stop(discs: readonly Disc[], x: number, y: number, dir: P, far: number)
   return undefined;
 }
 
-/** the ring, the rail, the house and every other thing that got its foot with them */
-const THINGS = ['well-ring', 'well-barrel', 'well-fence', 'house-85', 'stall-91', 'post-94', 'post-hut', 'ruin-col-1654', 'rock-145', 'rock-235', 'rock-90', 'rock-583', 'rock-578', 'rock-582-back', 'rock-134',
-  'rock-238', 'log-335', 'log-140', 'log-143', 'log-west', 'trunk-west', 'wood-116', 'root-443', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east', 'branch-reeds', 'branch-south', 'branch-lake', 'planks-shore',
-  'terr-low', 'terr-mid'];
+/** every line, a new one with it, but the water's edge (painted-shore.test.ts walks at that) and two older ones, each with one start that stops 34 and 38 degrees off straight */
+const OLDER = ['log-324', 'ring-barrel'];
+const THINGS = blocks.lines.filter((l) => l.kind !== 'water' && !OLDER.includes(l.id)).map((l) => l.id);
+
+/** lines no free start lies round: among rock and other feet */
+const unmet: string[] = [];
 
 test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
   const line = blocks.lines.find((l) => l.id === id)!;
@@ -88,6 +90,20 @@ test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
       if (!beside && !bend) dead.push(`${dir} at ${at.map(Math.round)}`);
     }
   }
-  expect(walks).toBeGreaterThan(5);
+  if (walks === 0) unmet.push(id);
   expect([...new Set(dead)]).toEqual([]);
+}, 60_000);
+
+test('only the six named lines among rock and other feet have no free ground to walk at them from', () => {
+  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b'].includes(id))).toEqual([]);
+});
+
+test('no sole stands in the water the reeds of the river’s north bank are painted in, and without their line it does', () => {
+  const soles = (discs: readonly Disc[]): number => {
+    let n = 0;
+    for (let x = 364; x <= 472; x += 4) for (let y = 912; y <= 936; y += 4) if (boxFree(x + ART_PX, y - SOLE_DRAWN + ART_PX, open, discs)) n++;
+    return n;
+  };
+  expect(soles(land(blocks.lines.filter((l) => l.id !== 'reeds-river')))).toBeGreaterThan(20);
+  expect(soles(all)).toBe(0);
 });

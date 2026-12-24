@@ -10,6 +10,10 @@
  },
  "ground": [
   {
+   "at": [400, 915],
+   "line": "reeds-river"
+  },
+  {
    "at": [1900, 1250],
    "line": "well-ring"
   },
@@ -207,9 +211,17 @@
    "hash": "c17c029c9f08",
    "reason": "a plant: she walks through it"
   },
+  "505": {
+   "hash": "ce6a502bd3d6",
+   "reason": "two low loose stones under a bush: stepped over, like the slabs round them"
+  },
   "569": {
    "hash": "1c453672fefc",
    "reason": "a plant: she walks through it"
+  },
+  "570": {
+   "hash": "0dd395507a18",
+   "reason": "its wall and its fallen beams have their lines; the rest is an edging one stone high, stepped over"
   },
   "596": {
    "hash": "457fcbefd7af",
