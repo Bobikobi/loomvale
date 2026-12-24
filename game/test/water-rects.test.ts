@@ -16,7 +16,6 @@ fix.rows.forEach((runs, y) => {
   });
 });
 const SCENE = { width: 2483, height: 1792, water: { smooth: [544, 520, 736, 1640] } } as never;
-const [SCENE_W, SCENE_H] = [2483, 1792];
 const CELL = 4;
 const UNITS: PxRect[] = [
   { x: 0, y: 0, w: 1280, h: 896 },
@@ -224,6 +223,7 @@ describe('the route by the camera', () => {
 });
 
 describe('the water written into the standing mask (markWater)', () => {
+  const [SCENE_W, SCENE_H] = [2483, 1792];
   const run = (mask: Uint8Array): Uint8Array => {
     for (const _ of markWater(reach, mask, WATER)) void _;
     return mask;
