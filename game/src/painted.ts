@@ -27,6 +27,7 @@ import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
+import { CHOP_ROUND, ChopOpening, chopHalf, chopRound } from './see-chop';
 import { type WindowSort, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
@@ -318,6 +319,8 @@ interface WorldShape extends Phaser.Scene {
   readonly footCut?: number | undefined;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
+  /** the oak being felled while its crown stands before her (world.ts underCrown), undefined otherwise; absent on a scene without work */
+  readonly underCrown?: Phaser.GameObjects.Sprite | undefined;
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
   falling?: WorldScene['falling'];
   veil?: Phaser.GameObjects.Container;
@@ -1198,6 +1201,9 @@ export class PaintedMount {
   /** the standing frames seen by the warm, to pace it */
   private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
+  /** the oak under the axe, whose crown is open over the figure (see-chop.ts), and where its picture's corner rests, world units: a blow shakes the tree and its opening with it */
+  private readonly chop = new ChopOpening<Phaser.GameObjects.Sprite>();
+  private chopAt: readonly [left: number, top: number, px: number] = [0, 0, 1];
   private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
@@ -6657,6 +6663,28 @@ export class PaintedMount {
       this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
     }
     this.stepSeeStand(step, pts, mx, my);
+    this.stepSeeChop(step, mx, my);
+  }
+
+  /** The opening in the oak she fells: the work names the tree, so nothing is looked for and nothing is tested; the mask stands still while she does. */
+  private stepSeeChop(step: number, mx: number, my: number): void {
+    const { chop } = this;
+    const gone = chop.step(this.world.underCrown, step);
+    if (gone) this.dropSeeMask(gone);
+    const s = chop.tree;
+    if (!s) return;
+    let m = this.seeMasks.get(s);
+    if (!m) {
+      m = this.addSeeMask(s, 'chop');
+      if (!m) return;
+      const px = s.width / s.displayWidth;
+      this.chopAt = [s.x - s.displayWidth * s.originX, s.y - s.displayHeight * s.originY, px];
+      m.img.setScale(px / ART);
+    }
+    m.k = chop.k;
+    this.seeAmount = Math.max(this.seeAmount, m.k);
+    const [left, top, px] = this.chopAt;
+    this.seeMaskAt(m, (mx - left) * px + m.padX, (my - top) * px + m.padY, this.seeFade * m.k);
   }
 
   /**
@@ -6703,17 +6731,18 @@ export class PaintedMount {
   }
 
   /** The mask's capsule as a texture of the sheet's pixels (made once a sort; behind stone, a house or a stall it ends at the waist, see-waist.ts): white, alpha 1 inside the figure grown by `seeGrow`, a straight ramp `seeEdge` wide to 0. */
-  private seeDims(): { r: number; half: number; w: number; h: number } {
+  private seeDims(sort: WindowSort = 'body'): { r: number; half: number; w: number; h: number } {
     const k = this.figK || 1;
     const r = (SEE_LOCAL.figW * k) / 2 + this.seeGrow;
     const half = (SEE_LOCAL.figH * k) / 2 + this.seeGrow;
-    return { r, half, w: 2 * Math.ceil(r + this.seeEdge) + 2, h: 2 * Math.ceil(half + this.seeEdge) + 2 };
+    const [wide, high] = sort === 'chop' ? [CHOP_ROUND.r * k, chopHalf(SEE_LOCAL.figH, k)] : [r, half];
+    return { r, half, w: 2 * Math.ceil(wide + this.seeEdge) + 2, h: 2 * Math.ceil(high + this.seeEdge) + 2 };
   }
 
   private seeTexture(sort: WindowSort): boolean {
     const w = this.world;
     if (w.textures.exists(this.seeKey(sort))) return true;
-    const { r, half, w: tw, h: th } = this.seeDims();
+    const { r, half, w: tw, h: th } = this.seeDims(sort);
     const tex = w.textures.createCanvas(this.seeKey(sort), tw, th);
     if (!tex) return false;
     const ctx = tex.getContext();
@@ -6726,7 +6755,8 @@ export class PaintedMount {
         const dx = x + 0.5 - tw / 2;
         const dy = Math.max(0, Math.abs(y + 0.5 - th / 2) - seg);
         const d = Math.hypot(dx, dy) - r;
-        const a = d <= 0 ? 1 : d >= this.seeEdge ? 0 : 1 - d / this.seeEdge;
+        const own = d <= 0 ? 1 : d >= this.seeEdge ? 0 : 1 - d / this.seeEdge;
+        const a = sort === 'chop' ? Math.max(own, chopRound(dx, y + 0.5 - th / 2, SEE_LOCAL.figH, this.figK || 1, this.seeEdge)) : own;
         const i = (y * tw + x) * 4;
         im.data[i] = im.data[i + 1] = im.data[i + 2] = 255;
         im.data[i + 3] = Math.round(a * left * 255);

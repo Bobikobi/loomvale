@@ -10,6 +10,7 @@
  * With no clip for a verb, race and view the figure keeps today's walk sheet or code-drawn motion.
  */
 import type { Gait, SpriteInfo, WorkKind } from '@game/kernel';
+import { T } from './config';
 import type { ClipInfo, CreatureClipInfo } from '@game/schema';
 import type { Dir } from './input';
 
@@ -582,13 +583,45 @@ export function biteStand(dx: number, dy: number, clearX: number, clearY: number
  */
 export const BACK_PX_S = 64;
 
-/** The hold-back `ms` later, on its way from `from` to `to`. */
-export function easeBack(from: readonly [number, number], to: readonly [number, number], ms: number): [number, number] {
+/** The hold-back `ms` later, on its way from `from` to `to`, at `speed` game px a second. */
+export function easeBack(from: readonly [number, number], to: readonly [number, number], ms: number, speed = BACK_PX_S): [number, number] {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const far = Math.hypot(dx, dy);
-  const step = (BACK_PX_S * ms) / 1000;
+  const step = (speed * ms) / 1000;
   return far <= step ? [to[0], to[1]] : [from[0] + (dx * step) / far, from[1] + (dy * step) / far];
+}
+
+/**
+ * Where the drawn figure stands while it fells a tree from the side, in game px from the middle of the tree's next tile: along the row to the trunk, and up the
+ * screen. A race's own measure, read off its blow (tools/test/fell-reach.test.ts): the arms and the lean differ, and from the tile's middle the blade stops short
+ * of the trunk. Display only: the tile, the reach and the camera stay. A race with no axe in its hand yet has no row.
+ */
+export const FELL_NEARER: Readonly<Record<string, readonly [along: number, up: number]>> = {
+  'core/elf': [5, 3.5],
+  'core/skeleton': [7, 1.5],
+};
+/** The tree the measures are read off; a fallen log is chopped by the same work and lies elsewhere. */
+export const FELL_TREE = 'core/base-kit:props/tree_oak';
+/** The races that stand so near the trunk from the side that the oak's crown hides them; the others keep clear of it there (tools/test/fell-seen.test.ts reads it off the pictures). */
+const UNDER_CROWN: ReadonlySet<string> = new Set(['core/elf']);
+
+/** Whether the crown of the tree a figure fells stands before it: from the tile above for everyone, from the side for `UNDER_CROWN`, never from below. */
+export function crownOver(thing: string | undefined, race: string, facing: Dir): boolean {
+  return thing === FELL_TREE && (facing === 'down' || (facing !== 'up' && UNDER_CROWN.has(race)));
+}
+
+/** The drawn figure goes what the walk left it (work-walk.ts `LIFT_SHIFT`), and back after the work, at this many game px a second: it is there before the first blow. */
+export const NEARER_PX_S = 32;
+const IN_PLACE: readonly [number, number] = [0, 0];
+
+/**
+ * How far the drawn figure stands from its body at a work, in game px. A body stops anywhere in the tile beside the tree, so the step goes to the race's own spot
+ * and not by a fixed amount. `from` is the body's place from the middle of the thing's tile. None at any other work, or from a tile above or below the tree's row.
+ */
+export function workStand(thing: string | undefined, race: string, facing: Dir, from: readonly [number, number]): readonly [number, number] {
+  const near = thing === FELL_TREE && (facing === 'left' || facing === 'right') && Math.abs(from[1]) <= T / 2 ? FELL_NEARER[race] : undefined;
+  return near ? [(facing === 'left' ? 1 : -1) * (T - near[0]) - from[0], -near[1] - from[1]] : IN_PLACE;
 }
 
 /** The share of a root shift still held `walked` ms after the creature set off: 1 while it stands, easing to 0 over `ROOT_EASE_MS`. */

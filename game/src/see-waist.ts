@@ -16,8 +16,8 @@ export const WAIST_WINDOW = {
   whole: 0.08,
 } as const;
 
-/** The sorts of window: round the whole body, or down to the waist. */
-export type WindowSort = 'body' | 'waist';
+/** The sorts of window: round the whole body, down to the waist, or round the whole body and the swing of an axe (see-chop.ts). */
+export type WindowSort = 'body' | 'waist' | 'chop';
 
 /** The window a piece of this kind opens; a thing with no kind (a wood's tree) opens the whole one, and so does a "rock" whose picture is no stone. */
 export function windowSort(kind: string | undefined, notStone = false): WindowSort {
@@ -42,7 +42,7 @@ export function notStoneOf(raw: unknown, pieces: Pieces | undefined, scene: stri
 
 /** How much of the window is left at height `up` of the drawn body: 1 from the waist up, 0 where the thing is whole and under the sole, one smooth step between. */
 export function windowLeft(sort: WindowSort, up: number): number {
-  if (sort === 'body') return 1;
+  if (sort !== 'waist') return 1;
   const u = Math.min(1, Math.max(0, (up - WAIST_WINDOW.whole) / (WAIST_WINDOW.waist - WAIST_WINDOW.whole)));
   return u * u * (3 - 2 * u);
 }
@@ -56,5 +56,5 @@ export function rowHeight(y: number, rows: number, body: number): number {
  * How far under the body's middle the window still thins anything, art px: to where the thing is whole, or to the picture's own end (`half`). A thing wholly lower needs no mask.
  */
 export function windowReach(sort: WindowSort, body: number, half: number): number {
-  return sort === 'body' ? half : Math.min(half, (0.5 - WAIST_WINDOW.whole) * body);
+  return sort !== 'waist' ? half : Math.min(half, (0.5 - WAIST_WINDOW.whole) * body);
 }

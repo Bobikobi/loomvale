@@ -117,7 +117,7 @@ function harness({ omitAltSide = false } = {}) {
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
-    bobEnds: new BobEnds(), falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
+    bobEnds: new BobEnds(), nearer: { to: [0, 0], at: [0, 0], drawn: [0, 0] }, falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
     auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(), fires: new Map(),
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
