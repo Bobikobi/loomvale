@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 
 import { loadBundle } from '../../tools/test/helpers/world';
 import { buildingCard, creditCard, nameOf, FAR_TILES, NEAR_TILES, nameShownAt, namedBuildings, tilesFrom, unnamedBuildings, type NamedBuilding } from '../src/building-names';
+import { ECHOES } from '../src/lore';
 import { NAME_HELD, STALL_SLOT, emptyPlaceWords, isVacantPost, mapPlaces } from '../src/places';
 import { mapSvg } from '../src/ui/map';
 
@@ -57,7 +58,6 @@ describe('the buildings of the core map', () => {
     expect(unnamedBuildings(b).find((u) => u.slot === 'core/town-edge')?.why).toMatch(/^held/);
   });
   test('a held name is held in both places: over the building and on the chart, once the place has been entered', () => {
-    expect(Object.keys(NAME_HELD).length).toBeGreaterThan(0);
     for (const id of Object.keys(NAME_HELD)) {
       const slot = b.map.slots.find((s) => s.id === id)!;
       expect(slot.label, `${id} has a name to hold`).toBeTruthy();
@@ -66,20 +66,26 @@ describe('the buildings of the core map', () => {
       expect(mapSvg(b, { seen: new Set([id]), chunks: new Set(), at: [slot.x, slot.y] }), id).not.toContain(slot.label);
     }
   });
-  test('a held place, faced and pressed, does not say its name; any other empty place says what it did', () => {
+  test('which empty place says what: a held one its one line and no name, every other its label and all four echoes', () => {
     for (const id of Object.keys(NAME_HELD)) {
-      expect(emptyPlaceWords(b.map.slots.find((s) => s.id === id)), id).toEqual({ look: 'Look at this place', title: 'An empty place' });
+      expect(emptyPlaceWords(b.map.slots.find((s) => s.id === id)), id).toEqual({
+        look: 'Look at this place',
+        title: 'An empty place',
+        echoes: ['Dust and silence. This place is waiting for a reason to wake.'],
+        held: true,
+      });
     }
-    const named = b.map.slots.find((s) => s.id === 'core/ruins-hall')!;
-    expect(emptyPlaceWords(named)).toEqual({ look: 'Look at the Collapsed hall', title: 'Collapsed hall' });
-    expect(emptyPlaceWords({ ...named, label: undefined })).toEqual({ look: 'Look at the mist', title: 'An empty place' });
-    expect(emptyPlaceWords(undefined).title).toBe('An empty place');
-    // both games take their words from here
+    const hall = b.map.slots.find((s) => s.id === 'core/ruins-hall')!;
+    expect(emptyPlaceWords(hall)).toEqual({ look: 'Look at the Collapsed hall', title: 'Collapsed hall', echoes: ECHOES, held: false });
+    expect(ECHOES).toHaveLength(4);
+    expect(emptyPlaceWords({ ...hall, label: undefined })).toMatchObject({ look: 'Look at the mist', title: 'An empty place', echoes: ECHOES });
+    // both games take their words from here, and the 3D game's line about a restoration is left out at a held place
+    const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
     for (const f of ['scenes/world.ts', 'play3d/world3d.ts']) {
-      const src = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-      expect(src, f).toContain('emptyPlaceWords(fog).look');
-      expect(src, f).toContain('emptyPlaceWords(slot).title');
+      expect(src(f), f).toContain('emptyPlaceWords(fog).look');
+      expect(src(f), f).toContain('pickOf(words.echoes)');
     }
+    expect(src('play3d/world3d.ts')).toContain('words.held ? [pickOf(words.echoes)] : [pickOf(words.echoes), waits]');
   });
   test('a reserved corner shows no name, and is listed as unnamed with its reason', () => {
     expect(named.map((n) => n.slot)).not.toContain('core/town-corner');

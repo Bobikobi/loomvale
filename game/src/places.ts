@@ -1,6 +1,8 @@
 /** What stands where: read from the bundle, shared by the world and the menus. */
 import { inRect, placeName, regionAt, type Bundle, type Slot } from '@game/kernel';
 
+import { ECHOES } from './lore';
+
 export interface PlaceInfo {
   id: string;
   title: string;
@@ -35,13 +37,13 @@ export const NAME_HELD: Readonly<Record<string, string>> = {
 };
 
 /**
- * What an empty place calls itself when it is faced and pressed, in both games: the button's words and the title of the box. A held place (NAME_HELD) says neither its label nor the mist's:
- * houses stand there in clear air.
+ * What an empty place says when it is faced and pressed, in both games: the button's words, the title of the box and the lines it may show (the box picks one). A held place (NAME_HELD) says
+ * neither its label nor the mist's, and nothing of cracked walls or of a restoration to come: whole houses stand there in clear air.
  */
-export function emptyPlaceWords(slot: Slot | undefined): { look: string; title: string } {
+export function emptyPlaceWords(slot: Slot | undefined): { look: string; title: string; echoes: readonly string[]; held: boolean } {
   const held = slot !== undefined && NAME_HELD[slot.id] !== undefined;
   const label = held ? undefined : slot?.label;
-  return { look: held ? 'Look at this place' : `Look at the ${label ?? 'mist'}`, title: label ?? 'An empty place' };
+  return { look: held ? 'Look at this place' : `Look at the ${label ?? 'mist'}`, title: label ?? 'An empty place', echoes: held ? [ECHOES[1]] : ECHOES, held };
 }
 
 /** Slots nothing fills yet: fog, and a sign that invites a creator. */
@@ -73,7 +75,7 @@ export function chunkKey(x: number, y: number): string {
 /**
  * A place's name on the map: the slot's own label, or the content's title for a
  * place. People and plain ground stay unnamed unless the map names them, so a
- * trader is not a landmark. A held name (NAME_HELD) is not on the chart either.
+ * trader is not a landmark. A held name (NAME_HELD) is not on the chart either: the place keeps its mark there, without a name.
  */
 export function mapPlaceLabel(b: Bundle, slot: Slot): string | undefined {
   if (isVacantPost(b, slot) || NAME_HELD[slot.id] !== undefined) return undefined;

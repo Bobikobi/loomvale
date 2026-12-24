@@ -42,7 +42,7 @@ import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio
 import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
-import { ECHOES, pickOf } from '../lore';
+import { pickOf } from '../lore';
 import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
@@ -1423,14 +1423,9 @@ export class World3D implements WorldView {
     if (slot?.kind === 'camp') return { title: `${p?.name || 'Your'}'s camp`, lines: ['Build here: a fire first, more later.'], empty: false };
     const content = slotContent(b, slotId);
     if (!content) {
-      return {
-        title: emptyPlaceWords(slot).title,
-        lines: [
-          pickOf(ECHOES),
-          'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.',
-        ],
-        empty: true,
-      };
+      const words = emptyPlaceWords(slot);
+      const waits = 'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.';
+      return { title: words.title, lines: words.held ? [pickOf(words.echoes)] : [pickOf(words.echoes), waits], empty: true };
     }
     const lines: string[] = [];
     const stone = content.kind === 'restore' && p ? stoneView(b.restores[content.id], p.restored, p.name) : undefined;
