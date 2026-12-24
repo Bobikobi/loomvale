@@ -114,6 +114,28 @@ describe('a standing thing sweeps an oval footprint, so a light level with it la
     for (let y = both.y; y < both.y + both.h; y++) for (let x = r.x - 2; x < r.x + 6; x++) expect(at(both, x, y), `${x},${y}`).toBe(at(alone, x, y));
   });
 
+  test('a crown level with the light throws an oval, no bar with straight ends and no stripe of light', () => {
+    // a crown 80 px wide in two boughs with a gap between them, on a trunk: the oak by the camp's fire
+    const cw = 80;
+    const ch = 90;
+    const tree = new Uint8Array(cw * ch);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (y < 55 ? Math.abs(x - 45) >= 4 && Math.hypot((x - 39.5) / 40, (y - 27) / 28) < 1 : Math.abs(x - 39.5) < 4) tree[y * cw + x] = 1;
+    const sh = herShade({ x: 100, y: 50, w: cw, h: ch, count: tree.reduce((a, b) => a + b, 0), lying: false }, nightSun(0, 0.8, 1, true), tree, 0, undefined, false, true)!;
+    const wide = Array.from({ length: sh.h }, (_, j) => sh.s.subarray(j * sh.w, (j + 1) * sh.w).filter((v) => v > 0).length);
+    // the block was 10 rows deep and nearly as wide in its first row as in its middle
+    expect(sh.h).toBeGreaterThanOrEqual(22);
+    for (const end of [wide[0]!, wide[wide.length - 1]!]) expect(end).toBeLessThan(Math.max(...wide) * 0.6);
+    let holes = 0;
+    for (let j = 0; j < sh.h; j++) {
+      const row = sh.s.subarray(j * sh.w, (j + 1) * sh.w);
+      const first = row.findIndex((v) => v > 0);
+      let last = sh.w - 1;
+      while (last > first && !row[last]) last--;
+      for (let x = first; x <= last; x++) if (!row[x]) holes++;
+    }
+    expect(holes).toBe(0);
+  });
+
   test('its far end still runs down to nothing under a light from the corner', () => {
     // a wide top row, so the end of the shadow is wide
     const flag = new Uint8Array(mask);
