@@ -103,6 +103,16 @@ describe('held work tool', () => {
     expect(player.frameAt(3200, 3200, true)).toBeUndefined();
   });
 
+  test('a bite laid over the work ends on the work\'s last picture, tool in hand, when the piece ran out under it and the next is asked for', () => {
+    const player = new ClipPlayer();
+    player.start(found, 1000, 200, false, 'core/axe');
+    player.cover(clipFor(sprites, 'hit', 'core/human', 'left')!, 1050);
+    expect(player.frameAt(1100, 1100, true)?.tool).toBeUndefined();
+    for (const at of [9000, 9500]) expect(player.frameAt(at, at, true)).toMatchObject({ found, frame: 1, tool: { item: 'core/axe', hand: { point: [16, 20] } } });
+    expect(player.covering).toBe(false);
+    expect(player.frameAt(9600)).toBeUndefined();
+  });
+
   test('the next work unit carries the kernel reply’s tool, including the tool that wore out', async () => {
     const b = bundle();
     const start = step(b, newState(b, 7), { t: 'start', race: 'core/human', name: 'Tester' }, 0);
