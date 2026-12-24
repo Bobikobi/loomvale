@@ -267,7 +267,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|solids)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
