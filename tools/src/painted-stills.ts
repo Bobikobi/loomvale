@@ -344,13 +344,15 @@ async function fell(page: Page, s: Still, keep: (shot: FellShot) => void): Promi
 
 /** The rain begins and ends over animals that stand in the open, on a clock stepped by hand at the game's own pace (#2028): the pictures, and what each animal did and when. */
 async function rainOver(page: Page, s: Still, keep: (shot: FellShot) => void): Promise<Felled> {
-  const { spots, wait, rain, dry } = s.raining!;
+  const { spots, wait, rain, dry, look } = s.raining!;
   await page.eval(IN_PAGE);
   await page.eval(TAKE_CLOCK);
   try {
     await page.waitFor('window.__queued() > 0', "the game's frame to come into the script's hands", 120_000);
     await page.eval(`(() => { const g = window.__game; g.world.skyForce = 'clear'; window.__painted.hold.delete('clock'); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return 1; })()`);
     await page.eval(moveExpression(s.at[0], s.at[1], s.facing)); // binds the session again: the animals begin at their places
+    // the picture follows her until here: a rig may set it on a place, in the land's own px (64 a tile, the land begins at its x0, y0)
+    if (look) await page.eval(`(() => { const P = window.__painted; P.lookAt((${look[0]} - P.x0) * 64, (${look[1]} - P.y0) * 64); return 1; })()`);
     let n = 0;
     const log: string[] = [];
     const last = new Map<number, string>();
@@ -387,7 +389,7 @@ async function rainOver(page: Page, s: Still, keep: (shot: FellShot) => void): P
     for (const d of dry) { await blind(down + Math.round(d * 60)); await picture(`02-dry-plus-${String(d).padStart(4, '0')}s`); }
     return { first, down, log };
   } finally {
-    await page.eval(`(() => { window.__game.world.skyForce = 'clear'; window.__painted.hold.add('clock'); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return window.__giveBack(); })()`);
+    await page.eval(`(() => { const w = window.__game.world; w.skyForce = 'clear'; w.cameras.main.startFollow(w.player, true); window.__painted.hold.add('clock'); window.__painted.setMinuteFirstDay(${minuteOf(s.hour)}); return window.__giveBack(); })()`);
   }
 }
 

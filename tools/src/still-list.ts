@@ -41,8 +41,8 @@ export interface Still {
   moving: boolean;
   /** the trial of #2013, never merged: she fells this tree (on `at`) after `wait` seconds beside it, and pictures are taken before and after the first blow and after the fall */
   felling?: { tree: string; at: [number, number]; wait: number };
-  /** the trial of #2028, never merged: after `wait` dry seconds the rain begins; the animals at `spots` are pictured before it, `rain` seconds after its first drop and `dry` seconds after its last (it lasts as long as the last of `rain`) */
-  raining?: { spots: number[]; wait: number; rain: number[]; dry: number[] };
+  /** the trial of #2028, never merged: after `wait` dry seconds the rain begins; the animals at `spots` are pictured before it, `rain` seconds after its first drop and `dry` seconds after its last (it lasts as long as the last of `rain`). `look`: the picture is set on this place, in tiles, and she stands outside it */
+  raining?: { spots: number[]; wait: number; rain: number[]; dry: number[]; look?: [number, number] };
 }
 
 /** What stands still in a scene that is not `moving`. The day's clock is held in every scene. */
@@ -113,7 +113,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const felling = s.felling as Still['felling'];
     const raining = s.raining as Still['raining'];
     const seconds = (v: unknown, most: number): v is number[] => Array.isArray(v) && v.every((n, k) => typeof n === 'number' && n > 0 && n <= most && (k === 0 || n > v[k - 1]));
-    if (raining && !(Array.isArray(raining.spots) && raining.spots.every(Number.isInteger) && typeof raining.wait === 'number' && raining.wait > 0 && raining.wait <= 60 && seconds(raining.rain, 120) && seconds(raining.dry, 120))) throw bad('`raining` is { spots, wait, rain, dry }, seconds going up');
+    if (raining && !(Array.isArray(raining.spots) && raining.spots.every(Number.isInteger) && typeof raining.wait === 'number' && raining.wait > 0 && raining.wait <= 60 && seconds(raining.rain, 120) && seconds(raining.dry, 120) && (raining.look === undefined || (Array.isArray(raining.look) && raining.look.length === 2 && raining.look.every((v) => typeof v === 'number' && v > 0 && v < 200))))) throw bad('`raining` is { spots, wait, rain, dry, look }, seconds going up, `look` in tiles');
     if (felling && !(typeof felling.tree === 'string' && tile(felling.at) && typeof felling.wait === 'number' && felling.wait > 0 && felling.wait <= 10)) throw bad('`felling` is { tree, at, wait }, wait up to 10 seconds');
     return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false, ...(felling ? { felling } : {}), ...(raining ? { raining } : {}) } as Still;
   });

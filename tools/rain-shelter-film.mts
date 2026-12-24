@@ -58,7 +58,7 @@ async function open(dist: string, name: string): Promise<Stage> {
   try {
     const page = await browser.newPage({ width: 1920, height: 1080, mobile: false, scale: 1 });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })()` });
-    await page.goto(`${url}?debug&seed=6&frame=off&painted=valley-v1&base=1&hold=cloud,nomist&sky=clear&cloud=0`);
+    await page.goto(`${url}?debug&seed=6&frame=off&hold=cloud,nomist&sky=clear&cloud=0`);
     await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 60_000);
     await page.tap('.title-screen button', 'New game');
     await page.waitFor(`!!document.querySelector('.card.race')`, 'the race cards', 20_000);
