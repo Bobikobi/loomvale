@@ -289,7 +289,7 @@ export function poolGain(base: readonly number[], strength: number, lamp: readon
  * How a lamp's light falls on still water, against its own green: at most `red` of it in red, at least `blue` of it in blue. A flame has next to no blue, so blue water by a torch or a lantern came
  * out green; the water keeps its own colour in the light and only grows brighter. A light that is already within the two is left as it is.
  */
-export const WATER_LAMP = { red: 1.7, blue: 0.75 } as const;
+export const WATER_LAMP = { red: 1.4, blue: 0.9 } as const;
 
 /** The gain a light of `gain` (poolGain over the ground light `base`) gives still water: WATER_LAMP's bounds on the light the whole stack of passes adds. */
 export function waterGain(gain: readonly number[], base: readonly number[]): [number, number, number] {
