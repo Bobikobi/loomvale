@@ -2,11 +2,11 @@
  {
   "name": "maru-torch",
   "at": [
-   14,
-   3
+   13,
+   2
   ],
   "hour": "22:00",
-  "facing": "down",
+  "facing": "left",
   "hold": [
    "nomist"
   ],
