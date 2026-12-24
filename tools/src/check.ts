@@ -21,6 +21,7 @@ import {
   missOutcome,
   rarityBudget,
   rarityRank,
+  frameRect,
   sheetGrid,
   tagAt,
   wearReqLevel,
@@ -1138,6 +1139,30 @@ function sizeRule(name: string, m: number): { w: number; h: number; exact: boole
 const WIDE_FRAME = 192;
 const WIDE_CLIP = /^chars\/[a-z0-9]+_(carry|lift)_(left|front|back)$/;
 
+/**
+ * A clip sheet of a figure may have a cell of its own (a drawing at another size, cut close): even sides, since its normal map is half its size, and the ground point on the
+ * middle column, since the game flips a frame about its middle. `ownCellProblem` holds the drawing off the cell's edge. Not the walk sheets (`stride`), which are the anim tool's.
+ */
+function ownCell(name: string, s: { w: number; h: number; density?: number; clip?: { anchor: readonly number[] } }): boolean {
+  if (s.clip === undefined || (s.density ?? 1) !== 4 || !name.startsWith('chars/') || fits(name, s.w, s.h, 4)) return false;
+  return s.w % 2 === 0 && s.h % 2 === 0 && s.w <= WIDE_FRAME && s.h <= WIDE_FRAME && s.clip.anchor[0]! * 2 === s.w;
+}
+
+/** A sheet cut in a cell of its own keeps one clear pixel all round in every frame: a drawing that reaches the edge was cut off, or shows a line of the next frame when it is drawn between pixels. */
+export function ownCellProblem(name: string, s: { w: number; h: number; frames: number; cols?: number; density?: number; clip?: { anchor: readonly number[] } }, png: { width: number; height: number; data: Uint8Array }): string | undefined {
+  if (!ownCell(name, s)) return undefined;
+  for (let f = 0; f < s.frames; f++) {
+    const at = frameRect(s, f);
+    for (let y = 0; y < s.h; y++) {
+      const step = y === 0 || y === s.h - 1 ? 1 : s.w - 1;
+      for (let x = 0; x < s.w; x += step) {
+        if ((png.data[((at.y + y) * png.width + at.x + x) * 4 + 3] ?? 0) > 0) return `frame ${f} reaches the edge of its ${s.w}x${s.h} cell at ${x},${y}: leave one clear pixel all round, or give the sheet a larger cell`;
+      }
+    }
+  }
+  return undefined;
+}
+
 function fits(name: string, w: number, h: number, m: number): boolean {
   if (m === 4 && WIDE_CLIP.test(name) && w === WIDE_FRAME && h === WIDE_FRAME) return true;
   const r = sizeRule(name, m);
@@ -1148,11 +1173,11 @@ function fits(name: string, w: number, h: number, m: number): boolean {
  * V-1, size: a sprite measures what its group says at its density (16 or 64 art pixels per tile). A size that
  * belongs to the other density is named as such, so a 64x64 tile that forgot `density: 4` is not read as a bad one.
  */
-export function spriteSizeProblem(name: string, s: { w: number; h: number; density?: number }): string | undefined {
+export function spriteSizeProblem(name: string, s: { w: number; h: number; density?: number; clip?: { anchor: readonly number[] } }): string | undefined {
   const density = s.density ?? 1;
   const m = DENSITY_SCALE[density];
   if (m === undefined) return `density is ${density}, it is 1 (16 art pixels per tile) or 4 (64 per tile)`;
-  if (fits(name, s.w, s.h, m)) return undefined;
+  if (fits(name, s.w, s.h, m) || ownCell(name, s)) return undefined;
   const other = density === 1 ? 4 : 1;
   const here = sizeRule(name, m);
   const there = sizeRule(name, DENSITY_SCALE[other]!);
@@ -1160,7 +1185,8 @@ export function spriteSizeProblem(name: string, s: { w: number; h: number; densi
   const hint = fits(name, s.w, s.h, DENSITY_SCALE[other]!)
     ? `; this size is a density ${other} size, so set "density": ${other} or draw it on the ${density === 1 ? '16' : '64'} px grid`
     : '';
-  return `${here.what} ${said(here)} at density ${density} (${said(there)} at density ${other}), this one is ${s.w}x${s.h}${hint}`;
+  const own = m === 4 && s.clip !== undefined && name.startsWith('chars/') ? `; a clip may have a cell of its own, both sides even, ${WIDE_FRAME} at most, its anchor on the middle column` : '';
+  return `${here.what} ${said(here)} at density ${density} (${said(there)} at density ${other}), this one is ${s.w}x${s.h}${hint}${own}`;
 }
 
 /**
@@ -1251,6 +1277,9 @@ export function checkKits(a: Assembled): Issue[] {
           message: `is ${png.width}x${png.height}, the kit says ${grid.width}x${grid.height} (${s.frames} frame${s.frames > 1 ? 's' : ''} of ${s.w}x${s.h}${grid.rows > 1 ? `, ${grid.cols} to a row` : ''})`,
           level: 'error',
         });
+      } else {
+        const cut = ownCellProblem(name, s, png);
+        if (cut) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: cut, level: 'error' });
       }
       // A light the picture draws lies inside its frame, and its mask is the picture's own glowing pixels (tools/src/kit/emissive.ts)
       for (const e of s.emitters ?? []) {

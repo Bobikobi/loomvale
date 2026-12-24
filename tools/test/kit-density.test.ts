@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { runCheck, spriteSizeProblem } from '../src/check';
+import { ownCellProblem, runCheck, spriteSizeProblem } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
 
 describe('spriteSizeProblem', () => {
@@ -44,6 +44,36 @@ describe('spriteSizeProblem', () => {
     expect(spriteSizeProblem('chars/human_throw_left', { w: 192, h: 192, density: 4 })).toBeDefined();
     expect(spriteSizeProblem('chars/human_carry_left', { w: 192, h: 128, density: 4 })).toBeDefined();
     expect(spriteSizeProblem('items/stone', { w: 192, h: 192, density: 4 })).toBeDefined();
+  });
+
+  it('takes a figure clip in a cell of its own: even sides, the ground point on the middle column, 192 at most', () => {
+    const own = (w: number, h: number, ax: number, density = 4) => spriteSizeProblem('chars/human_jog_front', { w, h, density, clip: { anchor: [ax, 72] } });
+    expect(own(72, 88, 36)).toBeUndefined();
+    expect(own(128, 128, 64)).toBeUndefined();
+    expect(own(72, 88, 35)).toContain('cell of its own');
+    expect(own(71, 88, 35.5)).toBeDefined();
+    expect(own(72, 87, 36)).toBeDefined();
+    expect(own(200, 88, 100)).toBeDefined();
+    expect(own(72, 88, 36, 1)).toBeDefined();
+    // no clip: a walk sheet and a still keep the one frame
+    expect(spriteSizeProblem('chars/human_down', { w: 72, h: 88, density: 4 })).toBeDefined();
+    expect(spriteSizeProblem('props/oak', { w: 72, h: 88, density: 4 })).toBeUndefined();
+  });
+
+  it('refuses a drawing that touches the edge of its own cell, in any frame', () => {
+    const s = { w: 72, h: 88, frames: 3, density: 4, clip: { anchor: [36, 72] } };
+    const png = { width: 216, height: 88, data: new Uint8Array(216 * 88 * 4) };
+    const dot = (f: number, x: number, y: number, a: number) => { png.data[(y * png.width + f * 72 + x) * 4 + 3] = a; };
+    for (let f = 0; f < 3; f++) for (const [x, y] of [[1, 1], [70, 86]] as const) dot(f, x, y, 255);
+    expect(ownCellProblem('chars/human_jog_front', s, png)).toBeUndefined();
+    for (const [f, x, y] of [[0, 71, 40], [2, 0, 40], [1, 30, 0], [2, 30, 87]] as const) {
+      dot(f, x, y, 9);
+      expect(ownCellProblem('chars/human_jog_front', s, png)).toContain(`frame ${f} reaches the edge of its 72x88 cell at ${x},${y}`);
+      dot(f, x, y, 0);
+    }
+    // today's cells are not held to it
+    dot(0, 0, 0, 255);
+    expect(ownCellProblem('chars/human_jog_front', { ...s, w: 128, h: 128, clip: { anchor: [64, 99] } }, png)).toBeUndefined();
   });
 
   it('refuses a size that belongs to the other density, and says which', () => {
