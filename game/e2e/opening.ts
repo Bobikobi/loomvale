@@ -642,10 +642,13 @@ class Player {
 
   /** Back down the runner and out through the door, which puts the valley back on the doorstep. */
   async leaveShop(): Promise<void> {
-    // the tile above the door is the last one inside the room that is not the door itself
-    await this.walkTo({ x: DOOR_TILE[0], y: DOOR_TILE[1], w: 1, h: 1 }, 'the door');
-    await this.walk.pushUntil('down', '!!(__game.world.room && __game.world.room.leaving) || !__game.world.room', 'the door to open');
-    await this.page.waitFor('!__game.world.room && !__e2e.state().moving', 'the valley to come back', 5000);
+    // already out (a dusk warning read on the way out ran this step again): nothing is left to walk
+    if ((await this.state()).inside) {
+      // the tile above the door is the last one inside the room that is not the door itself
+      await this.walkTo({ x: DOOR_TILE[0], y: DOOR_TILE[1], w: 1, h: 1 }, 'the door');
+      await this.walk.pushUntil('down', '!!(__game.world.room && __game.world.room.leaving) || !__game.world.room', 'the door to open');
+      await this.page.waitFor('!__game.world.room && !__e2e.state().moving', 'the valley to come back', 5000);
+    }
     await this.idle('leaving the shop');
   }
 
@@ -1433,6 +1436,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.leaveShop();
       if ((await me.quest('core/a-whole-one')) !== 'active') throw new Error('a-whole-one was not accepted');
       let digs = 0;
+      const hour = async () => clock(await page.eval<number>(DAY_MINUTE));
       const hallBy = Date.now() + 300_000;
       while ((await me.bag('core/whole-bowl')) < 1) {
         if (Date.now() > hallBy) throw new Error(`no whole bowl after ${digs} digs in the collapsed hall`);
@@ -1444,37 +1448,50 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
           continue;
         }
         const n = ready[0]!;
-        await me.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
-        await me.expectPrompt(/^Dig here/, n.id);
-        await me.a();
-        await me.expectWorking(`digging ${n.id}`);
-        await me.idle(`digging ${n.id}`);
+        const dig = async () => {
+          // a warning read in the middle runs this again: a spot already dug is not dug twice
+          if (!(await page.eval<{ id: string; ready: boolean }[]>('__e2e.nodes("core/ruins-hall")')).find((x) => x.id === n.id)?.ready) return;
+          await me.walkTo({ x: n.x, y: n.y, w: 1, h: 1 }, n.id);
+          await me.expectPrompt(/^Dig here/, n.id);
+          if (digs === 0) log(`first dig in the collapsed hall at ${await hour()}`);
+          await me.a();
+          await me.expectWorking(`digging ${n.id}`);
+          await me.idle(`digging ${n.id}`);
+        };
+        // the hall is a gamble, and a long run of bad luck can meet 20:00: after the first dig the warning is read where it opens (G31)
+        if (digs === 0) await dig();
+        else await me.pastDusk(n.id, dig);
         digs += 1;
       }
       if (run.lucky && digs !== 1) throw new Error(`the lucky seed took ${digs} digs for the bowl, not one`);
-      await me.enterShop(trader, 'walk');
+      await me.pastDusk('Pell with the bowl', () => me.enterShop(trader, 'walk'));
       await me.a();
       await me.talkThrough('A whole one');
       const bowl = await me.talkThrough();
       await me.idle('handing in the bowl');
-      await me.leaveShop();
+      const bowlAt = await hour();
+      await me.pastDusk('the way out of the shop', () => me.leaveShop());
       if ((await me.quest('core/a-whole-one')) !== 'done') throw new Error('a-whole-one is not done');
       if ((await me.bag('core/reed-basket')) < 1) throw new Error('no reed basket from Pell');
       if (!bowl.some((l) => l.includes('A reed basket'))) throw new Error(`Pell's done line does not name the basket: ${bowl.join(' / ')}`);
-      log(`dug the collapsed hall ${digs} times for a whole bowl: Pell gave a reed basket`);
-      await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
+      log(`dug the collapsed hall ${digs} times for a whole bowl: Pell gave a reed basket, the bowl handed in at ${bowlAt}`);
+      await me.walkPastDusk({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
       await me.a();
       await me.acceptTask('Something warm for the night', 'core/something-warm');
       await me.idle('accepting the stew');
       if ((await me.quest('core/something-warm')) !== 'active') throw new Error('something-warm was not accepted');
       // the hall's digs are a gamble: when they leave too little of the day for the stew's errand, the player stays in town for the next afternoon,
-      // as after a late stew below. The jumps are skips of the run, counted as waiting (criterion 8). Dark anywhere else is still met where it falls
+      // as after a late stew below. The jumps are skips of the run, counted as waiting (criterion 8)
       const askedAt = await page.eval<number>(DAY_MINUTE);
+      log(`Maru asked for the stew at ${clock(askedAt)}`);
       const lateErrand = askedAt >= LATEST_STEW_MINUTE || askedAt < 5 * 60;
       if (lateErrand) {
         log(`WARN Maru asked for the stew at ${clock(askedAt)}, too late to fetch it before dark: the player waits in town for the next afternoon`);
+        // the check jumps to the dawn by itself only from 19:00 on, and the errand is late from earlier than that
+        await page.eval('__e2e.setHour(5)');
         await checkFirstDawn(me, viewport, log);
+        me.lantern = []; // the next night has its own warning
         await page.eval('__e2e.setHour(17)');
       }
       const errandFrom = await page.eval<number>(DAY_MINUTE);
@@ -1512,7 +1529,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if ((await me.quest('core/something-warm')) !== 'done') throw new Error('something-warm is not done');
       if ((await me.bag('core/branch')) !== branches + 2) throw new Error('no dry branches from Maru');
       if (!warm.some((l) => l.includes('a fire of your own'))) throw new Error(`Maru's done line does not point to the night: ${warm.join(' / ')}`);
-      log(`cooked a herb stew for Maru at ${await page.eval<number>('__e2e.hour()')}:00: dry branches, and the long night opens`);
+      log(`cooked a herb stew for Maru and handed it in at ${await hour()}: dry branches, and the long night opens`);
       log(`the stew's errand took ${((await page.eval<number>(DAY_MINUTE)) - errandFrom - groveWait + 1440) % 1440} game minutes from ${clock(errandFrom)}, ${groveWait} more waiting for the grove`);
       // the lucky digger reaches the grove earliest: its wait is the longest the fillers leave (criterion 8); the rest is the phone run's
       if (run.lucky) {
@@ -1529,6 +1546,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         log(`WARN the stew came at ${Math.floor(stewAt / 60)}:${String(stewAt % 60).padStart(2, '0')}, too late to dig before dark: the player waits in town for the next dusk`);
         // Stop at 05:00 to see and dismiss Day 1's summary before waiting for 19:00.
         if (!lateErrand) await checkFirstDawn(me, viewport, log);
+        me.lantern = []; // the next night has its own warning
         await page.eval('__e2e.setHour(19)');
       }
       // at dusk the hill lantern lights the tile to dig: the player waits beside it, and the wait counts.
