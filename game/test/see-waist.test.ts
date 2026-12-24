@@ -93,3 +93,12 @@ describe('the window that ends at the waist, by the height on the body', () => {
     for (const up of [-1, 0, 0.3, 0.58, 1]) expect(windowLeft('body', up)).toBe(1);
   });
 });
+
+describe('behind leaves the figure reads as behind the tree (the owner\'s recording of 24.12: a crown covered them and the next moment the whole body showed over it)', () => {
+  test('a crown, a bush, a snag and a wood\'s tree are whole again at the knees and the feet, and the head and chest are still seen', () => {
+    for (const kind of ['oak', 'pine', 'bush', 'snag', undefined]) {
+      for (const up of [0.04, 0]) expect(windowLeft(windowSort(kind), up), `${kind ?? 'a wood\'s tree'} at ${up}`).toBe(0);
+      expect(windowLeft(windowSort(kind), 0.7), `${kind ?? 'a wood\'s tree'} at the chest`).toBe(1);
+    }
+  });
+});
