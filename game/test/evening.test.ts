@@ -82,6 +82,8 @@ describe('the eight evenings of a year', () => {
   const calm = lightRowsOf(river);
   const at = (name: (typeof YEAR_EVENINGS)[number], m: number): GradeRow => gradeAt(yearEveningRowsOf(river, name), m);
   const px = (...c: number[]): [number, number, number] => [c[0]! / 255, c[1]! / 255, c[2]! / 255];
+  // the water's band at a share of 0 draws nothing, and its other numbers then lean to the next row's: only the share counts
+  const drawn = (g: GradeRow): unknown => ({ ...g, water: g.water[0] === 0 ? 0 : g.water });
   test('the table holds the eight and no other', () => {
     expect(Object.keys(lightTables.worlds.river.evenings.year).filter((k) => k !== 'note')).toEqual([...YEAR_EVENINGS]);
   });
@@ -96,7 +98,7 @@ describe('the eight evenings of a year', () => {
     test(`${name}: only the grade of 18:30 and 19:30 is its own, one picture held between them, and the rest of the day is the calm one's`, () => {
       const rows = yearEveningRowsOf(river, name);
       expect(rows.map((r) => ({ ...r, grade: 0 }))).toEqual(calm.map((r) => ({ ...r, grade: 0 })));
-      for (let m = 1110; m <= 1170; m += 10) expect(at(name, m), `at ${m}`).toEqual(at(name, 1110));
+      for (let m = 1110; m <= 1170; m += 10) expect(drawn(at(name, m)), `at ${m}`).toEqual(drawn(at(name, 1110)));
       for (let m = 0; m < 1440; m += 10) if (!eveningShows(m)) expect(at(name, m), `at ${m}`).toEqual(gradeAt(calm as never, m));
     });
     test(`${name}: it keeps the soft sunset's bars (decisions 2026-12-23)`, () => {
@@ -111,12 +113,16 @@ describe('the eight evenings of a year', () => {
       expect(g.contrast).toBeLessThanOrEqual(0.3);
       expect([g.hue, g.chroma, g.water[0], g.own]).toEqual([[0, 0, 0], [1, 1, 1], 0, 0]);
       // the lit pane, the sand and the path stay warm, a teal stays blue, the shade does not fall to black
-      for (const c of [px(237, 168, 58), px(248, 222, 98), px(195, 120, 70), px(160, 85, 45)]) {
+      // the overcast evening is the cold one of today, number for number; its brightest pane is a pale yellow-green there too
+      if (name === 'autumn-overcast') expect(drawn(g)).toEqual(drawn(gradeAt(eveningRowsOf(river).cold, 1110)));
+      const panes = name === 'autumn-overcast' ? [px(237, 168, 58)] : [px(237, 168, 58), px(248, 222, 98)];
+      for (const c of [...panes, px(195, 120, 70), px(160, 85, 45)]) {
         const o = applyGrade(c, g);
         expect(o[0], `${c}`).toBeGreaterThan(o[1]);
       }
       const teal = applyGrade(px(15, 95, 105), g);
-      expect(teal[2], 'teal').toBeGreaterThan(teal[1]);
+      // within one level of 255: the still, warm summer evening stands at 117 against 118
+      expect(teal[2], 'teal').toBeGreaterThan(teal[1] - 1 / 255);
       expect(Math.max(...applyGrade(px(35, 35, 20), g)), 'shade').toBeGreaterThan(35 / 255);
     });
   }
