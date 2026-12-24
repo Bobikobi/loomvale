@@ -3181,6 +3181,7 @@ export class WorldScene extends Phaser.Scene {
     this.packs?.destroy();
     this.packs = undefined;
     this.effects.clear();
+    this.momentGlow.clear();
     this.fightWords.clear();
     this.foeBars.clear();
     this.stillReports.reset();
@@ -6035,9 +6036,9 @@ export class WorldScene extends Phaser.Scene {
     return this.people.filter((p) => n.has(p.texture.key));
   }
 
-  /** The sprites a new level's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. */
+  /** The sprites a new level's light would reach and no lasting light does: they stay as the night draws them (PaintedPool `unlit`). A body a lasting light reaches is a caster and keeps its own light. A deck and a fire's ring lie on the ground and take the light as it does. */
   private unlitBodies(brief: PoolLight, lasting: readonly PoolLight[]): UnlitBody[] {
-    const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(app.painted?.woodsCasters()?.sprites ?? [])]
+    const near = [this.player, ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...this.kitCasters().filter((g) => !LYING_PIECES.test(g.texture.key)), ...(app.painted?.woodsCasters()?.sprites ?? [])]
       .filter((spr) => spr.active && spr.visible && spr.alpha > 0)
       .map((spr) => {
         const b = spr.getBounds();

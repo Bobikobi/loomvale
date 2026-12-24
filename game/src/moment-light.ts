@@ -32,6 +32,11 @@ export class MomentLight {
     this.now = { x, y };
   }
 
+  /** Nothing burns (another session is loaded). */
+  clear(): void {
+    this.now = undefined;
+  }
+
   /** The light this frame. The first look after `start` gives none, so its first box is not filled in the frame that throws the sparks. */
   at(time: number): PoolLight | undefined {
     const m = this.now;
