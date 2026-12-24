@@ -125,6 +125,14 @@ const PIECE = 8;
  * never crosses by more than half; a step aside and the head of a kept way did by all of it, and read as a jerk. Met head-on she takes about twice the frames to get round.
  */
 const ACROSS = 0.5;
+/**
+ * A slide slower than this share of the pace is a creep: her side walk turns a pose every 11 art px, so under it one pose stays on the screen for more than 12 frames of a 60 Hz second
+ * while the body inches along. She stands instead, or goes at ACROSS where the face ends near. She walks on from such a stand only once the slide is faster by the margin.
+ */
+const CREEP = 0.32;
+const CREEP_MARGIN = 0.04;
+/** How far along a face its end is near, art px: half a tile, and one piece more to see that she is through. */
+const NEAR = 40;
 
 /** Two held inputs closer than this (the cosine of about 11 degrees) are one steering: a stick's small shake does not start a walk afresh. */
 const SAME_STEER = 0.98;
@@ -938,6 +946,12 @@ interface KeptWays {
   shut: Set<Disc>;
   /** whether this frame walked a kept way: the guard does not count it as a turn-back */
   stepped: boolean;
+  /** the way she goes along a face she meets almost square, to its end that is near: kept until the face lets her go, never turned back on */
+  face: Point | undefined;
+  /** whether her last piece ended in a stand against a face with no end near */
+  stands: boolean;
+  /** whether this is the look ahead along a face (`faceAhead`), which goes along every face it meets */
+  looking: boolean;
 }
 
 /**
@@ -991,7 +1005,31 @@ function roomAcross(p: Point, d: Disc, sign: number, offset: number, held: Point
 }
 
 /**
- * One piece of the walk among round feet. `motion` is the held way times the piece's length and never changes inside the piece. Three rules:
+ * What the face she slides along holds for her in the next NEAR px: 1 when it ends there, by letting her go (one piece gains half of itself on the held way) or in the corner she
+ * comes to rest in; else the share of the pace it gives on the whole;
+ * 0 when she cannot go along it at all. It is the same slide run ahead from where she stands, a piece at a time; it changes nothing of hers.
+ */
+function faceAhead(p: Point, held: Point, open: Open, shape: Outline, faces: readonly Disc[], ways: KeptWays): number {
+  const ahead: KeptWays = { ...ways, sides: new Map(ways.sides), shut: new Set(ways.shut), stands: false, looking: true };
+  const stones = nearby(p, NEAR + 2 * PIECE + BODY_BOX.w, faces);
+  const piece: Point = [held[0] * PIECE, held[1] * PIECE];
+  let q = p;
+  let gone = 0;
+  while (gone < NEAR) {
+    const from = q;
+    slidePiece(from, piece, open, shape, stones, (to) => (q = to), ahead);
+    const step: Point = [q[0] - from[0], q[1] - from[1]];
+    const far = Math.hypot(...step);
+    if (far <= EPS) return gone > EPS ? 1 : 0;
+    if (stones.some((d) => overlapsFace(q[0], q[1], d))) break;
+    if (dot(step, held) >= ACROSS * PIECE) return 1;
+    gone += far;
+  }
+  return gone > 0 ? dot([q[0] - p[0], q[1] - p[1]], held) / gone : 0;
+}
+
+/**
+ * One piece of the walk among round feet. `motion` is the held way times the piece's length and never changes inside the piece. Four rules:
  * 1. She travels along the projection of the HELD motion (never of what an earlier contact left of it) onto everything she touches now: the tile walls the held motion
  *    presses on, the feet she touches, the flats of the joined pairs. When nothing forward is left she stands. A slide never steps back.
  * 2. A LONE foot the slide cannot pass (met nearly head-on, or met while a wall turns her onto it): the first time, she looks which way round it is open (the side she
@@ -999,6 +1037,8 @@ function roomAcross(p: Point, d: Disc, sign: number, offset: number, held: Point
  *    it fits, else along the foot's own round, until she is past its middle. A side is never chosen twice under one hold; a foot shut both ways is remembered.
  * 3. Two feet her foot cannot pass between are one shape: their two outer tangents are walls from outside, and the notch behind a tangent is shut. A paired foot met
  *    head-on in the open is stepped aside from; it is never walked round by the long way.
+ * 4. A slide slower than half the pace (a face met almost square) is not left to its projection, which would inch her along with her legs still: where the face ends
+ *    within NEAR px she goes along it at half the pace to its end; with no end near, and a face that gives less than CREEP, she stands.
  * Says whether anything but a tile was met (the lane easing is then skipped).
  */
 function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, faces: readonly Disc[], visit: (p: Point) => void, ways: KeptWays): boolean {
@@ -1045,6 +1085,8 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
   let left = 1; // the share of the piece not yet walked
   let walls: Point[] = []; // the tile walls she presses on here
   let met = false;
+  const stood = ways.stands;
+  ways.stands = false;
   for (let i = 0; i < MAX_CONTACTS && left > EPS; i++) {
     const step: Point = [v[0] * left, v[1] * left];
     if (Math.hypot(...step) <= EPS) break;
@@ -1057,7 +1099,10 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
       visit(p);
       if (time > EPS) walls = [];
     }
-    if (time === 1) break;
+    if (time === 1) {
+      if (i === 0) ways.face = undefined; // nothing met: the face is behind her
+      break;
+    }
     left *= 1 - time;
     if (tile.time <= time + EPS) walls.push(...tile.normals);
     met ||= (round !== undefined && round.time <= time + EPS) || (flat !== undefined && flat.time <= time + EPS);
@@ -1134,6 +1179,24 @@ function slidePiece(start: Point, motion: Point, open: Open, shape: Outline, fac
     }
     if (dot(next, motion) <= 1e-9 * length * length) break; // nothing forward is left: she stands
     v = next;
+
+    // rule 4: a face met almost square. A lone foot's round turns away by itself, so there only a creep is mended.
+    const share = Math.hypot(...next) / length;
+    const lone = touched.length === 1 && on.length === 0 && walls.length === 0 && !shape.paired(touched[0]!);
+    if (share >= (lone ? CREEP : ACROSS)) ways.face = undefined;
+    else {
+      const least = CREEP + (stood ? CREEP_MARGIN : 0);
+      let ahead = 1;
+      if (ways.face) ahead = dot(ways.face, next) >= 0 ? 1 : 0;
+      else if (!ways.looking) ahead = faceAhead(p, [motion[0] / length, motion[1] / length], open, shape, faces, ways);
+      if (share < least && ahead < least) {
+        ways.stands = true;
+        break;
+      }
+      if (ahead === 1) ways.face = next;
+      const pace = Math.max(share, Math.min(ACROSS, ahead)); // a face that is no creep on the whole carries her over its square spots at its own pace
+      v = [(next[0] * pace) / share, (next[1] * pace) / share];
+    }
   }
   return met;
 }
@@ -1412,9 +1475,12 @@ export class Walker {
         const changed = this.outline.learn(rounds);
         const last = this.ways;
         const same = !!last && dot(last.steer, straight) > SAME_STEER * Math.hypot(hx, hy) * Math.hypot(...last.steer) && dot(last.from, straight) > 0;
-        ways = this.ways = same ? last : { steer: straight, from: straight, sides: new Map(), shut: new Set(), stepped: false };
+        ways = this.ways = same ? last : { steer: straight, from: straight, sides: new Map(), shut: new Set(), stepped: false, face: undefined, stands: false, looking: false };
         ways.steer = straight;
-        if (changed) ways.shut.clear(); // a foot came or went: a way found shut may be open now
+        if (changed) { // a foot came or went: a way found shut may be open now
+          ways.shut.clear();
+          ways.face = undefined;
+        }
       }
       for (let i = 0; i < pieces; i++) {
         const before: Point = [this.x, this.y];
