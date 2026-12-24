@@ -45,7 +45,7 @@ export interface WildWorld {
   pulse: number;
   animals: WildAnimal[];
   /** the ALERT tells made at the last think steps, heard by the others until `until` */
-  noises: { at: [number, number]; r: number; until: number; by: number }[];
+  noises: { at: [number, number]; r: number; until: number; by: number; work?: boolean }[];
   /**
    * Tiles (y * width + x) the walking animals never enter, though the kernel's map is open there: what the caller's land holds finer than the map (the painted valley's walls and stone
    * faces, game/src/painted-wild.ts). Absent for a map that holds nothing more. The player's map is not read from it.
@@ -144,15 +144,15 @@ function brokenFootprints(bundle: Bundle, state: PublicState): { x: number; y: n
   return out;
 }
 
-/** The tiles an animal of a flight may stand on: the water for a swimmer (less the tiles the land draws dry), any tile for a bird in flight, else the ground it walks. */
-function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, dry: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[]): (x: number, y: number) => boolean {
+/** The tiles an animal of a flight may stand on: the water for a swimmer (less the tiles the land draws dry), any tile for a bird in flight (`standing` asks where it may come down), else the ground it walks. */
+function openFor(bundle: Bundle, state: PublicState, kind: WildKind, c: Creature, anchor: Tile, shut: ReadonlySet<number> | undefined, dry: ReadonlySet<number> | undefined, broken: readonly { x: number; y: number; w: number; h: number }[], standing = c.state !== 'FLEE'): (x: number, y: number) => boolean {
   const map = bundle.map;
   const walk = walkableFor(bundle);
   const k = map.creatures!.kinds[kind.id]!;
   const avoidsTown = k.behaviour?.town === 'avoids';
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < map.width && y < map.height;
   if (kind.flight === 'swim') return (x, y) => inside(x, y) && tagAt(map, x, y) === 'water' && !dry?.has(y * map.width + x);
-  if (kind.flight === 'fly' && c.state === 'FLEE') return inside;
+  if (kind.flight === 'fly' && !standing) return inside;
   const perch = kind.flight === 'fly' && k.perch === 'tree';
   return (x, y) => {
     if (x === anchor[0] && y === anchor[1]) return true;
@@ -210,6 +210,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         tick: now,
         hour,
         open: openFor(bundle, state, kind, a.c, anchorAt, shut, dry, broken),
+        ...(kind.flight === 'fly' ? { lands: openFor(bundle, state, kind, a.c, anchorAt, shut, dry, broken, true) } : {}),
         blocks: (x, y) => {
           const tag = tagAt(bundle.map, x, y);
           return tag === undefined || (tag !== 'water' && !walkableFor(bundle)(x, y, state.player));
@@ -219,7 +220,7 @@ export function wildStep(bundle: Bundle, world: WildWorld, state: PublicState, s
         ...(kind.drink ? { water: { day, at: (x: number, y: number) => tagAt(bundle.map, x, y) === 'water' } } : {}),
         player: { at: player, face: sense.face, noise, asleep: sense.asleep },
         threats: [],
-        noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r })),
+        noises: world.noises.filter((n) => n.by !== a.c.id).map((n) => ({ at: n.at, r: n.r, ...(n.work ? { work: true } : {}) })),
         anchorAt,
         kin: world.animals.filter((o) => o !== a && o.kind === a.kind && o.stepped).map((o) => o.c),
         pace: { walk: bundle.params.walk_step_ms, run: idiv(bundle.params.walk_step_ms, bundle.params.gait.run_div), sneak: bundle.params.walk_step_ms * bundle.params.gait.sneak_mul },
@@ -279,12 +280,21 @@ function chooseStepped(bundle: Bundle, world: WildWorld, state: PublicState, now
 }
 
 /**
- * A stone coming down on the ground (#923): the crack of it is as loud as the noise that skips an animal straight to flight
+ * A stone coming down on the ground (#923), a felled trunk or a rock that breaks (#2009): the crack of it is as loud as the noise that skips an animal straight to flight
  * (`WILD.loud`, the same sound a hit makes), heard by every animal within that radius and its ear at their next think. It lasts
- * one think step. `now` is the game ms of the throw.
+ * one think step. `now` is the game ms it comes down.
  */
 export function wildNoise(world: WildWorld, at: Tile, now: number): void {
   world.noises.push({ at: [at[0], at[1]], r: WILD.loud, until: now + THINK_MS, by: 0 });
+}
+
+/**
+ * One blow of an axe on a tree or a pick on a rock (public #2009): heard within `wild.work_noise` and the animal's ear, below the
+ * noise that starts a flight. The first at a tree or a rock lifts a head; the blows that follow there are known work (`WILD.workKnown`). What comes down at the
+ * end, the trunk or the broken rock, is a `wildNoise`, as a stone is. Called once a blow, never by the frame.
+ */
+export function wildBlow(bundle: Bundle, world: WildWorld, at: Tile, now: number): void {
+  world.noises.push({ at: [at[0], at[1]], r: bundle.params.wild.work_noise, until: now + THINK_MS, by: 0, work: true });
 }
 
 /** The animal standing for a spot, or none. */

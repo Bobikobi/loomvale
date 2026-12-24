@@ -304,6 +304,7 @@ export function flattenParams(p: ParamsBody): Params {
       bolt_max_tiles: p.wild.bolt_max_tiles.value,
       throw_ms: p.wild.throw_ms.value,
       strike_noise: p.wild.strike_noise.value,
+      work_noise: p.wild.work_noise.value,
       fire_keep_day: p.wild.fire_keep_day.value,
       fire_keep_night: p.wild.fire_keep_night.value,
       town_keep_day: p.wild.town_keep_day.value,
@@ -791,6 +792,12 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       const [own, first] = [d, res.sprite].map((ref) => litSide(ref.split('/').pop()!));
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
+    if (res.sprite_hours) {
+      sprite(id, 'node.sprite_hours', res.sprite_hours);
+      if (!res.hours) err(id, 'node.sprite_hours', 'a sheet that opens with the hour needs "hours": without them the node is always open');
+      const sheet = b.sprites[res.sprite_hours];
+      if (sheet && (sheet.frames ?? 1) < 2) err(id, 'node.sprite_hours', `"${res.sprite_hours}" has one frame: the sheet holds the closed one first and the open one last`);
+    }
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
     if (res.sprite_empty_more) {
       const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
@@ -886,6 +893,11 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.treat) {
+      item(id, 'npc.treat.item', n.treat.item);
+      const dish = b.items[n.treat.item];
+      if (dish && (dish.kind !== 'food' || !dish.food || dish.food.satiety < 1 || (dish.food.hurt ?? 0) > 0)) err(id, 'npc.treat.item', `"${n.treat.item}" is no dish that heals: a free dish is a food, and never one that hurts`);
+    }
     if (n.home) {
       if (n.home.when) when(id, 'npc.home.when', n.home.when);
       // the line fits one box (G14)

@@ -940,6 +940,12 @@
                 "type": "string"
               }
             },
+            "sprite_hours": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+              "maxLength": 120,
+              "description": "A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.",
+              "type": "string"
+            },
             "growth": {
               "minItems": 1,
               "maxItems": 3,
@@ -5520,6 +5526,43 @@
               "maxLength": 80,
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
+            },
+            "treat": {
+              "additionalProperties": false,
+              "description": "One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.",
+              "type": "object",
+              "required": [
+                "item",
+                "offer",
+                "given",
+                "full"
+              ],
+              "properties": {
+                "item": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The food given, one of it: a dish that heals and never hurts.",
+                  "type": "string"
+                },
+                "offer": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said while it still waits for the player: that it is free, that it is one, and that the next has a price."
+                },
+                "given": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said as the player eats it."
+                },
+                "full": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said in place of the offer while the player's health is full: it waits for them."
+                }
+              }
             },
             "home": {
               "additionalProperties": false,
@@ -21879,6 +21922,7 @@
                 "bolt_max_tiles",
                 "throw_ms",
                 "strike_noise",
+                "work_noise",
                 "fire_keep_day",
                 "fire_keep_night",
                 "town_keep_day",
@@ -22289,6 +22333,33 @@
                     }
                   },
                   "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+                },
+                "work_noise": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
                 },
                 "fire_keep_day": {
                   "additionalProperties": false,
@@ -29672,10 +29743,10 @@
                         "description": "Which rain is a storm.",
                         "type": "object",
                         "properties": {
-                          "rain": {
+                          "from": {
                             "minimum": 0,
-                            "maximum": 2000,
-                            "description": "The rain it takes to thunder.",
+                            "maximum": 1000,
+                            "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.",
                             "type": "integer"
                           },
                           "share": {

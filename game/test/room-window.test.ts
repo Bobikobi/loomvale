@@ -1,17 +1,20 @@
 import { describe, expect, test } from 'vitest';
 
-import { bankFog, skyLook } from '../src/rain';
+import { newSteadyAir, steadyAir, steadyCard } from '../src/air';
+import { bankFog } from '../src/rain';
 import { fogStrength } from '../src/sky';
 import { nightAt } from '../src/light';
 import { lightRowsOf } from '../src/painted-table';
 import { mistDensity } from '../src/mist';
-import { DROPS, type Outside, type Pane, dropAt, hazeOutside, sunPatch, windowLook } from '../src/room-window';
+import { DROPS, MOTES, type Outside, type Pane, dropAt, hazeOutside, moteAt, sunPatch, windowLook } from '../src/room-window';
+
+const airOf = (sky: 'clear' | 'rain' | 'fog') => steadyAir(sky, 0, steadyCard(undefined), newSteadyAir());
 
 /** The valley at an hour under a day's sky, by the valley's own functions. */
 function valley(hour: number, sky: 'clear' | 'rain' | 'fog' = 'clear', mist = 0): Outside {
   const minute = hour * 60;
-  const look = skyLook(sky, undefined);
-  return { minute, night: nightAt(minute), overcast: look.overcast, rain: look.rain, fog: bankFog(fogStrength(minute), look), mist };
+  const air = airOf(sky);
+  return { minute, night: nightAt(minute), light: air.light, rain: air.rain, fog: bankFog(fogStrength(minute), air.mist, 1), mist };
 }
 const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
 const luma = (c: number) => 0.299 * rgb(c)[0] + 0.587 * rgb(c)[1] + 0.114 * rgb(c)[2];
@@ -52,7 +55,7 @@ describe("a room's window is live", () => {
   });
 
   test('on a land that draws no mist the panes are clear at noon and the sun reaches the floor, also in the house at the edge of the map', () => {
-    const at = (hour: number, sky: 'clear' | 'fog', drawn: number | undefined) => windowLook({ ...valley(hour, sky), ...hazeOutside(hour * 60, skyLook(sky, undefined), drawn) });
+    const at = (hour: number, sky: 'clear' | 'fog', drawn: number | undefined) => windowLook({ ...valley(hour, sky), ...hazeOutside(hour * 60, airOf(sky), 1, drawn) });
     // the bad case, as it stood in Maru's room at every hour: his back wall looks past the map's edge, where the mist is always solid
     const edge = mistDensity([], 60, 60, 13.5, 1.5 - 9);
     expect(edge).toBe(1);
@@ -66,7 +69,7 @@ describe("a room's window is live", () => {
 
   test('the bad case: rain outside and a sun patch on the floor is what a patch that knows only the hour gives', () => {
     const rain = valley(12, 'rain');
-    expect(sunPatch(rows, { ...rain, overcast: false })).toBeGreaterThan(0.7);
+    expect(sunPatch(rows, { ...rain, light: 1 })).toBeGreaterThan(0.7);
     expect(sunPatch(rows, rain)).toBe(0);
   });
 
@@ -89,6 +92,36 @@ describe("a room's window is live", () => {
         expect(at.x + 1).toBeLessThanOrEqual(x + w);
         expect(at.y).toBeGreaterThanOrEqual(y);
         expect(at.y + at.h).toBeLessThanOrEqual(y + h);
+      }
+    }
+  });
+});
+
+describe('the dust in a shaft of sun', () => {
+  const beam = { x0: 38, x1: 70, y0: 95, y1: 276, lean: 0.16 };
+  const at = { x: 0, y: 0, a: 0 };
+  test('never leaves the shaft, and every mote comes out of the air and goes back into it', () => {
+    for (let i = 0; i < MOTES; i++) {
+      for (let ms = 0; ms < 60_000; ms += 70) {
+        moteAt(beam, i, ms, at);
+        const off = beam.lean * (at.y - beam.y0);
+        expect(at.x).toBeGreaterThanOrEqual(beam.x0 + off);
+        expect(at.x).toBeLessThanOrEqual(beam.x1 + off);
+        expect(at.y).toBeGreaterThanOrEqual(beam.y0);
+        expect(at.y).toBeLessThanOrEqual(beam.y1);
+        expect(at.a).toBeGreaterThanOrEqual(0);
+        expect(at.a).toBeLessThanOrEqual(1);
+        if (at.y < beam.y0 + 2 || at.y > beam.y1 - 2) expect(at.a).toBeLessThan(0.05);
+      }
+    }
+  });
+  test('is slow: no mote moves more than a third of an art pixel in a frame, but where it is unseen', () => {
+    const was = { x: 0, y: 0, a: 0 };
+    for (let i = 0; i < MOTES; i++) {
+      for (let ms = 0; ms < 60_000; ms += 16) {
+        moteAt(beam, i, ms, was);
+        moteAt(beam, i, ms + 16, at);
+        if (was.a > 0.02 && at.a > 0.02) expect(Math.hypot(at.x - was.x, at.y - was.y)).toBeLessThan(1 / 3);
       }
     }
   });

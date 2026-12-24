@@ -5,7 +5,7 @@ import valleyPieces from '../painted/valley-v1.pieces.json';
 import { dawnOf, lightRowsOf } from '../src/painted-table';
 import { PaintedWindows } from '../src/painted-windows';
 import { paintedWindows } from '../src/window-glow';
-import { HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseWindowLights, poolAt } from '../src/light';
+import { HEARTH_FADE, HOUSE_NIGHT, houseHash, houseLit, houseMinutes, houseRanks, houseSmoke, houseWindowLights, poolAt } from '../src/light';
 
 // fake piece ids: 12 hex, as the land's pieces are named
 const ids = Array.from({ length: 600 }, (_, i) => ((i * 2654435761) >>> 0).toString(16).padStart(12, '0').slice(-12));
@@ -86,6 +86,34 @@ describe('a house lights by night on its own schedule (L13)', () => {
     expect(lit(22 * 60 + 27)).toBe(8);
     expect(lit(60)).toBe(3);
     expect(valley.some((id) => houseMinutes(id, seed, ranks.get(id)).again)).toBe(true);
+  });
+
+  describe("a house's chimney", () => {
+    const valley = ['6a15227aab4d', '6d8881128304', '6ea03173f25e', '90b2a96f0fb8', '9d202702e029', 'a7d128923c96', 'b57970513831', 'c5cffaa0109c'];
+    const seed = houseHash('valley-v1', 0);
+    const ranks = houseRanks(valley, seed);
+    const dawn = 390;
+    const smoke = (id: string, m: number): number => houseSmoke(id, m, seed, ranks.get(id), dawn);
+    const out = (id: string): number => houseMinutes(id, seed, ranks.get(id), dawn).out;
+
+    it('smokes in full by day and at dusk, until its own windows go out', () => {
+      for (const id of valley) for (const m of [dawn + HEARTH_FADE, 12 * 60, 17 * 60, 19 * 60, 22 * 60 + 27, out(id)]) expect(smoke(id, m), `${id} at ${m}`).toBe(1);
+    });
+
+    it('thins from that minute and is out for the rest of the night, a window lit again or not', () => {
+      expect(valley.some((id) => houseMinutes(id, seed, ranks.get(id), dawn).again)).toBe(true);
+      for (const id of valley) {
+        expect(smoke(id, out(id) + HEARTH_FADE / 2)).toBeCloseTo(0.5);
+        for (let m = out(id) + HEARTH_FADE; m <= 1440 + dawn; m += 1) expect(smoke(id, m), `${id} at ${m}`).toBe(0);
+      }
+    });
+
+    it("rises again from the land's dawn, and never jumps", () => {
+      for (const id of valley) {
+        expect(smoke(id, dawn + HEARTH_FADE / 2)).toBeCloseTo(0.5);
+        for (let m = 0; m < 1440; m += 1) expect(Math.abs(smoke(id, m + 1) - smoke(id, m)), `${id} at ${m}`).toBeLessThanOrEqual(1 / HEARTH_FADE + 1e-9);
+      }
+    });
   });
 
   it("lights a window's pool at its house's share, none for a dark house or out of view", () => {
@@ -212,5 +240,43 @@ describe("the valley's windows light one by one at dusk and go out one by one at
   it('keeps the same order every night and for every player', () => {
     expect(turns(17 * 60, 18 * 60 + 5, true)).toEqual(turns(17 * 60, 18 * 60 + 5, true));
     expect(turns(20 * 60, 26 * 60 + 5, false)).toEqual(turns(20 * 60, 26 * 60 + 5, false));
+  });
+});
+
+describe('a house whose windows follow the one who lives there (public #2009)', () => {
+  const house = 'aaaaaaaaaaaa';
+  const win = { house, obj: 0, piece: 0, box: [0, 0, 8, 8] as const, lamp: { x: 50, y: 50, head: 10 } };
+  const land = () => new PaintedWindows({} as never, [win, { ...win, house: 'bbbbbbbbbbbb' }], [{ visible: true, texture: { key: 'p' } } as never], 7, 390);
+  const view = { x: 0, y: 0, width: 100, height: 100 };
+  const NIGHT = 21 * 60;
+
+  it('is dark when it is told so, pane and pool, and the house beside it keeps its own minutes', () => {
+    const w = land();
+    expect(w.shareOf(house, NIGHT)).toBe(1);
+    w.follow(house, 0, NIGHT, true);
+    expect(w.shareOf(house, NIGHT)).toBe(0);
+    expect(w.shareOf('bbbbbbbbbbbb', NIGHT)).toBe(1);
+    expect(houseWindowLights(w.lamps(), NIGHT, view, 7, 390)).toHaveLength(1);
+  });
+
+  it('is lit when it is told so, past the hour it would have gone dark at', () => {
+    const w = land();
+    w.follow(house, 1, 4 * 60 + 30, true);
+    expect(w.shareOf(house, 4 * 60 + 30)).toBe(1);
+  });
+
+  it('fades to it in the steps of a house, never at a stroke, and goes back to its own minutes', () => {
+    const w = land();
+    const seen = [0, 0, 0].map(() => {
+      w.follow(house, 0, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(seen.map((v) => Math.round(v * 3))).toEqual([2, 1, 0]);
+    const back = [0, 0, 0].map(() => {
+      w.follow(house, undefined, NIGHT, false);
+      return w.shareOf(house, NIGHT);
+    });
+    expect(back.map((v) => Math.round(v * 3))).toEqual([1, 2, 3]);
+    expect(w.own.has(house)).toBe(false);
   });
 });

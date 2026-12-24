@@ -24,7 +24,7 @@ Ten states. The animal's tier (section 8) decides what ALERT turns into.
 | IDLE | Stands 2 to 6 think steps | The steps run out -> GRAZE or WANDER, by the species' weights; it senses a player -> ALERT |
 | GRAZE | Head down 4 to 12 steps, sight 2 shorter; then head up 2 steps at full sight; repeat | It senses a player -> ALERT. Bait holds it here 6 steps with no head-up beat (memo E3) |
 | WANDER | Walks to a tile 3 to 8 away inside its roam circle around the anchor (6 to 14 tiles by species); herd members follow the leader when their own step ends | It arrives -> IDLE; it senses a player -> ALERT |
-| ALERT | Stops, faces the source, shows a head-up pose: the tell a player reads | Sensed again on the next steps up to its count (section 3) -> FLEE, DEFEND or STALK by tier; nothing sensed for 4 steps -> IDLE. A hit or a noise of 8 or more skips straight to the tier's state. Every herd member within 8 tiles goes to ALERT with it |
+| ALERT | Stops, faces the source, shows a head-up pose: the tell a player reads | Sensed again on the next steps up to its count (section 3) -> FLEE, DEFEND or STALK by tier; nothing sensed for 4 steps -> IDLE. A hit or a noise of 8 or more skips straight to the tier's state. Every herd member within 8 tiles goes to ALERT with it, when it sensed the threat itself: a head lifted at a call under 8, at a work blow or at another's raised head makes no call and is not copied until it senses the threat too, so an alarm with nothing behind it passes on once and ends |
 | FLEE | Runs away along a map of distance from the threat, away from dead ends, and never waits in one; birds fly over water and fences | Its distance reaches sight + 4, or it is out of sight 8 steps -> WANDER, away from that tile for 60 steps |
 | DEFEND | Holds its ground facing the player; if the player stays within 2 tiles for 2 steps, or it is cornered or hit, it charges up to 5 tiles in a line and rests 6 steps; never more than 6 tiles from its spot | The player is beyond its sight -> RETURN. Until the fight is built a d1 animal bluffs: ALERT and its pose, never DEFEND (section 11, question 1) |
 | STALK | Approaches from cover at half the walk's pace and holds still while the player faces it | Within 3 tiles, or on first notice for a pack -> CHASE; the player faces it 2 steps within 4 tiles -> RETURN |
@@ -61,10 +61,14 @@ Quoted from `content/core/params.json` (the `gait` group, read by the kernel's `
 | Sneaking | 3 | `gait.noise_sneak` |
 | Walking | 5 | `gait.noise_walk` |
 | Running | 8 | `gait.noise_run` |
-| A strike that lands | 4 | a new row of the gait group ([COMBAT.md](COMBAT.md) 4.9) |
-| Felling or digging | 5 | a new row of the gait group (COMBAT.md 4.9) |
+| A strike that lands | 4 | `wild.strike_noise` ([COMBAT.md](COMBAT.md) 4.9); not read until the fight reads it |
+| A blow of the axe or the pick | 6 | `wild.work_noise`: over a strike, under the trunk that comes down |
+| A trunk or a rock coming down, a stone landing | 8 | `WILD.loud` (`kernel/src/wild/types.ts`) |
+| Digging | 5 | a new row of the gait group (COMBAT.md 4.9), not built |
 
-A tool's own noise (a sling's crack, a bow, a snare set) gets its row with the tool, in the creature schema's pull request; until then a tool's strike is the strike row. Field-dressing a carcass is a felling-sized act, 5. A noise turns the heads of every animal and every predator that hears it, toward the sound, for `noise_attention_ms` (3000 ms), and the turn is drawn (round 4).
+Work is a sound that comes again and again, so only the first blow at a tree or a rock lifts a head. The blows after it are known, until 16 s pass without one there (`WILD.workKnown`); the next tree is new again. What comes down at the end sends the prey off.
+
+A tool's own noise (a sling's crack, a bow, a snare set) gets its row with the tool, in the creature schema's pull request; until then a tool's strike is the strike row. Field-dressing a carcass is as loud as digging, 5. A noise turns the heads of every animal and every predator that hears it, toward the sound, for `noise_attention_ms` (3000 ms), and the turn is drawn (round 4).
 
 ## 5. The tools, by tier
 
@@ -85,7 +89,7 @@ A tool smaller than the animal still works, at one quality lower (memo E4, from 
 
 Five goods, one class each under the existing class tree (G45, so a new hide works in an old recipe): **meat**, **hide**, **bone**, **sinew**, **feather**. Fur, fat, horn and eggs come later with their animals; the memo's longer list is there when they do.
 
-A felled animal is a carcass on its tile. Dressing it takes 6 think steps for a small one, 12 for a medium, 24 for a large, and makes the felling noise (memo E5). The player takes it all (1, 2 or 4 bag slots by size) or the best part. Raw meat spoils in 3 game days and a raw hide must be scraped within 6; the cold highland doubles both (memo numbers 36). A carcass left on the ground draws crows after 30 steps and, in d2, a predator after 60 (memo C13): the place a thing died is seen, and a carcass left is a choice with a cost.
+A felled animal is a carcass on its tile. Dressing it takes 6 think steps for a small one, 12 for a medium, 24 for a large, and makes the digging noise, 5 (section 4; memo E5). The player takes it all (1, 2 or 4 bag slots by size) or the best part. Raw meat spoils in 3 game days and a raw hide must be scraped within 6; the cold highland doubles both (memo numbers 36). A carcass left on the ground draws crows after 30 steps and, in d2, a predator after 60 (memo C13): the place a thing died is seen, and a carcass left is a choice with a cost.
 
 Raw meat is food that heals a little, cooked meat heals more (G32: eating is how the player heals). Hunting comes before fire in the spec's order (STORY.md, the spec's sequence), so the first meat is weak until the fire is built.
 

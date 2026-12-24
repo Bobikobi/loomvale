@@ -7,15 +7,10 @@
  */
 import type { Bundle, Slot } from '@game/kernel';
 
-import { isVacantPost, slotContent } from './places';
+import { NAME_HELD, isVacantPost, slotContent } from './places';
 
 /** The slot kinds that stand as a building: a house, a stall, the bridge and the arch (houses and stalls are `npc` and `building`, the bridge and the arch `restore`). */
 export const BUILDING_KINDS: readonly Slot['kind'][] = ['npc', 'building', 'restore'];
-
-/** Slots that show nothing for now, with the reason: their houses get a use in the owner's talk (the manager, 20.12). Take a slot off this list when its use is decided. */
-export const NAME_HELD: Readonly<Record<string, string>> = {
-  'core/town-edge': 'its two houses have no decided use yet; nothing is shown, its label "Ruined house" included',
-};
 
 /**
  * A slot that is not a building (a resource, a camp, an area) and that a creator other than core filled: nobody loses their credit (the manager, 20.12). Nothing floats over it; a press on its

@@ -2,8 +2,10 @@
  * The one state of the air: every number the sky hands the world at a moment, worked out from the clock and the days' draws.
  *
  * Nothing is stored. `airAt` is a pure function of the sky's days (the kernel's word and one draw a day), the world's card, the tick
- * and the real date, so a reload, a replay, two players and both doors read the same air. This file is the pure half: no reader
- * takes its numbers yet, and no picture changes (decisions/2026-12-23-one-air.md).
+ * and the real date, so a reload, a replay, two players and both doors read the same air (decisions/2026-12-23-one-air.md).
+ *
+ * The readers stand on `steadyAir` first: the same names holding what the game draws today, one weather from noon to noon. Each number
+ * then goes over to `airAt`, one change at a time, and its readers stay as they are.
  *
  * The weather day is the kernel's: it turns at noon (`dayOf`, tick 0 is noon). A weather has a course inside it: a spell gathers,
  * the wind rises, the rain comes and leaves, the ground dries. A spell is planned in whole ticks and permille (`spellsOf`), and it
@@ -15,6 +17,9 @@
  */
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
+import { OVERCAST } from './painted-sun';
+import { FOG_DAY_FLOOR } from './rain';
+import { CLOUD_BUCKETS, cloudBucket, cloudCover } from './sky';
 import { seasonOf } from './season';
 
 /** A day of the sky as the kernel hands it out: its word, and one 32-bit draw for the region and the day. */
@@ -85,8 +90,8 @@ function ramp(x: number, a: number, b: number): number {
 }
 
 /**
- * The spells of a day. A rain day holds one long spell or two short ones, the first starting with the day so that the word is
- * true from its first minute; a clear or a fog day holds none. Each spell keeps the ground wet until the next one or until the
+ * The spells of a day. A rain day holds one long spell or two short ones, the first coming on from the day's first minute;
+ * between two and after the last it is dry under the day's cloud; a clear or a fog day holds none. Each spell keeps the ground wet until the next one or until the
  * day has turned.
  */
 export function spellsOf(day: SkyDay, card: AirCard, dayLengthMs: number): readonly Spell[] {
@@ -103,7 +108,8 @@ export function spellsOf(day: SkyDay, card: AirCard, dayLengthMs: number): reado
     body: between(d, salt + 1, h(bodyLo), h(bodyHi)),
     clearing: between(d, salt + 2, h(card['spell.clear_min']), h(Math.max(card['spell.clear_min'], card['spell.clear_max']))),
     dry: between(d, salt + 3, h(card['spell.dry_min']), h(Math.max(card['spell.dry_min'], card['spell.dry_max']))),
-    peak: charged ? 1000 : between(d, salt + 4, permille(card['rain.peak_min']), 1000),
+    // most rains are light or strong; the few near the top and every storm are the downpours
+    peak: charged ? 1000 : Math.round(permille(card['rain.peak_min']) + (1000 - permille(card['rain.peak_min'])) * unit(d, salt + 4) ** 1.5),
     charged,
   });
   const stretch = (s: Spell, until: number): Spell => ({ ...s, dry: Math.max(s.dry, until - (s.first + s.onset + s.body)) });
@@ -114,6 +120,21 @@ export function spellsOf(day: SkyDay, card: AirCard, dayLengthMs: number): reado
   return [stretch(a, b.first + hour), stretch(b, dayLengthMs + hour)];
 }
 const NO_SPELLS: readonly Spell[] = [];
+
+/** How hard a spell of a rain day falls at `at` ticks of that day, as a share of the card's look: it comes, swells and slackens, and goes. */
+function fallOf(s: Spell, draw: number, at: number, hour: number): number {
+  const end = s.first + s.onset + s.body;
+  if (at <= s.first || at >= end) return 0;
+  const swell = 0.75 + 0.25 * Math.sin((2 * Math.PI * 2 * (at - s.first)) / s.body + (pick(draw, 70) / 65536) * 2 * Math.PI);
+  return (s.peak / 1000) * ramp(at, s.first, s.first + s.onset) * (1 - ramp(at, end - 0.75 * hour, end)) * swell;
+}
+
+/** How near a charged spell is to a strike: it builds over the hush before the rain and through its first part, and is spent before the rain ends. */
+function chargeOf(s: Spell, at: number, hush: number): number {
+  if (!s.charged) return 0;
+  const rise = 0.3 * ramp(at, s.first - hush, s.first) + 0.7 * ramp(at, s.first, s.first + s.onset + s.body / 3);
+  return rise * (1 - ramp(at, s.first + s.onset + (2 * s.body) / 3, s.first + s.onset + s.body));
+}
 
 /** The cloud and the wind a day carries apart from its spells: four keys a day, eased from one to the next across the turn of a day. */
 function cloudKey(day: SkyDay, card: AirCard, i: number): number {
@@ -260,14 +281,8 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
       fronts += e;
       if (s.charged) stormy += e;
       shift += e * (pick(day.draw, 6) % 2 === 0 ? 0.7 : -0.7); // a front turns the wind, each day's its own way
-      if (at > s.first && at < end) {
-        const swell = 0.85 + 0.15 * Math.sin((2 * Math.PI * 2 * (at - s.first)) / s.body + (pick(day.draw, 70) / 65536) * 2 * Math.PI);
-        rain = Math.max(rain, (s.peak / 1000) * card['look.rain'] * ramp(at, s.first, s.first + s.onset) * (1 - ramp(at, end - 0.75 * hour, end)) * swell);
-      }
-      if (s.charged) {
-        const rise = 0.3 * ramp(at, s.first - hush, s.first) + 0.7 * ramp(at, s.first, s.first + s.onset + s.body / 3);
-        charge = Math.max(charge, rise * (1 - ramp(at, s.first + s.onset + (2 * s.body) / 3, end)));
-      }
+      rain = Math.max(rain, card['look.rain'] * fallOf(s, day.draw, at, hour));
+      charge = Math.max(charge, chargeOf(s, at, hush));
       if (at > s.first) wet = Math.max(wet, ramp(at, s.first, s.first + hour) * (at <= end ? 1 : clamp(1 - (at - end) / s.dry)));
     }
   }
@@ -307,4 +322,59 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   out.evening.haze = haze * Math.max(0, 1 - out.evening.grey - out.evening.afterRain);
   out.evening.calm = Math.max(0, 1 - out.evening.grey - out.evening.afterRain - out.evening.haze);
   return out;
+}
+
+/** The numbers of the air that already have a reader. The others have none, so a day that holds still does not name them. */
+export type SteadyAir = Pick<Air, 'cloud' | 'rain' | 'charge' | 'light' | 'mist'>;
+
+/** The dials a steady day reads. */
+export type SteadyCard = Pick<AirCard, 'look.rain' | 'look.fog' | 'fog.floor' | 'light.overcast'>;
+
+/** The steady dials of a map with no region card (an extension's, a test's): the valley's, as the code has them. */
+const NO_CARD: SteadyCard = { 'look.rain': 1, 'look.fog': 1, 'fog.floor': FOG_DAY_FLOOR, 'light.overcast': OVERCAST };
+
+/** The steady dials of a region: its own card over the map's base card, and the code's own where neither writes an `air`. */
+export function steadyCard(base: RegionCardDef | undefined, own: RegionCardDef | undefined = base): SteadyCard {
+  return own ? { ...NO_CARD, ...airCard(base ?? own, own) } : NO_CARD;
+}
+
+/** Where the rain as it was approved stands on the air's one scale of 0 to 1; above it the rain grows to a downpour. A rain that is held, or has no plan, stands here. */
+export const FULL_RAIN = 0.65;
+
+/** What answers the rain and is not its painted drawing (its sound, a fire, a window's streaks, the butterflies): whole from the approved rain on, so a downpour above it takes nothing from them. */
+export const rainAnswer = (rain: number): number => clamp(rain / FULL_RAIN);
+
+/** Whether a storm over a region thunders: only where the whole rain falls, as it always was. */
+const thunders = (card: Pick<AirCard, 'look.rain'>): boolean => card['look.rain'] >= 1;
+
+export const newSteadyAir = (): SteadyAir => ({ cloud: 0, rain: 0, charge: 0, light: 1, mist: 0 });
+
+/**
+ * The air of a day whose weather holds from noon to noon, written into `out`: under rain or fog the whole sky is one deck and the sun is
+ * its overcast floor, on any other day the cloud is the day's own cover and the sun is whole. No word (an old server) is a clear day.
+ * `held` is a cloud a still or a test picks (an index of `CLOUD_BUCKETS`); it moves the cloud alone, as it always did.
+ */
+export function steadyAir(word: WeatherName | undefined, day: number, card: SteadyCard, out: SteadyAir, held?: number): SteadyAir {
+  const deck = word === 'rain' || word === 'fog';
+  out.cloud = CLOUD_BUCKETS[held ?? (deck ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)))]!;
+  out.rain = word === 'rain' ? card['look.rain'] * FULL_RAIN : 0;
+  out.charge = word === 'rain' && thunders(card) ? 1 : 0;
+  out.light = deck ? card['light.overcast'] : 1;
+  out.mist = word === 'fog' ? card['fog.floor'] * card['look.fog'] : 0;
+  return out;
+}
+
+/**
+ * The rain of the moment laid over a steady day: the day's own spells, planned once a day and a card by whoever keeps `spells` (`spellsOf`).
+ * The rain and its charge move; the cloud, the light and the mist stay the day's. On a day of no rain it changes nothing.
+ */
+export function rainNow(spells: readonly Spell[], card: AirCard, draw: number, at: number, dayLengthMs: number, out: SteadyAir): void {
+  if (spells.length === 0) return;
+  const hour = dayLengthMs / 24;
+  out.rain = 0;
+  out.charge = 0;
+  for (const s of spells) {
+    out.rain = Math.max(out.rain, card['look.rain'] * fallOf(s, draw, at, hour));
+    if (thunders(card)) out.charge = Math.max(out.charge, chargeOf(s, at, card['spell.hush'] * hour));
+  }
 }

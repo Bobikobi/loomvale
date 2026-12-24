@@ -424,6 +424,11 @@ export const ResourceBody = Type.Object(
           'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
       }),
     ),
+    sprite_hours: Type.Optional({
+      ...SpriteRef,
+      description:
+        'A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.',
+    }),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
@@ -725,6 +730,21 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    treat: Type.Optional(
+      Type.Object(
+        {
+          item: { ...Id, description: 'The food given, one of it: a dish that heals and never hurts.' },
+          offer: { ...Text, description: 'Said while it still waits for the player: that it is free, that it is one, and that the next has a price.' },
+          given: { ...Text, description: 'Said as the player eats it.' },
+          full: { ...Text, description: 'Said in place of the offer while the player\'s health is full: it waits for them.' },
+        },
+        {
+          additionalProperties: false,
+          description:
+            'One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.',
+        },
+      ),
+    ),
     home: Type.Optional(
       Type.Object(
         {
@@ -2030,6 +2050,7 @@ export const ParamsBody = Type.Object(
         bolt_max_tiles: { ...Bounded, description: 'The farthest a den\'s bolt hole lies from its mouth, by the squared distance.' },
         throw_ms: { ...Bounded, description: 'Game milliseconds a thrown stone takes to leave the hand (HUNTING section 5, T0).' },
         strike_noise: { ...Bounded, description: 'Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9).' },
+        work_noise: { ...Bounded, description: 'Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal\'s ear added (HUNTING section 4). Over a weapon\'s strike and always under 8, the noise that starts a flight: the trunk coming down makes that one.' },
         fire_keep_day: { ...Bounded, description: 'Tiles a prey kind keeps from a burning fire on the ground by day (CREATURE_BEHAVIOUR section 2).' },
         fire_keep_night: { ...Bounded, description: 'The same by night: a lit circle nothing grazes in. At least the fire\'s safe ring and one tile more (the check).' },
         town_keep_day: { ...Bounded, description: 'Tiles a wild kind keeps from the town\'s cobbles by day (CREATURE_BEHAVIOUR section 2).' },
@@ -2977,7 +2998,7 @@ const AirDials = Type.Object(
       fall_from: Dial(0, 1000, 'The cloud from which the sun begins to weaken.'),
     }),
     storm: Dials('Which rain is a storm.', {
-      rain: Dial(0, 2000, 'The rain it takes to thunder.'),
+      from: Dial(0, 1000, 'How charged the air is when it begins to thunder; a storm\'s charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.'),
       share: Dial(0, 1000, 'The share of rain days that carry a storm.'),
     }),
     night: Dials('How dark the night is.', {

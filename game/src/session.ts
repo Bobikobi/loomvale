@@ -31,6 +31,7 @@ import {
   newState,
   inRect,
   placedAt,
+  regionAt,
   serialize,
   step,
   weatherOn,
@@ -529,8 +530,19 @@ export class Session implements GameSession {
 
   /** The day's weather over the player's tile: the world's one sky, or this game's own on the day it was brought to it (issue 581). */
   sky(): WeatherName {
-    return weatherOn(this.bundle, this.state, this.pos[0], this.pos[1], dayOf(this.bundle, this.tick));
+    const [x, y] = this.pos;
+    const { seed, sky } = this.state;
+    const day = dayOf(this.bundle, this.tick);
+    const region = regionAt(this.bundle.map, x, y);
+    const was = this.skyRead;
+    if (was && was.day === day && was.region === region && was.seed === seed && was.sky === sky) return was.word;
+    const word = weatherOn(this.bundle, this.state, x, y, day);
+    this.skyRead = { day, region, seed, sky, word };
+    return word;
   }
+
+  /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
+  private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
 
   /** Ask the kernel without changing anything: would this action be accepted? */
   check(action: Action): string | undefined {

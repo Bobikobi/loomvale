@@ -4250,6 +4250,7 @@
             "bolt_max_tiles",
             "throw_ms",
             "strike_noise",
+            "work_noise",
             "fire_keep_day",
             "fire_keep_night",
             "town_keep_day",
@@ -4660,6 +4661,33 @@
                 }
               },
               "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+            },
+            "work_noise": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
             },
             "fire_keep_day": {
               "additionalProperties": false,

@@ -31,9 +31,9 @@ import { LUCKY_BOWL, type WakePocket, seedQuery } from './wakes';
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(GAME_DIR, 'dist');
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'e2e'));
-/** In a shop's room (scenes/room.ts): the tile of the counter the keeper stands behind, and the door in the bottom row. */
-const COUNTER: readonly [number, number] = [3, 4];
-const DOOR_TILE: readonly [number, number] = [2, 8];
+/** In Pell's house (room-house.ts, cells of half a tile): a cell of the counter the keeper stands behind, and the way in, in the bottom row. */
+const COUNTER: readonly [number, number] = [5, 7];
+const DOOR_TILE: readonly [number, number] = [3, 10];
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -1396,12 +1396,11 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.snap('ruin');
     await me.a();
     const sign = await me.talkThrough();
-    // the held slot shows one of the four echoes of an empty place (lore.ts ECHOES), picked at random
-    const echoes = ['The walls are cracked, but they still stand. Someone could mend this.', 'Dust and silence. This place is waiting for a reason to wake.', 'You can see where a door once hung. The frame is still good.', 'Nothing here but echoes. But echoes mean something was here before.'];
-    if (!sign.some((l) => echoes.includes(l))) throw new Error(`the held ruin (core/town-edge, NAME_HELD) does not say one of the empty place's echoes: ${sign.join(' / ')}`);
+    // whole houses stand at the held slot: the box says its one line and no name (places.ts emptyPlaceWords)
+    if (!sign.includes('Dust and silence. This place is waiting for a reason to wake.') || sign.some((l) => l.includes('Ruined house'))) throw new Error(`the held place (core/town-edge, NAME_HELD) does not say its one line, or says its name: ${sign.join(' / ')}`);
     if (await page.eval<boolean>(`!!document.querySelector('.dialog-options button')`)) throw new Error('the ruin sign offers an option');
     await me.snap('ruin-sign');
-    log('pressed the ruin: it says one echo of an empty place, with no guide');
+    log('pressed the held houses: the box says its one line, with no name and no guide');
 
     // 10. Maru's bells, then his coin by the trowel's road toward the first night (phone); Pell's herbs (desktop)
     if (viewport.mobile) {

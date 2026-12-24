@@ -605,6 +605,8 @@ export function odd(bundle: Bundle, s: State, random: () => number): Action {
     { t: 'take', spot: id, at },
     { t: 'craft', recipe: id, at },
     { t: 'eat', item: id },
+    { t: 'treat', npc: id, at },
+    { t: 'treat', npc, at },
     { t: 'feed', fire: id, item: id, at },
     { t: 'kindle', fire: at, at },
     { t: 'buy', npc: id, item: id, qty, at },
