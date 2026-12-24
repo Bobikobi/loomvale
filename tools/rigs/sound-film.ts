@@ -66,11 +66,11 @@ const hour = (h: number) => `{ const d = g.bundle.params.day_length_ms, q = Math
 const put = (x: number, y: number) => `s.pos = [${x}, ${y}]; p.at = [${x}, ${y}]; w.placePlayer(${x}, ${y})`;
 const DONE_QUESTS = `p.quests = Object.fromEntries(Object.keys(g.bundle.quests).map((id) => [id, 'done']))`;
 
-interface Row { x: number; y: number; prowl: number; chase: boolean; song: string; hits: number; asked: string; fx: number; fy: number }
-const LOOK = `(() => { const g = __game, s = g.session, a = g.sound.state(), w = g.world, c = w.cameras.main; return { x: s.pos[0], y: s.pos[1], prowl: a.beds.prowl, chase: s.state.player.chase != null, song: a.playing ? a.playing.state : '', hits: w.auto ? w.auto.hits : -1, asked: JSON.stringify(a.asked),
+interface Row { x: number; y: number; prowl: number; chase: boolean; song: string; hits: number; asked: string; rain: number; thunders: number; maru: string; fx: number; fy: number }
+const LOOK = `(() => { const g = __game, s = g.session, a = g.sound.state(), w = g.world, c = w.cameras.main; return { x: s.pos[0], y: s.pos[1], prowl: a.beds.prowl, chase: s.state.player.chase != null, song: a.playing ? a.playing.state : '', hits: w.auto ? w.auto.hits : -1, asked: JSON.stringify(a.asked), rain: a.beds.rain, thunders: g.sound.thunders ?? 0, maru: String(((w.alive ?? []).find((m) => m.mind.id === 'core/elder') ?? {}).shown?.ref ?? ''),
   fx: Math.round((w.player.x - c.worldView.x) * c.zoom), fy: Math.round((w.player.y - c.worldView.y) * c.zoom) }; })()`;
 interface Take { page: Page; i: number; rows: Row[]; step: (n: number, until?: (r: Row) => boolean) => Promise<boolean>; hold: (key: string, n: number, until?: (r: Row) => boolean) => Promise<boolean> }
-interface Scene { what: string; both?: boolean; before: string; warm?: number; late?: string; act: (t: Take) => Promise<void>; judge?: (name: string, build: string, rows: Row[], dir: string) => string[] }
+interface Scene { what: string; both?: boolean; before: string; warm?: number; hold?: string; act: (t: Take) => Promise<void>; judge?: (name: string, build: string, rows: Row[], dir: string) => string[] }
 
 const sec = (s: number) => Math.round(s * FPS);
 const TREE = 'core/oak-trees#6';
@@ -127,24 +127,33 @@ const SCENES: Record<string, Scene> = {
   },
   // the three below are rig/sound-take's own scenes (game/e2e/sound-take.ts), their waits counted in frames
   sneak: {
-    what: 'a walk, then the same way sneaking', before: `p.quests['core/first-fire'] = 'done'; p.hp = 100000; w.skyForce = 'clear'; ${hour(10)}; ${put(17, 7)}; w.bind(s)`,
+    what: 'a walk, then the same way sneaking', hold: ',nofog,nomist', before: `p.quests['core/first-fire'] = 'done'; p.hp = 100000; w.skyForce = 'clear'; ${hour(10)}; ${put(17, 7)}; w.bind(s)`,
     act: async (t) => { await t.hold('ArrowDown', sec(1.8)); await js(t.page, 'g.controls.setSneak(true)'); await t.hold('ArrowUp', sec(3.5)); await js(t.page, 'g.controls.setSneak(false)'); await t.step(sec(0.3)); },
   },
   bag: {
-    what: 'the bag gets full, then a find is refused',
+    what: 'the bag gets full, then a find is refused', hold: ',nofog,nomist',
     before: `p.quests['core/first-fire'] = 'done'; p.hp = 100000; w.skyForce = 'clear'; ${hour(10)}; ${put(17, 7)}; w.bind(s);
       const n = () => { g.ui.renderHud(); return document.querySelector('.hud .load-count').textContent.split('/').map(Number); };
-      let last; for (const id of Object.keys(g.bundle.items)) { const [u, c] = n(); if (u >= c - 1) break; if (p.bag[id]) continue; p.bag[id] = 1; const [z] = n(); if (z >= c) { delete p.bag[id]; last = id; } } window.__last = last; n()`,
+      let last; for (const id of Object.keys(g.bundle.items)) { if (p.bag[id]) continue; p.bag[id] = 1; const [u, c] = n(); if (u >= c) delete p.bag[id]; if (u === c) { last = id; break; } } if (!last) throw new Error('no item fills the bag to its last place'); window.__last = last; n()`,
     act: async (t) => {
-      await t.step(sec(1.5)); await js(t.page, `p.bag[__last ?? 'core/log'] = 1; g.ui.renderHud()`); await t.step(sec(4));
+      await t.step(sec(1.5)); await js(t.page, `p.bag[__last] = 1; g.ui.renderHud()`); await t.step(sec(4));
       await js(t.page, `p.ground = { ...(p.ground ?? {}), [s.pos.join(',')]: { 'core/log': 1 } }; void g.ui.pickUp('core/log')`); await t.step(sec(2.9));
     },
   },
   strike: {
-    what: 'a stroke of lightning with Maru near', warm: 4,
-    before: `p.quests['core/first-fire'] = 'done'; s.met.add('core/elder'); p.hp = 100000; w.skyForce = 'rain'; const first = 309924 - 8000; s.tick = (s.tick < first - 4000 ? first : 1470965 - 8000) - 4000; ${put(14, 5)}; w.bind(s)`,
-    late: `const m = w.alive.find((a) => a.mind.id === 'core/elder'); if (m) { const x = Math.floor(m.x / 16) + 2, y = Math.floor(m.y / 16) + 1; s.pos = [x, y]; p.at = [x, y]; w.placePlayer(x, y); }`,
-    act: async (t) => { await t.step(sec(13.5)); },
+    // day 1, 13:32: the flash falls about 5 s into the film, 647 m off, its thunder 1.9 s after it; Maru stands about 2.5 tiles left of her
+    what: 'a stroke of lightning, its thunder, and Maru who hears it', hold: ',nofog,nomist', warm: 10,
+    before: `p.quests['core/first-fire'] = 'done'; s.met.add('core/elder'); p.hp = 100000; w.skyForce = 'rain'; s.tick = 77129 - 15000; ${put(15, 2)}; s.facing = 'left'; w.bind(s)`,
+    act: async (t) => { await t.step(sec(14)); },
+    judge: (_n, _b, rows) => {
+      const bad: string[] = [], first = rows[0]!, thunder = rows.findIndex((r) => r.thunders > first.thunders);
+      const turns = rows.flatMap((r, i) => (i > 0 && r.maru !== rows[i - 1]!.maru ? [`${(i / FPS).toFixed(2)} s ${r.maru}`] : []));
+      console.log(`strike: rain ${first.rain} at the start, thunder at ${thunder < 0 ? 'none' : `${(thunder / FPS).toFixed(2)} s`}, Maru ${first.maru}, then ${turns.join('; ') || 'no change'}`);
+      if (first.rain < 0.999) bad.push(`the rain is ${first.rain} at the start, not whole`);
+      if (thunder < 0) bad.push('no thunder came');
+      else if (!rows.slice(thunder + 1).some((r) => r.maru !== rows[thunder]!.maru)) bad.push('Maru does not change after the thunder');
+      return bad;
+    },
   },
 };
 
@@ -161,7 +170,7 @@ async function film(browser: Browser, url: string, name: string, build: 'ours' |
   const frames = mkdtempSync(join(tmpdir(), 'sound-film-'));
   try {
     for (const source of [SEEDED_RANDOM, CLOCK]) await page.send('Page.addScriptToEvaluateOnNewDocument', { source });
-    await wake(page, url, 'core/west-bank', '&sky=clear&cloud=0&hold=clock');
+    await wake(page, url, 'core/west-bank', `&sky=clear&cloud=0&hold=clock${scene.hold ?? ''}`);
     const renderer = await page.eval<string>(`(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`);
     if (/swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`no graphics card draws here: ${renderer}`);
     await page.waitFor('window.__painted.deferredDone()', 'the land', 600_000, false);
@@ -180,7 +189,6 @@ async function film(browser: Browser, url: string, name: string, build: 'ours' |
     await page.eval('__take()');
     await page.waitFor('__queued() > 0', "the game's frame to come into the script's hands", 60_000);
     await js(page, `__painted.hold.delete('clock')`);
-    if (scene.late) await js(page, scene.late);
     for (let i = 0; i < sec(scene.warm ?? WARM); i += 20) await page.eval('__go(20)');
     const from = await page.eval<number>('__auds[0].t');
     const rows: Row[] = [];
