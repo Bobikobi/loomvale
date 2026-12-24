@@ -232,9 +232,10 @@ describe('the sheet made in parts', () => {
   });
 
   it('gives the same list of shapes when another asks for it half way', () => {
+    shapes(); // the last list made is kept: with the patches off, the one with them on is made anew
     setDeep('places');
     const parts = shapeParts();
-    parts.next();
+    expect(parts.next().done).toBe(false);
     const whole = shapes();
     let p = parts.next();
     while (!p.done) p = parts.next();
