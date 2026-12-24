@@ -443,10 +443,10 @@ export class CastLayer {
       const rest: Rest = this.flat ? 'standing' : caster.rest;
       if (caster.mode === 'moving') {
         const maskKey = `${tex}#${frame.name}${shareKey(caster)}`;
-        // feet in deep grass: the soft sun's shadow (cast.ts Sun.soft), whose sharp band at the feet is left out, under a key of its own
+        // feet in deep grass: the sharp band at the feet is left out (cast.ts Sun.bare), under a key of its own; the rest of the shadow stays as it lies in the open
         const hid = day.up && caster.feetHid === true && !!this.multiply;
-        const from = hid ? `${own}:s` : own;
-        const shadow = this.shadowUnder(maskKey, frame, density, flip, hid ? { ...sun, soft: true } : sun, mine, from, rest);
+        const from = hid ? `${own}:b` : own;
+        const shadow = this.shadowUnder(maskKey, frame, density, flip, hid ? { ...sun, bare: true } : sun, mine, from, rest);
         if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
         const added = mine ? mine[0]!.add : sun.add;
