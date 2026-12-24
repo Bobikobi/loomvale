@@ -319,6 +319,8 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
+  /** how much of the morning haze there is now, 0 to 1 (morning-haze.ts) */
+  readonly hazeShare: number;
   /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
   readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */

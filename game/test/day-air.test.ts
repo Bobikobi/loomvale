@@ -100,7 +100,8 @@ describe('the air over the player', () => {
       let top = 0;
       let charged = 0;
       let was = 0;
-      for (let at = 0; at < length; at += length / 288) {
+      for (let k = 0; k < 288; k++) {
+        const at = Math.round((k * length) / 288);
         const { gloom, charge } = day.read({ ...under('rain'), tick: n * length + at });
         // half-way as the thunder begins, so the lamps come on with it, and it never jumps between two looks five minutes apart
         expect(gloom >= 0.5).toBe(charge >= THUNDER_CHARGE);

@@ -670,9 +670,9 @@ export function noonBound(kind: PaintedLightKind): boolean {
 
 /** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night; `storm` is the share a dark storm by day lights it with (storm-light.ts stormShare). */
 export function poolAt(minute: Minute, kind: LightKind, storm: number = 0): number {
-  return Math.max(storm, hourAt(minute, kind));
+  return Math.max(storm, gateAt(minute, kind));
 }
-function hourAt(minute: Minute, kind: LightKind): number {
+function gateAt(minute: Minute, kind: LightKind): number {
   const g = GATES[kind];
   const m = ((minute % MINUTES) + MINUTES) % MINUTES;
   if (m >= g.full || m < g.fade) return 1;
