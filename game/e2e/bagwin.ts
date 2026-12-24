@@ -317,13 +317,16 @@ async function main(): Promise<void> {
         // 5. a save that holds more than its grid fits keeps every kind: the extra ones are in the "Over" box, and still there when the window is opened again
         await closeGear(page, phone);
         const kinds: string[] = await page.eval(`Object.entries(__game.bundle.items).filter(([id, i]) => !i.wear && !i.size).map(([id]) => id).slice(0, 16)`);
-        await page.eval(stock(Object.fromEntries(kinds.map((id) => [id, 1]))));
+        await page.eval(stock(Object.fromEntries(kinds.map((id) => [id, 6]))));
         const accounted = async () => page.eval<string[]>(`(() => { const have = new Set([...document.querySelectorAll('.panel.bagwin .bw-item')].map((e) => e.dataset.item)); return ${JSON.stringify(kinds)}.filter((id) => !have.has(id)); })()`);
         for (const round of ['first', 'second']) {
           await openGear(page, phone);
           const lost = await accounted();
           const over = await page.eval<number>(`document.querySelectorAll('.panel.bagwin .bw-hunged[data-held="Over"]').length`);
           expect(lost.length === 0 && over >= 1, `${view}: sixteen kinds in an 8 x 6 bag, ${over} in the Over box, none lost, ${round} opening (${lost.join(',')})`);
+          // the word "Over" never lies on the count: what to drop is chosen by the number
+          const covered = await page.eval<{ counts: number; covered: number }>(`(() => { const pairs = [...document.querySelectorAll('.panel.bagwin .bw-hwrap')].map((w) => [w.querySelector('.count'), w.querySelector('.bw-hlab')]).filter(([c, l]) => c && l); return { counts: pairs.length, covered: pairs.filter(([c, l]) => { const a = c.getBoundingClientRect(), b = l.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).length }; })()`);
+          expect(covered.counts >= 1 && covered.covered === 0, `${view}: ${covered.counts} counts in the Over box, ${covered.covered} under the word`);
           if (round === 'first') await page.screenshot(join(OUT, `bagwin-${view}-over.png`));
           await closeGear(page, phone);
         }

@@ -1,0 +1,5 @@
+## 2026-12-24 ✅ Felling from the side, the drawn figure stands on its race's own spot by the trunk, so the blade meets the wood
+- **Rule:** while it fells an oak from the side, the drawn figure goes from wherever its body stopped in the next tile to its race's spot by the trunk (`FELL_NEARER`, clips.ts) and back after the work; display only: the tile, the reach, the time, what streams and the camera stay.
+- **Measured:** iron on the wood in the two pictures of the blow, art px: none from the tile's middle; from the spot 45, 27, 33, 35 (elf) and 38, 43, 31, 32 (skeleton), facing left and right (`tools/test/fell-reach.test.ts`).
+- **Open:** a skeleton whose unit is shorter than 930 ms (a work speed bonus) does not get to its blow's pictures before the clip begins again; it waits for the mend of the blow's timing. The human's spot waits for its axe marks.
+- **Retry when:** a fell sheet, its marks, the axe's or the oak's picture changes (the test fails then). Model: Claude Opus 5.6. Nothing was drawn but the closed hole in `items/axe.png` (the head's own iron). Link: #1988.
