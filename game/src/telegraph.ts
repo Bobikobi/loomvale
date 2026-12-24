@@ -57,6 +57,13 @@ export interface Threat {
   out: boolean;
 }
 
+/** Tiles from the player to the nearest predator that is out now, Infinity with none: the night's voices fall silent for it. */
+export function nearestHunter(player: Spot, threats: readonly Threat[]): number {
+  let best = Infinity;
+  for (const th of threats) if (th.out && th.kind === 'predator') best = Math.min(best, tilesBetween(player, th.at));
+  return best;
+}
+
 /** What the player hears of the threats this moment: each near layer's level and pan, and a far call if one sounds now. */
 export interface Heard {
   near: Partial<Record<BedId, { level: number; pan: number }>>;

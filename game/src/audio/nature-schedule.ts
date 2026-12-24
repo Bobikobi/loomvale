@@ -8,6 +8,19 @@ export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
 export const FROG_RANGE = [0, 10] as const;
 export const GROVE_RANGE = [0.5, 6] as const;
+/** Tiles to the water inside which a step of the player silences the frogs. */
+export const FROG_SHY = 4;
+/** How long after her last step there the frogs dare again, in ms: she stood still, or she went away. */
+export const STILL_MS = 3_000;
+/** Tiles to a wolf that is out, inside which the frogs, the crickets and the owl are silent; its eyes show from farther. */
+export const WOLF_NEAR = 6;
+/** How long the night stays silent after the wolf was last that near, in ms. */
+export const WOLF_GONE_MS = 4_000;
+/** The night's voices fall silent in about 1 s and come back in about 2.5 s (three time constants each). */
+export const HUSH_FADE = 0.35;
+export const RETURN_FADE = 0.8;
+/** A smaller move than this between two looks, in tiles, is no step. */
+const STEP = 0.05;
 
 export interface NearbyGround {
   distance: number;
@@ -23,6 +36,36 @@ export interface NatureFrame {
   warmMeadow: boolean;
   water: NearbyGround;
   grove: NearbyGround;
+  /** where the player stands, in tiles */
+  at: readonly [number, number];
+  /** tiles to the nearest wolf that is out, Infinity with none */
+  hunter: number;
+}
+
+/**
+ * What the night's voices fall silent for: a step beside the water hushes the frogs until she stands still or is gone,
+ * and a wolf near hushes everything that calls at night. Sound only: the wolf's eyes are its visible twin (G27).
+ */
+export class NightHush {
+  private at: readonly [number, number] | undefined;
+  private frogsUntil = -Infinity;
+  private wolfUntil = -Infinity;
+
+  /** Forgets what it saw: after a loaded save or a jump of the clock she has taken no step yet. */
+  reset(): void {
+    this.at = undefined;
+    this.frogsUntil = -Infinity;
+    this.wolfUntil = -Infinity;
+  }
+
+  look(frame: NatureFrame): { frogs: boolean; wolf: boolean } {
+    const { at, tick } = frame;
+    const stepped = this.at !== undefined && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) > STEP;
+    this.at = at;
+    if (stepped && frame.water.distance < FROG_SHY) this.frogsUntil = tick + STILL_MS;
+    if (frame.hunter < WOLF_NEAR) this.wolfUntil = tick + WOLF_GONE_MS;
+    return { frogs: tick < this.frogsUntil, wolf: tick < this.wolfUntil };
+  }
 }
 
 /** Mean time between calls (seconds) and the share of each call's gain. */
