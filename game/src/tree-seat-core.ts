@@ -6,6 +6,9 @@
 /** Whether a kit piece takes this seat, by its node family's key (nodedrawing.ts `familyOf`): the grown oak and the dead tree. */
 export const seatsOnStone = (family: string): boolean => /props\/(tree_oak|dead_tree)$/.test(family);
 
+/** Whether a kit piece takes the seat's shade on grass and earth too, its roots unfaded (the owner 24.12: the oaks float): the grown oak. */
+export const seatsOnEarth = (family: string): boolean => /props\/tree_oak$/.test(family);
+
 /** the rows searched upward from the lowest drawn row for the flare's widest row */
 export const FLARE_SEARCH = 25;
 

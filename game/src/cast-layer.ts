@@ -66,7 +66,7 @@ export interface Caster {
   /** a body (the player, the people): STYLE 4's body light, one step on each side, baked per sun key */
   readonly body: boolean;
   /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
-  readonly rest: Rest;
+  rest: Rest;
   /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
   readonly share?: number;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
@@ -511,7 +511,7 @@ export class CastLayer {
     const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow;
     // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density), all but its contact, which
     // stays on the feet (cast.ts dropOf); a lying or sunk thing's shadow keeps its rows where the thing lies, so it is not moved
-    const drop = painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0;
+    const drop = painted && (rest === 'standing' || rest === 'rooted') ? Math.trunc(height * this.density * 0.03) : 0;
     const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}${drop ? `+${drop}` : ''}`;
     return { layer: caster.layer, shadow, x, y, drop, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
   }
