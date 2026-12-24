@@ -132,8 +132,9 @@ import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '.
 import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
+import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
-import { Bites, HOWL_LINE, Telegraph, nextBiteAt, type Threat } from '../telegraph';
+import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, timingOf, trailShape } from '../bite-plan';
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
@@ -860,6 +861,8 @@ export class WorldScene extends Phaser.Scene {
   private wasNight: boolean | undefined;
   private nextEyes = 0;
   private nextWhisper = 0;
+  /** the middle of the burning fire that holds the night off her, looked for four times a second (fireside.ts) */
+  private fireside: Spot | undefined;
   /**
    * the hazard props (G30-G35): a wolf asleep by day and awake at night, a pit or a trap that shows only by day;
    * a walking wolf's eyes, their glow and their flare, and its run while it hunts
@@ -3390,7 +3393,11 @@ export class WorldScene extends Phaser.Scene {
     this.homesMinute = -1;
     this.homesTick = undefined;
     this.resetFireAnswerClocks();
-    if (!session.started) sound.weather(0, 0, false);
+    this.fireside = undefined;
+    if (!session.started) {
+      sound.weather(0, 0, false);
+      sound.musicLevel(1);
+    }
     // her own standing and walking sheets first, then every other clip
     if (app.painted) this.askSheets(figureSheets(this.b, session.state, window.location.search));
     this.loadClips(session.state.player.race);
@@ -4351,6 +4358,8 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn());
+      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
       this.showSignatures(s);
       this.hearPlace(s);
@@ -5277,6 +5286,22 @@ export class WorldScene extends Phaser.Scene {
     return f?.breath && f.stage !== 'out' ? f.breath.at(time).gain : 1;
   }
 
+  /** Where the threats are heard from: the player as drawn, in tiles. */
+  private hearingSpot(): Spot {
+    return [this.player.x / T, this.player.y / T - 0.5];
+  }
+
+  /** The predators as the player hears them: where each is drawn, and whether it is out now. */
+  private threats(s: GameSession): Threat[] {
+    const threats: Threat[] = [];
+    const atRest = wolvesAtRest(this.fireside, s.state, this.fightOn?.attacking(s.tick) === true);
+    for (const h of this.hazards) {
+      if (h.kind !== 'predator' || !h.rule) continue;
+      threats.push({ id: h.rule.id, kind: 'predator', at: [h.spr.x / T, h.spr.y / T - 0.5], out: windowOpen(this.b, h.rule, s.tick) && this.wolfShown(h, s), atRest });
+    }
+    return threats;
+  }
+
   /**
    * The threat telegraph's far and near beats (NEXT.md 12 c): the prowl grows as the player comes near a drawn
    * predator, whose eyes already show in the dark; after dark a far howl now and then, and the first of a night
@@ -5284,13 +5309,8 @@ export class WorldScene extends Phaser.Scene {
    */
   private hearThreats(s: GameSession): void {
     if (!this.telegraph) return;
-    const threats: Threat[] = [];
-    for (const h of this.hazards) {
-      if (h.kind !== 'predator' || !h.rule) continue;
-      threats.push({ id: h.rule.id, kind: 'predator', at: [h.spr.x / T, h.spr.y / T - 0.5], out: windowOpen(this.b, h.rule, s.tick) && this.wolfShown(h, s) });
-    }
     const dusk = isNight(this.b, s.tick) ? lastDusk(this.b, s.tick) : null;
-    const heard = this.telegraph.hear(this.time.now, dusk, [this.player.x / T, this.player.y / T - 0.5], threats, s.state.player.chase?.hazard ?? null);
+    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), this.threats(s), s.state.player.chase?.hazard ?? null);
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;
@@ -5651,7 +5671,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** At night: eyes at the edge of the forest that close when you come near, and whispers by the ruins. */
+  /** At night: eyes at the edge of the forest that close when you come near, and whispers by the ruins. By a burning fire no whisper comes, and the eyes open beyond its reach. */
   private haunt(s: GameSession, time: number): void {
     const [px, py] = s.pos;
     for (const eye of this.eyes) {
@@ -5674,7 +5694,7 @@ export class WorldScene extends Phaser.Scene {
       this.nextEyes = time + 5000 + Math.random() * 7000;
       if (this.eyes.size < 2) this.openEyes(px, py);
     }
-    if (time >= this.nextWhisper) {
+    if (time >= this.nextWhisper && !this.fireside) {
       this.nextWhisper = time + 18_000 + Math.random() * 17_000;
       this.whisper(px, py);
     }
@@ -5684,7 +5704,7 @@ export class WorldScene extends Phaser.Scene {
     const view = this.cameras.main.worldView;
     const spots = this.eyeSpots.filter(([x, y]) => {
       const d = Math.max(Math.abs(x - px), Math.abs(y - py));
-      return d >= 5 && d <= 9 && view.contains(x * T + T / 2, y * T + T / 2);
+      return d >= 5 && d <= 9 && !(this.fireside && inReach(this.fireside, x, y)) && view.contains(x * T + T / 2, y * T + T / 2);
     });
     if (spots.length === 0) return;
     const [x, y] = pickOf(spots);
@@ -6289,8 +6309,10 @@ export class WorldScene extends Phaser.Scene {
   private playSong(s: GameSession): void {
     if (this.wasNight === undefined) return;
     const fighting = this.fightOn?.attacking(s.tick) === true;
-    const change = this.musicHold.take(musicState(signalsOf(this.b, s.state, this.wasNight, fighting)), this.time.now);
+    const state = musicState(signalsOf(this.b, s.state, this.wasNight, fighting));
+    const change = this.musicHold.take(state, this.time.now);
     if (change) sound.music(SONG_OF[change.to], crossfadeMs(change.from, change.to));
+    sound.musicLevel(musicLevel(state, this.fireside));
     // after the state is asked for, so a save that wakes into the night fetches the night's file, not the routine's
     sound.playBegan();
   }
