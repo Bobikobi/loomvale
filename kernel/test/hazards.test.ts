@@ -25,6 +25,8 @@ import {
   hpCap,
   serialize,
   step,
+  stepRuleFor,
+  walkableFor,
 } from '@game/kernel';
 
 import { loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world.js';
@@ -293,6 +295,50 @@ describe('a predator', () => {
     expect(late.state.player.hp).toBe(cap - cap / 4);
     // and in the town nothing bites, however long the player stays
     expect(move(b, late.state, [23, 7], NIGHT + 60_000).state.player.hp).toBe(cap - cap / 4);
+  });
+
+  // the owner was bitten to death by a wolf that was nowhere in the frame (24.12): a wolf with no round keeps its den
+  test('keeps its den: she passes it, walks far away, and it bites her no more', () => {
+    const den = base.map.props.find((p) => p.id === 'core/camp-wolf')!;
+    const b = world([den]);
+    const open = walkableFor(b);
+    const stepOpen = stepRuleFor(b);
+    const view = begin(b).player;
+    const off = (x: number, y: number) => Math.max(Math.abs(x - den.x), Math.abs(y - den.y));
+    const beside = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]): Tile => [den.x + dx, den.y + dy]);
+    const start = beside.find(([x, y]) => open(x, y, view) && !isSafe(b, begin(b), [x, y]))!;
+    // the shortest walk over wild ground from beside the den to a tile fifteen tiles off
+    const came = new Map<string, Tile | undefined>([[start.join(), undefined]]);
+    const queue: Tile[] = [start];
+    let end: Tile | undefined;
+    while (queue.length > 0 && !end) {
+      const [x, y] = queue.shift()!;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as Tile[]) {
+        if (came.has(`${nx},${ny}`) || !open(nx, ny, view) || !stepOpen(x, y, nx, ny) || isSafe(b, begin(b), [nx, ny])) continue;
+        came.set(`${nx},${ny}`, [x, y]);
+        queue.push([nx, ny]);
+        if (off(nx, ny) >= 15) end = [nx, ny];
+      }
+    }
+    expect(end).toBeDefined();
+    const path: Tile[] = [];
+    for (let at = end; at; at = came.get(at.join())) path.unshift(at);
+
+    let s = move(b, place(begin(b), start, NIGHT), start, NIGHT).state;
+    expect(s.player.chase).toMatchObject({ hazard: 'core/camp-wolf' });
+    let tick = NIGHT;
+    const told: GameEvent[] = [];
+    const report = (at: Tile, after: number) => {
+      tick += after;
+      const r = move(b, s, at, tick);
+      s = r.state;
+      told.push(...r.events);
+    };
+    for (const at of path.slice(1)) report(at, 400);
+    for (let i = 0; i < 40; i++) report(end!, 1000);
+    expect(told.filter((e) => e.e === 'hurt' || e.e === 'fall')).toEqual([]);
+    expect(s.player.chase).toBeNull();
+    expect(s.player.hp).toBe(hpCap(b, s));
   });
 
   test('stops at dawn: only the night counts, and a hunt that began just before it never bites', () => {
