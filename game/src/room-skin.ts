@@ -29,6 +29,8 @@ export interface RoomNight {
  * of the flicker, so the fire still moves on them.
  */
 export function skinShare(body: RoomBox, lights: readonly RoomLight[], glows: readonly RoomGlow[], night: RoomNight): number {
+  // by day, and in a room whose flames are out, there is nothing to hold
+  if (night.glow <= 0) return 1;
   let shade = 0;
   for (const l of lights) shade = Math.max(shade, shadeUnder(lights, ...nearest(body, l))[0]);
   const kept = lights.length ? 1 - night.dark * (1 - shade) : 1;
