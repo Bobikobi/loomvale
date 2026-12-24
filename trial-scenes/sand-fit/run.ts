@@ -15,7 +15,7 @@ const run = (cmd: string, args: string[]): number => {
   writeFileSync(join(out, 'out.txt'), log.join('\n'));
   return r.status ?? 1;
 };
-const code = run('python3', ['-m', 'pip', 'install', '--quiet', '--target', libs, 'numpy==2.2.6', 'scipy==1.15.3', 'pillow==11.3.0']) || run('python3', ['work/ten-strip.py']);
-for (const f of ['ten-D-600.json', 'ten-D-960.json', 'ten-choice.png', 'ten-strip.png']) if (existsSync(join(here, 'work', f))) copyFileSync(join(here, 'work', f), join(out, f));
+const code = run('python3', ['-m', 'pip', 'install', '--quiet', '--target', libs, 'numpy==2.2.6', 'scipy==1.15.3', 'pillow==11.3.0']) || run('python3', ['work/ten-fit2.py']);
+for (const f of ['ten-E.json', 'ten-E-rows.json', 'ten-E-1000.png', 'ten-E-pm.png']) if (existsSync(join(here, 'work', f))) copyFileSync(join(here, 'work', f), join(out, f));
 console.log(`fit exit ${code}, results in ${out}`);
 process.exit(code);
