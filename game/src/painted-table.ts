@@ -33,12 +33,14 @@ export function shadeTint(l: Lit, v: number): [number, number, number] {
 }
 
 /**
- * What a shadow leaves on leaves: the light table's own share per channel, the first step of `shadeTint` alone. Its red over green is there for pale stone and its warmth for a sunset's ground; on a
- * leaf both take the green away, and a shaded green tree stood brown among its neighbours at 18:30. So a crown in shade is the same green, darker and cooler. The depth (green) is the table's here too.
+ * What a shadow leaves on leaves: the light table's own share per channel, with the evening's warmth on red and blue and never red past green by it. `shadeTint` keeps more red than green for pale
+ * stone and takes green away for a sunset's ground; on a leaf both turned a shaded green tree brown among its neighbours at 18:30. The depth (green) is the table's here too.
  */
 export function leafShadeTint(l: Lit, v: number): [number, number, number] {
   const f = (c: 0 | 1 | 2): number => (l.amb[c] + l.sun[c] * l.elev * v) / (l.amb[c] + l.sun[c] * l.elev);
-  return [f(0), f(1), f(2)];
+  const s = Math.min(1, Math.max(0, 1 - v));
+  const warm = (c: 0 | 2): number => 1 + (l.warm[c] - 1) * s;
+  return [Math.max(f(0), Math.min(f(1), f(0) * warm(0))), f(1), f(2) * warm(2)];
 }
 
 /** The world a land belongs to (its hourset through the aliases): the key of its table in painted-light.json */
