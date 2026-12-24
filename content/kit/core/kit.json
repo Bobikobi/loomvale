@@ -931,7 +931,7 @@
         "file": "props/herb_plant_hours.png",
         "w": 32,
         "h": 32,
-        "frames": 7,
+        "frames": 6,
         "density": 4,
         "ramps": [
           "green",

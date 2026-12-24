@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOOM_SPREAD_MS, BLOOM_STEP_MS, Blooms, bloomDelay } from '../src/bloom';
 
-const FRAMES = 7;
+const FRAMES = 6;
 
 /** A clock the test turns by hand. */
 function clock() {
@@ -42,13 +42,13 @@ describe('a plant that opens with the hour', () => {
     ask(true);
     expect(c.waiting).toBe(FRAMES - 1);
     c.pass(2000);
-    expect(seen).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(seen).toEqual([1, 2, 3, 4, 5]);
     expect(ask(true)).toBe(FRAMES - 1);
     expect(c.waiting).toBe(0);
     seen.length = 0;
     ask(false);
     c.pass(2000);
-    expect(seen).toEqual([5, 4, 3, 2, 1, 0]);
+    expect(seen).toEqual([4, 3, 2, 1, 0]);
   });
 
   it('turns back from the frame it shows, without a jump', () => {

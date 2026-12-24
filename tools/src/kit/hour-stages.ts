@@ -1,7 +1,8 @@
 /**
  * `pnpm kit:hours`: writes the sheet of a flower that opens and closes with the hour (a node's `sprite_hours`), from the flower's own drawing.
- * Frame 0 is the closed bud, the last frame the drawing itself, and the frames between fold the petals in toward the middle.
+ * Frame 0 is the closed bud with the petals' tips showing, the last frame the drawing itself, and the frames between fold the petals in toward the middle.
  * Every pixel comes from the drawing: its own colours, on its own grid, nearest-neighbour, no smoothing. The bud is the drawing's green foot turned upward.
+ * The tool also writes the sheet's frame count into its entry of kit.json.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,12 +31,12 @@ export const FLOWERS: Record<string, Flower> = {
 };
 
 /**
- * How far each of the later frames is folded (1 = the petals straight up): spreading, wide, the lower ones half down. Before them come the bud, the bud
- * with the petals' tips showing, and the petals up and narrow. No step may jump (the owner's standing word on smooth motion).
+ * How far each of the later frames is folded (1 = the petals straight up): spreading, wide, the lower ones half down. Before them come the bud with the
+ * petals' tips showing (an all-green bud reads as a leaf, so there is none) and the petals up and narrow. No step may jump (the owner's standing word on smooth motion).
  */
 const FOLDS = [0.7, 0.36, 0.18] as const;
 
-export const FRAMES = FOLDS.length + 4;
+export const FRAMES = FOLDS.length + 3;
 
 type Px = string | undefined;
 type Grid = Px[][];
@@ -114,10 +115,9 @@ export function hourFrames(data: Uint8Array, w: number, h: number, f: Flower): U
   const body = foot.map((r, y) => r.map((c, x) => c ?? bud[y]![x]));
   // the green foot is the same pixels in every frame: it goes on last, over whatever a petal or a ring laid there
   const keepFoot = (out: Grid): Grid => out.map((r, y) => r.map((c, x) => foot[y]![x] ?? c));
-  const budded = (tips: boolean): Grid => {
+  const budded = (): Grid => {
     const out = blank(w, h);
     lay(out, body, f.ink);
-    if (!tips) return keepFoot(out);
     // the bud splits at its tip: the petals' own colour shows in its top rows
     const count = new Map<string, number>();
     for (const c of petals.flatMap((p) => p.flat())) if (c !== undefined) count.set(c, (count.get(c) ?? 0) + 1);
@@ -161,7 +161,7 @@ export function hourFrames(data: Uint8Array, w: number, h: number, f: Flower): U
     }
     return keepFoot(out);
   };
-  const grids = [budded(false), budded(true), narrow(), ...FOLDS.map((k, i) => folded(k, i === 0)), src];
+  const grids = [budded(), narrow(), ...FOLDS.map((k, i) => folded(k, i === 0)), src];
   return grids.map((g) => {
     const px = new Uint8Array(w * h * 4);
     g.forEach((row, y) => row.forEach((c, x) => {
@@ -184,12 +184,19 @@ export function hourSheet(src: PNG, f: Flower): PNG {
   return sheet;
 }
 
-const PROPS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'content', 'kit', 'core', 'props');
+const KIT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'content', 'kit', 'core');
+const PROPS = join(KIT, 'props');
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [name, f] of Object.entries(FLOWERS)) {
     const to = join(PROPS, `${name}_hours.png`);
     writeFileSync(to, PNG.sync.write(hourSheet(PNG.sync.read(readFileSync(join(PROPS, `${name}.png`))), f)));
     console.log(to);
+    // only the number in this sheet's own entry: the rest of the file stays as it is written
+    const kit = join(KIT, 'kit.json');
+    const entry = new RegExp(`("props/${name}_hours": \\{[^{}]*?"frames": )\\d+`);
+    const text = readFileSync(kit, 'utf8');
+    if (!entry.test(text)) throw new Error(`kit.json has no entry "props/${name}_hours" with "frames"`);
+    writeFileSync(kit, text.replace(entry, `$1${FRAMES}`));
   }
 }

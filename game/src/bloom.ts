@@ -5,7 +5,7 @@
  */
 import { hash } from './richground';
 
-/** How long each frame of the opening is held. Six steps of it are 1.2 s. */
+/** How long each frame of the opening is held. Five steps of it are 1.0 s. */
 export const BLOOM_STEP_MS = 200;
 /** The latest a plant starts after the hour turns. */
 export const BLOOM_SPREAD_MS = 700;

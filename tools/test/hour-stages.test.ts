@@ -24,6 +24,11 @@ describe.each(Object.entries(FLOWERS))('the frames of %s by the hour', (name, fl
     for (const f of frames) for (let i = 0; i < f.length; i += 4) expect(own.has(colour(f, i))).toBe(true);
   });
 
+  it('show the tips of the petals when closed, so a shut flower does not read as a leaf', () => {
+    const shut = new Set(Array.from({ length: src.width * src.height }, (_, i) => Buffer.from(frames[0]!.subarray(i * 4, i * 4 + 3)).toString('hex')));
+    expect(flower.petals.some((c) => shut.has(c))).toBe(true);
+  });
+
   it('keep the green foot on the same pixels', () => {
     const [, cy] = flower.heart;
     const petals = new Set(flower.petals);
