@@ -171,8 +171,21 @@ function softPx(h: number, bend: number, base: number, kind: Kind): Px[] {
   return px.map((p) => (p.r < half ? { ...p, a: p.a * 0.5 } : p));
 }
 
+/** Runs a work made in parts to its end. */
+export function whole<T>(parts: Generator<void, T>): T {
+  for (;;) {
+    const p = parts.next();
+    if (p.done) return p.value;
+  }
+}
+
 /** Every shape a thread can take (each distinct one once) and the table from what it is to its place in the list. */
 export function shapes(): { list: Shape[]; of: Map<number, number> } {
+  return made?.top === topH() ? made : whole(shapeParts());
+}
+
+/** `shapes` made a height at a time, for the load: a part is the work between two yields. */
+export function* shapeParts(): Generator<void, { list: Shape[]; of: Map<number, number> }> {
   const top = topH();
   if (made?.top === top) return made;
   const list: Shape[] = [];
@@ -203,6 +216,7 @@ export function shapes(): { list: Shape[]; of: Map<number, number> } {
       for (const base of [whole, BASES.indexOf(LINE_BASES[h >= TALL_H[0] ? 1 : 0])]) steps(softBend(h), (step) => add(h, step, true, base, 'body'));
     }
     if (h <= SPROUT_HIGH) for (const base of SPROUT_BASES) steps(Math.min(BEND_MOST, softBend(h)), (step) => add(h, step, true, base, 'sprout'));
+    yield;
   }
   // the deep blades come last, so every other shape keeps its place in the list: whole soft blades only, at the few heights they stand
   if (top > TALL_H[1]) for (const h of DEEP_H) if (h > TALL_H[1]) steps(softBend(h), (step) => add(h, step, true, BASES.indexOf(baseOf(h)), 'body'));
@@ -496,10 +510,19 @@ export function atlasLayout(width: number): { w: number; h: number; frames: Atla
 
 /** The sheet's px, RGBA: white, as see-through as the blade's cover there. The px of a frame never share a place, and frames never touch, so each is written once. */
 export function atlasPixels(a: ReturnType<typeof atlasLayout>): Uint8ClampedArray<ArrayBuffer> {
+  return whole(atlasParts(a));
+}
+
+/** how many frames of the sheet one part of the load writes, or names */
+export const ATLAS_PART = 600;
+
+/** `atlasPixels` made `ATLAS_PART` frames at a time, for the load. */
+export function* atlasParts(a: ReturnType<typeof atlasLayout>): Generator<void, Uint8ClampedArray<ArrayBuffer>> {
   // a px as one word: white, its cover the highest byte (the bytes of a word lie lowest first on everything a browser runs on)
   const d = new Uint32Array(a.w * a.h);
   const list = shapes().list;
-  for (const f of a.frames) {
+  for (const [n, f] of a.frames.entries()) {
+    if (n && n % ATLAS_PART === 0) yield;
     const to = leans(f.lean, f.h);
     const foot = (f.y + f.h - 1) * a.w + f.x;
     for (const p of list[f.shape]!.px) d[foot - p.r * a.w + inFrame(p.d + to[p.r]!)] = ((Math.round(p.a * 255) << 24) | 0xffffff) >>> 0;

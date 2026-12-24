@@ -38,7 +38,7 @@ import type { CasterCover } from './pool-casters';
 import { dryTiles, openWater, waterAtMuzzle } from './painted-wild';
 import { PaintedBlades, readBlades, type BladesLoad } from './painted-blades';
 import { DEEP_CRUMB, DEEP_STRIP, cutCrumbs, cutStrips, deepNow, grassTrialOf, setDeep, tipRows, type GrassTrial } from './grass-trial';
-import { PaintedThreads } from './painted-threads';
+import { PaintedThreads, threadSheet } from './painted-threads';
 import { ShadeCopies, bladeShade, maskRows } from './painted-blades-core';
 import type { CoverBakeAsk, CoverBaked, CoverMasksAsk, ShadeAsk, ShadeRead } from './shade-worker';
 import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoad } from './painted-cuts';
@@ -1829,6 +1829,11 @@ export class PaintedMount {
   }
 
   // ------------------------------------------------------------ scene
+
+  /** The grass's sheet in parts, before `build` asks for it: the scene runs them a few ms at a time (scenes/world.ts). */
+  *grassSheet(world: Phaser.Scene): Generator<void> {
+    if (this.bladesLoad && this.tiles && !this.hold.has('noblades') && !this.hold.has('nothreads') && world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) yield* threadSheet(world.textures);
+  }
 
   build(world: unknown): void {
     this.world = world as WorldShape;

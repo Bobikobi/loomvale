@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setDeep } from '../src/grass-trial';
 import { tooth } from '../src/painted-blades-core';
 import {
+  ATLAS_PART,
   BEND_MOST,
   CELL,
   CHUNK,
@@ -15,6 +18,7 @@ import {
   TALL_H,
   Trail,
   atlasLayout,
+  atlasParts,
   atlasPixels,
   bareMask,
   bladePx,
@@ -24,6 +28,7 @@ import {
   grassBefore,
   restName,
   seedAt,
+  shapeParts,
   shapes,
   spanOf,
   skirtSeeds,
@@ -207,6 +212,34 @@ describe('the atlas', () => {
     let lit = 0;
     for (let i = 3; i < d.length; i += 4) if (d[i]) lit++;
     expect(lit).toBe(n);
+  });
+});
+
+describe('the sheet made in parts', () => {
+  const OFF_SUM = 'ea550338c4fc13d2565767ee112a2e18b2568c2430730ccebc8c772ff5613002';
+  const DEEP_SUM = '057ae4b4396a4936668a60553eed1da3e6be540be4bda4440d6b1f7511c3e8b7';
+  afterEach(() => setDeep('off'));
+  // read off the sheet as it was made in one piece (926771bf6): the bytes and their order are the picture every blade is drawn from
+  it.each([['off', OFF_SUM], ['places', DEEP_SUM]] as const)('is the same bytes as in one piece, the patches %s', (deep, sum) => {
+    setDeep(deep);
+    const a = atlasLayout(1024);
+    const parts = atlasParts(a);
+    let n = 1;
+    let p = parts.next();
+    for (; !p.done; p = parts.next()) n++;
+    expect(n).toBe(Math.ceil(a.frames.length / ATLAS_PART));
+    expect(createHash('sha256').update(p.value).update(JSON.stringify(a.frames)).update(JSON.stringify(shapes().list)).digest('hex')).toBe(sum);
+  });
+
+  it('gives the same list of shapes when another asks for it half way', () => {
+    setDeep('places');
+    const parts = shapeParts();
+    parts.next();
+    const whole = shapes();
+    let p = parts.next();
+    while (!p.done) p = parts.next();
+    expect(p.value.list).toEqual(whole.list);
+    expect([...p.value.of]).toEqual([...whole.of]);
   });
 });
 

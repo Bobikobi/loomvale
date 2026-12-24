@@ -15,19 +15,22 @@ import {
   CHUNK,
   EDGE,
   HALF,
+  LEAN,
   LIES,
   SLOT,
   STANDING,
   topH,
   Trail,
+  ATLAS_PART,
   atlasLayout,
-  atlasPixels,
+  atlasParts,
   baseFactor,
   chunkThreads,
   footColour,
   meet,
   rowSlack,
   restName,
+  shapeParts,
   shapes,
   skirtSeeds,
   spanOf,
@@ -36,6 +39,7 @@ import {
   tints,
   runFor,
   trimKept,
+  whole,
   type Patch,
   type Seed,
   type Thread,
@@ -351,6 +355,39 @@ const sameLook = (l: Look, a: Phaser.GameObjects.Sprite, logs: number): boolean 
 const inView = (i: number, j: number, vx: number, vy: number, vw: number, vh: number): boolean =>
   (i + 1) * CHUNK.w > vx && i * CHUNK.w < vx + vw && (j + 1) * CHUNK.h + topH() > vy && j * CHUNK.h - topH() < vy + vh;
 
+/**
+ * The blades' sheet as a texture, in parts: the scene's build runs them a few ms at a time behind the title (scenes/world.ts `build`), and what it did not run is made whole when the grass is
+ * built. True once every frame is named; a sheet left half named by a scene that ended is gone on with.
+ */
+export function* threadSheet(textures: Phaser.Textures.TextureManager): Generator<void, boolean> {
+  const { list } = yield* shapeParts();
+  let tex = textures.exists(THREADS_KEY) ? textures.get(THREADS_KEY) : undefined;
+  if (tex?.has(`${list.length - 1}:${LEAN}`)) return true;
+  yield;
+  const a = atlasLayout(1024);
+  yield;
+  if (!tex) {
+    const px = yield* atlasParts(a);
+    yield;
+    const c = document.createElement('canvas');
+    c.width = a.w;
+    c.height = a.h;
+    const g = c.getContext('2d');
+    if (!g) return false;
+    // written in one go: a fill a px was 78,595 calls at load
+    g.putImageData(new ImageData(px, a.w, a.h), 0, 0);
+    yield;
+    tex = textures.addCanvas(THREADS_KEY, c) ?? undefined;
+    if (!tex) return false;
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+  for (const [n, f] of a.frames.entries()) {
+    if (n % ATLAS_PART === 0) yield;
+    if (!tex.has(f.name)) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
+  }
+  return true;
+}
+
 export class PaintedThreads {
   private world?: World;
   private x = 0;
@@ -434,26 +471,9 @@ export class PaintedThreads {
     this.x = x;
     this.y = y;
     this.land.set([x, y, this.art]);
-    if (!(world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !this.makeAtlas(world)) return false;
+    if (!(world.game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) || !whole(threadSheet(world.textures))) return false;
     // a layer is made and patched once here, so an engine that cannot says so while the blades are still on
     this.discard(this.sheet(1, GROUND_DEPTH));
-    return true;
-  }
-
-  private makeAtlas(world: World): boolean {
-    if (world.textures.exists(THREADS_KEY)) return true;
-    const a = atlasLayout(1024);
-    const c = document.createElement('canvas');
-    c.width = a.w;
-    c.height = a.h;
-    const g = c.getContext('2d');
-    if (!g) return false;
-    // written in one go: a fill a px was 78,595 calls at load
-    g.putImageData(new ImageData(atlasPixels(a), a.w, a.h), 0, 0);
-    const tex = world.textures.addCanvas(THREADS_KEY, c);
-    if (!tex) return false;
-    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    for (const f of a.frames) tex.add(f.name, 0, f.x, f.y, f.w, f.h);
     return true;
   }
 
