@@ -87,10 +87,45 @@ describe('a standing thing sweeps an oval footprint, so a light level with it la
     for (const end of [oval[0]!, oval[oval.length - 1]!]) expect(end).toBeLessThan(block[0]! * 0.65);
   });
 
-  test('from every side it lies inside the block', () => {
+  /** the share at a texel of the land, 0 outside the shadow's box */
+  const at = (sh: NonNullable<ReturnType<typeof herShade>>, x: number, y: number): number => (x < sh.x || y < sh.y || x >= sh.x + sh.w || y >= sh.y + sh.h ? 0 : sh.s[(y - sh.y) * sh.w + x - sh.x]!);
+
+  test('from every side each of its texels lies in the block', () => {
     for (let turn = 0; turn < 16; turn++) {
-      const block = rows(false, turn);
-      for (const [y, n] of rows(true, turn)) expect(n, `turn ${turn}, row ${y}`).toBeLessThanOrEqual(block.get(y) ?? 0);
+      const block = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0)!;
+      const oval = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0, undefined, false, true)!;
+      let out = 0;
+      for (let y = oval.y; y < oval.y + oval.h; y++) for (let x = oval.x; x < oval.x + oval.w; x++) if (at(oval, x, y) > 0 && at(block, x, y) === 0) out++;
+      expect(out, `turn ${turn}`).toBe(0);
     }
+  });
+
+  test('two posts far apart keep each its own foot, as one post alone does', () => {
+    const two = new Uint8Array(w * h);
+    const one = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x < 3 || x >= w - 3) two[y * w + x] = 1;
+      if (x < 3) one[y * w + x] = 1;
+    }
+    // straight away from the light, so the posts' shadows never meet
+    const sun = nightSun(4, 0.5, 1, true);
+    const both = herShade({ ...r, count: 6 * h }, sun, two, 0, undefined, false, true)!;
+    const alone = herShade({ ...r, count: 3 * h }, sun, one, 0, undefined, false, true)!;
+    for (let y = both.y; y < both.y + both.h; y++) for (let x = r.x - 2; x < r.x + 6; x++) expect(at(both, x, y), `${x},${y}`).toBe(at(alone, x, y));
+  });
+
+  test('its far end still runs down to nothing under a light from the corner', () => {
+    // a wide top row, so the end of the shadow is wide
+    const flag = new Uint8Array(mask);
+    for (let y = 0; y < 5; y++) flag.fill(1, y * w, (y + 1) * w);
+    const sun = nightSun(2, 1, 1, true);
+    const sh = herShade({ ...r, count: flag.reduce((a, b) => a + b, 0) }, sun, flag, 0, undefined, false, true)!;
+    let far = -Infinity;
+    let end = 99;
+    for (let y = 0; y < sh.h; y++) for (let x = 0; x < sh.w; x++) {
+      const v = sh.s[y * sh.w + x]!;
+      if (v > 0 && x + y > far) [far, end] = [x + y, v];
+    }
+    expect(end).toBeLessThanOrEqual(2);
   });
 });
