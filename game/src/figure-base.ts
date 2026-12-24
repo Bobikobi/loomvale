@@ -3,7 +3,7 @@
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, PublicState } from '@game/kernel';
-import { type ClipSprites, clipFor, gaitPose, gaitSheets, loopFrame, viewOf, type Found } from './clips';
+import { type ClipSprites, clipFor, gaitPose, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { wornSetSheet } from './walking';
 
@@ -81,7 +81,7 @@ export function figureSheets(bundle: Bundle, state: PublicState, search: string)
 /** The sheets whose light maps are fetched before she can show them (normal-maps.ts `ahead`): the walk every way round, the other stands, then her other gaits. */
 export function litSheets(bundle: Bundle, state: PublicState, search: string): string[] {
   const own = figureSheets(bundle, state, search);
-  const gaits = isBaseFigure(bundle, state, search) ? gaitSheets(bundle.sprites as ClipSprites, state.player.race).map(([key]) => key) : [];
+  const gaits = isBaseFigure(bundle, state, search) ? raceClips(bundle.sprites as ClipSprites, state.player.race).filter(([, info]) => isGaitSheet(info)).map(([key]) => key) : [];
   const first = own.filter((key) => gaits.includes(key));
   return [...new Set([...first, ...own, ...gaits])];
 }

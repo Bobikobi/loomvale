@@ -124,7 +124,7 @@ function harness({ omitAltSide = false } = {}) {
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
     momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
-    normals: { of: vi.fn(() => ({})) },
+    normals: { of: vi.fn(() => ({})), ahead: () => undefined, awaited: () => false, pump: () => undefined },
     // no GPU: the night's pools, made at the first dark hour, lay nothing here
     renderer: {}, campArt: new Map(), bowls: [],
   });
