@@ -1,0 +1,4 @@
+## 2026-12-24 ✅ A wolf that keeps its den hunts only inside its reach: a step out ends the hunt
+- **Tried:** a kernel test that walks fifteen tiles from the camp's den wolf. Red on develop: the hunt bit by the clock wherever she was, while the wolf, having no round, is never drawn running (`world.ts` `placePredators`), so the bites came from nothing in sight and four of them felled her.
+- **The rule:** a predator with no `round` hunts only inside its `reach`; a step out ends it as an outrun hunt ends (the same `safe` event, the refill given once), and the outing goes on. A predator with a round is drawn running and hunts as before (G34).
+- **Kernel 0.64.0, a replay break** (`REPLAY_BREAKS`): an older log was bitten out there. **Model:** Claude Sonnet 5.6. **Test:** `kernel/test/hazards.test.ts`.

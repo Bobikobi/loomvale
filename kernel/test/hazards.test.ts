@@ -343,6 +343,33 @@ describe('a predator', () => {
     expect(s.player.hp).toBe(hpCap(b, s));
   });
 
+  test('out of a den its hunt is over as an outrun one: what it took comes back once, and the walk goes on', () => {
+    const b = world([wolf(8, 22)]);
+    const cap = hpCap(b, begin(b));
+    const s = move(b, place(begin(b), at, NIGHT), at, NIGHT).state;
+    const bitten = move(b, s, at, NIGHT + 4500).state;
+    expect(bitten.player.hp).toBe(cap / 2);
+    const out = move(b, bitten, [4, 22], NIGHT + 4900);
+    expect(out.events).toContainEqual({ e: 'safe', id: 'test/wolf', bitten: true });
+    expect(out.state.player.chase).toBeNull();
+    expect(out.state.player.hp).toBe((cap * 3) / 4);
+    // wild ground: what was gathered on the way is not home yet
+    expect(out.state.player.outing).not.toBeNull();
+    const home = move(b, place(out.state, [21, 7], NIGHT + 5000), [22, 7], NIGHT + 5400);
+    expect(home.events.filter((e) => e.e === 'safe')).toEqual([]);
+    expect(home.state.player.hp).toBe((cap * 3) / 4);
+    expect(home.state.player.outing).toBeNull();
+  });
+
+  test('a predator with a round runs after her: its hunt holds outside its reach', () => {
+    const round: Prop = prop('test/roamer', 8, 22, { kind: 'predator', window: ['night'], reach: 3, round: [[8, 22], [9, 22], [9, 23], [8, 23]] });
+    const b = world([round]);
+    let s = place(begin(b), at, NIGHT);
+    s.player.chase = { hazard: 'test/roamer', since: NIGHT, bites: 0 };
+    s = move(b, s, [4, 22], NIGHT + 400).state;
+    expect(s.player.chase).toMatchObject({ hazard: 'test/roamer' });
+  });
+
   test('stops at dawn: only the night counts, and a hunt that began just before it never bites', () => {
     const b = world([wolf(8, 22)]);
     const cap = hpCap(b, begin(b));
