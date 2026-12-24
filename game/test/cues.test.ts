@@ -208,6 +208,7 @@ async function eventsWithoutVisibleCue(sounds: EventSounds): Promise<string[]> {
     discover: { e: 'discover', item },
     riddle: { e: 'riddle', quest: 'core/a-coin-for-maru' },
     learn: { e: 'learn', recipe: 'core/herb-tea' },
+    node: { e: 'node', node: `${Object.keys(bundle.schools)[0]}/${Object.values(bundle.schools)[0]!.nodes[0]!.id}`, cost: 1 },
     restore: { e: 'restore', restore: 'core/arch-way' },
     build: { e: 'build', camp: 'core/campfire' },
     eat: { e: 'eat', item, hp: 1 },
