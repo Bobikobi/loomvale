@@ -3,7 +3,10 @@
  * an error. The proof is the pool run over a walk: what it stamps is what a pool stamps that never asked for the card.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PaintedPool } from '../src/painted-pool';
+import { PAINTED_LIGHTS, lightNow, momentLevel, poolGroundDistance } from '../src/light';
+import { momentPool } from '../src/moment-light';
+import { PaintedPool, type PoolLight } from '../src/painted-pool';
+import type { BoxInputs } from '../src/pool-box';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -189,5 +192,25 @@ describe("the lights' boxes without the card", () => {
     c.state.ready = false;
     for (let i = 4; i < 8; i++) card.frame(i);
     expect(card.pool.counters.fill).toBe(fill);
+  });
+});
+
+describe("a moment's light on the card", () => {
+  it('is filled on its own curve, and no other box with it', () => {
+    const r = rig(true);
+    const c = fakeCard();
+    const asked: BoxInputs[] = [];
+    r.card({ ...c, fill: (_target: unknown, _box: unknown, p: BoxInputs) => { asked.push(p); return true; } });
+    for (let i = 0; i < 4; i++) r.frame(3);
+    asked.length = 0;
+    const [view, lights, world] = sceneAt(3) as Parameters<PaintedPool['update']>;
+    r.pool.update(view, [...lights, momentPool(100, 90) as PoolLight], world);
+    expect(asked).toHaveLength(1);
+    const { size, stamp } = asked[0]!;
+    const R = Math.round(lightNow(PAINTED_LIGHTS.moment, 0).radius);
+    const own = (x: number, y: number) => Math.round(momentLevel(poolGroundDistance(x, y, size / 2), R) * 255);
+    for (const x of [size / 2, size * 0.6, size * 0.7, size * 0.8].map(Math.floor)) expect(stamp[(size / 2) * size + x], `texel ${x}`).toBe(own(x, size / 2));
+    expect(own(Math.floor(size * 0.6), size / 2)).toBeLessThan(255);
+    expect(r.pool.counters.boxCard).toBeGreaterThan(0);
   });
 });

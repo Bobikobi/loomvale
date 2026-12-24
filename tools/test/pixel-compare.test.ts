@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { newState, step, walkableFor } from '@game/kernel';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, VIEW_AWAY } from '../src/pixel-compare';
+import { BISECT_LEVELS, clockHoldScript, compareRuns, DEFAULT_CONTROLS, diffPixels, EXTRA_SCENES, FREEZE_HOLDS, FROZEN_CLOCK, gridOf, judge, knownHolds, parseArgs, PixelRunError, rgba, SCENES, STEPPED_CLOCK, spotLine, spotsOf, type SceneResult, TWEEN_PIN, unexplainedPixels, usableControls, WALK_MIN_TILES, waterMissed, VIEW_AWAY } from '../src/pixel-compare';
 import { stillSceneWrite } from '../src/still-scene';
 import { loadBundle } from './helpers/world';
 
@@ -372,12 +372,21 @@ describe('the walk scenes', () => {
     const free = walkableFor(b);
     const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as const;
     const walks = EXTRA_SCENES.filter((s) => s.walk);
-    expect(walks.map((s) => s.id)).toEqual(['mx', 'my']);
+    expect(walks.map((s) => s.id)).toEqual(['mx', 'my', 'we']);
     for (const s of walks) {
       const [dx, dy] = way[s.walk!.key];
       for (let k = 0; k <= WALK_MIN_TILES + 2; k++) expect(free(s.tile[0] + k * dx, s.tile[1] + k * dy, r.state.player)).toBe(true);
     }
   });
+});
+
+test('a walk that must bring water into view is refused when it shows none, or shows some from the start', () => {
+  expect(waterMissed(0, 2)).toBeNull();
+  expect(waterMissed(0, 0)).toMatch(/no water/);
+  expect(waterMissed(1, 2)).toMatch(/before the walk/);
+  // a build from before the count is not asked
+  expect(waterMissed(null, null)).toBeNull();
+  expect(EXTRA_SCENES.filter((s) => s.waterComes).map((s) => s.id)).toEqual(['we']);
 });
 
 describe('the tweens of a frozen run', () => {
