@@ -1,6 +1,6 @@
 /**
- * The first effects of the valley (DECISIONS 2026-11-23, the SpriteCast trial's CC0 pack): a spark on a landed hit, a starburst on a
- * bite or a critical blow, a puff of dust where a jump or a thrown stone lands, and a camp fire's own flame. Four sheets of PVFX
+ * The first effects of the valley (DECISIONS 2026-11-23, the SpriteCast trial's CC0 pack): a spark on a landed hit, a starburst on the
+ * player's critical blow, a puff of dust where a jump or a thrown stone lands, and a camp fire's own flame. Four sheets of PVFX
  * Foundry (CC0 1.0, Pixel VFX Studio), laid at the rich scale, 64 art pixels to a tile; `game/public/fx/pvfx/SOURCE.md` names where
  * each came from.
  *
