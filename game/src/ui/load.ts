@@ -74,8 +74,8 @@ export function turnedHeavy(memory: { band?: LoadBand }, band: LoadBand): boolea
 /** A full bag, as the kernel words it on a refusal or a find left behind. */
 export const FULL_BAG = /bag is (too )?full|^Bag full/i;
 
-/** A thing that found no room in the bag, as the kernel words it, with places still free or none. */
-export const NO_ROOM = new RegExp(`${FULL_BAG.source}|^No room for `, 'i');
+/** A refusal for want of room in the bag, as the kernel words it, with places still free or none. */
+export const NO_ROOM = /bag is (too )?full|^No room for |bag has no room/i;
 
 /**
  * Whether the bag has just become full by something going in: true once per filling, and again only after room was

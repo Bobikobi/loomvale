@@ -808,6 +808,8 @@ export class UI {
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {
+    // a refusal has no event to sound for it; what a step left behind is sounded by its event (feedback.ts)
+    if (NO_ROOM.test(text)) sound.sfx('bag');
     this.queueToast({ lines: [text], tone, ...(icon ? { icon } : {}) });
     this.runBand();
   }
@@ -835,7 +837,6 @@ export class UI {
   /** A toast joins the line (toasts.ts): two at most stand at once, a bad one goes ahead, and none is dropped. */
   private queueToast(t: Toast): void {
     if (t.lines.some((l) => FULL_BAG.test(l))) flashFull(this.hud);
-    if (t.lines.some((l) => NO_ROOM.test(l))) sound.sfx('bag');
     const el = h('div', { class: `toast ${t.tone}` }, t.icon ? sprite(app.bundle, t.icon, 1) : null, h('span', { class: 'toast-text' }, t.lines.join('\n')));
     this.band.add(el, { urgent: urgent(t), read: readTime(t) });
   }

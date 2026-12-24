@@ -36,7 +36,7 @@ test('a refusal for want of room rustles, and another refusal does not', () => {
   const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
   const ui = Object.assign(Object.create(UI.prototype) as object, { hud: { querySelector: () => null }, band: { add() { /* not looked at */ } }, runBand() { /* not looked at */ } }) as unknown as UI;
   app.bundle = {} as typeof app.bundle;
-  for (const line of ['Your bag is full.', 'No room for the log.', 'No room for what is here.', 'Bag full - 2 Log left behind', 'Your bag is too full.']) {
+  for (const line of ['Your bag is full.', 'No room for the log.', 'No room for what is here.', 'Your bag has no room for that. Make room first.', 'Your bag is too full.']) {
     sfx.mockClear();
     ui.toast(line, 'bad');
     expect(sfx.mock.calls, line).toEqual([['bag']]);
@@ -44,6 +44,8 @@ test('a refusal for want of room rustles, and another refusal does not', () => {
   sfx.mockClear();
   ui.toast('Too heavy to carry more. Lighten the load first.', 'bad');
   ui.toast('Heavy going.');
+  // a find left behind is sounded by its event, inside the batch's own plan
+  ui.toast('Bag full - 2 Log left behind', 'bad');
   expect(sfx).not.toHaveBeenCalled();
 });
 
@@ -52,7 +54,7 @@ test('only a full bag shows "Full": a thing too large for the places left has it
   expect(NO_ROOM.test('No room for the log.')).toBe(true);
 });
 
-test('the filling, its toast and its event are one rustle', () => {
+test('the filling and what it left behind are one rustle', () => {
   expect(EVENT_SOUNDS.bag_full).toEqual({ sfx: 'bag' });
   expect(MIN_GAP_MS.bag).toBe(1000);
   expect(gapAllows('bag', 1300, 1000)).toBe(false);
