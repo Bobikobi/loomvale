@@ -8,12 +8,12 @@
  * fight changes (her health, a drop, `player.fight`) is saved or sent: the server never sees it. The wolf is mirrored by tile from the
  * hazard's own round, so the hazard keeps steering it. The hazard's own bite stays on exactly as today, so her health, falls and saves are
  * unchanged (DECISIONS 2026-12-15): the fight adds only her strikes at the wolf (its health, the bar, the flash, the hit-stop, the words).
- * The wolf's own fight attacks fall on the private copy, which is topped up each pulse, and are never applied or shown, so no bite lands twice.
+ * The wolf's own fight attacks pass her by on the private copy (she is held in the kernel's mercy), so no bite lands twice and none takes her blow away.
  * No Phaser: the scene feeds a frame and draws the events it gets back.
  */
 import {
   type Bundle, type FightInput, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
-  fightCreature, fightPlayer, fightTick, hazardsOf, hpCap, predatorAt, windowOpen,
+  fightCreature, fightPlayer, fightTick, hazardsOf, predatorAt, windowOpen,
 } from '@game/kernel';
 
 /** The account id the one local player fights under. */
@@ -117,13 +117,16 @@ export class FightOn {
     const from = Math.max(this.pulse + 1, pulse - CATCH_UP + 1);
     for (let t = from; t <= pulse; t++) {
       this.mirror(w, pub, ms);
+      // the wolf's bite is the hazard's, not the fight's: landing on the copy it would stagger her, and the blow under way would be lost unseen
+      const own = w.players[FIGHT_PLAYER];
+      if (own) own.cooldowns.mercy = t + 1;
       const inputs = this.pending.filter((i) => i.tick <= t);
       this.pending = this.pending.filter((i) => i.tick > t);
       const r = fightTick(b, w, inputs, t);
       this.world = r.world;
-      // her private copy never goes down: the wolf's bite is the hazard's, not the fight's
+      // what is left to stagger her is her own breath running out, which the screen does not show either: the next press counts
       const me = r.world.players[FIGHT_PLAYER];
-      if (me) { me.state.player.hp = hpCap(b, me.state); me.stagger = 0; }
+      if (me) me.stagger = 0;
       for (const [id, f] of Object.entries(r.world.creatures)) this.health.set(id, f.health);
       for (const e of r.events) {
         if (e.e === 'foe_fall') this.fell(e.foe);
