@@ -29,6 +29,11 @@ export function slotContent(b: Bundle, slotId: string): PlaceInfo | undefined {
  */
 export const isVacantPost = (b: Bundle, slot: Slot): boolean => slot.kind === 'npc' && slot.reserved === undefined && slotContent(b, slot.id) === undefined;
 
+/** Slots that show nothing for now, with the reason: their houses get a use in the owner's talk (the manager, 20.12). The name over a building (building-names.ts) and the chart (mapPlaceLabel) both ask this list. Take a slot off this list when its use is decided. */
+export const NAME_HELD: Readonly<Record<string, string>> = {
+  'core/town-edge': 'its two houses have no decided use yet; nothing is shown, its label "Ruined house" included',
+};
+
 /** Slots nothing fills yet: fog, and a sign that invites a creator. */
 export function emptySlots(b: Bundle): Slot[] {
   return b.map.slots.filter((s) => s.kind !== 'camp' && s.kind !== 'area' && !slotContent(b, s.id));
@@ -58,10 +63,10 @@ export function chunkKey(x: number, y: number): string {
 /**
  * A place's name on the map: the slot's own label, or the content's title for a
  * place. People and plain ground stay unnamed unless the map names them, so a
- * trader is not a landmark.
+ * trader is not a landmark. A held name (NAME_HELD) is not on the chart either.
  */
 export function mapPlaceLabel(b: Bundle, slot: Slot): string | undefined {
-  if (isVacantPost(b, slot)) return undefined;
+  if (isVacantPost(b, slot) || NAME_HELD[slot.id] !== undefined) return undefined;
   if (slot.label) return slot.label;
   if (slot.kind === 'resource' || slot.kind === 'npc') return undefined;
   return slotContent(b, slot.id)?.title;
