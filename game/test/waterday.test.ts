@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { DAY, dayBody, dayCover, type DayNumbers } from '../src/waterday';
-import { RIM, STILL, STILL_FS, stillFs } from '../src/waterstill';
+import { lightRowsOf, litAt } from '../src/painted-table';
+import { RIM, STILL, STILL_FS, stillFs, stillLightOf } from '../src/waterstill';
 
 const THING = [STILL.wet.thing - 1, STILL.wet.thing + 1.5] as const;
 /** what the shader does, without its comments and its spaces */
@@ -39,6 +40,15 @@ describe('the lake by day', () => {
       expect(before.slice(before.lastIndexOf('if ('))).toMatch(/^if \(uNightK > 0\.0\) \{/);
     }
     expect(STILL_FS).toContain('if (uNightK > 0.0) rip = ripple(a, t, W)');
+  });
+
+  test("its colour keeps the water's hue at a low sun, and is the picked one at its own hour", () => {
+    expect(STILL_FS).toContain('add += uLight * (wCol * uHold * wCover + ');
+    const at = (minute: number) => stillLightOf(litAt(lightRowsOf({ id: 'valley-v1', hourset: 'river' }), minute)).hold;
+    for (const k of at(780)) expect(k).toBeCloseTo(1, 9);
+    const late = at(1050);
+    expect(late[0]).toBeLessThan(0.95);
+    expect(late[2]).toBeGreaterThan(1.05);
   });
 
   test('brings no uniform and no texture of its own', () => {
