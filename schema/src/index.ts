@@ -416,6 +416,14 @@ export const ResourceBody = Type.Object(
       }),
     ),
     sprite_empty: Type.Optional(SpriteRef),
+    sprite_empty_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
+      }),
+    ),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
@@ -2404,6 +2412,11 @@ const MapSlot = Type.Object(
         description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
       }),
     ),
+    tiles_for: Type.Optional({
+      ...Id,
+      description:
+        "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
+    }),
   },
   { additionalProperties: false },
 );

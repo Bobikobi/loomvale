@@ -24,6 +24,7 @@ export interface Ratchet {
 /** The registered shrink-only lists. Empty for now: SIXTEEN_PX_LEFT of tools/src/kit/rich.ts joins once that file is on develop. */
 export const RATCHETS: readonly Ratchet[] = [
   { name: 'race-height known-off', file: 'docs/design/frames/race-height-2026-12-15/known-off.json', read: 'json-keys', instruction: 'redraw the sheet at its race\'s height' },
+  { name: 'approved drawings no player meets', file: 'tools/src/kit/approved-gaps.json', read: 'json-keys', instruction: 'let the game choose the approved drawing (game/test/approved-reaches-player.test.ts)' },
   { name: 'twins waiting', file: 'tools/src/twins-waiting.json', read: 'json-keys', instruction: 'keep copies of one drawing more than 11.5 tiles apart, or place another drawing' },
 ];
 

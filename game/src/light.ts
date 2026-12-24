@@ -928,14 +928,12 @@ export function poolSun(dx: number, dy: number, radius: number, alpha: number, g
 }
 
 /**
- * The sun shaft (LIGHTING section 3 C): one band a tile wide along the sun's line, `#f8de62` added at 6%, in the low
- * sun of the late afternoon and only on a day with cloud, where the light comes through between clouds. Dust motes
- * drift in it (with motion on). Its strength rises from `from` to full by `full`.
+ * The sun dust (LIGHTING section 3 C): motes that drift along one line of the sun, `width` tiles wide, from `from` in the late afternoon of a
+ * day with cloud. The band of light once drawn under them is off (DECISIONS 2026-12-23): only the dust shows the line.
  */
-export const SHAFT = { tint: 0xf8de62, pct: 6, width: 1, from: 15 * 60 + 30, full: 16 * 60 + 30 } as const;
+export const SUN_DUST = { width: 1, from: 15 * 60 + 30 } as const;
 
-/** The shaft's alpha at a minute: nothing with the sun down, on a clear day, or before the late afternoon. */
-export function shaftAt(minute: Minute, sunUp: boolean, cloudy: boolean): number {
-  if (!sunUp || !cloudy || minute < SHAFT.from) return 0;
-  return (SHAFT.pct / 100) * Math.min(1, (minute - SHAFT.from) / (SHAFT.full - SHAFT.from));
+/** Whether the sun dust drifts at a minute: not with the sun down, on a clear day, under an overcast sky (rain and fog: the sun is behind the weather), or before the late afternoon. */
+export function sunDustAt(minute: Minute, sunUp: boolean, cloudy: boolean, overcast: boolean): boolean {
+  return sunUp && cloudy && !overcast && minute > SUN_DUST.from;
 }

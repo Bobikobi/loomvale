@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.58.0';
+export const KERNEL_VERSION = '0.61.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -27,6 +27,9 @@ export const SMALL_CELLS_KERNEL = '0.53.0';
 
 /** The first kernel where a flame hurts on its own tile (G32): a log with a stay on a lit tile replays differently from before it (a replay break). */
 export const FLAME_TOUCH_KERNEL = '0.54.0';
+
+/** The first kernel whose weather is the world's, one sky for every player (sky.ts): before it each player's own key drew it, so a reed picked in the rain replays differently (a replay break). */
+export const ONE_SKY_KERNEL = '0.61.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;
@@ -94,6 +97,12 @@ export interface NodeState {
   taken?: number;
 }
 
+/** A find that comes once a player and the spot that gave it: a wake pocket's own spot, or a searchable that comes `once`. */
+export interface OnceFind {
+  spot: string;
+  item: string;
+}
+
 /**
  * What one outing has brought in so far (G33): the player's account of a walk
  * from the last safe place. A fall takes this out of the bag and lays it where the body fell, as a `Pack`, and nothing else.
@@ -109,6 +118,8 @@ export interface Outing {
   bitten?: string[];
   /** places first found on this outing and not yet counted (G63): they join `Player.explored` when it ends safe, and a fall drops them */
   found?: string[];
+  /** finds that come once, taken on this outing and still in the bag: a fall lays them in the pack, and from there they go back to their spot */
+  once?: OnceFind[];
 }
 
 /**
@@ -126,6 +137,8 @@ export interface Pack {
   drops?: (string | null)[];
   /** uses already taken from a tool in it, by item, as the bag held them (`Player.wear`): they come back with its last unit */
   wear?: Record<string, number>;
+  /** the finds in it that come once: what still lies in it when its day ends goes back to its spot */
+  once?: OnceFind[];
   /** the tick it is gone from: the fall's tick plus a game day (`day_length_ms`) */
   until: number;
   /** the spoilage clocks of its hunt goods, as they were in the bag (the awake clock): they run on while it lies and come back with the goods */
@@ -396,6 +409,8 @@ export interface State {
   /** the map frame the tiles of this state are in (`map.frame`); absent reads as 1, and `adaptState` shifts a state of an earlier frame */
   frame?: number;
   tick: number;
+  /** the number the world's sky has on this player's day 0 (sky.ts); absent reads 0, and below 0 on a day from before the world had one sky */
+  sky?: number;
   player: Player;
   nodes: Record<string, NodeState>;
   /** what each searchable the player has searched holds, by searchable id; a save from before kernel 0.17 has none and reads as empty */
@@ -742,6 +757,12 @@ export function packDrops(pack: Pack): readonly (string | null)[] {
 export function mergeWear(uses: number, a: number, b: number): { wear: number; spent: boolean } {
   const total = a + b;
   return total >= uses ? { wear: total - uses, spent: true } : { wear: total, spent: false };
+}
+
+/** The finds that come once among what is left of their kinds (`left`, by item): a kind's units are not told apart, so the last ones are taken to be the finds. */
+export function onceLeft(finds: readonly OnceFind[] | undefined, left: Readonly<Record<string, number>>): OnceFind[] {
+  const seen: Record<string, number> = {};
+  return (finds ?? []).filter(({ item }) => (seen[item] = (seen[item] ?? 0) + 1) <= (left[item] ?? 0));
 }
 
 /** The key of a tile in `player.ground`. */

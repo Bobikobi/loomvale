@@ -163,6 +163,30 @@ function testsReadingDocs(paths: string[], readTests: ReadTestSources): string[]
   return unique(matches);
 }
 
+/** An extension's own files and a creator's own kit folder; the core kit is not one. */
+const CREATOR_CONTENT = /^content\/(?:extensions\/|kit\/(?!core\/)[^/]+\/)/;
+/**
+ * A test that reads the repository's own content, by the calls and paths it names. A test that only takes the whole world
+ * from `tools/test/helpers/world.ts` to play the rules on it is not a content test: those are most of the suite, so with
+ * them a creator would wait nearly as long as for all of it. CI runs them.
+ */
+const READS_CONTENT = /\brunCheck\(\s*\)|\brunRepoCheck\(|\bloadAll\(\s*\)|\breadBoard\(|\bCONTENT_DIR\b|['"`]content(?:['"`]|\/['"`$])|content\/(?:extensions|kit)\/|generated\/(?:bundle|cast-scale)/;
+
+function contentRuns(readTests: ReadTestSources): TestRun[] {
+  const reason = 'every changed file is an extension or a creator kit: the check and the tests that read the content';
+  const tests = unique([...readTests()].filter(([, source]) => READS_CONTENT.test(source)).map(([path]) => path));
+  const root = tests.filter((path) => !path.startsWith('web/'));
+  const web = tests.filter((path) => path.startsWith('web/')).map((path) => path.slice(4));
+  const runs: TestRun[] = [
+    { id: 'content:check', command: 'pnpm', args: ['check'], reason },
+    // some of the tests import the bundle, which a fresh clone has not built
+    { id: 'content:bundle', command: 'pnpm', args: ['bundle'], reason },
+  ];
+  if (root.length > 0) runs.push({ id: 'root:content', command: 'pnpm', args: ['exec', 'vitest', 'run', ...root, '--maxWorkers=1'], reason });
+  if (web.length > 0) runs.push({ id: 'web:content', command: 'pnpm', args: ['--filter', '@game/web', 'exec', 'vitest', 'run', ...web, '--maxWorkers=1'], reason });
+  return runs;
+}
+
 function unique(paths: readonly string[]): string[] {
   return [...new Set(paths)].sort();
 }
@@ -178,6 +202,7 @@ export function routeChangedTests(changedPaths: readonly string[], stage: Stage,
   const paths = unique(changedPaths);
   if (stage === 'all') return allRuns('stage all runs every Vitest suite');
   if (paths.length === 0) return [];
+  if (paths.every((path) => CREATOR_CONTENT.test(path))) return contentRuns(readTests);
 
   const packages = new Set<string>();
   const relatedRoot: string[] = [];
@@ -275,7 +300,7 @@ export function parseStage(argv: readonly string[]): { stage: Stage; planOnly: b
 
 /** The files this branch changed since it left develop (the merge base, so what landed on develop since is not counted), with the uncommitted and the new ones. */
 export function changedPaths(root = process.cwd()): string[] {
-  const tracked = execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMRD', '--merge-base', 'origin/develop', '--'], { cwd: root, encoding: 'utf8' });
+  const tracked = execFileSync('git', ['diff', '--name-only', '--no-renames', '--diff-filter=ACMRD', '--merge-base', 'origin/develop', '--'], { cwd: root, encoding: 'utf8' });
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
   return unique([...tracked.split('\n'), ...untracked.split('\n')].filter(Boolean));
 }
