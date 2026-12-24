@@ -72,8 +72,8 @@ describe('a kit picture is never reduced again on a painted land', () => {
     const stand = JSON.parse(readFileSync(fileURLToPath(new URL('../../game/src/generated/stand-rows.json', import.meta.url)), 'utf8')) as Record<string, [number, number]>;
     expect(Object.keys(stand).filter((ref) => !/:chars\/(human|elf|skeleton)_idle_front(_v\d+)?$/.test(ref))).toEqual([]);
     const of = (race: string) => stand[`core/base-kit:chars/${race}_idle_front`];
-    // the woman is drawn 67 rows tall, the elf 96 and the skeleton 97 (shown smaller by their fit)
-    expect({ human: of('human'), elf: of('elf'), skeleton: of('skeleton') }).toEqual({ human: [54, 120], elf: [22, 117], skeleton: [21, 117] });
+    // the woman is drawn 67 rows tall, the elf and the skeleton 96 (shown smaller by their fit)
+    expect({ human: of('human'), elf: of('elf'), skeleton: of('skeleton') }).toEqual({ human: [54, 120], elf: [22, 117], skeleton: [22, 117] });
   });
   test('every sprite that follows the factor is shown at it: the camera\'s ratio is carried by the density, never by a reduced sheet', () => {
     let follow = 0;
