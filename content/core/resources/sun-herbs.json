@@ -9,7 +9,7 @@
     {
       "id": "core/sunleaf",
       "name": "Sunleaf",
-      "description": "Opens from noon until dark, where the mist is thin.",
+      "description": "Opens at noon and shuts at dark.",
       "kind": "material",
       "rarity": "uncommon",
       "class": "plant",

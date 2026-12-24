@@ -212,14 +212,21 @@ describe("the north meadow's mote", () => {
   });
 });
 
-describe('the bridge draws the mist back (criterion 4)', () => {
+/** The bundle with a restore that draws the mist back, as the old bridge did until the owner's word of 21.12.2026: the valley's mist stays until its quests end, so no content does it now. */
+const drawing = (): Bundle => ({ ...b, restores: { ...b.restores, 'core/old-bridge': { ...b.restores['core/old-bridge']!, mist: 14 } } });
+
+test('nothing mended in the valley draws the mist back (DECISIONS 2026-12-21)', () => {
+  for (const [id, r] of Object.entries(b.restores)) expect(r.mist, id).toBeUndefined();
+});
+
+describe('a mend that draws the mist back (criterion 4)', () => {
   const mended = (pocket: string): State => {
     const fresh = started(pocket);
     return { ...fresh, player: { ...fresh.player, restored: ['core/old-bridge'] } };
   };
 
   test.each(POCKETS)('%s: a mended bridge clears at least 13 tiles around the middle of its slot, all three wake tiles inside', (id) => {
-    const clears = mistClears(b, mended(id));
+    const clears = mistClears(drawing(), mended(id));
     // the bridge's slot read from the map (the painted valley moved it, public #919): its middle tile, as mistClears takes it
     const slot = findSlot(b.map, b.restores['core/old-bridge']!.place.slot)!;
     const bridge = clears.find((c) => c.x === slot.x + Math.floor(slot.w / 2) && c.y === slot.y + Math.floor(slot.h / 2))!;
@@ -247,8 +254,8 @@ describe('the bridge draws the mist back (criterion 4)', () => {
 
   test('a reload keeps it: the same save gives the same clears; an unmended save has none of it', () => {
     const m = mended('core/west-bank');
-    expect(mistClears(b, JSON.parse(JSON.stringify(m)) as State)).toEqual(mistClears(b, m));
-    expect(mistClears(b, started('core/west-bank'))).toHaveLength(1);
+    expect(mistClears(drawing(), JSON.parse(JSON.stringify(m)) as State)).toEqual(mistClears(drawing(), m));
+    expect(mistClears(drawing(), started('core/west-bank'))).toHaveLength(1);
   });
 });
 

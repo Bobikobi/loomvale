@@ -108,6 +108,18 @@ test('a picked bush has no foot, a picked fig tree keeps its trunk and a felled 
   expect(makeWalkable(stump.b)(AT[0], AT[1], stump.s.state.player)).toBe(false);
 });
 
+test('a herb plant is a foot she leans past; a rock, an oak and a wide bush are not', () => {
+  for (const id of ['core/wild-herbs', 'core/bank-herbs']) {
+    const { discs } = rig(id);
+    // the mark is on the first circle of its row and says where the row ends
+    expect(discs.map((d) => d.lean), id).toEqual([discs.at(-1)!.x, ...discs.slice(1).map(() => undefined)]);
+    expect(discs.at(-1)!.x - discs[0]!.x, id).toBeGreaterThan(8);
+    expect(discs.at(-1)!.x - discs[0]!.x + 2 * discs[0]!.r, id).toBeLessThanOrEqual(ART_PX / 4);
+    expect(new Set(discs.map((d) => d.y)).size, id).toBe(1);
+  }
+  for (const id of [OAK, BERRIES, SIGN]) for (const disc of rig(id).discs) expect(disc.lean, id).toBeUndefined();
+});
+
 test('the hill lantern still blocks at its foot when the rock face prevents the push-out', () => {
   const prop = base.map.props.find((p) => p.id === 'core/hill-lantern')!;
   const b = { ...base, instances: {}, map: { ...base.map, props: [prop] } };

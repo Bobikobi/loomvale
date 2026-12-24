@@ -57,8 +57,9 @@ const pieces = [
   return { ...p, bottom: (p.y + p.h) * ART_PX - foot.below, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
 
-/** Hold a direction from a body point until she first meets a circle; where she stands then. */
-function meet(discs: ReturnType<ReturnType<typeof kitFeetOf>>, x: number, y: number, dir: readonly [number, number]): Walker {
+/** Hold a direction from a body point until she first meets a circle; where she stands then. The foot is measured without a small plant's mark: with it she leans past and never comes to a stop there (plant-lean.test.ts). */
+function meet(feet: ReturnType<ReturnType<typeof kitFeetOf>>, x: number, y: number, dir: readonly [number, number]): Walker {
+  const discs = feet.map((d) => ({ ...d, lean: undefined }));
   const body = new Walker();
   [body.x, body.y] = [x, y];
   // short frames: a held key slides on round the piece within the frame that meets it
