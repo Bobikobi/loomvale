@@ -13,7 +13,8 @@ const FPS = 60, SECONDS = Number(process.env.RIG_SECONDS ?? 15.5), SETTLE = Numb
 const DAY = 1_200_000, PLAN: Record<string, { day: number; ticks: [number, number, number]; minute: number }> = { noon: { day: 503, ticks: [11_000, 123_000, 247_000], minute: 733 }, night: { day: 57, ticks: [711_000, 803_000, 928_000], minute: 133 } };
 const plan = PLAN[name];
 if (!plan) throw new Error(`the name is one of ${Object.keys(PLAN).join(', ')}`);
-const AT: [number, number] = [17, 4], T0 = 3_600_000, FROM = plan.day * DAY + plan.ticks[0], LENGTH = plan.ticks[2] - plan.ticks[0];
+/** one tile up from the stairs: the open square fills the mist's clear circle, the steps stay in the picture */
+const AT: [number, number] = [17, 3], T0 = 3_600_000, FROM = plan.day * DAY + plan.ticks[0], LENGTH = plan.ticks[2] - plan.ticks[0];
 /** the world's tick at a second of the film: a second of light rain at each end, the day evenly between them */
 const tickAt = (t: number): number => FROM + Math.round(LENGTH * Math.min(1, Math.max(0, (t - 1) / (SECONDS - 2))));
 const SEED = `(() => { let s = 123456789; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.__reseed = () => { s = 123456789; }; })();`;
