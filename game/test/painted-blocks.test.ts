@@ -47,7 +47,7 @@ type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
   lateOf: [] as string[], zeroWalkLines: [] as string[],
-  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, late: 0, judged: 0 },
+  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, river: 0, late: 0, judged: 0 },
 };
 
 /** A new body that takes over the outline already made of its land: the game makes it once, and these walks make thousands of bodies, which without this run for hours. */
@@ -512,7 +512,16 @@ describe('sliding along a line', () => {
         for (let f = 0; f < 8; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         const [bmx, bmy] = [bare.x, bare.y];
         for (let f = 0; f < 12; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
-        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) { tally.slide.scene++; continue; }
+        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) {
+          // the named start: outside the bridge's north-west wing the river's shut tile stops her, and it counts by name only while the same walk comes as far east with the line there as without (24.12: x 370 both; the line sets her 5 px further north)
+          const lined = walkerOn(withLines);
+          lined.x = bx;
+          lined.y = by;
+          for (let f = 0; f < 20; f++) lined.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+          if (line.id === 'bridge-north' && Math.abs((lined.x - bare.x) * dir[0] + (lined.y - bare.y) * dir[1]) < 1) tally.slide.river++;
+          else tally.slide.scene++;
+          continue;
+        }
         const w = walkerOn(withLines);
         w.x = bx;
         w.y = by;
@@ -695,10 +704,12 @@ describe('what the walk tests left unjudged', () => {
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
-    const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
+    const { candidates, judged, inside, corner, narrow, scene, river, late } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
+    // one start by name: a walk east along the outside of the bridge's north-west wing ends at the river, with the parapet's line and without it (24.12)
+    expect(river, "dead ends at the river by the bridge's north parapet").toBeLessThanOrEqual(1);
     expect(corner).toBeLessThanOrEqual(2);
     const ruinWall = tally.lateOf.filter((id) => id === 'ruin-gate-w' || id === 'ruin-north-wall').length;
     expect(ruinWall, "past the line's end at the south ruin's north wall and its west post").toBeLessThanOrEqual(5);
