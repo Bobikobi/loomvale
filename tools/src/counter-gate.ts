@@ -109,6 +109,11 @@ export function medianRow(rows: readonly Row[]): Row {
   return out;
 }
 
+/** What `--json` writes: each scene's median, and under `each` every run it was taken from (the night's history keeps one row a run). */
+export function gateFile(frames: number, runs: number, each: Readonly<Record<string, readonly Row[]>>) {
+  return { frames, runs, scenes: Object.fromEntries(Object.entries(each).map(([scene, rows]) => [scene, medianRow(rows)])), each };
+}
+
 export interface Finding {
   scene: string;
   key: GateKey;
@@ -257,7 +262,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
   }
   const measured: Record<string, Row> = Object.fromEntries(a.scenes.map((sc) => [sc, medianRow(runs[sc]!)]));
-  if (a.json) writeFileSync(a.json, `${JSON.stringify({ frames: a.frames, runs: a.runs, scenes: measured }, null, 2)}\n`);
+  if (a.json) writeFileSync(a.json, `${JSON.stringify(gateFile(a.frames, a.runs, runs), null, 2)}\n`);
   if (a.update) {
     const old = readBaseline(a.baseline);
     const next: Baseline = { note: `taken ${new Date().toISOString().slice(0, 10)} on build ${process.env.GIT_COMMIT ?? 'of the working tree'}, ${a.runs} run${a.runs === 1 ? '' : 's'} a scene, median`, scenes: { ...(old?.scenes ?? {}), ...measured } };
