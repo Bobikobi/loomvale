@@ -102,7 +102,7 @@ function lampRun(refreshBeforeFirstFill: boolean) {
     };
   });
   app.bundle = { sprites: Object.fromEntries([...pieces].map(([sprite, { art }]) => [sprite, { ...art, emissive: true }])) } as unknown as typeof app.bundle;
-  app.painted = { baseMode: true, hold: new Set(), woodsCasters: () => undefined } as unknown as typeof app.painted;
+  app.painted = { baseMode: true, hold: new Set(), woodsCasters: () => undefined, riseOn: () => 0 } as unknown as typeof app.painted;
   const { pool, canvas, stamped } = renderRig();
   let mapsReady = false;
   const world = Object.assign(Object.create(WorldScene.prototype) as {
