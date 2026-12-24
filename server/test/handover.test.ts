@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import type { IncomingMessage, Server } from 'node:http';
 
-import { LEGACY_STARTERS, OPENING_LOG_MAX, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, widenSeed } from '@game/kernel';
+import { LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
 
 import {
   OPENING_PAY_MAX_MG,
@@ -283,6 +283,10 @@ describe('the opening handover (NEXT 18 d)', () => {
     const from = (kernel: string): OpeningUpload => ({ ...upload, log, state: serialize({ ...state, kernel }) });
     expect(kept(takeOpening(world, from('0.53.0'), SECRET_SEED, NOW)).record.state.player.at).toEqual([x + 2 * dir, y]);
     expectFresh(takeOpening(world, from(state.kernel), SECRET_SEED, NOW), /walks further than the time allows/);
+    // a flight over open ground on the slant is of today's kernel alone: an old kernel's name does not make it free
+    const slant = ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([dx, dy]): Tile => [x + dx, y + dy]).find((to) => flightRule(bundle, () => true)([x, y], to).ok)!;
+    const flown = { ...from('0.53.0'), log: [...log.slice(0, 3), { a: { t: 'jump' as const, at: slant }, tick: start.tick + 15 }] };
+    expectFresh(takeOpening(bundle, flown, SECRET_SEED, NOW), /walks further than the time allows/);
   });
 
   test('a second start, time run backwards, or a log that does not open with a start is refused', async () => {
