@@ -165,7 +165,7 @@ import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
-import { RAMP_DOWN_MS, reportedGait, SpeedRamp } from '../walkfeel';
+import { reportedGait, SpeedRamp } from '../walkfeel';
 import { DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { stopCorrection, stopRemaining } from '../foot-track';
@@ -3619,7 +3619,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The pose phase of a walk drawn for the distance, with a stop's correction: a stop runs over RAMP_DOWN_MS and its pose ends on a contact cell of the
+   * The pose phase of a walk drawn for the distance, with a stop's correction: a stop runs over the ramp's `fallMs` and its pose ends on a contact cell of the
    * sheet (both soles down, read from its pixels: foot-track.ts) and not on a stride with a foot in the air. The pose is distance-locked, so the
    * correction is spread over the stop's own distance; it stays once made (the phase is only ever ahead), so a hand back on the stick goes on from the pose it shows.
    */
@@ -3628,7 +3628,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.stopV0 > 0 && !this.stopPlan) {
       const contacts = (this.contacts ??= new WalkContacts(this.textures)).of(found.key, found.frames);
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
-      const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, RAMP_DOWN_MS, this.frameMs);
+      const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, this.ramp.fallMs, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
     }
     const plan = this.stopPlan;
