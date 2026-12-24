@@ -131,6 +131,42 @@ test('goods that had no room lie at her feet, and are finds when they are picked
   expect(s.player.groundFinds).toEqual({ [key]: { items: s.player.ground![key] } });
 });
 
+test('when a find in a pile spoils, what is left is hers', () => {
+  const key = (s: State): string => groundKey(s.player.at);
+  const lying = (n: number, bag: number): State => {
+    const s = free(out(bag));
+    s.player.ground = { [key(s)]: { [AXE]: n } };
+    s.player.groundFinds = { [key(s)]: { items: { [AXE]: 1 } } };
+    s.player.huntStock = { bag: {}, ground: { [key(s)]: { [AXE]: [{ qty: 1, until: 0 }] } } };
+    return s;
+  };
+  // her own unit beside the spoiled one
+  const beside = pickup(lying(2, 0));
+  expect(beside.player.bag[AXE]).toBe(1);
+  expect(beside.player.outing!.gained).toEqual({});
+  // her own unit put down in the very step the find is gone
+  const after = drop(lying(1, 1));
+  expect(after.player.groundFinds).toBeUndefined();
+  expect(pickup(after).player.outing!.gained).toEqual({});
+});
+
+test('a found stone that is thrown and lifted again is still a find, one from home is not', () => {
+  const STONE = 'core/stone';
+  const again = (found: number): State => {
+    let s = place(out(0), BESIDE_PIT, 100);
+    s.player.bag[STONE] = 1;
+    s.player.outing!.gained = found > 0 ? { [STONE]: found } : {};
+    const from = s.player.at as Tile;
+    s = act(s, { t: 'throw', at: from, aim: [from[0] - 1, from[1]] });
+    const [x, y] = Object.keys(s.player.ground!)[0]!.split(',').map(Number) as Tile;
+    s = act(place(s, [x, y], s.player.busyUntil), { t: 'lift', kind: STONE, at: [x, y] });
+    expect(s.player.bag[STONE]).toBe(1);
+    return s;
+  };
+  expect(again(1).player.outing!.gained).toEqual({ [STONE]: 1 });
+  expect(again(0).player.outing!.gained).toEqual({});
+});
+
 test('a new content lets it go: the pile stays, and nothing of an old walk is at stake', () => {
   const down = drop(dig(out(0)));
   const moved = adaptState(b, down)!;

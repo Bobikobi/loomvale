@@ -517,6 +517,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     spoilHuntStock(ctx);
     sweepPacks(ctx);
     settleStones(bundle, ctx.s.player, tick);
+    trimFinds(ctx.s.player);
     ctx.walkOut = walkOutDue(ctx);
     firesOut(ctx, state.tick);
     // the valley's day turns at its dawn, before the action: the tally of the day that ended closes, and the nodes worked out are counted
@@ -2566,11 +2567,11 @@ function layRest(ctx: Ctx, itemId: string, qty: number): void {
   dropItem(ctx, itemId, qty, until === undefined ? [] : [{ qty, until }]);
 }
 
-/** A find that lies on the player's tile, put down or with no room in the bag, is not home yet (G33). On safe ground there is no walk and nothing is at stake. */
-function markFinds(ctx: Ctx, itemId: string, qty: number, once: readonly OnceFind[] = []): void {
+/** A find that lies on the ground, put down, thrown or with no room in the bag, is not home yet (G33). On safe ground there is no walk and nothing is at stake. */
+function markFinds(ctx: Ctx, itemId: string, qty: number, once: readonly OnceFind[] = [], key = groundKey(ctx.s.player.at)): void {
   const p = ctx.s.player;
   if (!p.outing || qty < 1) return;
-  const finds = ((p.groundFinds ??= {})[groundKey(p.at)] ??= { items: {} });
+  const finds = ((p.groundFinds ??= {})[key] ??= { items: {} });
   finds.items[itemId] = (finds.items[itemId] ?? 0) + qty;
   if (once.length > 0) finds.once = [...(finds.once ?? []), ...once];
 }
@@ -2749,10 +2750,14 @@ function throwLoose(ctx: Ctx, aim: Tile, requested?: string, power: number = FUL
     const why = whyNoRoom(b, s, flight.rest);
     if (why) refuse(why);
   }
+  const gained = p.outing?.gained[kind] ?? 0;
   if (b.params.liftables[kind]?.class === 'hand') removeItem(ctx, kind, 1, true);
   else delete p.stones!.carry;
   const key = flight.rest ? groundKey(flight.rest) : '';
-  if (flight.rest) placeLoose(b, p, key, kind);
+  if (flight.rest) {
+    placeLoose(b, p, key, kind);
+    markFinds(ctx, kind, gained - (p.outing?.gained[kind] ?? 0), [], key);
+  }
   lendStone(b, p, key, kind, tick);
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: flight.rest ?? null, ms: b.params.stones.throw_ms });
   busy(ctx, 'throw', b.params.stones.throw_ms);
@@ -2889,6 +2894,9 @@ function spoilHuntStock(ctx: Ctx): void {
       const left = (pile[item] ?? 0) - qty;
       if (left > 0) pile[item] = left;
       else delete pile[item];
+      // the finds spoil first: what is left is hers before it is at stake
+      const finds = p.groundFinds?.[key]?.items;
+      if (finds?.[item]) finds[item] = Math.max(0, finds[item] - qty);
     }
     if (pile && Object.keys(pile).length === 0) delete p.ground![key];
     if (Object.keys(items).length === 0) delete stock.ground[key];
