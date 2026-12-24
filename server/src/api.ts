@@ -1,13 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
 /** The sky of a day over a region: clear, rain or fog. */
-type WeatherName = ReturnType<typeof skyAt>;
+type WeatherName = ReturnType<typeof weatherOn>;
 
 const BODY_LIMIT = 64 * 1024;
 const MOVE_LIMIT = 256;
@@ -305,9 +305,9 @@ function appearIds(bundle: Bundle, state: State): string[] {
     .sort();
 }
 
-/** The day's sky over the player's tile at this state's tick: the region's draw at its card's odds. */
+/** The day's weather over the player's tile at this state's tick. The reply says it for the day a save brought from its own weather too, which no phone can work out. */
 function skyOfState(bundle: Bundle, state: State): WeatherName {
-  return skyAt(bundle, state.seed, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
+  return weatherOn(bundle, state, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
 }
 
 interface HealthBody {

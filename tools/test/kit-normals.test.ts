@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, test } from 'vitest';
-import { CROWN_LEAN, LEAF_MARK, LEAF_RELIEF, NORMALS, crownLean, domeProblem, mapClash, normalFileOf, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
+import { CROWN_LEAN, LEAF_MARK, LEAF_RELIEF, NORMALS, SHADED_LEAN, SHADED_MARK, SHADED_RELIEF, crownLean, domeProblem, mapClash, normalFileOf, normalFrame, normalProblem, normalRects, normalSheet, normalsCover, paintedSheetsOf, pieceOf, readNormalsLock, reliefOf, openEdgesOf } from '../src/kit/normals';
 import { kitsOf, refreshNormals } from '../src/kit/normals-cli';
 import { checkPaintedNormals, runCheck } from '../src/check';
 import { CONTENT_DIR, REPO_ROOT } from '../src/load';
@@ -354,11 +354,24 @@ describe('a crown of leaves carries no dome', () => {
     expect(problem(lock.maps[key]!.replace(LEAF_MARK, '+leaf0'))).toContain('changed');
   });
 
+  test('the kit\'s oak alone keeps a soft shade on its crown\'s top: less than its old dome, which still fails', () => {
+    const kit = kitsOf().find((k) => k.id === 'core/base-kit')!;
+    const key = 'core/base-kit:props/tree_oak';
+    const oak = pic(join(kit.dir, kit.sprites['props/tree_oak']!.file));
+    expect(reliefOf(key, oak)).toBe(SHADED_RELIEF);
+    expect(reliefOf('x/kit:props/tree_oak', oak)).toBe(LEAF_RELIEF);
+    const lean = crownLean(oak, normalSheet(oak, oak.width, oak.height, undefined, SHADED_RELIEF));
+    expect(lean).toBeGreaterThan(CROWN_LEAN);
+    expect(lean).toBeLessThan(SHADED_LEAN);
+    expect(domeProblem(key, oak, normalSheet(oak))).toContain('dome');
+    expect(readNormalsLock(REPO_ROOT).maps[key]!.endsWith(SHADED_MARK)).toBe(true);
+  });
+
   test('no crown and no stone of the kit or of a painted land has a dome left', () => {
     const domed: string[] = [];
     let seen = 0;
     const look = (key: string, p: PNG, map: PNG) => {
-      if (reliefOf(key, p) === LEAF_RELIEF) seen++;
+      if (reliefOf(key, p).flat) seen++;
       if (domeProblem(key, p, map)) domed.push(key);
     };
     for (const kit of kitsOf()) for (const [name, k] of Object.entries(kit.sprites)) if (name.startsWith('props/') && normalsCover(kit.id, name)) look(`${kit.id}:${name}`, pic(join(kit.dir, k.file)), pic(join(kit.dir, normalFileOf(k.file))));

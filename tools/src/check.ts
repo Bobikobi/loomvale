@@ -37,6 +37,7 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
@@ -175,7 +176,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   }
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
-  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
+  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE, APPROVED_FILE], repo) : null;
   const log = readHead(DECISIONS_FILE);
   const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
   issues.push(...checkDecisionsCap(log, baseLog));
@@ -194,6 +195,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
     if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
+  issues.push(...approvedIssues(readHead(APPROVED_FILE), capBase?.get(APPROVED_FILE) ?? null, repo));
   issues.push(...raceHeightIssues(repo));
   issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
