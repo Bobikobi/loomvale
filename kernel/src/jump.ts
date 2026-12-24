@@ -12,7 +12,7 @@
 import type { Bundle } from './bundle';
 import { idiv, mulDiv } from './num';
 import { attrAt, hpCap, type PublicState } from './state';
-import { type Tile, stepRuleFor } from './step';
+import { DIAGONAL_PAIR_MILLI, STEP_MILLI, type Tile, stepRuleFor } from './step';
 import { levelAt, tagAt } from './world';
 
 /** The four directions of a jump from standing. A jump from a walk or a run goes the way she moves (`flightRule`). */
@@ -101,6 +101,23 @@ export function flightRule(bundle: Bundle, open: (x: number, y: number) => boole
     const way = goes(from[0], from[1], false, false);
     return way ? { ok: true, drop, across: way.across } : one;
   };
+}
+
+/** The gait a landing is heard at: two tiles over open ground is her run kept through the air. One tile, or a hop across water, is as loud as a walk. */
+export function jumpGait(from: Tile, to: Tile, across: boolean): 'walk' | 'run' {
+  return !across && Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])) >= FLIGHT_TILES ? 'run' : 'walk';
+}
+
+/**
+ * What a jump's way costs, in thousandths of a step: the octile length from tile to tile, whatever lies under it (a stream and a ledge have no walk to
+ * charge). Nothing further than a jump goes is charged: the kernel refuses it.
+ */
+export function jumpCharge(from: Tile, to: Tile): number | undefined {
+  const dx = Math.abs(to[0] - from[0]);
+  const dy = Math.abs(to[1] - from[1]);
+  if (Math.max(dx, dy) > FLIGHT_TILES) return undefined;
+  const pairs = Math.min(dx, dy);
+  return pairs * DIAGONAL_PAIR_MILLI + (Math.max(dx, dy) - pairs) * STEP_MILLI;
 }
 
 /** The rule's tiles from `from`: every landing a jump from standing could reach from there by line and height, walkable or not. */

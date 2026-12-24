@@ -1152,11 +1152,16 @@ describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', (
     const state = jumper(from);
     // she has run just before: what is left covers the way at a run and not at a walk
     const left = Math.floor(1.5 * gaitStepMs(bundle, state, 'walk'));
-    const pays = (gait: Gait | undefined) => spendWalk(bundle, state, from, to, 0, 0, left, null, gait);
+    const pays = (gait: Gait | undefined) => spendWalk(bundle, state, from, to, 0, 0, left, null, gait, true);
     expect(paceOf({ t: 'jump', at: to })).toBe('run');
     expect(pays(paceOf({ t: 'jump', at: to }))).toBeDefined();
     // at the walk's price, as before, the server would refuse her a jump she made at her own speed
     expect(pays('walk')).toBeUndefined();
+    // on the slant, over water or up a face there is no walk of the reach to charge: the jump still pays its length, and with nothing left it is refused
+    const slant: Tile = [from[0] + 2, from[1] + 2];
+    expect(spendWalk(bundle, state, from, slant, 0, 0, 0, null, 'run', true)).toBeUndefined();
+    const run = gaitStepMs(bundle, state, 'run');
+    expect(spendWalk(bundle, state, from, slant, 0, 0, 3 * run, null, 'run', true)?.creditMs).toBe(3 * run - Math.floor(2.828 * run));
     expect(paceOf({ t: 'move', at: to, gait: 'sneak' })).toBe('sneak');
     expect(paceOf({ t: 'pickup', at: to } as Action)).toBeUndefined();
   });

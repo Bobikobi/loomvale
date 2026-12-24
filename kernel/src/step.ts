@@ -36,7 +36,7 @@ import {
 } from './hunt';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
-import { breathLeft, fallHarm, flightRule } from './jump';
+import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
@@ -1981,7 +1981,7 @@ function jump(ctx: Ctx, at: Tile): void {
     fallIfDown(ctx);
     return;
   }
-  if (arrive(ctx, at)) return;
+  if (arrive(ctx, at, jumpGait(from, at, hop.across))) return;
   p.busyUntil = tick + b.params.jump.air_ms;
   if (harm > 0) {
     hurt(ctx, harm, 'fall');
