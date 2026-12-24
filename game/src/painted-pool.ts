@@ -167,6 +167,8 @@ export interface PoolCaster {
   post?: boolean;
   /** a thing of the painting that is built or lies there, no plant: it takes the pool's light whole, as the ground and the walls do (light.ts CASTER_LIGHT.built); left out, a living body's share */
   built?: boolean;
+  /** a tree on spread roots: its shadow starts from an oval foot; left out, from its whole foot, so a straight front keeps its corners dark (pool-casters.ts herShade `oval`) */
+  roots?: boolean;
   /** a painted piece's scene index when the lights it draws (its lit windows, light `of`) light it as their own, bounded (pool-casters.ts readyLights); left out, none does */
   piece?: number;
   /** the figure: while the pool gives her a contact shade, her day's contact patch is off (painted.ts stepContact; the manager's ruling of 12.12, one pipeline at night) */
@@ -723,7 +725,7 @@ export class PaintedPool {
     const r = ct.raster!;
     // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
     const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART);
-    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round');
+    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', 0, cs.roots);
   }
 
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
@@ -1052,7 +1054,9 @@ export class PaintedPool {
               had.shown = shown;
             }
           }
-          if (!fresh && steadyLeft <= 0) {
+          // a piece that shows no pixel is never filled, so it is never fresh: it takes no turn, or two of them hold both turns of every frame and the pieces behind them stay unlit for ever
+          if (!fresh && steadyLeft > 0 && !this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy)) ct = undefined;
+          else if (!fresh && steadyLeft <= 0) {
             // over the frame's budget: the texture it has stays when it is this piece's and was filled (its slot may still hold a piece that has left: then not drawn this frame), and the pool is drawn again next frame
             this.drawn = '';
             this.counters.steadyWait++;
@@ -1240,7 +1244,7 @@ export class PaintedPool {
   }
 
   /** Her shadows on the land's grid, one per sun that has its light's box (pool-casters.ts herShade), kept by her place and frame, the sun and the blur: a flame's step casts none again. */
-  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false, groundFoot?: number, round = false, drop = 0): { li: number; key: string; sh: HerShade }[] {
+  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false, groundFoot?: number, round = false, drop = 0, oval = false): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
@@ -1277,7 +1281,7 @@ export class PaintedPool {
             if (head !== undefined) ct.hashOf = { head, n: r.w * r.h, count: r.count, text: hash };
           }
         }
-        const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}${round ? ';round' : ''}`;
+        const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}${round ? ';round' : ''}${oval ? ';oval' : ''}`;
         const had = this.herShapes.get(shape);
         const n = r.w * r.h;
         // the same body (its slot) in the same frame and bounds as the shape was made from has the same mask: not read again, but by the proof rig's check below
@@ -1286,12 +1290,12 @@ export class PaintedPool {
           this.counters.herReuse++;
           // a proof rig's check: made again, it must be the shadow held, texel by texel
           if (this.verifyKeep) {
-            const again = herShade(r, sun, mask, blur, groundFoot, round);
+            const again = herShade(r, sun, mask, blur, groundFoot, round, oval);
             this.counters.shapeChecked++;
             if (!!again !== !!sh || (again && sh && (again.x !== sh.x || again.y !== sh.y || again.w !== sh.w || again.h !== sh.h || again.s.some((v, i) => v !== sh!.s[i])))) this.counters.shapeWrong++;
           }
         } else {
-          sh = herShade(r, sun, mask, blur, groundFoot, round);
+          sh = herShade(r, sun, mask, blur, groundFoot, round, oval);
           this.counters.herCast++;
           if (mine) this.counters.herCastHer++;
           if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);

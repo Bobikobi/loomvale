@@ -221,13 +221,15 @@ test('a house front, a stall and a post of the painting take the lamp whole; a p
   const built = kinds.filter((_, i) => PaintedMount.prototype.pieceIsBuilt.call(land as never, i));
   expect(built).toEqual(['house', 'stall', 'rock', 'snag']);
   const painted = {
-    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsBuilt: (i: number) => built.includes(kinds[i]!),
+    hold: new Set<string>(), pieceMaps: () => ({}), pieceHasWindows: () => false, pieceIsLamp: () => false, pieceIsBuilt: (i: number) => built.includes(kinds[i]!), pieceIsRooted: (i: number) => PaintedMount.prototype.pieceIsRooted.call(land as never, i),
     pieceCasters: () => kinds.map((_, i) => ({ spr: { depth: i }, i, view: { bx: 200, by: 140, bw: 20, bh: 20 }, coverFrom: 0, drop: 0 })),
   };
   app.painted = painted as never;
   const { w } = town();
   Object.assign(w, { steadyCovers: () => [], coversOf: () => [] });
-  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
+  const plate = (w as unknown as { plateCasters(l: unknown): { key: string; built?: boolean; roots?: boolean }[] }).plateCasters([{ x: 210, y: 150, kind: 'lamp', share: 1 }]);
   expect(plate.filter((c) => c.built).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['house', 'stall', 'rock', 'snag']);
+  // only the trees throw their shadow from an oval foot (#1978)
+  expect(plate.filter((c) => c.roots).map((c) => kinds[Number(c.key.split('#')[1])])).toEqual(['oak', 'pine', 'dead-tree', 'fir', 'tree']);
   expect(plate).toHaveLength(kinds.length);
 });

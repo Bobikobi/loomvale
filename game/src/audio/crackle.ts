@@ -104,6 +104,7 @@ interface Voice {
   sources: AudioBufferSourceNode[];
   gain: GainNode;
   pan: StereoPannerNode;
+  tone: BiquadFilterNode | undefined;
 }
 
 export class Crackle {
@@ -117,24 +118,32 @@ export class Crackle {
     private readonly top = TOP,
   ) {}
 
-  /** The crackle at a level 0..1 and a pan -1..1: above 0 it starts if silent and glides there; 0 lets it fade and go. */
-  set(level: number, pan = 0): void {
+  /**
+   * The crackle at a level 0..1 and a pan -1..1: above 0 it starts if silent and glides there; 0 lets it fade and go. `cutoff` (Hz) is a fire behind iron, without its highs:
+   * the voice is made with it as it starts and keeps it until it is quiet.
+   */
+  set(level: number, pan = 0, cutoff?: number): void {
     const clamped = Math.max(0, Math.min(1, level));
     if (clamped === 0) {
       this.stop();
       return;
     }
     const now = this.context.currentTime;
-    const voice = this.voice ?? this.start(now);
+    const voice = this.voice ?? this.start(now, cutoff);
     voice.gain.gain.setTargetAtTime(clamped * this.top, now, GLIDE);
     voice.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, GLIDE);
   }
 
-  private start(now: number): Voice {
+  private start(now: number, cutoff?: number): Voice {
     const gain = this.context.createGain();
     const pan = this.context.createStereoPanner();
     gain.gain.value = 0;
-    gain.connect(pan).connect(this.destination);
+    const tone = cutoff === undefined ? undefined : this.context.createBiquadFilter();
+    if (tone && cutoff !== undefined) {
+      tone.type = 'lowpass';
+      tone.frequency.value = cutoff;
+      gain.connect(tone).connect(pan).connect(this.destination);
+    } else gain.connect(pan).connect(this.destination);
     let left = 0;
     const sources = this.buffers(this.context).map((buffer) => {
       const source = this.context.createBufferSource();
@@ -147,13 +156,14 @@ export class Crackle {
         left -= 1;
         if (left > 0) return;
         gain.disconnect();
+        tone?.disconnect();
         pan.disconnect();
       };
       source.start(now, Math.random() * buffer.duration);
       left += 1;
       return source;
     });
-    this.voice = { sources, gain, pan };
+    this.voice = { sources, gain, pan, tone };
     return this.voice;
   }
 
