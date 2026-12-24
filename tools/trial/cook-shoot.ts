@@ -1,6 +1,6 @@
 // Trial only (branch trial/cooking-fire-rig, never lands): the stills and the films of food on the camp's fire (#2023), on develop's build and on the branch's.
 // usage: E2E_GPU=1 pnpm exec tsx tools/trial/cook-shoot.ts <dist> <beside dist or -> <outdir> [plan.json] [--only name,name]
-// plan (tools/trial/cook-plan.json): [{ name, hour, sky, recipe, lost?, film? }]. She stands under the burning camp fire, waits REST s, cooks once, and AFTER s follow.
+// plan (tools/trial/cook-plan.json): [{ name, hour, sky, recipe, lost?, film? }]. She stands beside the burning camp fire, waits REST s, cooks once, and AFTER s follow.
 // A scene gives whole-frame stills at named moments (rest, jump, steam, late, puff, after); one with `film` gives clip.mp4 too, with the game's own sound on the same
 // stepped clock, its meta for `pnpm clip:gate`, and a pair (develop left, this branch right) when a second build is named.
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,8 @@ if (!dist || !beside || !outdir) { console.log('usage: tools/trial/cook-shoot.ts
 const plan = (JSON.parse(readFileSync(planFile, 'utf8')) as Scene[]).filter((s) => !only || only.includes(s.name));
 const b = loadBundle();
 const [fx, fy] = campTile(b, 'fire')!;
-const AT = [fx, fy + 1] as const;
+// beside the fire, her face to it: the tile under it is no place to stand
+const AT = [fx + 1, fy] as const;
 const FPS = 60, dt = 1000 / FPS, REST = 2, AFTER = 5;
 const OUT = resolve(outdir);
 mkdirSync(OUT, { recursive: true });
@@ -52,7 +53,9 @@ async function open(browser: Browser, url: string, scene: Scene): Promise<Page> 
     w.skyForce = '${scene.sky}'; p.camp = ['core/campfire']; p.own = null;
     for (const r of ['core/berry-mash', 'core/herb-stew']) if (!p.recipes.includes(r)) p.recipes.push(r);
     p.bag = { 'core/berry': 12, 'core/herb': 12, 'core/mushroom': 12 };
-    s.pos = [${AT.join(', ')}]; p.at = [${AT.join(', ')}]; s.report(s.pos, false, 'walk'); s.facing = 'up'; w.bind(s);
+    s.pos = [${AT.join(', ')}]; p.at = [${AT.join(', ')}]; s.report(s.pos, false, 'walk'); s.facing = 'left';
+    // no quest ends and no level comes with the dish: nothing else than the fire answers it. A lost dish needs a cook of the first level, whose level is taken out below
+    p.quests = Object.fromEntries(Object.keys(g.bundle.quests).map((id) => [id, 'done'])); p.journal = Object.keys(g.bundle.items).sort(); p.xp['core/cooking'] = ${scene.lost ? 0 : 10_000}; w.bind(s);
     __painted.setMinuteFirstDay(${minute}); w.refresh(); w.lanternFor = undefined; return 1; })()`);
   await sleep(1500);
   await closeBoxes(page);
@@ -94,7 +97,7 @@ async function shoot(browser: Browser, url: string, scene: Scene, build: string)
   const rows: unknown[][] = [];
   let said: string | undefined;
   for (let i = 0; i < n; i++) {
-    if (i === start) said = await page.eval<string>(`(() => { const s = __game.session, r = s.act({ t: 'craft', recipe: '${scene.recipe}', at: s.pos }); return JSON.stringify(r.ok ? r.events.map((e) => e.e) : r.error); })()`);
+    if (i === start) said = await page.eval<string>(`(() => { const s = __game.session, r = s.act({ t: 'craft', recipe: '${scene.recipe}', at: s.pos }); s.deferred = s.deferred.filter((e) => e.e !== 'level'); return JSON.stringify(r.ok ? r.events.map((e) => e.e) : r.error); })()`);
     await page.eval(`(window.__aud.t += ${dt / 1000}, window.__step(${dt}))`);
     rows.push([i / FPS, ...(await page.eval<unknown[]>(ROW))]);
     const mark = marks.get(i);
