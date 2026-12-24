@@ -65,13 +65,14 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
     if (top) expect(houseBlocked(house).has(`${top[0]},${top[1]}`)).toBe(false);
   });
 
-  test('at night the light comes from the fire: the floor before it is lit, the far corner is dark and not black', () => {
+  test('at night the light comes from the fire: the floor before it is lit, the floor across the room from it is dark and not black', () => {
     const lights = houseLights(d, house);
     const [fire] = lights;
     const near = shadeUnder(lights, fire!.x - 12, fire!.y + 12)[0];
-    const far = shadeUnder(lights, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 84)[0];
+    // over the stairs' head, which keeps a little light of its own
+    const far = shadeUnder(lights, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 48)[0];
     expect(near).toBeGreaterThan(0.9);
-    expect(far).toBeLessThan(0.35);
+    expect(far).toBeLessThan(0.3);
     expect(far).toBeGreaterThanOrEqual(SHADE_FAR[0]);
   });
 

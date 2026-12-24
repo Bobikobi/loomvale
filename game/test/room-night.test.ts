@@ -89,7 +89,7 @@ test("everyone in a room is held under white by its fire at night, and drawn in 
   const world = { darkness: 1 };
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
     world, player: near, host: keeper, zoom: 1, glowMost: 0.55, house: {}, b: { sprites: {} },
-    burns: { lights: [{ x: 115, y: 52, heart: 14, reach: 104 }], glows: [{ x: 115, y: 52, r: 36, red: 0.4 }], adds: false },
+    burns: { lights: [{ x: 115, y: 52, heart: 14, reach: 104 }], glows: [{ x: 115, y: 52, r: 36, add: [0.4, 0.34, 0.14] }], adds: false },
   }) as unknown as { holdSkin(): void };
   Object.defineProperty(room, 'tall', { value: 24 });
   room.holdSkin();

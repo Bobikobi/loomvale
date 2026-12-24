@@ -15,7 +15,7 @@ const lightness = ([r, g, b]: readonly number[]) => 0.299 * 158 * r! + 0.587 * 1
 const noon = lightness([1, 1, 1]);
 
 describe('a room at night', () => {
-  test.each([['the shop, its stove', STOVE_LIGHT, [16, 72]], ["Maru's room, the lantern", lamp, [48, DESK.bottom - 6]]] as const)('%s: dark away from the light, never black, bright beside it', (_name, light, beside) => {
+  test.each([['the shop, its stove', STOVE_LIGHT, [48, 72]], ["Maru's room, the lantern", lamp, [48, DESK.bottom - 6]]] as const)('%s: dark away from the light, never black, bright beside it', (_name, light, beside) => {
     for (const [x, y] of [[8, 136], [104, 136], [56, 140]] as const) {
       const share = lightness(shadeAt(light, x, y)) / noon;
       expect(share).toBeLessThan(0.3);
