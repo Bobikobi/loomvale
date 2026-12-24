@@ -598,20 +598,22 @@
       "pts": [[2260, 567], [2275, 579], [2295, 592], [2310, 600], [2320, 606], [2336, 608], [2340, 615], [2362, 617], [2377, 624], [2392, 637], [2405, 647], [2432, 647], [2455, 644], [2482, 642]]
     },
     {
-      "id": "ruin-ring-north-w",
+      "id": "ruin-ring",
       "kind": "ruin wall",
       "height": 14,
       "r": 5,
-      "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
-      "pts": [[1318, 713], [1327, 692], [1337, 683]]
+      "closed": true,
+      "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
+      "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
     },
     {
-      "id": "ruin-ring-north-e",
-      "kind": "ruin wall",
-      "height": 14,
-      "r": 5,
-      "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
-      "pts": [[1397, 682], [1405, 693], [1408, 707]]
+      "id": "ruin-ring-pocket",
+      "kind": "shut ground",
+      "height": 2,
+      "closed": true,
+      "until": "core/arch-way",
+      "why": "The tile between the ring's north wall and the choked arch (map 22,10) leads nowhere while the arch is shut: a game saved there is set down outside. It opens with the arch way beside it.",
+      "pts": [[1354, 616], [1398, 616], [1398, 664], [1354, 664]]
     },
     {
       "id": "yard-fence",

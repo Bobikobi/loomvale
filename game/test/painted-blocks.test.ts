@@ -387,7 +387,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // that grew or one that opened moves its number, and the new number is written down with its reason, not retried.
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall
     // falls inside that pocket. The pocket itself did not change.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 91, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54).
+    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 91, 'ruin-ring': 82, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -543,8 +544,10 @@ describe('nothing the game needs lies inside a closed ring', () => {
       return false;
     };
     // a solid prop is a thing she cannot stand on or in anyway (a rubble heap, a hazard): inside a ring it loses nothing she can walk to
+    // the two lamps by the arch burn by the hour and nobody uses them: the stone ring round the column holds their light, not a thing to reach
+    const LAMPS = ['core/arch-bowl-west', 'core/arch-bowl-east'];
     for (const r of rings) {
-      for (const p of (map.props as { id?: string; sprite: string; x: number; y: number; w: number; h: number; solid?: boolean }[]).filter((q) => !q.solid)) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: prop ${p.id ?? p.sprite} ${x},${y}`);
+      for (const p of (map.props as { id?: string; sprite: string; x: number; y: number; w: number; h: number; solid?: boolean }[]).filter((q) => !q.solid && !LAMPS.includes(q.id ?? ''))) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: prop ${p.id ?? p.sprite} ${x},${y}`);
       for (const s of map.stones.spots as { x: number; y: number; kind: string }[]) if (tileIn(s.x, s.y, r.poly)) inRing.push(`${r.id}: stone ${s.kind} ${s.x},${s.y}`);
       if (tileIn(map.spawn.x, map.spawn.y, r.poly)) inRing.push(`${r.id}: spawn`);
     }
@@ -817,6 +820,6 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
     expect(clearedPieces(blocks, [ARCH])).toHaveLength(1);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-ring-pocket']);
   });
 });

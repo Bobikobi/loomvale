@@ -127,7 +127,7 @@
   },
   {
    "at": [1360, 735],
-   "reason": "the stone ring's low south rim: it is the way to the arch and to the bowls; a line there shuts the ground behind it (tile 22,10)"
+   "line": "ruin-ring"
   }
  ],
  "pieces": {
