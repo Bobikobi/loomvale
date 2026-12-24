@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type Tile, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
+import { type FlightGround, planFlight } from '../src/flight';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon } from '../src/painted-blocks';
 import type { Facing, GameSession } from '../src/session-surface';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, nearestClearTile, stepOutTile, trunkDiscsOf } from '../src/walking';
@@ -111,6 +112,44 @@ describe('a hop never sets her down in a drawn foot line', () => {
       }
     }
     expect(kept).toBeGreaterThan(100);
+  });
+});
+
+describe('a jump on the run obeys the same map as a step', () => {
+  test('from every clear tile, eight ways: she lands clear of every line and foot, in the way she ran, and no slower; and through no trunk but within a hop of it', () => {
+    const feet = makeWalkable(base, true);
+    const under = (x: number, y: number) => feet(x, y, state.player);
+    const s = { pos: [0, 0] as [number, number], tick: 0, state };
+    const walk: Open = (x, y, from) => canEnter(base, feet, new Map(), s, x, y, from, true);
+    const ground: FlightGround = { rule: flightRule(base, under), air: (x, y) => under(x, y) || isGap(base, x, y), walk, land: (x, y) => stands(x, y), shut: inBlock, discs: land };
+    const speed = ART_PX / gaitStepMs(base, state, 'run');
+    const air = base.params.jump.air_ms;
+    const diag = Math.SQRT1_2;
+    let whole = 0;
+    let made = 0;
+    for (let y = 1; y < base.map.height - 1; y += 2) for (let x = 1; x < base.map.width - 1; x += 2) {
+      const from = [mid(x) + 9, mid(y) - 5] as const;
+      if (!stands(x, y) || !boxFree(from[0], from[1], walk, land) || inBlock(from[0], from[1])) continue;
+      for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
+        const f = planFlight(ground, from, way, speed, air);
+        if (!f) continue;
+        made++;
+        const said = `${from} by ${way}`;
+        expect(boxFree(f.to[0], f.to[1], walk, land) && !inBlock(f.to[0], f.to[1]), said).toBe(true);
+        expect(f.tile, said).toEqual([Math.floor(f.to[0] / ART_PX), Math.floor(f.to[1] / ART_PX)]);
+        const far = Math.hypot(f.to[0] - from[0], f.to[1] - from[1]);
+        expect(far / f.ms, said).toBeGreaterThanOrEqual(speed - 1e-9);
+        if (f.ms === air) whole++;
+        const crossed = land.some((d) => {
+          const t = Math.max(0, Math.min(far, (d.x - from[0]) * way[0] + (d.y - from[1]) * way[1]));
+          return Math.hypot(from[0] + way[0] * t - d.x, from[1] + way[1] * t - d.y) < d.r + FOOT_RADIUS - 1e-3;
+        });
+        if (crossed) expect(far, `${said} over a line`).toBeLessThanOrEqual(ART_PX + 2 * FOOT_RADIUS + 1e-6);
+      }
+    }
+    expect(made).toBeGreaterThan(1000);
+    // measured 0.557 over the whole valley, its woods with it
+    expect(whole / made).toBeGreaterThan(0.5);
   });
 });
 

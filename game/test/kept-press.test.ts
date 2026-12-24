@@ -9,7 +9,8 @@ import { type Action, type Bundle, type State, makeWalkable, newState, step } fr
 import { app } from '../src/app';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
-import { Walker } from '../src/walking';
+import { SpeedRamp } from '../src/walkfeel';
+import { TurnPace, Walker } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -75,7 +76,7 @@ function rig() {
   const nothing = () => undefined;
   const proto = WorldScene.prototype as unknown as { keepPress?: unknown };
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), time: { now: T0 }, room: undefined as unknown, wakeHeld: undefined as number | undefined,
+    b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: T0 }, room: undefined as unknown, wakeHeld: undefined as number | undefined,
     entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, fellAfterHop: null, lift: 0, look: 'right', auto: null as object | null,
     kept: undefined as unknown, puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, playClip: () => false, fallDown: nothing,
     target: () => ({ label: 'test', tile: [13, 12], run: () => { played.a++; } }),

@@ -36,7 +36,7 @@ import {
 } from './hunt';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
-import { breathLeft, fallHarm, jumpRule } from './jump';
+import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
@@ -184,8 +184,8 @@ export type Action =
   /** `gait` is how the step was taken (default walk: an old save or client without it reads walk) */
   | { t: 'move'; at: Tile; gait?: Gait }
   /**
-   * jump to `at`, one tile ahead in a straight line or two across a gap of water (DECISIONS.md, 2026-11-22): up at most one level,
-   * down from any height, a little breath, never in the first minute. A fall of two levels or more hurts by its height, four kill (G33).
+   * jump to `at`: from standing one tile ahead or two across a gap of water, from a walk or a run up to two tiles any way (`flightRule`): up at most one level,
+   * down from any height, a little breath, from the first second on. A fall of two levels or more hurts by its height, four kill (G33).
    */
   | { t: 'jump'; at: Tile };
 
@@ -1943,8 +1943,8 @@ function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'
 
 /** G56: travel and action tiles must be reachable by a four-way walk inside the elapsed-time square. */
 /**
- * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `jumpRule`'s, the landing must be a tile a foot can
- * stand on, the first minute after waking is refused, and a jump costs breath. The world acts at the landing as it
+ * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `flightRule`'s, the landing must be a tile a foot can
+ * stand on, and a jump costs breath. The world acts at the landing as it
  * does at the end of a walk (`arrive`), and then the fall: a drop of two levels or more takes health by its height, and
  * one that takes the last of it is a death where the body landed (G33).
  */
@@ -1958,8 +1958,7 @@ function jump(ctx: Ctx, at: Tile): void {
     return;
   }
   if (p.fight != null) refuse('Not during a fight.');
-  if (tick < b.params.jump.first_minute_ms) refuse('You have only just woken. Your legs are not ready to jump.');
-  const hop = jumpRule(b)(p.at, at);
+  const hop = flightRule(b, (x, y) => walkableFor(b, true)(x, y, p))(p.at, at);
   if (!hop.ok) refuse(hop.why);
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
@@ -1982,7 +1981,7 @@ function jump(ctx: Ctx, at: Tile): void {
     fallIfDown(ctx);
     return;
   }
-  if (arrive(ctx, at)) return;
+  if (arrive(ctx, at, jumpGait(from, at, hop.across))) return;
   p.busyUntil = tick + b.params.jump.air_ms;
   if (harm > 0) {
     hurt(ctx, harm, 'fall');
