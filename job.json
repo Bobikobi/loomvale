@@ -1,0 +1,13 @@
+{
+  "id": "fix-crown-light-steps-20261224T225431-0dca",
+  "kind": "test",
+  "ref": "fix/crown-light-steps",
+  "sha": "b718edd7af255b01df633da61c4e283d528355d1",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [],
+  "stage": "handover"
+}
