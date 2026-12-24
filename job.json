@@ -1,0 +1,79 @@
+{
+  "id": "trial-warm-river-look-20261224T215535-24a2",
+  "kind": "stills",
+  "ref": "trial/warm-river-look",
+  "sha": "3c85e0603ca1ff6c787db517ea254a6f4617e321",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "water-west-torch",
+        "at": [
+          6,
+          8
+        ],
+        "body": [
+          6.98,
+          8.5
+        ],
+        "hour": "22:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "torch",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "right",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [
+          "nomist",
+          "nofog"
+        ],
+        "moving": false
+      },
+      {
+        "name": "water-west-level",
+        "at": [
+          6,
+          8
+        ],
+        "body": [
+          6.98,
+          8.5
+        ],
+        "hour": "22:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "right",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "testmoment=level"
+        ],
+        "hold": [
+          "nomist",
+          "nofog"
+        ],
+        "moving": false
+      }
+    ],
+    "beside": {
+      "ref": "fix/night-water",
+      "sha": "e212b08fb4d5e412369d4a09ba285d15d236632f"
+    }
+  }
+}
