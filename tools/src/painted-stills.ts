@@ -214,7 +214,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
     s.state.player.quests = ${s.done} ? Object.fromEntries(Object.keys(g.bundle.quests).map((id) => [id, 'done'])) : { ...window.__quests };
     s.state.player.bag = { ...window.__bag };
     for (const id of ${JSON.stringify(s.bag)}) s.state.player.bag[id] = 1;
-    window.__stones ??= s.state.player.stones ? { ...s.state.player.stones } : null;
+    if (window.__stones === undefined) window.__stones = s.state.player.stones ? { ...s.state.player.stones } : null;
     s.state.player.stones = ${s.carry} ? { taken: {}, placed: {}, returns: [], ...window.__stones, carry: ${JSON.stringify(ARMS_STONE_KIND)} } : (window.__stones ?? undefined);
     window.__fires ??= { ...s.state.player.fires };
     s.state.player.fires = { ...window.__fires };

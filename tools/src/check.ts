@@ -52,6 +52,8 @@ import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
+import { MASK_SIDE } from '../../game/src/figure-mask';
+import { torchSheetOf } from '../../game/src/torch-compose';
 import { checkObjectSizes } from './object-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
 import { DOMED_CROWNS, domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
@@ -1139,20 +1141,28 @@ function sizeRule(name: string, m: number): { w: number; h: number; exact: boole
 const WIDE_FRAME = 192;
 const WIDE_CLIP = /^chars\/[a-z0-9]+_(carry|lift)_(left|front|back)$/;
 
+const GAIT_CLIP = /_(jog|slow_walk|run|sneak)_[a-z]+$/;
+
 /**
  * A clip sheet of a figure may have a cell of its own (a drawing at another size, cut close): even sides, since its normal map is half its size, and the ground point on the
- * middle column, since the game flips a frame about its middle. `ownCellProblem` holds the drawing off the cell's edge. Not the walk sheets (`stride`), which are the anim tool's.
+ * middle column, since the game flips a frame about its middle. No larger than the mask that keeps her colours where something stands before her (figure-mask.ts). `ownCellProblem` holds the drawing off the cell's edge. Not the walk sheets (`stride`), which are the anim tool's.
  */
 function ownCell(name: string, s: { w: number; h: number; density?: number; clip?: { anchor: readonly number[] } }): boolean {
   if (s.clip === undefined || (s.density ?? 1) !== 4 || !name.startsWith('chars/') || fits(name, s.w, s.h, 4)) return false;
-  return s.w % 2 === 0 && s.h % 2 === 0 && s.w <= WIDE_FRAME && s.h <= WIDE_FRAME && s.clip.anchor[0]! * 2 === s.w;
+  return s.w % 2 === 0 && s.h % 2 === 0 && s.w <= MASK_SIDE && s.h <= MASK_SIDE && s.clip.anchor[0]! * 2 === s.w;
 }
 
 /** A sheet cut in a cell of its own keeps one clear pixel all round in every frame: a drawing that reaches the edge was cut off, or shows a line of the next frame when it is drawn between pixels. */
 export function ownCellProblem(name: string, s: { w: number; h: number; frames: number; cols?: number; density?: number; clip?: { anchor: readonly number[] } }, png: { width: number; height: number; data: Uint8Array }): string | undefined {
   if (!ownCell(name, s)) return undefined;
+  // the torch's pieces and their places are written in rows and columns of the 128 cell (held-torch.data.json): on another cell she would walk with her light on and no torch, or hold it off her hand
+  if (torchSheetOf(name) || /_torch_[a-z]+$/.test(name)) return `the torch in her hand is laid on this sheet by the rows of a 128x128 cell (game/src/held-torch.data.json): a ${s.w}x${s.h} cell needs the torch's pieces for it first`;
+  const lowest: number[] = [];
   for (let f = 0; f < s.frames; f++) {
     const at = frameRect(s, f);
+    let low = -1;
+    for (let y = s.h - 1; y >= 0 && low < 0; y--) for (let x = 0; x < s.w; x++) if ((png.data[((at.y + y) * png.width + at.x + x) * 4 + 3] ?? 0) > 0) low = y;
+    lowest.push(low);
     for (let y = 0; y < s.h; y++) {
       const step = y === 0 || y === s.h - 1 ? 1 : s.w - 1;
       for (let x = 0; x < s.w; x += step) {
@@ -1160,6 +1170,9 @@ export function ownCellProblem(name: string, s: { w: number; h: number; frames: 
       }
     }
   }
+  // the game takes the row she stands on from the first frame (kitart.ts standingRows): a gait that begins with her feet in the air would lay every frame of it too low
+  const low = Math.max(...lowest);
+  if (GAIT_CLIP.test(name) && lowest[0] !== low) return `the first frame's feet stand on row ${lowest[0]} and the lowest frame's on row ${low}: a gait's sheet begins on the frame that stands lowest, the game reads the ground from it`;
   return undefined;
 }
 
@@ -1185,7 +1198,7 @@ export function spriteSizeProblem(name: string, s: { w: number; h: number; densi
   const hint = fits(name, s.w, s.h, DENSITY_SCALE[other]!)
     ? `; this size is a density ${other} size, so set "density": ${other} or draw it on the ${density === 1 ? '16' : '64'} px grid`
     : '';
-  const own = m === 4 && s.clip !== undefined && name.startsWith('chars/') ? `; a clip may have a cell of its own, both sides even, ${WIDE_FRAME} at most, its anchor on the middle column` : '';
+  const own = m === 4 && s.clip !== undefined && name.startsWith('chars/') ? `; a clip may have a cell of its own, both sides even, ${MASK_SIDE} at most, its anchor on the middle column` : '';
   return `${here.what} ${said(here)} at density ${density} (${said(there)} at density ${other}), this one is ${s.w}x${s.h}${hint}${own}`;
 }
 

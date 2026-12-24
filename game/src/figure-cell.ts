@@ -8,7 +8,7 @@ import { SOLE_BELOW_BOTTOM } from './contact';
 export interface StandingRows { top: number; bottom: number }
 
 /** The cell of the first drawing, and the rows its body stands tall in it. */
-const FIRST_CELL = 128;
+export const FIRST_CELL = 128;
 const FIRST_BODY = 96;
 /** The row of the first drawing's cell the glow round her is laid from, and how far over her standing sole that is. */
 const GLOW_ROW = 94.7;
