@@ -250,7 +250,7 @@ export class PaintedMist {
     const side = this.beside.get(o.i);
     if (!side) return [{ id: `sheet:${o.i}`, dx: 0, stand: whole }];
     const dx = side.x1 + 1;
-    return [{ id: `sheet:${o.i}`, dx: 0, stand: { ...whole, w: dx } }, { id: `sheet:${o.i}:beside`, dx, stand: { ...whole, x: o.x0 + dx, w: o.w - dx, ...side.ground } }];
+    return [{ id: `sheet:${o.i}`, dx: 0, stand: { ...whole, w: dx, joined: 1 } }, { id: `sheet:${o.i}:beside`, dx, stand: { ...whole, x: o.x0 + dx, w: o.w - dx, ...side.ground, joined: 0 } }];
   }
 
   /** A piece whose unit has gone: its heights stay in the map (the land under them has not changed), its alpha is let go. */

@@ -18,6 +18,8 @@ export interface StandingPiece {
   /** a plant that is, or stands on the foot of, one TALL px high or more */
   tall: boolean;
   alpha: Uint8Array;
+  /** the side (0 left, 1 right) on which its picture goes on in the piece beside it (`partedAt`): the parting is no cut in the wood */
+  joined?: 0 | 1;
 }
 
 /** The kinds of the painted land that are plants (scene.json `kind`). A rock given a height looked cut out of the mist, so stones stay out. */
@@ -186,6 +188,7 @@ export function* heightSteps(pieces: readonly StandingPiece[], x0: number, y0: n
       if (s.rows[0].length < p.h) s.rows = [new Int16Array(p.h), new Int16Array(p.h)];
       cutColumns(p, 1, s.rows[0]);
       cutColumns(p, -1, s.rows[1]);
+      if (p.joined !== undefined) s.rows[p.joined].fill(-1, 0, p.h);
     }
     for (let y = Math.max(p.y, top); y < Math.min(p.y + p.h, top + side); y++) {
       for (let x = Math.max(p.x, left); x < Math.min(p.x + p.w, left + side); x++) {

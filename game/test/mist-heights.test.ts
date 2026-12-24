@@ -31,6 +31,16 @@ describe('how high a tree stands out of the mist', () => {
       expect(x < 69 ? crown[y * 69 + x] : beside[y * 32 + x - 69]).toBe(alpha[y * wide + x]);
   });
 
+  it('the parting of one picture is no cut in the wood: the crown keeps its height up to it and eases out over the tree beside it', () => {
+    const crown = { ...solid(10, 10, 40, 57), foot: 160, tall: true }, beside = { ...solid(50, 10, 32, 57), foot: 67, tall: false };
+    const cut = [crown, beside], joined = [{ ...crown, joined: 1 as const }, { ...beside, joined: 0 as const }];
+    expect(at(cut, 49, 40)).toBeLessThan(20);
+    expect(at(joined, 49, 40)).toBe(at(joined, 30, 40));
+    // beyond the easing the other tree has its own ground, and nowhere on the way a step of more than a few px
+    expect(at(joined, 75, 40)).toBe(0);
+    for (let x = 30; x < 75; x++) expect(Math.abs(at(joined, x, 40) - at(joined, x + 1, 40)), `column ${x}`).toBeLessThan(30);
+  });
+
   it('a part cut from a tree stands on the tree\'s foot, a plant beside it on its own', () => {
     const tree = { x: 5, y: 60, w: 60, h: 100 };
     const leaves = { x: 0, y: 40, w: 50, h: 40 };
