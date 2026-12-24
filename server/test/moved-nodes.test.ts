@@ -130,6 +130,8 @@ describe('a find the map moved', () => {
     const t = world.treasures[world.instances[id]!.source]!;
     const started = step(world, s, { t: 'start', race: 'core/human', name: 'Tess', look: 0 }, 0);
     if (!started.ok) throw new Error(started.error);
+    // the seed wakes at one place only, and each wake's own find is there for that wake alone
+    if (t.pocket !== undefined) started.state.player.pocket = t.pocket;
     started.state.player.xp[world.verbs.dig] = 1_000_000_000;
     if (t.tool !== undefined) {
       const tool = Object.values(world.items).find((i) => i.tool?.kind === t.tool)!;
@@ -147,6 +149,7 @@ describe('a find the map moved', () => {
       ['core/ruins-hall#3', 25, 15],
       ['core/ruins-hall#4', 27, 15],
       ['core/ruins-hall#5', 25, 17],
+      ['core/meadow-staff#0', 3, 7],
       [TROWEL, 4, 14],
     ]);
   });
