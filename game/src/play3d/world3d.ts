@@ -16,7 +16,6 @@ import {
   type Gait,
   type Slot,
   campTile,
-  cardAt,
   carriedKind,
   findSlot,
   gaitStepMs,
@@ -43,14 +42,13 @@ import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio
 import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { DIRS, type Dir } from '../input';
-import { ECHOES, pickOf } from '../lore';
-import { emptySlots, isVacantPost, slotContent } from '../places';
+import { pickOf } from '../lore';
+import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
-import { skyLook } from '../rain';
 import { gustAt } from '../richground';
-import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
+import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
 import { nearestHunter, type Threat } from '../telegraph';
 import { seedOf } from '../flicker';
@@ -211,6 +209,7 @@ function setAlpha(obj: THREE.Object3D, alpha: number): void {
 export class World3D implements WorldView {
   private session?: GameSession;
   private readonly b: Bundle;
+  private readonly air: DayAir;
   private readonly walkable: ReturnType<typeof makeWalkable>;
   private readonly renderer: THREE.WebGLRenderer;
   /** drawing without shadows or smoothing, asked for by `?lite` or chosen by the frame probe */
@@ -285,6 +284,7 @@ export class World3D implements WorldView {
 
   private constructor(b: Bundle, renderer: THREE.WebGLRenderer, scenery: Scenery, lite: boolean) {
     this.b = b;
+    this.air = new DayAir(b);
     this.lite = lite;
     this.walkable = makeWalkable(b);
     this.renderer = renderer;
@@ -925,13 +925,11 @@ export class World3D implements WorldView {
       this.refreshIn = 250;
       void this.refreshNodes();
       this.showSignatures(s);
-      const sky = skyLook(s.sky(), cardAt(this.b, ...s.pos));
-      this.stormRain = sky.rain;
-      const day = Math.floor(s.tick / this.b.params.day_length_ms);
-      const cover = sky.overcast ? 1 : CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
+      const air = this.air.read(s);
+      this.stormRain = air.rain;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
-      sound.weather(sky.rain, wind, false, nature);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
+      sound.weather(air.rain, wind, false, nature);
       if (this.nightBell.strikes(s.tick, this.b.params.day_length_ms)) sound.nightBell();
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
@@ -1423,7 +1421,7 @@ export class World3D implements WorldView {
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
     if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
-      return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
+      return { label: emptyPlaceWords(fog).look, run: () => app.ui.sign(fog.id), tile, top: 0.6 };
     }
     return undefined;
   }
@@ -1436,14 +1434,9 @@ export class World3D implements WorldView {
     if (slot?.kind === 'camp') return { title: `${p?.name || 'Your'}'s camp`, lines: ['Build here: a fire first, more later.'], empty: false };
     const content = slotContent(b, slotId);
     if (!content) {
-      return {
-        title: slot?.label ?? 'An empty place',
-        lines: [
-          pickOf(ECHOES),
-          'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.',
-        ],
-        empty: true,
-      };
+      const words = emptyPlaceWords(slot);
+      const waits = 'Awaiting restoration. Nobody has brought this place back yet. Anyone can - with a short data file, a sprite and an AI tool if you like.';
+      return { title: words.title, lines: words.held ? [pickOf(words.echoes)] : [pickOf(words.echoes), waits], empty: true };
     }
     const lines: string[] = [];
     const stone = content.kind === 'restore' && p ? stoneView(b.restores[content.id], p.restored, p.name) : undefined;
