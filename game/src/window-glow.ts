@@ -156,3 +156,27 @@ export function paintedWindows(
   }
   return out;
 }
+
+/** How wide the texture is that holds a land's storm panes. */
+export const PANES_WIDE = 256;
+
+/** Where each pane (its box and the ring round it) lies in the storm's texture, one empty texel between two, row by row in the windows' order, and the texture's height. */
+export function paneCells(boxes: readonly (readonly [number, number, number, number])[], wide = PANES_WIDE): { cells: [number, number][]; high: number } {
+  let x = 0;
+  let y = 0;
+  let row = 0;
+  const cells = boxes.map(([x0, y0, x1, y1]): [number, number] => {
+    const w = x1 - x0 + 2;
+    const h = y1 - y0 + 2;
+    if (x > 0 && x + w > wide) {
+      x = 0;
+      y += row + 1;
+      row = 0;
+    }
+    const at: [number, number] = [x, y];
+    x += w + 1;
+    row = Math.max(row, h);
+    return at;
+  });
+  return { cells, high: Math.max(1, y + row) };
+}

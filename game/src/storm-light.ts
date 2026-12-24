@@ -17,28 +17,19 @@ export const STORM_LIGHT = {
 } as const;
 
 /**
- * The lit windows and lamps of a storm by day. The rain's day wash (rain.ts washRgb) lies over them and the day's grade turns yellow toward green, both made for a land the sun lights; at night
+ * The lit windows of a storm by day. The rain's day wash (rain.ts washRgb) lies over them and the day's grade turns yellow toward green, both made for a land the sun lights; at night
  * neither is there. So a storm's glass is painted redder and brighter, to come out of the two as the night's lit glass does, a tenth darker (the picture picked on card one-air-b-1224).
- * Read through both at 10:00 to 17:45: the glass's middle 171 to 213, 143 to 181, 90 to 111.
+ * Worked out through both at 15:30, the glass's middle is 202, 175, 108; the picked picture has 212, 184, 104.
  */
 export const STORM_PANE = {
   glass: [
     [190, 130, 60],
-    [250, 175, 80],
-    [255, 205, 95],
+    [250, 165, 75],
+    [255, 193, 88],
   ],
   bar: [130, 65, 5],
   spill: [235, 140, 45],
 } as const;
-
-/** A lamp's glass in the darkest storm: the colour its painted lightness shows at, and what its palest heart is multiplied by (light.ts GLASS). */
-export const STORM_GLASS = { tint: [1.13, 0.66, 0.22], heart: [1, 0.85, 0.6] } as const;
-
-/** A lamp's glass between its own `tint` and the storm's, at `k` (dayGloom). */
-export function stormGlass(tint: readonly number[], k: number): { tint: readonly number[]; heart?: readonly number[] } {
-  if (k <= 0) return { tint };
-  return { tint: tint.map((v, c) => v + (STORM_GLASS.tint[c]! - v) * k), heart: STORM_GLASS.heart.map((v) => left(v, k)) };
-}
 
 /** The storm as the light by day sees it: the air's gloom less the night, which has its own dark and its own hours. In twentieths, so the light is laid again a few times as a storm comes and not each beat. */
 export const dayGloom = (gloom: number, night: number): number => Math.round(gloom * (1 - night) * 20) / 20;

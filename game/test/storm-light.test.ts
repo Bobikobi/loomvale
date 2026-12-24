@@ -2,12 +2,10 @@
 import { describe, expect, test } from 'vitest';
 import { IDENTITY_GRADE, applyGrade, gradeAt } from '../src/grade-shader';
 import lightTables from '../src/painted-light.json';
-import { glassTexel } from '../src/pool-casters';
 import { washVeil } from '../src/rain';
-import { paneCells } from '../src/painted-windows';
-import { PANE_GLOW } from '../src/window-glow';
+import { PANE_GLOW, paneCells } from '../src/window-glow';
 import { GATES, cloudAt, PAINTED_POOL, houseLit, houseShare, houseWindowLights, lampLights, lampOf, nightAt, poolAt, poolGain, poolHour, windowLights } from '../src/light';
-import { STORM_GLASS, STORM_LIGHT, STORM_PANE, dayGloom, stormGlass, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
+import { STORM_LIGHT, STORM_PANE, dayGloom, stormGrade, stormLit, stormShare, stormTop } from '../src/storm-light';
 
 const VIEW = { x: 0, y: 0, width: 400, height: 300 };
 const LAMP = [{ x: 100, y: 100, head: 20 }];
@@ -88,17 +86,6 @@ describe('the storm by day', () => {
     }
     const [r, g] = shown(PANE_GLOW.glass[2], at(15, 30)) as [number, number];
     expect(g / r).toBeGreaterThan(1.01);
-  });
-
-  test('a lamp\'s glass takes the storm\'s colour by its dark, and none without it', () => {
-    const tint = [1, 0.74, 0.38];
-    expect(stormGlass(tint, 0)).toEqual({ tint });
-    expect(stormGlass(tint, 1).heart).toEqual([...STORM_GLASS.heart]);
-    stormGlass(tint, 1).tint.forEach((v, c) => expect(v).toBeCloseTo(STORM_GLASS.tint[c]!, 9));
-    const c = Float32Array.from([0.9, 0.85, 0.7]);
-    // a heart with no storm is the painted colour, as it was
-    expect(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true)).toBe(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true, [1, 1, 1]));
-    expect(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true, STORM_GLASS.heart) >>> 16 & 0xff).toBeLessThan(glassTexel(c, 0, [0.5, 0.5, 0.5], tint, 1, 2, true) >>> 16 & 0xff);
   });
 
   test('the skin the grade leaves alone pales with the storm, at its own light', () => {

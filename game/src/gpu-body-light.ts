@@ -82,7 +82,6 @@ uniform highp sampler2D uParts;   // parts x (lights + 1): each part's centre di
 uniform bool uGlassOn;
 uniform vec3 uTint;
 uniform float uBurn;
-uniform vec3 uHeart;
 uniform vec3 uBaseNight;    // the night's light the glass is lit over (the pool's base, not the drawn body's white)
 uniform vec3 uGlow;         // glowTexel's bytes
 uniform sampler2D uKeep;    // (w x n) x h: the share each light keeps under her shade
@@ -326,7 +325,7 @@ void main() {
       // a lamp's lit glass (glassTexel): its heart as painted, the rest the warmer of its lit painting and the light's colour (warmerTexel)
       float luma = 0.299 * pc.r + 0.587 * pc.g + 0.114 * pc.b;
       vec3 night = pc * uBaseNight;
-      vec3 lit = glass == 2u ? pc * uHeart : min(vec3(1.0), luma * ${GLASS.gain.toFixed(6)} * uTint);
+      vec3 lit = glass == 2u ? pc : min(vec3(1.0), luma * ${GLASS.gain.toFixed(6)} * uTint);
       vec3 want = night + (lit - night) * uBurn;
       vec3 g = vec3(backLift(want.r, 1.0 / max(1e-3, night.r)), backLift(want.g, 1.0 / max(1e-3, night.g)), backLift(want.b, 1.0 / max(1e-3, night.b)));
       if (glass == 2u) t = g;
@@ -410,7 +409,7 @@ void main() {
 /** What a body adds to the plain fill: a painted piece's rim, a lamp's lit glass, the pool's own base (the glass and the glow are lit over it), her shade's keep. */
 export interface BodyMore {
   rim: boolean;
-  glass?: { tint: readonly number[]; burn: number; heart?: readonly number[] };
+  glass?: { tint: readonly number[]; burn: number };
   poolBase: readonly number[];
   /** what a flame's pixel is lifted from (pool-casters.ts flameBase); left out, `poolBase` */
   flameBase?: readonly number[];
@@ -694,7 +693,6 @@ export class GpuBodyLight {
       i1('uGlassOn', more.glass ? 1 : 0);
       gl.uniform3f(this.loc(m, 'uTint'), more.glass?.tint[0] ?? 0, more.glass?.tint[1] ?? 0, more.glass?.tint[2] ?? 0);
       gl.uniform1f(this.loc(m, 'uBurn'), more.glass?.burn ?? 0);
-      gl.uniform3f(this.loc(m, 'uHeart'), more.glass?.heart?.[0] ?? 1, more.glass?.heart?.[1] ?? 1, more.glass?.heart?.[2] ?? 1);
       gl.uniform3f(this.loc(m, 'uBaseNight'), more.poolBase[0]!, more.poolBase[1]!, more.poolBase[2]!);
       const gt = glowTexel(more.flameBase ?? more.poolBase, passes);
       gl.uniform3f(this.loc(m, 'uGlow'), gt & 0xff, (gt >>> 8) & 0xff, (gt >>> 16) & 0xff);

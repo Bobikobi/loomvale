@@ -118,8 +118,9 @@ describe('the air over the player', () => {
     expect(day.read(under('clear')).gloom).toBe(0);
   });
 
-  test('a light takes its share of the gloom as the evening gives it: none, then from half to whole', () => {
-    expect([0, 0.49, 0.5, 0.75, 1].map(gloomShare)).toEqual([0, 0, 0.5, 0.75, 1]);
+  test('a light takes its share of the gloom as the evening gives it: none, a short rise to half, then to whole', () => {
+    expect([0, 0.4, 0.5, 0.75, 1].map(gloomShare)).toEqual([0, 0, 0.5, 0.75, 1]);
+    expect(gloomShare(0.45)).toBeCloseTo(0.25, 9);
   });
 
   test('the banks take the region\'s share on a day of fog and none of it on another', () => {

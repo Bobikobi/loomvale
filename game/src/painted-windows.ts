@@ -3,38 +3,16 @@
  * keyed by piece id) gets one image over its glass, cut from the piece's own sprite and lit by window-glow.ts paneGlow, shown at its house's share of the night (light.ts houseLit).
  * The image is unlit by the renderer, as a lamp's glass is: it is the light. A dark house shows the painting as it is. The pool each lit window throws is the night pool's
  * (light.ts houseWindowLights, read by the world from `lamps`).
- * In a storm by day a second image lies over each pane in the storm's colours (storm-light.ts STORM_PANE), as strong as the storm is dark. All of them are cut into one texture while the storm gathers.
+ * In a storm by day an image in the storm's colours (storm-light.ts STORM_PANE) takes each pane's place. All of them are cut into one texture while the storm gathers.
  */
 import * as Phaser from 'phaser';
 import { HOUSE_NIGHT, houseLit, houseRanks, houseShare, houseSmoke, type HouseRank, type Lamp } from './light';
 import { STORM_PANE } from './storm-light';
-import { paneGlow, type PaintedWindow, type PaneLook } from './window-glow';
+import { PANES_WIDE, paneCells, paneGlow, type PaintedWindow, type PaneLook } from './window-glow';
 
 const ART = 4;
-/** The one texture of the land's storm panes, and its width: the panes stand in rows, one empty texel between two. */
+/** The one texture of the land's storm panes. */
 const STORM_TEX = 'painted:window:storm';
-const STORM_WIDE = 256;
-
-/** Where each pane (its box and the ring round it) lies in the storm's texture, row by row in the windows' order, and the texture's height. */
-export function paneCells(boxes: readonly (readonly [number, number, number, number])[], wide = STORM_WIDE): { cells: [number, number][]; high: number } {
-  let x = 0;
-  let y = 0;
-  let row = 0;
-  const cells = boxes.map(([x0, y0, x1, y1]): [number, number] => {
-    const w = x1 - x0 + 2;
-    const h = y1 - y0 + 2;
-    if (x > 0 && x + w > wide) {
-      x = 0;
-      y += row + 1;
-      row = 0;
-    }
-    const at: [number, number] = [x, y];
-    x += w + 1;
-    row = Math.max(row, h);
-    return at;
-  });
-  return { cells, high: Math.max(1, y + row) };
-}
 
 interface Entry {
   win: PaintedWindow;
@@ -45,6 +23,8 @@ interface Entry {
   img?: Phaser.GameObjects.Image;
   /** the storm's pane over it, once a storm by day has gathered */
   storm?: Phaser.GameObjects.Image;
+  /** its storm pane could not be cut: the night's stays */
+  noStorm?: boolean;
   failed?: boolean;
 }
 
@@ -106,7 +86,7 @@ export class PaintedWindows {
   }
 
   /** Once a frame: each pane at its house's share at the clock's minute, times the hour's window gate (GATES.window, as its pool), so a pane lit at dusk comes up with the dark; `on` false hides them all, `storm` lights every house (houseShare).
-   * `dark` is the storm itself (dayGloom): from its first step the panes are made, one a frame until they are wanted, and the storm's pane covers the night's as far as it is dark. */
+   * `dark` is the storm itself (dayGloom): from its first step the panes are made, one a frame until they are wanted, and where the storm lights them the storm's pane shows in the night's place. */
   step(minute: number, on = true, storm = 0, dark = 0): void {
     let ahead = on && dark > 0 && storm <= 0;
     for (const e of this.entries) {
@@ -116,22 +96,25 @@ export class PaintedWindows {
         this.rebuild(e, key);
         ahead = false;
       }
-      if (dark > 0 && (a > 0 || ahead) && e.img && !e.storm && !e.failed) {
+      if (dark > 0 && (a > 0 || ahead) && e.img && !e.storm && !e.noStorm && !e.failed) {
         this.addStorm(e);
         ahead = false;
       }
       if (!e.img) continue;
       const show = a > 0 && !!key && e.spr.visible;
       const over = show && !!e.storm && dark > 0;
-      // the storm's pane whole over the night's: the one under it is not drawn
-      e.img.setVisible(show && !(over && a * dark >= 1));
+      // from where a storm lights a window by day (air.ts gloomShare) the storm's pane stands alone; only as dusk falls in a storm do the two cross
+      e.img.setVisible(show && !(over && dark >= 0.4));
       e.storm?.setVisible(over);
       const [x0, y0, x1, y1] = e.win.box;
       // the pane's ring is one art px outside its box, and lies over what is there too
       if (!show) continue;
       const depth = (this.depthOver?.(e.win.obj, x0 - 1, y0 - 1, x1 + 1, y1 + 1) ?? e.spr.depth) + 0.03;
       e.img.setAlpha(a).setDepth(depth);
-      if (over) e.storm!.setAlpha(a * dark).setDepth(depth + 0.001);
+      if (!over) continue;
+      const covers = a * Math.min(1, dark / 0.4);
+      if (e.storm!.alpha !== covers) e.storm!.setAlpha(covers);
+      e.storm!.setDepth(depth + 0.001);
     }
   }
 
@@ -169,7 +152,7 @@ export class PaintedWindows {
       if (!s.tex.has(`${k}`)) s.tex.add(`${k}`, 0, x, y, pane.width, pane.height);
       e.storm = this.lay(e, STORM_TEX, `${k}`);
     } catch (err) {
-      e.failed = true;
+      e.noStorm = true;
       console.warn("painted: a storm's window pane could not be cut", err);
     }
   }
@@ -177,7 +160,7 @@ export class PaintedWindows {
   private makeStormTex(): { tex: Phaser.Textures.CanvasTexture; cells: [number, number][] } {
     const { cells, high } = paneCells(this.entries.map((e) => e.win.box));
     if (this.world.textures.exists(STORM_TEX)) this.world.textures.remove(STORM_TEX);
-    const tex = this.world.textures.createCanvas(STORM_TEX, STORM_WIDE, high)!;
+    const tex = this.world.textures.createCanvas(STORM_TEX, PANES_WIDE, high)!;
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     return { tex, cells };
   }

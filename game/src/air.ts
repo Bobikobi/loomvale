@@ -140,10 +140,10 @@ function chargeOf(s: Spell, at: number, hush: number): number {
 const gloomOf = (charge: number): number => ramp(charge, 0.3, 0.7);
 
 /**
- * The share of its light a lamp, a lit window and a torch by day burn with in this gloom, as `PoolLight.share`: none under half, then from half to whole, as the evening brings them (light.ts GATES).
+ * The share of its light a lamp, a lit window and a torch by day burn with in this gloom, as `PoolLight.share`: from half to whole, as the evening brings them (light.ts GATES), and up to that half over the tenth before it, so a window the storm alone lights does not go out in one step as the night overtakes it.
  * A light that has its own hour takes the larger of the two, so the lamps, the windows and the torch come on together and none goes out as the evening meets the storm.
  */
-export const gloomShare = (gloom: number): number => (gloom < 0.5 ? 0 : gloom);
+export const gloomShare = (gloom: number): number => (gloom >= 0.5 ? gloom : Math.max(0, gloom - 0.4) * 5);
 
 /** The cloud and the wind a day carries apart from its spells: four keys a day, eased from one to the next across the turn of a day. */
 function cloudKey(day: SkyDay, card: AirCard, i: number): number {

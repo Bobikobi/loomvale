@@ -29,7 +29,6 @@ import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } fr
 import { type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
-import { stormGlass } from './storm-light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -121,8 +120,6 @@ export interface PoolWorld {
   rooms?: readonly PoolRoom[];
   /** what is multiplied over the bodies before the pool is laid (the rain's wash), per channel: a flame's pixel is lifted over it too; left out, nothing */
   veil?: readonly number[];
-  /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom): a lamp's glass takes the storm's colour by it; left out, none */
-  storm?: number;
 }
 
 /**
@@ -477,7 +474,7 @@ export class PaintedPool {
   /** a measure's lever (`hold=wholelights`, light-box.ts): the map is blackened whole at each drawing, not only where the passes read it */
   wholeMap = false;
   /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
-  private glassLit: { tint: readonly number[]; burn: number; heart?: readonly number[] }[] = [];
+  private glassLit: { tint: readonly number[]; burn: number }[] = [];
   /** the boxes the last drawing laid, a brief light's with them */
   private boxesLaid = 0;
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
@@ -861,7 +858,7 @@ export class PaintedPool {
       gains.push(poolGain(world.base, lightDepth(l, world.night) * now.strength, lamp, noonBound(l.kind) ? world.noon : undefined));
       if (l.brief) continue;
       const most = Math.max(...lamp);
-      this.glassLit.push({ ...stormGlass(lamp.map((v) => v / most), world.storm ?? 0), burn: l.share ?? 1 });
+      this.glassLit.push({ tint: lamp.map((v) => v / most), burn: l.share ?? 1 });
       this.lastLights.push({ kind: l.kind, radius: now.radius, strength: now.strength * (l.share ?? 1), level, x: l.x, y: l.y, held: l.held, hand: l.hand });
     }
     const faceOn = !this.noFacing && world.standing !== undefined;
@@ -870,7 +867,7 @@ export class PaintedPool {
     const casters = world.casters ?? [];
     const rooms = world.rooms ?? [];
     const casterKeys = casters.map((c) => casterKey(c.key, c.view, c.covers, ART, landOx, landOy));
-    const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lasting.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')};${this.flameKey}${world.storm ? `;st${world.storm}` : ''}`;
+    const lightsKey = `${ox},${oy};${faceOn ? 1 : 0};${lasting.map((l, k) => `${l.kind}${l.held ? '!' : ''},${at[k]!.join(',')},${radii[k]},${gains[k]!.map((g) => Math.round(g * 255)).join('.')}`).join(';')}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')};${this.flameKey}`;
     // her night shadows, each from the light that casts it (her-shadow.ts herSuns, on this frame's lights): laid in that light's box (ruling A)
     const her = this.noHerShade ? -1 : casters.findIndex((c) => c.her && c.at);
     // past the early return every light left lays its pool (a lamp's in the evening before the night is down too), so her shadows are cast from them (herSuns reads the night as a gate only)
@@ -988,7 +985,7 @@ export class PaintedPool {
       this.gradeRow = top ? world.grade : undefined;
       // the pieces that never move read the lights at their steady level: their key holds no flicker and no camera corner, so they are lit again only when a light comes, goes,
       // moves, changes its burn stage or the hour's light steps (steadyLights); at most STEADY_FILLS a frame, the rest keep their texture until the next frame
-      const tail = `${faceOn ? 1 : 0}${world.storm ? `;st${world.storm}` : ''}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
+      const tail = `${faceOn ? 1 : 0}${gradeKey(world.grade)};${(world.bodyTop ?? world.base).map((v) => Math.round(v * 255)).join('.')}`;
       const steady = casters.some((cs) => cs.steady) ? steadyLights(lasting.map((l, k) => ({ kind: l.kind, x: all[k]!.x, y: all[k]!.y, held: l.held, hand: l.hand, share: l.share, high: all[k]!.high, of: l.of, glass: glassOf(l, landOx) })), world.base, world.night, tail, world.noon) : undefined;
       const steadyLuts = steady ? this.lutsFor(this.steadyLutHeld, steady.gains) : undefined;
       // a body that moves reads the lights as they burn now: its key holds only the lights that can reach it (steadyKeyFor), as they burn now, so a flame stepping or a light moving out of
