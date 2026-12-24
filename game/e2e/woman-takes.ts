@@ -22,6 +22,8 @@ interface Take {
   facing: Facing;
   gait?: 'run';
   house?: string;
+  /** Game ms into the film at which the figure's second standing take plays, once: the same moment on both builds. */
+  second?: number;
   /** Keep the pictures beside the film. */
   keep?: boolean;
 }
@@ -35,6 +37,7 @@ const TAKES: Record<string, Take> = {
   'p-run': { at: [33, 25], segs: LEGS, fps: 60, facing: 'down', gait: 'run' },
   'p-fell': { at: [18, 8], segs: '-:500,W:3600', fps: 60, facing: 'left' },
   'p-strike-side': { at: [16, 2], segs: BLOWS, fps: 60, facing: 'left' },
+  'p-stand': { at: [16, 2], segs: '-:14000', fps: 60, facing: 'down', second: 7000 },
   'p-strike-front': { at: [16, 2], segs: BLOWS, fps: 60, facing: 'down' },
 };
 const HOUR = 13;
@@ -152,6 +155,9 @@ async function film(page: Page, port: number, t: Take): Promise<string> {
   console.log('gait:', await page.eval<string>('window.__game.world.gaitNow'));
   await page.eval(`(() => { const g = window.__game; g.session.facing = '${t.facing}'; g.world.faceFrame(); return 1; })()`);
   for (let i = 0; i < 75; i++) await step(); // the camera finds the figure, not filmed
+
+  if (t.second !== undefined) await page.eval(`(() => { const w = window.__game.world, play = w.playClip.bind(w); w.nextIdleClip = w.time.now + ${t.second};
+    w.playClip = (verb, ...more) => { if (verb !== 'idle') return play(verb, ...more); const r = Math.random; Math.random = () => 0.99; try { return play(verb, ...more); } finally { Math.random = r; } }; return 1; })()`);
 
   const rows: Row[] = [];
   const shoot = async (seg: number, phase: string): Promise<void> => {
