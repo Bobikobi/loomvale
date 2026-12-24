@@ -59,6 +59,7 @@ const CUT: Record<string, Fate> = {
   'fx-pool-caster': apart('a canvas the pool draws from'),
   'fx-pool-contact': apart('a canvas the pool draws from'),
   'fx-pool-her': apart('a canvas the pool draws from'),
+  'fx-room-contact': apart('in the room\'s own scene, under the figure\'s feet'),
   'fx-dark': apart('inside the container of the dark outside the lantern'),
   'fx-mist': apart('inside the veil, which the painted page hides as a whole; the painted fog stands for it'),
   'fx-slotfog': apart('inside the veil, as the mist'),
