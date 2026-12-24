@@ -758,6 +758,12 @@ export class WorldScene extends Phaser.Scene {
   private homeDoor: readonly [number, number] | undefined;
   private spokenAt = new Map<string, number>();
   private clockMs = 0;
+  /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
+  private thunderAt: number | undefined;
+  private thunders = 0;
+  private talkingTo: string | undefined;
+  /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
+  private talkOver = false;
   /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
@@ -2463,9 +2469,17 @@ export class WorldScene extends Phaser.Scene {
     };
   }
 
+  private talkTo(npc: string): void {
+    this.spokenAt.set(npc, this.clockMs);
+    this.talkingTo = npc;
+    this.talkOver = false;
+    void app.ui.talk(npc).finally(() => { this.talkOver = true; });
+  }
+
   /** One tick of the people who play their own sheets: decide, then change the picture only when it is another one. */
   private livePeople(time: number): void {
     const p = this.player;
+    if (this.talkOver && !app.ui?.boxed) this.talkingTo = undefined;
     for (const a of this.alive) {
       if (a.walking || !a.img.visible) continue;
       stepPerson(a.spec, a.mind, {
@@ -2473,6 +2487,8 @@ export class WorldScene extends Phaser.Scene {
         dx: (p.x - a.x) / T,
         dy: (p.y - (a.y - T / 2)) / T,
         spokenAt: this.spokenAt.get(a.mind.id),
+        thunderAt: this.thunderAt,
+        talking: this.talkingTo === a.mind.id,
         motion: RICH.motion,
         sheets: this.sheetsOf(a.spec, a.prefix),
       });
@@ -2536,6 +2552,7 @@ export class WorldScene extends Phaser.Scene {
     this.homesTick = undefined;
     this.homeDoor = undefined;
     this.spokenAt.clear(); // the clock starts again with the scene: an old word would read as a new one (review of #1573)
+    this.thunderAt = undefined;
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
       const t = npcTile(this.b, id);
@@ -4338,6 +4355,10 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.rainNow, this.room !== undefined, app.perf?.settings);
+    if (sound.thunders !== this.thunders) {
+      this.thunders = sound.thunders;
+      this.thunderAt = this.clockMs;
+    }
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
     else {
@@ -8048,7 +8069,7 @@ export class WorldScene extends Phaser.Scene {
       return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile };
     }
     const npc = this.npcAt.get(k);
-    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => { this.spokenAt.set(npc, this.clockMs); app.ui.talk(npc); }, tile };
+    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => this.talkTo(npc), tile };
     const nodeId = this.nodeAt.get(k);
     if (nodeId) {
       const inst = placedAt(b, nodeId)!;
