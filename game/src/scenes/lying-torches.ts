@@ -2,7 +2,7 @@
  * The thrown torch from the hand to the ground (DECISIONS.md, 2026-11-12): one picture of a torch alone (props/torch), turned by
  * code, with the held torch's own flame sheet at its head. It burns the whole way: in the throwing hand and in the air
  * (stones.ts moves the stick, `inAir`) and where it lies. The light goes where the camp fire's goes: a painted land's pool
- * lights (world.ts fireLights), the light layer's lights on the pixel land.
+ * lights (world.ts placeLantern: last in the list, by night only), the light layer's lights on the pixel land.
  */
 import type * as Phaser from 'phaser';
 import { type LyingTorch, type PublicState, lyingTorches } from '@game/kernel';

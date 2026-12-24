@@ -5999,7 +5999,6 @@ export class WorldScene extends Phaser.Scene {
       if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
       out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: hours });
     }
-    out.push(...(this.lyingTorches?.poolLights() ?? []));
     return out;
   }
 
@@ -6591,6 +6590,9 @@ export class WorldScene extends Phaser.Scene {
       lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
+      // the torches on the ground and in the air come last: the pool keeps its boxes by place in this list, so one that is thrown or burns out moves no other light's box.
+      // None before the night: by day they would only keep the lamps' first step from being prepared (preparePools)
+      if (this.night > 0 && this.lyingTorches) lights.push(...this.lyingTorches.poolLights());
       const given = poolLightsUnder(painted.hold, lights);
       // the people's night lift: a twin of the figure and of the town's people, each at the lift of this hour faded out by the pool's level at his feet (BODY_NIGHT, off: none made)
       const ground = painted.groundLight();
