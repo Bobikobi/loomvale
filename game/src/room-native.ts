@@ -5,6 +5,7 @@
  * `painted-scale.ts` keeps in `uiOriginals`, and loads that sheet under its own name beside the reduced one.
  */
 import type { SpriteInfo } from '@game/kernel';
+import { STAND_ROWS, TALL_ROWS } from './body-rows';
 import { type ClipSprites, clipFor } from './clips';
 import type { Dir } from './input';
 
@@ -20,16 +21,13 @@ export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map', 'shelf', 
 /** How tall the player stands in a room, in art pixels: the native walk sheet in its clothes (the head's top to the soles, 140 screen pixels at 1080). */
 export const PLAYER_ROOM_ART_H = 70;
 
-/** The rows of a body drawn as tall as a painted house's people (room-house.ts BODY_ART). */
-const TALL_ROWS = 96;
-
 /**
  * How a race's body lies in its clip sheets: how many rows tall it stands, and the row under its soles. Read from the race's own standing sheet from the front, whose rows the bundle
- * measures (`stand_rows`, tools/src/kit/cast-scale.ts), so a sheet drawn at another size needs no number here. Undefined for a race with no such sheet.
+ * measures (body-rows.ts). Undefined for a race with no such sheet.
  */
 export function standOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string): { rows: number; sole: number } | undefined {
   const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
-  const rows = key === undefined ? undefined : (sprites[key] as SpriteInfo & { stand_rows?: readonly [number, number] }).stand_rows;
+  const rows = key === undefined ? undefined : STAND_ROWS[key];
   return rows && { rows: rows[1] - rows[0] + 1, sole: rows[1] + 1 };
 }
 

@@ -95,8 +95,6 @@ export interface CastOverlay {
   clip?: NonNullable<CastSprite['clip']>;
   /** an item only: the share of its size it is drawn at when it lies on the ground (contact.ts GROUND_FIND); absent where it is 1 */
   ground_permille?: number;
-  /** a race's standing sheet from the front only: the first and the last row its first frame draws, so a painted house knows how tall the body is drawn and where its soles are (game/src/room-native.ts) */
-  stand_rows?: [number, number];
 }
 
 /** the kit-relative path of a bundle ref (`core/base-kit:chars/human_down` is `chars/human_down`) */
@@ -129,8 +127,10 @@ export interface CastReport {
  * `publicDir/<url>`). A sheet that is not the size its frames say stops the build. No picture is written. `family` gives the ref whose height a sprite is cut to: a node's
  * further drawing stands as tall as its first (nodedrawing.ts `familyOf`).
  */
-export function buildCast(sprites: Record<string, CastSprite>, publicDir: string, family: (ref: string) => string = (ref) => ref): { overlay: Record<string, CastOverlay>; report: CastReport } {
+export function buildCast(sprites: Record<string, CastSprite>, publicDir: string, family: (ref: string) => string = (ref) => ref): { overlay: Record<string, CastOverlay>; stand: Record<string, [number, number]>; report: CastReport } {
   const overlay: Record<string, CastOverlay> = {};
+  // a race's standing sheet from the front only: the first and the last row its first frame draws, so a house and the page's windows know how tall the body is drawn and where its soles are (game/src/body-rows.ts)
+  const stand: Record<string, [number, number]> = {};
   const cut: Record<string, number> = {};
   const sheetOf = (s: CastSprite) => ({ png: readPng(join(publicDir, s.url)), cols: s.cols ?? s.frames });
   const widthOf = (s: CastSprite): number => {
@@ -159,11 +159,11 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
       cut[ref] = factor;
     }
     overlay[ref] = overlayOf(s, factor);
-    if (isBodyPath(pathOf(ref)) && s.clip?.verb === 'idle' && s.clip.view === 'front') overlay[ref]!.stand_rows = standRows(sheetOf(s).png, s.w, s.h);
+    if (isBodyPath(pathOf(ref)) && s.clip?.verb === 'idle' && s.clip.view === 'front') stand[ref] = standRows(sheetOf(s).png, s.w, s.h);
     if (cap !== undefined && pathOf(ref).startsWith('items/')) {
       const permille = Math.floor((cap * 1000) / (widthOf(s) * factor));
       if (permille < 1000) overlay[ref]!.ground_permille = permille;
     }
   }
-  return { overlay, report: { sprites: Object.keys(overlay).length, cut } };
+  return { overlay, stand, report: { sprites: Object.keys(overlay).length, cut } };
 }
