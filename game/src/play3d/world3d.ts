@@ -50,7 +50,6 @@ import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { DayAir } from '../day-air';
-import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
 import { firesideAt, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt } from '../soundscape';
 import { nearestHunter, type Spot, type Threat } from '../telegraph';
@@ -937,11 +936,9 @@ export class World3D implements WorldView {
       const air = this.air.read(s);
       this.stormRain = air.rain;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud);
-      sound.weather(air.rain, wind, false, nature);
       this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
-      sound.weather(sky.rain, wind, false, nature);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
+      sound.weather(air.rain, wind, false, nature);
       if (this.nightBell.strikes(s.tick, this.b.params.day_length_ms)) sound.nightBell();
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);

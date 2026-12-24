@@ -4365,9 +4365,8 @@ export class WorldScene extends Phaser.Scene {
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn());
       this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, CLOUD_BUCKETS[this.cloudDay] ?? 1, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : this.rainNow, wind, this.room !== undefined, nature);
       if (this.nightBell.strikes(s.tick, this.b.params.day_length_ms)) {
         this.bellAt = this.time.now;
