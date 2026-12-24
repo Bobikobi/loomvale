@@ -76,7 +76,7 @@ export function normalsCover(kitId: string, name: string): boolean {
   // the old bridge, whole and broken, and its two-row halves: a deck with rails and posts that stands over the water (its halves are `_north` and `_south`, so `_n` is its map, #1260)
   if (BRIDGE_PIECES.test(name)) return true;
   // the town's people (the elder, the trader, and their blink sheets) and the sheets Maru and Pell play on their own (townsfolk.ts): lit as a body by the night's pool like the figure (#1204, night-face-backlit)
-  return /^(chars\/(human|elf|skeleton)_|chars\/(elder|trader)(_blink)?$|chars\/(maru|pell)_|creatures\/)/.test(name);
+  return /^(chars\/(human|elf|skeleton)_|chars\/(elder|trader)(_blink)?$|chars\/(maru|pell|wenna|ketil)_|creatures\/)/.test(name);
 }
 
 /**

@@ -1,0 +1,103 @@
+/**
+ * The town's people and the player on one tile, at three hours, on a machine without a GPU (args: dist, out). A temporary branch holds it; it never lands.
+ */
+import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { Browser, sleep, type Page } from './cdp';
+import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
+
+const DIST = resolve(process.argv[2]!);
+const OUT = resolve(process.argv[3]!);
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+/** `kit`: every map as built; `none`: Wenna and the traveller without theirs, as develop has them */
+const NORMALS = process.argv[4] ?? 'kit';
+const T0 = Date.now();
+const log = (...a: unknown[]) => console.log(`${Math.round((Date.now() - T0) / 1000)} s`, ...a);
+
+async function main(): Promise<void> {
+  mkdirSync(OUT, { recursive: true });
+  const server = createServer((req, res) => {
+    const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0] ?? '')).replace(/^(\.\.[/\\])+/, '');
+    let file = join(DIST, path);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (NORMALS === 'none' && /(wenna|ketil)_\w+_n\.png$/.test(file)) { res.writeHead(404).end('held off'); return; }
+    if (!file.startsWith(DIST) || !existsSync(file)) { res.writeHead(404).end('not found'); return; }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    createReadStream(file).pipe(res);
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const a = server.address();
+  const url = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}/`;
+  const browser = await Browser.launch();
+  let failed = 0;
+  // the valley is drawn small, where a software renderer is slow; the room is looked at in the full frame
+  const page: Page = await browser.newPage({ width: 640, height: 360, mobile: false });
+  const size = (width: number, height: number) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const frames = (n: number) => page.eval(`new Promise((ok) => { let n = ${n}; const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok(1)); f(); })`);
+  const shot = async (name: string) => { await page.screenshot(join(OUT, `${name}.png`)); log('shot', name); };
+  try {
+      await page.goto(`${url}?debug${seedQuery('core/north-meadow')}&zoom=12&normals=${NORMALS}`);
+      await page.waitFor(`!!document.querySelector('.title-screen button')`, 'title', 240_000);
+      await page.tap('.title-screen button', 'New game');
+      const ask = await page.waitFor<string>(`document.querySelector('.card.race') ? 'cards' : [...document.querySelectorAll('.title-screen button')].some((b) => b.textContent.includes('Start a new game')) ? 'ask' : ''`, 'race cards', 60_000);
+      if (ask === 'ask') await page.tap('.title-screen button', 'Start a new game');
+      await page.waitFor(`!!document.querySelector('.card.race')`, 'race cards', 60_000);
+      await page.tap('.card.race', 'Human');
+      await page.tap('.title-screen button', 'Wake up');
+      await page.waitFor(`!!window.__game?.session?.started`, 'game', 240_000);
+      await page.eval(carveIn('Counter'));
+      await page.eval(TAKE_GROUND);
+      for (let i = 0; i < 40 && await page.eval<boolean>(`!!document.querySelector('.dialog')`); i++) { await page.press('Enter'); await sleep(220); }
+      // a day that ends opens its summary over the page and holds the game: it is read and put away, as a player does
+      const shut = async (): Promise<void> => {
+        for (let i = 0; i < 8; i++) {
+          if (!(await page.eval<boolean>(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'On we go'); if (b) b.click(); return !!b || !!window.__game.session.paused; })()`))) return;
+          await sleep(350);
+        }
+        console.log('PAUSED still');
+      };
+      const at = async (minute: number, sky: string): Promise<void> => {
+        await page.eval(`(() => { const g = window.__game, s = g.session, day = g.bundle.params.day_length_ms, half = Math.floor(day / 2); g.world.skyForce = '${sky}';
+          const want = Math.ceil(${minute} * day / 1440), now = (s.tick + half) % day; s.tick += (want - now + day) % day; })()`);
+        await frames(8);
+        for (let i = 0; i < 6 && await page.eval<boolean>(`!!document.querySelector('.dialog')`); i++) { await page.press('Enter'); await sleep(250); }
+        await shut();
+      };
+      const people = { wenna: 'chars/wenna_idle_front', maru: 'chars/maru_idle_front', pell: 'chars/pell_idle_front', ketil: 'chars/ketil_idle_front' } as const;
+      const [px, py] = [22, 4];
+      const put = (x: number, y: number) => page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [${x}, ${y}]; s.facing = 'down'; g.world.placePlayer(${x}, ${y}); return 1; })()`);
+      await put(24, 5);
+      await frames(12);
+      await page.eval(`(() => { const w = window.__game.world; window.__who = w.people.find((p) => p.texture.key.includes('wenna_')); w.blinks = w.blinks.filter((b) => b.spr !== window.__who); return !!window.__who; })()`);
+      await size(1280, 720);
+      const where = () => page.eval(`(() => { const w = window.__game.world, c = w.cameras.main, v = c.worldView, r = window.devicePixelRatio;
+        const of = (o) => ({ key: o.texture.key, frame: o.frame.name, x: (o.x - v.x) * c.zoom, y: (o.y - v.y) * c.zoom, sx: o.scaleX * c.zoom, sy: o.scaleY * c.zoom, ox: o.originX, oy: o.originY, flip: o.flipX, shown: o.visible, lit: o.lighting, tint: o.tintTopLeft, map: !!o.texture.dataSource[0], depth: o.depth });
+        return { who: of(window.__who), her: of(w.player), people: w.people.length, contact: w.cast ? [...(w.cast.casters ?? [])].length : -1, day: w.night }; })()`);
+      const set = (key: string | undefined) => page.eval(`(() => { const o = window.__who; ${key ? `o.setVisible(true).setTexture('core/base-kit:${key}', 0);` : 'o.setVisible(false);'} return 1; })()`);
+      for (const [name, minute] of [['1300', 780], ['1815', 1095], ['2200', 1320]] as const) {
+        for (const pass of ['empty', ...Object.keys(people), 'empty2', 'her'] as const) {
+          await put(pass === 'her' ? px : 24, pass === 'her' ? py : 5);
+          await set((people as Record<string, string>)[pass]);
+          // a minute on and back, so the shadows are laid again for this drawing
+          await at(minute - 2, 'clear');
+          await at(minute, 'clear');
+          if (pass !== 'her') await set((people as Record<string, string>)[pass]);
+          await frames(10);
+          await sleep(900);
+          await frames(4);
+          log('WHERE', name, pass, JSON.stringify(await where()));
+          await shot(`${name}-${pass}`);
+        }
+      }
+      if (page.errors.length) log('page errors', JSON.stringify(page.errors).slice(0, 1500));
+  } catch (e) {
+    failed++;
+    console.error('FAILED', e instanceof Error ? e.message : e);
+    await page.screenshot(join(OUT, 'failed.png')).catch(() => undefined);
+  }
+  await browser.close().catch((e: unknown) => console.error('closing', e));
+  server.close();
+  if (failed) process.exitCode = 1;
+}
+main().catch((e: unknown) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

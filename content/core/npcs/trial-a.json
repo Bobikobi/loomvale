@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../schema/json/npc.schema.json",
+  "format": 1,
+  "type": "npc",
+  "id": "core/trial-a",
+  "title": "Trial A",
+  "creator": "core",
+  "npc": {
+    "name": "Trial A",
+    "sprite": "core/base-kit:chars/wenna_idle_front",
+    "place": {
+      "slot": "core/trial-post"
+    },
+    "dialogue": {
+      "first": [
+        "A trial for a still."
+      ],
+      "stranger": [
+        "A trial for a still."
+      ],
+      "acquaintance": [
+        "A trial for a still."
+      ],
+      "friend": [
+        "A trial for a still."
+      ]
+    }
+  }
+}

@@ -1030,7 +1030,7 @@
             ],
             [
               22,
-              4
+              3
             ],
             [
               24,
@@ -1106,7 +1106,7 @@
           "via": [
             [
               22,
-              4
+              3
             ]
           ]
         },
@@ -3190,6 +3190,17 @@
         "description": "Pell sells baskets, trowels and food, and buys what you find."
       },
       {
+        "id": "core/trial-post",
+        "kind": "npc",
+        "tag": "town",
+        "x": 22,
+        "y": 4,
+        "w": 1,
+        "h": 1,
+        "label": "Trial post",
+        "description": "A trial for a still."
+      },
+      {
         "id": "core/ruins-gate",
         "kind": "ruin",
         "tag": "ruin",
@@ -3336,7 +3347,6 @@
         "kind": "npc",
         "tag": "ruin",
         "label": "Clearing",
-        "reserved": "The grove clearing is the traveller's ember camp (decision 35 of 22.10)",
         "x": 13,
         "y": 20,
         "w": 3,
