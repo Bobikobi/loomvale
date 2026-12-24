@@ -7,17 +7,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { REPO_ROOT } from '../../tools/src/load';
-import { handAt, handWorld } from '../src/clips';
-import { stoneMotion } from '../src/stone-art';
+import { readPng } from '../../tools/src/pngcache';
+import { handAt, handHiddenAt, handWorld } from '../src/clips';
+import { THROW_RELEASE_MS, flightMs, stoneMotion } from '../src/stone-art';
 
-type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][] };
+type Clip = { race: string; view: string; verb: string; frame_ms: number; anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; hand_hidden?: number[] };
 type Sprite = { file: string; w: number; h: number; frames: number; clip?: Clip };
 const KIT = join(REPO_ROOT, 'content', 'kit', 'core');
 const sprites = (JSON.parse(readFileSync(join(KIT, 'kit.json'), 'utf8')) as { kit: { sprites: Record<string, Sprite> } }).kit.sprites;
 const RACES = ['human', 'elf', 'skeleton'];
 const VIEWS = ['front', 'left', 'back'];
-/** The throw's cells whose open hand is the sixth frame (the stone leaves at frame 5); the rest leave at frame 4. The push lets go at frame 2. */
-const LATE = ['human left', 'elf back', 'skeleton left', 'skeleton back'];
+/** The throw's cells whose hand comes forward and opens after the fifth frame, by how many frames of the clip hold the thing; the rest let go at frame 4. The push lets go at frame 2. */
+const LATE: Readonly<Record<string, number>> = { 'human left': 6, 'elf back': 6, 'elf left': 7, 'skeleton left': 6, 'skeleton back': 6 };
 
 const cell = (race: string, verb: string, view: string): Sprite => sprites[`chars/${race}_${verb}_${view}`]!;
 
@@ -28,17 +29,51 @@ describe('the hand points are data beside the clips', () => {
         const throwing = cell(race, 'throw', view).clip!.hand;
         const pushing = cell(race, 'push', view).clip!.hand;
         const carrying = cell(race, 'carry', view);
-        expect(throwing, `${race} throw ${view}`).toHaveLength(LATE.includes(`${race} ${view}`) ? 6 : 5);
+        expect(throwing, `${race} throw ${view}`).toHaveLength(LATE[`${race} ${view}`] ?? 5);
         expect(pushing, `${race} push ${view}`).toHaveLength(3);
         expect(carrying.clip!.hand, `${race} carry ${view}`).toHaveLength(carrying.frames);
       }
     }
   });
 
+  test('seen from the side, a thing leaves the hand in front of the head', () => {
+    for (const race of RACES) {
+      const { w, clip } = cell(race, 'throw', 'left');
+      expect(clip!.hand!.at(-1)![0], race).toBeLessThan(w / 2 - 16);
+    }
+  });
+
+  test('a thing comes down at one moment after the throw began, whoever throws it', () => {
+    for (const race of RACES) for (const view of VIEWS) {
+      const { clip } = cell(race, 'throw', view);
+      const release = (clip!.hand!.length - 1) * clip!.frame_ms;
+      expect(release + flightMs(1000, 'throw', release), `${race} throw ${view}`).toBe(THROW_RELEASE_MS.throw + 1000);
+    }
+    expect(flightMs(1000, 'throw', 0)).toBe(1000);
+  });
+
   test('every point is inside its frame', () => {
     for (const [name, s] of Object.entries(sprites)) {
       for (const [x, y] of s.clip?.hand ?? []) {
         expect(x >= 0 && x < s.w && y >= 0 && y < s.h, `${name}: ${x},${y} in ${s.w} x ${s.h}`).toBe(true);
+      }
+    }
+  });
+
+  test('a throwing hand lies on the drawn figure in every frame its body does not hide it in', () => {
+    for (const race of RACES) {
+      for (const view of VIEWS) {
+        const { file, w, clip } = cell(race, 'throw', view);
+        const png = readPng(join(KIT, file));
+        const hidden = clip!.hand_hidden ?? [];
+        const off = clip!.hand!.flatMap(([x, y], frame) => {
+          let near = false;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near ||= png.data[((y + dy) * png.width + frame * w + x + dx) * 4 + 3]! > 0;
+          return near || hidden.includes(frame) ? [] : [frame];
+        });
+        expect(off, `${race} throw ${view}`).toEqual([]);
+        // the hand that opens is always seen: a thing never leaves a hidden hand
+        expect(hidden, `${race} throw ${view}`).not.toContain(clip!.hand!.length - 1);
       }
     }
   });
@@ -57,15 +92,20 @@ describe('the hand points are data beside the clips', () => {
   });
 });
 
-describe('the hand glides between frames', () => {
+describe('the hand stands where its frame draws it', () => {
   const found = { frame_ms: 100, hand: [[0, 0], [10, 20], [30, 20]] as const };
-  test('on a frame\'s start it is that frame\'s point, between frames a straight line, after the last it stays', () => {
+  test('through a whole frame it is that frame\'s point, after the last it stays', () => {
     expect(handAt(found, 0)).toEqual([0, 0]);
-    expect(handAt(found, 50)).toEqual([5, 10]);
+    expect(handAt(found, 99)).toEqual([0, 0]);
     expect(handAt(found, 100)).toEqual([10, 20]);
-    expect(handAt(found, 150)).toEqual([20, 20]);
+    expect(handAt(found, 199)).toEqual([10, 20]);
     expect(handAt(found, 200)).toEqual([30, 20]);
     expect(handAt(found, 9999)).toEqual([30, 20]);
+  });
+  test('the body hides it through the whole of a hidden frame and in no other', () => {
+    const behind = { frame_ms: 100, handHidden: [1] };
+    expect([0, 99, 100, 199, 200].map((ms) => handHiddenAt(behind, ms))).toEqual([false, false, true, true, false]);
+    expect(handHiddenAt({ frame_ms: 100 }, 100)).toBe(false);
   });
   test('a clip with no hand, or not begun, has none', () => {
     expect(handAt({ frame_ms: 100 }, 10)).toBeUndefined();
@@ -109,5 +149,44 @@ describe('a stone leaves the hand', () => {
   test('a stone in the hand with no share is its own size all the way: an object keeps its size (#874)', () => {
     const m = stoneMotion({ ...base, hand: { x: 5.5, y: 5.5, lift: 0.8 } });
     for (const t of [0, m.touchMs / 4, m.touchMs / 2, m.touchMs - 1]) expect(m.at(t).shrink).toBe(1);
+  });
+});
+
+describe('a torch comes down', () => {
+  const PIC = 1000 / 30;
+  // where the hand lets go, from the thrower's tile: the side views let go before the body, the front and back ones on the foot line; and when, by race and view
+  const views = { left: { dir: [-1, 0], hand: [0.27, 1] }, right: { dir: [1, 0], hand: [0.73, 1] }, front: { dir: [0, 1], hand: [0.35, 1] }, back: { dir: [0, -1], hand: [0.6, 1] } } as const;
+  const throws = Object.entries(views).flatMap(([view, { dir, hand }]) => [[1, 1], [2, 1], [3, 2]].flatMap(([range, roll]) => [312, 390, 468].map((release) => ({
+    name: `${view}, ${range! + roll!} tiles, let go after ${release} ms`,
+    ev: {
+      size: 'small' as const, from: [9, 9] as [number, number], touch: [9 + dir[0] * range!, 9 + dir[1] * range!] as [number, number], at: [9 + dir[0] * (range! + roll!), 9 + dir[1] * (range! + roll!)] as [number, number],
+      ms: flightMs(700, 'throw', release), hand: { x: 9 + hand[0], y: 9 + hand[1], lift: 0.8 },
+    },
+  }))));
+  test.each(throws)('$name: it never runs faster on the ground than it flew, it only slows, and it rests where and when the kernel says', ({ ev }) => {
+    const m = stoneMotion({ ...ev, restTurn: 1 });
+    const pace = (t: number): number => Math.hypot(m.at(t + PIC).x - m.at(t).x, m.at(t + PIC).y - m.at(t).y);
+    const air = pace(m.touchMs - PIC - 1);
+    const land = Array.from({ length: Math.floor((m.ms - m.touchMs) / PIC) }, (_, k) => pace(m.touchMs + k * PIC));
+    expect(land[0]!).toBeLessThanOrEqual(air + 1e-9);
+    for (let k = 1; k < land.length; k++) expect(land[k]!).toBeLessThan(land[k - 1]!);
+    expect(m.touchMs / PIC).toBeGreaterThanOrEqual(8);
+    expect(m.at(ev.ms)).toMatchObject({ lift: 0, done: true });
+    expect(m.at(ev.ms).x).toBeCloseTo(ev.at[0] + 0.5);
+    expect(m.at(ev.ms).y).toBeCloseTo(ev.at[1] + 0.5);
+  });
+  test.each([
+    ['stops where it touched', { at: [6, 5] }],
+    ['sinks', { at: null }],
+  ] as const)('one that %s moves over the ground as a stone does', (_case, end) => {
+    const ev = { size: 'small' as const, from: [5, 5] as [number, number], touch: [6, 5] as [number, number], at: end.at as [number, number] | null, ms: 544, hand: { x: 5.7, y: 6, lift: 0.8 } };
+    const [torch, stone] = [stoneMotion({ ...ev, restTurn: 1 }), stoneMotion(ev)];
+    for (let t = 0; t <= 544; t += 8) expect({ ...torch.at(t), spin: 0 }).toEqual({ ...stone.at(t), spin: 0 });
+  });
+  test('a stone still touches where the kernel says', () => {
+    for (const { ev } of throws) {
+      const m = stoneMotion(ev);
+      expect([m.at(m.touchMs).x, m.at(m.touchMs).y]).toEqual([ev.touch[0] + 0.5, ev.touch[1] + 0.5]);
+    }
   });
 });

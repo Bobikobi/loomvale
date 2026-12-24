@@ -306,6 +306,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -1012,6 +1016,10 @@
                 {
                   "const": "rod",
                   "type": "string"
+                },
+                {
+                  "const": "torch",
+                  "type": "string"
                 }
               ]
             },
@@ -1410,6 +1418,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -2029,6 +2041,10 @@
                 {
                   "const": "rod",
                   "type": "string"
+                },
+                {
+                  "const": "torch",
+                  "type": "string"
                 }
               ],
               "description": "The tool the dig asks for and wears. Left out: the find is picked up by hand, with no tool worn."
@@ -2471,6 +2487,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -3473,6 +3493,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -4554,6 +4578,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -6059,6 +6087,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -7619,6 +7651,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -8624,6 +8660,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -9916,6 +9956,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -10915,6 +10959,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -11875,6 +11923,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -12966,6 +13018,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -13826,6 +13882,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -14783,6 +14843,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -15633,6 +15697,10 @@
                             {
                               "const": "rod",
                               "type": "string"
+                            },
+                            {
+                              "const": "torch",
+                              "type": "string"
                             }
                           ]
                         },
@@ -16045,6 +16113,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -16950,6 +17022,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -17969,6 +18045,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -21420,6 +21500,51 @@
                       "type": "string"
                     }
                   }
+                }
+              }
+            },
+            "torch": {
+              "additionalProperties": false,
+              "description": "The torch (DECISIONS.md, 2026-11-12): an item whose tool kind is `torch` lights at any burning fire, is held in one hand and burns where it is thrown.",
+              "type": "object",
+              "required": [
+                "burn_ms",
+                "flies_as"
+              ],
+              "properties": {
+                "burn_ms": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Game milliseconds a thrown torch burns where it fell; then nothing is left of it."
+                },
+                "flies_as": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The hand liftable whose range, roll and flight a thrown torch takes, so the two land on the same tile.",
+                  "type": "string"
                 }
               }
             },
@@ -25032,6 +25157,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -26031,6 +26160,18 @@
                             "maxItems": 2
                           }
                         },
+                        "hand_hidden": {
+                          "minItems": 1,
+                          "maxItems": 64,
+                          "uniqueItems": true,
+                          "description": "The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.",
+                          "type": "array",
+                          "items": {
+                            "minimum": 0,
+                            "maximum": 63,
+                            "type": "integer"
+                          }
+                        },
                         "hand_tool": {
                           "minItems": 1,
                           "maxItems": 64,
@@ -26649,6 +26790,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -30453,6 +30598,10 @@
                       {
                         "const": "rod",
                         "type": "string"
+                      },
+                      {
+                        "const": "torch",
+                        "type": "string"
                       }
                     ]
                   },
@@ -31400,6 +31549,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]
@@ -32562,6 +32715,10 @@
                       },
                       {
                         "const": "rod",
+                        "type": "string"
+                      },
+                      {
+                        "const": "torch",
                         "type": "string"
                       }
                     ]

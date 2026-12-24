@@ -13,6 +13,7 @@ export * from './hunt';
 export * from './refill';
 export * from './jump';
 export * from './stones';
+export * from './torches';
 export * from './load';
 export * from './num';
 export * from './patch';

@@ -8,6 +8,7 @@ import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
+import { LyingTorches } from '../src/scenes/lying-torches';
 import { WorldScene } from '../src/scenes/world';
 
 vi.mock('phaser', () => {
@@ -294,6 +295,48 @@ describe('the scene’s fire response', () => {
     expect(fire.bendShifts[0]).toBeGreaterThan(0);
     expect(fire.bendShifts.at(-1)).toBe(0);
     expect(fire.pv.scaleY).toBeLessThan(fire.pv.scaleX);
+  });
+
+  it('answers wind and rain on the camp fire only: a torch lying beside it keeps its flame and its light', () => {
+    const { world, fire } = scene();
+    const pieces: ReturnType<typeof image>[] = [];
+    const add = (x: number, y: number, key: string) => {
+      const o = Object.assign(image(x, y, key), {
+        width: 128, height: 128, angle: 0, frame: 0 as number, setData() { return this; }, on() { return this; }, once() { return this; }, setCrop() { return this; }, destroy() {},
+        setAngle(angle: number) { this.angle = angle; return this; }, setFrame(frame: number) { this.frame = frame; return this; },
+      });
+      pieces.push(o);
+      return o;
+    };
+    const light = { on: true };
+    const state = { player: { race: 'core/human', torches: [{ id: 'torch@600', item: 'core/torch', at: [2, 1], lit: 600, until: 100_600 }] } };
+    const torches = new LyingTorches({ textures: { exists: () => true }, add: { image: add, sprite: add, ellipse: (x: number, y: number) => add(x, y, 'shadow') } } as never, 1, { add: (l: object) => Object.assign(light, l) } as never, false);
+    world.lyingTorches = torches;
+    // the frame's own order: the torches, then the fires' answers, at one drawing time so the flame's loop stands still
+    const frame = (tick: number) => { torches.frame(state as never, tick, 600, 5, () => true); world.answerFires(tick, 600); };
+    const look = () => JSON.stringify([pieces, light, torches.poolLights()]);
+    frame(600);
+    // the stick, its flame and its shadow
+    expect(pieces).toHaveLength(3);
+    const dry = look();
+    const calm = fire.flame.scaleY;
+    world.rainNow = 1;
+    world.windAtFire = () => 1;
+    for (let tick = 616; tick < 1000; tick += 16) frame(tick);
+    expect(fire.flame.scaleY).toBeLessThan(calm);
+    expect(fire.flame.rotation).toBeGreaterThan(0);
+    expect(look()).toBe(dry);
+  });
+
+  it('a torch lit at a fed fire gives the fire no flare of its own', () => {
+    const { world, fire, session } = scene();
+    session.state.player.fires[hearth] = { lit: 0, until: 2500 };
+    world.celebrate([{ e: 'fire', id: hearth, until: 2500 }]);
+    const fed = fire.fedAt;
+    expect(fed).toBe(session.tick);
+    session.tick += 5000;
+    world.celebrate([{ e: 'torch_lit', item: 'core/torch' }]);
+    expect(fire.fedAt).toBe(fed);
   });
 
   it('lets a painted fire that leaves the low stage stand upright again', () => {

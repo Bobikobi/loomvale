@@ -100,6 +100,18 @@
         ],
         "scale": 1.49
       },
+      "chars/elf_torch_left": {
+        "file": "chars/elf_torch_left.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "moss",
+          "skin"
+        ],
+        "scale": 1.49
+      },
       "chars/elf_torch_back": {
         "file": "chars/elf_torch_back.png",
         "w": 128,
@@ -114,6 +126,30 @@
       },
       "chars/skeleton_torch_front": {
         "file": "chars/skeleton_torch_front.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone",
+          "bark"
+        ],
+        "scale": 1.43
+      },
+      "chars/skeleton_torch_left": {
+        "file": "chars/skeleton_torch_left.png",
+        "w": 128,
+        "h": 128,
+        "density": 4,
+        "ramps": [
+          "wood",
+          "stone",
+          "bark"
+        ],
+        "scale": 1.43
+      },
+      "chars/skeleton_torch_back": {
+        "file": "chars/skeleton_torch_back.png",
         "w": 128,
         "h": 128,
         "density": 4,
@@ -261,6 +297,20 @@
         "source": {
           "spec": "tools/kit-gen/rich-items.json",
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:6"
+        }
+      },
+      "items/torch": {
+        "file": "items/torch.png",
+        "w": 64,
+        "h": 64,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "source": {
+          "spec": "tools/kit-gen/torch.json",
+          "manifest": "tools/kit-gen/torch.manifest.jsonl:1"
         }
       },
       "items/herb": {
@@ -461,6 +511,32 @@
           "spec": "tools/kit-gen/rich-items.json",
           "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:1"
         }
+      },
+      "props/torch": {
+        "file": "props/torch.png",
+        "w": 31,
+        "h": 31,
+        "density": 4,
+        "ramps": [
+          "bark",
+          "wood"
+        ],
+        "scale": 0.21,
+        "source": {
+          "spec": "tools/kit-gen/torch.json",
+          "manifest": "tools/kit-gen/torch.manifest.jsonl:1"
+        }
+      },
+      "props/torch_flame_10": {
+        "file": "props/torch_flame_10.png",
+        "w": 13,
+        "h": 12,
+        "frames": 8,
+        "density": 4,
+        "ramps": [
+          "fire"
+        ],
+        "scale": 0.16
       },
       "props/torch_flame_18": {
         "file": "props/torch_flame_18.png",
@@ -6240,6 +6316,9 @@
               91,
               75
             ]
+          ],
+          "hand_hidden": [
+            1
           ]
         },
         "scale": 1.07
@@ -6275,8 +6354,8 @@
               71
             ],
             [
-              38,
-              40
+              37,
+              42
             ],
             [
               58,
@@ -6313,11 +6392,11 @@
           "fit_permille": 719,
           "hand": [
             [
-              77,
-              81
+              50,
+              75
             ],
             [
-              74,
+              62,
               60
             ],
             [
@@ -6336,6 +6415,9 @@
               31,
               70
             ]
+          ],
+          "hand_hidden": [
+            1
           ]
         },
         "scale": 1.03
@@ -6664,28 +6746,31 @@
           "hand": [
             [
               77,
-              74
+              73
             ],
             [
-              76,
-              70
+              49,
+              34
             ],
             [
-              77,
-              58
+              41,
+              20
             ],
             [
-              78,
-              50
+              46,
+              20
             ],
             [
-              79,
-              45
+              74,
+              28
             ],
             [
               90,
               71
             ]
+          ],
+          "hand_hidden": [
+            4
           ]
         },
         "scale": 1.27
@@ -6760,15 +6845,15 @@
           "hand": [
             [
               52,
-              69
+              72
             ],
             [
               51,
-              60
+              62
             ],
             [
-              70,
-              41
+              62,
+              45
             ],
             [
               89,
@@ -6777,7 +6862,18 @@
             [
               90,
               22
+            ],
+            [
+              79,
+              19
+            ],
+            [
+              37,
+              30
             ]
+          ],
+          "hand_hidden": [
+            2
           ]
         },
         "scale": 1.28
@@ -7098,20 +7194,20 @@
           "fit_permille": 562,
           "hand": [
             [
-              81,
+              80,
               80
             ],
             [
-              71,
-              46
+              51,
+              40
             ],
             [
-              68,
-              45
+              41,
+              28
             ],
             [
-              68,
-              47
+              45,
+              28
             ],
             [
               91,
@@ -7151,8 +7247,8 @@
               81
             ],
             [
-              49,
-              40
+              48,
+              37
             ],
             [
               47,
@@ -7164,7 +7260,7 @@
             ],
             [
               48,
-              44
+              41
             ]
           ]
         },
@@ -7192,16 +7288,16 @@
           "fit_permille": 562,
           "hand": [
             [
-              70,
-              81
+              56,
+              76
             ],
             [
-              74,
-              62
+              64,
+              55
             ],
             [
               78,
-              42
+              28
             ],
             [
               89,
@@ -7213,8 +7309,11 @@
             ],
             [
               40,
-              41
+              40
             ]
+          ],
+          "hand_hidden": [
+            1
           ]
         },
         "scale": 0.81

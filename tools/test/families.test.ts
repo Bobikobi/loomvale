@@ -33,9 +33,9 @@ describe('the real content', () => {
     expect(medianX2([1, 2, 3, 10])).toBe(5);
   });
 
-  test('the table: wear holds 4 / 4 / 1 recipes by tier and tools 4 / 2 / 2, within the steps cap', () => {
+  test('the table: wear holds 4 / 4 / 1 recipes by tier and tools 5 / 2 / 2, within the steps cap', () => {
     const rows = familyRows(b).map((r) => `${r.family}${r.tier}:${r.pieces.length}`);
-    expect(rows).toEqual(['tools1:4', 'tools2:2', 'tools3:2', 'wear1:4', 'wear2:4', 'wear3:1']);
+    expect(rows).toEqual(['tools1:5', 'tools2:2', 'tools3:2', 'wear1:4', 'wear2:4', 'wear3:1']);
     for (const r of familyRows(b)) expect(Math.max(...r.steps)).toBeLessThanOrEqual(STEPS_MAX);
   });
 });

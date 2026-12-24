@@ -20,7 +20,7 @@ function offered(find?: [number, number]): string | undefined {
   const world = Object.assign(Object.create(WorldScene.prototype) as { target(s: object): { label: string } | undefined }, {
     b, targetAt: (_s: object, x: number, y: number) => (find && x === pos[0] + find[0] && y === pos[1] + find[1] ? { label: 'Pick up', run() {}, tile: [x, y] } : undefined), kindleTarget: () => undefined,
   });
-  return world.target({ pos, facing: 'up', tick: 0, state: { player: { bag: {}, quests: {}, restored: [], visited: [] }, nodes: {} } })?.label;
+  return world.target({ pos, facing: 'up', tick: 0, state: { player: { bag: {}, worn: {}, quests: {}, restored: [], visited: [] }, nodes: {} } })?.label;
 }
 
 test.each([[[0, -1]], [[0, 0]], [[0, 1]], [[-1, 0]], [[1, 0]]] as [[number, number]][])('a thing at %j from her is offered, not the card', (find) => {
@@ -47,7 +47,7 @@ describe.each([['the pixel door', WorldScene], ['the 3D door', World3D]] as cons
       empty: [], named: [], creditAt: () => undefined, nodeAt: new Map(near.map(([id, [x, y]]) => [`${pos[0] + x},${pos[1] + y}`, id])),
       kindleTarget: () => ({ label: 'Build a fire', run() {}, tile: pos }),
     });
-    const player = { bag: {}, quests: {}, camp: [], restored: Object.keys(b.restores), visited: [], xp: { [school]: xp }, own: null };
+    const player = { bag: {}, worn: {}, quests: {}, camp: [], restored: Object.keys(b.restores), visited: [], xp: { [school]: xp }, own: null };
     return world.target({ pos, facing: 'up', tick: 0, state: { player, nodes: {}, wild: {} } })?.label;
   }
 

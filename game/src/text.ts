@@ -579,6 +579,10 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
       return { text: `The ${fireName(e.id)} went out - tonight is lost. Try again before the next dusk.`, tone: 'bad' };
     case 'eat':
       return { text: `${b.items[e.item]?.kind === 'food' ? 'You ate' : 'You used'} ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: b.items[e.item]?.food?.hurt ? 'info' : 'good' };
+    case 'torch_lit':
+      return { text: `The ${itemName(b, e.item).toLowerCase()} burns.`, tone: 'good' };
+    case 'torch_out':
+      return { text: `The ${itemName(b, e.item).toLowerCase()} is out.`, tone: 'info' };
     case 'hurt':
       return { text: HURT_TEXT[e.by] ?? 'That hurt', tone: 'bad' };
     case 'seen':

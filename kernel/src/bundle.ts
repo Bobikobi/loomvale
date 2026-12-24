@@ -210,6 +210,8 @@ export interface Params {
   /** the jump and the fall (DECISIONS.md, 2026-11-22) */
   jump: { first_minute_ms: number; up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
   liftables: Record<string, Liftable>;
+  /** The torch (DECISIONS.md, 2026-11-12): how long a thrown one burns where it fell, and the hand liftable whose flight it takes. Absent in older content: no item is a torch. */
+  torch?: { burn_ms: number; flies_as: string };
   /** Shared loose-object caps and timings (DECISIONS.md, 2026-11-22). */
   stones: { area_tiles: number; area_cap: number; return_ms: number; pile_max: number; lift_ms: number; throw_ms: number; throw_min_power: number; throw_charge_ms: number; throw_hold_ms: number };
   /**

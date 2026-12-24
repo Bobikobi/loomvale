@@ -12,6 +12,12 @@ export const ARMS_STONE_KIND = 'core/large-stone';
 
 export type StoneSize = 'small' | 'large';
 
+/** How long after the throw begins a thing leaves the hand, ms, for a clip that names no hand; the landing is counted from this moment for every clip. */
+export const THROW_RELEASE_MS = { throw: 312, push: 156 } as const;
+
+/** How long the flight lasts when the hand lets go `release` ms after the throw began: a hand that holds longer flies shorter, so a thing comes down at one moment whoever throws it. */
+export const flightMs = (ms: number, verb: keyof typeof THROW_RELEASE_MS, release: number): number => ms - Math.max(0, release - THROW_RELEASE_MS[verb]);
+
 /** The scale of the item picture `items/stone` (nearly tile-wide), as a share of its own size: a large stone on the ground (70 percent: the owner's rule of 26.11 is that an object keeps its size from the ground into the hands and back, and 70 is the size a figure's lift and carry clips can hold, #874), and a small one before it had its own drawing (46 percent, kept as the unit a large stone among small ones is sized by). */
 export const STONE_SCALE: Readonly<Record<StoneSize, number>> = { small: 0.46, large: 0.7 };
 
@@ -106,6 +112,8 @@ export interface Throw {
   at: Tile | null;
   /** the whole flight and landing, in ms */
   ms: number;
+  /** the turn it must lie in at rest, radians: it turns once in the air and on to this along the ground (a torch); left out, it tumbles as a stone does */
+  restTurn?: number;
 }
 
 /** The stone at one moment of its flight. Positions are tile coordinates (the tile's middle is +0.5); `lift` is the height above the ground in tiles. */
@@ -142,6 +150,20 @@ const TURNS: Readonly<Record<StoneSize, { air: number; roll: number }>> = { smal
 /** The share of the flight spent in the air; the rest is the landing: two bounces and a slide. */
 const AIR = 0.5;
 
+/**
+ * How far along its roll (0 the kernel's touch, 1 the rest) a thing is first drawn on the ground, so that it never runs faster there than it flew: the slide begins at
+ * twice its mean speed, and air and landing last alike, so the way in the air must be twice the way on the ground. 0 where the kernel's touch is far enough on already.
+ */
+function touchOn(hand: readonly [number, number], touch: readonly [number, number], rest: readonly [number, number]): number {
+  const a = [touch[0] - hand[0], touch[1] - hand[1]] as const;
+  const v = [rest[0] - touch[0], rest[1] - touch[1]] as const;
+  const [aa, vv, av] = [a[0] ** 2 + a[1] ** 2, v[0] ** 2 + v[1] ** 2, a[0] * v[0] + a[1] * v[1]];
+  if (aa >= 4 * vv) return 0;
+  // |a + f v| = 2 (1 - f) |v|, the root between 0 and 1
+  const b = 4 * vv + av;
+  return (b - Math.sqrt(b * b - 3 * vv * (4 * vv - aa))) / (3 * vv);
+}
+
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const arch = (v: number): number => 4 * v * (1 - v);
 
@@ -151,16 +173,19 @@ const arch = (v: number): number => 4 * v * (1 - v);
  * Never flat: even a stone that rests where it touched bounces in place. Pure and fixed by the throw, so every client draws the same.
  */
 export function stoneMotion(throwEv: Throw): Motion {
-  const { size, from, touch, at, ms, hand } = throwEv;
+  const { size, from, at, ms, hand, restTurn } = throwEv;
   const sx = hand?.x ?? from[0] + 0.5;
   const sy = hand?.y ?? from[1] + 0.5;
   const share = hand?.share ?? 1;
   const airMs = ms * AIR;
   const landMs = ms - airMs;
-  const rest = at ?? touch;
-  const dist = Math.hypot(touch[0] - from[0], touch[1] - from[1]);
+  const rest = at ?? throwEv.touch;
+  // a torch (it names the turn it lies in) meets the ground further on than the kernel's touch, and rests where and when the kernel says; a stone keeps the kernel's touch
+  const on = restTurn === undefined ? 0 : touchOn([sx - 0.5, sy - 0.5], throwEv.touch, rest);
+  const touch = [throwEv.touch[0] + (rest[0] - throwEv.touch[0]) * on, throwEv.touch[1] + (rest[1] - throwEv.touch[1]) * on] as const;
+  const dist = Math.hypot(throwEv.touch[0] - from[0], throwEv.touch[1] - from[1]);
   const peak = 0.5 + 0.13 * dist;
-  const turns = TURNS[size];
+  const turns = restTurn === undefined ? TURNS[size] : { air: 1, roll: 0 };
   const [h1, h2] = BOUNCE[size];
   const rolled = Math.hypot(rest[0] - touch[0], rest[1] - touch[1]);
   return {
@@ -186,7 +211,7 @@ export function stoneMotion(throwEv: Throw): Motion {
       const e = 1 - (1 - w) * (1 - w);
       const x = touch[0] + 0.5 + (rest[0] - touch[0]) * e;
       const y = touch[1] + 0.5 + (rest[1] - touch[1]) * e;
-      const spin = 2 * Math.PI * (turns.air + turns.roll * rolled * e);
+      const spin = 2 * Math.PI * (turns.air + turns.roll * rolled * e) + (restTurn ?? 0) * e;
       if (!at) {
         // it drops into the water: it goes under, smaller and fainter
         return { x, y, lift: 0, spin, alpha: 1 - w, shrink: 1 - 0.4 * w, touched: true, done: w >= 1, phase: 1 };

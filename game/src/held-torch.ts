@@ -26,6 +26,9 @@ export const FLAME_SEAT = 4;
 /** each race's flame sheet, by its drawn height in art px (content: props/torch_flame_<h>) */
 const FLAMES: Readonly<Record<string, number>> = { human: 14, elf: 13, skeleton: 18 };
 
+/** The name of a race's flame sheet; the human's for a race with none of its own. */
+export const flameSheetOf = (race: string): string => `torch_flame_${FLAMES[race] ?? FLAMES.human}`;
+
 /** The sheet a key shows, its torch copy or itself. */
 export const untorched = (key: string): string => (key.startsWith(TORCH_PREFIX) ? key.slice(TORCH_PREFIX.length) : key);
 
@@ -37,7 +40,7 @@ export function torchFlameAt(key: string, frame: number): { flame: string; x: nu
   if (!s) return undefined;
   const [fx, fy] = PIECES[`${s.race}_${s.view}`]!.flame;
   const [dx, dy] = torchOffset(s.name, frame);
-  return { flame: `${s.kit.replace(/chars\/$/, 'props/')}torch_flame_${FLAMES[s.race]}`, x: fx! + dx, y: fy! + dy + FLAME_SEAT };
+  return { flame: `${s.kit.replace(/chars\/$/, 'props/')}${flameSheetOf(s.race)}`, x: fx! + dx, y: fy! + dy + FLAME_SEAT };
 }
 
 function canvasOf(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | undefined {

@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "774 rows (714 with art, 60 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "775 rows (715 with art, 60 n/a): 1 16px, 309 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 308,
+    "rich": 309,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -68,7 +68,7 @@
     },
     "item": {
       "16px": 0,
-      "rich": 72,
+      "rich": 73,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -5678,6 +5678,16 @@
       "note": "gathered; core/base-kit:items/sunleaf",
       "source": "content/core/resources/sun-herbs.json",
       "sheet": "content/kit/core/items/sunleaf.png"
+    },
+    {
+      "id": "core/torch",
+      "kind": "item",
+      "where": "carried",
+      "state": "rich",
+      "frames": null,
+      "note": "made; core/base-kit:items/torch",
+      "source": "content/core/recipes/torch.json",
+      "sheet": "content/kit/core/items/torch.png"
     },
     {
       "id": "core/trowel",

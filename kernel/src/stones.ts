@@ -6,6 +6,7 @@ import type { Bundle } from './bundle';
 import { idiv, mulDiv } from './num';
 import { groundKey, type PublicState, type StoneState } from './state';
 import { walkableFor, type Tile } from './step';
+import { heldTorch, isTorch } from './torches';
 import { levelAt, tagAt } from './world';
 
 /** Spots are kept in map order: a spot's index is its identity. */
@@ -23,10 +24,12 @@ export function carriedKind(bundle: Bundle, state: PublicState): string | undefi
   return kind !== undefined && bundle.params.liftables[kind]?.class === 'arms' ? kind : undefined;
 }
 
-/** A carried object has priority; with free hands, choose an available bag item in id order. */
+/** A carried object has priority, then the torch burning in the hand; with neither, choose an available bag item in id order. An unlit torch is never thrown. */
 export function throwKind(bundle: Bundle, state: PublicState, requested?: string): string | undefined {
   const carry = carriedKind(bundle, state);
   if (carry !== undefined) return requested === undefined || requested === carry ? carry : undefined;
+  const torch = heldTorch(bundle, state);
+  if (torch?.lit && (requested === undefined || requested === torch.item)) return torch.item;
   const canThrow = (kind: string) => bundle.params.liftables[kind]?.class === 'hand' && (state.player.bag[kind] ?? 0) > 0;
   return requested === undefined ? Object.keys(state.player.bag).sort().find(canThrow) : canThrow(requested) ? requested : undefined;
 }
@@ -266,10 +269,11 @@ function stopsFlight(bundle: Bundle, state: PublicState, tile: Tile): boolean {
 
 /**
  * Where a thrown object goes. Its entry gives the range and roll at full power. The flight stops short of
- * obstacles; after touching down it can roll on open ground that does not climb. Water takes it.
+ * obstacles; after touching down it can roll on open ground that does not climb. Water takes it. A torch
+ * has no entry: it flies as the stone `params.torch.flies_as` names, so both land on one tile.
  */
 export function throwFlight(bundle: Bundle, state: PublicState, kind: string, aim: Tile, power: number = FULL_POWER): Flight | { error: string } {
-  const entry = bundle.params.liftables[kind];
+  const entry = bundle.params.liftables[isTorch(bundle, kind) ? bundle.params.torch!.flies_as : kind];
   if (entry?.class !== 'hand' && entry?.class !== 'arms') return { error: 'That cannot be thrown.' };
   const p = state.player;
   const from: Tile = [p.at[0], p.at[1]];

@@ -50,8 +50,9 @@ export const Rarity = Type.Union(RARITIES.map((r) => Type.Literal(r)), {
  * A staff, a hammer and a pick are worn in the hand for what they help. No work asks for a staff; a mined node
  * (`work: "mine"`) may require a hammer or a pick, a dig spot never (QUARRYING 2).
  * The hammer and the pick are the human's and the skeleton's outfit tools (DECISIONS.md, 2026-10-22).
+ * A torch does no work: it is lit at a fire, held for its light and thrown (`params.torch`; DECISIONS.md, 2026-11-12).
  */
-export const TOOL_KINDS = ['basket', 'trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
+export const TOOL_KINDS = ['basket', 'trowel', 'axe', 'staff', 'hammer', 'pick', 'rod', 'torch'] as const;
 export const ToolKind = Type.Union(TOOL_KINDS.map((k) => Type.Literal(k)));
 
 export const STATIONS = ['fire', 'workshop'] as const;
@@ -1994,6 +1995,22 @@ export const ParamsBody = Type.Object(
       ),
       { additionalProperties: false, description: 'Loose object kinds by stable id. Hand goes in the bag, arms occupies both hands, push moves along the ground and fixed stays in place.' },
     ),
+    torch: Type.Optional(
+      Type.Object(
+        {
+          burn_ms: {
+            ...Bounded,
+            properties: { ...Bounded.properties, value: Type.Integer({ minimum: 1 }) },
+            description: 'Game milliseconds a thrown torch burns where it fell; then nothing is left of it.',
+          },
+          flies_as: { ...Id, description: 'The hand liftable whose range, roll and flight a thrown torch takes, so the two land on the same tile.' },
+        },
+        {
+          additionalProperties: false,
+          description: 'The torch (DECISIONS.md, 2026-11-12): an item whose tool kind is `torch` lights at any burning fire, is held in one hand and burns where it is thrown.',
+        },
+      ),
+    ),
     stones: Type.Object(
       {
         area_tiles: { ...Bounded, description: 'Side, in tiles, of the square an area is: the map is cut in a grid of these and each square holds at most `area_cap` loose stones.' },
@@ -2206,6 +2223,14 @@ export const ClipBody = Type.Object(
         maxItems: 64,
         description:
           'Where the drawn hand is in each frame, one point a frame from the first, in pixels of the frame (the same grid as `anchor`): the hand that throws, or the middle between the two hands that push or hold a stone. What a thing the figure holds is laid at the point of the frame that shows, and glides in a straight line to the next frame\'s point, so it follows the hand from the first frame to the one that lets it go. Points run from the first frame on, as many as the clip needs the hand for (never more than its frames). Left out, the clip has no hand to hold anything by.',
+      }),
+    ),
+    hand_hidden: Type.Optional(
+      Type.Array(Int(0, 63), {
+        minItems: 1,
+        maxItems: 64,
+        uniqueItems: true,
+        description: 'The frames, counted from 0, in which the body hides the drawn hand: what the hand holds is hidden with it. Each has its hand point all the same: a light in the hand stays there.',
       }),
     ),
     hand_tool: Type.Optional(

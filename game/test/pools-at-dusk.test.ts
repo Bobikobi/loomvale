@@ -115,7 +115,7 @@ test('the day after a night gathers no bodies for the pools', () => {
 
 test('her lantern is only her own light: lighting it makes no pools', () => {
   const { w } = town();
-  Object.assign(w, { session: { state: { player: { race: 'core/human' } }, pos: [0, 0], tick: 0 }, torchHeld: false });
+  Object.assign(w, { session: { state: { player: { race: 'core/human', worn: {}, bag: {} } }, pos: [0, 0], tick: 0 } });
   (w as unknown as { lightLantern(): void }).lightLantern();
   expect(made).toHaveLength(0);
 });

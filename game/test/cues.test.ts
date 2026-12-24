@@ -215,6 +215,8 @@ async function eventsWithoutVisibleCue(sounds: EventSounds): Promise<string[]> {
     eat: { e: 'eat', item, hp: 1 },
     fire: { e: 'fire', id: OWN_FIRE, until: state.tick + 1000 },
     fire_out: { e: 'fire_out', id: OWN_FIRE },
+    torch_lit: { e: 'torch_lit', item: 'core/torch' },
+    torch_out: { e: 'torch_out', item: 'core/torch' },
     nothing: { e: 'nothing', verb: 'dig' },
     miss: { e: 'miss', recipe: 'core/herb-tea' },
     tool_broke: { e: 'tool_broke', item: 'core/axe' },

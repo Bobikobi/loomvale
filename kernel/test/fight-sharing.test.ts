@@ -43,6 +43,7 @@ const RECIPES_ADDED_SINCE = new Set([
   'core/tan-hare-fur',
   'core/tan-hare-leather',
   'core/tan-roe-leather',
+  'core/torch',
   'ceosisrael/wayfarers-scarf',
 ]);
 function developWorld(world: FightWorld): FightWorld {
