@@ -32,7 +32,7 @@ import { BED_IDS } from '../../game/src/audio/beds';
 import { CUE_LOOK } from '../../game/src/cues';
 import { DIG_SPOT_SPRITE, FOG_SPRITE } from '../../game/src/config';
 import { emptySlots } from '../../game/src/places';
-import { drawingAt } from '../../game/src/nodedrawing';
+import { drawingAt, emptiesOf } from '../../game/src/nodedrawing';
 import { canopyGroups } from '../../game/src/richground';
 import type { Assembled } from './assemble';
 import { itemSources } from './play';
@@ -298,8 +298,8 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   for (const r of Object.values(b.resources).sort((p, q) => (p.id < q.id ? -1 : 1))) {
     const placed = Object.values(b.instances).filter((i) => i.source === r.id).length;
     if (placed === 0) continue;
-    for (const [role, ref] of [['empty', r.sprite_empty], ...(r.growth ?? []).map((g, i) => [`growth ${i + 1}`, g] as const)] as [string, string | undefined][]) {
-      if (ref) rows.push(rowOf(`${r.id}:${role}`, 'node stage', `${placed} nodes`, art(ref), originOf(r.id)));
+    for (const [role, ref] of [...emptiesOf(r).map((e, i) => [i === 0 ? 'empty' : `empty ${i + 1}`, e] as const), ...(r.growth ?? []).map((g, i) => [`growth ${i + 1}`, g] as const)] as [string, string][]) {
+      rows.push(rowOf(`${r.id}:${role}`, 'node stage', `${placed} nodes`, art(ref), originOf(r.id)));
     }
   }
 

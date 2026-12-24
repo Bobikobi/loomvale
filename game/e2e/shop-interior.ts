@@ -29,7 +29,7 @@ const TYPES: Record<string, string> = {
 
 /** In a shop's room (scenes/room.ts): the tile in front of the counter, and the tile above the door. */
 const IN_FRONT_OF_COUNTER: readonly [number, number] = [3, 5];
-const ABOVE_DOOR: readonly [number, number] = [3, 7];
+const ABOVE_DOOR: readonly [number, number] = [2, 7];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
