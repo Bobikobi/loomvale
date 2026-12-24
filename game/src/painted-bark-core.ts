@@ -152,6 +152,8 @@ export const BARK_PLANS: Readonly<Record<string, Pick>> = {
   // the loose stones on the ground, a large one and a small one: item pictures that lie in the land as its boulders do
   stone: stonePick,
   stone_small: stonePick,
+  // the two stones at the den's mouth, the three green px on them too; its earth is already the painting's
+  wolf_den: (k) => (k === 'stone' || k === 'leaf' ? 'stone' : null),
 };
 /** The plans that are item pictures: every other plan is a prop, and an item of a prop's name keeps its own colours. */
 export const ITEM_PLANS: ReadonlySet<string> = new Set(['stone', 'stone_small']);
@@ -331,7 +333,7 @@ export function recolour(data: Uint8ClampedArray, w: number, h: number, piece: s
       };
       const m = tone(q);
       const low = marks && k === 'stone' ? tone(Math.min(q, kind.crack!)) : m;
-      const dim = k === 'wood' ? kind.dim : 1;
+      const dim = k === 'leaf' ? 1 : kind.dim;
       for (let n = i; n < j; n++) {
         const px = g[n]![1];
         const c = marks?.crack.has(px) ? low : m;

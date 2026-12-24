@@ -305,6 +305,7 @@ export const KIT_RESTS: Readonly<Record<string, Rest>> = {
   fallen_branches: 'lying',
   rock_mossy: 'embedded',
   rock_stones: 'embedded',
+  wolf_den: 'embedded',
 };
 
 /** How the sprite behind a texture key meets the ground (KIT_RESTS), its variant letter stripped; standing unless listed. */

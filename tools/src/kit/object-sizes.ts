@@ -69,6 +69,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/rock_mossy': { m: 1.1, art: 32, source: 'a boulder at the waist' },
   'props/rock_small': { m: 1, art: 30, source: 'a low boulder' },
   'props/rock_stones': { m: 1, art: 30, source: 'a heap of quarried stones' },
+  'props/wolf_den': { m: 1.6, art: 47, source: "a wolf's den dug under a mound: its top and the earth before its mouth, seen from above" },
   'props/rubble': { m: 1.2, art: 34, source: 'a heap of fallen masonry, two tiles long' },
   'props/pebbles': { m: 0.14, art: 8, source: 'stones of a fist, scattered' },
   // wood on the ground

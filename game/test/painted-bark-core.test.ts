@@ -56,7 +56,7 @@ describe('the kit piece in the painting\'s colours', () => {
     expect(barkNameOf('core/base-kit:props/dead_tree')).toBe('dead_tree');
     expect(barkNameOf('core/base-kit:props/standing_stone')).toBe('standing_stone');
     expect(barkNameOf('core/base-kit:props/broken_statue')).toBeUndefined();
-    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'bush_empty', 'dead_tree', 'fig_tree', 'fig_tree_empty', 'log_fallen', 'rock_mossy', 'rock_stones', 'rubble', 'sapling', 'standing_stone', 'stone', 'stone_small', 'stump', 'tree_oak', 'young_tree']);
+    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'bush_empty', 'dead_tree', 'fig_tree', 'fig_tree_empty', 'log_fallen', 'rock_mossy', 'rock_stones', 'rubble', 'sapling', 'standing_stone', 'stone', 'stone_small', 'stump', 'tree_oak', 'wolf_den', 'young_tree']);
   });
 
   it('keeps every alpha and the clear pixels, and draws the crown from the leaf ramp and the trunk from the wood ramp', () => {

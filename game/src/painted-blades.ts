@@ -35,6 +35,8 @@ import {
   keepOut,
   lean,
   meets,
+  heapFeet,
+  heapOpen,
   occluderOf,
   pieceRgba,
   anySet,
@@ -316,6 +318,7 @@ export class PaintedBlades {
     const tk = a.texture.key;
     const kit = familyOf(app.bundle, tk);
     if (STANDS_KIT.test(kit)) return !LYING.test(kit);
+    if (heapOpen(kit)) return true;
     if (!/^painted:(objects|wind)/.test(tk)) return false;
     return STANDS_KIND.has(a.getData('kind') as string) && !this.lying(a);
   }
@@ -745,7 +748,9 @@ export class PaintedBlades {
     for (const a of world.children.list as Phaser.GameObjects.Sprite[]) {
       const key = a.texture?.key;
       // a row of a piece drawn row by row ('rectOf', painted-stand-draw.ts) is no thing that stands: its own sprite is listed, whole
-      if (!key || !a.visible || a.alpha < 0.02 || !PLACED.test(familyOf(app.bundle, key)) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
+      const family = key ? familyOf(app.bundle, key) : '';
+      const open = heapOpen(family);
+      if (!key || !a.visible || a.alpha < 0.02 || !(PLACED.test(family) || open) || (key.includes('items/') && a.depth > 10) || a.data?.get('rectOf')) continue;
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
@@ -756,6 +761,14 @@ export class PaintedBlades {
         this.stand_log(a);
         const e = this.edgeOf.get(a);
         if (e) this.logFeet.set(a, e.feet);
+      }
+      if (open && !this.logFeet.has(a)) {
+        const m = this.maskOf(a.frame);
+        if (!m) continue;
+        if (!this.seats.has(a)) this.seat(a);
+        // once for the heap: the threads tell a new foot from an old one by its numbers
+        const box = { x: (b.x - this.x) * this.art, y: (b.y - this.y) * this.art, w: b.width * this.art, h: b.height * this.art };
+        this.logFeet.set(a, heapFeet(m, box, open, a.flipX));
       }
     }
     for (const [a, im] of this.seats) {

@@ -299,6 +299,41 @@ export interface Occluder {
   m: Uint8Array;
 }
 
+/** An earth heap in the grass: its flat foot gets a log's seat and a log's short threads, but for the picture's columns that stay open (`open`, first and last: the den's mouth and
+ * the stones before it). In `tufts`, columns inside the open part, one short blade each stands on the row `at`: beside the two stones and between them, so their faces show and their foot is in grass. */
+interface Heap {
+  open: readonly [number, number];
+  tufts: readonly number[];
+  /** the picture's row under the stones */
+  at: number;
+}
+const HEAPS = new Map<string, Heap>([['core/base-kit:props/wolf_den', { open: [13, 51], tufts: [32, 38, 40, 49, 51], at: 47 }]]);
+/** A heap's foot by its sprite's key, the kit's own or the recoloured copy a painted land draws (`bark0:`, painted-bark.ts); undefined for what is no heap. */
+export const heapOpen = (key: string): Heap | undefined => HEAPS.get(key.replace(/^(?:bark\d+:)+/, ''));
+
+/**
+ * The foot of an earth heap, one entry per scene px column as a lying log's: the column, the row under its lowest drawn px, the rows drawn in it. `open` are the picture's columns, first and last,
+ * that stay bare (a burrow's mouth): their row is Infinity, so no log's thread seeds there and none of the field's stands before them; the third number is then the row of a set short blade (`tufts`), 0 where there is none. The box is the drawing's place in scene px.
+ */
+export function heapFeet(m: { w: number; h: number; d: ArrayLike<number> }, box: { x: number; y: number; w: number; h: number }, { open, tufts, at }: Heap, flip = false): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (let x = Math.ceil(box.x - 0.5); x + 0.5 < box.x + box.w; x++) {
+    let u = Math.floor(((x + 0.5 - box.x) / box.w) * m.w);
+    if (flip) u = m.w - 1 - u;
+    if (u >= open[0] && u <= open[1]) {
+      out.push([x, Infinity, tufts.includes(u) ? Math.round(box.y + (at / m.h) * box.h) : 0]);
+      continue;
+    }
+    let low = m.h - 1;
+    while (low >= 0 && !m.d[low * m.w + u]) low--;
+    if (low < 0) continue;
+    let top = 0;
+    while (!m.d[top * m.w + u]) top++;
+    out.push([x, Math.round(box.y + ((low + 1) / m.h) * box.h), Math.round(((low + 1 - top) / m.h) * box.h)]);
+  }
+  return out;
+}
+
 /** The silhouette above the foot band from a per-px test `solid(i, j)` over a w x h grid at (x, y), or null when nothing is solid. The band is the bottom FOOT_BAND of the rows the silhouette spans, rounded down, or what `band(first and last column of the lowest row, that row, rows spanned)` says (and then only in the columns `bandCol(column, its bottom row)` allows); with `lower` it is, per column, that many rows up from the column's own bottom. */
 export function occluderOf(x: number, y: number, w: number, h: number, solid: (i: number, j: number) => boolean, lower?: (i: number, bottom: number, span: number) => number, band?: (left: number, right: number, bottom: number, span: number) => number, bandCol?: (column: number, bottom: number) => boolean): Occluder | null {
   const m = new Uint8Array(w * h);

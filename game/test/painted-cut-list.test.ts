@@ -102,8 +102,8 @@ const CUT: Record<string, Fate> = {
   'fx-bird-1': open('the birds that lift from a find (the cue `birds_lift`)'),
   'fx-birds': open('the same cue with motion off'),
   'fx-ripple': hidden('the ring where a fish rises: the painted air lays its own smooth ring (painted-bursts.ts `WATER_RINGS`)'),
-  'fx-den': open('the wolf\'s den, which marks its ground by day'),
-  'fx-paw': open('the wolf\'s tracks round its den'),
+  'fx-den': open('the den of the camp\'s and the ruins\' wolf; the bank wolf\'s is the kit\'s `wolf_den`, a mound on the map'),
+  'fx-paw': hidden('the wolf\'s tracks: most of the bank wolf\'s round lies on stone or under trees, where no print shows (DECISIONS 2026-12-22)'),
   'fx-eye': open('the eyes at the forest\'s edge at night'),
   'fx-cross': open('the crossed eyes of a fall'),
 };

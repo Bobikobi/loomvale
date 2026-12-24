@@ -1574,11 +1574,10 @@
         "y": 27
       },
       {
-        "sprite": "core/base-kit:props/grass_tall",
+        "sprite": "core/base-kit:props/wolf_den",
         "w": 1,
         "h": 1,
-        "solid": false,
-        "cover": true,
+        "solid": true,
         "x": 11,
         "y": 26
       },
