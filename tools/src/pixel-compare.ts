@@ -39,7 +39,8 @@
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
  * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings two
- * units' water into view after the hour has moved: a picture on the card that was left behind while its water was out of view shows here, and in no still scene).
+ * units' water into view after the hour has moved; refused when no water comes in). A picture on the card left behind while its water was out of view does not show in it: the shadows are
+ * painted again at each tile the view moves (cast-layer.ts SNAP) and every unit in view is sent then (24.12: a planted fault read 0 px). game/test/waterstill.test.ts counts that.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
