@@ -721,13 +721,15 @@
 
 .kit-grid-room > .window-more,
 .panel.stall > .panel-body > .window-more {
-  right: -18px;
+  right: -16px;
   padding: 0 2px;
 }
 
 /* all four lines: with an end left open it would run to the window's foot */
 .panel.stall > .panel-body > .window-more {
   grid-area: 1 / 1 / 2 / 2;
+  /* the bag's cell is inset 4px more than this area: the two arrows stand one under the other */
+  right: -12px;
 }
 
 /* the item's card beside the window, framed and headed in the colour of its rarity */
