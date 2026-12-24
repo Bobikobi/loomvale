@@ -5,6 +5,7 @@
 import { type Bundle, minuteOfDay, newState } from '@game/kernel';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { app } from '../src/app';
+import { sound } from '../src/audio';
 import { RICH } from '../src/config';
 import { WorldScene } from '../src/scenes/world';
 import * as targets from '../src/targets';
@@ -68,7 +69,7 @@ function before(hour: number, view: { seen: boolean }): { w: Scene; pass: (ms: n
   const w = Object.assign(Object.create(WorldScene.prototype) as Scene, {
     b,
     session: { started: true, state, tick: tickAt(hour) - 1000, pos: [14, 3], facing: 'up' },
-    homes: [{ id: MARU, img, alive: undefined, tile: TILE, x: 928, y: 192, door: b.npcs[MARU]!.home!.door, left: sprite().setVisible(false), inside: false, walk: undefined, stopped: undefined }],
+    homes: [{ id: MARU, img, alive: undefined, tile: TILE, x: 928, y: 192, door: b.npcs[MARU]!.home!.door, left: sprite().setVisible(false), inside: false, walk: undefined, stopped: undefined, cameIn: -Infinity, shuts: 0 }],
     homesMinute: -1, homesTick: undefined, homeDoor: undefined, room: undefined, entering: false,
     npcAt: new Map([[TILE, MARU]]), people: [img], fireSide: [], player: { x: 0, y: 0 }, glintKey: '[]',
     cameras: { main: camera }, labels: { style: {} }, placePlayer: vi.fn(), faceFrame: vi.fn(),
@@ -115,4 +116,39 @@ test('a short visit indoors over 05:00: he stands at his place as she steps out,
   w.outside();
   w.tendHomes(16);
   expect(w.homes[0]!.inside).toBe(false);
+});
+
+test.each([[20, 'in'], [5, 'out']] as const)('at %i:00 he walks %s: one latch, and the window lights after the door or goes dark before it', (hour, way) => {
+  const latches: number[] = [];
+  const lit: [number, number | undefined][] = [];
+  const { w } = before(hour, { seen: true });
+  const h = w.homes[0]! as unknown as { alive: unknown; walk?: { walked: number; wait: number }; inside: boolean };
+  h.alive = { spec: { person: 'maru' }, prefix: '', shown: {} };
+  Object.assign(w, { sheetsOf: () => ({ has: () => true, frames: () => 6 }) });
+  vi.spyOn(sound, 'sfx').mockImplementation((id) => void (id === 'latch' && latches.push(w.session.tick)));
+  app.painted = { lightHome: (_door: unknown, share: number | undefined) => void lit.push([w.session.tick, share]) } as unknown as typeof app.painted;
+  let walkedAt = 0;
+  for (let i = 0; i < 600; i++) {
+    w.session.tick += 16;
+    if (h.walk) {
+      walkedAt ||= w.session.tick;
+      h.walk.walked = 999; // the way itself is wayAt's test
+    }
+    w.tendHomes(16);
+  }
+  app.painted = undefined;
+  expect(h.inside).toBe(way === 'in');
+  expect(latches).toHaveLength(1);
+  const [latch] = latches as [number];
+  if (way === 'in') {
+    const first = lit.find(([, share]) => share! > 0)![0];
+    expect(latch).toBeGreaterThan(walkedAt);
+    expect(first).toBeGreaterThan(latch);
+    expect(first - latch).toBeLessThan(2000);
+    expect(lit.at(-1)![1]).toBe(1);
+  } else {
+    const dark = lit.find(([, share]) => share === 0)![0];
+    expect(dark).toBeLessThanOrEqual(latch);
+    expect(lit.at(-1)![1]).toBe(0);
+  }
 });
