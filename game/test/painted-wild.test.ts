@@ -12,7 +12,7 @@ import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } fr
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { DRINK_MUZZLE } from '../src/clips';
-import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SHELTER_TREE, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
@@ -179,5 +179,75 @@ describe('a drinking animal\'s ring', () => {
       }
     }
     expect(wet).toBeGreaterThan(5);
+  });
+});
+
+describe('the tiles with a drawn tree over them, where the animals shelter from the rain', () => {
+  const W = 10;
+  /** a tree whose foot stands `below` scene px under the foot of tile (x, y), its middle `aside` px beside the tile's */
+  const tree = (x: number, y: number, over: Partial<{ kind: string; w: number; h: number; below: number; aside: number }> = {}) => {
+    const { kind = 'oak', w = 80, h = 100, below = 0, aside = 0 } = over;
+    const fy = (y + 1) * 64 + below;
+    return { kind, w, h, x0: (x + 0.5) * 64 + aside - w / 2, y0: fy + 1 - h, fy };
+  };
+  const over = (...t: ReturnType<typeof tree>[]) => [...crownTiles(t, 64, 0, 0, W, W).keys()].sort((a, b) => a - b);
+
+  test('an animal stands before the trunk with the leaves over it: not behind it, not beside the crown, not at a bush', () => {
+    const here = 4 * W + 3;
+    expect(over(tree(3, 4))).toEqual([here]);
+    expect(over(tree(3, 4, { below: -SHELTER_TREE.front }))).toEqual([here]);
+    expect(over(tree(3, 4, { below: SHELTER_TREE.behind }))).toEqual([here]);
+    expect(over(tree(3, 4, { below: SHELTER_TREE.behind + 1 }))).toEqual([here + W]);
+    expect(over(tree(3, 4, { aside: 32 }))).toEqual([here, here + 1]);
+    expect(over(tree(3, 4, { aside: 32, w: 60 }))).toEqual([]);
+    expect(over(tree(3, 4, { kind: 'bush' }), tree(5, 5, { h: SHELTER_TREE.tall - 1 }))).toEqual([]);
+  });
+
+  test('the crown is the tallest tree over the tile, its foot the row the tree is drawn by, and the scene lies where the map says', () => {
+    const [low, high] = [tree(3, 4, { h: 70, aside: 10 }), tree(3, 4, { h: 120, below: -10 })];
+    for (const pieces of [[low, high], [high, low]]) {
+      const crown = crownTiles(pieces, 64, 1, 2, W, W).get(6 * W + 4)!;
+      expect(crown.x).toBeCloseTo(4.5);
+      expect(crown.foot).toBeCloseTo(2 + (high.fy + 1) / 64);
+      expect((crown.foot - crown.y) * 64).toBeCloseTo(120 * SHELTER_TREE.middle);
+    }
+  });
+
+  test('a tree at the edge of the land names no tile off the map', () => {
+    for (const t of [tree(0, 0, { w: 400 }), tree(9, 9, { w: 400 }), tree(-3, 2), tree(4, 12)]) {
+      for (const i of over(t)) {
+        expect(i).toBeGreaterThanOrEqual(0);
+        expect(i).toBeLessThan(W * W);
+        expect(Math.abs((i % W) - 4.5)).toBeLessThan(5);
+      }
+    }
+    expect(over(tree(0, 0, { w: 400 }))).toEqual([0, 1, 2]);
+  });
+
+  test('the painted valley: enough grove tiles have one, and in the rain the animals that shelter are at them', () => {
+    const { width, height } = bundle.map;
+    const crowns = crownTiles(scene.objects, scene.cell, 1, 1, width, height);
+    const grove = [...crowns.keys()].filter((i) => tagAt(bundle.map, i % width, Math.floor(i / width)) === 'grove');
+    expect(grove.length).toBeGreaterThan(30);
+    const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
+    if (!r.ok) throw new Error(r.error);
+    const s: State = r.state;
+    const housed = new Map<number, string>();
+    for (const at of [[20, 14], [4, 10], [31, 8]] as const) {
+      s.player.at = [at[0], at[1]];
+      const world = wildWorld(bundle, shutTiles(scene, 1, 1, width, height), undefined, [...crowns.keys()]);
+      for (let ms = 1_100_000; ms < 1_160_000; ms += bundle.params.wild.tick_ms) wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: true }, ms);
+      for (const a of world.animals) {
+        if (!a.stepped || !a.c.cover) continue;
+        expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
+        expect(grove).toContain(a.c.at[1] * width + a.c.at[0]);
+        housed.set(a.spot, a.kind);
+      }
+    }
+    const count = (kind: string) => [...housed.values()].filter((k) => k === kind).length;
+    // the numbers on 24.12: every crow and every deer, all but two hares; most sparrows live by the town and the meadow, where no grove is near
+    expect([count('core/crow'), count('core/roe')]).toEqual([9, 7]);
+    expect(count('core/hare')).toBeGreaterThanOrEqual(8);
+    expect(count('core/sparrow')).toBeGreaterThanOrEqual(4);
   });
 });

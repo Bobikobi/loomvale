@@ -81,7 +81,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { shutTiles } from '../painted-wild';
+import { crownTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -1093,7 +1093,8 @@ export class WorldScene extends Phaser.Scene {
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
-      } : undefined);
+      } : undefined,
+      app.painted?.baseMode ? crownTiles(app.painted.scene.objects, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined);
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
@@ -4318,7 +4319,7 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
-    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false }, s.tick, this.time.now);
+    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: this.rains(s) }, s.tick, this.time.now);
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
       this.refreshIn = 250;
@@ -5556,6 +5557,11 @@ export class WorldScene extends Phaser.Scene {
     this.eveningCloud = cloud;
     this.eveningFresh = Math.floor(s.state.tick / this.b.params.day_length_ms) === day;
     this.gradeRows = (this.evenings ??= eveningRowsOf(m.scene))[eveningOf(day, sky, cloud)];
+  }
+
+  /** Whether it rains on her, for the animals. The day's word as `shadeFor` reads it, and not the strength it left in `air.now`, which is a quarter of a second old: a new session's first step must know. */
+  private rains(s: GameSession): boolean {
+    return (this.skyForce ?? s.sky()) === 'rain';
   }
 
   private shadeFor(s: GameSession): void {

@@ -1234,7 +1234,7 @@
                           ]
                         },
                         "weather": {
-                          "description": "Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).",
+                          "description": "Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).",
                           "anyOf": [
                             {
                               "const": "cover",
