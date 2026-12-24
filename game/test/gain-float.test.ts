@@ -113,4 +113,17 @@ describe('the floats on the page', () => {
     layer.update(30, false);
     expect(flying()).toHaveLength(1);
   });
+
+  test.each([
+    ['a dig that found nothing', { e: 'nothing', verb: 'dig' }],
+    ['a find that lies on the ground', { e: 'drop', item: 'core/stone', qty: 1, at: [4, 6] }],
+    ['a fall', { e: 'fall', at: [4, 6] }],
+  ])('%s ends its unit: the next gain is not that work\'s', (_case, end) => {
+    layer.begin(AT);
+    layer.play([end as unknown as GameEvent], 0);
+    const made = [gain('core/stone')];
+    layer.play(made, 10);
+    expect(layer.has(made)).toBe(false);
+    expect(layer.active).toBe(false);
+  });
 });

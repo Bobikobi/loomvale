@@ -31,6 +31,9 @@ export function gainFloatAt(ageMs: number, stack: number, reducedMotion: boolean
   return { up: stack * GAIN_FLOAT.step + climb * GAIN_FLOAT.rise, alpha: p < GAIN_FLOAT.full ? 1 : (1 - p) / (1 - GAIN_FLOAT.full) };
 }
 
+/** What ends a unit: its gain, a dig that found nothing, a find the bag had no room for (it lies on the ground), or a fall. */
+const ENDS: ReadonlySet<GameEvent['e']> = new Set<GameEvent['e']>(['gain', 'nothing', 'drop', 'fall']);
+
 interface Label {
   el: HTMLElement;
   text: HTMLElement;
@@ -77,8 +80,9 @@ export class GainFloatLayer {
   /** The gains of the unit that is done leave from the thing worked; a gain that no work gave is the toasts' to tell. */
   play(events: readonly GameEvent[], now: number): void {
     const at = this.from;
-    if (!at || !events.some((e) => e.e === 'gain')) return;
+    if (!at || !events.some((e) => ENDS.has(e.e))) return;
     this.from = undefined;
+    if (!events.some((e) => e.e === 'gain')) return;
     this.told = events;
     let stack = 0;
     for (const e of events) {
