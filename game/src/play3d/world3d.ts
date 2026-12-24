@@ -16,7 +16,6 @@ import {
   type Gait,
   type Slot,
   campTile,
-  cardAt,
   carriedKind,
   findSlot,
   gaitStepMs,
@@ -47,9 +46,8 @@ import { emptySlots, isVacantPost, slotContent } from '../places';
 import type { SignInfo } from '../scenes/world';
 import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
-import { skyLook } from '../rain';
 import { gustAt } from '../richground';
-import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../sky';
+import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
 import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
@@ -207,6 +205,7 @@ function setAlpha(obj: THREE.Object3D, alpha: number): void {
 export class World3D implements WorldView {
   private session?: GameSession;
   private readonly b: Bundle;
+  private readonly air: DayAir;
   private readonly walkable: ReturnType<typeof makeWalkable>;
   private readonly renderer: THREE.WebGLRenderer;
   /** drawing without shadows or smoothing, asked for by `?lite` or chosen by the frame probe */
@@ -279,6 +278,7 @@ export class World3D implements WorldView {
 
   private constructor(b: Bundle, renderer: THREE.WebGLRenderer, scenery: Scenery, lite: boolean) {
     this.b = b;
+    this.air = new DayAir(b);
     this.lite = lite;
     this.walkable = makeWalkable(b);
     this.renderer = renderer;
@@ -919,13 +919,11 @@ export class World3D implements WorldView {
       this.refreshIn = 250;
       void this.refreshNodes();
       this.showSignatures(s);
-      const sky = skyLook(s.sky(), cardAt(this.b, ...s.pos));
-      this.stormRain = sky.rain;
-      const day = Math.floor(s.tick / this.b.params.day_length_ms);
-      const cover = sky.overcast ? 1 : CLOUD_BUCKETS[cloudBucket(cloudCover(day))]!;
+      const air = this.air.read(s);
+      this.stormRain = air.rain;
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, cover);
-      sound.weather(sky.rain, wind, false, nature);
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud);
+      sound.weather(air.rain, wind, false, nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.stormRain, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
