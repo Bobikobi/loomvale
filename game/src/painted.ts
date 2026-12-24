@@ -53,7 +53,7 @@ import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted-kinds';
-import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
+import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
@@ -5076,10 +5076,10 @@ export class PaintedMount {
     return paintedLamps(this.lampHeads(), this.origin[0], this.origin[1]);
   }
 
-  /** The painted houses' chimney tops in world px, each with its house's ground row (its emitters' 'chimney' rows; a land with none has none). */
-  private chimneys(): { x: number; y: number; ground: number }[] {
+  /** The painted houses' chimney tops in world px, each with its house's ground row and the house (its emitters' 'chimney' rows; a land with none has none). */
+  private chimneys(): { x: number; y: number; ground: number; house: string }[] {
     const [ox, oy] = this.origin;
-    return chimneyTops(this.emitters, this.pictureIds, this.scene.objects).map(([x, y, foot]) => ({ x: ox + x / ART, y: oy + y / ART, ground: oy + foot / ART }));
+    return chimneyTops(this.emitters, this.pictureIds, this.scene.objects).map(([x, y, foot, house]) => ({ x: ox + x / ART, y: oy + y / ART, ground: oy + foot / ART, house }));
   }
 
   /** The light on a flat patch of ground at the clock's minute, per channel (set by applyLight). */
@@ -5673,7 +5673,7 @@ export class PaintedMount {
 
   private air?: PaintedAir;
   /** the land's chimneys as sources of smoke, listed once per land (none until its emitters file has 'chimney' rows) */
-  private chimneyRising?: AirSource[];
+  private chimneyRising?: { source: AirSource; house: string }[];
   /** the sprites that are not the painting's and may stand in front (people, animals, kit props), those near the view, while a lit speck asks */
   private readonly airActors: Phaser.GameObjects.Sprite[] = [];
   private airActorsAt = -Infinity;
@@ -5698,14 +5698,15 @@ export class PaintedMount {
     // held, it is off and not only still: a still taken then is the land's without it (the stills tool sets the hold in the page)
     if (this.hold.has('air')) return this.air?.hide();
     const w = this.world;
-    this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney)) : [];
+    this.chimneyRising ??= RICH.motion ? this.chimneys().map((c) => ({ source: chimneyAir(c.x, c.y, c.ground, ambientOf(RICH).chimney), house: c.house })) : [];
+    for (const c of this.chimneyRising) smokeChimney(c.source, this.windows?.smokeOf(c.house, this.minuteNow()) ?? 1);
     this.airOf().step({
       time,
       view: w.cameras.main.worldView,
       night: w.darkness >= FIREFLY_DARKNESS,
       darkness: w.darkness,
       shaft: w.sunDustLine,
-      sources: [...w.airSources(), ...this.chimneyRising],
+      sources: [...w.airSources(), ...this.chimneyRising.map((c) => c.source)],
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.wet ?? 0),
