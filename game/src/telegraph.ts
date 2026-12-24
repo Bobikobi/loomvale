@@ -55,12 +55,14 @@ export interface Threat {
   at: Spot;
   /** out and acting now: a predator awake and drawn, a pit or a trap that can hurt */
   out: boolean;
+  /** it only keeps its post and the player is by a burning fire (fireside.ts): its near layer is silent and the night does not hush for it */
+  atRest?: boolean;
 }
 
-/** Tiles from the player to the nearest predator that is out now, Infinity with none: the night's voices fall silent for it. */
+/** Tiles from the player to the nearest predator that is out now and not at rest, Infinity with none: the night's voices fall silent for it. */
 export function nearestHunter(player: Spot, threats: readonly Threat[]): number {
   let best = Infinity;
-  for (const th of threats) if (th.out && th.kind === 'predator') best = Math.min(best, tilesBetween(player, th.at));
+  for (const th of threats) if (th.out && !th.atRest && th.kind === 'predator') best = Math.min(best, tilesBetween(player, th.at));
   return best;
 }
 
@@ -96,7 +98,7 @@ export class Telegraph {
       const t = telegraphOf(this.b, th.kind);
       const voice = VOICES[th.kind];
       if (!t || !voice || !th.out) continue;
-      const level = nearGain(t, tilesBetween(player, th.at));
+      const level = th.atRest ? 0 : nearGain(t, tilesBetween(player, th.at));
       const was = heard.near[voice.near];
       if (!was || level > was.level) heard.near[voice.near] = { level, pan: panFor(th.at[0] - player[0], t.near_tiles) };
     }

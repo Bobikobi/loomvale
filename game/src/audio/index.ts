@@ -79,6 +79,8 @@ export interface SoundApi {
   unlock(): void;
   installUnlock(target?: EventTarget): void;
   music(id: SongId | null, fadeMs?: number): void;
+  /** How loud the music plays, a share 0..1 of its own level: it glides there in about 1.5 s. */
+  musicLevel(share: number): void;
   /** Play has begun (the session started): from now on a music file may be fetched; before it the synth plays. */
   playBegan(): void;
   /** Which instruments play the music: kept on the device, and a change crossfades without a reload. */
@@ -126,6 +128,8 @@ let preferenceLoaded = false;
 let isMuted = false;
 let volume = 1;
 const MASTER_GAIN = 0.8;
+const MUSIC_GAIN = 0.45;
+let musicShare = 1;
 let wasUnlocked = false;
 let visibilityInstalled = false;
 let requestedSong: SongId | null = null;
@@ -193,7 +197,7 @@ function ensureGraph(): AudioGraph {
   const effects = audio.createGain();
   const ambience = audio.createGain();
   master.gain.value = audibleGain();
-  music.gain.value = 0.45;
+  music.gain.value = MUSIC_GAIN * musicShare;
   effects.gain.value = 0.8;
   ambience.gain.value = 0.5;
   compressor.threshold.value = -10;
@@ -325,6 +329,13 @@ function music(id: SongId | null, fadeMs = 1_000): void {
   requestedSong = id;
   requestedFade = Math.max(0, fadeMs);
   syncRequests();
+}
+
+function musicLevel(share: number): void {
+  const next = Math.max(0, Math.min(1, share));
+  if (next === musicShare) return;
+  musicShare = next;
+  if (graph && context) graph.music.gain.setTargetAtTime(MUSIC_GAIN * next, context.currentTime, 0.5);
 }
 
 function jingle(id: JingleId): void {
@@ -530,7 +541,7 @@ async function measure(id: keyof typeof songs, seconds: number): Promise<{ rms: 
   const musicBus = offline.createGain();
   const compressor = offline.createDynamicsCompressor();
   master.gain.value = 0.8;
-  musicBus.gain.value = 0.45;
+  musicBus.gain.value = MUSIC_GAIN;
   compressor.threshold.value = -10;
   compressor.ratio.value = 4;
   musicBus.connect(master).connect(compressor).connect(offline.destination);
@@ -550,6 +561,7 @@ export const sound: SoundApi = {
   unlock,
   installUnlock,
   music,
+  musicLevel,
   playBegan,
   get source() {
     loadPreference();
