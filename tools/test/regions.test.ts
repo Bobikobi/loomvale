@@ -61,6 +61,14 @@ describe('region cards', () => {
     expect(text(b)).toContain('leaves out lift');
   });
 
+  it('refuses a longest time under the shortest one, and dials with no base card', () => {
+    const b = structuredClone(base);
+    b.map.cards!.find((c) => c.id !== b.map.card)!.air = { spell: { dry_max: 2000 } };
+    expect(text(b)).toBe('dry_max 2000 is under dry_min 3000');
+    delete b.map.card;
+    expect(text(b)).toContain('names no card of its own to be the base');
+  });
+
   it('the schema refuses a dial it does not know and one out of its range', () => {
     const file = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')) as { map: { cards: { air: { fog: Record<string, number> } }[] } };
     const issues = (): string => JSON.stringify(validateFile(file));
