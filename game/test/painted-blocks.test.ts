@@ -478,6 +478,18 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
   });
 });
 
+/** Whether a held walk comes as far in its direction with the lines there as without them: what stops it is the land's own shut tile, not a line. */
+const sameStop = (bx: number, by: number, dir: readonly [number, number]): boolean => {
+  const [lined, bare] = [withLines, without].map((land) => {
+    const w = walkerOn(land);
+    w.x = bx;
+    w.y = by;
+    for (let f = 0; f < 20; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, land);
+    return w;
+  }) as [Walker, Walker];
+  return Math.abs((lined.x - bare.x) * dir[0] + (lined.y - bare.y) * dir[1]) < 1;
+};
+
 describe('sliding along a line', () => {
   test.each(blocks.lines.map((l) => [l.id, l] as const))('%s: a held direction at up to 60 degrees to the line keeps a fifth of the pace', (_id, line) => {
     const stuck: string[] = [];
@@ -504,7 +516,12 @@ describe('sliding along a line', () => {
         if (line.closed && insidePoly([sx, sy], line.pts as P[])) { tally.slide.inside++; continue; }
         // a start in a channel too narrow for her body (the far side is shut within a body's width) is a slot between two walls: she may stop there
         const far = BLOCK_RADIUS + FOOT_RADIUS + 3 + 2 * FOOT_RADIUS + 4;
-        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) { tally.slide.narrow++; continue; }
+        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) {
+          // at the bridge the slot is the land's own: its far side is a shut tile of the river or the bank, with the line taken off too
+          if (line.id === 'bridge-south' && !boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, without)) tally.slide.river++;
+          else tally.slide.narrow++;
+          continue;
+        }
         // a run she cannot keep up even without the lines (a scene wall a little way on, a cliff) is the scene's dead end, not this line's
         const bare = walkerOn(without);
         bare.x = bx;
@@ -513,12 +530,7 @@ describe('sliding along a line', () => {
         const [bmx, bmy] = [bare.x, bare.y];
         for (let f = 0; f < 12; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) {
-          // the named start: outside the bridge's north-west wing the river's shut tile stops her, and it counts by name only while the same walk comes as far east with the line there as without (24.12: x 370 both; the line sets her 5 px further north)
-          const lined = walkerOn(withLines);
-          lined.x = bx;
-          lined.y = by;
-          for (let f = 0; f < 20; f++) lined.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
-          if (line.id === 'bridge-north' && Math.abs((lined.x - bare.x) * dir[0] + (lined.y - bare.y) * dir[1]) < 1) tally.slide.river++;
+          if (line.id === 'bridge-south' && sameStop(bx, by, dir)) tally.slide.river++;
           else tally.slide.scene++;
           continue;
         }
@@ -708,8 +720,9 @@ describe('what the walk tests left unjudged', () => {
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
-    // one start by name: a walk east along the outside of the bridge's north-west wing ends at the river, with the parapet's line and without it (24.12)
-    expect(river, "dead ends at the river by the bridge's north parapet").toBeLessThanOrEqual(1);
+    // the bridge's south parapet by name (24.12): one start that ends at the river and five in the slot its shut tiles leave, each only while the land alone makes it so. That the
+    // deck is walked is judged by the walks over it (painted-shore.test.ts)
+    expect(river, "starts at the bridge's south parapet the river's own tiles shut").toBeLessThanOrEqual(6);
     expect(corner).toBeLessThanOrEqual(2);
     const ruinWall = tally.lateOf.filter((id) => id === 'ruin-gate-w' || id === 'ruin-north-wall').length;
     expect(ruinWall, "past the line's end at the south ruin's north wall and its west post").toBeLessThanOrEqual(5);

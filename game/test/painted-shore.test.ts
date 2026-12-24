@@ -174,6 +174,31 @@ describe('what stays in reach', () => {
     }
   });
 
+  /** the keys that point at the bridge, held from these tiles' middles and 10 px beside them */
+  test.each([
+    ['the west bank’s waking place', [6, 7], [1, -1]],
+    ['the north meadow’s waking place', [5, 3], [1, 1]],
+    ['the path on the west bank', [6, 6], [1, 0]],
+    ['the path on the town side', [11, 6], [-1, 0]],
+    ['the town’s bank below the path', [11, 7], [-1, -1]],
+    ['the town’s bank above it', [11, 4], [-1, 1]],
+    ['the bank beside the bridge’s north-east end', [10, 5], [-1, 1]],
+  ] as const)('from %s %j, holding %j brings her over the bridge', (_place, [tx, ty], dir) => {
+    for (const [dx, dy] of [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]] as const) {
+      const [x, y] = [tx * ART_PX + 32 + dx, ty * ART_PX + 32 + dy];
+      if (!boxFree(x, y, open, discs)) {
+        expect([dx, dy], 'the middle itself is free').not.toEqual([0, 0]);
+        continue;
+      }
+      const w = new Walker();
+      [w.x, w.y] = [x, y];
+      const goal = dir[0] > 0 ? 10 * ART_PX + 32 : 7 * ART_PX;
+      let f = 0;
+      for (; f < 420 && (w.x - goal) * dir[0] < 0; f++) w.frame([dir[0], dir[1]], 1000 / 60, LIGHT_STEP_MS, open, discs);
+      expect(f, `from ${x},${y}: at ${w.x.toFixed(0)},${w.y.toFixed(0)}`).toBeLessThan(420);
+    }
+  });
+
   test('a save on a tile whose middle the edge takes is set down beside it, at most two steps off', () => {
     const middle = (t: string): P => t.split(',').map((n) => Number(n) * ART_PX + ART_PX / 2) as P;
     const added = trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }), 1, 1);
