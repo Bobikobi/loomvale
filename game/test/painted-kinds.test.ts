@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kindAt, parseGround, waterAt, type WaterMask } from '../src/painted-kinds';
+import { FRONT_CLEAR, kindAt, onSteps, parseGround, restOn, waterAt, type WaterMask } from '../src/painted-kinds';
 import { readFileSync } from 'node:fs';
 
 const ground = parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gse', 'wgg'] }, 'x')!;
@@ -39,5 +39,42 @@ describe('the ground under a landing', () => {
     for (const row of g.rows) expect(row).toMatch(/^[gsew]{39}$/);
     const all = g.rows.join('');
     for (const k of 'gsew') expect(all).toContain(k);
+  });
+  it('a patch answers before the cells, and the water before the patch', () => {
+    const g = parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], patches: [['s', 0, 0, 20, 20]] }, 'x')!;
+    expect(kindAt(g, undefined, 10, 10)).toBe('ring');
+    expect(kindAt(g, undefined, 20, 10)).toBe('drop');
+    expect(kindAt(g, water, 5, 1)).toBe('ripple');
+    expect(parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], patches: [['z', 0, 0, 20, 20]] }, 'x')).toBeUndefined();
+    expect(parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], steps: [{ x: [0, 9], fronts: [[1]] }] }, 'x')).toBeUndefined();
+    for (const bad of [{ steps: [{ x: [0, 9], fronts: [] }] }, { steps: [null] }, { steps: {} }, { patches: {} }, { patches: [null] }])
+      expect(parseGround({ format: 1, scene: 'x', cell: 64, rows: ['gg'], ...bad }, 'x'), JSON.stringify(bad)).toBeUndefined();
+  });
+  it('no drop comes to rest on the front of a step or so near it that its mark would reach over the edge, on any of the valley\'s stairs; beside them and on the tops nothing moves', () => {
+    const g = parseGround(JSON.parse(readFileSync(new URL('../painted/valley-v1.ground.json', import.meta.url), 'utf8')), 'valley-v1')!;
+    expect(g.steps).toHaveLength(4);
+    for (const s of g.steps!) {
+      const [x0, x1] = s.x;
+      const [top, foot] = [s.fronts[0]![0] - 9, s.fronts.at(-1)![1] + 9];
+      for (let y = top; y < foot; y += 0.25) {
+        const to = restOn(g.steps, (x0 + x1) / 2, y);
+        expect(to).toBeGreaterThanOrEqual(y);
+        for (const [a, b] of s.fronts) expect(to < a - FRONT_CLEAR + 1 || to >= b + FRONT_CLEAR - 1, `row ${y} rests on ${to}`).toBe(true);
+        expect(restOn(g.steps, x0 - 1, y)).toBe(y);
+        expect(restOn(g.steps, x1, y)).toBe(y);
+      }
+      expect(restOn(g.steps, x0, s.fronts[0]![0] - FRONT_CLEAR - 0.5)).toBe(s.fronts[0]![0] - FRONT_CLEAR - 0.5);
+    }
+    expect(restOn(undefined, 5, 7)).toBe(7);
+  });
+  it('a flight of steps holds its tops and its foot and nothing beside it', () => {
+    const steps = [{ x: [10, 50] as [number, number], fronts: [[20, 24], [31, 35]] as [number, number][] }];
+    expect([[30, 15], [30, 27], [30, 40]].map(([x, y]) => onSteps(steps, x!, y!))).toEqual([true, true, true]);
+    expect([[9, 27], [50, 27], [30, 5], [30, 60]].map(([x, y]) => onSteps(steps, x!, y!))).toEqual([false, false, false, false]);
+    expect(onSteps(undefined, 30, 27)).toBe(false);
+  });
+  it('the stone bridge is stone from end to end', () => {
+    const g = parseGround(JSON.parse(readFileSync(new URL('../painted/valley-v1.ground.json', import.meta.url), 'utf8')), 'valley-v1')!;
+    for (const [x, y] of [[360, 380], [480, 360], [610, 380], [580, 400]] as const) expect(kindAt(g, undefined, x, y)).toBe('ring');
   });
 });

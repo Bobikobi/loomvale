@@ -73,7 +73,7 @@ export interface AirNow {
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
-  /** how wet the air is, 0 dry to 1 in the day's full rain (painted-rain.ts `wet`): pollen and fireflies rest while it rains, fading with it and born no more past half */
+  /** how wet the air is, 0 dry to 1 from the rain of FULL on (painted-rain.ts `heard`): pollen and fireflies rest while it rains, fading with it and born no more past half */
   wet?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };

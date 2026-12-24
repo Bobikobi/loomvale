@@ -56,17 +56,8 @@ export const RAIN_LOOK = {
   alphaMin: 0.45,
   alphaMax: 0.62,
   farAlpha: 0.8,
-  /**
-   * By day (night 0) the rain is stronger than the band above, and at night every one of these is 1 or 0 and the band holds (the owner, 22.12: "yes, but stronger by day", "too gentle"). By day the
-   * ground has two to three times the texture it has at night, so the streak needs a larger step in lightness to be told from it. The means are contrast and the number of drops, never the speed or
-   * the length (the owner, 21.12: too fast, too coarse): the streak's opacity times `dayAlpha` (held at 1 on its texture), its colour lifted toward white by `dayLight` (a light core that holds over
-   * pale stone), the drops times `dayDrops`, the ground marks' opacity times `dayMark`; the width scale times `dayWidth` keeps the whole streak inside 3 px.
-   */
-  dayWidth: 1.5,
-  dayAlpha: 2.6,
+  /** by day the streak's colour is lifted this far toward white, a light core that holds over pale stone; at night not (the owner, 22.12). How dense, strong and wide the rain is stands in rain-scale.ts */
   dayLight: 0.8,
-  dayDrops: 1.4,
-  dayMark: 2.3,
 } as const;
 
 /** the drop's own size, mm, from a draw (0 to 1): a truncated exponential, many small and few large */
@@ -99,8 +90,12 @@ function meanLife(): number {
 export const MEAN_LIFE = meanLife();
 /** how long the streak takes to run into its landing point after its head is there, ms */
 export const TAIL_MS = RAIN_LOOK.streakMs;
-/** the drops alive at most (a screen holds about 600, by day `dayDrops` times that, and the landings spread past its sides), the marks alive at most */
+/**
+ * The drops the pool holds, the drops a view asks for at most (a little under it: a pool with no free slot loses births, and the rain would thin in pulses), and the marks alive at most.
+ * A full screen's downpour asks for just under ALIVE_MAX, the landings spread past its sides with it.
+ */
 export const DROPS_MAX = 1800;
+export const ALIVE_MAX = 1700;
 export const MARKS_MAX = 450;
 export const SCREEN_DROPS = RAIN_LOOK.screenDrops;
 /** the landings a second inside a full screen at full strength */
@@ -172,6 +167,8 @@ export interface Mark {
   variant: number;
   flip: boolean;
   life: number;
+  /** it lies on a step's narrow top: the smallest class, and it never grows with the rain, so it hangs over no edge */
+  tight: boolean;
 }
 
 export interface RainFrame {
@@ -186,7 +183,7 @@ export interface RainFrame {
   windX: number;
   /** the gust's strength now (wind.ts gustStrengthAt, the value the grass bends by); the valley's mean when left out */
   gust?: number;
-  /** the hour's share of drops over the count the strength asks for (`dayDrops` by day, 1 at night and when left out): not part of the strength, so the rain's sound and the air's wetness do not follow it */
+  /** the drops over the count the strength alone asks for (rain-scale.ts `drops`, by the rain and the hour; 1 when left out): not part of the strength, so the rain's sound and the air's wetness do not follow it */
   more?: number;
 }
 
@@ -202,7 +199,7 @@ export function toward(now: number, goal: number, step: number): number {
 
 /** Drops whose landing is inside a view of `area` screen px at strength `level`. */
 export function dropsFor(area: number, level: number): number {
-  return Math.min(DROPS_MAX, Math.round((area / SCREEN_AREA) * SCREEN_DROPS * Math.max(0, level)));
+  return Math.min(ALIVE_MAX, Math.round((area / SCREEN_AREA) * SCREEN_DROPS * Math.max(0, level)));
 }
 
 /** Where a drop is at `now`, written into `out` (nothing allocated): its head, its opacity, its streak's length (screen px) and width scale, and what is left of the streak as it runs into the ground. False once it is gone. */
@@ -252,7 +249,7 @@ export type KindAt = (x: number, y: number) => Landing | undefined;
  */
 export class RainField {
   readonly drops: Drop[] = Array.from({ length: DROPS_MAX }, () => ({ live: false, born: 0, life: 0, x: 0, y: 0, size: 1, speed: 1, run: 1, length: 1, width: 1, alpha: 1, lean: 0, leanK: 1, roll: 1, landed: false }));
-  readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1 }));
+  readonly marks: Mark[] = Array.from({ length: MARKS_MAX }, () => ({ live: false, born: 0, x: 0, y: 0, kind: 0, size: 0, variant: 0, flip: false, life: 1, tight: false }));
   /** the strength and the lean now */
   level = 0;
   lean = BASE_LEAN;
@@ -260,6 +257,8 @@ export class RainField {
   /** when the next drop is born, ms on the scene's clock; negative while none is due */
   private nextBirth = -1;
   private markCursor = 0;
+  /** where the next free slot is looked for: after the last one taken, so a birth near a full pool does not pass over every live drop */
+  private dropCursor = 0;
   /** the marks made since it began (the proof rigs count by it), and the drops born */
   marksMade = 0;
   dropsBorn = 0;
@@ -271,6 +270,10 @@ export class RainField {
     private readonly kindAt: KindAt,
     /** whether a piece stands over the world point (painted.ts `standsOver`, with a ground row of 0: anything drawn over the ground) */
     private readonly covered: (x: number, y: number) => boolean,
+    /** the row a drop comes to rest on when it would end at a world point: its own, or the top below the front of a step (painted-kinds.ts `restOn`) */
+    private readonly rest: (x: number, y: number) => number = (_, y) => y,
+    /** whether a world point lies on a flight of steps, whose tops are too narrow for a large mark */
+    private readonly onSteps: (x: number, y: number) => boolean = () => false,
   ) {}
 
   /** Whether any drop or mark is still on the screen. */
@@ -336,13 +339,14 @@ export class RainField {
   private padFoot = 0;
 
   private born(f: RainFrame, at: number): boolean {
-    // the first free slot, so the pool of images stays as small as the most drops that were ever in the air together
     let slot: Drop | undefined;
-    for (let i = 0; i < this.drops.length; i++) {
-      if (!this.drops[i]!.live) {
-        slot = this.drops[i];
-        break;
-      }
+    const slots = this.drops.length;
+    for (let i = 0; i < slots; i++) {
+      const at = (this.dropCursor + i) % slots;
+      if (this.drops[at]!.live) continue;
+      slot = this.drops[at];
+      this.dropCursor = (at + 1) % slots;
+      break;
     }
     if (!slot) return false;
     const rng = this.rng;
@@ -364,7 +368,7 @@ export class RainField {
     slot.length = (speed * L.streakMs) / 1000;
     slot.width = L.widthMin + (L.widthMax - L.widthMin) * share;
     slot.x = view.x - pad + rng() * (view.width + 2 * pad);
-    slot.y = view.y + rng() * (view.height + padFoot);
+    slot.y = this.rest(slot.x, view.y + rng() * (view.height + padFoot));
     // the depth cue that stays: higher up the view is farther and fainter
     const row = Math.max(0, Math.min(1, (slot.y - view.y) / view.height));
     slot.alpha = (L.alphaMin + (L.alphaMax - L.alphaMin) * share) * (L.farAlpha + (1 - L.farAlpha) * row);
@@ -401,7 +405,8 @@ export class RainField {
     const k = LANDINGS.indexOf(kind);
     m.live = true;
     m.kind = k;
-    m.size = sizeClass(sizeShare(d.size));
+    m.tight = this.onSteps(d.x, d.y);
+    m.size = m.tight ? 0 : sizeClass(sizeShare(d.size));
     m.born = d.born + d.life + rng() * PHASE_MS;
     m.x = d.x;
     m.y = d.y;
