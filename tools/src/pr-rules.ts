@@ -90,6 +90,7 @@ export const PRIVACY_PATHS = new RegExp(
       'game/src/audio/storage\\.ts',
       'schema/src/s1\\.ts',
       'server/(?:src|migrations)/.+',
+      'relay/src/.+',
       'deploy/.+',
       'vercel\\.json',
       '\\.github/workflows/(?:cla|loop|deploy)\\.yml',

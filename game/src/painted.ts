@@ -292,6 +292,8 @@ interface WorldShape extends Phaser.Scene {
   readonly herPoolContact?: boolean;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
+  /** the row she is not drawn from, behind a kit piece's ragged foot (world.ts sortPlayer); absent on a scene without kit pieces */
+  readonly footCut?: number | undefined;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
   people?: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[];
   /** true from a fall's first frame to the wake in town: the fall crops the figure itself (world.ts fallDown). Typed from the scene's own private field, so a rename there fails the type check here. */
@@ -2530,7 +2532,11 @@ export class PaintedMount {
     const p = this.world.player;
     const [ox, oy] = this.origin;
     const under = (this.actorAsks.get(p)?.ids.length ?? 0) > 0;
-    const row = this.footings && under && !this.world.falling && (this.footed || !p.isCropped) ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
+    const mine = !this.world.falling && (this.footed || !p.isCropped);
+    const wall = this.footings && under && mine ? footingRow(this.footings, (p.x - ox) * ART, (p.depth - oy) * ART - 1) : undefined;
+    // a kit piece's foot, the same way; a foot seen beside the piece keeps its shade
+    const piece = mine && this.world.footCut !== undefined ? (this.world.footCut - oy) * ART : undefined;
+    const row = wall ?? piece;
     if (row === undefined) {
       if (this.footed) {
         p.setCrop();
@@ -2543,8 +2549,10 @@ export class PaintedMount {
       const step = s.scaleY * ART;
       s.setCrop(0, 0, s.frame.cutWidth, rowsAbove((s.y - oy) * ART - s.originY * s.frame.cutHeight * step, step, s.frame.cutHeight, row));
     }
-    this.contact?.setVisible(false);
-    this.circle?.setVisible(false);
+    if (wall !== undefined) {
+      this.contact?.setVisible(false);
+      this.circle?.setVisible(false);
+    }
     this.footed = true;
   }
 
