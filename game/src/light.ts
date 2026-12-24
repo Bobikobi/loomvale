@@ -291,13 +291,16 @@ export function poolGain(base: readonly number[], strength: number, lamp: readon
  */
 export const WATER_LAMP = { red: 1.4, blue: 0.9 } as const;
 
-/** The gain a light of `gain` (poolGain over the ground light `base`) gives still water: WATER_LAMP's bounds on the light the whole stack of passes adds. */
-export function waterGain(gain: readonly number[], base: readonly number[]): [number, number, number] {
+/**
+ * The gain a light of `gain` (poolGain over the ground light `base`) gives still water: WATER_LAMP's bounds on the light the whole stack of passes adds. With `top`, the blue given back never
+ * takes the water past it, as the ground is held to its noon light (poolGain).
+ */
+export function waterGain(gain: readonly number[], base: readonly number[], top?: readonly number[]): [number, number, number] {
   const b = base.map((v) => Math.max(0.02, v));
   const added = gain.map((g, c) => b[c]! * ((1 + g) ** PAINTED_POOL.passes - 1));
   const of = (c: number, light: number): number => Math.min(1, (1 + light / b[c]!) ** (1 / PAINTED_POOL.passes) - 1);
   const red = WATER_LAMP.red * added[1]!;
-  const blue = WATER_LAMP.blue * added[1]!;
+  const blue = Math.min(WATER_LAMP.blue * added[1]!, top ? top[2]! - b[2]! : Infinity);
   return [added[0]! > red ? of(0, red) : gain[0]!, gain[1]!, added[2]! < blue ? of(2, blue) : gain[2]!];
 }
 

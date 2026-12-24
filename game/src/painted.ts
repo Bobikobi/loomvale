@@ -1246,7 +1246,7 @@ export class PaintedMount {
   private litSince?: number;
   /** a streamed land's still water: 'off' until settled, 'loading' while its baked textures come, then 'on' (the StillWater with a quad pair per resident unit) */
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
-  /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
+  /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it (not under `hold=fullwater`), and a lamp lights the water in it by its own colours (standingSlices). Undefined while the field is not read: a unit then gets its whole rectangle, and a lamp lights the water as ground */
   private waterReach?: WaterReach;
   /** the water the standing field was last marked with (standingSlices): a field made before the water was read is marked once when it is */
   private standingWater?: WaterReach;
@@ -3871,7 +3871,7 @@ export class PaintedMount {
       Promise.all(files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b))))
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
-          if (!this.hold.has('fullwater')) this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
+          this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
           this.standingStale = true;
           [keys.fieldKey, keys.baseKey, keys.rampKey].forEach((k, i) => this.bitmapTex(k, imgs[i]!));
           const baked: StillBaked = { grid: still.grid, seam: still.seam, ...keys };
@@ -3912,7 +3912,7 @@ export class PaintedMount {
       this.waterUnits.set(k, wu);
       this.waterShadeAt = -1;
       // the parts of the unit the shader can write: none = a dry unit (it keeps its shadows' copy, which the blades and the covers read, but gets no quad and no tone), absent = the whole unit
-      const rects = this.waterReach ? unitRects(this.waterReach, { x: u.x, y: u.y, w: u.w, h: u.h }, this.hold.has('waterquads1') ? 1 : 6) : undefined;
+      const rects = this.waterReach && !this.hold.has('fullwater') ? unitRects(this.waterReach, { x: u.x, y: u.y, w: u.w, h: u.h }, this.hold.has('waterquads1') ? 1 : 6) : undefined;
       if (rects && !rects.length) {
         wu.tone = 'in';
         return;
