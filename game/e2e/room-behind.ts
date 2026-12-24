@@ -98,8 +98,12 @@ async function main(): Promise<void> {
           if (side === 'emptied') console.log('EMPTIED', room, hour, JSON.stringify(await empty()));
           // the clock was moved: what that asks for is let through first, the same wait on both pages
           await sleep(process.env.E2E_SOFT === '1' ? 2000 : 20_000);
+          // a day's summary may open late, in that wait: it holds the clock, and a held valley is no row
+          await shut();
+          await sleep(1500);
           await page.screenshot(join(OUT, `${side}-${room}-${hour}.png`));
           for (let i = 0; i < 2; i++) console.log('COUNT', side, room, hour, i, JSON.stringify(await page.eval(counted(process.env.E2E_SOFT === '1' ? 20 : 180))));
+          if (await page.eval<boolean>(`!!window.__game.session.paused`)) { failed++; console.log('HELD CLOCK, no row', side, room, hour); }
           if (side === 'emptied') await back();
         }
         await out();
