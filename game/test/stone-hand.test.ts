@@ -17,7 +17,7 @@ const sprites = (JSON.parse(readFileSync(join(KIT, 'kit.json'), 'utf8')) as { ki
 const RACES = ['human', 'elf', 'skeleton'];
 const VIEWS = ['front', 'left', 'back'];
 /** The throw's cells whose open hand is the sixth frame (the stone leaves at frame 5); the rest leave at frame 4. The push lets go at frame 2. */
-const LATE = ['human left', 'elf back', 'skeleton left', 'skeleton back'];
+const LATE = ['elf back', 'skeleton left', 'skeleton back'];
 
 const cell = (race: string, verb: string, view: string): Sprite => sprites[`chars/${race}_${verb}_${view}`]!;
 

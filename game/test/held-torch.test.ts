@@ -23,9 +23,9 @@ describe('the torch in her hand', () => {
   });
 
   it('moves the patch and its flame together with the head, on a copy as on its sheet', () => {
-    const stand = torchFlameAt(`${KIT}human_hit_front`, 0)!;
+    const stand = torchFlameAt(`${KIT}human_idle_front`, 0)!;
     const [dx, dy] = torchOffset('human_jog_front', 2);
-    expect(torchFlameAt(`torch:${KIT}human_jog_front`, 2)).toEqual({ flame: 'core/base-kit:props/torch_flame_14', x: stand.x + dx, y: stand.y + dy });
+    expect(torchFlameAt(`torch:${KIT}human_jog_front`, 2)).toEqual({ flame: 'core/base-kit:props/torch_flame_10', x: stand.x + dx, y: stand.y + dy });
     expect(untorched(`torch:${KIT}human_jog_front`)).toBe(`${KIT}human_jog_front`);
   });
 

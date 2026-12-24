@@ -1970,7 +1970,6 @@ export const ParamsBody = Type.Object(
     ),
     jump: Type.Object(
       {
-        first_minute_ms: { ...Bounded, description: 'Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop\'s rule of ANIMATION.md section 2).' },
         up_levels: { ...Bounded, description: 'The most levels one jump climbs: 1 is a low rock or ledge. A face higher than this is climbed by a crossing (G68). A jump down has no limit.' },
         breath_cost: { ...Bounded, description: 'Breath points one jump costs, the same points as a fight\'s breath (`combat.breath_base`, `breath_per_stamina`; a dodge costs `dodge_breath`). Outside a fight nothing else spends them.' },
         breath_refill_per_s: { ...Bounded, description: 'Breath points won back each second outside a fight, up to the same cap a fight uses.' },
@@ -2205,6 +2204,12 @@ export const ClipBody = Type.Object(
         'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
       ),
     ),
+    bob: Type.Optional(
+      Type.Boolean({
+        description: 'false when a jog sheet carries its own rise and fall: the feel layer adds no bob to it, whatever the head travels on the sheet. Left out, a head that travels too little gets the code\'s bob.',
+      }),
+    ),
+    sole: Type.Optional(Int(0, 384, 'The row of the frame the feet stand on, for a front or back gait whose planted foot travels up or down the picture with the ground: the figure\'s height on the ground and the poses a stop ends on are read from it. Left out, they are read from the drawing.')),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(
       Int(

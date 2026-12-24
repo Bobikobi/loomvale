@@ -58,6 +58,7 @@ import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
+import { type StandingBody, standingBodyOf } from './room-native';
 import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
@@ -6192,20 +6193,23 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb), this.edgeFine ? Math.abs(p.scaleY) * 4 : 1);
   }
+
+  /** the running ground's switch (trial): the line one pixel of the drawing wide and halfway to the ground's colour, as feat/race-halo draws it */
+  edgeFine = false;
 
   /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
   private edgeNow(ground: [number, number, number]): number {
-    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
+    return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())), this.edgeFine ? 0.5 : undefined);
   }
 
   /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
-  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number, wide = 1): void {
     copies.forEach((e, i) => {
       const [ox, oy] = EDGE_OFFS[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
-      e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
+      e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox * wide, p.y + oy * wide);
       e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
     });
   }
@@ -6306,7 +6310,17 @@ export class PaintedMount {
 
   /** The row of her sheet's cell `soleOf` stands on (figure-cell.ts). */
   private soleRow(p: Phaser.GameObjects.Sprite): number {
-    return glowRow(p.frame.cutHeight, () => standingRows(p.texture));
+    return glowRow(p.frame.cutHeight, () => standingRows(p.texture), this.bodyIn(p.texture.key));
+  }
+
+  private body?: { race: string; key: string; of: StandingBody | undefined };
+
+  /** Where her race's body stands in the sheet she shows, looked up when the sheet changes. */
+  private bodyIn(key: string): StandingBody | undefined {
+    const race = this.session?.state.player.race;
+    if (!race) return undefined;
+    if (this.body?.key !== key || this.body.race !== race) this.body = { race, key, of: standingBodyOf(this.bundle.sprites, race, key) };
+    return this.body.of;
   }
 
   /**
@@ -6332,7 +6346,9 @@ export class PaintedMount {
     const at = (f: number, x: number, y: number): number => px[((fr[f]!.cutY + y) * c.width + fr[f]!.cutX + x) * 4 + 3] ?? 0;
     const sole = new Map<string, number>();
     names.forEach((n, f) => sole.set(n, bottomRow(f, w, h, at) + SOLE_BELOW_BOTTOM));
-    const out = { x: feetOffset(fr.length, w, h, at), sole, stand: standSole([...sole.values()]) };
+    // a gait whose planted foot travels on the picture names the row she stands on (kit `clip.sole`): the middle of its frames' lowest rows is not it
+    const named = (this.bundle?.sprites[key] as { clip?: { sole?: number } } | undefined)?.clip?.sole;
+    const out = { x: feetOffset(fr.length, w, h, at), sole, stand: named === undefined ? standSole([...sole.values()]) : named + SOLE_BELOW_BOTTOM };
     this.feetOff.set(key, out);
     return out;
   }

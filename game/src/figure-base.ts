@@ -1,6 +1,6 @@
 /**
  * The painted figure rests on the idle of its effective look, or on the race's base body B (DECISIONS 2026-11-28).
- * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
+ * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json); the woman's is frame 0 of her idle, the sheet she was drawn from.
  */
 import type { Bundle, PublicState } from '@game/kernel';
 import { type ClipSprites, clipFor, gaitPose, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
@@ -17,6 +17,9 @@ const B_WALK: Readonly<Record<string, string>> = {
   'core/skeleton': 'core/base-kit:chars/skeleton_down',
 };
 
+/** The verb whose first frame is a race's standing body: the hit for the elf and the skeleton, the idle for the human. */
+export const standVerb = (race: string): 'idle' | 'hit' => (race === 'human' ? 'idle' : 'hit');
+
 type Stand = { key: string; flip: boolean };
 
 /** The base sheet for a race's walk sprite (`core/base-kit:chars/human_down`) and a facing, with whether it is drawn flipped; none for a sprite that is not a race's walk sheet. */
@@ -24,7 +27,7 @@ export function standSheet(raceSprite: string, facing: Dir): Stand | undefined {
   const m = /^(.*chars\/)([a-z]+)_down$/.exec(raceSprite);
   if (!m) return undefined;
   const v = viewOf(facing);
-  return { key: `${m[1]}${m[2]}_hit_${v.view}`, flip: v.flip };
+  return { key: `${m[1]}${m[2]}_${standVerb(m[2]!)}_${v.view}`, flip: v.flip };
 }
 
 /** The walk sheet of the player's race in the look they picked, before any clothing; the first race's when there is no player. */

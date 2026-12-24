@@ -70,14 +70,14 @@ const pieces = Object.entries(whole.camps).map(([id, c]) => {
 
 describe('the camp pieces have feet', () => {
   test('seen from behind, the top of every race\'s standing foot is where SOLE_DRAWN and FOOT_TALL say, within the bar', () => {
-    // a foot is about 12 rows of the sheets' own px in all three races
-    const FOOT_ROWS = 12;
+    // a foot is about 12 rows of the sheets' own px, and 7 on the human's: her sheets are drawn at the size they show (fit 1000), the others larger
+    const footRows = (race: string): number => (race === 'core/human' ? 7 : 12);
     for (const race of Object.keys(whole.races)) {
       const key = restSheet(whole, { ...player, player: { ...player.player, race, look: 0 } }, 'up', '', (k) => k in whole.sprites)!.key;
       const { w, h, clip } = whole.sprites[key] as ClipSprite;
       const png = readPng(join(CONTENT_DIR, 'kit/core', `${key.split(':')[1]}.png`));
       const rows = feetBelowAnchor(bottomRow(0, w, h, (_, x, y) => png.data[(y * png.width + x) * 4 + 3]!), clip!.anchor[1]);
-      const top = ((rows - FOOT_ROWS) * (clip!.fit_permille ?? 1000)) / 1000;
+      const top = ((rows - footRows(race)) * (clip!.fit_permille ?? 1000)) / 1000;
       expect(Math.abs(top - (SOLE_DRAWN - FOOT_DRAWN - FOOT_TALL)), key).toBeLessThanOrEqual(BAR);
     }
   });

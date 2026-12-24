@@ -21,7 +21,7 @@ export function packTint(rgb: readonly [number, number, number]): number {
  * engine while the lantern's pool multiplies them like the ground, so without that light the line would read lighter than the ground round it.
  * `night` is the night's depth, 0 by day to 1 at full night; between the two the edge goes from one to the other. `light` is the light on a flat patch of ground.
  */
-export function edgeTint(ground: readonly [number, number, number], light: readonly [number, number, number], night: number): number {
+export function edgeTint(ground: readonly [number, number, number], light: readonly [number, number, number], night: number, line = LINE): number {
   const k = Math.max(0, Math.min(1, night));
-  return packTint([0, 1, 2].map((c) => ground[c]! * LINE * (1 + (Math.min(1, light[c]!) - 1) * k)) as [number, number, number]);
+  return packTint([0, 1, 2].map((c) => ground[c]! * line * (1 + (Math.min(1, light[c]!) - 1) * k)) as [number, number, number]);
 }

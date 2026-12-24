@@ -21050,7 +21050,6 @@
               "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
               "type": "object",
               "required": [
-                "first_minute_ms",
                 "up_levels",
                 "breath_cost",
                 "breath_refill_per_s",
@@ -21060,33 +21059,6 @@
                 "death_levels"
               ],
               "properties": {
-                "first_minute_ms": {
-                  "additionalProperties": false,
-                  "type": "object",
-                  "required": [
-                    "value",
-                    "min",
-                    "max",
-                    "step"
-                  ],
-                  "properties": {
-                    "value": {
-                      "type": "integer"
-                    },
-                    "min": {
-                      "type": "integer"
-                    },
-                    "max": {
-                      "type": "integer"
-                    },
-                    "step": {
-                      "minimum": 0,
-                      "description": "Largest change one decision may make.",
-                      "type": "integer"
-                    }
-                  },
-                  "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-                },
                 "up_levels": {
                   "additionalProperties": false,
                   "type": "object",
@@ -26020,6 +25992,16 @@
                           "minimum": 12,
                           "maximum": 32,
                           "description": "The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                          "type": "integer"
+                        },
+                        "bob": {
+                          "description": "false when a jog sheet carries its own rise and fall: the feel layer adds no bob to it, whatever the head travels on the sheet. Left out, a head that travels too little gets the code's bob.",
+                          "type": "boolean"
+                        },
+                        "sole": {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "description": "The row of the frame the feet stand on, for a front or back gait whose planted foot travels up or down the picture with the ground: the figure's height on the ground and the poses a stop ends on are read from it. Left out, they are read from the drawing.",
                           "type": "integer"
                         },
                         "anchor": {

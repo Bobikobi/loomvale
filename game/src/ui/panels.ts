@@ -57,6 +57,7 @@ import { shopGroups } from '../shopstock';
 import { STALL_SLOT, canPlaceStall, directionOf, localMapState, mapPlaces, mapRegions, stallNote } from '../places';
 import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
+import { bodyVars } from '../body-rows';
 import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
 import { markMore } from './more-below';
@@ -480,7 +481,7 @@ export function openBag(ui: UI): void {
       h('section', { class: 'window-cell window-top bw-stage' }, h('section', { class: 'kit-worn', 'aria-label': 'Outfit' },
         h('div', { class: 'worn-stage' },
           h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[0]!.map(slotButton)),
-          h('div', { class: 'worn-figure', 'data-figure': me.ref }, sprite(b, me.ref, density, me.frame), toggle),
+          h('div', { class: 'worn-figure', 'data-figure': me.ref, style: bodyVars(me.ref, b.sprites[me.ref]?.h ?? 1, 1) }, sprite(b, me.ref, density, me.frame), toggle),
           h('div', { class: 'worn-slots' }, OUTFIT_COLUMNS[1]!.map(slotButton)),
           bag.hungInStrip ? null : bag.hung,
         ),
