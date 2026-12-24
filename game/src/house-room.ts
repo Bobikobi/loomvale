@@ -5,7 +5,7 @@
  */
 import type * as Phaser from 'phaser';
 import type { RoomBox, RoomLight } from './room-shade';
-import { DROPS, type Pane, type WindowLook, dropAt } from './room-window';
+import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
 type Spot = readonly [x: number, y: number];
@@ -33,11 +33,15 @@ export interface RoomSheet {
   inside: Spot;
   room: Rect;
   daylight: { frame: Rect; at: Spot };
-  stand: { id: string; at: Spot; frame: Rect; foot: number }[];
+  /** `flat`: it lies on the floor, under every foot */
+  stand: { id: string; at: Spot; frame: Rect; foot: number; flat?: true }[];
   window: { on: string; at: Spot; panes: Pane[]; glass: Rect; veil: Rect; drop: Rect };
-  lantern: { on: string; at: Spot; lit: Rect };
+  /** the shaft of sun in the room's air, from the window down to its patch: one still picture, added, and one mote of the dust that hangs in it. Both show as far as the sun comes in */
+  shaft?: { frame: Rect; at: Spot; mote: Rect; beam: Beam };
+  lantern?: { on: string; at: Spot; lit: Rect };
   candles: { on: string; stand: string; at: Spot; frame: Rect }[];
-  fire: { on: string; at: Spot; frames: Rect[]; always: true };
+  /** `light`: how far from it the full light holds by night and how far it reaches, in room units; an open hearth's when it is not written */
+  fire: { on: string; at: Spot; frames: Rect[]; always: true; light?: { heart: number; reach: number } };
   objects: RoomObject[];
 }
 
@@ -46,7 +50,9 @@ export const houseKey = (sheet: string): string => `house:${sheet}`;
 export const houseUrl = (sheet: string, ext: 'png' | 'json'): string => `painted/rooms/${sheet}.${ext}`;
 
 /** Under every piece: the picture, then the two added lights, then the glass. All of them lie behind whoever is in the room. */
-const DEPTH = { room: 0, day: 1, glass: 1.5, veil: 1.51, drop: 1.52, lantern: 1.6 } as const;
+const DEPTH = { room: 0, flat: 0.5, day: 1, glass: 1.5, veil: 1.51, drop: 1.52, lantern: 1.6 } as const;
+/** The shaft and its dust hang in the air before everything in the room, side by side so that they are one draw, under the night (room-shade.ts SHADE_DEPTH). */
+const AIR_DEPTH = { shaft: 4000, dust: 4000.1 } as const;
 /** The fire's own pace, as the camp fire's. */
 const FIRE_MS = 75;
 
@@ -58,15 +64,14 @@ export function pictureBox(d: Pick<RoomSheet, 'px' | 'size' | 'inside'>): RoomBo
 /** A place in the picture, in room units. */
 const unit = (d: Pick<RoomSheet, 'px' | 'inside'>, x: number, y: number): { x: number; y: number } => ({ x: (x - d.inside[0]) / d.px, y: (y - d.inside[1]) / d.px });
 
-/** The lights of the house by night: its fire, far the strongest, the lantern on its peg, and a candle's own small circle. The first is the fire. */
+/** The lights of the house by night: its fire, far the strongest, the lantern on its peg where there is one, and a candle's own small circle. The first is the fire. */
 export function houseLights(d: RoomSheet): RoomLight[] {
   const [fx, fy] = d.fire.at;
   const [, , fw, fh] = d.fire.frames[0]!;
-  const [lx, ly] = d.lantern.at;
-  const [, , lw, lh] = d.lantern.lit;
+  const lamp = d.lantern;
   return [
-    { ...unit(d, fx + fw / 2, fy + fh / 2), heart: 14, reach: 104 },
-    { ...unit(d, lx + lw / 2, ly + lh * 0.6), heart: 6, reach: 60 },
+    { ...unit(d, fx + fw / 2, fy + fh / 2), heart: 14, reach: 104, ...d.fire.light },
+    ...(lamp ? [{ ...unit(d, lamp.at[0] + lamp.lit[2] / 2, lamp.at[1] + lamp.lit[3] * 0.6), heart: 6, reach: 60 }] : []),
     ...d.candles.map((c) => ({ ...unit(d, c.at[0] + c.frame[2] / 2, c.at[1] + 2), heart: 2, reach: 18 })),
   ];
 }
@@ -75,13 +80,18 @@ export class HouseRoom {
   private readonly day: Phaser.GameObjects.Image;
   private readonly glass: Phaser.GameObjects.Image;
   private readonly veil: Phaser.GameObjects.Image;
-  private readonly lit: Phaser.GameObjects.Image;
+  private readonly lit?: Phaser.GameObjects.Image;
+  private readonly shaft?: Phaser.GameObjects.Image;
+  private readonly dust: Phaser.GameObjects.Image[] = [];
   private readonly fire: Phaser.GameObjects.Image;
   private readonly flames: Phaser.GameObjects.Image[] = [];
   private readonly drops: Phaser.GameObjects.Image[] = [];
   private readonly at = { x: 0, y: 0, h: 0 };
+  private readonly mote = { x: 0, y: 0, a: 0 };
   private shown: WindowLook | undefined;
   private fireFrame = 0;
+  /** the time the dust was last laid at: without motion it hangs where it is */
+  private when = 0;
 
   /** `add`: Phaser's own ADD blend mode, handed in so this file loads no Phaser. */
   constructor(private readonly scene: Phaser.Scene, readonly data: RoomSheet, private readonly add: number) {
@@ -93,7 +103,7 @@ export class HouseRoom {
     frame('glass', d.window.glass);
     frame('veil', d.window.veil);
     frame('drop', d.window.drop);
-    frame('lit', d.lantern.lit);
+    if (d.lantern) frame('lit', d.lantern.lit);
     d.fire.frames.forEach((f, i) => frame(`fire${i}`, f));
     d.candles.forEach((c, i) => frame(`flame${i}`, c.frame));
     this.put('room', [0, 0], DEPTH.room);
@@ -103,12 +113,18 @@ export class HouseRoom {
     // made once with the room and hidden while it is dry: moving them makes nothing
     for (let i = 0; i < DROPS; i++) this.drops.push(this.put('drop', d.window.at, DEPTH.drop).setAlpha(0.6).setVisible(false));
     this.rain(900, DROPS);
-    this.lit = this.put('lit', d.lantern.at, DEPTH.lantern).setVisible(false);
+    if (d.lantern) this.lit = this.put('lit', d.lantern.at, DEPTH.lantern).setVisible(false);
     const foot = new Map<string, number>();
     for (const s of d.stand) {
       frame(s.id, s.frame);
       foot.set(s.id, unit(d, 0, s.foot).y);
-      this.put(s.id, s.at, foot.get(s.id)!);
+      this.put(s.id, s.at, s.flat ? DEPTH.flat : foot.get(s.id)!);
+    }
+    if (d.shaft) {
+      frame('shaft', d.shaft.frame);
+      frame('mote', d.shaft.mote);
+      this.shaft = this.put('shaft', d.shaft.at, AIR_DEPTH.shaft).setBlendMode(this.add).setVisible(false);
+      for (let i = 0; i < MOTES; i++) this.dust.push(this.put('mote', d.shaft.at, AIR_DEPTH.dust).setBlendMode(this.add).setVisible(false));
     }
     this.fire = this.put('fire0', d.fire.at, (foot.get(d.fire.on) ?? DEPTH.lantern) + 0.01);
     d.candles.forEach((c, i) => this.flames.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01)));
@@ -128,11 +144,16 @@ export class HouseRoom {
     this.veil.setTint(look.veilTint).setAlpha(look.veil).setVisible(look.veil > 0);
     this.day.setAlpha(look.sun).setVisible(look.sun > 0);
     for (let i = 0; i < this.drops.length; i++) this.drops[i]!.setTint(look.dropTint).setVisible(i < look.drops);
+    // the air's light goes with the patch's: one measure of the sun for both
+    if (!this.shaft || (was && was.sun === look.sun)) return;
+    this.shaft.setAlpha(look.sun).setVisible(look.sun > 0);
+    for (const m of this.dust) m.setVisible(look.sun > 0);
+    this.drift(this.when);
   }
 
   /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
   step(time: number, lantern: boolean, motion: boolean): void {
-    if (this.lit.visible !== lantern) this.lit.setVisible(lantern);
+    if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
     if (!motion) return;
     const f = Math.floor(time / FIRE_MS) % this.data.fire.frames.length;
     if (f !== this.fireFrame) {
@@ -141,6 +162,19 @@ export class HouseRoom {
     }
     for (let i = 0; i < this.flames.length; i++) this.flames[i]!.setAlpha(0.88 + 0.12 * Math.sin(time / 170 + i * 2) * Math.sin(time / 430 + i));
     this.rain(time, this.shown?.drops ?? 0);
+    this.when = time;
+    if (this.shaft?.visible) this.drift(time);
+  }
+
+  /** The dust of the shaft at a time, as bright as the sun it hangs in. */
+  private drift(time: number): void {
+    const { shaft, inside, px } = this.data;
+    const sun = this.shown?.sun ?? 0;
+    if (!shaft || sun <= 0) return;
+    for (let i = 0; i < this.dust.length; i++) {
+      moteAt(shaft.beam, i, time, this.mote);
+      this.dust[i]!.setPosition((this.mote.x - inside[0]) / px, (this.mote.y - inside[1]) / px).setAlpha(this.mote.a * sun);
+    }
   }
 
   private rain(time: number, wet: number): void {

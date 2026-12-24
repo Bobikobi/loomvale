@@ -14,8 +14,8 @@ export const CELL = 8;
 type Pair = readonly [number, number];
 type Rect = readonly [x: number, y: number, w: number, h: number];
 
-/** What facing a piece offers: the acts of `room-home.ts` by name, and a door that never opens. */
-export type HouseAct = 'search' | 'map' | 'stairs' | 'shut';
+/** What facing a piece offers: the acts of `room-home.ts` by name, a door that never opens, and a counter, across which its keeper is talked to. */
+export type HouseAct = 'search' | 'map' | 'stairs' | 'shut' | 'talk';
 
 export interface HousePiece {
   name: string;
@@ -48,8 +48,10 @@ export interface House {
   hearth: 'left' | 'right';
   /** the painted house outside (game/painted, the openings file): its piece, its front wall's two edges in the piece's own px, and where its chimney stands along that wall (0-1), if one is seen */
   outside: { piece: string; wall: Pair; chimney?: number };
-  /** the cells its character takes when at home (home-hours.ts): they stand on the middle of the bottom edge and are talked to from any side */
+  /** the cells its character takes: at home (home-hours.ts), talked to from any side, or behind the counter of a shop. They stand on the middle of the bottom edge */
   host: Rect;
+  /** the character keeps a shop: always in, on a floor of their own behind the counter that nobody else walks on */
+  keeper?: true;
   pieces: readonly HousePiece[];
 }
 
@@ -95,6 +97,32 @@ export const HOUSES: Readonly<Record<string, House>> = {
       { name: 'mat', box: [43.5, 80.5, 16, 7] },
       { name: 'boots', box: [68, 81, 6.5, 7], front: true, body: [8, 10, 1, 1] },
       { name: 'broom and jug', box: [73.5, 66, 6.5, 21.5], front: true, body: [9, 10, 1, 1] },
+    ],
+  },
+  // Pell's shop, at the measure of Maru's house
+  'core/trader': {
+    sheet: 'pell-shop',
+    cols: 11,
+    rows: 11,
+    wall: 5,
+    door: 3,
+    hearth: 'left',
+    outside: { piece: 'c5cffaa0109c', wall: [4, 84] },
+    host: [5, 5, 1, 1],
+    keeper: true,
+    pieces: [
+      { name: 'window', box: [2.5, 9, 16, 15.5], fixed: true },
+      { name: 'chimney', box: [20.5, 0, 28.5, 39], fixed: true },
+      { name: 'coat pegs', box: [53.5, 14.5, 13, 20], fixed: true },
+      { name: 'shelf', box: [71, 21, 14, 18.5], fixed: true },
+      { name: 'potted herb', box: [2.25, 36, 6, 7.5], front: true, body: [0, 5, 1, 1] },
+      { name: 'sack', box: [9.25, 37, 5.25, 7.5], front: true, body: [1, 5, 1, 1] },
+      // its body holds the keeper's own floor behind it: the ends of it are theirs to walk to, and nobody comes round
+      { name: 'counter', box: [22.25, 44, 43.75, 19], front: true, body: [3, 5, 5, 3], act: 'talk' },
+      { name: 'staffs', box: [79, 40, 9, 23], front: true, body: [10, 6, 1, 2] },
+      { name: 'trowel bucket', box: [2.5, 64, 6.75, 9.25], front: true, body: [0, 8, 1, 1] },
+      { name: 'front baskets', box: [74.75, 70, 11, 11.75], front: true, body: [9, 9, 2, 1] },
+      { name: 'runner', box: [21.5, 65.5, 13, 22] },
     ],
   },
 };
