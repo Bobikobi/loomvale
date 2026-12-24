@@ -74,7 +74,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   const full = landing(whole, false);
   if (full) return full.flight;
   for (const overLine of [false, true]) {
-    for (let far = whole + LOOK; far <= OVER_WATER; far += LOOK) {
+    for (let far = whole + LOOK; far <= (overLine ? OVER_LINE : OVER_WATER); far += LOOK) {
       const found = landing(far, overLine);
       if (found?.across) return found.flight;
     }

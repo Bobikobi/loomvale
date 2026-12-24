@@ -8007,6 +8007,9 @@ export class WorldScene extends Phaser.Scene {
     // a hand still on the keys walks on from the landing: no landing clip to cut short
     const [px, py] = hop.runs ? app.controls.vector() : [0, 0];
     if ((px !== 0 || py !== 0) && this.canStep(s)) return hop.gone - hop.ms;
+    // with no key held she stands where the arc ends: the run's speed does not slide her on, and the landing's clip plays
+    this.ramp.reset();
+    this.turnPace.reset();
     this.faceFrame();
     // the landing's own clip, once (a hard one for a landing that hurt); a walk or a new action ends it
     if (!(hop.harm > 0 && this.playClip('land_hard'))) this.playClip('land');

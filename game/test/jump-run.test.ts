@@ -4,13 +4,14 @@
  */
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { type Action, type Bundle, type State, gaitStepMs, makeWalkable, newState, step } from '@game/kernel';
+import { type Action, type Bundle, type State, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 
 import { app } from '../src/app';
+import { planFlight } from '../src/flight';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 import { SpeedRamp } from '../src/walkfeel';
-import { ART_PX, TurnPace, Walker } from '../src/walking';
+import { ART_PX, FOOT_RADIUS, TurnPace, Walker } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 vi.mock('phaser', () => {
@@ -139,6 +140,38 @@ describe('a jump on the move', () => {
       }
     }
     expect({ least: least >= 0.9, most: most <= 1.02 }, `least ${least.toFixed(2)}, most ${most.toFixed(2)}`).toEqual({ least: true, most: true });
+  });
+
+  test('the key let go in the air: she stands where the arc ends, and the landing clip plays', async () => {
+    for (const gait of ['run', 'walk'] as const) {
+      const world = rig(land(OPEN), [8 * ART_PX + 32, 12 * ART_PX + 32], 'right');
+      const clips: string[] = [];
+      (world as unknown as { playClip(verb: string): boolean }).playClip = (verb) => { clips.push(verb); return true; };
+      hold([1, 0], gait);
+      for (let i = 0; i < 30; i++) world.frame();
+      world.jump();
+      await Promise.resolve();
+      await Promise.resolve();
+      const end = (world.hop as { to: [number, number] }).to[0];
+      hold([0, 0], gait);
+      for (let i = 0; i < 60; i++) world.frame();
+      expect(world.body.x, gait).toBeCloseTo(end, 6);
+      expect(clips, gait).toEqual(['jump', 'land']);
+    }
+  });
+
+  test('on a walk a line of drawn feet is flown over within a hop only, never with the water behind it', () => {
+    const b = land(OPEN.map((r) => `${r.slice(0, 12)}~${r.slice(13)}`));
+    const feet = makeWalkable(b, true);
+    const view = { restored: [] as string[], camp: [] as string[] };
+    const under = (x: number, y: number) => feet(x, y, view);
+    const ground = { rule: flightRule(b, under), air: (x: number, y: number) => under(x, y) || isGap(b, x, y), walk: under, land: under, shut: () => false };
+    const from = [12 * ART_PX - 20, 8 * ART_PX + 32] as const;
+    const walk = ART_PX / 364;
+    expect(planFlight({ ...ground, discs: [] }, from, [1, 0], walk, 400)?.tile, 'the stream alone').toEqual([13, 8]);
+    const trunk = [{ x: 12 * ART_PX + 40, y: 8 * ART_PX + 32, r: 10 }];
+    const over = planFlight({ ...ground, discs: trunk }, from, [1, 0], walk, 400);
+    expect(over === undefined || over.to[0] - from[0] <= ART_PX + 2 * FOOT_RADIUS + 1e-6).toBe(true);
   });
 
   test('a stream one tile wide is crossed on the run, straight and on the slant, and two tiles of water are not', async () => {

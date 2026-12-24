@@ -184,7 +184,7 @@ export type Action =
   /** `gait` is how the step was taken (default walk: an old save or client without it reads walk) */
   | { t: 'move'; at: Tile; gait?: Gait }
   /**
-   * jump to `at`, one tile ahead in a straight line or two across a gap of water (DECISIONS.md, 2026-11-22): up at most one level,
+   * jump to `at`: from standing one tile ahead or two across a gap of water, from a walk or a run up to two tiles any way (`flightRule`): up at most one level,
    * down from any height, a little breath, from the first second on. A fall of two levels or more hurts by its height, four kill (G33).
    */
   | { t: 'jump'; at: Tile };

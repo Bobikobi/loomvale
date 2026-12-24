@@ -99,7 +99,8 @@ export function flightRule(bundle: Bundle, open: (x: number, y: number) => boole
       return undefined;
     };
     const way = goes(from[0], from[1], false, false);
-    return way ? { ok: true, drop, across: way.across } : one;
+    if (way) return { ok: true, drop, across: way.across };
+    return dx === 0 || dy === 0 ? one : { ok: false, why: 'There is no way to jump there.' };
   };
 }
 
