@@ -27,9 +27,10 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** In Pell's house (room-house.ts, cells of half a tile): the cell in front of the counter, and the one above the way in. */
+/** In Pell's house (room-house.ts, cells of half a tile): the cell in front of the counter, and one on the runner two above the way in: from the one right above it a late
+ * let-go of the stick carries the feet through the door. */
 const IN_FRONT_OF_COUNTER: readonly [number, number] = [5, 8];
-const ABOVE_DOOR: readonly [number, number] = [3, 9];
+const ABOVE_DOOR: readonly [number, number] = [3, 8];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
