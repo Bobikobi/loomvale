@@ -280,3 +280,14 @@ test('drawing another frame at the same tool depth does not queue another depth 
   world.drawClip(time.now + 32);
   expect(depth).toHaveBeenCalledTimes(2);
 });
+
+test('a panel or a blow on her walk to the work ends it: she stands, and the work is not asked for', async () => {
+  const { world, body } = await quarry();
+  const stands = vi.fn();
+  const walker = { moving: true };
+  Object.assign(world, { auto: null, body: walker, workWay: { node: 'x', facing: 'left', heading: 'up', spot: [0, 0], stands } });
+  world.dropWork();
+  expect(stands).toHaveBeenCalledExactlyOnceWith(false);
+  expect(walker.moving).toBe(false);
+  expect(body.visible).toBe(true);
+});

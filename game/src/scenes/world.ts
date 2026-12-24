@@ -161,7 +161,7 @@ import { eveningOf, eveningShows } from '../evening';
 import { type GradedRow, eveningRowsOf } from '../painted-table';
 import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
-import { LIFT_SHIFT, walkToSpot } from '../work-walk';
+import { LIFT_SHIFT, liftShift, walkToSpot } from '../work-walk';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, NEARER_PX_S, WalkWatch, workStand, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
@@ -3422,6 +3422,7 @@ export class WorldScene extends Phaser.Scene {
     this.unbind = [
       session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
       session.on('events', (events) => {
+        if (events.some((e) => 'striker' in e || e.e === 'hurt')) this.breakWorkWay();
         this.biteDrawn(events);
         this.hitBeat(events);
         this.fightClips(events);
@@ -3570,20 +3571,22 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The figure's sort row is her drawn feet: what stands with its own foot above them is behind her. From where the body stands, as drawBody places her; the sheet's own
+   * The figure's sort row is her drawn feet: what stands with its own foot above them is behind her. As drawBody places her; the sheet's own
    * ground point stands over the drawn feet (kitart.ts feetBelow), and sorted by it a low thing just before her covered her shin with the foot showing under it.
    * Not rounded: a whole world unit is four art px, and a fence that near her feet is told apart.
    */
   private sortPlayer(): void {
-    const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
+    // with her step to the tree she fells: her feet are drawn there
+    const [bx, by] = [this.body.x + (this.nearer.drawn[0] * ART_PX) / T, this.body.y + (this.nearer.drawn[1] * ART_PX) / T];
+    const y = Math.round(by) * (T / ART_PX) + T / 2;
     // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
-    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
+    const trunk = behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN);
     // and before a kit piece she stands against from the south, also with a rock's foot beside her
-    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN);
+    const piece = beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN);
     this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
-    const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
+    const row = footRow(bx, by, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
     this.footCut = row === undefined ? undefined : row * (T / ART_PX);
   }
 
@@ -3719,7 +3722,13 @@ export class WorldScene extends Phaser.Scene {
 
   /** The drawn facing, or the four-way one when something else turned the player (a load, a turn in place). */
   private lookOf(s: GameSession): Facing8 {
-    return agrees(this.look, s.facing) ? this.look : s.facing;
+    const facing = this.drawnFacing(s);
+    return agrees(this.look, facing) ? this.look : facing;
+  }
+
+  /** The side she is drawn from. On her walk to a work it is the way she goes, while `s.facing` stays on the thing: a second press still means that thing. */
+  private drawnFacing(s: GameSession): Dir {
+    return this.workWay?.heading ?? s.facing;
   }
 
   /** When each sheet was first held back for its light map (`keepsLit`), scene ms. */
@@ -3842,16 +3851,17 @@ export class WorldScene extends Phaser.Scene {
     this.poseNow = undefined;
     if (this.gaitNow === 'still') this.poseSeen = undefined;
     if (this.carryFigure(true)) return;
-    const k = this.playerFrame(s.facing, 'walk', this.look).key;
+    const facing = this.drawnFacing(s);
+    const k = this.playerFrame(facing, 'walk', this.look).key;
     const info = this.b.sprites[k];
     if (this.gaitNow !== 'still') {
       const cycle = info?.stride ? (info.stride.travel_mpx / 1000) * (info.frames - 1) : undefined;
       const race = s.state.player.race;
       let walked = this.body.walked;
       const stretch = this.walkOld() ? 1 : WALK_POSE_STRETCH;
-      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
+      const first = gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, facing, walked, cycle, stretch);
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
-      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
+      const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, facing, walked, cycle, stretch);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
         // the walk's pose stays on screen at least MIN_POSE_HOLD_MS (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose
         let frame = found.frame;
@@ -6981,7 +6991,7 @@ export class WorldScene extends Phaser.Scene {
         // the one she holds is a torch when the dev query says so, no light with held=none, else the lantern (one table, PAINTED_LIGHTS); window.__clock pins the flames' clock for a measure
         const held = q.get('held');
         // its pool lies on the ground under it, from her feet as the sheet stands them, held while she walks: the torch out in her right hand (heldLight)
-        if (held !== 'none') lights.push({ ...heldLight(held === 'torch', s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
+        if (held !== 'none') lights.push({ ...heldLight(held === 'torch', this.drawnFacing(s), ...painted.standingSole(this.player), gr, s.state.player.race), kind: held === 'torch' ? 'torch' : 'lantern', seed: 0 });
         // dev lights standing on the ground: `testlight=cx,cy` (a tile), more of them with `;`, their kinds in `testkind` (a list, the last one repeats)
         const t = q.get('testlight');
         if (t) {
@@ -7173,8 +7183,8 @@ export class WorldScene extends Phaser.Scene {
     this.beginUnit(this.auto, busy.tool);
   }
 
-  /** Her walk to the spot she works from (`walkToSpot`), while it lasts: the thing, the spot in art px, and who waits for her to stand. */
-  private workWay: { node: string; facing: Dir; spot: readonly [number, number]; stands: (there: boolean) => void } | undefined;
+  /** Her walk to the spot she works from (`walkToSpot`), while it lasts: the thing, the way she goes now (`drawnFacing`), the spot in art px, and who waits for her to stand. */
+  private workWay: { node: string; facing: Dir; heading: Dir; spot: readonly [number, number]; stands: (there: boolean) => void } | undefined;
 
   /** How far the figure works from where its body stands, game px (`workStand`). */
   private workShift(s: GameSession, node: string, facing: Dir): readonly [number, number] {
@@ -7195,7 +7205,7 @@ export class WorldScene extends Phaser.Scene {
     this.turnPace.reset();
     this.stopV0 = 0;
     this.stopPlan = undefined;
-    return new Promise((stands) => { this.workWay = { node, facing: s.facing, spot: [this.body.x + dx / unit, this.body.y + dy / unit], stands }; });
+    return new Promise((stands) => { this.workWay = { node, facing: s.facing, heading: s.facing, spot: [this.body.x + dx / unit, this.body.y + dy / unit], stands }; });
   }
 
   private endWorkWay(there: boolean): void {
@@ -7203,6 +7213,13 @@ export class WorldScene extends Phaser.Scene {
     if (!way) return;
     this.workWay = undefined;
     way.stands(there);
+  }
+
+  /** Something else took her on that walk (a blow, a bite, a stone she lifts): she stands from this frame on, so that its own pictures play, and the work is not asked for. */
+  private breakWorkWay(): void {
+    if (!this.workWay) return;
+    this.endWorkWay(false);
+    this.body.moving = false;
   }
 
   /** One frame of that walk, in the walk's own drawings at the walk's pace. A hand on the stick that leads away from the thing, a throw, a window or a blow ends it, and nothing was asked for yet: then the frame is the free walk's (true). */
@@ -7228,14 +7245,14 @@ export class WorldScene extends Phaser.Scene {
     if (step.stands) {
       this.gaitNow = 'still';
       this.faceNode(s, way.node);
-      this.look = s.facing;
+      this.look = way.heading = s.facing;
       this.drawBody();
       this.faceFrame();
       this.endWorkWay(true);
       return false;
     }
     this.look = facing8For(go, this.lookOf(s));
-    s.facing = facingFor(go, s.facing);
+    way.heading = facingFor(go, way.heading);
     this.gaitNow = 'walk';
     this.drawBody();
     this.walkFrame();
@@ -7247,13 +7264,14 @@ export class WorldScene extends Phaser.Scene {
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     const played = this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
-    this.nearer.to = played ? this.workShift(this.session!, w.node, w.facing) : [0, 0];
+    this.nearer.to = played ? liftShift(this.workShift(this.session!, w.node, w.facing)) : [0, 0];
     w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
 
   /** Drops the work under way, if any, before a panel reads the state. */
   dropWork(): void {
+    this.breakWorkWay();
     const s = this.session;
     if (s && this.auto) this.stopWork(s, this.auto);
   }
@@ -7268,7 +7286,8 @@ export class WorldScene extends Phaser.Scene {
     if (!w) return;
     if (w.pending) {
       // she may walk off before the next unit's answer comes: her picture goes with her body
-      if (app.controls.direction() !== null) this.nearer.to = [0, 0];
+      const off = app.controls.direction();
+      if (off !== null && (w.underfoot || off !== w.facing)) this.nearer.to = [0, 0];
       return;
     }
     const elapsed = s.tick - w.start;
@@ -7665,6 +7684,7 @@ export class WorldScene extends Phaser.Scene {
   liftStone(kind: string): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
+    this.breakWorkWay();
     this.lifting = kind === ARMS_STONE_KIND;
     void Promise.resolve(s.act({ t: 'lift', kind, at: s.pos })).then((r) => {
       if (!r.ok) {
