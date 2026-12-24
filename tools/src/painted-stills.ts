@@ -240,7 +240,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
 
 /** TRIAL ONLY, never merged: the oak beside her is felled on a clock stepped by hand, and the blow's own pictures of the second round are kept (`extra`); the scene's picture is the first of them. */
 const extra: { name: string; png: Buffer }[] = [];
-const BLOWS: Record<string, number[]> = { elf: [5, 20, 21], skeleton: [5, 29, 30] };
+const BLOWS: Record<string, number[]> = { elf: [5, 19, 20, 21], skeleton: [5, 28, 29, 30] };
 async function fell(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const facts = await page.eval<Facts>(FACTS);
   const why = notTaken(s, facts);
