@@ -93,13 +93,13 @@ export function drawsLight(emitters: Emitters | undefined, pieces: Pieces | unde
   return id !== undefined && !!emitters?.emitters[id]?.some(isLight);
 }
 
-/** The land's chimney tops: [x, y of the top, the house's ground row] in scene px for every placed piece with a 'chimney' row. */
-export function chimneyTops(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[]): [number, number, number][] {
-  const out: [number, number, number][] = [];
+/** The land's chimney tops: [x, y of the top, the house's ground row] in scene px and the house (its piece's id, as its windows name it) for every placed piece with a 'chimney' row. */
+export function chimneyTops(emitters: Emitters | undefined, pieces: Pieces | undefined, objects: readonly { i: number; x0: number; y0: number }[]): [number, number, number, string][] {
+  const out: [number, number, number, string][] = [];
   if (!emitters || !pieces) return out;
   for (const o of objects) {
     const id = pieceOf(pieces, o.i);
-    for (const e of (id && emitters.emitters[id]) || []) if (e.row === 'chimney') out.push([o.x0 + e.at[0], o.y0 + e.at[1], o.y0 + e.foot]);
+    for (const e of (id && emitters.emitters[id]) || []) if (e.row === 'chimney') out.push([o.x0 + e.at[0], o.y0 + e.at[1], o.y0 + e.foot, id!]);
   }
   return out;
 }
