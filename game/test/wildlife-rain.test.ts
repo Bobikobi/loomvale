@@ -163,4 +163,21 @@ describe('the drawn animals in the rain', () => {
     expect(under.size).toBeGreaterThan(2);
     expect(after.size).toBe(under.size);
   });
+
+  test('it asks for the weather of now when it wakes and after a night slept through, and never from one frame to the next', () => {
+    const wild = new WildLife({ textures: { exists: () => true }, cameras: { main: { zoom: 3 } }, add: { sprite: (_x: number, _y: number, k: string) => new Spr(k) }, time: { now: 0 } } as never, b, () => undefined, true, undefined, undefined, undefined, crowns());
+    const go = (ms: number, rain: number) => wild.update(state, { face: [0, 1], gait: 'still', asleep: false, rain }, T0 + ms, ms);
+    expect([wild.behind(0), wild.behind(T0)]).toEqual([true, true]);
+    for (let ms = 0; ms < 3000; ms += FRAME) {
+      go(ms, SHELTER_RAIN);
+      expect(wild.behind(T0 + ms + FRAME)).toBe(false);
+    }
+    expect((wild.state.animals as WildAnimal[]).some((a) => a.c.cover)).toBe(true);
+    // she slept, the rain is over: the step that settles them is told so, and none is left at a tree
+    expect(wild.behind(T0 + 400_000)).toBe(true);
+    go(400_000, 0);
+    expect((wild.state.animals as WildAnimal[]).filter((a) => a.stepped && a.c.cover)).toEqual([]);
+    wild.reset();
+    expect(wild.behind(T0 + 400_100)).toBe(true);
+  });
 });

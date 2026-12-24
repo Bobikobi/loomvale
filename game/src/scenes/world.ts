@@ -3410,11 +3410,7 @@ export class WorldScene extends Phaser.Scene {
     this.foeBars.clear();
     this.stillReports.reset();
     for (const h of this.hazards) h.run = undefined;
-    if (this.wild) {
-      this.wild.reset();
-      // the animals' first step comes before the scene's first reading of the air (`shadeFor`), and one that finds the rain on has them at their trees already
-      this.air.read(session, this.skyForce, this.cloudForce);
-    }
+    this.wild?.reset();
     this.wolfGround = undefined;
     this.musicHold.reset();
     this.lanternFor = undefined;
@@ -4323,7 +4319,11 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
-    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: Math.round(this.air.now.rain * 1000) }, s.tick, this.time.now);
+    if (this.wild) {
+      // the air is read on a slower beat, after this: animals met for the first time, or after a night slept through, are where the weather of now has them, not the last one read
+      if (this.wild.behind(s.tick)) this.air.read(s, this.skyForce, this.cloudForce);
+      this.wild.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: Math.round(this.air.now.rain * 1000) }, s.tick, this.time.now);
+    }
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
       this.refreshIn = 250;

@@ -112,6 +112,11 @@ export class WildLife {
     wildNoise(this.world, [tile[0], tile[1]], tick);
   }
 
+  /** Whether more than a second passed since the last step: a waking, a night slept through. The weather of now is wanted before the next one, which settles every animal at once. */
+  behind(tick: number): boolean {
+    return this.world.pulse < 0 || tick - this.world.pulse * this.b.params.wild.tick_ms > 1000;
+  }
+
   /** Steps the kernel's world to game ms `tick` and places every animal; `now` is the scene's clock for the sheets' frames. */
   update(state: PublicState, sense: WildSense, tick: number, now: number): void {
     const dry = this.dry?.();

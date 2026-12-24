@@ -791,8 +791,8 @@ export function settle(kind: WildKind, c: Creature, view: WildView): void {
     rest(kind, c, view);
     return;
   }
-  // a bird that was on the wing (ROOST) may have been over water or a wall
-  if (c.under || c.state === 'ROOST' || d2(c.at, view.anchorAt) > kind.roam * kind.roam) c.at = [view.anchorAt[0], view.anchorAt[1]];
+  // a bird that was on the wing, to its tree or in a flight, may have been over water or a wall
+  if (c.under || c.state === 'ROOST' || (view.lands && !view.lands(c.at[0], c.at[1])) || d2(c.at, view.anchorAt) > kind.roam * kind.roam) c.at = [view.anchorAt[0], view.anchorAt[1]];
   c.under = false;
   enter(c, 'IDLE', view);
   c.left = 2;
