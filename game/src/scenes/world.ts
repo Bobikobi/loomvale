@@ -63,6 +63,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
+import { INDOOR_CUTOFF, INDOOR_SHARE } from '../audio/beds';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
@@ -758,6 +759,12 @@ export class WorldScene extends Phaser.Scene {
   private homeDoor: readonly [number, number] | undefined;
   private spokenAt = new Map<string, number>();
   private clockMs = 0;
+  /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
+  private thunderAt: number | undefined;
+  private thunders = 0;
+  private talkingTo: string | undefined;
+  /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
+  private talkOver = false;
   /** The images of the people standing in the world (not the keepers inside a shop): a painted land draws the figure's edge round each (painted.ts). */
   readonly people: Standing[] = [];
   /** the keepers who trade inside, by the door tile that leads to them */
@@ -2463,9 +2470,17 @@ export class WorldScene extends Phaser.Scene {
     };
   }
 
+  private talkTo(npc: string): void {
+    this.spokenAt.set(npc, this.clockMs);
+    this.talkingTo = npc;
+    this.talkOver = false;
+    void app.ui.talk(npc).finally(() => { this.talkOver = true; });
+  }
+
   /** One tick of the people who play their own sheets: decide, then change the picture only when it is another one. */
   private livePeople(time: number): void {
     const p = this.player;
+    if (this.talkOver && !app.ui?.boxed) this.talkingTo = undefined;
     for (const a of this.alive) {
       if (a.walking || !a.img.visible) continue;
       stepPerson(a.spec, a.mind, {
@@ -2473,6 +2488,8 @@ export class WorldScene extends Phaser.Scene {
         dx: (p.x - a.x) / T,
         dy: (p.y - (a.y - T / 2)) / T,
         spokenAt: this.spokenAt.get(a.mind.id),
+        thunderAt: this.thunderAt,
+        talking: this.talkingTo === a.mind.id,
         motion: RICH.motion,
         sheets: this.sheetsOf(a.spec, a.prefix),
       });
@@ -2536,6 +2553,7 @@ export class WorldScene extends Phaser.Scene {
     this.homesTick = undefined;
     this.homeDoor = undefined;
     this.spokenAt.clear(); // the clock starts again with the scene: an old word would read as a new one (review of #1573)
+    this.thunderAt = undefined;
     this.doors = doorsOf(this.b, (id) => npcTile(this.b, id));
     for (const [id, npc] of Object.entries(this.b.npcs)) {
       const t = npcTile(this.b, id);
@@ -4338,6 +4356,10 @@ export class WorldScene extends Phaser.Scene {
       this.hearPlace(s);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.rainNow, this.room !== undefined, app.perf?.settings);
+    if (sound.thunders !== this.thunders) {
+      this.thunders = sound.thunders;
+      this.thunderAt = this.clockMs;
+    }
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
     else {
@@ -5208,7 +5230,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The campfire, the stream, the ruins and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
-    const scape = soundscape(this.b, s.state, s.tick, this.player.x / T, this.player.y / T - 0.5);
+    const scape = soundscape(this.b, s.state, s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
@@ -5272,7 +5294,9 @@ export class WorldScene extends Phaser.Scene {
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;
-    sound.sfx(heard.far.sfx, { gain: heard.far.gain, pan: heard.far.pan, heard: { owner: 'world' } });
+    // in a house the howl comes through its walls
+    const walls = this.room ? { gain: heard.far.gain * INDOOR_SHARE, lowpass: INDOOR_CUTOFF } : { gain: heard.far.gain };
+    sound.sfx(heard.far.sfx, { ...walls, pan: heard.far.pan, heard: { owner: 'world' } });
     if (heard.far.first) app.ui.toast(HOWL_LINE, 'info');
   }
 
@@ -5638,6 +5662,12 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.killTweensOf(eye);
         this.tweens.add({ targets: eye, alpha: 0, duration: 140, onComplete: () => this.dropEye(eye) });
       }
+    }
+    if (this.room) {
+      // nothing haunts a player who is in a house, nor in the first moment outside
+      this.nextEyes = Math.max(this.nextEyes, time + 5000);
+      this.nextWhisper = Math.max(this.nextWhisper, time + 18_000);
+      return;
     }
     if (this.night < 0.6 || app.ui.blocking) return;
     if (time >= this.nextEyes) {
@@ -8048,7 +8078,7 @@ export class WorldScene extends Phaser.Scene {
       return { label: `Enter ${shop?.title ?? 'the shop'}`, run: () => this.enter(door), tile };
     }
     const npc = this.npcAt.get(k);
-    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => { this.spokenAt.set(npc, this.clockMs); app.ui.talk(npc); }, tile };
+    if (npc) return { label: `Talk to ${b.npcs[npc]?.name ?? npc}`, run: () => this.talkTo(npc), tile };
     const nodeId = this.nodeAt.get(k);
     if (nodeId) {
       const inst = placedAt(b, nodeId)!;

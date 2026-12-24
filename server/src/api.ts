@@ -207,6 +207,8 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'recipe', 'at']) && typeof value.recipe === 'string' && isTile(value.at);
     case 'eat':
       return hasOnlyKeys(value, ['t', 'item']) && typeof value.item === 'string';
+    case 'treat':
+      return hasOnlyKeys(value, ['t', 'npc', 'at']) && typeof value.npc === 'string' && isTile(value.at);
     case 'feed':
       return hasOnlyKeys(value, ['t', 'fire', 'item', 'at'])
         && typeof value.fire === 'string'

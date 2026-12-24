@@ -63,6 +63,13 @@ export const TURN = {
   still: 0.02,
 } as const;
 
+export const THUNDER = {
+  /** ms from the thunder to the look up at the sky: a person's own reaction, as for the turn */
+  delay: 250,
+  /** ms after which a thunder is past: a person who was busy with an action or away until then does not look up any more */
+  late: 2000,
+} as const;
+
 export const ALONE = {
   /** ms until the first action of a person alone, then between actions: a floor and a spread from the person's id and the number of actions so far */
   first: 5000,
@@ -93,6 +100,8 @@ export interface Mind {
   turn: number;
   /** the time of the last word spoken to the person that has been answered */
   spoken: number;
+  /** the time of the last thunder that has been answered or let pass */
+  heard: number;
   /** the player's place relative to the person at the last tick (tiles), and since when it has not moved (ms): the turn waits for the player to stop */
   px: number;
   py: number;
@@ -102,7 +111,7 @@ export interface Mind {
 }
 
 export function newMind(id: string, now: number): Mind {
-  return { id, view: 'front', flip: false, move: 'idle', frame: 0, near: false, action: null, since: 0, nextAlone: now + ALONE.first + (seed(id, 99) % ALONE.spread), acted: 0, turn: 0, spoken: -1, px: 0, py: 0, stillSince: now, turned: false };
+  return { id, view: 'front', flip: false, move: 'idle', frame: 0, near: false, action: null, since: 0, nextAlone: now + ALONE.first + (seed(id, 99) % ALONE.spread), acted: 0, turn: 0, spoken: -1, heard: -1, px: 0, py: 0, stillSince: now, turned: false };
 }
 
 /**
@@ -127,6 +136,10 @@ export interface Look {
   dy: number;
   /** the time the player last spoke to this person, if ever (ms, the same clock) */
   spokenAt: number | undefined;
+  /** the time of the last thunder (ms, the same clock), for a person who stands outside */
+  thunderAt?: number | undefined;
+  /** the player is in a talk with this person */
+  talking?: boolean;
   /** the motion setting (config RICH.motion): off, a person turns but stands on the first frame and plays no action of their own */
   motion: boolean;
   sheets: Sheets;
@@ -146,8 +159,7 @@ function pick(spec: PersonSpec, m: Mind, sheets: Sheets): string | undefined {
   return undefined;
 }
 
-function begin(spec: PersonSpec, m: Mind, look: Look): void {
-  const a = pick(spec, m, look.sheets);
+function begin(m: Mind, look: Look, a: string | undefined): void {
   if (a === undefined) return;
   m.action = a;
   m.since = look.now;
@@ -155,11 +167,23 @@ function begin(spec: PersonSpec, m: Mind, look: Look): void {
   m.nextAlone = look.now + ALONE.min + (seed(m.id, m.acted) % ALONE.spread);
 }
 
+/** A thunder: once it has reached them they look up at the sky, once. A talk lets it pass; an action that runs ends first, and one that ends too late lets it pass too. */
+function hear(spec: PersonSpec, m: Mind, look: Look, at: number): void {
+  const since = look.now - at;
+  // a look up that already runs is the answer
+  if (look.talking || !look.motion || m.action === 'sky' || since > THUNDER.late) m.heard = at;
+  else if (since >= THUNDER.delay && m.action === null) {
+    m.heard = at;
+    if (spec.actions.includes('sky') && look.sheets.has('sky', 'front')) begin(m, look, 'sky');
+  }
+}
+
 const frameOf = (elapsed: number, frames: number, ms: number): number => Math.floor(Math.max(0, elapsed) / Math.max(1, ms)) % Math.max(1, frames);
 
 /**
  * One tick of one person: decide what they do and write what to show into the mind.
  * - Spoken to (a word newer than the last answered): an action, if none is running.
+ * - A thunder, outside and not in a talk: the look up at the sky, once.
  * - Alone (the player further than the turning distance): an action every 14 to 30 s, the first after 5 to 21 s.
  * - Near: turned to the player; an action turns the person to the front for its length and back again after.
  * - Otherwise: the idle loop, from the front.
@@ -179,10 +203,11 @@ export function step(spec: PersonSpec, m: Mind, look: Look): void {
   else if (m.action !== null && now - m.since >= sheets.frames(m.action, 'front') * FRAME_MS) m.action = null;
   if (look.spokenAt !== undefined && look.spokenAt > m.spoken) {
     m.spoken = look.spokenAt;
-    if (m.action === null && look.motion) begin(spec, m, look);
+    if (m.action === null && look.motion) begin(m, look, pick(spec, m, sheets));
   }
+  if (look.thunderAt !== undefined && look.thunderAt > m.heard) hear(spec, m, look, look.thunderAt);
   if (m.near) m.nextAlone = Math.max(m.nextAlone, now + ALONE.after);
-  else if (look.motion && m.action === null && now >= m.nextAlone) begin(spec, m, look);
+  else if (look.motion && m.action === null && now >= m.nextAlone) begin(m, look, pick(spec, m, sheets));
   if (m.action !== null) {
     m.view = 'front';
     m.flip = false;
