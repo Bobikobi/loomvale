@@ -7320,7 +7320,7 @@ export class WorldScene extends Phaser.Scene {
     else this.effects.light(x, y, 2);
   }
 
-  /** A little lift of every new item over the player's head, and a cloud when something is built. */
+  /** A little lift over the player's head of every new item that no unit of work gave, and a cloud when something is built. */
   private celebrate(events: GameEvent[]): void {
     if (!this.falling) this.faceFrame();
     const laid = events.find((e) => e.e === 'pack');
@@ -7363,7 +7363,8 @@ export class WorldScene extends Phaser.Scene {
         // lit after its night was lost: no sparks of cheer
         if (f && !(s && feedTooLate(this.b, s.state, e.id, s.state.tick))) this.burst('fx-spark', f.spr.x, f.spr.y - 8, 10, f.spr.y + 0.5);
       }
-      if (e.e !== 'gain') continue;
+      // a unit of work rises from the thing worked (gains.play, before this); what no work gave rises over her head
+      if (e.e !== 'gain' || this.gains.has(events)) continue;
       const ref = this.b.items[e.item]?.sprite;
       if (!ref || !this.b.sprites[ref]) continue;
       const img = kitImage(this, this.player.x, this.player.y - 24, app.painted?.skinOf(ref, this.player.x, this.player.y) ?? ref).setDepth(DEPTH.fx);
