@@ -15,6 +15,10 @@ describe('how high a tree stands out of the mist', () => {
     expect(today[0]!.tall).toBe(false);
     expect(groundLines(wood, [1, undefined, 3, undefined])).toEqual([1197, 1197, 1142, 1142].map((foot) => ({ foot, tall: true })));
     expect(groundLines(wood, [1])[2]).toEqual(today[2]);
+    // a small part that hangs on a cut crown goes with it to the tree's foot (351 on 381)
+    const part = { x: 1790, y: 1010, w: 40, h: 40 };
+    expect(groundLines([...wood, part])[4]!.foot).toBe(1086);
+    expect(groundLines([...wood, part], [1, undefined, 3])[4]!.foot).toBe(1142);
   });
 
   it('a crown whose picture goes on with another tree is parted at the crown\'s last column, no px lost and none twice', () => {

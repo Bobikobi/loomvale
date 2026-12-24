@@ -51,10 +51,16 @@ export function groundLines(plants: readonly PlantBox[], under: readonly (number
     if (tree !== undefined) return own[tree]!;
     if (p.h >= TALL) return own[i]!;
     let near = Infinity;
+    let on = own[i]!;
     plants.forEach((q, j) => {
-      if ((q.h > TRUNK || (backed[j] && q.y <= p.y + p.h / 2)) && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4) near = Math.min(near, own[j]!);
+      if ((q.h > TRUNK || (backed[j] && q.y <= p.y + p.h / 2)) && own[j]! > own[i]! && own[j]! <= own[i]! + REACH && over(p, q) > COVER * p.w && q.y < p.y + p.h - 4 && own[j]! < near) {
+        near = own[j]!;
+        // a part that hangs on a cut crown goes with it to its tree's foot
+        const tree = under[j];
+        on = tree === undefined ? near : own[tree]!;
+      }
     });
-    return near < Infinity ? near : own[i]!;
+    return on;
   });
   return plants.map((p, i) => ({ foot: foot[i]!, tall: plants.some((q, j) => foot[j] === foot[i] && foot[j]! - q.y >= TALL && over(p, q) > 0) }));
 }
