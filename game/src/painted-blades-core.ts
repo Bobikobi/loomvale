@@ -49,16 +49,17 @@ export class ShadeCopies<T> {
 
   /**
    * The next unit to ask for, marked as asked: among those behind the drawing and not asked for in the last second, one in the view (`seen`) before any other, then the one that has waited
-   * longest. None, or one still on its way: undefined. After a time in a room every unit is behind at once, and the player looks at the few around the door.
+   * longest. None, or one still on its way: undefined. After a time in a room every unit is behind at once, and the player looks at the few around the door. `gap`: how long a unit asked for
+   * waits before it is asked again, in ms; 0 just after a rest, when the first frames draw the shadows more than once.
    */
-  due(drawn: number, now: number, seen: (unit: string) => boolean = () => true): string | undefined {
+  due(drawn: number, now: number, seen: (unit: string) => boolean = () => true, gap = 1000): string | undefined {
     let unit: string | undefined;
     let oldest: { at: number; asked?: boolean } | undefined;
     let near = false;
     for (const [u, c] of this.of) {
       // a reply that never came is given up after five seconds
       if (c.asked && now - c.at < 5000) return undefined;
-      if (c.drawn === drawn || now - c.at <= 1000) continue;
+      if (c.drawn === drawn || (gap > 0 && now - c.at <= gap)) continue;
       const here = seen(u);
       if (oldest && (here === near ? c.at >= oldest.at : near)) continue;
       unit = u;
@@ -79,8 +80,8 @@ export class ShadeCopies<T> {
   }
 
   /** whether a unit in the view is still on its way or has its turn to come: until then the grass there would show two hours at once */
-  owed(drawn: number, now: number, seen: (unit: string) => boolean): boolean {
-    for (const [u, c] of this.of) if ((c.asked || (c.drawn !== drawn && now - c.at > 1000)) && seen(u)) return true;
+  owed(drawn: number, now: number, seen: (unit: string) => boolean, gap = 1000): boolean {
+    for (const [u, c] of this.of) if ((c.asked || (c.drawn !== drawn && (gap <= 0 || now - c.at > gap))) && seen(u)) return true;
     return false;
   }
 

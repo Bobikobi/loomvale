@@ -449,6 +449,19 @@ describe("the grass's copies of the shadows", () => {
     expect(copies.due(2, 5016, seen)).toBe('out');
     expect([copies.owed(2, 5016, seen), copies.waiting()]).toEqual([false, true]);
   });
+  it('just back from a room a unit drawn twice in the first frames is asked again at once, and is owed until its last drawing is in', () => {
+    const copies = new ShadeCopies<string>();
+    copies.held('in', 1, 0, () => 'old');
+    const seen = () => true;
+    expect(copies.due(2, 60_000, seen, 0)).toBe('in');
+    copies.put('in', 'first', 2);
+    // the second drawing comes 16 ms later: the usual second between two readings would hold the old hour's shade that long
+    expect([copies.due(3, 60_016, seen), copies.owed(3, 60_016, seen)]).toEqual([undefined, false]);
+    expect(copies.owed(3, 60_016, seen, 0)).toBe(true);
+    expect(copies.due(3, 60_016, seen, 0)).toBe('in');
+    copies.put('in', 'second', 3);
+    expect([copies.owed(3, 60_032, seen, 0), copies.peek('in')]).toEqual([false, 'second']);
+  });
   it('keeps a copy for a second, and as long as the sheets are the same', () => {
     const copies = new ShadeCopies<number>();
     let reads = 0;
