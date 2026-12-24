@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tooth } from '../src/painted-blades-core';
 import {
+  BEND_MOST,
   CELL,
   CHUNK,
   HALF,
@@ -14,9 +15,12 @@ import {
   TALL_H,
   Trail,
   atlasLayout,
+  atlasPixels,
   bareMask,
+  bladePx,
   chunkThreads,
   footColour,
+  framePx,
   grassBefore,
   restName,
   seedAt,
@@ -88,6 +92,24 @@ describe('thread seeds', () => {
     }
   });
 
+  it('takes the straight thread where the place asks for none of the soft blade, the same foot and height', () => {
+    const list = shapes().list;
+    let n = 0;
+    for (let cy = 0; cy < 60; cy++) {
+      for (let cx = 0; cx < 60; cx++) {
+        const soft = seedAt(cx, cy);
+        const straight = seedAt(cx, cy, () => 0);
+        if (!soft || !straight) continue;
+        n++;
+        expect([straight.x, straight.y, straight.h]).toEqual([soft.x, soft.y, soft.h]);
+        expect(list[soft.shape]!.soft).toBe(true);
+        expect(list[straight.shape]!.soft).toBe(false);
+        expect(list[straight.shape]!.px.length).toBe(straight.h);
+      }
+    }
+    expect(n).toBeGreaterThan(500);
+  });
+
   it('a seed names a shape of its own height', () => {
     const list = shapes().list;
     for (let cy = 0; cy < 60; cy++) {
@@ -115,6 +137,14 @@ describe('the ground under a thread', () => {
     const daisy = bareMask(patch(12, 12, [62, 92, 34], { x: 5, y: 5, n: 1, c: [220, 220, 210] }));
     expect([2, 3, 4, 5, 6, 7, 8].map((x) => daisy[5 * 12 + x])).toEqual([0, 1, 1, 1, 1, 1, 0]);
     expect([daisy[4 * 12 + 5], daisy[6 * 12 + 5]]).toEqual([0, 0]);
+  });
+
+  it('keeps a flower head of cream or yellow clear, and lets the grass over one bright glint', () => {
+    for (const head of [[243, 231, 148], [234, 194, 72]]) {
+      const flower = bareMask(patch(12, 12, [62, 92, 34], { x: 5, y: 5, n: 2, c: head }));
+      expect([flower[5 * 12 + 5], flower[5 * 12 + 4], flower[5 * 12 + 8]]).toEqual([1, 1, 1]);
+      expect([...bareMask(patch(12, 12, [62, 92, 34], { x: 5, y: 5, n: 1, c: head }))].some(Boolean)).toBe(false);
+    }
   });
 
   it('gives its mean and the difference of its light and dark px', () => {
@@ -155,10 +185,28 @@ describe('the atlas', () => {
           taken[y * a.w + x] = 1;
         }
       }
-      expect(f.cols[0]).toBe(HALF);
-      for (const c of f.cols) expect(c >= 0 && c < f.w).toBe(true);
+      // the foot stands on the frame's middle column
+      expect(framePx(f).some((p) => p.r === 0 && p.x === HALF && p.a > 0)).toBe(true);
+      for (const p of framePx(f)) expect(p.x >= 0 && p.x < f.w && p.r >= 0 && p.r < f.h).toBe(true);
     }
     expect(a.h).toBeLessThanOrEqual(1024);
+  });
+
+  it('is written px by px in one go: each frame its own px and cover, white, and nothing else', () => {
+    const a = atlasLayout(1024);
+    const d = atlasPixels(a);
+    let n = 0;
+    for (const f of a.frames) {
+      for (const p of framePx(f)) {
+        const at = ((f.y + f.h - 1 - p.r) * a.w + f.x + p.x) * 4;
+        if (d[at] !== 255 || d[at + 3] !== Math.round(p.a * 255)) throw new Error(`${f.name} ${p.x},${p.r}`);
+        n++;
+      }
+    }
+    // no two px share a place, so writing them is the same as drawing them one after another
+    let lit = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) lit++;
+    expect(lit).toBe(n);
   });
 });
 
@@ -272,7 +320,9 @@ describe('the cut at the feet', () => {
 });
 
 describe('a column no thread stands beside', () => {
-  const at = (x: number, y = 200): Seed => ({ x, y, h: 11, shape: seedAt(0, 0)!.shape });
+  // a blade whose tip stands over its own foot: a soft one's may stand 5 px to a side, and it cuts the columns under its tip
+  const upright = shapes().list.findIndex((s) => s.dx.every((d) => d === 0));
+  const at = (x: number, y = 200): Seed => ({ x, y, h: 11, shape: upright });
   // the field in front, too far from the feet to cut them itself
   const field = Array.from({ length: 31 }, (_, k) => at(85 + k, 205));
   const tipsAt = (xs: number[], col: number): number => {
@@ -346,11 +396,23 @@ describe('what lies under the grass, and how wide a thread is', () => {
   });
 
   it("covers every column of each shape's drawing, and two each side at least", () => {
-    shapes().list.forEach(({ dx }, n) => {
+    shapes().list.forEach(({ px }, n) => {
       const [l, r] = spanOf(n);
-      expect(l).toBeLessThanOrEqual(Math.min(...dx) - 2);
-      expect(r).toBeGreaterThanOrEqual(Math.max(...dx) + 3);
+      expect(l).toBeLessThanOrEqual(Math.min(...px.map((p) => p.d)) - 2);
+      expect(r).toBeGreaterThanOrEqual(Math.max(...px.map((p) => p.d)) + 3);
     });
+  });
+
+  it('is wide at the foot and about a px at the tip, and no row of it is empty', () => {
+    const covered = (px: { r: number; a: number }[], r: number): number => px.reduce((n, p) => n + (p.r === r ? p.a : 0), 0);
+    for (const h of [SHORT_H[0], SHORT_H[1], TALL_H[0], TALL_H[1]]) {
+      for (const bend of [-BEND_MOST, 0, BEND_MOST]) {
+        const px = bladePx(h, bend);
+        for (let r = 0; r < h; r++) expect(covered(px, r)).toBeGreaterThan(0);
+        expect(covered(px, 0)).toBeGreaterThanOrEqual(1.5);
+        expect(covered(px, h - 1)).toBeLessThanOrEqual(1);
+      }
+    }
   });
 });
 

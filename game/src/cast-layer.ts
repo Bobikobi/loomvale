@@ -74,6 +74,8 @@ export interface Caster {
   restAt?: readonly [number, number];
   /** how far the body is raised off the ground now, world px: the image is drawn that much higher, the shadow stays on the ground and gives up size and strength (a leap); below 0 the picture is drawn lower over the same ground (a wolf that sinks) */
   lift?: number;
+  /** grass hides the feet now (painted.ts stepGrassCut): by day its shadow lays no sharp band at them, or the band shows as a dark box with ruled edges under a foot that is not seen */
+  feetHid?: boolean;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts, cast: false) */
@@ -439,11 +441,14 @@ export class CastLayer {
       const rest: Rest = this.flat ? 'standing' : caster.rest;
       if (caster.mode === 'moving') {
         const maskKey = `${tex}#${frame.name}${shareKey(caster)}`;
-        const shadow = this.shadowUnder(maskKey, frame, density, flip, sun, mine, own, rest);
+        // feet in deep grass: the soft sun's shadow (cast.ts Sun.soft), whose sharp band at the feet is left out, under a key of its own
+        const hid = day.up && caster.feetHid === true && !!this.multiply;
+        const from = hid ? `${own}:s` : own;
+        const shadow = this.shadowUnder(maskKey, frame, density, flip, hid ? { ...sun, soft: true } : sun, mine, from, rest);
         if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
         const added = mine ? mine[0]!.add : sun.add;
-        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
+        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${from}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
         placed.add(caster);
         continue;
       }
