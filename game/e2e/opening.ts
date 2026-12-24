@@ -434,10 +434,11 @@ class Player {
 
   /**
    * One tile in a direction, or just a turn when the way is blocked, holding the input until the feet stand on
-   * the tile and letting go there (NEXT 22 d). True when the player moved.
+   * the tile and letting go there (NEXT 22 d). True when the player moved. `atOnce`: no waiting level-up window is opened first (its notice does not
+   * hold the body), for a step that has a moment to make.
    */
-  async step(dir: Dir): Promise<boolean> {
-    await this.settle();
+  async step(dir: Dir, atOnce = false): Promise<boolean> {
+    if (!atOnce) await this.settle();
     const before = await this.state();
     const want: [number, number] = [before.pos[0] + VEC[dir][0], before.pos[1] + VEC[dir][1]];
     const open = await this.page.eval<boolean>(`__e2e.open(${want[0]}, ${want[1]})`);
@@ -655,7 +656,7 @@ class Player {
       // the door has open floor beside it, so the walk may end there with the door at the side (3,8 on the desktop): the push down needs the tile above
       const above: [number, number] = [DOOR_TILE[0], DOOR_TILE[1] - 1];
       if ((await this.state()).pos.join(',') !== above.join(',')) await this.walk.holdTo(above, 'the tile above the door');
-      await this.walk.pushUntil('down', '!!(__game.world.room && __game.world.room.leaving) || !__game.world.room', 'the door to open');
+      await this.walk.leaveByDoor('the door to open');
       await this.page.waitFor('!__game.world.room && !__e2e.state().moving', 'the valley to come back', 5000);
     }
     await this.idle('leaving the shop');
@@ -1212,26 +1213,29 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.walkTo({ x: oak.x, y: oak.y, w: 1, h: 1 }, oak.id);
     await me.expectPrompt(/^Fell tree/, oak.id);
     await me.a();
+    const pressed = Date.now();
     await me.expectWorking('the first swings');
-    await sleep(1100);
-    await me.snap('swing');
-    // a step away: the work stops, what was cut stays, the tree stands for the rest
+    // a step away: the work stops, what was cut stays, the tree stands for the rest. The step goes out at the first strike (a log in the bag), with no
+    // wait, picture or level-up window before it: the tree is down in three seconds, and a slower machine spent more than that on them
+    await page.waitFor(`(window.__game.session.state.player.bag['core/log'] ?? 0) > ${logs0}`, 'the first strike (a log in the bag)', 3000, false);
     const facing = (await me.state()).facing;
     const away = [OPPOSITE[facing], ...(Object.keys(VEC) as Dir[]).filter((d) => d !== facing && d !== OPPOSITE[facing])];
     let left = false;
     for (const d of away) {
       const here = (await me.state()).pos;
       const open = await page.eval<boolean>(`__game.world.canWalk(__game.session, ${here[0] + VEC[d][0]}, ${here[1] + VEC[d][1]})`);
-      if (open && (await me.step(d))) {
+      if (open && (await me.step(d, true))) {
         left = true;
         break;
       }
     }
     if (!left) throw new Error('no free tile to step away to from the tree');
+    const awayMs = Date.now() - pressed;
     if (await page.eval<boolean>('__e2e.working()')) throw new Error('the work went on after a step away');
+    await me.snap('stepped-away');
     // what was cut before the step stays in the bag (the tree is not given in one lump), and the tree is not all down
     const kept = (await me.bag('core/log')) - logs0;
-    if (kept < 0 || kept >= 3) throw new Error(`a step away left ${kept} logs of a tree that holds 3`);
+    if (kept < 1 || kept >= 3) throw new Error(`a step away left ${kept} logs of a tree that holds 3: she stood a tile away ${awayMs} ms after the press, the last strike is at 2000`);
     await sleep(1500);
     if ((await me.bag('core/log')) - logs0 !== kept) throw new Error('logs kept coming after a step away');
     if (!(await page.eval<{ id: string; ready: boolean }[]>('__e2e.nodes("core/oak-trees")')).find((n) => n.ready && n.id === oak.id)) throw new Error('the tree is not ready after a step away');

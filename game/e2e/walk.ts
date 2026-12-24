@@ -136,6 +136,24 @@ const IN_PAGE = `window.__walk = (() => {
     requestAnimationFrame(look);
   };
   return {
+    /** Push through a room's door: let go on the frame the room starts to leave, and note her tile and the stick there and on the first frame she stands outside. */
+    door(touch) {
+      const seen = (window.__door = {});
+      const note = (body) => ({ tile: [Math.floor(body.x / 64), Math.floor(body.y / 64)], stick: g().controls.stick && [...g().controls.stick], keys: [...g().controls.held] });
+      watch(touch, () => {
+        const r = g().world.room;
+        if (r && !r.leaving) return false;
+        seen.leaving = note((r ?? g().world).body);
+        return true;
+      });
+      const look = () => {
+        if (window.__door !== seen) return;
+        if (g().world.room) requestAnimationFrame(look);
+        else seen.outside = note(g().world.body);
+      };
+      requestAnimationFrame(look);
+    },
+    doorSeen() { return window.__door; },
     /** Let go once the feet's centre is on the tile. */
     until(tile, touch) { watch(touch, () => { const t = tileOf(); return t[0] === tile[0] && t[1] === tile[1]; }); },
     /** Let go once the feet's centre has passed (tx, ty) along the run's way (sx, sy are -1, 0 or 1): a run of a route over the trunks is a place, not a tile. */
@@ -555,6 +573,23 @@ export class FreeWalk {
       }
     }
     await this.page.waitFor(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null && !window.__game.world.body.moving`, `the facing to arrive for ${what}`, 3000, false);
+  }
+
+  /** Down through a room's door and out: the stick is let go in the page on the frame the room starts to leave, and what was seen is printed. */
+  async leaveByDoor(what: string, timeoutMs = 5000): Promise<void> {
+    await this.install();
+    await this.page.eval(`window.__walk.door(${this.touch})`);
+    await this.steer(0, 1);
+    try {
+      // the page has let the stick go on the frame the room starts to leave; let go from outside, it can still be down when the valley
+      // takes her, and she walks one tile on (a player who holds it does too)
+      await this.page.waitFor('window.__walk.doorSeen().leaving', what, timeoutMs, false);
+      await this.release();
+      await this.page.waitFor('window.__walk.doorSeen().outside', 'the valley to come back', timeoutMs, false);
+    } finally {
+      await this.release();
+      console.log(`walk: through the door (her tile and the stick as the room started to leave, and outside): ${await this.page.eval<string>('JSON.stringify(window.__walk.doorSeen())')}`);
+    }
   }
 
   /**
