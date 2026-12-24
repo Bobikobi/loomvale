@@ -1,6 +1,6 @@
 /**
- * A walk filmed on a stepped clock (1/60 s a step), so the machine's load does not show: she walks over the herb plant on tile 6,8 at noon, `side` right and back, `down` down and up.
- * Writes OUTDIR/<side|down>.mp4 and its positions (.rec.json). usage: tsx game/e2e/plant-walk-clip.ts DIST OUTDIR side|down   (E2E_GPU=1)
+ * A walk filmed on a stepped clock (1/60 s a step), so the machine's load does not show: she walks over the herb plant on tile 6,8 at noon, `side` right and back, `down` down and up; `right` over the one on tile 22,19, with free ground all round it.
+ * Writes OUTDIR/<side|down>.mp4 and its positions (.rec.json). usage: tsx game/e2e/plant-walk-clip.ts DIST OUTDIR side|down|right   (E2E_GPU=1)
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,9 +11,9 @@ import { DESKTOP_1080 } from './viewports';
 
 const [dist, outDir, way = 'side', dry] = process.argv.slice(2) as [string, string, string?, string?];
 const out = `${outDir}/${way}.mp4`;
-const START: [number, number] = way === 'down' ? [6, 6] : [4, 8];
+const START: [number, number] = way === 'down' ? [6, 6] : way === 'right' ? [20, 19] : [4, 8];
 // seconds, key held (none: she stands)
-const ROUTE: [number, string][] = way === 'down' ? [[1, ''], [1.1, 'ArrowDown'], [1, ''], [1.1, 'ArrowUp'], [1, '']] : [[1.5, ''], [1.1, 'ArrowRight'], [1.2, ''], [1.1, 'ArrowLeft'], [1.2, ''], [1.1, 'ArrowRight'], [1.2, ''], [1.1, 'ArrowLeft'], [1.5, '']];
+const ROUTE: [number, string][] = way === 'right' ? [[1, ''], [1, 'ArrowRight'], [1, '']] : way === 'down' ? [[1, ''], [1.1, 'ArrowDown'], [1, ''], [1.1, 'ArrowUp'], [1, '']] : [[1.5, ''], [1.1, 'ArrowRight'], [1.2, ''], [1.1, 'ArrowLeft'], [1.2, ''], [1.1, 'ArrowRight'], [1.2, ''], [1.1, 'ArrowLeft'], [1.5, '']];
 const FPS = 60, dt = 1000 / FPS;
 const local = await serve(resolve(dist));
 const browser = await Browser.launch();
