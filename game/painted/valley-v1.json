@@ -130,23 +130,23 @@
     },
     {
       "path": "tiles/grass-0-0.png",
-      "bytes": 32662,
-      "sha256": "d8ad524b534e793e7b18a437e473e82341e2a4d822eaffbbaf5923dab200758c"
+      "bytes": 26634,
+      "sha256": "d6b1f3f7d74640cae2ae3b9343a92d4b1fcb5987d7975c2c3cd46c396bc9e98e"
     },
     {
       "path": "tiles/grass-0-1.png",
-      "bytes": 21290,
-      "sha256": "eaa178baa333f6da8e7c3abef594699eabdeb0858dc95b8ca12d0adb28607653"
+      "bytes": 17563,
+      "sha256": "1b2a908e0a86304bd6bade4890b86cff5057d73b4d0943d210aa24967d52c08c"
     },
     {
       "path": "tiles/grass-1-0.png",
-      "bytes": 25664,
-      "sha256": "57aadead0ef804a9b2a7b461df6a14f6cfa496cee2b7d2188588e98906ab5510"
+      "bytes": 21180,
+      "sha256": "78c59456d046e1a71d438f7df85338fbddf3fbadfcff41e6a3bcf237dcfa03fb"
     },
     {
       "path": "tiles/grass-1-1.png",
-      "bytes": 28182,
-      "sha256": "1ac1801ca74ab0fa8d51ab9ad7704b659effd8b9623fda75e325d01eb1fca961"
+      "bytes": 23603,
+      "sha256": "6f2dfb5ac684f9c41e40f469de80558733adeb5d224db5166176198db85588c0"
     },
     {
       "path": "tiles/ground-0-0.webp",

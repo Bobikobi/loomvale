@@ -4,7 +4,7 @@ import { unzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 
 import { type Pieces } from '../src/painted-pieces.js';
-import { LIT_FROM_FOOT, type PieceStand, type Stands, faceRow, groundAt, groundMap, litStand, parseStands, standRects } from '../src/painted-stand.js';
+import { CUT_CROWNS, LIT_FROM_FOOT, type PieceStand, type Stands, cutCrown, faceRow, groundAt, groundMap, lightRows, litStand, parseStands, standRects } from '../src/painted-stand.js';
 
 /** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
 const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
@@ -112,6 +112,28 @@ describe("the valley's stand file", () => {
     for (const id of others) expect(litStand(stands, id)).toBe(stands.pieces[id]);
     expect(litStand(stands, undefined)).toBeUndefined();
     expect(litStand(undefined, others[0])).toBeUndefined();
+  });
+
+  // The night's light only: a crown cut from its tree by a level row is lit from the row of the piece under it, so the cut shows no line of light.
+  test('every cut crown and the piece under it are on the land, and no stand reading is lost to one', () => {
+    const stands = parseStands(raw, 'valley-v1')!;
+    const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
+    expect(Object.keys(CUT_CROWNS)).toHaveLength(7);
+    for (const [id, { under }] of Object.entries(CUT_CROWNS)) {
+      expect(known.has(id)).toBe(true);
+      expect(known.has(under)).toBe(true);
+      expect(stands.pieces[id]).toBeUndefined();
+    }
+  });
+
+  test('a cut crown is lit from the foot row of the piece under it, but for another tree beside it in its picture', () => {
+    // 392 over 424, as they lie on the land: its foot row 61, the tree's 1196
+    const o = { y0: 1043, w: 101, h: 62 };
+    const lit = lightRows(cutCrown(o, { fy: 1196 }, 68), 61, o.w, o.h)!;
+    const last = [...lit.d.subarray(o.w * (o.h - 1))];
+    expect(last.map((d) => 1043 + 61 + d)).toEqual(last.map((_, x) => (x > 68 ? 1104 : 1196)));
+    // with no column named the whole picture is the crown
+    expect([...lightRows(cutCrown(o, { fy: 1196 }), 61, o.w, o.h)!.d].every((d) => d === 92)).toBe(true);
   });
 
   // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 152, its foot row 151), so a body walks behind

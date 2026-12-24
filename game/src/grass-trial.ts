@@ -1,6 +1,6 @@
 /**
- * Two trials of the valley's thread grass, both off unless the address asks (the owner judges them on stills and a clip; no look here is decided): patches of deep grass that hide a figure's feet
- * (`?deepgrass=1`, or `all` for the whole meadow, a measure's), and a wave of wind one can see roll over the meadow (`?grasswave=1`, or `=rest` for gusts with a rest between them; `&grasstone=0.06`
+ * The valley's patches of deep grass, which hide a figure's feet (the owner's yes, 23.12: `decisions/2026-12-23-deep-grass-patches.md`; `?deepgrass=0` takes them out, `all` fills the whole meadow, a
+ * measure's), and one trial, off unless the address asks: a wave of wind one can see roll over the meadow (`?grasswave=1`, or `=rest` for gusts with a rest between them; `&grasstone=0.06`
  * lets the blades lighten by that share as it passes, `&grassat=20` stops the wave at that second, for a still). Pure: no Phaser, no browser. The grass's worker is told the same choice, so a blade is the same whichever thread makes it.
  */
 import { hash, vnoise } from './painted-blades-core';
@@ -68,11 +68,86 @@ export function cutStrips(rows: Int32Array, body: Uint8Array, w: number, h: numb
   }
 }
 
+/** the widest piece of a foot, art px, that is not left lying by itself before a leg the grass has cut */
+export const DEEP_CRUMB = 6;
+
+/**
+ * Takes off a crumb of the body that the cut has parted from the rest: at a patch's rim a toe's end lay alone in the open, 3 to 5 px before the leg it belongs to. Only the rows under the cut's highest
+ * one are read: a piece still in view there that nothing joins to the body above, and that is `most` px wide or less, is hidden whole. `rows` is changed in place, as `cutStrips` does.
+ */
+export function cutCrumbs(rows: Int32Array, body: Uint8Array, w: number, h: number, most: number): void {
+  let from = h;
+  for (let c = 0; c < w; c++) from = Math.min(from, rows[c]!);
+  if (from <= 0 || from >= h) return;
+  const seen = new Uint8Array(w * (h - from));
+  const open = (c: number, y: number): boolean => c >= 0 && c < w && y >= from && y < rows[c]! && y < h && !!body[y * w + c] && !seen[(y - from) * w + c];
+  const crumbs: [number, number][] = [];
+  for (let y0 = from; y0 < h; y0++) {
+    for (let c0 = 0; c0 < w; c0++) {
+      if (!open(c0, y0)) continue;
+      const piece: [number, number][] = [[c0, y0]];
+      seen[(y0 - from) * w + c0] = 1;
+      let joined = false;
+      let left = c0;
+      let right = c0;
+      for (let k = 0; k < piece.length; k++) {
+        const [c, y] = piece[k]!;
+        left = Math.min(left, c);
+        right = Math.max(right, c);
+        if (y === from && (body[(y - 1) * w + c] || (c > 0 && body[(y - 1) * w + c - 1]) || (c + 1 < w && body[(y - 1) * w + c + 1]))) joined = true;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (open(c + dx, y + dy)) {
+          seen[(y + dy - from) * w + c + dx] = 1;
+          piece.push([c + dx, y + dy]);
+        }
+      }
+      if (!joined && right - left < most) crumbs.push(...piece);
+    }
+  }
+  for (const [c, y] of crumbs) rows[c] = Math.min(rows[c]!, y);
+}
+
 /**
  * The blades' tips on the deep grass's cut, art px over its line (never under it, or a sliver of toe hangs out again), by the world's column alone, so they stand still while a body passes. `cutStrips` takes every tooth narrower than
  * `DEEP_STRIP` off the line, so a foot no blade stands before ended in one ruled edge.
  */
 export const deepTip = (x: number): number => Math.floor(hash(x, 0, 138) * 3);
+
+/** Lays the tips on a frame's cut, in place: `left`, `sx` and `sy` as `maskRows` takes them, and `flip` too, so a mirrored figure asks the column of the world its px stands on. */
+export function tipRows(rows: Int32Array, left: number, sx: number, sy: number, h: number, flip: boolean): void {
+  const w = rows.length;
+  for (let c = 0; c < w; c++) if (rows[c]! < h) rows[c] = Math.max(0, Math.min(h, rows[c]! - Math.round(deepTip(Math.floor(left + ((flip ? w - 1 - c : c) + 0.5) * sx)) / sy)));
+}
+
+/**
+ * Hides the figure's edge where the body it goes round is hidden. The edge is the body's own copies, `rim` px out on every side, under this same cut: over a toe the cut had just taken, the copy's
+ * px still stood above the cut, a dark dash alone in the open. A column is seen no further down than `rim` px under the lowest body px in view beside it, so nothing the body shows loses its edge.
+ */
+export function cutRims(rows: Int32Array, body: Uint8Array, w: number, h: number, rim: number): void {
+  if (!rows.some((r) => r < h)) return;
+  const low = new Int32Array(w).fill(-1);
+  for (let c = 0; c < w; c++) for (let y = Math.min(rows[c]!, h) - 1; y >= 0; y--) if (body[y * w + c]) {
+    low[c] = y;
+    break;
+  }
+  for (let c = 0; c < w; c++) {
+    let end = -1;
+    for (let k = Math.max(0, c - rim); k <= Math.min(w - 1, c + rim); k++) end = Math.max(end, low[k]!);
+    // a column with no body in view beside it shows nothing of the edge either
+    rows[c] = Math.min(rows[c]!, end < 0 ? 0 : end + rim + 1);
+  }
+}
+
+/**
+ * A figure's cut in deep grass, in place: no strip of it left hanging, then the blades' tips, then the crumbs, for a tip can part a toe that hung on by a px or two, and last the edge round what is
+ * hidden now. `rows` holds the first hidden row of each column of the frame, `body` its drawn px; the rest as `tipRows` takes it.
+ */
+export function cutFoot(rows: Int32Array, body: Uint8Array, h: number, left: number, sx: number, sy: number, flip: boolean): void {
+  const w = rows.length;
+  cutStrips(rows, body, w, h, Math.ceil(DEEP_STRIP / sx), Math.ceil(1 / sx));
+  tipRows(rows, left, sx, sy, h, flip);
+  cutCrumbs(rows, body, w, h, Math.ceil(DEEP_CRUMB / sx));
+  cutRims(rows, body, w, h, Math.ceil(1 / sx));
+}
 
 /** the rows of a deep blade, from its foot, that ask for clean ground. A short blade that would cross a pebble or a petal is left out; so tall a blade stands before them, or every daisy opens a hole a foot shows through (20 to 24% of the columns under a figure in two of the patches, 2 to 4% so) */
 export const DEEP_ROOT = 1;
@@ -135,7 +210,7 @@ export function grassTrialOf(search: string): GrassTrial {
   const tone = Number(q.get('grasstone') ?? 0);
   const at = Number(q.get('grassat') ?? NaN);
   return {
-    deep: d === '1' ? 'places' : d === 'all' ? 'all' : 'off',
+    deep: d === '0' ? 'off' : d === 'all' ? 'all' : 'places',
     ...(w === '1' || w === 'rest' ? { wave: { rest: w === 'rest' ? WAVE_REST : 0, tone: Number.isFinite(tone) ? Math.max(0, Math.min(0.3, tone)) : 0, ...(Number.isFinite(at) ? { at } : {}) } } : {}),
   };
 }
