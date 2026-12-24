@@ -416,7 +416,8 @@ export class CastLayer {
         }
       }
       // by night a caster with its own lights (her) casts from each; the rest cast from the one light whose pool holds them, when the scene has a light layer
-      const [sunX, sunY] = caster.ground ?? caster.restAt ?? [img.x, img.y];
+      // (hers are looked up at her place, as the night pool does: her ground is only where the shadow lies, so its direction does not turn as a gait starts or stops)
+      const [sunX, sunY] = (caster.suns ? undefined : caster.ground) ?? caster.restAt ?? [img.x, img.y];
       const mine = !day.up ? caster.suns?.(sunX, sunY) : undefined;
       if (!day.up && !mine && this.night) this.counters.nightSuns++;
       const sun = mine ? mine[0] : day.up ? day : this.night?.(sunX, sunY);

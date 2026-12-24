@@ -290,6 +290,8 @@ interface WorldShape extends Phaser.Scene {
   torchDress?(): void;
   /** the night pool laid her contact shade (world.ts herPoolContact): her day's patch is off then; absent on a scene without the pool */
   readonly herPoolContact?: boolean;
+  /** while a gait's sheet shows: how far under her place the ground she stands on lies, world units (world.ts gaitBelow); undefined on every other sheet, absent on a scene without gaits */
+  gaitBelow?(): number | undefined;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
   /** the images of the people standing in the world (world.ts buildNpcs): each gets the figure's edge. Absent on a scene without them. */
@@ -5790,12 +5792,31 @@ export class PaintedMount {
    * Where the figure's feet are drawn in this frame, world units: the middle of the drawn feet across, mirrored with the sprite, and the frame's own sole down
    * (soleOf is the idle frame's). feetOf reads the sheet's own pixels: a kit sheet shown at its native size is 3/4 of an art pixel a sheet pixel times its fit
    * (06.12), the painted figure's 1. Her contact shadow sits here; the pool of a light she holds takes the sheet's standing sole (standingSole).
+   * While a gait's sheet shows, the row is the one she stands on (gaitRow): in a flight both feet are in the air, and the ground under her is not.
    */
   drawnSole(p: Phaser.GameObjects.Sprite): [number, number] {
     const [sx, sy0] = this.soleOf(p);
     const feet = this.feetOf(p);
     const off = feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
+    const row = this.gaitRow(p);
+    if (row !== undefined) return [sx + off, row];
     return [sx + off, sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128)];
+  }
+
+  /**
+   * The ground's row under her while a gait's sheet shows (jog, slow walk, run, sneak), world units: the row her feet stand on when she stops, in this view. Her ring, her contact patch
+   * and her shadow lie on it, so none of them follows a foot in the air or the walk's bob, and none jumps as she sets off or stops. undefined on every other sheet: there the frame's
+   * own sole stands.
+   */
+  private gaitRow(p: Phaser.GameObjects.Sprite): number | undefined {
+    const below = p === this.world.player ? this.world.gaitBelow?.() : undefined;
+    return below === undefined ? undefined : p.y + below;
+  }
+
+  /** Where the cast layer lays her shadow's near edge while a gait's sheet shows (`Caster.ground`): under her, on the standing feet's lowest drawn row. undefined on every other sheet. */
+  gaitGround(p: Phaser.GameObjects.Sprite): [number, number] | undefined {
+    const row = this.gaitRow(p);
+    return row === undefined ? undefined : [p.x, row - (SOLE_BELOW_BOTTOM / 128) * p.displayHeight];
   }
 
   /**
