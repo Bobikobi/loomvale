@@ -12,7 +12,7 @@ import type { ClipSprite } from '../src/clips';
 import { bottomRow, topRow } from '../src/contact';
 import { WAKE_HOLD_MS, figureSheets, roomFigure } from '../src/figure-base';
 import { castScaled } from '../src/painted-scale';
-import { clipLay, clipSole, houseZoom, nativeStep, raceTall } from '../src/room-native';
+import { clipLay, clipSole, houseZoom, nativeStep, raceTall, standOf } from '../src/room-native';
 import { BODY } from '../src/room-house';
 import { WorldScene } from '../src/scenes/world';
 
@@ -159,7 +159,7 @@ describe('a room', () => {
     const info = uiOriginals.get(`${kit}human_idle_front`) as ClipSprite;
     const scale = info.clip!.fit_permille! / 1000 / info.density;
     // the row under her soles, 121 in her sheets, lies 6.75 units over the origin
-    expect((clipSole(info.h, scale, 'core/human') * info.h - 121) * scale).toBeCloseTo(6.75, 6);
+    expect((clipSole(info.h, scale, standOf(b.sprites, 'core/human')!.sole) * info.h - 121) * scale).toBeCloseTo(6.75, 6);
     const key = `${kit}human_jog_left`;
     const native = (uiOriginals.get(key) as ClipSprite).clip!.travel_mpx!;
     const reduced = (b.sprites[key] as ClipSprite).clip!.travel_mpx!;
@@ -175,7 +175,7 @@ describe('a room', () => {
       const info = (uiOriginals.get(key) ?? b.sprites[key]) as ClipSprite;
       const png = readPng(join(chars, `${key.slice(kit.length)}.png`));
       const alpha = (n: number, x: number, y: number): number => png.data[(y * png.width + n * info.w + x) * 4 + 3] ?? 0;
-      const lay = clipLay(info, zoom);
+      const lay = clipLay(info, standOf(b.sprites, race)!.sole, zoom);
       expect(bottomRow(0, info.w, info.h, alpha) + 1, `${race}: the soles are on the ground point`).toBeCloseTo(lay.origin * info.h, 6);
       return (bottomRow(0, info.w, info.h, alpha) - topRow(0, info.w, info.h, alpha) + 1) * lay.scale;
     };

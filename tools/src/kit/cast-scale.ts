@@ -51,6 +51,13 @@ export function opaqueHeight(src: Rgba, cw: number, ch: number, cols: number, fr
   return best;
 }
 
+/** The first and the last opaque row of a sheet's first frame. */
+export function standRows(src: Rgba, cw: number, ch: number): [number, number] {
+  const drawn = Array.from({ length: ch }, (_, y) => y).filter((y) => Array.from({ length: cw }, (_, x) => src.data[(y * src.width + x) * 4 + 3] ?? 0).some((a) => a > 0));
+  if (!drawn.length) throw new Error('cast scale: a standing sheet with an empty first frame');
+  return [drawn[0]!, drawn[drawn.length - 1]!];
+}
+
 /** The widest opaque drawing of any frame of a sheet, in columns. */
 export function opaqueWidth(src: Rgba, cw: number, ch: number, cols: number, frames: number): number {
   let best = 0;
@@ -74,7 +81,7 @@ export interface CastSprite {
   cols?: number;
   density: number;
   stride?: { travel_mpx: number; anchor: [number, number] };
-  clip?: { anchor: [number, number]; fit_permille?: number; hand?: [number, number][]; travel_mpx?: number };
+  clip?: { anchor: [number, number]; verb?: string; view?: string; fit_permille?: number; hand?: [number, number][]; travel_mpx?: number };
   creature_clip?: { anchor: [number, number]; fit_permille?: number; head?: [number, number] };
 }
 
@@ -88,6 +95,8 @@ export interface CastOverlay {
   clip?: NonNullable<CastSprite['clip']>;
   /** an item only: the share of its size it is drawn at when it lies on the ground (contact.ts GROUND_FIND); absent where it is 1 */
   ground_permille?: number;
+  /** a race's standing sheet from the front only: the first and the last row its first frame draws, so a painted house knows how tall the body is drawn and where its soles are (game/src/room-native.ts) */
+  stand_rows?: [number, number];
 }
 
 /** the kit-relative path of a bundle ref (`core/base-kit:chars/human_down` is `chars/human_down`) */
@@ -150,6 +159,7 @@ export function buildCast(sprites: Record<string, CastSprite>, publicDir: string
       cut[ref] = factor;
     }
     overlay[ref] = overlayOf(s, factor);
+    if (isBodyPath(pathOf(ref)) && s.clip?.verb === 'idle' && s.clip.view === 'front') overlay[ref]!.stand_rows = standRows(sheetOf(s).png, s.w, s.h);
     if (cap !== undefined && pathOf(ref).startsWith('items/')) {
       const permille = Math.floor((cap * 1000) / (widthOf(s) * factor));
       if (permille < 1000) overlay[ref]!.ground_permille = permille;
