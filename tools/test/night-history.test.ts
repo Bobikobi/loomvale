@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { gateFile } from '../src/counter-gate';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -53,6 +54,11 @@ describe('two nights', () => {
 });
 
 describe('a night\'s folder', () => {
+  test('the gate\'s file carries every run beside the median, and each becomes a row', () => {
+    const dir = temp();
+    writeFileSync(join(dir, 'counter-gate.json'), JSON.stringify(gateFile(90, 3, { 'town-rain': [{ draws_p50: 550 }, { draws_p50: 570 }, { draws_p50: 554 }] })));
+    expect(rowsOf({ night: 'n1', dir, commit: A }, defs, null).map((r) => [r.run, r.draws_p50])).toEqual([[1, 550], [2, 570], [3, 554]]);
+  });
   const run = (scene: string, load: number, gpu: number) => ({ scene, load, frames: 1200, main: { p50: 9, p90: 11, p99: 17 }, gpu: { p50: 9, p90: gpu, p99: 20 }, interval: { over_33ms_pct: 0 } });
   test('one row a run; a loaded run keeps its counters, a scene that did not walk is void, and an added night replaces itself', () => {
     const dir = temp();

@@ -61,6 +61,17 @@ function rig(kind: string, picked = false) {
   return { b, s, body, discs, open, nodeAt };
 }
 
+test('a foot that stays is the same disc when the list is joined again: the walker tells its feet apart so', () => {
+  const { b, s } = rig(FIG);
+  const feet = kitFeetOf(b, readKitFoot);
+  const trunk: Disc = { x: 40, y: 40, r: 9 };
+  const first = feet(s, [trunk]);
+  const again = feet(s, [trunk]);
+  expect(again).not.toBe(first);
+  expect(again.length).toBeGreaterThan(1);
+  again.forEach((d, i) => expect(d).toBe(first[i]));
+});
+
 test.each([{ kind: FIG, name: 'ripe fig tree' }, { kind: SIGN, name: 'solid sign' }])('$name lets a walk pass at a quarter tile from its foot', ({ kind }) => {
   const { s, b, body, open, discs, nodeAt } = rig(kind);
   const foot = discs[0]!;

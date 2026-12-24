@@ -314,13 +314,15 @@ function bagFor(s: GameSession, render: () => void, options: {
         }
       },
     }, cells);
+    const gridRoom = h('div', { class: 'kit-grid-room' }, grid);
+    markMore(grid, gridRoom);
     return h('section', { class: 'kit-bag', 'aria-label': 'Bag' },
       h('div', { class: 'kit-bag-head' },
         h('div', { class: 'kit-filters' }, labels.map((label) =>
           h('button', { class: `kit-filter${filter === label ? ' on' : ''}`, type: 'button', onclick: () => { filter = label; render(); } }, label),
         )),
       ),
-      h('div', { class: 'kit-grid-room' }, grid),
+      gridRoom,
       h('div', { class: 'kit-foot' },
         loadChipFor(b, s.state),
         h('span', { class: 'kit-bar' }, h('i', { style: `width:${Math.round((used / Math.max(1, cap)) * 100)}%` })),
@@ -654,6 +656,8 @@ function openStall(ui: UI): void {
       bag(),
       dialog,
     );
+    // the places and the note share one scroller: the mark stands beside it, since inside it would scroll away
+    markMore(p.body.querySelector<HTMLElement>('.window-top')!, p.body);
   };
 
   render();
@@ -900,7 +904,8 @@ export function openShop(ui: UI, npcId: string): void {
 
   const render = () => {
     const st = s.state;
-    const room = bagCapacity(b, st) - bagUsed(b, st);
+    // a bag can hold more than it has places for: it has none free, never less than none
+    const room = Math.max(0, bagCapacity(b, st) - bagUsed(b, st));
     const buyRow = (o: { item: string; price_mg: number }): HTMLElement => {
       const it = b.items[o.item];
       const opens = it?.tool ? toolOpens(b, st, it.tool.kind) : [];

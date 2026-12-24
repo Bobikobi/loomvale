@@ -32,8 +32,22 @@
   font-display: swap;
 }
 
+/* Jersey 15's 6 closes into an 8 at the small sizes, so those two digits alone come from Atkinson's bold, at the
+   size that matches. The line's height stays Jersey's (the overrides are scaled by size-adjust). */
+@font-face {
+  font-family: 'Jersey Mends';
+  src: url('/fonts/atkinson-hyperlegible-next/atkinson-hyperlegible-next-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 80%;
+  ascent-override: 97.22%;
+  descent-override: 27.78%;
+  line-gap-override: 0%;
+  unicode-range: U+0036, U+0039;
+}
+
 :root {
-  --font: 'Jersey 15', ui-monospace, monospace;
+  --font: 'Jersey Mends', 'Jersey 15', ui-monospace, monospace;
   --font-body: var(--font);
   color-scheme: light;
 }
