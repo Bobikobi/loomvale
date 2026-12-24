@@ -526,8 +526,6 @@ interface NearRec {
 
 /** How long the answer to whether something covers a wolf's eye is kept while nothing it was asked for has changed, in ms (gazeCovered). */
 const GAZE_ASK_MS = 250;
-/** a wolf's middle over its feet, scene px */
-const WOLF_MIDDLE = 17;
 
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
@@ -5723,7 +5721,8 @@ export class WorldScene extends Phaser.Scene {
       if (!h.gaze || !foot) continue;
       const cloud = (h.cloud ??= new WolfCloud());
       const [x, y] = painted.scenePoint(foot.x, foot.y);
-      cloud.step(ms, x, y - WOLF_MIDDLE, h.spr.visible && h.gaze.visible);
+      const [ex, ey] = painted.scenePoint(h.gaze.x, h.gaze.y);
+      cloud.step(ms, x, y, ex - x, ey - y, h.spr.visible && h.gaze.visible);
       this.wolfClouds.push(cloud);
     }
     painted.mistClouds(this.wolfClouds);

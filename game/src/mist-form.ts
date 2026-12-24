@@ -242,9 +242,9 @@ const KEPT_READ = `vec3 field = fieldAt(p);
 
 /**
  * The dark cloud round a wolf (mist-cloud.ts): `reach` is the oval's half size, scene px, and `dark` the share of the mist's light it takes at its darkest. The mist's own fields bend its edge and
- * tear holes in it, so it drifts and changes with the mist and shows only where there is mist.
+ * tear holes in it, the more the farther from its middle (`torn`: from and to, and what is left in the deepest hole at the edge), so the eyes stand in its dark; it drifts and changes with the mist and shows only where there is mist.
  */
-export const CLOUD = { reach: [118, 60], dark: 0.3, more: 0.42, bend: 0.16, torn: [-1.2, 1.4] } as const;
+export const CLOUD = { reach: [118, 60], dark: 0.3, more: 0.42, bend: 0.16, torn: [-1.2, 1.4], left: 0.45 } as const;
 
 const CLOUD_GLSL = `if (uClouds > 0.5) {
     float left = 1.0;
@@ -254,7 +254,7 @@ const CLOUD_GLSL = `if (uClouds > 0.5) {
       float r = dot(o, o);
       if (r >= 1.0) continue;
       float body = clamp(1.0 - sqrt(r) + ${n(CLOUD.bend)} * clamp(field.x, -1.5, 1.5) * (1.0 - r), 0.0, 1.0);
-      left *= 1.0 - uDark * uCloud[i].z * body * body * (3.0 - 2.0 * body) * mix(0.45, 1.0, smoothstep(${n(CLOUD.torn[0])}, ${n(CLOUD.torn[1])}, field.y));
+      left *= 1.0 - uDark * uCloud[i].z * body * body * (3.0 - 2.0 * body) * mix(1.0 - ${n(1 - CLOUD.left)} * sqrt(r), 1.0, smoothstep(${n(CLOUD.torn[0])}, ${n(CLOUD.torn[1])}, field.y));
     }
     gl_FragColor.rgb *= left;
   }`;

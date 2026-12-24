@@ -3,7 +3,8 @@
  * (mist-form.ts CLOUD); world.ts tells where the wolves stand.
  *
  * It follows the rule of the drawn eye and never touches it: a wolf whose eye shows has a cloud, one whose eye is behind a trunk or a wall, or that is seen from behind, loses it slowly. It gathers
- * from the eye's own first frame, so it warns of nothing the eye does not. A wolf outside the view keeps its cloud, so what comes into the view first is the cloud's edge.
+ * from the eye's own first frame, so it warns of nothing the eye does not. Its middle is the eye, not the body's middle and not behind it: a cloud that came after the wolf left the eyes in light
+ * mist and read as a smudge that follows (24.12). A wolf outside the view keeps its cloud, so what comes into the view first is the cloud's edge.
  */
 
 /** wolves whose clouds one frame can draw */
@@ -12,9 +13,9 @@ export const CLOUD_WAY = {
   /** ms it takes to gather, and to fade once the eye is covered */
   gather: 1000,
   fade: 1600,
-  /** how late its middle follows the wolf, ms, and the farthest it is left behind, scene px */
-  late: 700,
-  trail: 34,
+  /** how late its middle goes over to where the eye is on the body when the wolf turns or its head bobs, ms, and the farthest from the eye it ever is, scene px (0.3 tile is 19) */
+  late: 150,
+  off: 16,
 } as const;
 
 /** One wolf's cloud. */
@@ -22,25 +23,24 @@ export class WolfCloud {
   /** its middle, scene px */
   x = 0;
   y = 0;
+  /** the middle from the wolf's feet: with the feet it walks at once, and only the turn of the head is eased */
+  private dx = 0;
+  private dy = 0;
   /** 0 to 1, evenly in time; drawn eased (`strength`) */
   private k = 0;
 
-  /** A frame of `ms`: the wolf's middle and whether its eye shows. */
-  step(ms: number, x: number, y: number, shown: boolean): void {
-    if (this.k === 0) {
-      this.x = x;
-      this.y = y;
-    } else {
-      const f = 1 - Math.exp(-ms / CLOUD_WAY.late);
-      this.x += (x - this.x) * f;
-      this.y += (y - this.y) * f;
-      const [dx, dy] = [this.x - x, this.y - y];
-      const far = Math.hypot(dx, dy);
-      if (far > CLOUD_WAY.trail) {
-        this.x = x + (dx / far) * CLOUD_WAY.trail;
-        this.y = y + (dy / far) * CLOUD_WAY.trail;
-      }
+  /** A frame of `ms`: the wolf's feet, its eye from them, and whether the eye shows; while it does not, the cloud keeps its place on the body. */
+  step(ms: number, x: number, y: number, ex: number, ey: number, shown: boolean): void {
+    if (shown) {
+      const left = this.k === 0 ? 0 : Math.exp(-ms / CLOUD_WAY.late);
+      const ox = (this.dx - ex) * left;
+      const oy = (this.dy - ey) * left;
+      const near = Math.min(1, CLOUD_WAY.off / Math.max(1e-6, Math.hypot(ox, oy)));
+      this.dx = ex + ox * near;
+      this.dy = ey + oy * near;
     }
+    this.x = x + this.dx;
+    this.y = y + this.dy;
     this.k = shown ? Math.min(1, this.k + ms / CLOUD_WAY.gather) : Math.max(0, this.k - ms / CLOUD_WAY.fade);
   }
 
