@@ -1,7 +1,7 @@
 // Two takes of the animals in the rain, the branch's build and develop's, the same steps on a clock stepped by hand (a trial rig for #2028, never merged):
 //   E2E_GPU=1 tsx tools/rain-shelter-film.mts <the branch's build> <develop's build> <out folder>
 //
-// On the painted valley by day, the opening's mist held off (`hold=nomist`; DECISIONS 2026-12-21: it stays until the valley's quests end), she stands still and out of the way. `rain`: two dry seconds and a minute from the first drop on;
+// On the painted valley by day, the opening's mist held off (`hold=nomist`; DECISIONS 2026-12-21: it stays until the valley's quests end), the picture is set on the animals and she stands still outside it: within the picture's 10 x 5.6 tiles of her they notice her and go to no tree. `rain`: two dry seconds and a minute from the first drop on;
 // `dry`: two more seconds of the same rain and a minute from its last drop on. Both at the game's own pace: 60 steps a second, every second one a picture, so the film runs at 30 a second.
 // The place and the animals were found with the branch's kernel alone and seen on a still from GitHub's machine first (`raining` in tools/src/painted-stills.ts).
 //
@@ -21,8 +21,10 @@ import { IN_PAGE, seen } from './src/felling-look';
 const [branchDist, developDist, outArg] = process.argv.slice(2);
 if (!branchDist || !developDist || !outArg) throw new Error("usage: tsx tools/rain-shelter-film.mts <the branch's build> <develop's build> <out folder>");
 const OUT = resolve(outArg);
-/** Where she stands, the minute of the first morning, the dry seconds before the first drop, and the animals the strips are of, by their spot. */
-const PLAN = { stand: [15, 9] as [number, number], minute: 750, wait: 25, cast: { roe: 15, hare: 18, crow: 7, sparrow: 28 } };
+/** Where she stands, the place the picture is set on (tiles), the tree the clip gate measures from, the left edge of the 960 px that go into the pair, the minute of the first morning, the dry seconds before the first drop, and the animals the strips are of, by their spot. */
+const PLAN = { stand: [17, 8] as [number, number], look: [6, 11] as [number, number], tree: [4, 11] as [number, number], left: 200, minute: 600, wait: 15, cast: { roe: 16, hare: 18, crow: 7, sparrow: 28 } };
+/** The picture leaves her and is set on `look` (the land's own px, 64 a tile); every binding of the session gives it back to her. */
+const LOOK = `(() => { const P = window.__painted; P.lookAt((${PLAN.look[0]} - P.x0) * 64, (${PLAN.look[1]} - P.y0) * 64); return 1; })()`;
 const CAST = Object.values(PLAN.cast);
 const BIRDS = [PLAN.cast.crow, PLAN.cast.sparrow];
 const FPS = 60;
@@ -85,6 +87,7 @@ async function open(dist: string, name: string): Promise<Stage> {
         if (await page.eval<boolean>(`__game.world.canControl(__game.session)`)) clear++;
         else { clear = 0; await page.press('Enter'); }
       }
+      await page.eval(LOOK);
       if (clear < 3) throw new Error(`${name}: she is held at ${x},${y}: ${await page.eval<string>(`JSON.stringify([...document.querySelectorAll('.dialog, .layer')].map((e) => e.className + ' ' + e.innerText.slice(0, 120)))`)}`);
       const busy = `(() => { const P = __painted; return P.alphaQueue.length + P.shadeQueue.length + P.laterQ.length + P.bandJobs.size + [P.alphaJob, P.standingJob, P.standingStale, P.windJob, P.coverJob, P.fogNoiseJob, P.grassArriving?.()].filter(Boolean).length; })()`;
       for (let k = 0; k < 60; k++) { await frames(10); if ((await page.eval<number>(busy)) === 0 && k > 3) break; }
@@ -167,9 +170,9 @@ async function take(st: Stage, name: 'rain' | 'dry'): Promise<{ rows: Row[]; tur
       if (n - since.get(spot)!.n >= 40 && !poses.has(key)) { poses.add(key); writeFileSync(join(strips, `${key}.png`), PNG.sync.write(await crop(page, await foot(page, a.cover!)))); }
     }
   }
-  const at = await foot(page, PLAN.stand);
+  const at = await foot(page, PLAN.tree);
   writeFileSync(join(dir, 'rows.json'), JSON.stringify({ build: st.name, renderer: st.renderer, plan: PLAN, turned, errors: page.errors.slice(0, 5), rows }));
-  writeFileSync(join(dir, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'she stands still', x: at[0], y: at[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: "develop's build, the same place, minute and rain" }, null, 1));
+  writeFileSync(join(dir, 'meta.json'), JSON.stringify({ body: 'none', fixed_subjects: [{ name: 'the tree they go to', x: at[0], y: at[1] }], elev_deg: (Math.asin(SQUASH) * 180) / Math.PI, art_px_scale: 1, compare: "develop's build, the same place, minute and rain" }, null, 1));
   const clip = join(dir, 'clip.mp4');
   const film = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', '-movflags', '+faststart'];
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS / 2), '-i', join(dir, 'frames', '%05d.jpg'), ...film, clip]);
@@ -204,6 +207,7 @@ try {
     try {
       await st.page.eval(`(__painted.setMinuteFirstDay(${PLAN.minute}), 1)`);
       await st.page.eval(moveExpression(PLAN.stand[0], PLAN.stand[1], 'left'));   // binds the session again: the animals begin at their places
+      await st.page.eval(LOOK);
       for (let i = 0; i < FPS * (PLAN.wait - LEAD_S); i++) await st.page.eval(`window.__step(${DT})`);
       const shows = await seen(st.page, CAST);
       console.log('BEFORE', name, Object.entries(PLAN.cast).map(([k, spot]) => `${k}#${spot} seen ${shows.get(spot)}`).join(' ; '));
@@ -220,8 +224,8 @@ try {
   for (const name of ['rain', 'dry']) {
     const file = (b: string) => join(OUT, b, name, 'clip.mp4');
     const enc = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', '-movflags', '+faststart'];
-    // the animals of the cast live at the land's west edge, so the left half of both pictures
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file('develop'), '-i', file('branch'), '-filter_complex', '[0:v]crop=960:1080:0:0[a];[1:v]crop=960:1080:0:0[b];[a][b]hstack=shortest=1', ...enc, join(OUT, `${name}-develop-left-branch-right.mp4`)]);
+    // the same 960 px of both pictures, chosen so that all four of the cast stand in them
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file('develop'), '-i', file('branch'), '-filter_complex', `[0:v]crop=960:1080:${PLAN.left}:0[a];[1:v]crop=960:1080:${PLAN.left}:0[b];[a][b]hstack=shortest=1`, ...enc, join(OUT, `${name}-develop-left-branch-right.mp4`)]);
     // the clip gate takes 10 to 16 s: the part in which the most of the cast set off
     const went = (facts[`branch-${name}`] as { went: { spot: number; n: number }[] }).went.filter((a) => CAST.includes(a.spot)).map((a) => a.n / FPS);
     let from = 0, most = -1;
