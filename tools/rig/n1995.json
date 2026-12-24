@@ -1,0 +1,45 @@
+[
+ {
+  "name": "maru-torch",
+  "at": [
+   13,
+   2
+  ],
+  "hour": "22:00",
+  "facing": "left",
+  "hold": [
+   "nomist"
+  ],
+  "light": "torch"
+ },
+ {
+  "name": "maru-lantern",
+  "at": [
+   13,
+   2
+  ],
+  "hour": "22:00",
+  "facing": "left",
+  "hold": [
+   "nomist"
+  ],
+  "light": "lantern"
+ },
+ {
+  "name": "maru-fire",
+  "at": [
+   13,
+   2
+  ],
+  "hour": "22:00",
+  "facing": "left",
+  "hold": [
+   "nomist"
+  ],
+  "light": "none",
+  "fire": [
+   11,
+   2
+  ]
+ }
+]

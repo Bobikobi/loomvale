@@ -1,0 +1,72 @@
+[
+ {
+  "name": "stall-straight-foot",
+  "at": [
+   17,
+   4
+  ],
+  "hour": "22:30",
+  "sky": "clear",
+  "fire": [
+   14,
+   4
+  ],
+  "race": "human",
+  "wake": "west-bank",
+  "facing": "down",
+  "hold": [
+   "nomist"
+  ]
+ },
+ {
+  "name": "stall-on-legs",
+  "at": [
+   22,
+   4
+  ],
+  "hour": "22:30",
+  "sky": "clear",
+  "fire": [
+   22,
+   2
+  ],
+  "race": "human",
+  "wake": "west-bank",
+  "facing": "down",
+  "hold": [
+   "nomist"
+  ]
+ },
+ {
+  "name": "lamp-and-crate",
+  "at": [
+   23,
+   2
+  ],
+  "hour": "22:30",
+  "sky": "clear",
+  "fire": [
+   23,
+   4
+  ],
+  "race": "human",
+  "wake": "west-bank",
+  "facing": "down",
+  "hold": [
+   "nomist"
+  ]
+ },
+ {
+  "name": "oak-29-6-lantern",
+  "at": [
+   30,
+   6
+  ],
+  "hour": "22:30",
+  "facing": "left",
+  "light": "lantern",
+  "hold": [
+   "nomist"
+  ]
+ }
+]
