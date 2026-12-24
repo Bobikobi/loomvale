@@ -4,4 +4,4 @@
 - The rule: every side of the patch and the beam lies on a line from the glass (`windowLight`, room-shade.ts); the patch is 18 units deep, was 24. The beam starts at the sill at about half a pane's strength and goes out at the patch's far end.
 - The painted house keeps the light of its own picture.
 - Retry when: a room's window stands elsewhere; its glass then needs its own numbers.
-- Model: Claude Opus 5.6. Link: the pull request of `fix/room-sun-patch`.
+- Model: Claude Opus 5.6. Link: #1945.

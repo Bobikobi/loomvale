@@ -16,7 +16,7 @@ import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
 import { FOOD_PROPS, HOME_PROPS, NATIVE, clipLay, houseZoom, keeperScale, nativeEntries, nativeStep, raceTall } from '../room-native';
-import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, glowCrop, nightBox, roomShade, shadeUnder, windowLight } from '../room-shade';
+import { CELLAR_LIGHT, GLOW_DEPTH, type RoomLight, SHADE_DEPTH, STOVE_LIGHT, SUN_PATCH_FAR, glowCrop, nightBox, roomShade, shadeUnder, windowLight } from '../room-shade';
 import { roomCentreY, roomZoom } from '../room-view';
 import { HouseRoom, type RoomSheet, houseKey, houseLights, houseUrl, pictureBox } from '../house-room';
 import { BODY, CELL, HOUSES, type House, houseBlocked, houseFaces, houseStairsTop } from '../room-house';
@@ -384,7 +384,7 @@ export class RoomScene extends Phaser.Scene {
       this.motes = this.add
         .particles(0, 0, 'fx-mote', {
           x: { min: 6, max: 40 },
-          y: { min: 52, max: 96 },
+          y: { min: 52, max: SUN_PATCH_FAR },
           speedX: { min: 1, max: 3 },
           speedY: { min: -2, max: 2 },
           lifespan: { min: 2500, max: 4500 },
@@ -533,7 +533,7 @@ export class RoomScene extends Phaser.Scene {
       this.motes = this.add
         .particles(0, 0, 'fx-mote', {
           x: { min: 6, max: 40 },
-          y: { min: 52, max: 96 },
+          y: { min: 52, max: SUN_PATCH_FAR },
           speedX: { min: 1, max: 3 },
           speedY: { min: -2, max: 2 },
           lifespan: { min: 2500, max: 4500 },

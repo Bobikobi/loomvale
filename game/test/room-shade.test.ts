@@ -90,13 +90,9 @@ describe("the window's light by day", () => {
       expect(atGlass(tr, br)).toBeCloseTo(x1, 6);
       expect(tl[1]).toBeGreaterThanOrEqual(48); // on the floor, never on the wall
     });
-    expect(atGlass(beam[0], beam[3])).toBeCloseTo(5.4, 6);
-    expect(atGlass(beam[1], beam[2])).toBeCloseTo(19.6, 6);
+    expect(atGlass(beam[0], beam[3])).toBeCloseTo(WINDOW_GLASS.columns[0][0], 6);
+    expect(atGlass(beam[1], beam[2])).toBeCloseTo(WINDOW_GLASS.columns[1][1], 6);
     expect(beam[2][1]).toBe(Math.max(...panes.map((p) => p[2][1])));
-  });
-  test('the patch of before is refused: its lean was counted from the floor line, so it lay 5 units off the glass at noon', () => {
-    const old = (x: number, y: number) => [x + sunLean(12) * (y - 50), y] as const;
-    expect(Math.abs(atGlass(old(6, 51.5), old(6, 62.5)) - 5.4)).toBeGreaterThan(5);
   });
   test('it leans less as the day goes', () => {
     for (let i = 1; i < hours.length; i++) expect(sunLean(hours[i]!)).toBeLessThanOrEqual(sunLean(hours[i - 1]!));

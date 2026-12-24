@@ -97,9 +97,11 @@ type Point = readonly [x: number, y: number];
 type Quad = readonly [Point, Point, Point, Point];
 
 /** The shop window's glass as `props/shop_window` draws it on the wall: its two columns of panes, the row the glass ends on and the sill's lower edge, in room units. */
-export const WINDOW_GLASS = { columns: [[5.4, 11.6], [12.6, 19.6]], foot: 29.6, sill: 31.5 } as const;
+export const WINDOW_GLASS = { columns: [[5.5, 11.5], [12.5, 19.3]], foot: 27.5, sill: 31.5 } as const;
 /** The rows of the floor its light lies on: from just under the wall, two panes deep. */
 export const SUN_PATCH = { near: 49.5, pane: 8, bar: 2 } as const;
+/** The row the patch ends on, for the dust that drifts in it. */
+export const SUN_PATCH_FAR = SUN_PATCH.near + 2 * SUN_PATCH.pane + SUN_PATCH.bar;
 
 /** How far the sun's light moves right for each unit it falls: long in the morning, short toward evening. */
 export const sunLean = (hour: number): number => (6 + Math.max(0, Math.min(14, 18 - hour))) / 38;
@@ -117,6 +119,6 @@ export function windowLight(hour: number, grow = 0): { panes: Quad[]; beam: Quad
   const rows = [near, near + pane + bar];
   return {
     panes: columns.flatMap(([x0, x1]) => rows.map((y) => quad(x0, x1, y - grow, y + pane + grow))),
-    beam: quad(columns[0][0], columns[1][1], sill, near + 2 * pane + bar),
+    beam: quad(columns[0][0], columns[1][1], sill, SUN_PATCH_FAR),
   };
 }
