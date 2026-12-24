@@ -48,6 +48,8 @@ export interface House {
   hearth: 'left' | 'right';
   /** the painted house outside (game/painted, the openings file): its piece, its front wall's two edges in the piece's own px, and where its chimney stands along that wall (0-1), if one is seen */
   outside: { piece: string; wall: Pair; chimney?: number };
+  /** the cells its character takes when at home (home-hours.ts): they stand on the middle of the bottom edge and are talked to from any side */
+  host: Rect;
   pieces: readonly HousePiece[];
 }
 
@@ -61,6 +63,8 @@ export const HOUSES: Readonly<Record<string, House>> = {
     door: 6,
     hearth: 'right',
     outside: { piece: '6d8881128304', wall: [4, 78], chimney: 0.8 },
+    // before the washroom door in the back wall, which can still be faced behind them; seen whole from the way in, off the way to the kitchen
+    host: [7, 6, 2, 1],
     // measured from the pieces as they are cut out of the approved picture; a body takes the cells its foot covers, and a small thing whose larger part lies in a neighbour's cell has none
     pieces: [
       // the sleeping side: the map hangs over the bed and is read from the bed's side
