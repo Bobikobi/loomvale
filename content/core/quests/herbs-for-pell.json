@@ -8,7 +8,7 @@
   "quest": {
     "giver": "core/trader",
     "type": "investigation",
-    "summary": "Herbs sell well, and the best stand where the mist is thin at noon. Find me those. Not the common ones.",
+    "summary": "Herbs sell well, and the best open at noon. Find me those. Not the common ones.",
     "requires": [
       "core/into-town"
     ],
@@ -16,7 +16,7 @@
       {
         "kind": "find",
         "item": "core/sunleaf",
-        "clue": "Pell says the best herbs stand where the mist is thin at noon: the open bank up the river, past the stones. They open from noon until dark."
+        "clue": "Pell says the best herbs grow on the far bank, south of the old bridge, among the oaks. They open at noon and shut at dark."
       }
     ],
     "reward": {

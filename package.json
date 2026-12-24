@@ -92,6 +92,7 @@
     "frame:gate": "tsx tools/src/frame-gate.ts",
     "counter:gate": "tsx tools/src/counter-gate.ts",
     "speed:lines": "tsx tools/src/speed-lines.ts",
+    "night:history": "tsx tools/src/night-history.ts",
     "feel:split": "tsx tools/src/feel-split.ts",
     "pixel:compare": "tsx tools/src/pixel-compare.ts",
     "stills": "tsx tools/src/painted-stills.ts",
