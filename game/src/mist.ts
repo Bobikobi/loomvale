@@ -87,16 +87,35 @@ export function mistStep(r: number): number {
   return Math.round(r / MIST_STEP) * MIST_STEP;
 }
 
+/** The mote of a painted land (world.ts `placeMote`), art pixels across: the butterfly's measure (DECISIONS 2026-12-19), a small light beside a find a tile wide. */
+export const MOTE_ART_PX = 11;
+
+/** How strong the painted mote is `dx`, `dy` art pixels from its middle, 0 to 1: a soft round light, and the four arms of the glint fading out of it. */
+export function moteAlpha(dx: number, dy: number): number {
+  const round = Math.exp(-(dx * dx + dy * dy) / (2 * 1.5 ** 2));
+  const arm = (along: number, off: number): number => 0.7 * Math.max(0, 1 - Math.abs(along) / 6) * Math.exp(-(off * off) / 0.4);
+  const a = Math.max(round, arm(dx, dy), arm(dy, dx));
+  return a < 0.04 ? 0 : a;
+}
+
+/** The painted mote's place from the middle of the find it leads to, tiles: over its right shoulder. */
+export const MOTE_BESIDE: readonly [number, number] = [0.45, -0.45];
+const BESIDE_OVER = 1.5;
+
 /**
  * Where the explorer's mote of light stands (NEXT 16 c, the picked frame hook-1-explorer-cue): on the line from the
  * character to the find, `reach` tiles out (the pocket's edge when they stand at the wake), or on the find itself
- * once it is nearer than that. Tiles, a tile's centre at +0.5.
+ * once it is nearer than that. Tiles, a tile's centre at +0.5. `beside` is where it stands from the find's middle once
+ * they are near, so it does not cover the find: it glides there over the first `BESIDE_OVER` tiles inside the reach.
  */
-export function moteAt(from: readonly [number, number], find: readonly [number, number], reach: number): { x: number; y: number } {
+export function moteAt(from: readonly [number, number], find: readonly [number, number], reach: number, beside: readonly [number, number] = [0, 0]): { x: number; y: number } {
   const dx = find[0] - from[0];
   const dy = find[1] - from[1];
   const d = Math.hypot(dx, dy);
-  if (d <= reach) return { x: find[0] + 0.5, y: find[1] + 0.5 };
+  if (d <= reach) {
+    const near = Math.min(1, (reach - d) / BESIDE_OVER);
+    return { x: find[0] + 0.5 + beside[0] * near, y: find[1] + 0.5 + beside[1] * near };
+  }
   return { x: from[0] + 0.5 + (dx / d) * reach, y: from[1] + 0.5 + (dy / d) * reach };
 }
 

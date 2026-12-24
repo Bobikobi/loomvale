@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, moteAt } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, MOTE_ART_PX, MOTE_BESIDE, moteAlpha, moteAt } from '../src/mist';
 import { loadBundle, seedFor } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -203,6 +203,21 @@ describe("the north meadow's mote", () => {
   test('it goes with the character and rests on the find once it is within reach', () => {
     expect(moteAt([9, 14], [11, 19], 5)).not.toEqual({ x: 11.5, y: 19.5 });
     expect(moteAt([10, 17], [11, 19], 5)).toEqual({ x: 11.5, y: 19.5 });
+  });
+
+  test('on a painted land it stands beside the find once it is near, clear of its middle, and gets there without a jump', () => {
+    const at = (d: number) => moteAt([11 - d, 19], [11, 19], 5, MOTE_BESIDE);
+    expect(at(2)).toEqual({ x: 11.5 + MOTE_BESIDE[0], y: 19.5 + MOTE_BESIDE[1] });
+    // the picture's own half and the middle ten art px of the find, in tiles of 64
+    expect(Math.max(...MOTE_BESIDE.map(Math.abs)) * 64).toBeGreaterThan(MOTE_ART_PX / 2 + 5);
+    for (let d = 7; d > 0; d -= 0.05) expect(Math.hypot(at(d).x - at(d - 0.05).x, at(d).y - at(d - 0.05).y)).toBeLessThan(0.08);
+  });
+
+  test('the painted mote is 11 art px, brightest in the middle, and its rim is faint', () => {
+    const r = (MOTE_ART_PX - 1) / 2;
+    expect([moteAlpha(0, 0), moteAlpha(r, r)]).toEqual([1, 0]);
+    expect(moteAlpha(r, 0)).toBeGreaterThan(0);
+    expect(moteAlpha(r, 0)).toBeLessThan(0.2);
   });
 
   test('the glint hides in solid mist at wake, so the mote is its only sign', () => {
