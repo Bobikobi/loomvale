@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile, weatherOn } from '@game/kernel';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
@@ -24,6 +24,62 @@ test('the wire accepts each hunting action and keeps search takes distinct', () 
   expect(isAction({ t: 'set_snare', tile: at, at })).toBe(true);
   expect(isAction({ t: 'check_snare', tile: at, at })).toBe(true);
   expect(isAction({ t: 'check_snare', tile: at, at, kind: 'core/wolf' })).toBe(false);
+});
+
+/** Every action with every field the kernel's type gives it: a field added there breaks this at typecheck, and one the wire does not know breaks the test. */
+type Whole<K extends Action['t']> = Extract<Action, { t: K }> extends infer A ? (A extends unknown ? Required<A> : never) : never;
+const at: [number, number] = [2, 3];
+const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'check_snare'>]: Whole<K> } = {
+  carve: { t: 'carve', name: 'Tess' },
+  gather: { t: 'gather', node: 'a', grade: 0, at },
+  dig: { t: 'dig', spot: 'a', grade: 0, at },
+  search: { t: 'search', spot: 'a', at },
+  sleep: { t: 'sleep', place: 'a', at },
+  craft: { t: 'craft', recipe: 'a', at },
+  eat: { t: 'eat', item: 'a' },
+  feed: { t: 'feed', fire: 'a', item: 'a', at },
+  kindle: { t: 'kindle', fire: at, at },
+  buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
+  sell: { t: 'sell', npc: 'a', item: 'a', qty: 1, at },
+  restore: { t: 'restore', restore: 'a', at },
+  build: { t: 'build', camp: 'a', at },
+  accept: { t: 'accept', quest: 'a', at },
+  turnin: { t: 'turnin', quest: 'a', at },
+  visit: { t: 'visit', slot: 'a', at },
+  learn: { t: 'learn', item: 'a' },
+  spend: { t: 'spend', attr: 'might' },
+  learn_node: { t: 'learn_node', node: 'a', at },
+  equip: { t: 'equip', node: 'a', slot: 0, at },
+  unequip: { t: 'unequip', slot: 0, at },
+  wear: { t: 'wear', item: 'a', slot: 'hand' },
+  unwear: { t: 'unwear', slot: 'hand', look: true },
+  drop: { t: 'drop', item: 'a', qty: 1, at },
+  arrange: { t: 'arrange', from: at, to: at },
+  sort: { t: 'sort' },
+  pickup: { t: 'pickup', item: 'a', at, qty: 1 },
+  takepack: { t: 'takepack', pack: 1, at },
+  takepackitem: { t: 'takepackitem', pack: 1, index: 0, at },
+  lift: { t: 'lift', kind: 'a', at, qty: 1 },
+  setdown: { t: 'setdown', at },
+  push: { t: 'push', kind: 'a', at, target: at },
+  throw: { t: 'throw', at, aim: at, kind: 'a', power: 1000, prey: 0, stands: at },
+  dress: { t: 'dress', carcass: 0, at },
+  board: { t: 'board', passage: 'a', at },
+  sail: { t: 'sail' },
+  answer: { t: 'answer', choice: 0 },
+  move: { t: 'move', at, gait: 'run' },
+  jump: { t: 'jump', at },
+};
+
+test.each(Object.values(WHOLE))('the wire accepts a whole $t', (action) => {
+  expect(isAction(action)).toBe(true);
+});
+
+test('a throw names the animal it is aimed at by its spot and a tile, and nothing else', () => {
+  const thrown = { t: 'throw', at, aim: at };
+  expect(isAction({ ...thrown, prey: -1 })).toBe(false);
+  expect(isAction({ ...thrown, prey: 0, stands: [1] })).toBe(false);
+  expect(isAction({ ...thrown, prey: 0, kills: true })).toBe(false);
 });
 
 beforeAll(() => {
@@ -99,7 +155,7 @@ function standing(state: State): string[] {
 
 /** The day's sky over the player's tile, as the server draws it (issue 581). */
 function skyOf(state: State): string {
-  return skyAt(bundle, state.seed, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
+  return weatherOn(bundle, state, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
 }
 
 function move(at: Tile, tick: number): { kind: 'move'; at: Tile; tick: number } {
@@ -183,6 +239,21 @@ describe('Stage 2a server protocol', () => {
     expect(applyStatePatch(publicState(initial), body.patch)).toEqual(publicState(store.record.state));
     expect(body.patch).not.toHaveProperty('seed');
     expect(store.record.state.player.name).toBe('Tess');
+  });
+
+  test.each([
+    ['drop', (at: Tile) => ({ t: 'drop', item: 'constructor', qty: 1, at })],
+    ['search', (at: Tile) => ({ t: 'search', spot: 'constructor', at })],
+    ['build', (at: Tile) => ({ t: 'build', camp: 'toString', at })],
+    ['restore', (at: Tile) => ({ t: 'restore', restore: '__proto__', at })],
+  ])('refuses a %s that names a word every object answers to, and stores nothing', async (_, ask) => {
+    const { base, store } = await api(started());
+    const before = serialize(store.record.state);
+    const response = await post(base, '/action', { version: 1, tick: 0, action: ask(store.record.state.player.at) });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ reason: 'refused' });
+    expect(serialize(store.record.state)).toBe(before);
+    expect(store.record.version).toBe(1);
   });
 
   test('refuses a client tick ahead of elapsed wall time without changing state', async () => {
@@ -569,6 +640,13 @@ describe('a 409 says why in a code as well as in words', () => {
     const ahead = await post(base, '/action', { version: 1, tick: 2_001, action: { t: 'carve', name: 'Tess' } });
     expect(ahead.status).toBe(409);
     expect(await reasonOf(ahead)).toBe('clock-ahead');
+  });
+
+  test('a server clock set back an hour still takes an action that needs no game time, and gives none away', async () => {
+    const { base, clock } = await api(started());
+    clock.now -= 3_600_000;
+    expect(await reasonOf(await post(base, '/action', { version: 1, tick: 1, action: { t: 'sort' } }))).toBe('clock-ahead');
+    expect((await post(base, '/action', { version: 1, tick: 0, action: { t: 'sort' } })).status).toBe(200);
   });
 
   test('a walk further than the credit allows says walk-credit', async () => {
@@ -1011,6 +1089,11 @@ describe('the players counter (GET /stats)', () => {
     const { base } = await api(started());
     expect((await fetch(`${base}/stats`)).status).toBe(404);
   });
+});
+
+test('a path that reads as no address is not found, not a server error', async () => {
+  const { base } = await api(started());
+  expect((await fetch(`${base}//`)).status).toBe(404);
 });
 
 describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', () => {

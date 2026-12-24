@@ -416,6 +416,14 @@ export const ResourceBody = Type.Object(
       }),
     ),
     sprite_empty: Type.Optional(SpriteRef),
+    sprite_empty_more: Type.Optional(
+      Type.Array(SpriteRef, {
+        minItems: 1,
+        maxItems: 7,
+        description:
+          'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
+      }),
+    ),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
@@ -535,17 +543,30 @@ export const SearchBody = Type.Object(
           description:
             'The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home\'s door while the home\'s `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).',
         }),
+        piece: Type.Optional(
+          Type.String({
+            pattern: '^[a-z][a-z0-9_]*$',
+            maxLength: 40,
+            description: 'Only beside `home`: the piece of the room it is searched at, by its name in the room\'s own data ("wood_basket"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).',
+          }),
+        ),
       },
       {
         additionalProperties: false,
         description:
-          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).',
+          'Where it hangs: a map prop (its `id`) or a character\'s home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn, or never with `once` (docs/design/SEARCH.md).',
       },
+    ),
+    once: Type.Optional(
+      Type.Literal(true, {
+        description:
+          'A find that comes once: the rows are drawn at a player\'s first search and never again, and what is not taken stays inside. Each row then has chance_pct 100, so nobody who looks finds nothing for good. What only such a find gives is a bonus: nothing else in the content may ask for it (docs/design/GAME_RULES.md G104).',
+      }),
     ),
   },
   {
     additionalProperties: false,
-    description: 'A searchable: a table of rows drawn once a day. It takes no tool. A treasure file carries `search` or `dig`, never both.',
+    description: 'A searchable: a table of rows drawn once a day (or once a player, with `once`). It takes no tool. A treasure file carries `search` or `dig`, never both.',
   },
 );
 
@@ -2391,6 +2412,11 @@ const MapSlot = Type.Object(
         description: "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
       }),
     ),
+    tiles_for: Type.Optional({
+      ...Id,
+      description:
+        "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
+    }),
   },
   { additionalProperties: false },
 );
