@@ -283,6 +283,8 @@ export interface Player {
   camp: string[];
   rep: Record<string, number>;
   quests: Record<string, 'active' | 'done'>;
+  /** the characters whose one free dish this player has eaten (`npc.treat`, kernel 0.62), sorted; absent until the first, so an older save reads as none */
+  treated?: string[];
   /** riddle steps solved, "<quest id>#<step index>", sorted */
   solved: string[];
   /** the work clothes by place: their effects count. A worn item stays in the bag. */
