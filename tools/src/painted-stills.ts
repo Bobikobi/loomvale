@@ -169,7 +169,7 @@ export function holds(seen: readonly number[], mean: number): boolean {
 export const LIT_SO_FAR = `(() => { const c = window.__game.world.pool?.counters, m = window.__painted.pieceMapsOf; return c ? m.size + ' ' + c.steadyWait : ''; })()`;
 
 /** Waits until the land is lit, every piece in view has its light, nothing is on its way, no fade runs and the picture's light holds. */
-async function settle(page: Page, s: Still, before: number): Promise<void> {
+async function settle(page: Page, s: Still, before: number): Promise<number> {
   const what = s.name;
   const lit = burns(s);
   const end = Date.now() + SETTLE_MS;
@@ -177,9 +177,12 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
   let seen: number[] = [];
   let fades = 0;
   let litSoFar = '';
+  // looks in a row that found pieces still waiting for their light
+  let litLeft = 0;
   await frames(page, CALM_FRAMES, before);
   await page.eval(NOTE_FADES);
   while (calm < 2) {
+    if (Date.now() > end && litLeft > 0) throw new Error(`${what}: after ${SETTLE_MS / 1000} s painted pieces still wait for their night light (${litLeft} looks in a row found the count moving; pieces read and turns waited: ${litSoFar})`);
     if (Date.now() > end) throw new Error(`${what}: the picture did not settle in ${SETTLE_MS / 1000} s; its last means: ${seen.slice(-8).map((m) => m.toFixed(2)).join(' ') || (fades > 0 ? `none, ${fades} fades still ran` : 'none, the land was still at work')}`);
     await frames(page, CALM_FRAMES, before);
     await closeBoxes(page);
@@ -197,14 +200,17 @@ async function settle(page: Page, s: Still, before: number): Promise<void> {
     const now = await page.eval<string>(LIT_SO_FAR);
     if (now !== litSoFar) {
       litSoFar = now;
+      litLeft++;
       calm = 0;
       seen = [];
       continue;
     }
+    litLeft = 0;
     const mean = meanOf(rgba(await shot(page)).data);
     calm = holds(seen, mean) ? calm + 1 : 0;
     seen.push(mean);
   }
+  return Number(litSoFar.split(' ')[0] || 0);
 }
 
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
@@ -241,7 +247,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
-  await settle(page, s, before);
+  const pieces = await settle(page, s, before);
+  if (pieces > 0) console.log(`${s.name}: waited for the night light of ${pieces} painted pieces`);
   // in one go: a frame between the two would move the beats on
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
