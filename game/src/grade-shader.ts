@@ -34,11 +34,13 @@ export interface GradeRow {
   chroma: readonly [number, number, number];
   /** the water's own band, read from the SOURCE colour (WATER_BAND): how much of it is taken (0 to 1), the turn of the source's hue in degrees (above 0 toward blue), its chroma gain, the band's middle on the source's opponent plane in degrees (it follows the hour's light), and how much of a low sun is on the water (0 to 1: the foam's warmth, the shallows' window); 0 first is no band */
   water: readonly [number, number, number, number, number];
+  /** how much of the figure's own skin colour is held back from the grade (FIGURE_KEEP): 1 by day, 0 in the evening, when the hour's light falls on her as on the ground and the trees */
+  own: number;
 }
 
 export const IDENTITY_MAT: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, contrast: 0, sat: 1, shadow: [0, 0, 0], light: [0, 0, 0], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0] };
+export const IDENTITY_GRADE: GradeRow = { k: 0, mat: IDENTITY_MAT, gamma: 1, contrast: 0, sat: 1, shadow: [0, 0, 0], light: [0, 0, 0], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0], own: 1 };
 
 /**
  * The secondary (a colourist's hue-band correction, public #1030 round 2): after the tints, a chroma gain and a small hue shift per band, so the roof, the path and the grass can each reach the
@@ -74,7 +76,8 @@ export const WATER_BAND = {
 export const GRADE_POOL = { radius: 0.34 } as const;
 
 /**
- * The figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow). The pass cannot tell her pixels from the ground's by their colour, so it reads the frame of
+ * By day the figure keeps her own colour through the grade (the owner, 30.11: the warm body of B turned yellow); from 17:30 to 21:30 the row's `own` is 0 and she takes the evening's light as the
+ * trees and the stones beside her do, with a straight line between 16:00 and 17:30. The pass cannot tell her pixels from the ground's by their colour, so it reads the frame of
  * her sheet that was just drawn, laid over the screen where it was drawn (`figureRect`): where that frame is opaque, the warm, saturated skin (red over green over blue, saturation from `satMin` to
  * `satFull`) is kept. Stone (saturation about 0.55), grass and the dark outline are not warm enough or not warm at all, and take the grade as before.
  * What stands in front of her is not her: the grass over her feet is taken off by the mask her own sprite wears (`uGrass`), and a trunk, a fence or a wall by a mask of her body less those
@@ -149,6 +152,7 @@ export function gradeBetween(a: GradeRow | undefined, b: GradeRow | undefined, t
     hue: mixN(a.hue, b.hue, t) as [number, number, number],
     chroma: mixN(a.chroma, b.chroma, t) as [number, number, number],
     water: waterBetween(a.water, b.water, t),
+    own: mix(a.own, b.own, t),
   };
 }
 
@@ -265,7 +269,7 @@ export function applyGrade(c: readonly [number, number, number], g: GradeRow, po
   if (g.water[0] > 0) v = waterBand(c, v, g.water);
   const pw = clamp01(pool);
   v = v.map((x) => clamp01(x * (1 + g.pool * pw * pw * (3 - 2 * pw))));
-  const keep = figureKeep(c, body);
+  const keep = figureKeep(c, body) * g.own;
   return [mix(mix(c[0], v[0]!, g.k), c[0], keep), mix(mix(c[1], v[1]!, g.k), c[1], keep), mix(mix(c[2], v[2]!, g.k), c[2], keep)];
 }
 
@@ -354,6 +358,7 @@ uniform vec3 uShadow;
 uniform vec3 uLight;
 uniform float uFlash;
 uniform vec4 uFig;
+uniform float uOwn;
 uniform sampler2D uBody;
 uniform vec4 uBox;
 uniform vec4 uCut;
@@ -431,7 +436,7 @@ void main () {
   }
   float cmax = max(c.r, max(c.g, c.b));
   float csat = cmax > 0.0 ? (cmax - min(c.r, min(c.g, c.b))) / cmax : 0.0;
-  float keep = body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
+  float keep = uOwn * body * smoothstep(${FIGURE_KEEP.satMin}, ${FIGURE_KEEP.satFull}, csat) * step(c.g, c.r) * step(c.b, c.g);
   vec3 graded = mix(mix(c, v, uCurve.w), c, keep);
   gl_FragColor = vec4(mix(graded, vec3(1.0), uFlash) * src.a, src.a);
 }

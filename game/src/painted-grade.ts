@@ -110,6 +110,7 @@ export function installGrade(game: Phaser.Game): boolean {
           p.setUniform('uShadow', [...g.shadow]);
           p.setUniform('uLight', [...g.light]);
           p.setUniform('uFlash', c.flash);
+          p.setUniform('uOwn', g.own);
           p.setUniform('uFig', [c.fig[0], c.fig[1], g.pool, c.aspect]);
           // the secondary: the shifts in radians and a flag (off when every band is neutral, so the shader skips it), then each band's gain less one
           const on = g.hue.some((h) => h !== 0) || g.chroma.some((x) => x !== 1);
