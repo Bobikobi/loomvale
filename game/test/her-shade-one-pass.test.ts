@@ -64,3 +64,68 @@ describe('the one pass lays the same shadow as the spans did, to the byte', () =
     expect(differs(herShade(b.r, nightSun(0, 0.8, 0.94), b.mask, 1.8), was)).not.toBe('');
   });
 });
+
+describe('a standing thing sweeps an oval footprint, so a light level with it lays no bar under its roots', () => {
+  // roots 40 px wide under a trunk of 8
+  const w = 40;
+  const h = 30;
+  const mask = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y >= h - 6 || Math.abs(x - 19.5) < 4) mask[y * w + x] = 1;
+  const r = { x: 100, y: 50, w, h, count: mask.reduce((a, b) => a + b, 0), lying: false };
+  /** how many texels of each ground row the shadow of a sun takes, by the land's row */
+  const rows = (oval: boolean, turn: number): Map<number, number> => {
+    const sh = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0, undefined, false, oval)!;
+    return new Map(Array.from({ length: sh.h }, (_, j) => [sh.y + j, sh.s.subarray(j * sh.w, (j + 1) * sh.w).filter((v) => v > 0).length]));
+  };
+
+  test('level with it the first and last rows are narrower than the middle, which stays as wide as the block', () => {
+    const block = [...rows(false, 0).values()];
+    const oval = [...rows(true, 0).values()];
+    expect(new Set(block).size).toBe(1);
+    expect(oval.length).toBe(block.length);
+    expect(Math.max(...oval)).toBeGreaterThanOrEqual(block[0]! - 2);
+    for (const end of [oval[0]!, oval[oval.length - 1]!]) expect(end).toBeLessThan(block[0]! * 0.65);
+  });
+
+  /** the share at a texel of the land, 0 outside the shadow's box */
+  const at = (sh: NonNullable<ReturnType<typeof herShade>>, x: number, y: number): number => (x < sh.x || y < sh.y || x >= sh.x + sh.w || y >= sh.y + sh.h ? 0 : sh.s[(y - sh.y) * sh.w + x - sh.x]!);
+
+  test('from every side each of its texels lies in the block', () => {
+    for (let turn = 0; turn < 16; turn++) {
+      const block = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0)!;
+      const oval = herShade(r, nightSun(turn, 0.5, 1, true), mask, 0, undefined, false, true)!;
+      let out = 0;
+      for (let y = oval.y; y < oval.y + oval.h; y++) for (let x = oval.x; x < oval.x + oval.w; x++) if (at(oval, x, y) > 0 && at(block, x, y) === 0) out++;
+      expect(out, `turn ${turn}`).toBe(0);
+    }
+  });
+
+  test('two posts far apart keep each its own foot, as one post alone does', () => {
+    const two = new Uint8Array(w * h);
+    const one = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x < 3 || x >= w - 3) two[y * w + x] = 1;
+      if (x < 3) one[y * w + x] = 1;
+    }
+    // straight away from the light, so the posts' shadows never meet
+    const sun = nightSun(4, 0.5, 1, true);
+    const both = herShade({ ...r, count: 6 * h }, sun, two, 0, undefined, false, true)!;
+    const alone = herShade({ ...r, count: 3 * h }, sun, one, 0, undefined, false, true)!;
+    for (let y = both.y; y < both.y + both.h; y++) for (let x = r.x - 2; x < r.x + 6; x++) expect(at(both, x, y), `${x},${y}`).toBe(at(alone, x, y));
+  });
+
+  test('its far end still runs down to nothing under a light from the corner', () => {
+    // a wide top row, so the end of the shadow is wide
+    const flag = new Uint8Array(mask);
+    for (let y = 0; y < 5; y++) flag.fill(1, y * w, (y + 1) * w);
+    const sun = nightSun(2, 1, 1, true);
+    const sh = herShade({ ...r, count: flag.reduce((a, b) => a + b, 0) }, sun, flag, 0, undefined, false, true)!;
+    let far = -Infinity;
+    let end = 99;
+    for (let y = 0; y < sh.h; y++) for (let x = 0; x < sh.w; x++) {
+      const v = sh.s[y * sh.w + x]!;
+      if (v > 0 && x + y > far) [far, end] = [x + y, v];
+    }
+    expect(end).toBeLessThanOrEqual(2);
+  });
+});

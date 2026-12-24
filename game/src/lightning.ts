@@ -72,6 +72,8 @@ export class LightningClock {
   private upcoming: ThunderStrike | undefined;
   private active: ActiveStrike | undefined;
   private flashAfter = -Infinity;
+  /** how many thunders have come so far, heard or muted: whoever stands outside answers one when this grows */
+  rolls = 0;
 
   get nextStrike(): ThunderStrike | undefined {
     return this.upcoming;
@@ -111,6 +113,7 @@ export class LightningClock {
     const { strike, strokes, started } = active;
     const strikeTime = strike.atMs + (now - started);
     if (strikeTime >= strike.soundAtMs) {
+      this.rolls++;
       this.active = undefined;
       return { lift: 0, thunder: active.thunder ? strike : undefined };
     }

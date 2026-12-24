@@ -14,6 +14,8 @@ export const GROUND_COVER = new Set(['grass', 'tuft', 'fern', 'plant', 'flower']
  * other piece of a painting (a house, a stall, a sign; the split's `rock` is also its lamp posts, logs and low walls) is built or lies there and takes the pool whole.
  */
 export const GROWN = new Set([...LEANS, ...GROUND_COVER, 'dead-tree']);
+/** The painted kinds that stand on spread roots: by night their shadow starts from an oval foot (pool-casters.ts herShade), every other piece's from its whole straight foot. A bush, a stump and a snag are not among them. */
+export const ROOTED = new Set(['fir', 'tree', 'oak', 'pine', 'dead-tree']);
 /** the kinds the split writes for one tree each (private #44 H): most stand 80-110 art px, under the 120 of the old wood-mass pieces */
 export const ONE_TREE = new Set(['oak', 'pine']);
 /** stone and ground the land stands on: they stand in the morning fog, however tall (a cliff or a terrace was a 'rock' piece before the split) */

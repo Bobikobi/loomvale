@@ -74,6 +74,7 @@ function harness({ omitAltSide = false } = {}) {
   if (omitAltSide) delete sprites[idle(alt, 'left')];
   const ready = new Set(Object.keys(sprites));
   const b = {
+    resources: {},
     params, sprites, map: { id: 'test/valley' }, races: { [race]: { sprite: walk(base), sprite_alt: walk(alt), home: [] } },
     items: { 'test/top': { wear: { set: 'test/coat' } }, 'test/legs': { wear: { set: 'test/coat' } } },
   } as unknown as Bundle;

@@ -5521,6 +5521,43 @@
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
             },
+            "treat": {
+              "additionalProperties": false,
+              "description": "One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.",
+              "type": "object",
+              "required": [
+                "item",
+                "offer",
+                "given",
+                "full"
+              ],
+              "properties": {
+                "item": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The food given, one of it: a dish that heals and never hurts.",
+                  "type": "string"
+                },
+                "offer": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said while it still waits for the player: that it is free, that it is one, and that the next has a price."
+                },
+                "given": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said as the player eats it."
+                },
+                "full": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said in place of the offer while the player's health is full: it waits for them."
+                }
+              }
+            },
             "home": {
               "additionalProperties": false,
               "description": "The character's house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player's.",

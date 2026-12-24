@@ -109,7 +109,7 @@ import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, typ
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, GROWN, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -2603,6 +2603,11 @@ export class PaintedMount {
     return o !== undefined && !GROWN.has(o.kind);
   }
 
+  /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
+  pieceIsRooted(i: number): boolean {
+    return ROOTED.has(this.spriteObj[i]?.kind ?? '');
+  }
+
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
@@ -3057,6 +3062,8 @@ export class PaintedMount {
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
         this.pieceAlpha.delete(i);
+        // a piece that showed nothing is asked again of the next sheet: it may be drawn there
+        if (this.pieceMapsOf.get(i) === null) this.pieceMapsOf.delete(i);
         this.piecesVersion++;
         this.mist?.forget(i);
         this.standingFull = true;
@@ -4641,6 +4648,11 @@ export class PaintedMount {
     const n = o.w * o.h;
     const alpha = new Uint8Array(n);
     for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
+    // a piece taken out of the painting keeps its place in the list and shows nothing (the well and the sign the kit draws): it is no body, and the night's light spends no turn on it
+    if (!alpha.some((a) => a >= 128)) {
+      this.pieceMapsOf.set(i, null);
+      return undefined;
+    }
     const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
     const glass = this.glassOf(i, o.w, o.h, colour);

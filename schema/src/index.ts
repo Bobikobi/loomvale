@@ -725,6 +725,21 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    treat: Type.Optional(
+      Type.Object(
+        {
+          item: { ...Id, description: 'The food given, one of it: a dish that heals and never hurts.' },
+          offer: { ...Text, description: 'Said while it still waits for the player: that it is free, that it is one, and that the next has a price.' },
+          given: { ...Text, description: 'Said as the player eats it.' },
+          full: { ...Text, description: 'Said in place of the offer while the player\'s health is full: it waits for them.' },
+        },
+        {
+          additionalProperties: false,
+          description:
+            'One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.',
+        },
+      ),
+    ),
     home: Type.Optional(
       Type.Object(
         {

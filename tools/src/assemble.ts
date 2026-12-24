@@ -886,6 +886,11 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.treat) {
+      item(id, 'npc.treat.item', n.treat.item);
+      const dish = b.items[n.treat.item];
+      if (dish && (dish.kind !== 'food' || !dish.food || dish.food.satiety < 1 || (dish.food.hurt ?? 0) > 0)) err(id, 'npc.treat.item', `"${n.treat.item}" is no dish that heals: a free dish is a food, and never one that hurts`);
+    }
     if (n.home) {
       if (n.home.when) when(id, 'npc.home.when', n.home.when);
       // the line fits one box (G14)
