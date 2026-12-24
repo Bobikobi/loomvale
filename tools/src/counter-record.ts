@@ -1,15 +1,20 @@
 /**
- * The recorder of the counter gate (tools/src/counter-gate.ts): one browser, one load of the painted page, every scene walked through inside it.
+ * The recorder of the counter gate (tools/src/counter-gate.ts): every scene on a fresh load of the painted page.
  *
- * The page is loaded once (the load is most of the minutes, and the painted page's first settle is several of them); then for each scene she is set down at its place
- * (the session's own position and the body's, the way a load puts her), the hour is set, the light she holds is lit, and a fixed number of frames is recorded under the stepped clock
+ * A scene has a page of its own because a page keeps what the scenes before it loaded and lit: town-noon counted after two night scenes read 456 draws and 853 binds, alone 448 and 835
+ * (24.12), so a count would hang on the order of the list. Once the page has settled she is set down at its place
+ * (`placeScript`: the session, the body and the drawn figure, which the view follows), the hour is set, the light she holds is lit, and a fixed number of frames is recorded under the stepped clock
  * (stepped-clock.ts): every frame is one step of 1000/60 ms of game time, so what a frame draws does not depend on how fast the machine runs, and the counters of a frame (draw calls,
  * texture binds, framebuffers made) are those of the same moment of game time on every run.
  *
- * The clock is stepped from the first scene's first frame on, so the second scene's hour and light come in by stepping (`until`), not by waiting for the page's own frames.
+ * A scene is refused when the middle of the view is not at its place (`viewFault`), before its frames and after them: the counts are of what the view holds, so a view left at the waking
+ * place counts that place under every scene's name. It is refused too when the land in the view is not all loaded (`landIn`, `GROUND_IN`): bare land draws less.
+ *
+ * The clock is stepped from the scene's first frame on, so its land, hour and light come in by stepping (`until`), not by waiting for the page's own frames.
  */
 import { resolve } from 'node:path';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
+import { T } from '../../game/src/config';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import type { Viewport } from '../../game/e2e/cdp';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
@@ -50,14 +55,14 @@ const READ = '(() => { window.__feel.stop = true; const f = window.__feel; retur
 
 const step = (page: Pick<Page, 'eval'>, n = 1): Promise<unknown> => page.eval(`(() => { for (let i = 0; i < ${n}; i++) window.__step(${STEP_MS}); return 1; })()`);
 
-/** Steps the clock until `js` is true (at most `UNTIL_STEPS`), a beat of real time between steps so the workers and uploads get their turn. */
-async function until(page: Pick<Page, 'eval'>, js: string, what: string): Promise<number> {
-  for (let i = 0; i < UNTIL_STEPS; i++) {
+/** Steps the clock until `js` is true (at most `most` steps), a beat of real time between steps so the workers and uploads get their turn. */
+async function until(page: Pick<Page, 'eval'>, js: string, what: string, most = UNTIL_STEPS): Promise<number> {
+  for (let i = 0; i < most; i++) {
     if (await page.eval<boolean>(js)) return i;
     await step(page);
     await sleep(20);
   }
-  throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: ${what}`);
+  throw new SceneFault(`did not come in within ${most} steps: ${what}`);
 }
 
 /** What the scene holds now: its display objects (all, shown), each queue of the painted page's busy sum and whether each standing job is out. */
@@ -83,7 +88,72 @@ async function drain(page: Pick<Page, 'eval'>): Promise<number> {
   return DRAIN_STEPS;
 }
 
-/** Every scene of the list recorded in one page. A scene that did not take, or a recording short of frames, throws a FeelRunError naming it. */
+/**
+ * She is set down on a tile: the session, the saved place, then the world's own `placePlayer`, which moves the body AND draws the figure there. The body alone (`body.place`) leaves the figure
+ * and the view where they were, because a frame in which she does not walk draws neither. Not `teleport` (game/e2e/teleport.ts): it waits for the page's own frames, and here the clock is stepped.
+ */
+export const placeScript = (at: readonly [number, number]): string =>
+  `(() => { const g = window.__game; g.session.pos = [${at[0]}, ${at[1]}]; g.session.state.player.at = [${at[0]}, ${at[1]}]; g.world.placePlayer(${at[0]}, ${at[1]}); return 1; })()`;
+
+/** Where the view is, in world px (`T` a tile): its middle, its size and the bounds the camera is held in. */
+export interface ViewAt {
+  middle: [number, number];
+  size: [number, number];
+  /** x, y, width, height */
+  bounds: [number, number, number, number];
+}
+export const VIEW_AT = `(() => { const c = window.__game.world.cameras.main, v = c.worldView, b = c.getBounds(); return { middle: [v.centerX, v.centerY], size: [v.width, v.height], bounds: [b.x, b.y, b.width, b.height] }; })()`;
+
+/** How far, in world px, the view's middle may stand from where it belongs: half a tile, so the next tile's view is refused. */
+export const VIEW_SLACK = T / 2;
+
+/** Why the view is not at the scene's tile, or undefined when it is: its middle belongs on the figure's foot there, or as near as the map's edge lets the camera come. */
+export function viewFault(v: ViewAt, at: readonly [number, number]): string | undefined {
+  // her foot: the tile's middle and half a tile down (world.ts drawBody)
+  const foot = [(at[0] + 0.5) * T, (at[1] + 0.5) * T + T / 2];
+  const want = foot.map((f, i) => {
+    const low = v.bounds[i]! + v.size[i]! / 2;
+    const high = v.bounds[i]! + v.bounds[i + 2]! - v.size[i]! / 2;
+    return Math.max(low, Math.min(high, f));
+  });
+  // written so a number that did not come (NaN) is a fault too
+  if (want.every((w, i) => Math.abs(v.middle[i]! - w) <= VIEW_SLACK)) return undefined;
+  return `the middle of the view is at ${v.middle.map(Math.round).join(',')}, not at ${want.map(Math.round).join(',')} (tile ${at.join(',')}): the frames would be counted at another place`;
+}
+
+/**
+ * The land under the view is all here: a streamed land's units in view are lit and every layer of the units it holds for the view is laid, the relief too (it comes after the first layers).
+ * A scene's place can lie in a unit the page has not loaded yet, and `BUSY` does not count what is still on its way.
+ */
+export const GROUND_IN = `(() => { const st = window.__painted.stream; if (!st) return true; const near = new Set(st.pinnedKeys()); return st.standingLit() && st.units.every((u) => !near.has(u.ux + ',' + u.uy) || u.layers.every((l) => st.state('painted:' + l.name + '@' + u.ux + ',' + u.uy) === 'resident')); })()`;
+/** The land is here and what is made of it once (its shade, its cover, its water and fog) is made too. */
+export const GROUND_DONE = `(${GROUND_IN} && window.__painted.deferredDone())`;
+/** The layers of the view's land that are not laid, for the refusal's own words. */
+export const GROUND_OUT = `(() => { const st = window.__painted.stream; if (!st) return ''; const near = new Set(st.pinnedKeys()); return st.units.filter((u) => near.has(u.ux + ',' + u.uy)).flatMap((u) => u.layers.map((l) => 'painted:' + l.name + '@' + u.ux + ',' + u.uy)).filter((k) => st.state(k) !== 'resident').map((k) => k + ' ' + st.state(k)).join(', ') || 'the units in view are not lit'; })()`;
+/** The most steps the land of a new place may take: a unit's pictures are laid a band a step. */
+export const GROUND_STEPS = 1500;
+
+/**
+ * Waits until the view stands at the scene's place and then until the land there is all in; the steps both took. In this order: the camera follows her at the end of a step and the land's
+ * stream reads the camera's place in the next one, and the first steps after the clock is taken may run no frame at all, so the land asked about too early is the old place's.
+ */
+export async function landIn(page: Pick<Page, 'eval'>, at: readonly [number, number], scene: string, most = GROUND_STEPS): Promise<number> {
+  let steps = 0;
+  while (viewFault(await page.eval<ViewAt>(VIEW_AT), at)) {
+    if (steps++ >= UNTIL_STEPS) throw new SceneFault(`did not come in within ${UNTIL_STEPS} steps: the view at the place of ${scene}`);
+    await step(page);
+    await sleep(20);
+  }
+  await step(page, 2);
+  try {
+    return steps + 2 + (await until(page, GROUND_DONE, `the land at the place of ${scene}`, most));
+  } catch (err) {
+    if (!(err instanceof SceneFault)) throw err;
+    throw new SceneFault(`${err.message} (${(await page.eval<boolean>(GROUND_IN)) ? 'its layers are all in, what is made of them is not' : await page.eval<string>(GROUND_OUT)})`);
+  }
+}
+
+/** Every scene of the list recorded, each in a page of its own. A scene that did not take, or a recording short of frames, throws a FeelRunError naming it. */
 export async function recordCounters(o: CounterOptions): Promise<Record<string, FeelLog>> {
   const label = o.label ?? 'counters';
   if (!Number.isInteger(o.frames) || o.frames < MIN_FRAMES) throw new FeelRunError(`frames must be a whole number of at least ${MIN_FRAMES}`);
@@ -93,11 +163,10 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
   } catch (err) {
     throw new FeelRunError((err as Error).message);
   }
-  // a page has one query (its weather and cloud), so scenes whose queries differ (the clear ones and the rain one) are recorded one page a query, in the order given
-  const queries = new Set(scenes.map((s) => s.query));
-  if (queries.size > 1) {
+  // a page keeps what the scenes before it loaded and lit, so each scene is counted on a fresh one, in the order given
+  if (scenes.length > 1) {
     const merged: Record<string, FeelLog> = {};
-    for (const q of queries) Object.assign(merged, await recordCounters({ ...o, scenes: scenes.filter((s) => s.query === q).map((s) => s.name) }));
+    for (const s of scenes) Object.assign(merged, await recordCounters({ ...o, scenes: [s.name] }));
     return merged;
   }
   const query = scenes[0]!.query;
@@ -134,8 +203,13 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       };
       const tile = await placeTile(page, scene.place);
       const at = tile ?? (await page.eval<[number, number]>(`(() => { const s = __e2e.slot('core/town-square'); return [s.x + Math.floor(s.w / 2), s.y + Math.floor(s.h / 2)]; })()`));
-      await page.eval(`(() => { const g = window.__game, t = ${JSON.stringify(at)}; g.session.pos = [t[0], t[1]]; g.session.state.player.at = [t[0], t[1]]; g.world.body.place(t); return 1; })()`);
+      const holdsPlace = async (when: string): Promise<void> => {
+        const away = viewFault(await page.eval<ViewAt>(VIEW_AT), at);
+        if (away) throw new SceneFault(`the scene ${scene.name} did not take, ${when}: ${away}`);
+      };
+      await page.eval(placeScript(at));
       lap('place', await until(page, `(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, `the body at the place of ${scene.name}`));
+      lap('land', await landIn(page, at, scene.name));
       await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
       lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
       if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
@@ -150,9 +224,12 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       lap('warm', o.warmSteps ?? WARM_STEPS);
       // what stands in the page after the warm-up, printed so two runs whose counts differ can be told apart by what they hold
       phases.push(`census ${await page.eval<string>(CENSUS)}`);
+      await holdsPlace('before its frames');
+      if (!(await page.eval<boolean>(GROUND_IN))) throw new SceneFault(`the scene ${scene.name} did not take: the land in its view is not all loaded (${await page.eval<string>(GROUND_OUT)})`);
       await page.eval(RECORDER);
       await step(page, o.frames + 2);
       const cap = await page.eval<Capture>(READ);
+      await holdsPlace('after its frames');
       const log = buildLog(cap, { load_avg: 0, screen_h_px: (o.viewport ?? DESKTOP_1080).height, scene: scene.name });
       const fault = framesFault(log, o.frames);
       if (fault) throw new FeelRunError(`${scene.name}: ${fault}`);

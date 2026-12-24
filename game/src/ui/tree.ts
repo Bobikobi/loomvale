@@ -22,6 +22,7 @@ import { ATTRIBUTE_MAX } from '../text';
 import { TREE_GAP, TRUNK_RADIUS, layoutTree, type Box, type PlacedNode, type TreeLayout } from '../treelayout';
 import { COMBAT_SPOKES } from '../treeplanned';
 import { HUB_AT, HUB_RADIUS, SPOKE_LENGTH, TRUNK_FADE, lookOf, nodeState, sceneFor, schoolArc, spokeAngles, type NodeState } from '../treelook';
+import { boxesMeet } from '../signature';
 import { button, h, sprite } from './dom';
 import { paintCentre, paintGhost, paintHub, paintLine, paintLock, paintMedallion, readColours } from './tree-paint';
 import { loadScene, runScene, type SceneRun } from './tree-scene';
@@ -692,6 +693,20 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     redraw();
   });
 
+  // the opening view of a phone sets no spoke's name under the zoom buttons: the tree stands that much higher
+  const clearTools = () => {
+    const tools = page.querySelector('.tree-tools')?.getBoundingClientRect();
+    if (!tools) return;
+    let lift = 0;
+    for (const label of spokeLabels) {
+      const r = label.getBoundingClientRect();
+      if (boxesMeet({ l: r.left, t: r.top, r: r.right, b: r.bottom }, { l: tools.left, t: tools.top, r: tools.right, b: tools.bottom })) lift = Math.max(lift, r.bottom - tools.top + 6);
+    }
+    if (!lift) return;
+    cam.y += lift / px();
+    redraw();
+  };
+
   // the first look: the whole tree on a computer; on a phone the trunk and the first nodes, at a size a finger can take
   // (its own flag, not vw === 0: a draw the scene asks for may have measured the view before the observer's first call)
   let observed = false;
@@ -713,6 +728,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     }
     run?.resize();
     draw();
+    if (first && fresh && !wide) clearTools();
     if (first && memo.keys && memo.touched) pool.get(memo.touched)?.el.focus({ preventScroll: true });
   });
   ro.observe(view);

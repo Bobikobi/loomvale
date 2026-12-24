@@ -7,7 +7,7 @@
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
- * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
+ * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, or up to its own number for a sheet a decision entry names (`clip-gate-known.ts`), and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
@@ -52,10 +52,12 @@
  *                                A non-empty string or `--compare` is only for body none. For a body clip,
  *                                `--no-reference "<why>"` always records the reason and fails the check.
  *                                A clip in which the figure walks but which is about something else (a mist, a light) gives
- *                                { about, beside, builds: { today, ours } } instead: what it is about, the other clip of the pair
+ *                                { about, beside, builds: { today, ours }, steps? } instead: what it is about, the other clip of the pair
  *                                (today's game on the same walk) and the folders of the two builds, from the clip's folder. The gate
  *                                holds every walk sheet of both builds to origin/develop; one that differs, or a gait in `about`, fails.
- *                                See `clip-gate-subject.ts`.
+ *                                `steps` is the 60 frames a second log of the clip beside it: a shipped walk that slides a foot more than
+ *                                the bar of `step-slip` is then held to today's game. Both logs carry `build`, the sha of the build
+ *                                they were taken on (`buildSha`). See `clip-gate-subject.ts`.
  *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
  *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
  *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
@@ -79,8 +81,9 @@ import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
+import { knownSlipOf } from './clip-gate-known.js';
 import { checkSteps, type StepInputs } from './clip-gate-steps.js';
-import { checkSubject, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
+import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -954,13 +957,17 @@ export function main(argv: string[]): number {
   let view: ReturnType<typeof resolveView> = {};
   let feelText: string | undefined;
   const steps: StepInputs = {};
+  let cells: Buffer | undefined;
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
     if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
-    if (flags.sheet !== undefined) steps.sheet = PNG.sync.read(readFileSync(resolve(from, flags.sheet)));
+    if (flags.sheet !== undefined) {
+      cells = readFileSync(resolve(from, flags.sheet));
+      steps.sheet = PNG.sync.read(cells);
+    }
     if (flags.steps !== undefined) steps.log = readFileSync(resolve(from, flags.steps), 'utf8');
     if (flags['cell-width'] !== undefined) steps.cellWidth = Number(flags['cell-width']);
     info = probe(clip);
@@ -977,9 +984,13 @@ export function main(argv: string[]): number {
   const body = flags.body ?? meta?.body;
   const stepped = readsSteps(meta, body, view.view);
   const hold = body?.startsWith('figure-') && (view.view === 'front' || view.view === 'back') && meta?.flight === undefined ? body : undefined;
+  // judged before the feet: only a walk proved to be develop's own is held to today's game
+  const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
+  const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
+    ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
-    checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body)), ...checkClip(info), ...(feel?.checks ?? []),
+    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
+    ...compared, ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
   const record = {

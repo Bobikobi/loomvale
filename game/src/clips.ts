@@ -133,20 +133,14 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
 }
 
 /**
- * Where the drawn hand is `elapsed` ms into the clip, in sheet pixels: the point of the frame that shows, gliding in a straight line to
- * the next frame's point, so what the hand holds moves with it and not in steps. Past the last point it stays on it. Nothing when the
- * clip names no hand (or it is not begun).
+ * Where the drawn hand is `elapsed` ms into the clip, in sheet pixels: the point of the frame that shows. The drawing stands still for the whole of a frame, so what the hand
+ * holds stands with it: gliding toward the next point took a torch off a hand still hanging down. Past the last point it stays on it. Nothing when the clip names no hand (or
+ * it is not begun).
  */
 export function handAt(found: Pick<Found, 'hand' | 'frame_ms'>, elapsed: number): readonly [number, number] | undefined {
   const pts = found.hand;
   if (!pts || pts.length === 0 || !(found.frame_ms > 0) || !(elapsed >= 0)) return undefined;
-  const at = elapsed / found.frame_ms;
-  const i = Math.floor(at);
-  if (i >= pts.length - 1) return pts[pts.length - 1]!;
-  const a = pts[i]!;
-  const b = pts[i + 1]!;
-  const u = at - i;
-  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  return pts[Math.min(pts.length - 1, Math.floor(elapsed / found.frame_ms))]!;
 }
 
 export interface ToolHand {
@@ -243,6 +237,12 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 const JOG_RATE_IN_RUN = 0.5;
 
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
+const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+
+/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
+export function isGaitSheet(info: ClipSprite | undefined): boolean {
+  return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
+}
 
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
@@ -335,9 +335,23 @@ export type ClipTrace =
   | { e: 'end'; at: number }
   | { e: 'release'; key: string | undefined; frame: number | undefined; due: number; at: number };
 
+/** A clip that was started, and what its start asked for. */
+interface ClipRun {
+  found: Found;
+  start: number;
+  lasts?: number;
+  stretch?: boolean;
+  hold?: { at: number; ms: number };
+  tool?: { item: string; hand: ToolHand };
+}
+
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number }; tool?: { item: string; hand: ToolHand } } | null = null;
+  private run: ClipRun | null = null;
+  /** The work clip that `run` was laid over (`cover`): it keeps its own start, so it comes back at the frame it would have reached. */
+  private below: ClipRun | null = null;
+  /** `run` was laid over the work (`cover`), with or without a work clip under it. */
+  private laid = false;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -354,6 +368,8 @@ export class ClipPlayer {
 
   /** Begins a clip at `now`; one already playing is replaced, so a new blow restarts the swing. */
   start(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    this.below = null;
+    this.laid = false;
     this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}),
       ...(tool === undefined ? {} : { tool: { item: tool, hand: { point: [0, 0], angle: 0, layer: 'behind' } } }) };
     this.shown = -1;
@@ -367,23 +383,62 @@ export class ClipPlayer {
     if (this.run) this.run.hold = { at, ms: holdMs };
   }
 
+  /** Plays a clip once over the work under way, whose own clip (when it has one) goes on under it and shows again when this one ends. */
+  cover(found: Found, now: number): void {
+    const below = this.run;
+    this.start(found, now);
+    this.below = below;
+    this.laid = true;
+  }
+
+  /** Whether a clip is laid over the work's. */
+  get covering(): boolean {
+    return this.laid;
+  }
+
+  /** The work's next unit begins under the clip laid over it, which plays on; the new unit's shows after it. */
+  startBelow(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    const over = this.run;
+    this.start(found, now, lasts, stretch, tool);
+    this.below = this.run;
+    this.run = over;
+    this.laid = true;
+  }
+
+  /** Ends the clip laid over the work's, or the only one. */
+  uncover(): void {
+    this.run = this.below;
+    this.below = null;
+    this.laid = false;
+    this.shown = -1;
+  }
+
+  /** The work is over: its clip ends, and one laid over it plays on. */
+  endWork(): void {
+    if (this.laid) this.below = null;
+    else this.run = null;
+  }
+
   /** Ends the clip without a word: the caller puts the figure back. */
   stop(): void {
     this.run = null;
+    this.below = null;
+    this.laid = false;
   }
 
   /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
   frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
+    const sceneNow = now;
     if (r.tool) now = workTick;
     let age = now - r.start;
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
-      this.run = null;
+      this.uncover();
       this.trace?.push({ e: 'end', at: now });
-      return undefined;
+      return this.run ? this.frameAt(sceneNow, workTick) : undefined;
     }
     if (this.trace && frame !== this.shown) this.trace.push({ e: 'frame', frame, at: now });
     this.shown = frame;

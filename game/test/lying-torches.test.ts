@@ -5,9 +5,8 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type State, type Tile, newState, step } from '@game/kernel';
 import { loadPixelBundle } from '../../tools/test/helpers/world';
-import { flameSheetOf } from '../src/held-torch';
 import type { Light, LightLayer } from '../src/light-layer';
-import { LYING_TURN, LyingTorches, flameFoot } from '../src/scenes/lying-torches';
+import { LYING_TURN, LyingTorches, TORCH_FLAME_SHEET, TORCH_SHEET, flameFoot } from '../src/scenes/lying-torches';
 import { stoneMotion } from '../src/stone-art';
 import { torchTargetAt } from '../src/torch-target';
 import { describe as eventText } from '../src/text';
@@ -103,12 +102,18 @@ describe('the torch on the ground', () => {
     made.length = 0;
     const lights: Light[] = [];
     const light = { add: (l: Light) => { const kept = { ...l, on: true }; lights.push(kept); return kept; } } as unknown as LightLayer;
-    const scene = { textures: { exists: () => true } } as never;
-    return { lights, torches: new LyingTorches(scene, 1, light, true) };
+    const shadows: Piece[] = [];
+    const ellipse = (x: number, y: number) => {
+      const o = { alive: true, x, y, setDepth: (depth: number) => Object.assign(o, { depth }), destroy: () => { o.alive = false; } };
+      shadows.push(o);
+      return o;
+    };
+    const scene = { textures: { exists: () => true }, add: { ellipse } } as never;
+    return { lights, shadows, torches: new LyingTorches(scene, 1, light, true) };
   }
 
   test('it is drawn and lights exactly while it burns, and its light is used again for the next one', () => {
-    const { lights, torches } = layer();
+    const { lights, shadows, torches } = layer();
     const s = thrown();
     const { at, until } = s.player.torches![0]!;
     torches.frame(s, until - 1, 0, 5, () => true);
@@ -117,8 +122,12 @@ describe('the torch on the ground', () => {
     const pool = torches.poolLights()[0]!;
     expect([Math.floor(pool.x / 16), Math.floor(pool.y / 16)]).toEqual(at);
     expect(lights[0]).toMatchObject({ kind: 'fire', on: true, ground: false });
+    // its shadow lies under the stick, and goes with it
+    expect(shadows).toEqual([expect.objectContaining({ alive: true, x: (at[0] + 0.5) * 16 - 0.125, y: (at[1] + 0.5) * 16 + 0.625 })]);
+    expect(shadows[0]!.depth!).toBeLessThan(1);
     torches.frame(s, until, 0, 5, () => true);
     expect(made.filter((o) => o.alive)).toHaveLength(0);
+    expect(shadows[0]!.alive).toBe(false);
     expect(torches.poolLights()).toEqual([]);
     expect(lights[0]!.on).toBe(false);
     torches.frame(s, until - 1, 0, 5, () => true);
@@ -140,8 +149,8 @@ describe('the torch on the ground', () => {
     const air = { x: 40, y: 20, turn: 0, ground: 36, share: 1, depth: 46 };
     torches.frame(s, s.tick, 0, 5, () => false, [air]);
     // the stick in the air is the stones' own picture (stones.ts); here only its flame is made
-    expect(made.filter((o) => o.alive)).toEqual([expect.objectContaining({ x: 40, y: 17.625 })]);
-    expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', x: 40, y: 36, high: 18.375, share: 1 })]);
+    expect(made.filter((o) => o.alive)).toEqual([expect.objectContaining({ x: 40, y: 18.625 })]);
+    expect(torches.poolLights()).toEqual([expect.objectContaining({ kind: 'torch', x: 40, y: 36, high: 17.375, share: 1 })]);
     const seed = torches.poolLights()[0]!.seed;
     torches.frame(s, s.tick, 0, 5, () => true, []);
     expect(made.filter((o) => o.alive)).toHaveLength(2);
@@ -177,12 +186,12 @@ describe('the torch on the ground', () => {
   test('its flight ends in the turn it lies in, and the flame stands over the head whichever way it points', () => {
     const flight = stoneMotion({ size: 'small', from: [2, 2], touch: [6, 2], at: [7, 2], ms: 900, restTurn: LYING_TURN });
     expect(Math.cos(flight.at(900).spin - LYING_TURN)).toBeCloseTo(1);
-    expect(flameFoot(0, 0, 0, 1)).toEqual({ x: 0, y: -9.5 });
-    expect(flameFoot(0, 0, LYING_TURN, 1).x).toBeCloseTo(7.5);
-    expect(flameFoot(0, 0, LYING_TURN, 1).y).toBeCloseTo(-2);
+    expect(flameFoot(0, 0, 0, 1)).toEqual({ x: 0, y: -5.5 });
+    expect(flameFoot(0, 0, LYING_TURN, 1).x).toBeCloseTo(4);
+    expect(flameFoot(0, 0, LYING_TURN, 1).y).toBeCloseTo(-1.5);
   });
 
-  test('every race has a flame sheet in the kit', () => {
-    for (const race of Object.keys(b.races)) expect(b.sprites[`core/base-kit:props/${flameSheetOf(race.split('/').pop()!)}`]).toBeDefined();
+  test('its picture and its flame are in the kit', () => {
+    for (const sheet of [TORCH_SHEET, TORCH_FLAME_SHEET]) expect(b.sprites[sheet], sheet).toBeDefined();
   });
 });

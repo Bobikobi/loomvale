@@ -4,8 +4,9 @@
  * a door moves only while it is off its want, and a frame's image changes only when the swing crosses into another frame.
  */
 import * as Phaser from 'phaser';
-import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
+import { DOOR_FLOOR, FALLBACK_INSIDE, LEAF_FRAMES, fitRoom, frameOf, glowFrame, insideOf, leafFrame, leafWidth, openingCols, openingRows, swing, type DoorFloor, type RoomDoor, type RoomPicture } from './door-leaf';
 import { houseView, roomPicture } from './door-room';
+import type { PoolRoom } from './painted-pool';
 import { PANE_GLOW } from './window-glow';
 
 const ART = 4;
@@ -71,9 +72,12 @@ export class PaintedDoors {
     for (const e of this.entries) if (e.door.tile[0] === tile[0] && e.door.tile[1] === tile[1]) e.want = open;
   }
 
-  /** Every door's want at once: the room door of the given tile open, the rest closed (a door with no room is never opened by this). */
-  wantOnly(tile: readonly [number, number] | undefined): void {
-    for (const e of this.entries) e.want = !!tile && e.door.room && e.door.tile[0] === tile[0] && e.door.tile[1] === tile[1];
+  /** Every door's want at once: the room door of the given tile open, and the one a character is walking through (`theirs`), the rest closed (a door with no room is never opened by this). */
+  wantOnly(tile: readonly [number, number] | undefined, theirs?: readonly [number, number]): void {
+    for (const e of this.entries) {
+      const [x, y] = e.door.tile;
+      e.want = e.door.room && ((!!tile && x === tile[0] && y === tile[1]) || (!!theirs && x === theirs[0] && y === theirs[1]));
+    }
   }
 
   /** A rig's hold (the stills): the door on `tile` stands at `t` (0 closed, 1 open) until `release`. */
@@ -93,6 +97,22 @@ export class PaintedDoors {
     const o = e.spr;
     const left = o.x - o.displayWidth / 2;
     return { left: left + x0 / ART, right: left + x1 / ART, sill: o.y - o.displayHeight + y1 / ART };
+  }
+
+  private readonly roomsNow: PoolRoom[] = [];
+
+  /** The lit rooms that show now: the part each open leaf frees over the threshold, and how lit it is. The night's pool leaves them out (painted-pool.ts PoolRoom). The list is the same one each call. */
+  litRooms(): readonly PoolRoom[] {
+    const out = this.roomsNow;
+    out.length = 0;
+    for (const e of this.entries) {
+      const g = e.glow;
+      if (!g?.visible || e.shown < 1) continue;
+      const [x0, y0, x1, y1] = e.door.box;
+      const leaf = leafWidth(x1 - x0, e.shown);
+      out.push({ x: g.x + leaf / ART, y: g.y, w: (x1 - x0 - leaf) / ART, h: openingRows(y1 - y0) / ART, share: g.alpha, of: e.spr });
+    }
+    return out;
   }
 
   release(): void {

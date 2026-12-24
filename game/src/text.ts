@@ -36,6 +36,7 @@ import {
   workSpeedPermille, type PublicState } from '@game/kernel';
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
+import { isVacantPost } from './places';
 
 /** The player's word for each effect a worn item can carry, in the order the outfit adds them up; the item card reads it too. */
 export const WORN_WORDS: Record<(typeof WORN_EFFECTS)[number], string> = {
@@ -612,7 +613,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
       const slot = findSlot(b.map, e.slot);
       // a named area the banner has named already needs no second word (G63)
       if (s.player.seen?.includes(e.slot)) return undefined;
-      return slot?.label ? { text: `You reached the ${slot.label}`, tone: 'info' } : undefined;
+      return slot?.label && !isVacantPost(b, slot) ? { text: `You reached the ${slot.label}`, tone: 'info' } : undefined;
     }
     default:
       return undefined;
