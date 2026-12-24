@@ -330,7 +330,10 @@ async function desktop(page: Page, url: string): Promise<void> {
   await key(page, '0');
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) * 1.5 < 2.5`, 'the key 0 to show the whole tree');
   const z0 = Number((await dataset(page)).zoom);
+  await page.eval(`window.__w=[];document.addEventListener('wheel',e=>window.__w.push([e.clientX,e.clientY,e.deltaY,e.target.className,e.defaultPrevented]),{capture:false})`);
   await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: centre.x, y: centre.y, deltaX: 0, deltaY: -400 });
+  await sleep(1500);
+  console.log('PROBE', JSON.stringify({ centre, z0, ...(await page.eval<object>(`({w:window.__w, z:document.querySelector('.tree-view').dataset.zoom, hit:document.elementFromPoint(${centre.x},${centre.y}).outerHTML.slice(0,90), card:document.querySelector('.tree-card')?.getBoundingClientRect().toJSON(), view:document.querySelector('.tree-view').getBoundingClientRect().toJSON()})`)) }));
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) > ${z0 * 1.2}`, `the wheel to zoom in from ${z0}`);
   const before = await nodeBox(page, facts.root);
   if (!before) throw new Error('the root left the view on a zoom at the middle');
