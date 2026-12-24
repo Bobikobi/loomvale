@@ -90,21 +90,22 @@ async function main(): Promise<void> {
       const back = () => page.eval(`(() => { const w = window.__game.world, p = window.__painted; if (w.cast) delete w.cast.update; if (w.pool) delete w.pool.update; if (p) { delete p.copyShade; delete p.copyShadeUnits; } return 1; })()`);
       // ordinary play: standing where the player woke, in the meadow's grass; how often the grass takes its shadows anew (PaintedThreads.passes), beside uploads and bytes
       if (side === 'meadow') {
-        const passes = () => page.eval<number>(`(() => { const t = Object.values(window.__painted).find((v) => v && typeof v.passes === 'number' && Array.isArray(v.stale)); return t ? t.passes : -1; })()`);
+        const passes = () => page.eval<number>(`(() => { const t = [...Object.values(window.__painted.blades ?? {}), ...Object.values(window.__painted)].find((v) => v && typeof v.passes === 'number' && Array.isArray(v.stale)); return t ? t.passes : -1; })()`);
         for (const [hour, minute] of [['1200', 720], ['1700', 1020]] as const) {
-          await at(minute, 'clear');
-          await sleep(20_000);
-          await shut();
-          await sleep(1500);
-          await page.screenshot(join(OUT, `${side}-${hour}.png`));
           for (let i = 0; i < 2; i++) {
+            // each round from the same hour: 600 frames of a busy machine are over an hour of the game's, and the evening's word would hold its clock
+            await at(minute, 'clear');
+            await sleep(20_000);
+            await shut();
+            await sleep(1500);
+            await page.screenshot(join(OUT, `${side}-${hour}-${i}.png`));
             const was = await passes();
             const row = await page.eval<Record<string, unknown>>(counted(600));
             const now = await passes();
             if (was < 0) { failed++; console.log('NO GRASS on this page'); }
             console.log('COUNT', side, hour, i, JSON.stringify({ passes: now - was, ...row }));
+            if (await page.eval<boolean>(`!!window.__game.session.paused`)) { failed++; console.log('HELD CLOCK, no row', side, hour, i); }
           }
-          if (await page.eval<boolean>(`!!window.__game.session.paused`)) { failed++; console.log('HELD CLOCK, no row', side, hour); }
         }
         console.log('SIDE DONE', side);
         await page.close?.();
