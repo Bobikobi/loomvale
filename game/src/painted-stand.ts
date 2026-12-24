@@ -152,11 +152,11 @@ export const LIT_FROM_FOOT: ReadonlySet<string> = new Set(['a7d128923c96', '92e5
  * Crowns the painting's cut parted from the tree under them, each with the piece it was cut from: the piece ends on a level row in mid leaf and the next one goes on. Lit from its own last row,
  * the upper half took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). It is lit from the foot row of the piece under it (cutCrown). `x1`: the
  * crown's last column where its picture holds another tree beside it. The night's light only: how they sway and whom they cover stays as drawn.
+ * Pine 279 is cut so too and is not here: the piece under it goes on 59 px below the trunk as grass, and that row lit the pine far brighter than its neighbours.
  */
 export const CUT_CROWNS: Readonly<Record<string, { under: string; x1?: number }>> = {
   a31e8ce5b926: { under: '9d08d6b4f419', x1: 68 },
   ecf026458109: { under: 'e4e2bb74bb36' },
-  '88b4373c7400': { under: 'b23394fe0aa1' },
   ebb4d5f89638: { under: 'e4d645d38815' },
   c117f81e669f: { under: '9829937b6fe5' },
   '57f4efa84749': { under: 'b4e84ab37e17' },
