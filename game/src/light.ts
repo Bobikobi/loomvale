@@ -757,6 +757,21 @@ export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseR
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
 }
 
+/** The game minutes a sleeping house's fire takes to burn down, and to draw again at the land's dawn (30 are 25 s of play). */
+export const HEARTH_FADE = 30;
+
+/**
+ * How much smoke a house's chimney gives at a minute of the day, 0 to 1: all of it by day and through the evening, thinner from the minute its windows go out (houseMinutes, the
+ * house's one clock), none while it sleeps, and up again from the land's dawn. A spell lit again in the night is a candle: the hearth stays cold.
+ */
+export function houseSmoke(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn): number {
+  const m0 = ((minute % MINUTES) + MINUTES) % MINUTES;
+  const m = m0 < HOUSE_NIGHT.lit ? m0 + MINUTES : m0;
+  const burnt = 1 - (m - houseMinutes(id, seed, rank, dawn).out) / HEARTH_FADE;
+  const drawn = (m - MINUTES - dawn) / HEARTH_FADE;
+  return Math.max(0, Math.min(1, Math.max(burnt, drawn)));
+}
+
 /**
  * The step of a pool a point falls in: `d` is its distance from the centre as a share of the radius, `odd` the
  * checker's parity at that pixel, so a step's edge is a dither `POOL_DITHER` wide. -1 outside the pool.
