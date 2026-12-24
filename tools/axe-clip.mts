@@ -102,6 +102,8 @@ try {
     }
     if (clear < 3) throw new Error(`she is held (${why}): ` + (await page.eval<string>(`JSON.stringify({ box: [...document.querySelectorAll('.dialog')].map((e) => e.innerText), busy: __game.session.busy, blocking: true })`)));
   };
+  // the placing binds the world a second time, so here the band hears a gain before the world does; in the game the world is bound first (ui.ts). The band asks, so the asking plays the float first, as in the game
+  await page.eval(`(() => { const w = __game.world, was = w.floated.bind(w); w.floated = (e) => (w.gains.play(e, performance.now()), was(e)); return 1; })()`);
   await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, 1)`);
   await free('beside the oak');
   // her lantern: the game lights it with the first dark's box, and the placing (world.bind) puts it out again
