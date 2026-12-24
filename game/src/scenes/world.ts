@@ -105,7 +105,7 @@ import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
 import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, restSheet, walkLookSheet } from '../figure-base';
-import { emptySlots, slotContent } from '../places';
+import { emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
 import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
@@ -171,7 +171,7 @@ import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
 import { ChunkStream, WORLD_CHUNK, idleSlice } from '../stream';
-import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, takesHour, unitOf } from '../kitart';
+import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelowSheet, fitOf, footOrigin, kitImage, kitSprite, lampPoint, lampsOf, layOnGround, rel, retex, selfLit, setRel, showsGait, takesHour, unitOf } from '../kitart';
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { frameBoxShare } from '../painted-scale';
@@ -3362,6 +3362,29 @@ export class WorldScene extends Phaser.Scene {
     this.player.setOrigin(0.5 - fx / (this.player.displayWidth || 1), footOrigin(k, this.player) - (dy * (T / ART_PX) + fy) / (this.player.displayHeight || 1));
   }
 
+  /**
+   * How far under her place the ground lies while a gait's sheet shows, world units: the drawn sole of the sheet she rests on in this view. The walk's bob is
+   * not in it; a leap's lift and a bite's flinch are, as they are in the drawing. While a step's lift still runs out after a stop (BobEnds) it is the row of the sheet she
+   * stands on already, so the ground does not go up with the body for those frames. undefined on every other sheet, and while her rest sheet is not here yet.
+   */
+  gaitBelow(): number | undefined {
+    const s = this.session;
+    if (!s) return undefined;
+    const drawn = this.flinch[1] - this.lift * (T / ART_PX);
+    if (!showsGait(this.player.texture.key)) return this.bobEnds.running ? feetBelow(this.player) + drawn : undefined;
+    // asked once a frame, not kept with the gait's sheet: her idle may arrive in the middle of a walk that began on the base body's sheet
+    const frame = this.game.loop.frame;
+    if (this.restRow?.frame !== frame || this.restRow.facing !== s.facing) {
+      const rest = this.restStand(s);
+      this.restRow = { frame, facing: s.facing, below: rest && feetBelowSheet(rest.key, this.textures.get(rest.key)) };
+    }
+    const { below } = this.restRow;
+    return below === undefined ? undefined : below + drawn;
+  }
+
+  /** the row she stands on as this frame read it (gaitBelow): the ring, the contact patch, the cast shadow and the night's light all ask for it */
+  private restRow: { frame: number; facing: GameSession['facing']; below: number | undefined } | undefined;
+
   /** the jog's lift as it runs out at a stop and comes in at a start */
   private readonly bobEnds = new BobEnds();
 
@@ -4046,6 +4069,9 @@ export class WorldScene extends Phaser.Scene {
     if (this.fireAnswers && RICH.motion) this.answerFires(s.tick, time);
     app.painted?.stepAirAndRain?.(time);
     if (app.painted) this.drawPaintedRest(s, time);
+    // a gait's shadow lies on the row she stands on, not under a foot in the air
+    const herCast = app.painted && this.cast?.of(this.player);
+    if (herCast) herCast.ground = app.painted!.gaitGround(this.player);
     if (app.painted?.hold.has('shadow')) this.cast?.hide();
     else this.cast?.update(minuteOfDay(this.b, s.tick), this.cameras.main.worldView);
     if (this.light) {
@@ -5394,15 +5420,23 @@ export class WorldScene extends Phaser.Scene {
       const at = this.labelLayer.pageOf(spot.label, view, k);
       if (!at) continue;
       // the label gives way while she stands under it (signature.ts)
-      if (!figure) {
-        const feet = this.worldToPage(this.player.x, this.player.y);
-        const head = this.worldToPage(this.player.x, this.player.y - FIGURE_ART_H / ART_PX);
-        figure = figureBox({ x: feet.x, y: feet.y }, head.y);
-      }
+      figure ??= this.outdoorFigure();
       const key = `${window.innerWidth}x${k}`;
       if (spot.size?.key !== key) spot.size = { w: spot.label.offsetWidth, h: spot.label.offsetHeight, key };
       spot.label.classList.toggle('yield', boxesMeet(labelBox(at, spot.size.w, spot.size.h), figure));
     }
+  }
+
+  private outdoorFigure(): Box {
+    const feet = this.worldToPage(this.player.x, this.player.y);
+    const head = this.worldToPage(this.player.x, this.player.y - (FIGURE_ART_H * T) / ART_PX);
+    return figureBox({ x: feet.x, y: feet.y }, head.y);
+  }
+
+  /** Where the player's figure stands on the page (CSS px), indoors in the room's own view: what a box or a label leaves in sight. */
+  figureOnPage(): Box | undefined {
+    if (this.room) return this.room.figureOnPage();
+    return this.player ? this.outdoorFigure() : undefined;
   }
 
   /** A building's name shows while she is near it: the nearest within NEAR_TILES, and it stays to FAR_TILES (building-names.ts). */
@@ -6067,11 +6101,17 @@ export class WorldScene extends Phaser.Scene {
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below: this.rowsBelow(p as Phaser.GameObjects.Sprite) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
     return all.sort((a, b) => a.depth - b.depth).map(({ depth: _, ...c }) => ({ ...c, rest: c.by ? this.cast?.of(c.by as Phaser.GameObjects.Image)?.rest : undefined }));
+  }
+
+  /** Art px from her place down to the ground under her gait, for the night's light (`PoolCaster.below`); undefined while no gait's sheet shows. */
+  private rowsBelow(p: Phaser.GameObjects.Sprite): number | undefined {
+    const ground = app.painted?.gaitGround(p);
+    return ground && Math.round((ground[1] - p.y) * POOL_ART);
   }
 
   /**
@@ -7688,7 +7728,7 @@ export class WorldScene extends Phaser.Scene {
     if (searchable) return { label: 'Search', run: () => void app.ui.search(searchable), tile };
     const fog = this.empty.find((slot) => inRect(x, y, slot));
     const faced = facedTile(s);
-    if (fog && x === faced[0] && y === faced[1]) {
+    if (fog && !isVacantPost(b, fog) && x === faced[0] && y === faced[1]) {
       return { label: `Look at the ${fog.label ?? 'mist'}`, run: () => app.ui.sign(fog.id), tile };
     }
     // a building's card: its name, its words and who built it; whatever a press already does here (talk, trade, a door, mending) came first

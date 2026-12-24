@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { loadBundle } from '../../tools/test/helpers/world';
 import { buildingCard, creditCard, nameOf, FAR_TILES, NEAR_TILES, nameShownAt, namedBuildings, tilesFrom, unnamedBuildings, type NamedBuilding } from '../src/building-names';
+import { STALL_SLOT, isVacantPost, mapPlaces } from '../src/places';
 
 const b = loadBundle();
 const house: NamedBuilding = { slot: 'a', name: 'A', x: 10, y: 10, w: 3, h: 3 };
@@ -40,7 +41,7 @@ describe('the buildings of the core map', () => {
   const named = namedBuildings(b);
   test('houses, stalls and the bridge show a name', () => {
     const names = named.map((n) => n.name);
-    for (const name of ["Elder Maru's house", "Pell's shop", 'Old bridge', 'Workshop stall', "Trainers' stall"]) expect(names, name).toContain(name);
+    for (const name of ["Elder Maru's house", "Pell's shop", 'Old bridge', 'Workshop stall']) expect(names, name).toContain(name);
   });
   test('no name, nothing shown: the town edge (its houses have no use yet) and the reserved corners show no name and have no card', () => {
     const slots = named.map((n) => n.slot);
@@ -112,5 +113,32 @@ describe('nobody loses a credit: a resource or camp a creator made opens the sam
   });
   test('a building has no credit card of its own: it has its name card', () => {
     expect(creditCard(b, 'core/old-bridge')).toBeUndefined();
+  });
+});
+
+describe("a townsperson's place nobody fills has no name, no card and no pin", () => {
+  const post = b.map.slots.find((s) => s.id === 'core/trainers-stall')!;
+  const at: [number, number] = [post.x, post.y];
+  const pins = (bundle: typeof b) => mapPlaces(bundle, new Set(bundle.map.slots.map((s) => s.id)), at);
+  const pin = (bundle: typeof b, id: string) => pins(bundle).find((p) => p.id === id);
+  const filled = { ...b, npcs: { ...b.npcs, 'zed/wren': { ...b.npcs['core/trader']!, id: 'zed/wren', creator: 'zed', place: { slot: post.id } } } };
+
+  test('empty: nothing floats over it, a press opens nothing and the map does not know it', () => {
+    expect(isVacantPost(b, post)).toBe(true);
+    expect(namedBuildings(b).map((n) => n.slot)).not.toContain(post.id);
+    expect(buildingCard(b, post.id)).toBeUndefined();
+    expect(pin(b, post.id)).toBeUndefined();
+    expect(unnamedBuildings(b).find((u) => u.slot === post.id)?.why).toMatch(/^vacant/);
+  });
+  test('filled by a townsperson: the name, the card and the pin, as before', () => {
+    expect(namedBuildings(filled).find((n) => n.slot === post.id)?.name).toBe(post.label);
+    expect(buildingCard(filled, post.id)?.title).toBe(post.label);
+    expect(pin(filled, post.id)?.label).toBe(post.label);
+  });
+  test('a reserved corner, a crossing and a resource ground keep what they have', () => {
+    expect(pin(b, STALL_SLOT)?.label).toBe('Empty corner');
+    expect(pin(b, 'core/old-bridge')?.label).toBe('Old bridge');
+    expect(pin(b, 'core/west-glade')?.label).toBe('Quiet glade');
+    for (const id of [STALL_SLOT, 'core/old-bridge', 'core/west-glade']) expect(isVacantPost(b, b.map.slots.find((s) => s.id === id)!), id).toBe(false);
   });
 });

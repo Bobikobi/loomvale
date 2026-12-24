@@ -236,6 +236,20 @@ describe('the drawn room', () => {
     for (let i = 0; i < g.length; i += 4) for (let c = 0; c < 3; c++) expect(g[i + c]).toBeLessThanOrEqual(lamp[c]!);
   });
 
+  it('a dark room by lamp light is brown and not olive, keeps its things apart, and goes darker toward the lintel', () => {
+    // a room as dark as Maru's: boards of 60 and 40, a coat of 30 on the wall
+    const data = new Uint8ClampedArray(OW * OH * 4);
+    for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) data.set(y < 11 ? (x < 5 ? [32, 30, 26, 255] : [62, 44, 30, 255]) : y % 3 === 0 ? [40, 28, 20, 255] : [96, 66, 42, 255], (y * OW + x) * 4);
+    const g = glowFrame(W, H, LEAF_FRAMES, lamp, 'l', { w: OW, h: OH, data, wall: 11 });
+    const col = (x: number, y: number) => [g[(y * W + x) * 4]!, g[(y * W + x) * 4 + 1]!, g[(y * W + x) * 4 + 2]!] as const;
+    // green against red: the lamp alone, made darker, keeps 0.81 at every depth, which reads as olive; the bars' brown is 0.68
+    const greenest = (c: readonly number[]) => c[1]! / c[0]!;
+    expect(176 / 216).toBeGreaterThan(0.8);
+    for (let x = x0; x < W; x++) expect(greenest(col(x, 9))).toBeLessThan(0.78);
+    expect(luma(col(x0 + 7, 9))).toBeGreaterThan(luma(col(x0 + 2, 9)) * 1.1);
+    expect(luma(col(x0 + 7, 1))).toBeLessThan(luma(col(x0 + 7, 10)) * 0.7);
+  });
+
   it('is whole numbers in range for every box', () => {
     for (const [w, h] of [[20, 31], [14, 22], [26, 40]] as const) {
       const r = fitRoom(room, openingCols(w), openingRows(h));

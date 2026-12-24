@@ -8,7 +8,9 @@ import type { Assembled } from '../src/assemble.js';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { readPng } from '../src/pngcache.js';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const GREEN: readonly number[] = [76, 154, 63, 255];
 const INK = hexToRgb(INK_HEX);
@@ -202,5 +204,15 @@ describe('the townspeople carry the ink edge (owner, 20.12.2026 20:27)', () => {
     expect(errs).toHaveLength(1);
     expect(errs[0]!.message).toContain('density 4');
     expect(checkInk(kitOf('chars/ketil_walk_front', inked, 1)).filter((i) => i.level === 'error')).toEqual([]);
+  });
+});
+
+describe('the kit:ink command', () => {
+  test('stops without a kit folder, says the folder form and touches nothing', () => {
+    const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'kit', 'ink.ts');
+    const run = spawnSync(process.execPath, ['--import', 'tsx', cli], { encoding: 'utf8' });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('pnpm kit:ink content/kit/<your-handle>');
+    expect(run.stdout).toBe('');
   });
 });

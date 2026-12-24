@@ -29,6 +29,9 @@ import { roomFigure } from '../figure-base';
 import { standTall } from '../contact';
 import { adopt, densityOf, footOrigin, kitImage, kitSprite, retex, retexAt, standingRows, unitOf } from '../kitart';
 import { ART_PX, Walker, agrees, facing8For, facingFor, type Facing8 } from '../walking';
+import { pixelRatio, worldToPage } from '../view';
+import { FIGURE_NATIVE_ART_H } from '../contact';
+import { figureBox, type Box } from '../signature';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { poseFrame, standingFrame, strideFrame } from '../work';
@@ -789,6 +792,20 @@ export class RoomScene extends Phaser.Scene {
     const at: RingAt[] = [{ x: this.player.x, y: this.player.y - under, wide: RING.wide }];
     if (show) at.push({ x: this.keeper.x, y: this.keeper.y, wide: RING.wide, depth: 4.2 });
     this.rings.show(at, this.time.now, RICH.motion);
+  }
+
+  /** The player's figure on the page (CSS px), in this room's view (world.figureOnPage). */
+  figureOnPage(): Box | undefined {
+    if (!this.player) return undefined;
+    const cam = this.cameras.main;
+    // the room stands the frame's bottom edge on the ground point, so the feet are as far above it as the sheet has room under them
+    const feet = this.player.y - (1 - footOrigin(this.world.playerFrame(this.facing, 'walk', this.look).key)) * this.player.displayHeight;
+    const at = { x: 0, y: 0 };
+    const head = { x: 0, y: 0 };
+    worldToPage(cam.worldView, cam.zoom, pixelRatio(), this.player.x, feet, at);
+    // a room draws the figure at the kit's native size, and the camera counts in world px (T a tile of ART_PX art px)
+    worldToPage(cam.worldView, cam.zoom, pixelRatio(), this.player.x, feet - (FIGURE_NATIVE_ART_H * T) / ART_PX, head);
+    return figureBox(at, head.y);
   }
 
   private atDoor(): boolean {
