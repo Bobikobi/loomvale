@@ -370,8 +370,11 @@ export class ClipPlayer {
     this.run = null;
   }
 
-  /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
-  frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
+  /**
+   * The current sheet and frame. A held tool's pose is reused and follows the work tick. `waiting`: the work's next piece is asked for and not begun,
+   * so a clip with a tool stays on its last picture, tool in hand, until that piece starts it again or the work ends (`stop`).
+   */
+  frameAt(now: number, workTick = now, waiting = false): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
     if (r.tool) now = workTick;
@@ -379,6 +382,7 @@ export class ClipPlayer {
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
+      if (waiting && r.tool && this.shown >= 0) return { found: r.found, frame: this.shown, tool: r.tool };
       this.run = null;
       this.trace?.push({ e: 'end', at: now });
       return undefined;
