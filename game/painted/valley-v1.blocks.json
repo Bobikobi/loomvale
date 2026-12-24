@@ -736,6 +736,13 @@
       "pts": [[306, 932], [314, 928], [326, 924], [336, 915], [346, 906], [360, 905], [400, 905], [440, 905], [478, 906], [489, 901], [502, 888], [494, 912], [480, 922], [440, 922], [400, 922], [350, 922], [326, 924]]
     },
     {
+      "id": "pond-bank",
+      "kind": "water's edge",
+      "height": 2,
+      "why": "The east bank of the pond behind the tree (scene x1885-1905, y535-565): the still water's field stops short of it under the tree's crown, and a sole stood in the drawn water.",
+      "pts": [[1880, 522], [1883, 532], [1888, 546]]
+    },
+    {
       "id": "terr-mid",
       "kind": "terrace wall",
       "height": 28,

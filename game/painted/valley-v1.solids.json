@@ -10,6 +10,10 @@
  },
  "ground": [
   {
+   "at": [1890, 546],
+   "line": "pond-bank"
+  },
+  {
    "at": [400, 915],
    "line": "reeds-river"
   },
