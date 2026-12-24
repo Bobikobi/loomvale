@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Bundle } from '@game/kernel';
+import { validateFile } from '@game/schema';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
 import { FIRST_MAP_FILE, checkRegions, firstMapRegions } from '../src/regions';
@@ -48,6 +49,26 @@ describe('region cards', () => {
     b.map.regions = [{ id: 'coast', x: 0, y: 0, w: 2, h: 2, card: 'nowhere-else' }];
     expect(text(b)).toContain('names the card "nowhere"');
     expect(text(b)).toContain('the region "coast" names the card "nowhere-else"');
+  });
+
+  it('refuses a dial the base card leaves out, and lets another region leave out all of them', () => {
+    const b = structuredClone(base);
+    const valley = b.map.cards!.find((c) => c.id === b.map.card)!;
+    expect(b.map.cards!.some((c) => c.air === undefined)).toBe(true);
+    delete valley.air!.spell!.gather;
+    delete valley.air!.moon;
+    expect(text(b)).toContain('leaves out gather');
+    expect(text(b)).toContain('leaves out lift');
+  });
+
+  it('the schema refuses a dial it does not know and one out of its range', () => {
+    const file = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/map.json'), 'utf8')) as { map: { cards: { air: { fog: Record<string, number> } }[] } };
+    const issues = (): string => JSON.stringify(validateFile(file));
+    expect(issues()).toBe('[]');
+    file.map.cards[0]!.air.fog = { floor: 1001 };
+    expect(issues()).toContain('air/fog/floor');
+    file.map.cards[0]!.air.fog = { floor: 350, snow: 1 };
+    expect(issues()).toContain('snow');
   });
 
   it('refuses rain and fog that leave no clear days', () => {
