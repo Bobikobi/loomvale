@@ -9,7 +9,7 @@ import { REPO_ROOT } from '../../tools/src/load';
 
 import { RegionCard, type RegionCardDef } from '@game/schema';
 import { airAt, airCard, moonFace, newAir, spellsOf, sunOf, type Air, type Dial, type Sky, type SkyDay } from '../src/air';
-import { THUNDER_RAIN } from '../src/audio/nature-schedule';
+import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { OVERCAST } from '../src/painted-sun';
 import { FOG_DAY_FLOOR } from '../src/rain';
 import { CLOUD_BUCKETS, cloudCover } from '../src/sky';
@@ -31,7 +31,7 @@ const FROM: Readonly<Record<Exclude<Dial, 'look.rain' | 'look.fog'>, string>> = 
   'light.overcast': "today: painted-sun.ts OVERCAST",
   'light.deck': "today: sky.ts, the heaviest cloud bucket",
   'light.fall_from': "waits for the strip",
-  'storm.rain': "today: nature-schedule.ts THUNDER_RAIN",
+  'storm.from': "today: nature-schedule.ts THUNDER_CHARGE",
   'storm.share': "decided: one rain day in three as a starting number (the manager, 23.12)",
   'night.dark': "decided: NATURE 5, the night rule",
   'night.dusk_sun': "waits for the strip",
@@ -58,7 +58,7 @@ const FROM: Readonly<Record<Exclude<Dial, 'look.rain' | 'look.fog'>, string>> = 
   'spell.dry_min': "waits for the strip",
   'spell.dry_max': "waits for the strip",
   'spell.deck': "waits for the strip",
-  'rain.peak_min': "waits for the strip",
+  'rain.peak_min': "decided: a light rain is a rain day too (decisions/2026-12-24-the-rain-moves.md)",
   'mist.after_rain': "waits for the strip",
   'haze.max': "waits for the strip",
   'warm.day': "waits for the strip",
@@ -93,7 +93,7 @@ describe('the card', () => {
     expect(VALLEY_AIR['fog.floor']).toBe(FOG_DAY_FLOOR);
     expect(VALLEY_AIR['light.overcast']).toBe(OVERCAST);
     expect(VALLEY_AIR['light.deck']).toBe(CLOUD_BUCKETS[CLOUD_BUCKETS.length - 1]);
-    expect(VALLEY_AIR['storm.rain']).toBe(THUNDER_RAIN);
+    expect(VALLEY_AIR['storm.from']).toBe(THUNDER_CHARGE);
     // every row of the land's light table carries the one wind the card names
     let winds = 0;
     for (const row of ROWS) {

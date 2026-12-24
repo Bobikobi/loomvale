@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { tagAt } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import {
-  BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, NEAR_STRIKE_METRES, STRIKE_DISTANCE, SUNRISE, THUNDER_KINDS, THUNDER_RAIN,
+  BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, NEAR_STRIKE_METRES, STRIKE_DISTANCE, SUNRISE, THUNDER_KINDS, THUNDER_CHARGE,
   birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs, thunderKind,
   type BirdCall, type ThunderKind,
 } from '../src/audio/nature-schedule';
@@ -98,14 +98,14 @@ describe('thunder', () => {
   const sequence = (seed: number) => {
     let after = 0;
     return Array.from({ length: 40 }, () => {
-      const strike = nextThunderStrike(seed, THUNDER_RAIN, after)!;
+      const strike = nextThunderStrike(seed, THUNDER_CHARGE, after)!;
       after = strike.atMs;
       return strike;
     });
   };
 
-  test('only full rain can strike and both strike and arrival gaps are 20–90 seconds', () => {
-    expect(nextThunderStrike(12, THUNDER_RAIN - 0.01, 0)).toBeUndefined();
+  test('only a charged storm can strike and both strike and arrival gaps are 20–90 seconds', () => {
+    expect(nextThunderStrike(12, THUNDER_CHARGE - 0.01, 0)).toBeUndefined();
     const strikes = sequence(12);
     expect(strikes).toEqual(sequence(12));
     expect(strikes).not.toEqual(sequence(13));
@@ -113,7 +113,7 @@ describe('thunder', () => {
     let lastStrike = 0;
     let lastArrival = 0;
     for (const strike of strikes) {
-      expect(nextThunderStrike(12, THUNDER_RAIN, strike.atMs - 1)).toEqual(strike);
+      expect(nextThunderStrike(12, THUNDER_CHARGE, strike.atMs - 1)).toEqual(strike);
       const arrival = strike.soundAtMs;
       expect(strike.atMs - lastStrike).toBeGreaterThanOrEqual(20_000);
       expect(strike.atMs - lastStrike).toBeLessThanOrEqual(90_000);
@@ -155,7 +155,7 @@ describe('thunder', () => {
 });
 
 describe('lightning', () => {
-  const strike = nextThunderStrike(1318, THUNDER_RAIN, 0)!;
+  const strike = nextThunderStrike(1318, THUNDER_CHARGE, 0)!;
 
   test('the same stroke falls monotonically with distance and is a quarter as bright indoors', () => {
     const [near, far] = STRIKE_DISTANCE;
@@ -177,7 +177,7 @@ describe('lightning', () => {
       let after = 0;
       const pulses: { start: number; end: number }[] = [];
       for (let index = 0; index < 8; index++) {
-        const next = nextThunderStrike(seed, THUNDER_RAIN, after)!;
+        const next = nextThunderStrike(seed, THUNDER_CHARGE, after)!;
         const strokes = lightningStrokes(next);
         counts.add(strokes.length);
         let previous: number | undefined;
@@ -207,8 +207,8 @@ describe('lightning', () => {
     motionReduced(AUTO_SETTINGS, true),
   ])('either reduced-motion preference removes the flash while the shared strike still arrives', (reduced) => {
     const clock = new LightningClock();
-    const frame = (delta: number, now: number, rain = THUNDER_RAIN) =>
-      clock.update(1318, strike.atMs + delta, rain, now, false, reduced, true);
+    const frame = (delta: number, now: number, charge = THUNDER_CHARGE) =>
+      clock.update(1318, strike.atMs + delta, charge, now, false, reduced, true);
     expect(flashAt(strike, strike.atMs + 12, false, reduced)).toBe(0);
     frame(-1, 0);
     frame(0, 1);
@@ -222,7 +222,7 @@ describe('lightning', () => {
   test('clock resets cannot fit a second strike inside the same flash window', () => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number) =>
-      clock.update(1318, strike.atMs + delta, THUNDER_RAIN, now, false, false, false).lift;
+      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false, false).lift;
     frame(-1, 0);
     frame(0, 1);
     expect(frame(12, 13)).toBeGreaterThan(0);
@@ -235,7 +235,7 @@ describe('lightning', () => {
   test('silencing pending thunder leaves its flash independent of audio', () => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number) =>
-      clock.update(1318, strike.atMs + delta, THUNDER_RAIN, now, false, false, true);
+      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false, true);
     frame(-1, 0);
     frame(0, 1);
     clock.silence();
@@ -265,7 +265,7 @@ test.each(Object.keys(NATURE_PEAK) as NatureVoice[])('%s starts and ends at zero
 });
 
 test.each(THUNDER_KINDS)('%s varies by seed, has zero ends and stays below -3 dBFS on both channels', (kind) => {
-  const strike = nextThunderStrike(1318, THUNDER_RAIN, 0)!;
+  const strike = nextThunderStrike(1318, THUNDER_CHARGE, 0)!;
   const [left, right] = renderThunderVoice(kind, strike, 48_000);
   checkVoice(left, THUNDER_SHAPES[kind].peak);
   checkVoice(right, THUNDER_SHAPES[kind].peak);

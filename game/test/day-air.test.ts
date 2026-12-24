@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { airCard, FULL_RAIN, spellsOf } from '../src/air';
+import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
 import { lightRowsOf, litAt } from '../src/painted-table';
@@ -13,7 +15,7 @@ let b: kernel.Bundle;
 beforeAll(() => {
   b = loadBundle();
 });
-const under = (word: WeatherName | undefined, pos: readonly [number, number] = [0, 0], tick = 0) => ({ pos, tick, sky: () => word });
+const under = (word: WeatherName | undefined, pos: readonly [number, number] = [0, 0], tick = 0) => ({ pos, tick, sky: () => word, state: {} });
 const COAST = [0, 0] as const;
 const SOUTH = [1, 0] as const;
 /** The map with one tile under each of two other cards: no shipped place stands under them yet. */
@@ -33,12 +35,60 @@ describe('the air over the player', () => {
 
   test('a new region and a new day answer on the very read that asks', () => {
     const day = new DayAir(twoCards());
-    for (const [at, id] of [[COAST, 'bay-coast'], [SOUTH, 'undead-south'], [COAST, 'bay-coast']] as const) expect(day.read(under('rain', at)).rain).toBe(lookOf(id).rain / 1000);
+    for (const [at, id] of [[COAST, 'bay-coast'], [SOUTH, 'undead-south'], [COAST, 'bay-coast']] as const) expect(day.read(under('rain', at), 'rain').rain).toBe((lookOf(id).rain / 1000) * FULL_RAIN);
     const length = b.params.day_length_ms;
     for (let d = 0; d < 30; d++) {
       const cover = CLOUD_BUCKETS[cloudBucket(cloudCover(d))];
       expect(day.read(under('clear', COAST, d * length)).cloud).toBe(cover);
       expect(day.read(under('clear', COAST, (d + 1) * length - 1)).cloud).toBe(cover);
+    }
+  });
+
+  test('the rain moves through its day as the air has it, and a held rain is the approved one', () => {
+    const day = new DayAir(b);
+    const D = b.params.day_length_ms;
+    const card = airCard(b.map.cards!.find((c) => c.id === b.map.card)!);
+    const levels = { none: 0, light: 0, strong: 0, downpour: 0 };
+    let fastest = 0;
+    let storms = 0;
+    for (let n = 0; n < 200; n++) {
+      const { draw } = kernel.worldSky(b, {}, 0, 0, n);
+      const spells = spellsOf({ word: 'rain', draw }, card, D);
+      let was: number | undefined;
+      let thunder = false;
+      for (let at = 0; at < D; at += 1000) {
+        const s = { pos: [0, 0], tick: n * D + at, sky: () => 'rain' as const, state: {} };
+        const { rain, charge, light } = day.read(s);
+        expect(light).toBe(OVERCAST);
+        if (was !== undefined) fastest = Math.max(fastest, Math.abs(rain - was));
+        was = rain;
+        levels[rain <= 0 ? 'none' : rain <= 0.4 ? 'light' : rain <= 0.8 ? 'strong' : 'downpour']++;
+        thunder ||= charge >= THUNDER_CHARGE;
+        if (at % 60_000 === 0) expect(day.read(s, 'rain')).toMatchObject({ rain: FULL_RAIN, charge: 1 });
+      }
+      expect(thunder, `day ${n}`).toBe(spells.some((x) => x.charged));
+      if (thunder) storms++;
+    }
+    // a drop's own easing is 0.25 a second (rain-core.ts): the rain it follows is slower than that
+    expect(fastest).toBeLessThan(0.1);
+    const wet = levels.light + levels.strong + levels.downpour;
+    expect(levels.light / wet).toBeGreaterThan(0.2);
+    expect(levels.strong / wet).toBeGreaterThan(0.3);
+    expect(levels.downpour / wet).toBeGreaterThan(0.08);
+    expect(storms).toBeGreaterThan(40);
+    expect(storms).toBeLessThan(95);
+  });
+
+  test('one front passes over every region it rains in: a step across a border does not change the rain', () => {
+    const D = b.params.day_length_ms;
+    const { width, height } = b.map;
+    const here = new DayAir(b);
+    const there = new DayAir(b);
+    for (let n = 0; n < 20; n++) {
+      for (let at = 0; at < D; at += 60_000) {
+        const { rain, charge } = here.read({ ...under('rain', [1, 1], n * D + at) });
+        expect(there.read({ ...under('rain', [width - 2, height - 2], n * D + at) })).toMatchObject({ rain, charge });
+      }
     }
   });
 
