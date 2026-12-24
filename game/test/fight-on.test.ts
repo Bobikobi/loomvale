@@ -137,4 +137,16 @@ describe('the valley fight (#1375)', () => {
     expect(got.blow).toBeGreaterThan(100);
     expect(got.nothing).toBe(0);
   });
+
+  it('a press is not lost in a slow frame that catches up several pulses at once', () => {
+    const b = structuredClone(base);
+    const host = new FightOn(b);
+    const pub = beside(b);
+    const t0 = night(b);
+    host.frame(pub, t0);
+    expect(host.strike([0, -1])).toBe(true);
+    const events = [...host.frame(pub, t0 + 500), ...host.frame(pub, t0 + 1000)];
+    expect(events.filter((e) => e.e === 'hit' && e.striker.side === 'player').length).toBe(1);
+    host.dispose();
+  });
 });

@@ -111,11 +111,12 @@ export class FightOn {
       if (!wolf || Math.max(Math.abs(wolf.at[0] - at[0]), Math.abs(wolf.at[1] - at[1])) > b.params.combat.engage_tiles) return [];
       this.begin(pub, wolf.id, wolf.at, ms);
     }
-    const w = this.world!;
     const pulse = Math.floor(ms / b.params.wild.tick_ms);
     const out: FightWorldEvent[] = [];
     const from = Math.max(this.pulse + 1, pulse - CATCH_UP + 1);
     for (let t = from; t <= pulse; t++) {
+      // each pulse goes on from the one before it: from the frame's first world, a press taken by an earlier pulse would be forgotten
+      const w = this.world!;
       this.mirror(w, pub, ms);
       // the wolf's bite is the hazard's, not the fight's: landing on the copy it would stagger her, and the blow under way would be lost unseen
       const own = w.players[FIGHT_PLAYER];
