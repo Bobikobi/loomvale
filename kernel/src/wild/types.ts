@@ -78,10 +78,12 @@ export interface Creature {
   beats?: number;
   /** ALERT entered from FLEE's end by a kind that looks back: sight + 2, then WANDER */
   back?: boolean;
-  /** ALERT entered at a work blow, another's call or a raised head in its group: it senses no threat itself, so it makes no call and its group does not copy it. Gone once it does sense one. */
+  /** ALERT entered at a work blow, another's call or a raised head in its group: it senses no threat itself, so it makes no call and its group does not copy it. Gone, and the call made, once it does sense one. */
   glance?: boolean;
   /** the trees and rocks it knows are being worked, each until a game ms: a blow there before then lifts its head no more and moves that time on */
   knownWork?: { at: [number, number]; until: number }[];
+  /** the bolt is a flier's way to open ground after its flight: `capped` as that flight ended */
+  landing?: { capped: boolean };
   /** WANDER and RETURN target */
   target?: [number, number];
   /** the tile of what it is alert to, flees from or stalks */

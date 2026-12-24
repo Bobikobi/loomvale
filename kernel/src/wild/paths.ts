@@ -168,7 +168,7 @@ export function boltPath(open: Open, start: Tile, threat: Tile, reach: number): 
 /** The shortest flight from a tile a flier cannot stand on to one it can. The caller supplies the tiles it may fly over and those it may stand on. */
 export function landingPath(open: Open, lands: Open, start: Tile, reach: number): Tile[] | undefined {
   const box = boxAround(start, reach);
-  return pathTo(open, start, ringTiles(start, 1, reach).filter(([x, y]) => open(x, y) && lands(x, y)), box);
+  return pathTo(open, start, ringTiles(start, 1, reach).filter(([x, y]) => lands(x, y)), box);
 }
 
 /** The way from a tile to the nearest of the exits inside the box, in reverse order for stepping. */

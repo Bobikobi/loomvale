@@ -74,6 +74,7 @@ function enter(c: Creature, s: WildState, view: WildView): void {
   delete c.glance;
   delete c.runLeft;
   delete c.bolt;
+  delete c.landing;
   delete c.dash;
   delete c.turn;
   delete c.drink;
@@ -122,6 +123,13 @@ function enterAlert(kind: WildKind, c: Creature, src: Tile, view: WildView, out:
   out.events.push({ e: 'alert', id: c.id });
 }
 
+/** An animal whose head went up at something else (`glance`) senses the threat itself: it makes the call it did not make then, and its group may copy it. */
+function warn(kind: WildKind, c: Creature, out: ThinkOut): void {
+  if (!c.glance) return;
+  delete c.glance;
+  if (kind.alarm > 0) out.alarm = kind.alarm;
+}
+
 function enterFlee(kind: WildKind, c: Creature, src: Tile, view: WildView, out: ThinkOut, flushed = false): void {
   enter(c, 'FLEE', view);
   c.count = 0;
@@ -149,7 +157,7 @@ function goTier(kind: WildKind, c: Creature, src: Tile, view: WildView, out: Thi
       c.left = WILD.alertQuiet;
       c.src = [src[0], src[1]];
       faceToward(c, src);
-      return;
+      return warn(kind, c, out);
     }
     return enterAlert(kind, c, src, view, out);
   }
@@ -288,18 +296,19 @@ function boltOpen(view: WildView, src: Tile, t: Tile): boolean {
   return d2(t, src) >= WILD.boltClearance * WILD.boltClearance && view.open(t[0], t[1]);
 }
 
-/** Runs up to `n` tiles of a bolt. It ends the flight where the bolt ends or is shut, or uses up the dash of a dashing animal. */
+/** Runs up to `n` tiles of a bolt. It ends the flight where the bolt ends or is shut, or uses up the dash of a dashing animal. A flier on its way to open ground is over the threat's head and is not shut out by it. */
 function runBolt(kind: WildKind, c: Creature, view: WildView, path: Tile[], n: number): void {
   const src = c.src ?? view.anchorAt;
   let shut = false;
-  for (let i = 0; i < n && path.length; i++) {
+  let spare = n;
+  for (; spare > 0 && path.length; spare--) {
     const t = path.pop()!;
-    shut = !boltOpen(view, src, t);
+    shut = c.landing ? !view.open(t[0], t[1]) : !boltOpen(view, src, t);
     if (shut) break;
     flightStep(c, t);
   }
   if (!shut && path.length) return;
-  if (c.dash === undefined) return comeDown(kind, c, view, true);
+  if (c.dash === undefined) return comeDown(kind, c, view, c.landing?.capped ?? true, spare);
   c.dash = 0;
 }
 
@@ -335,21 +344,27 @@ function flee(kind: WildKind, c: Creature, view: WildView, out: ThinkOut): void 
     c.bolt = path;
     return runBolt(kind, c, view, path, went.spare!);
   }
-  if (c.dash === undefined) return comeDown(kind, c, view, true);
+  if (c.dash === undefined) return comeDown(kind, c, view, true, went.spare);
   // cornered in its dash: it drops flat where it is
   c.dash = 0;
   if (!c.trail?.length) toGround(kind, c, view, out);
 }
 
-/** Ends a flight. A flier over a wall or water flies on to the nearest ground it can stand on, and its flight ends there. */
-function comeDown(kind: WildKind, c: Creature, view: WildView, capped = false): void {
-  const lands = view.lands;
-  if (lands && !lands(c.at[0], c.at[1])) {
+/**
+ * Ends a flight. A flier over a wall or water flies on to the nearest ground it can stand on, with the `spare` tiles of this think
+ * and then the next, and its flight ends there: round the threat, or over it when it is too close to go round.
+ */
+function comeDown(kind: WildKind, c: Creature, view: WildView, capped = false, spare = 0): void {
+  const { lands } = view;
+  if (lands && !c.landing && !lands(c.at[0], c.at[1])) {
     const src = c.src ?? view.anchorAt;
-    const path = landingPath((x, y) => boltOpen(view, src, [x, y]), lands, c.at, WILD.landingTiles);
+    const clear = (x: number, y: number) => boltOpen(view, src, [x, y]);
+    const down = (x: number, y: number) => clear(x, y) && lands(x, y);
+    const path = landingPath(clear, down, c.at, WILD.landingTiles) ?? landingPath(view.open, down, c.at, WILD.landingTiles);
     if (path) {
       c.bolt = path;
-      return;
+      c.landing = { capped };
+      return runBolt(kind, c, view, path, spare);
     }
   }
   endFlee(kind, c, view, capped);
@@ -473,7 +488,7 @@ export function think(kind: WildKind, c: Creature, view: WildView): ThinkOut {
       }
       if (n) {
         c.src = [n.at[0], n.at[1]];
-        delete c.glance;
+        warn(kind, c, out);
       }
       if (c.src) faceToward(c, c.src);
       if (c.back) {

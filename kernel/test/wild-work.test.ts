@@ -8,7 +8,7 @@ import { type Bundle, type State, type WildAnimal, type WildSense, type WildWorl
 import { think } from '../src/wild/brain';
 import { d2 } from '../src/wild/senses';
 import { type Creature, type Noise, type Tile, type WildKind, type WildView, THINK_MS, WILD } from '../src/wild/types';
-import { HARE, ROE, creature, field, grid, lcg, player, view } from './wild-fixtures';
+import { HARE, ROE, WOLF, creature, field, grid, lcg, player, view } from './wild-fixtures';
 import params from '../../content/core/params.json';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -119,9 +119,20 @@ describe('one animal and a blow', () => {
     expect(think(ROE, c, seen(0, [blow([24, 20])])).alarm).toBeUndefined();
     think(ROE, other, seen(0, [], { kin: [c] }));
     expect(other.state).toBe('IDLE');
-    think(ROE, c, seen(THINK_MS, [], { player: player([24, 20], 2) }));
+    const sees = { player: player([24, 20], 2) };
+    expect(think(ROE, c, seen(THINK_MS, [], sees)).alarm).toBe(ROE.alarm);
     think(ROE, other, seen(THINK_MS, [], { kin: [c] }));
     expect(other.state).toBe('ALERT');
+    // the call it held back is made once
+    expect(think(ROE, c, seen(2 * THINK_MS, [], sees)).alarm).toBeUndefined();
+  });
+
+  test('a wolf that lifted its head at a blow makes its call when the trunk lands', () => {
+    const c = calm();
+    expect(think(WOLF, c, seen(0, [blow([22, 20])], { hour: 22 })).alarm).toBeUndefined();
+    expect(c.state).toBe('ALERT');
+    expect(think(WOLF, c, seen(THINK_MS, [{ at: [22, 20], r: WILD.loud }], { hour: 22 })).alarm).toBe(WOLF.alarm);
+    expect(c.glance).toBeUndefined();
   });
 
   test('any run of blows at five trees anywhere: whole tiles, never a flight, and a head lifted at most once for each tree and silence', () => {
@@ -183,16 +194,33 @@ describe('a flier comes down where it can stand', () => {
     think(CROW, c, seen(0, [{ at: [24, 20], r: WILD.loud }], { open: sky, lands }));
     let i = 1;
     for (; c.state === 'FLEE' && i < 60; i++) think(CROW, c, seen(i * THINK_MS, [], { open: sky, lands }));
-    return { at: c.at, steps: i };
+    return { c, at: c.at, steps: i };
   };
 
   test('a flight that would end over a wall goes on to the ground beside it', () => {
     const over = flown(() => true);
     const lands = (x: number, y: number) => Math.max(Math.abs(x - over.at[0]), Math.abs(y - over.at[1])) > 3;
-    const { at, steps } = flown(lands);
+    const { c, at, steps } = flown(lands);
     expect(lands(at[0], at[1])).toBe(true);
     expect(d2(at, over.at)).toBeLessThanOrEqual(2 * 4 * 4);
     expect(steps).toBeLessThanOrEqual(over.steps + 4);
+    // the way down does not change how the flight ended: it had got away, it was not cut short
+    expect([over.c.fleeEnd, c.fleeEnd]).toEqual([undefined, undefined]);
+  });
+
+  test('a bird chased into a corner over water, the player beside it at the end, still comes down on ground', () => {
+    const lands = (x: number, y: number) => x > 2 || y > 2;
+    for (const at of [[2, 4], [3, 3], [4, 1]] as const) {
+      const c = calm({ at: [...at], state: 'FLEE', src: [at[0] + 1, at[1] + 1], left: WILD.fleeLost, runLeft: WILD.fleeMax });
+      let p: Tile = [at[0] + 1, at[1] + 1];
+      for (let i = 0; c.state === 'FLEE' && i < 60; i++) {
+        think(CROW, c, seen(i * THINK_MS, [], { open: sky, lands, player: player(p, WILD.loud) }));
+        // the player runs to the tile beside it
+        p = [c.at[0] + 1, c.at[1]];
+      }
+      expect(c.state).not.toBe('FLEE');
+      expect(lands(c.at[0], c.at[1]), `from ${at} to ${c.at}`).toBe(true);
+    }
   });
 
   test('with no ground anywhere the flight still ends', () => {
