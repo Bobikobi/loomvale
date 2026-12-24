@@ -20,8 +20,9 @@ function rig() {
   const any = () => map;
   const map: Record<string, unknown> = {};
   for (const k of ['resize', 'saveTexture', 'setOrigin', 'setVisible', 'setTexture', 'setScale', 'setPosition', 'setCrop', 'setDepth', 'setBlendMode', 'render']) map[k] = any;
-  map.stamp = (key: string) => (log.push(key), map);
-  map.fill = (_c: number, a: number, x: number, y: number, w: number, h: number) => (log.push(`fill ${a} ${x},${y},${w},${h}`), map);
+  // the cut is the one stamp that says its own black: a fill would take the blend of the stamp before it
+  map.stamp = (key: string, _f: unknown, x: number, y: number, c: { tint?: number; alpha?: number; scaleX?: number; scaleY?: number }) => (log.push(key === '__WHITE' && c.tint === 0 && 'blendMode' in c ? `cut ${c.alpha} ${x},${y},${c.scaleX! * 4},${c.scaleY! * 4}` : key), map);
+  map.fill = any;
   const textures = {
     exists: () => false,
     remove: () => undefined,
@@ -57,7 +58,7 @@ describe("the room behind an open door in a street lamp's pool", () => {
     const r = rig();
     const log = r.draw([room(r.house)]);
     const u = r.p.up;
-    const at = log.indexOf(`fill 1 ${72 * 4 * u},${60 * 4 * u},${12 * u},${24 * u}`);
+    const at = log.indexOf(`cut 1 ${72 * 4 * u},${60 * 4 * u},${12 * u},${24 * u}`);
     expect(at).toBeGreaterThan(0);
     expect(log.length - 1).toBe(at + 1);
     // with no door open nothing is cut, and the rest of the drawing is the same
@@ -68,7 +69,7 @@ describe("the room behind an open door in a street lamp's pool", () => {
   it('is cut before every body when its house is not lit by the pool', () => {
     const r = rig();
     const log = r.draw([room(r.house, 0.5)], false);
-    const at = log.findIndex((l) => l.startsWith('fill 0.5 '));
+    const at = log.findIndex((l) => l.startsWith('cut 0.5 '));
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(log.length - 1);
   });
