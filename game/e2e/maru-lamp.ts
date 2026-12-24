@@ -67,7 +67,7 @@ async function main(): Promise<void> {
         await shut();
       };
       await page.eval(`(() => { const g = window.__game; g.session.state.player.bag['core/maru-house-key'] = 1; const w = g.world; window.__latch = []; const o = w.latchHome; w.latchHome = function (h) { window.__latch.push(g.session.tick); return o.call(this, h); }; return 1; })()`);
-      await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [14, 4]; s.facing = 'left'; g.world.placePlayer(14, 4); return 1; })()`);
+      await page.eval(`(() => { const g = window.__game, s = g.session; s.pos = [15, 2]; s.facing = 'left'; g.world.placePlayer(15, 2); return 1; })()`);
       await frames(12);
       await size(1280, 720);
       // the clock stands but for the rig: 100 ms a drawn frame, as much as a walk takes of one
@@ -77,13 +77,13 @@ async function main(): Promise<void> {
       await at(1140, 'clear');
       await frames(20); await sleep(12_000); await settle('19:00');
       log('FACTS 1900', await facts()); await shot('1900-with-key');
-      for (const [name, minute, steps] of [['evening', 1199, 26]] as const) {
+      for (const [name, minute, steps] of [['evening', 1199, 24], ['dawn', 297, 20]] as const) {
         await at(minute, 'clear');
         await frames(20); await sleep(8_000); await settle(name);
         for (let k = 0; k < steps; k++) {
           // he has no walk drawn yet: he changes place once she looks away, so she steps off at the hour and back at once
           const away = async (x: number, y: number) => { await page.eval(`(() => { const g = window.__game; g.session.pos = [${x}, ${y}]; g.world.placePlayer(${x}, ${y}); return 1; })()`); await frames(3); };
-          if (k === 6) { await away(14, 16); for (let n = 0; n < 40 && !(await page.eval<boolean>('window.__game.world.homes[0].inside')); n++) { await page.eval('window.__run = 1'); await page.waitFor('window.__run === 0', 'away', 120_000); await frames(1); } await away(14, 4); }
+          if (k === (name === 'evening' ? 6 : 14)) { await away(14, 16); for (let n = 0; n < 40 && !(await page.eval<boolean>(`window.__game.world.homes[0].inside === ${name === 'evening'}`)); n++) { await page.eval('window.__run = 1'); await page.waitFor('window.__run === 0', 'away', 120_000); await frames(1); } await away(15, 2); }
           log(`FACTS ${name} ${k}`, await facts());
           await shot(`${name}-${String(k).padStart(2, '0')}`);
           await page.eval('window.__run = 2');
