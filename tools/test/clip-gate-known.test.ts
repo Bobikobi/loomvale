@@ -6,8 +6,9 @@ import { PNG } from 'pngjs';
 import { afterAll, describe, expect, test } from 'vitest';
 
 import type { Check } from '../src/clip-gate';
-import { knownSlipOf, knownSlips, type KnownSlip } from '../src/clip-gate-known';
+import { entriesOf, knownSlipOf, knownSlips, type KnownSlip } from '../src/clip-gate-known';
 import { checkSteps } from '../src/clip-gate-steps';
+import { foldText } from '../src/decisions/fold';
 
 /** A run of 16 pictures, 64 art px a cycle, each up for two frames of 60 a second. One foot of the two is drawn 3 art px off its place from its fourth picture on: over the bar of 1. */
 const PICTURE_PX = 4;
@@ -70,6 +71,43 @@ describe('the line of a decision entry', () => {
 
   test('words about a slip elsewhere in an entry name nothing', () => {
     expect(knownSlips([entry('- **Foot slip:** `a_left` at most 2 art px.')]).size).toBe(0);
+  });
+});
+
+describe('an entry a release folded into DECISIONS.md', () => {
+  const made: string[] = [];
+  afterAll(() => { for (const root of made) rmSync(root, { recursive: true, force: true }); });
+  const name = '2026-12-24-her-walk.md';
+  const entry = (most: number, heading = 'Her walk is over the bar') => `## 2026-12-24 ✅ ${heading}\n\n- **Known slip:** \`human_jog_left\` at most ${most} art px.\n- **Retry when:** it is redrawn.\n`;
+  /** a repository with these entries in the log and, when there is one, a file in the folder; the fold takes the folder away with its last file */
+  const repo = (folded: string[], file?: string): string => {
+    const root = mkdtempSync(join(tmpdir(), 'known-fold-'));
+    made.push(root);
+    mkdirSync(join(root, 'content/kit/core/chars'), { recursive: true });
+    writeFileSync(join(root, 'content/kit/core/chars/human_jog_left.png'), cells);
+    writeFileSync(join(root, 'DECISIONS.md'), foldText('# Decisions\n\nWords.\n', folded.map((text) => ({ name, text }))));
+    if (file !== undefined) { mkdirSync(join(root, 'decisions')); writeFileSync(join(root, 'decisions', name), file); }
+    return root;
+  };
+  const slipOf = (root: string) => knownSlipOf(root, cells)(TEX);
+
+  test('still names its sheet, by its heading', () => {
+    expect(slipOf(repo([], entry(3.1)))).toEqual({ at_most: 3.1, entry: `decisions/${name}` });
+    const after = repo([entry(3.1)]);
+    expect(slipOf(after)).toEqual({ at_most: 3.1, entry: 'DECISIONS.md, "2026-12-24 ✅ Her walk is over the bar"' });
+    expect(line(knownSlipOf(after, cells))).toMatchObject({ pass: true, note: expect.stringContaining('DECISIONS.md') });
+  });
+
+  test('the lower of two numbers holds across the log and the folder, whichever has it', () => {
+    expect(slipOf(repo([entry(3.1)], entry(2, 'Her walk is better')))).toMatchObject({ at_most: 2, entry: `decisions/${name}` });
+    expect(slipOf(repo([entry(2)], entry(3.1, 'Her walk is worse')))).toMatchObject({ at_most: 2, entry: expect.stringContaining('DECISIONS.md') });
+    expect(line(knownSlipOf(repo([entry(2)], entry(3.1, 'Her walk is worse')), cells)).pass).toBe(false);
+  });
+
+  test('a repository with neither names nothing', () => {
+    const none = mkdtempSync(join(tmpdir(), 'known-none-'));
+    made.push(none);
+    expect(entriesOf(none)).toEqual([]);
   });
 });
 

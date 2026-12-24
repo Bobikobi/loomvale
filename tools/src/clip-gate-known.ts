@@ -6,9 +6,13 @@
  *
  * The number is a ceiling that may only fall: of two entries that name one sheet the lower holds. The name stands for the kit's own picture of today: cells that are not that picture, byte for
  * byte, are held to the bar.
+ *
+ * An entry is a file of decisions/ until a release folds it into DECISIONS.md (`pnpm decisions:fold`), so both are read and a named sheet stays named after the fold.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DECISIONS_DIR, DECISIONS_FILE, readEntries } from './decisions/entry-cap';
+import { decisionFiles } from './decisions/files';
 
 export interface KnownSlip { at_most: number; entry: string }
 
@@ -29,6 +33,16 @@ export function knownSlips(entries: readonly { path: string; text: string }[]): 
   return known;
 }
 
+/** Every entry of the repository at `root`: the files of decisions/ by their path, those of DECISIONS.md by their heading. */
+export function entriesOf(root: string): { path: string; text: string }[] {
+  const log = join(root, DECISIONS_FILE);
+  const folded = existsSync(log) ? readEntries(readFileSync(log, 'utf8')) : [];
+  return [
+    ...decisionFiles(root).map(({ name, text }) => ({ path: `${DECISIONS_DIR}/${name}`, text })),
+    ...folded.map(({ heading, lines }) => ({ path: `${DECISIONS_FILE}, "${heading}"`, text: lines.join('\n') })),
+  ];
+}
+
 /** What `step-slip` asks for the sheet of a take (`core/base-kit:chars/human_sneak_left`) and its cells. */
 export function knownSlipOf(root: string, cells: Buffer | undefined): (tex: string) => KnownSlip | undefined {
   return (tex) => {
@@ -36,7 +50,6 @@ export function knownSlipOf(root: string, cells: Buffer | undefined): (tex: stri
     if (sheet === undefined || cells === undefined) return undefined;
     const picture = join(root, 'content/kit', creator!, 'chars', `${sheet}.png`);
     if (!existsSync(picture) || !readFileSync(picture).equals(cells)) return undefined;
-    const files = readdirSync(join(root, 'decisions')).filter((f) => f.endsWith('.md')).sort();
-    return knownSlips(files.map((f) => ({ path: `decisions/${f}`, text: readFileSync(join(root, 'decisions', f), 'utf8') }))).get(sheet);
+    return knownSlips(entriesOf(root)).get(sheet);
   };
 }
