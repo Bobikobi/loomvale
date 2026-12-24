@@ -68,12 +68,12 @@ const ROWS: { id: string; from: number; tree: P }[] = [
 interface Beat { draws: number; fbos: number; ups: number; off: number; pool: Record<string, number> }
 interface Count { beats: Beat[]; renderer: string }
 
-/** Leads the body: put on its place before every step of the game, read again after it. */
+/** Leads the body: put on its place before every step of the game, the session's tile with it (the walk takes a body on another tile back to the session's), read again after it. */
 const LEAD = `(() => {
   const G = window.__game.game, w = window.__game.world, step = G.loop.callback;
   if (typeof step !== 'function') throw new Error('no game step'); if (!w.pool) throw new Error('no night pool');
   window.__at = null;
-  G.loop.callback = function (...a) { const p = window.__at; if (p) { w.body.x = p[0]; w.body.y = p[1]; w.drawBody(); } return step.apply(this, a); };
+  G.loop.callback = function (...a) { const p = window.__at; if (p) { const t = [Math.floor(p[0] / ${ART_PX}), Math.floor(p[1] / ${ART_PX})], q = window.__game.session; q.pos = t; q.state.player.at = [...t]; w.body.x = p[0]; w.body.y = p[1]; w.drawBody(); } return step.apply(this, a); };
   return 1;
 })()`;
 const beatAt = (p: P): string => {
@@ -160,7 +160,7 @@ async function count(name: string, dist: string): Promise<Count> {
       else await sleep(8);
     }
     const off = beats.findIndex((b) => b.off > 0.01);
-    if (off >= 0) throw new Error(`the body left the path at step ${off}`);
+    if (off >= 0) throw new Error(`the body left the path at step ${off}, by ${beats[off]!.off.toFixed(1)} art px, on ${beats.filter((b) => b.off > 0.01).length} steps of ${beats.length}`);
     if (!(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error('the light in the hand went out on the way');
     if (!(await page.eval<boolean>(GROUND_IN))) throw new Error('the land in the view is not all loaded');
     if (!beats.some((b) => b.pool.steadyFill)) throw new Error('no tree was lit on the walk');
