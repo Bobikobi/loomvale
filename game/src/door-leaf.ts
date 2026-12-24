@@ -147,13 +147,20 @@ const LAMP_TOP = 0.5;
 
 const lumaOf = (r: number, g: number, b: number): number => 0.3 * r + 0.59 * g + 0.11 * b;
 
+/** Read once per picture: every step of a door's swing asks for the same one. */
+const RANGES = new WeakMap<RoomPicture, readonly [number, number]>();
+
 /** The luma of the picture's darkest and palest things. */
 function rangeOf(room: RoomPicture): readonly [number, number] {
+  const known = RANGES.get(room);
+  if (known) return known;
   const all: number[] = [];
   for (let i = 0; i < room.data.length; i += 4) all.push(lumaOf(room.data[i]!, room.data[i + 1]!, room.data[i + 2]!));
   all.sort((a, b) => a - b);
   const at = (share: number): number => all[Math.min(all.length - 1, Math.floor(share * all.length))] ?? 0;
-  return [at(RANGE[0]), at(RANGE[1])];
+  const range = [at(RANGE[0]), at(RANGE[1])] as const;
+  RANGES.set(room, range);
+  return range;
 }
 
 /** The colour a thing of the room has by lamp light: `t` 0 for its darkest, 1 for its palest. */
