@@ -1,4 +1,7 @@
 ## 2026-12-24 ✅ The light ground does not burn by day: the light comes down between 08:30 and 16:00, and the mist and the river keep their colours by numbers of their own
 
-Under the daylight rows the sand and the paving reached white, and their ripples and joints were lost. The rows from 08:30 to 16:00 now give less light, and their grade is refitted; 13:00 and everything from 17:00 on stay as they were. Two things that read the row's light came along with it: the mist grew darker by 13 of 255, and the river lost its blue (115 to 88 at 10:00), because the water's twilight hold is worked out from that light. A row may therefore name what they show, `mist` and `waterTwilight`, and a row without them works them out as before. The night's own hold on the water (`waterHold`) stays worked out, so a change to the night reaches these rows too.
-**Retry when:** the pull of `waterHold` or the light of one of these rows changes; the six `waterTwilight` values are then fitted again (`pnpm exec tsx tools/src/water-twilight-fit.ts --write`; `game/test/water-twilight.test.ts` holds the river's colours). Model: Claude Opus 5.6.
+- **Tried:** less light on the rows from 08:30 to 16:00, with their grade refitted; 13:00 and 17:00 on stay. Sand and paving no longer reach white.
+- **What came along:** the mist went 13 of 255 darker and the river lost its blue (115 to 88), because both read the row's light. A row may now name what they show, `mist` and `waterTwilight`; one without them works them out. `waterHold` stays worked out.
+- **Not enough:** the mist's own colour alone left thin mist up to 16 too red. The grade was too steep, so thin mist is now in the grade's fit.
+- **Retry when:** `waterHold`'s pull or one of these rows changes: run `pnpm exec tsx tools/src/water-twilight-fit.ts --write` (`game/test/water-twilight.test.ts` holds the river).
+- Model: Claude Opus 5.6.
