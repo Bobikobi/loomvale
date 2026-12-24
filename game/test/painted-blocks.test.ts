@@ -149,6 +149,43 @@ describe('a held direction never takes her feet across a line', () => {
     expect(crossed).toEqual([]);
   }, 120_000);
 
+  test('the south ruin\'s corner is shut from the drawn stones to the wall\'s head, and its court stays in reach', () => {
+    // the break in the drawing: from the shut cell's corner to the first point of ruin-south-arc
+    const [c, d]: [P, P] = [[1728, 1411], [1757, 1452]];
+    const crossings: string[] = [];
+    let walks = 0;
+    for (let x = 1700; x <= 1830; x += 10) for (let y = 1390; y <= 1500; y += 10) {
+      const [bx, by] = bodyAt(x, y);
+      if (!boxFree(bx, by, open, withLines)) continue;
+      for (const dir of DIRS) {
+        walks++;
+        const w = new Walker();
+        w.x = bx;
+        w.y = by;
+        let prev = feetOf(w);
+        for (let f = 0; f < 60; f++) {
+          w.frame(dir, DT, LIGHT_STEP_MS, open, withLines);
+          const now = feetOf(w);
+          if (cross(prev, now, c, d)) { crossings.push(`${x},${y} ${dir}`); break; }
+          prev = now;
+        }
+      }
+    }
+    expect(walks).toBeGreaterThan(500);
+    expect(crossings).toEqual([]);
+    // from the heather east of the corner to the court, in 8 px steps: 5.6 tiles now, where the way through the stones was 2.6
+    const STEP = 8;
+    const seen = new Map([['1800,1424', 0]]);
+    const queue: P[] = [[1800, 1424]];
+    for (const [x, y] of queue) for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]] as const) {
+      const at: P = [x + dx, y + dy];
+      if (seen.has(`${at}`) || !boxFree(...bodyAt(...at), open, withLines)) continue;
+      seen.set(`${at}`, seen.get(`${x},${y}`)! + 1);
+      queue.push(at);
+    }
+    expect(((seen.get('1688,1480') ?? Infinity) * STEP) / ART_PX).toBeLessThan(12);
+  }, 60_000);
+
   test('the test can fail: without the lines the scarecrow ring is crossed', () => {
     const ring = blocks.lines.find((l) => l.id === 'scarecrow-ring')!;
     const segs = segments(ring.pts as P[], true);

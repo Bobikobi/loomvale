@@ -298,6 +298,13 @@
       "pts": [[1716, 849], [1756, 849]]
     },
     {
+      "id": "ruin-corner-beam",
+      "kind": "heap",
+      "height": 18,
+      "why": "The fallen beams and rubble in the north-east corner of the south ruin (scene x1703-1757, y1408-1465), the ruin piece 570: they close the break between the shut cell 26,21 and the head of ruin-south-arc, whose first point is shared. The line runs round the base and ends in its middle, so no spot inside is free to stand on; the way into the court is from the south and the west.",
+      "pts": [[1712, 1449], [1731, 1462], [1757, 1452], [1740, 1428], [1728, 1412], [1712, 1449], [1739, 1445]]
+    },
+    {
       "id": "ruin-south-arc",
       "kind": "ruin wall",
       "height": 18,
