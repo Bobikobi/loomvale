@@ -56,7 +56,8 @@ import { type GroundKinds, type WaterMask, kindAt, parseGround } from './painted
 import { chimneyAir, FIREFLY_DARKNESS, pieceColumn, type AirSource } from './air-core';
 import { ambientOf } from './ambient';
 import { RICH } from './config';
-import { baseScale, feetBelow, takesHour } from './kitart';
+import { glowRow, worldRow } from './figure-cell';
+import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -79,8 +80,8 @@ import { faceGain, type ShineData } from './painted-shine-core';
 import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
-import { LIFT, edgeBlur, weatherStrength } from './painted-sun';
-import { FootShade, Kept } from './painted-foot-shade';
+import { LIFT, edgeBlur, isOvercast } from './painted-sun';
+import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
 import { type GradedRow, dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
@@ -108,7 +109,7 @@ import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, typ
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
-import { GROUND_COVER, GROWN, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
+import { GROUND_COVER, GROWN, ROOTED, castPad, flatNormals, inReach, leanBoxOf, leanCopy, leanOf, fogUp, pieceLean, risesOutOfFog, windLayout, type LeanBox } from './painted-wind';
 
 export { GROUND_COVER, leanOf };
 import { FOG_BURN, FOG_EVEN, FOG_FORM, FOG_HOLLOW, burnOf, fogSkyOf, lownessOf } from './fogform';
@@ -365,8 +366,6 @@ const FIGURE = { walk: 'painted:figure', idle: 'painted:figure_idle' } as const;
 const FIGURE_ANCHOR: [number, number] = [64, 90];
 /** art px walked per pose, measured on the sheets by the animation lane (slim_jog/measures.json `travelPerPose`) */
 const TRAVEL = { down: 13.561, left: 23.666, up: 13.586 } as const;
-/** the drawn sole of the figure's frame, in frame pixels from its top (the sheets' feet sit 4.7 px under the anchor) */
-const FIGURE_SOLE = 94.7;
 /**
  * The figure's contact patch (DECISIONS 2026-10-18, shadows C): an ellipse under the feet in the shadow's ink, multiplied in, so the figure
  * stands on the ground and not over it. Art pixels. Shape 13 x 3 (rx 6, ry 1), centred on the drawn feet; the strength follows the ground:
@@ -1058,8 +1057,8 @@ export class PaintedMount {
   doors?: PaintedDoors;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
-  /** the weather's share of the sun (painted-sun.ts): 1 in a clear sky, OVERCAST under rain, fog or a sky of cloud; world.ts hands the day's look over by `setSky` */
-  private overcast = false;
+  /** the share of direct sun the air leaves (air.ts `light`): 1 in a clear sky, the overcast floor under rain or fog; world.ts hands it over by `setSky` */
+  private sunShare = 1;
   private clouds = true;
   private sunWeather = 1;
   /** what the clouds cut out of the shadows (cast-layer.ts ShadowLift): read from the cloud shade as it lies now */
@@ -1086,8 +1085,9 @@ export class PaintedMount {
   private litMinute = -1;
   /** the light of the land's world, row by row over the day */
   private rows: LightRow[] = [];
-  /** which pieces' feet lie in another piece's shadow (shadeObjects), and the cast sun of the minute asked for last (castSun) */
-  private footShade?: FootShade;
+  /** how much of each piece's foot lies in another piece's shadow (shadeObjects), which piece is the wood's mass, and the cast sun of the minute asked for last (castSun) */
+  private shadeShare?: ShadeShare;
+  private shadeMass?: boolean[];
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
   private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
@@ -2595,6 +2595,11 @@ export class PaintedMount {
     return o !== undefined && !GROWN.has(o.kind);
   }
 
+  /** Whether a piece of the land is a tree on spread roots (painted-wind.ts ROOTED): its night shadow starts from an oval foot. */
+  pieceIsRooted(i: number): boolean {
+    return ROOTED.has(this.spriteObj[i]?.kind ?? '');
+  }
+
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
@@ -3049,6 +3054,8 @@ export class PaintedMount {
         this.stand?.drop(i);
         this.sprites[i]?.setTexture('__DEFAULT').setVisible(false);
         this.pieceAlpha.delete(i);
+        // a piece that showed nothing is asked again of the next sheet: it may be drawn there
+        if (this.pieceMapsOf.get(i) === null) this.pieceMapsOf.delete(i);
         this.piecesVersion++;
         this.mist?.forget(i);
         this.standingFull = true;
@@ -4633,6 +4640,11 @@ export class PaintedMount {
     const n = o.w * o.h;
     const alpha = new Uint8Array(n);
     for (let k = 0; k < n; k++) alpha[k] = colour[k * 4 + 3]!;
+    // a piece taken out of the painting keeps its place in the list and shows nothing (the well and the sign the kit draws): it is no body, and the night's light spends no turn on it
+    if (!alpha.some((a) => a >= 128)) {
+      this.pieceMapsOf.set(i, null);
+      return undefined;
+    }
     const maps: SheetMaps = { normal, nw: o.w, nh: o.h, alpha, aw: o.w, ah: o.h, colours: coloursNear(colour, n), full: true };
     // a lamp's lit glass: the emitters file's box, in the piece's own pixels (pool-casters.ts glassTexel shows it at its light's colour while the light burns)
     const glass = this.glassOf(i, o.w, o.h, colour);
@@ -5162,15 +5174,15 @@ export class PaintedMount {
   zoomAuto = false;
 
   /**
-   * The day's sky, from the world scene's look of it: under rain, fog or a sky of cloud the sun is OVERCAST (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
+   * The day's sky, from the air the world scene read: `light` is the share of direct sun. Under rain or fog it is the overcast floor (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
    * patches of the days that have clouds (`clouds`). A change lays the light again at once.
    */
-  setSky(overcast: boolean, clouds: boolean): void {
-    this.cloudShade?.setOn(this.hold.has('nosun') || (!overcast && clouds));
-    if (overcast === this.overcast && clouds === this.clouds) return;
-    this.overcast = overcast;
+  setSky(light: number, clouds: boolean): void {
+    this.cloudShade?.setOn(this.hold.has('nosun') || (!isOvercast(light) && clouds));
+    if (light === this.sunShare && clouds === this.clouds) return;
+    this.sunShare = light;
     this.clouds = clouds;
-    this.sunWeather = this.hold.has('nosun') ? 1 : weatherStrength(overcast);
+    this.sunWeather = this.hold.has('nosun') ? 1 : light;
     if (this.lit) this.applyLight(true);
   }
 
@@ -5275,7 +5287,11 @@ export class PaintedMount {
     const minute = Math.floor(this.minuteNow());
     // the day's evening may be chosen, or a new sky may change it, within a minute: the mist takes its tones from that evening's grade
     const graded = this.world.gradedRows;
-    if (!force && minute === this.litMinute && graded === this.litGraded) return;
+    if (!force && minute === this.litMinute && graded === this.litGraded) {
+      // the minutes round this one, one a frame after a jump of the clock or a new piece; the tints are laid again once all are in
+      if (this.lit && this.shadeShare?.next()) this.shadeObjects(this.lit);
+      return;
+    }
     this.litMinute = minute;
     this.litGraded = graded;
     const table = sunTableOf(this.bundle.params.light?.sun as never);
@@ -5308,7 +5324,7 @@ export class PaintedMount {
     // (`hold=flatcast`, or the cast's `flat` lever, keeps the one flat shadow of 20.10 for a measure's before)
     const deep = w.cast?.flat ? 1 : FALLOFF.deep;
     const castTint = packRgb(shadeTint(l, 1 - Math.min(0.92, al * deep)));
-    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.overcast), lift: this.hold.has('nosun') ? undefined : this.lift, day: (m) => this.dayAt(m) };
+    if (w.cast) w.cast.multiply = { tint: castTint, blur: this.hold.has('nosun') ? 1.8 : edgeBlur(this.sunShare), lift: this.hold.has('nosun') ? undefined : this.lift, day: (m) => this.dayAt(m) };
     const shade = this.wallShade;
     const [dx, dy] = wallOffset(l.wall, table, minute);
     if (shade) {
@@ -5363,13 +5379,22 @@ export class PaintedMount {
     return l.cover === undefined || this.hold.has('oldcover') ? coverDeep(l.elev) : l.cover;
   }
 
-  /** How much of another piece's shadow lies on each piece's foot, the standard's rule, as a tint that takes that share of the sun away. */
+  /** How much of another piece's shadow lies on each piece's foot (painted-foot-shade.ts ShadeShare), as a tint that takes that share of the sun away. */
   private shadeObjects(l: Lit): void {
     const objs = this.scene.objects;
     if (!this.hasAlpha()) return;
     // the painting's whole wood neither shades another piece's foot nor is shaded by one (see afterCasters)
-    const mass = objs.map((o) => this.massOf(o));
-    const shaded = this.hold.has('shadow') ? undefined : (this.footShade ??= new FootShade(objs)).at(l, mass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128);
+    const mass = (this.shadeMass ??= objs.map((o) => this.massOf(o)));
+    let shaded: Float32Array | undefined;
+    if (!this.hold.has('shadow')) {
+      if (!this.shadeShare) {
+        const foot = new FootShade(objs, FOOT_POINTS.points);
+        const solid = (j: number, r: number, c: number): boolean => this.alphaAt(objs[j]!, r, c) >= 128;
+        this.shadeShare = new ShadeShare(foot, objs.length, (m) => foot.at(litAt(this.rows, m, this.hold.has('twohours')), mass, solid));
+      }
+      this.shadeShare.set(((this.litMinute % 1440) + 1440) % 1440, this.piecesVersion);
+      shaded = this.shadeShare.shown;
+    }
     objs.forEach((o, i) => {
       const s = shaded?.[i] ?? 0;
       let v = 1 - s * l.al * this.sunWeather * 0.85;
@@ -6196,12 +6221,12 @@ export class PaintedMount {
    * While a gait's sheet shows, the row is the one she stands on (gaitRow): in a flight both feet are in the air, and the ground under her is not.
    */
   drawnSole(p: Phaser.GameObjects.Sprite): [number, number] {
-    const [sx, sy0] = this.soleOf(p);
+    const [sx] = this.soleOf(p);
     const feet = this.feetOf(p);
     const off = feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1);
     const row = this.gaitRow(p);
     if (row !== undefined) return [sx + off, row];
-    return [sx + off, sy0 + ((feet.sole.get(String(p.frame.name)) ?? FIGURE_SOLE) - FIGURE_SOLE) * (p.displayHeight / 128)];
+    return [sx + off, worldRow(p, p.frame.cutHeight, feet.sole.get(String(p.frame.name)) ?? this.soleRow(p))];
   }
 
   /**
@@ -6217,7 +6242,7 @@ export class PaintedMount {
   /** Where the cast layer lays her shadow's near edge while a gait's sheet shows (`Caster.ground`): under her, on the standing feet's lowest drawn row. undefined on every other sheet. */
   gaitGround(p: Phaser.GameObjects.Sprite): [number, number] | undefined {
     const row = this.gaitRow(p);
-    return row === undefined ? undefined : [p.x, row - (SOLE_BELOW_BOTTOM / 128) * p.displayHeight];
+    return row === undefined ? undefined : [p.x, row - (SOLE_BELOW_BOTTOM / p.frame.cutHeight) * p.displayHeight];
   }
 
   /**
@@ -6225,9 +6250,9 @@ export class PaintedMount {
    * pool does not bob with her steps (heldPoolAt).
    */
   standingSole(p: Phaser.GameObjects.Sprite): [number, number] {
-    const [sx, sy0] = this.soleOf(p);
+    const [sx] = this.soleOf(p);
     const feet = this.feetOf(p);
-    return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), sy0 + (feet.stand - FIGURE_SOLE) * (p.displayHeight / 128)];
+    return [sx + feet.x * Math.abs(p.scaleX) * (p.flipX ? -1 : 1), worldRow(p, p.frame.cutHeight, feet.stand)];
   }
 
   /**
@@ -6241,7 +6266,12 @@ export class PaintedMount {
 
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
   private soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
-    return [p.x + (0.5 - p.originX) * p.displayWidth, p.y + (FIGURE_SOLE / 128 - p.originY) * p.displayHeight];
+    return [p.x + (0.5 - p.originX) * p.displayWidth, worldRow(p, p.frame.cutHeight, this.soleRow(p))];
+  }
+
+  /** The row of her sheet's cell `soleOf` stands on (figure-cell.ts). */
+  private soleRow(p: Phaser.GameObjects.Sprite): number {
+    return glowRow(p.frame.cutHeight, () => standingRows(p.texture));
   }
 
   /**
@@ -7229,6 +7259,9 @@ export class PaintedMount {
       if (l.cover) l.cover.push = 0;
       l.spr.setFrame(`${l.o.i}:0`);
     }
+    // which pieces shade and which hours they are read at hang on the levers: worked out anew
+    this.shadeMass = undefined;
+    this.shadeShare = undefined;
     this.litMinute = -1;
   }
 

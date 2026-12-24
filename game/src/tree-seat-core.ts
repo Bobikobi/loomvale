@@ -9,6 +9,9 @@ export const seatsOnStone = (family: string): boolean => /props\/(tree_oak|dead_
 /** Whether a kit piece takes the seat's shade on grass and earth too, its roots unfaded (the owner 24.12: the oaks float): the grown oak. */
 export const seatsOnEarth = (family: string): boolean => /props\/tree_oak$/.test(family);
 
+/** Whether a kit piece is a tree on spread roots, whose night shadow starts from an oval foot (painted-wind.ts ROOTED for the painting's own). */
+export const rootedKit = (family: string): boolean => /props\/(tree_oak|dead_tree|young_tree)$/.test(family);
+
 /** the rows searched upward from the lowest drawn row for the flare's widest row */
 export const FLARE_SEARCH = 25;
 

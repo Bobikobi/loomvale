@@ -1,4 +1,5 @@
 /** The procedural night bed with cancellable cricket and bell timers. */
+import { HUSH_FADE, RETURN_FADE } from './nature-schedule';
 import { playSfx } from './sfx';
 import { wavePeriodic } from './synth';
 
@@ -6,6 +7,8 @@ export type AmbienceKind = 'day' | 'night';
 
 interface Bed {
   gain: GainNode;
+  /** the crickets alone: they fall silent for a wolf while the drone and the bell go on */
+  crickets: GainNode;
   /** what sounds until the bed is replaced; a cricket ends by itself and is not held */
   sources: AudioScheduledSourceNode[];
   timers: Array<ReturnType<typeof setTimeout>>;
@@ -14,6 +17,7 @@ interface Bed {
 
 export class AmbiencePlayer {
   private active: Bed | null = null;
+  private hushed = false;
 
   constructor(
     private readonly context: AudioContext,
@@ -35,6 +39,7 @@ export class AmbiencePlayer {
     if (kind !== 'night') return;
     const bed: Bed = {
       gain: this.context.createGain(),
+      crickets: this.context.createGain(),
       sources: [],
       timers: [],
       stopped: false,
@@ -42,8 +47,17 @@ export class AmbiencePlayer {
     bed.gain.gain.setValueAtTime(0, now);
     bed.gain.gain.linearRampToValueAtTime(1, now + 2);
     bed.gain.connect(this.destination);
+    bed.crickets.gain.value = this.hushed ? 0 : 1;
+    bed.crickets.connect(bed.gain);
     this.startNight(bed);
     this.active = bed;
+  }
+
+  /** Silences the crickets while a wolf is near, and lets them back after it; four looks a second ask this. */
+  hush(on: boolean): void {
+    if (on === this.hushed) return;
+    this.hushed = on;
+    this.active?.crickets.gain.setTargetAtTime(on ? 0 : 1, this.context.currentTime, on ? HUSH_FADE : RETURN_FADE);
   }
 
   private startNight(bed: Bed): void {
@@ -67,7 +81,7 @@ export class AmbiencePlayer {
       const cricketGain = this.context.createGain();
       panner.pan.value = Math.random() * 1.8 - 0.9;
       cricketGain.gain.value = 0.06;
-      panner.connect(cricketGain).connect(bed.gain);
+      panner.connect(cricketGain).connect(bed.crickets);
       const count = 3 + Math.floor(Math.random() * 4);
       for (let index = 0; index < count; index += 1) {
         const oscillator = this.context.createOscillator();
@@ -107,6 +121,7 @@ export class AmbiencePlayer {
   private dispose(bed: Bed): void {
     for (const source of bed.sources) source.stop();
     bed.sources.length = 0;
+    bed.crickets.disconnect();
     bed.gain.disconnect();
   }
 }

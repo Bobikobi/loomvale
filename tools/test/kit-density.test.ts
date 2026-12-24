@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { runCheck, spriteSizeProblem } from '../src/check';
+import { ownCellProblem, runCheck, spriteSizeProblem } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
 
 describe('spriteSizeProblem', () => {
@@ -44,6 +44,56 @@ describe('spriteSizeProblem', () => {
     expect(spriteSizeProblem('chars/human_throw_left', { w: 192, h: 192, density: 4 })).toBeDefined();
     expect(spriteSizeProblem('chars/human_carry_left', { w: 192, h: 128, density: 4 })).toBeDefined();
     expect(spriteSizeProblem('items/stone', { w: 192, h: 192, density: 4 })).toBeDefined();
+  });
+
+  it('takes a figure clip in a cell of its own: even sides, the ground point on the middle column, 128 at most', () => {
+    const own = (w: number, h: number, ax: number, density = 4) => spriteSizeProblem('chars/human_jog_front', { w, h, density, clip: { anchor: [ax, 72] } });
+    expect(own(72, 88, 36)).toBeUndefined();
+    expect(own(128, 128, 64)).toBeUndefined();
+    expect(own(72, 88, 35)).toContain('cell of its own');
+    expect(own(71, 88, 35.5)).toBeDefined();
+    expect(own(72, 87, 36)).toBeDefined();
+    expect(own(144, 160, 72)).toContain('128 at most');
+    expect(own(72, 88, 36, 1)).toBeDefined();
+    // no clip: a walk sheet and a still keep the one frame
+    expect(spriteSizeProblem('chars/human_down', { w: 72, h: 88, density: 4 })).toBeDefined();
+    expect(spriteSizeProblem('props/oak', { w: 72, h: 88, density: 4 })).toBeUndefined();
+  });
+
+  it('refuses a cell of its own on a sheet the torch is laid on, and on the torch itself, until its pieces are drawn for it', () => {
+    const s = { w: 72, h: 88, frames: 1, density: 4, clip: { anchor: [36, 72] } };
+    const png = { width: 72, height: 88, data: new Uint8Array(72 * 88 * 4) };
+    for (const name of ['human_jog_front', 'human_hit_front', 'human_idle_left', 'human_torch_front']) expect(ownCellProblem(`chars/${name}`, s, png), name).toMatch(/torch/);
+    expect(ownCellProblem('chars/human_strike_front', s, png)).toBeUndefined();
+    expect(ownCellProblem('chars/human_jog_front', { ...s, w: 128, h: 128, clip: { anchor: [64, 99] } }, { width: 128, height: 128, data: new Uint8Array(128 * 128 * 4) })).toBeUndefined();
+  });
+
+  it('refuses a gait that begins with her feet over the lowest row of the sheet; another verb may', () => {
+    const s = { w: 72, h: 88, frames: 2, density: 4, clip: { anchor: [36, 72] } };
+    const feet = (first: number, second: number) => {
+      const png = { width: 144, height: 88, data: new Uint8Array(144 * 88 * 4) };
+      [first, second].forEach((y, f) => { png.data[(y * 144 + f * 72 + 30) * 4 + 3] = 255; });
+      return png;
+    };
+    expect(ownCellProblem('chars/human_run_front', s, feet(80, 84))).toContain('row 80 and the lowest frame\'s on row 84');
+    expect(ownCellProblem('chars/human_run_front', s, feet(84, 80))).toBeUndefined();
+    expect(ownCellProblem('chars/human_strike_front', s, feet(80, 84))).toBeUndefined();
+  });
+
+  it('refuses a drawing that touches the edge of its own cell, in any frame', () => {
+    const s = { w: 72, h: 88, frames: 3, density: 4, clip: { anchor: [36, 72] } };
+    const png = { width: 216, height: 88, data: new Uint8Array(216 * 88 * 4) };
+    const dot = (f: number, x: number, y: number, a: number) => { png.data[(y * png.width + f * 72 + x) * 4 + 3] = a; };
+    for (let f = 0; f < 3; f++) for (const [x, y] of [[1, 1], [70, 86]] as const) dot(f, x, y, 255);
+    expect(ownCellProblem('chars/human_run_front', s, png)).toBeUndefined();
+    for (const [f, x, y] of [[0, 71, 40], [2, 0, 40], [1, 30, 0], [2, 30, 87]] as const) {
+      dot(f, x, y, 9);
+      expect(ownCellProblem('chars/human_run_front', s, png)).toContain(`frame ${f} reaches the edge of its 72x88 cell at ${x},${y}`);
+      dot(f, x, y, 0);
+    }
+    // today's cells are not held to it
+    dot(0, 0, 0, 255);
+    expect(ownCellProblem('chars/human_jog_front', { ...s, w: 128, h: 128, clip: { anchor: [64, 99] } }, png)).toBeUndefined();
   });
 
   it('refuses a size that belongs to the other density, and says which', () => {
