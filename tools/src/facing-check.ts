@@ -144,7 +144,7 @@ function checkViews(a: Pick<Assembled, 'kits'>): Issue[] {
   return all.flatMap((q) => {
     const ratio = viewRatio(q, all);
     return ratio === undefined || ratio < VIEW_BAR || VIEW_SEEN.has(`${q.kitId}:${q.name}`) ? [] : [{
-      file: `content/kit/${q.kitId}/${q.file}`,
+      file: `${a.kits[q.kitId]!.rel}/${q.file}`,
       where: `art.facing.${q.kitId}:${q.name}`,
       message: `a ${q.view} sheet must show the figure's ${q.view}, and this head lies nearer to the race's ${q.view === 'front' ? 'back' : 'front'} heads (${ratio.toFixed(2)}, must be under ${VIEW_BAR}). Look at it beside the race's other ${q.view} sheets; if it shows the other side, take the sheet and its row out of the kit and keep the drawing in the drafts store (a gait with no sheet plays the jog's poses; another verb needs a right sheet or its code-drawn motion). If it is right (a crouch, a hood), name it in VIEW_SEEN in tools/src/facing-check.ts once it was looked at.`,
       level: 'error' as const,
@@ -154,7 +154,7 @@ function checkViews(a: Pick<Assembled, 'kits'>): Issue[] {
 
 export function checkFacing(a: Pick<Assembled, 'kits'>): Issue[] {
   return [...facings(a).filter((f) => f.ratio >= 1).map((f): Issue => ({
-    file: `content/kit/${f.kitId}/${f.file}`,
+    file: `${a.kits[f.kitId]!.rel}/${f.file}`,
     where: `art.facing.${f.kitId}:${f.name}`,
     message: `a left sheet must face left, and this head lies nearer to the mirror of the race's standing one (${f.ratio.toFixed(2)}, must be under 1): the person would move backwards. Look at it beside the standing sheet; if it faces right, mirror each cell in place, mirror the clip's points with it (anchor, hand and head to w - 1 - x, root_dx to its negative), and run "pnpm kit:normals".`,
     level: 'error',

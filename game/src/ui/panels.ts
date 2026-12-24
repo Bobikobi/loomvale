@@ -59,6 +59,7 @@ import { say } from './dialog';
 import { uiOriginals } from '../cast-scale-ui';
 import { ownFigure } from '../figure-base';
 import { button, h, sprite } from './dom';
+import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
 import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
@@ -109,6 +110,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
     el.prepend(layer.menu);
   }
   ui.push(layer);
+  if (header) markMore(body, box);
   (header ? closeBtn : box).focus({ preventScroll: true });
   return { layer, body, close: () => ui.pop(layer) };
 }
@@ -637,7 +639,7 @@ function openStall(ui: UI): void {
       h(
         'section',
         { class: 'shop-stall' },
-        h('h2', { class: 'ui-plaque cell-title' }, 'Trader'),
+        h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, 'Trader')),
         h('p', { class: 'kit-caption' }, 'Drag an item to a stall slot, or tap an item and then a slot.'),
         h('div', { class: 'shop-slots' }, slots),
         h(
@@ -949,7 +951,7 @@ export function openShop(ui: UI, npcId: string): void {
         : null;
     detail.clear();
     splitBody(p, h('section', { class: 'trader-stock' },
-      h('h2', { class: 'ui-plaque cell-title' }, title),
+      h('div', { class: 'window-band' }, h('h2', { class: 'ui-plaque cell-title' }, title)),
       tabs(shop.buys ? ['buy', 'sell'] : ['buy'], current, (n) => {
         if (n === current) return;
         current = n as 'buy' | 'sell';

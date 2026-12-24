@@ -4,7 +4,7 @@ import { nodeLook } from './growth';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
 import type { GameSession } from './session-surface';
-import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, FOOT_TALL, SOLE_DRAWN, type Disc } from './walking';
+import { ART_PX, FOOT_RADIUS, FOOT_TALL, SOLE_DRAWN, type Disc } from './walking';
 
 export interface Foot {
   /** The contact interval relative to the sprite's centre, in world art pixels. */
@@ -14,7 +14,15 @@ export interface Foot {
   below: number;
   /** How far up from the contact row a thing that lies on the ground reaches (a fire's ring of stones), in world art pixels; read only when asked for. */
   deep?: number;
+  /**
+   * The whole ragged edge the feet of someone behind it show under, wider than the contact interval: every column drawn within `GAP` of the contact row (a root that leaves the ground sideways).
+   * `gaps` is how far up the lowest drawn pixel is for each art px column from `left`; 0 where nothing is drawn or it ends over `GAP`.
+   */
+  hem: { left: number; right: number; gaps: readonly number[] };
 }
+
+/** The highest gap under a piece's foot that is one, art px: a drawing that ends higher is a crown or an arm, and her legs are seen under it. */
+const GAP = 12;
 
 /** A thing's ground on the land, in world art pixels: its sides, and its furthest and nearest rows. */
 export interface Ground {
@@ -44,9 +52,17 @@ export function footOf(pixels: ArrayLike<number>, w: number, h: number, scale: n
   }
   if (bottom < 0) return undefined;
   const below = (h - 1 - bottom) * scale;
-  if (!lying) return { left: (left - w / 2) * scale, right: (right - w / 2) * scale, below };
+  const gapAt = (x: number) => {
+    for (let y = bottom; y >= 0 && (bottom - y) * scale <= GAP; y--) if (pixels[(y * w + x) * 4 + 3] === 255) return (bottom - y) * scale;
+    return undefined;
+  };
+  let [from, to] = [left, right];
+  for (let x = 0; x < w; x++) if (gapAt(x) !== undefined) [from, to] = [Math.min(from, x), Math.max(to, x + 1)];
+  const gaps = Array.from({ length: Math.ceil((to - from) * scale) }, (_, c) => gapAt(Math.min(to - 1, from + Math.floor(c / scale))) ?? 0);
+  const hem = { left: (from - w / 2) * scale, right: (to - w / 2) * scale, gaps };
+  if (!lying) return { left: (left - w / 2) * scale, right: (right - w / 2) * scale, below, hem };
   const ground = lyingOn(pixels, w, bottom);
-  return { left: (ground.left - w / 2) * scale, right: (ground.right - w / 2) * scale, below, deep: ground.deep * scale };
+  return { left: (ground.left - w / 2) * scale, right: (ground.right - w / 2) * scale, below, deep: ground.deep * scale, hem };
 }
 
 /** A lying thing's ground from the contact row up to the last row still over half as wide as the widest (a fire's stones without its flame), and its sides at the widest; sheet pixels. */
@@ -61,37 +77,22 @@ function lyingOn(pixels: ArrayLike<number>, w: number, bottom: number): { left: 
   return { left: Math.min(...rows.slice(-deep).map((r) => r.left)), right: Math.max(...rows.slice(-deep).map((r) => r.right)), deep };
 }
 
-/** A round foot, or a row of discs for a broad base. Limit front-to-back contact to a quarter tile. */
-function discsAt(foot: Foot | undefined, x: number, bottom: number, flip: boolean): Disc[] {
-  if (!foot) return [];
-  const left = x + (flip ? -foot.right : foot.left);
-  const right = x + (flip ? -foot.left : foot.right);
-  const y = bottom - foot.below - FOOT_DRAWN;
-  const r = Math.min((right - left) / 2, ART_PX / 8);
-  const count = Math.ceil((right - left) / r) - 1;
-  return Array.from({ length: count }, (_, i) => ({
-    x: count === 1 ? (left + right) / 2 : left + r + (i * (right - left - 2 * r)) / (count - 1),
-    y,
-    r,
-  }));
-}
-
-/** An upright camp piece is this deep on its ground, art px: a prop's own limit, a quarter tile. */
+/** An upright camp piece is this deep on its ground, art px: a quarter tile. */
 const UPRIGHT_DEEP = ART_PX / 4;
-/** The circles of a camp piece stand no further apart than this, art px, so a walk against the row does not dip between two of them. */
-const CAMP_DISC_STEP = 9;
+/** The circles of a piece stand no further apart than this, art px, so a walk against the row does not dip between two of them; small ones stand closer. */
+const DISC_STEP = 9;
 
 /**
- * The circles that keep the player's drawn feet off a camp piece's ground. From the south she stops with her feet drawn just under its nearest row; from the north her soles
+ * The circles that keep the player's drawn feet off a piece's ground. From the south she stops with her feet drawn just under its nearest row; from the north her soles
  * stop at its furthest row, behind the piece.
  */
-export function campDiscs(g: Ground): Disc[] {
+export function groundDiscs(g: Ground): Disc[] {
   // one art px of ground shows between: a walk against the row dips up to half a px between two circles
   const south = g.bottom + 1 + FOOT_TALL - FOOT_RADIUS;
-  const north = Math.min(g.top + FOOT_RADIUS, south - 2);
+  const north = Math.min(g.top + FOOT_RADIUS, south - 0.2);
   const r = Math.min((south - north) / 2, (g.right - g.left) / 2);
   const run = g.right - g.left - 2 * r;
-  const count = Math.ceil(run / Math.min(r, CAMP_DISC_STEP) - 1e-9) + 1;
+  const count = Math.ceil(run / Math.min(Math.max(r, DISC_STEP / 2), DISC_STEP) - 1e-9) + 1;
   return Array.from({ length: count }, (_, i) => ({ x: g.left + r + (count === 1 ? 0 : (i * run) / (count - 1)), y: south - r - SOLE_DRAWN, r }));
 }
 
@@ -108,8 +109,19 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     if (!measured.has(ref)) measured.set(ref, read(ref));
     return measured.get(ref);
   };
-  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) =>
-    discsAt(measure(ref), (x + w / 2) * ART_PX, (y + h) * ART_PX, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y));
+  const upright = (foot: Foot, x: number, front: number, deep: number, flip = false, under = 0): Disc[] => {
+    const bottom = front + under - foot.below;
+    const left = x + (flip ? -foot.right : foot.left);
+    const right = x + (flip ? -foot.left : foot.right);
+    const { hem } = foot;
+    const sill = { bottom: front - foot.below, left: x + (flip ? -hem.right : hem.left), right: x + (flip ? -hem.left : hem.right), gaps: flip ? [...hem.gaps].reverse() : hem.gaps };
+    return groundDiscs({ left, right, top: bottom - deep, bottom }).map((d) => ({ ...d, front, sill }));
+  };
+  // a tree, a stone or a prop is a line on the ground, 2 art px under its drawn foot: any deeper or further north, and the way between it and a closed tile right behind it shuts
+  const place = (ref: string, x: number, y: number, w: number, h: number, facingRef = ref) => {
+    const foot = measure(ref);
+    return foot ? upright(foot, (x + w / 2) * ART_PX, (y + h) * ART_PX, 0, mirroredAt(facingRef.split('/').pop() ?? facingRef, x, y), 2) : [];
+  };
   const props = b.map.props
     .filter(isKitFootProp)
     .flatMap((p) => place(p.sprite, p.x, p.y, p.w, p.h));
@@ -129,10 +141,9 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}) {
     const fire = c.slot === 'fire';
     const foot = fire ? read(c.sprite, true) : measure(c.sprite);
     if (!tile || !foot) return [];
-    if (fire && hearth.ring) return [[id, campDiscs(hearth.ring)]];
+    if (fire && hearth.ring) return [[id, groundDiscs(hearth.ring)]];
     const [x, y] = (fire ? hearth.foot : undefined) ?? [(tile[0] + 0.5) * ART_PX, (tile[1] + 1) * ART_PX];
-    const bottom = y - foot.below;
-    return [[id, campDiscs({ left: x + foot.left, right: x + foot.right, top: bottom - (foot.deep ?? UPRIGHT_DEEP), bottom })]];
+    return [[id, upright(foot, x, y, foot.deep ?? UPRIGHT_DEEP)]];
   }));
   return (s: Pick<GameSession, 'tick' | 'state'>, trunks: readonly Disc[] = []): Disc[] => {
     const discs = [...trunks, ...props];
