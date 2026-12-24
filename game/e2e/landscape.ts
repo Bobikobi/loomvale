@@ -161,6 +161,8 @@ async function tradeWindowsSayMore(page: Page): Promise<void> {
   await says("the shop's bag", '.panel.shop .kit-grid', '.panel.shop .kit-grid-room');
   const wallet = await page.eval<string>(`document.querySelector('.panel.shop .wallet').textContent`);
   if (!/- 0 free places/.test(wallet)) throw new Error(`an overfull bag reads "${wallet}"`);
+  const past = await page.eval<number>(`(() => { const t = document.querySelector('.panel.shop .kit-bar'); return t.firstElementChild.getBoundingClientRect().right - t.getBoundingClientRect().right; })()`);
+  if (past > 0.5) throw new Error(`an overfull bag's bar runs ${past} px past its track`);
   await page.screenshot(join(OUT, 'landscape-shop-more.png'));
   await page.eval(`__game.ui.closeAll()`);
   console.log("landscape: the trade windows say there is more, and an overfull bag has 0 free places");

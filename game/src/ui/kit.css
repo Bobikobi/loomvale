@@ -272,6 +272,8 @@
 
 .kit-bar i {
   display: block;
+  /* a load past what the bag carries fills the track and stops there, not through the words beside it */
+  max-width: 100%;
   height: 100%;
   background: var(--kit-brass-dark);
 }
