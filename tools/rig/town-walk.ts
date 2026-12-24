@@ -29,6 +29,7 @@ try {
       const scene = readStills([{ name: 'g', at: [13, 2], hour: '22:00', sky: 'clear', cloud: 0, moving: true, light: 'torch' }], knownHolds())[0]!;
       await wake(page, servers[side === 'base' ? 0 : 1]!.url, 'core/west-bank', pageQuery(scene));
       await page.eval(`(() => { const g = window.__game, q = g.session, w = g.world; w.skyForce = 'clear'; q.pos = [13, 2]; q.report(q.pos, false, 'walk'); ${stillSceneWrite({ minute: 1320 })}; w.refresh(); w.placePlayer(13, 2); return 1; })()`);
+      await page.eval('(window.__game.world.lightLantern(), 1)');
       let calm = 0;
       for (const end = Date.now() + 90_000; calm < 3; ) {
         if (Date.now() > end) throw new Error('did not settle');
@@ -39,7 +40,7 @@ try {
       await page.eval('window.__game.world.pool.why = true');
       const at = [await page.eval<number[]>(READ)];
       for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft']) { await page.key(key, 'keyDown'); await sleep(1500); await page.key(key, 'keyUp'); await sleep(150); at.push(await page.eval<number[]>(READ)); }
-      const walked = at.at(-1)!; await sleep(4000); const stood = await page.eval<number[]>(READ);
+      const walked = at.at(-1)!; await sleep(4000); if (!(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error('her light went out on the way'); const stood = await page.eval<number[]>(READ);
       const per = (a: number[], b: number[]): number[] => { const f = b[7]! - a[7]! || 1; return b.slice(0, 9).map((v, k) => (k === 7 ? f : (v - a[k]!) / f)); };
       for (const [part, r] of [['walk', per(at[0]!, walked)], ['stand', per(walked, stood)]] as const) {
         (got[`${side} ${part}`] ??= []).push(r);

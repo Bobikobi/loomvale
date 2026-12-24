@@ -17,18 +17,18 @@ for (const [side, dist] of Array.from({ length: Number(process.env.TURNS ?? 1) }
   try {
     const page = await browser.newPage(DESKTOP_1080), hold = ['wind', 'water', 'fog', 'cloud', 'clock'].filter((h) => knownHolds().has(h));
     await wake(page, url, 'core/west-bank', pageQuery(readStills([{ name: 'g', at: AT, hour: '18:10', sky: 'clear', cloud: 0, hold }], knownHolds())[0]!));
-    await page.eval(`(() => { const g = window.__game, q = g.session, w = g.world; w.skyForce = 'clear'; q.pos = [${AT}]; q.report(q.pos, false, 'walk'); window.__painted.setMinute(${from}); w.refresh(); w.placePlayer(${AT[0]}, ${AT[1]}); return 1; })()`);
+    await page.eval(`(() => { const g = window.__game, q = g.session, w = g.world; w.skyForce = 'clear'; q.pos = [${AT}]; q.report(q.pos, false, 'walk'); window.__painted.setMinute(${from + 0.3}); w.refresh(); w.placePlayer(${AT[0]}, ${AT[1]}); return 1; })()`);
     let calm = 0; for (const end = Date.now() + 120_000; calm < 4; ) { if (Date.now() > end) throw new Error(`${side}: did not settle`); await sleep(500); await closeBoxes(page); calm = (await page.eval<boolean>(SETTLED)) && (await page.eval<number>(BUSY)) === 0 ? calm + 1 : 0; }
     await page.eval(`(() => { const P = window.__painted, S = window.__s = { ms: [], sets: 0, passes: 0, inside: false }; const f = P.shadeObjects; P.shadeObjects = function (l) { const t = performance.now(); S.inside = true; S.passes++; try { return f.call(this, l); } finally { S.inside = false; S.ms.push(performance.now() - t); } }; const H = P.shadeShare; if (H) { const g = H.next; H.next = function () { if (S.inside || !this.waiting) return g.call(this); const t = performance.now(); try { return g.call(this); } finally { S.ms.push(performance.now() - t); } }; } for (const s of P.sprites) if (s) { const g = s.setTint; s.setTint = function (...a) { S.sets++; return g.apply(this, a); }; } return 1; })()`);
     const tints: number[][] = [], sets: number[] = [], idle: number[] = [];
     for (let m = from; m <= to; m++) {
-      const a = await page.eval<number>('window.__s.sets'); await page.eval(`(window.__painted.setMinute(${m}), 1)`); await sleep(400);
+      const a = await page.eval<number>('window.__s.sets'); await page.eval(`(window.__painted.setMinute(${m + 0.3}), 1)`); await sleep(400);
       const b = await page.eval<number>('window.__s.sets'); await sleep(200); idle.push((await page.eval<number>('window.__s.sets')) - b); sets.push(b - a);
       const lit = await page.eval<number>('window.__painted.litMinute'); if (lit !== m) throw new Error(`${side}: the page is lit at ${lit}, not ${m}`);
       tints.push(await page.eval<number[]>('window.__painted.sprites.map((s) => s ? s.tintTopLeft : -1)')); await page.screenshot(`${out}/${side}-${m}.png`);
     }
     // a carry to another hour and back: the frames of the shade
-    const n = await page.eval<number>('window.__s.ms.length'), p0 = await page.eval<number>('window.__s.passes'); for (const m of [600, 1000, 480, 1150, 760]) { await page.eval(`(window.__painted.setMinute(${m}), 1)`); await sleep(700); }
+    const n = await page.eval<number>('window.__s.ms.length'), p0 = await page.eval<number>('window.__s.passes'); for (const m of [600, 1000, 480, 1150, 760]) { await page.eval(`(window.__painted.setMinute(${m + 0.3}), 1)`); await sleep(700); }
     const carry = (await page.eval<number>('window.__s.passes')) - p0;
     const ms = await page.eval<number[]>('window.__s.ms'), top = (x: number[]): string => { const s = [...x].sort((p, q) => p - q); return `median ${s[s.length >> 1]?.toFixed(2)}, longest ${s.at(-1)?.toFixed(2)} of ${s.length}`; };
     writeFileSync(`${out}/${side}.json`, JSON.stringify({ tints, sets, idle, ms }));

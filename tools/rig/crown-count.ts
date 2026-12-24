@@ -58,6 +58,7 @@ try {
       await wake(page, servers[side === 'base' ? 0 : 1]!.url, 'core/west-bank', pageQuery(scene));
       await page.eval(EARLY);
       await page.eval(`(() => { const g = window.__game, q = g.session, w = g.world; w.skyForce = 'clear'; q.pos = [12, 20]; q.report(q.pos, false, 'walk'); ${stillSceneWrite({ minute: 1320 })}; w.refresh(); w.placePlayer(12, 20); return 1; })()`);
+      await page.eval('(window.__game.world.lightLantern(), 1)');
       let calm = 0;
       for (const end = Date.now() + 90_000; calm < 3; ) {
         if (Date.now() > end) throw new Error('did not settle');
@@ -65,7 +66,7 @@ try {
         calm = (await page.eval<boolean>(SETTLED)) && (await page.eval<number>(BUSY)) === 0 ? calm + 1 : 0;
       }
       if (!(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new Error('no light in her hand');
-      const fault = await page.eval<string>(RECORD); if (fault) throw new Error(fault);
+      await page.eval('window.__game.world.pool.why = true'); const fault = await page.eval<string>(RECORD); if (fault) throw new Error(fault);
       for (const key of ['ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowDown']) { await page.key(key, 'keyDown'); await sleep(2500); await page.key(key, 'keyUp'); await sleep(150); }
       const rows = await page.eval<number[][]>('window.__c.rows');
       const made = await page.eval<{ whole: [number, number, number][]; slices: number[]; fault?: string }>('window.__rowsMade'); if (made.fault) throw new Error(made.fault);
