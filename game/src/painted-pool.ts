@@ -898,7 +898,7 @@ export class PaintedPool {
       for (const { c, cs, ct } of laid) {
         // the ground under the feet keeps less of the lift, laid before any body so a body in front keeps its own light
         const tc = performance.now();
-        const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all);
+        const cn = this.noContact ? undefined : this.contactFor(slots[c]!, ct, all, c === her ? herDrop : 0);
         this.counters.contactMs += performance.now() - tc;
         if (this.why) {
           const bc = (this.bodyWho[cs.key.split('#')[0]!] ??= [0, 0, 0, 0]);
@@ -1128,14 +1128,14 @@ export class PaintedPool {
     return foot ? r.foot + cs.below - (r.y + foot.low) : 0;
   }
 
-  /** Caster `c`'s contact shade under `lights`, made again only when its body's place or the light it leans from changed; undefined when it casts none. */
-  private contactFor(c: number, ct: CasterTex, lights: readonly CasterLight[]): ContactTex | undefined {
+  /** Caster `c`'s contact shade under `lights`, made again only when its body's place or the light it leans from changed; undefined when it casts none. `drop`: its ground's rows under its lowest foot (dropOf). */
+  private contactFor(c: number, ct: CasterTex, lights: readonly CasterLight[], drop = 0): ContactTex | undefined {
     const r = ct.raster!;
     // the feet are read from the body's whole mask and its raster, which its frame and bounds make (the head of its place): what stands in front of it changes neither, so a cover that
     // moves lays the contact no more than a still one
     const head = ct.place === undefined ? undefined : ct.place.split('+', 1)[0]!;
     const foot = this.footOf(ct, head);
-    const feet = contactFeet(r, lights, ct.full, foot);
+    const feet = contactFeet(r, lights, ct.full, foot, drop);
     let t = this.contactTex[c];
     if (!feet) {
       if (t) t.on = false;
