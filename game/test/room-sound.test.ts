@@ -89,6 +89,21 @@ test('the fire follows the player on a beat, not every frame, and goes quiet wit
   expect(hearth).not.toHaveBeenCalled();
 });
 
+test("the room's fire is heard while the scene runs, louder as the player walks up to it", () => {
+  const hearth = vi.spyOn(sound, 'hearth').mockImplementation(() => undefined);
+  Object.assign(app, { session: {} });
+  const none = () => undefined;
+  const scene = Object.assign(Object.create(RoomScene.prototype) as object, {
+    ear: new RoomSound(maru.d, []), player: { x: 60, y: 80 }, animate: none, liveHost: none, daylight: none, walk: none, updatePrompt: none,
+  }) as unknown as { update(time: number, delta: number): void; player: { x: number } };
+  scene.update(1000, 16);
+  const far = hearth.mock.lastCall![0];
+  scene.player.x = 100;
+  scene.update(1200, 16);
+  expect(hearth).toHaveBeenCalledTimes(2);
+  expect(hearth.mock.lastCall![0]).toBeGreaterThan(far);
+});
+
 describe('the steps', () => {
   const kit = (JSON.parse(readFileSync(join(__dirname, '../../content/kit/core/kit.json'), 'utf8')) as { kit: { sprites: Record<string, object> } }).kit.sprites;
   const sprites = Object.fromEntries(Object.entries(kit).filter(([ref]) => /chars\/\w+_jog_/.test(ref)).map(([ref, info]) => [`core/base-kit:${ref}`, info])) as unknown as Bundle['sprites'];
