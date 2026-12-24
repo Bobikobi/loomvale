@@ -26,7 +26,7 @@ Peak and length come from rendering each effect alone with `playSfx` at gain 1 a
 | `pickup` | an item gained (toast) | 24 | 0 | -11.6 dBFS | 0.16 s |
 | `jingle:found` | a first-of-kind item in the journal (17), the riddle solved (1) | 18 | 0 | -5.8 dBFS | 0.75 s |
 | `thud` | a blow on a tree; the tree lands; hurt | 17 | 11 | -13.4 dBFS | 0.18 s |
-| `perfect` | a perfect grade; an attribute point; a recipe learnt | 11 | 0 | -11.3 dBFS | 0.15 s |
+| `perfect` | a perfect grade; an attribute point; a recipe or a tree node learnt | 11 | 0 | -11.3 dBFS | 0.15 s |
 | `jingle:quest` | a task done; a place restored or built | 10 | 0 | -5.2 dBFS | 2.31 s |
 | `ui` | a task opened | 8 | 0 | -17.2 dBFS | 0.07 s |
 | `crack` | a blow past the middle of a felling (0.5 to 0.75); the tree falls (0.9); a tool breaks | 8 | 5 | -17.7 to -14.3 dBFS | 0.25 s |

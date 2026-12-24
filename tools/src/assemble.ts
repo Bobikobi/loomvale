@@ -311,6 +311,7 @@ export function flattenParams(p: ParamsBody): Params {
       town_keep_night: p.wild.town_keep_night.value,
     },
     starting_gold_mg: p.starting_gold_mg.value,
+    attribute_names: p.attribute_names,
     per_point: {
       might: p.per_point.might.value,
       senses: p.per_point.senses.value,

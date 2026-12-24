@@ -112,7 +112,8 @@ describe('G24: visible HUD beats have sound rows', () => {
       restore: 'core/arch-way', camp: 'core/campfire', hp: 1, until: state.tick + 1000,
       verb: 'dig', by: 'predator', lost: [], day: 2, renewed: 1, slot: 'core/town-square',
       passage: 'core/bay-crossing', event: 'core/drifting-crate', outcome: 'met', back: false,
-    } as GameEvent;
+      node: `${Object.keys(bundle.schools)[0]}/${Object.values(bundle.schools)[0]!.nodes[0]!.id}`, cost: 1,
+    } as unknown as GameEvent;
   }
 
   async function visibleHudKinds(kinds: readonly string[]): Promise<string[]> {
@@ -128,6 +129,10 @@ describe('G24: visible HUD beats have sound rows', () => {
     }
     return visible;
   }
+
+  test('learning a node of the tree sounds as learning a recipe does', () => {
+    expect(EVENT_SOUNDS.node).toEqual(EVENT_SOUNDS.learn);
+  });
 
   test('every visible kernel event kind has a sound row or a listed reason', async () => {
     const kinds = kernelEventKinds();
@@ -204,6 +209,7 @@ async function eventsWithoutVisibleCue(sounds: EventSounds): Promise<string[]> {
     discover: { e: 'discover', item },
     riddle: { e: 'riddle', quest: 'core/a-coin-for-maru' },
     learn: { e: 'learn', recipe: 'core/herb-tea' },
+    node: { e: 'node', node: `${Object.keys(bundle.schools)[0]}/${Object.values(bundle.schools)[0]!.nodes[0]!.id}`, cost: 1 },
     restore: { e: 'restore', restore: 'core/arch-way' },
     build: { e: 'build', camp: 'core/campfire' },
     eat: { e: 'eat', item, hp: 1 },
