@@ -58,7 +58,7 @@ export function checkInk(a: Assembled): Issue[] {
           issues.push({
             file: `${kit.rel}/${s.file}`,
             where: `art.ink.${kitId}:${name}`,
-            message: `only ${(share * 100).toFixed(0)}% of its edge pixels are ink ${INK_HEX}, at least ${INK_MIN_SHARE * 100}% is needed. Run "pnpm kit:ink ${kit.rel}" (with no folder it repaints the core art).${asked === null ? ` Its source (${s.source?.spec}, ${s.source?.manifest}) does not lead to its spec entry, so an "outline": false there is not seen.` : ''}`,
+            message: `only ${(share * 100).toFixed(0)}% of its edge pixels are ink ${INK_HEX}, at least ${INK_MIN_SHARE * 100}% is needed. Run "pnpm kit:ink ${kit.rel}".${asked === null ? ` Its source (${s.source?.spec}, ${s.source?.manifest}) does not lead to its spec entry, so an "outline": false there is not seen.` : ''}`,
             level: 'error',
           });
         }
