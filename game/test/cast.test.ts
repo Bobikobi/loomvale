@@ -130,6 +130,17 @@ describe('the shadow', () => {
     expect(shadow.spans).toContainEqual({ x: 2, y: 1, w: 3 });
   });
 
+  test('of a body whose feet are hidden is the open one without its contact band, every other row in its own band', () => {
+    const tall = maskOfAlpha(new Uint8Array(3 * 20).fill(1), 3, 20);
+    const of = (bare: boolean) => {
+      const s = shadowOf(tall, { ...sun(0.5, 0.5), bare });
+      return s.spans.map((p, i) => ({ ...p, z: s.z![i]! }));
+    };
+    const kept = of(false).filter((p) => p.z > FALLOFF.bands[0].to);
+    expect(of(true)).toEqual(kept);
+    expect(kept.length).toBe(of(false).length - FALLOFF.bands[0].to - 1);
+  });
+
   test('mirrors a shear left and right', () => {
     const left = shadowOf(mask, sun(-0.5, 0.5));
     expect(left.minX).toBe(0);

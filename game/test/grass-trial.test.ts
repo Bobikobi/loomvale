@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, waveRows } from '../src/grass-trial';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutFoot, cutRims, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
 import { GUST_WAVES } from '../src/look';
 import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
 
@@ -7,9 +7,9 @@ afterEach(() => setDeep('off'));
 
 const field = { meadow: () => true, bare: () => false, colour: (): Pick<Thread, 'mean' | 'span'> => ({ mean: [90, 120, 40], span: [20, 20, 10] }) };
 
-describe('the deep grass and the wave are off unless the address asks', () => {
-  it('reads the address, and nothing else turns them on', () => {
-    expect(grassTrialOf('')).toEqual({ deep: 'off' });
+describe('the deep patches are in the game, the wave is off unless the address asks', () => {
+  it('reads the address: `deepgrass=0` takes the patches out, and nothing but `grasswave` turns the wave on', () => {
+    expect(grassTrialOf('')).toEqual({ deep: 'places' });
     expect(grassTrialOf('?deepgrass=0&grasswave=0&grasstone=0.1')).toEqual({ deep: 'off' });
     expect(grassTrialOf('?deepgrass=1&grasswave=1')).toEqual({ deep: 'places', wave: { rest: 0, tone: 0 } });
     expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
@@ -200,6 +200,28 @@ describe('feet at the edge of a deep patch', () => {
   });
 });
 
+describe("the tips on a frame's cut", () => {
+  it('stand on the same column of the world while a body passes, mirrored or not', () => {
+    const w = 60, h = 128;
+    for (const flip of [false, true]) {
+      const at = (left: number): Map<number, number> => {
+        const rows = new Int32Array(w).fill(100);
+        tipRows(rows, left, 1, 1, h, flip);
+        return new Map([...rows].map((r, c) => [left + (flip ? w - 1 - c : c), r]));
+      };
+      const [a, b] = [at(500), at(507)];
+      for (const [x, r] of a) if (b.has(x)) expect(b.get(x)).toBe(r);
+      expect(new Set(a.values()).size).toBe(3);
+    }
+  });
+
+  it('leave a column the grass does not cut alone', () => {
+    const rows = new Int32Array(20).fill(128);
+    tipRows(rows, 500, 1, 1, 128, true);
+    expect([...rows].every((r) => r === 128)).toBe(true);
+  });
+});
+
 describe('the wave of wind', () => {
   const speed = WAVE.length / WAVE.period;
 
@@ -223,5 +245,78 @@ describe('the wave of wind', () => {
   it('keeps to the three rows the shader sums', () => {
     expect(waveRows(0)).toHaveLength(GUST_WAVES.length);
     expect(waveRows(WAVE_REST)).toHaveLength(GUST_WAVES.length);
+  });
+});
+
+describe('a crumb of a foot at a patch\'s rim', () => {
+  const W = 24;
+  const H = 20;
+  // a leg 6 px wide in columns 4 to 9, and a foot from it to column 20 on the rows 14 to 17
+  const body = new Uint8Array(W * H);
+  for (let y = 0; y < 18; y++) for (let c = 4; c <= (y >= 14 ? 20 : 9); c++) body[y * W + c] = 1;
+  const cut = (hidden: (c: number) => boolean): Int32Array => Int32Array.from({ length: W }, (_, c) => (hidden(c) ? 10 : H));
+
+  it('is hidden with the leg the grass has cut', () => {
+    const rows = cut((c) => c < 17);
+    cutCrumbs(rows, body, W, H, 6);
+    expect([...rows.slice(17, 21)]).toEqual([14, 14, 14, 14]);
+    expect([...rows.slice(0, 17)]).toEqual(new Array(17).fill(10));
+  });
+
+  it('stays when it is wider than a crumb, or when the leg above it is in view', () => {
+    const wide = cut((c) => c < 12);
+    const was = [...wide];
+    cutCrumbs(wide, body, W, H, 6);
+    expect([...wide]).toEqual(was);
+    const joined = cut((c) => c < 6);
+    const before = [...joined];
+    cutCrumbs(joined, body, W, H, 6);
+    expect([...joined]).toEqual(before);
+  });
+});
+
+describe('the edge round a hidden toe', () => {
+  const W = 24;
+  const H = 20;
+  // the same leg and foot, and which px of the edge (the body's copies one px out on every side) the cut leaves in view
+  const body = new Uint8Array(W * H);
+  for (let y = 0; y < 18; y++) for (let c = 4; c <= (y >= 14 ? 20 : 9); c++) body[y * W + c] = 1;
+  const at = (c: number, y: number): boolean => c >= 0 && c < W && y >= 0 && y < H && !!body[y * W + c];
+  const edge = (rows: Int32Array): string[] => {
+    const out: string[] = [];
+    for (let y = 0; y < H; y++) for (let c = 0; c < W; c++) if (y < rows[c]! && !at(c, y) && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => at(c + dx, y + dy)))) out.push(`${c},${y}`);
+    return out;
+  };
+
+  it('goes with the toe: no px of it stands above a cut that has just taken the toe, and the leg keeps its own', () => {
+    // the grass ends at the toe's own top, so the row over it is in view: the dash of the 24.12 take
+    const rows = Int32Array.from({ length: W }, (_, c) => (c < 10 ? 12 : 14));
+    expect(edge(rows).filter((p) => Number(p.split(',')[0]) > 10).length).toBeGreaterThan(5);
+    const leg = edge(rows).filter((p) => Number(p.split(',')[0]) <= 10 && Number(p.split(',')[1]) <= 12);
+    cutRims(rows, body, W, H, 1);
+    expect(edge(rows)).toEqual(leg);
+  });
+
+  it('is left as it was round a body no grass hides', () => {
+    const rows = new Int32Array(W).fill(H);
+    cutRims(rows, body, W, H, 1);
+    expect([...rows]).toEqual(new Array(W).fill(H));
+  });
+});
+
+describe('the cut of a foot in deep grass', () => {
+  it('leaves no toe alone when a blade tip hides the px that joined it to the leg', () => {
+    const w = 14;
+    const h = 20;
+    const body = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let c = 0; c < w; c++) if (c < 5 ? y < 15 : c === 5 ? y === 12 : c < 10 && y >= 12 && y < 15) body[y * w + c] = 1;
+    // a place on the ground where the joining column has a tip over it
+    let left = 0;
+    while (deepTip(left + 5) < 1) left++;
+    const rows = Int32Array.from({ length: w }, (_, c) => (c > 5 && c < 10 ? 15 : 13));
+    cutFoot(rows, body, h, left, 1, 1, false);
+    for (let c = 6; c < 10; c++) expect(rows[c]).toBeLessThanOrEqual(12);
+    // the leg itself is still seen down to its tips
+    for (let c = 0; c < 5; c++) expect(rows[c]).toBeGreaterThan(10);
   });
 });
