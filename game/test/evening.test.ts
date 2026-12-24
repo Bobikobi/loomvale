@@ -121,9 +121,7 @@ describe('the eight evenings of a year', () => {
       expect(g.contrast).toBeLessThanOrEqual(0.3);
       expect([g.hue, g.chroma, g.water[0], g.own]).toEqual([[0, 0, 0], [1, 1, 1], 0, 0]);
       // the lit pane, the sand and the path stay warm, a teal stays blue, the shade does not fall to black
-      // the overcast evening is the cold one of today, number for number; its brightest pane is a pale yellow-green there too
-      if (name === 'autumn-overcast') expect(drawn(g)).toEqual(drawn(gradeAt(eveningRowsOf(river).cold, 1110)));
-      const panes = name === 'autumn-overcast' ? [px(237, 168, 58)] : [px(237, 168, 58), px(248, 222, 98)];
+      const panes = [px(237, 168, 58), px(248, 222, 98)];
       for (const c of [...panes, px(195, 120, 70), px(160, 85, 45)]) {
         const o = applyGrade(c, g);
         expect(o[0], `${c}`).toBeGreaterThan(o[1]);
@@ -134,4 +132,31 @@ describe('the eight evenings of a year', () => {
       expect(Math.max(...applyGrade(px(35, 35, 20), g)), 'shade').toBeGreaterThan(35 / 255);
     });
   }
+  // mat, gamma, contrast, sat, shadow, light: the picked looks (decisions 2026-12-24). A change here is a change of look and is picked again
+  const PICKED: Record<(typeof YEAR_EVENINGS)[number], number[]> = {
+    'spring-dry': [1.13, 0.05, 0.01, 0.05, 0.96, 0.02, 0.1, 0.05, 0.95, 1.25, 0.05, 0.86, 0.11, 0.05, 0.11, 0.04, 0.02, 0],
+    'spring-after-rain': [0.966, 0.051, 0.036, 0.13, 0.824, 0.05, 0.151, 0.049, 0.89, 1.245, 0.004, 0.823, 0.053, -0.01, 0.15, -0.072, -0.016, 0.101],
+    'summer-dry': [0.883, 0.049, 0.0, 0.16, 0.831, 0.039, 0.082, 0.105, 0.677, 1.25, 0.292, 1.097, -0.054, -0.062, 0.04, 0.081, 0.075, 0.087],
+    'summer-still-warm': [1.0, 0.06, 0, 0.05, 0.98, 0, 0.03, 0.05, 0.9, 1.23, 0.04, 0.75, 0.09, 0.09, 0.065, -0.02, 0.03, -0.035],
+    'autumn-broken-cloud': [1.12, 0.04, 0, 0.03, 0.88, 0, 0.06, 0.02, 0.86, 1.2, 0.3, 0.88, 0.06, -0.01, 0.04, 0.02, -0.04, -0.05],
+    'autumn-overcast': [0.518, 0.087, 0.037, 0.029, 0.831, 0.142, 0.012, 0.085, 0.965, 1.25, 0.242, 0.894, 0.01, 0.021, 0.1, 0.135, -0.164, -0.024],
+    'winter-clear-cold': [0.74, 0.05, 0.05, 0.05, 0.74, 0.12, 0.12, 0.1, 0.88, 1.2, 0.2, 0.88, 0.05, -0.01, 0.17, 0.0, -0.04, 0.09],
+    'winter-broken-cloud': [0.81, 0.07, 0.001, 0.012, 0.74, 0.032, 0.151, 0.032, 0.78, 1.212, 0.295, 0.879, 0.06, -0.013, 0.06, -0.027, 0.098, -0.047],
+  };
+  test('the eight are the picked ones, number for number', () => {
+    for (const name of YEAR_EVENINGS) {
+      const g = at(name, 1110);
+      [...g.mat, g.gamma, g.contrast, g.sat, ...g.shadow, ...g.light].forEach((v, i) => expect(v, `${name} ${i}`).toBeCloseTo(PICKED[name][i]!, 6));
+      expect(g.pool, name).toBe(0.08);
+    }
+  });
+  test('the overcast evening is the grey one of the plain days, but for its lit lamp', () => {
+    const cold = gradeAt(eveningRowsOf(river).cold, 1110);
+    const own = at('autumn-overcast', 1110);
+    // the sand, the skin, the water and the grass
+    for (const c of [px(183, 108, 51), px(195, 120, 70), px(15, 95, 105), px(70, 90, 30)]) applyGrade(c, own).forEach((v, i) => expect(Math.abs(v - applyGrade(c, cold)[i]!) * 255).toBeLessThan(2.5));
+    const pane = px(250, 220, 155);
+    expect(applyGrade(pane, cold)[0]).toBeLessThan(applyGrade(pane, cold)[1]);
+    expect(applyGrade(pane, own)[0]).toBeGreaterThan(applyGrade(pane, own)[1]);
+  });
 });
