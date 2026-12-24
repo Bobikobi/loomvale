@@ -141,7 +141,7 @@ import { hitstopMs } from '../feel';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { JUMP_MS, LEFT_OUTSIDE, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
-import { SensesFind, fineGlint, makeTextures as makeSensesTextures } from '../senses';
+import { SensesFind, makeTextures as makeSensesTextures } from '../senses';
 import { huntingAt, questTargets } from '../targets';
 import { CarcassLayer } from './carcasses';
 import { SnareLayer } from './snares';
@@ -5488,10 +5488,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!this.mote) {
       makeSensesTextures(this);
-      // one picture px to one art px on a painted land
-      this.mote = app.painted
-        ? this.add.image(0, 0, fineGlint(this)).setDepth(DEPTH.motes).setScale(T / ART_PX)
-        : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+      this.mote = this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
     }
     // the twinkle is slow and small: a sign, not an alarm
     this.mote.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? 0.7 + 0.3 * Math.sin(time / 380) : 1);

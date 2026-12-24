@@ -1,6 +1,6 @@
 ## 2026-12-24 ✅ Felling from the side, the drawn figure stands nearer to the trunk by its race's own measure, so the blade meets the wood
 - **What:** `FELL_NEARER` (clips.ts) moves the drawn figure from its body's place toward the tree while it fells from the side: the elf 3.25 game px along the row and 2.5 up the screen, the skeleton 5 and 0.5. It goes there and back in whole art px at 24 game px a second. Display only: the tile, the reach, the blow's time, what streams and the camera stay; the shadow and the light follow the drawn feet.
 - **Evidence:** `tools/test/fell-reach.test.ts` lays the axe on its marks over the oak: from the middle of the next tile less than 12 art px of iron lie on the wood in any picture of a unit, from the new place 12 to 90 do, for both races.
-- **Beside it:** the hole between the axe's blade and its head is closed with the head's own dark iron (52 px of `items/axe.png`). The explorer's mote on a painted land has a picture on the art grid (`fineGlint`): it was a 5 x 5 px cross at twice its size, arms eight art px wide.
+- **Beside it:** the hole between the axe's blade and its head is closed with the head's own dark iron (52 px of `items/axe.png`).
 - **Not here:** the human has no axe in its hand yet and so no measure; the test asks for one when its marks land. From above and below nothing moves. The 3D door draws no axe, so there is nothing to carry over.
 - **Retry when:** a fell sheet, its marks, the axe's or the oak's picture or their sizes change (the test fails then). **Model:** Claude Opus 5.6.
