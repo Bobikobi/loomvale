@@ -1,0 +1,120 @@
+# The heavy work of a lane on GitHub's machine instead of the laptop (docs/team/REMOTE_RUNS.md, `pnpm remote`).
+#   - the start: `pnpm remote` pushes a branch run/<slot>/<lane>-<stamp> that holds three files and no history: this workflow, runner.ts and
+#     job.json. GitHub reads the workflow from the pushed branch, so it works without being on main (a workflow_dispatch would have to be).
+#   - who can start it: only somebody who can push a branch to this repository. There is no pull_request trigger, so a fork's pull request
+#     never starts a job; a fork's own push runs in the fork, where the `if` below stops it.
+#   - what it holds: the run's read token and no secret. Only `finish`, which runs none of the lane's code, may write, and it only deletes branches.
+#   - pull requests go first: ten slots with one machine each, half of the 20 machines the Free plan runs side by side. A slot runs one job at a
+#     time and the rest wait in order (queue: max; without it a newer job would throw out the one that waits).
+name: Remote
+run-name: Remote ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ['run/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  # the slot is in the branch's name; a name with no known slot waits in slot 1, so nothing runs outside the ten
+  group: >-
+    remote-${{ startsWith(github.ref_name, 'run/2/') && '2' || startsWith(github.ref_name, 'run/3/') && '3'
+    || startsWith(github.ref_name, 'run/4/') && '4' || startsWith(github.ref_name, 'run/5/') && '5'
+    || startsWith(github.ref_name, 'run/6/') && '6' || startsWith(github.ref_name, 'run/7/') && '7'
+    || startsWith(github.ref_name, 'run/8/') && '8' || startsWith(github.ref_name, 'run/9/') && '9'
+    || startsWith(github.ref_name, 'run/10/') && '10' || '1' }}
+  queue: max
+
+jobs:
+  work:
+    name: Run the job
+    if: github.repository == 'Bobikobi/loomvale' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: The job
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: run
+          persist-credentials: false
+      - id: job
+        run: |
+          jq . run/job.json
+          sha=$(jq -r .sha run/job.json)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::job.json names no commit"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      # the whole history and every branch: `test:changed` compares with origin/develop, and the site reads the history
+      - name: The lane's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.job.outputs.sha }}
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: repo/package.json
+      # no cache: a run branch could only write one that no other branch may read
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: repo/.nvmrc
+      - run: pnpm install --frozen-lockfile
+        working-directory: repo
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install Python art test dependencies
+        run: python3 -m pip install -r repo/tools/requirements-art.txt
+      - name: Run it
+        env:
+          PAINTED_REQUIRED: '1'
+          # test:changed keeps to one worker on the laptop; this machine has four cores and nothing else to do
+          TEST_WORKERS: '4'
+        run: node run/runner.ts run/job.json repo "$RUNNER_TEMP/result"
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: remote-result
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 3
+      # also when a test failed: a red test is no reason to build again for a still
+      - name: Keep the painted build
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: game-dist
+          path: repo/game/dist/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 3
+
+  finish:
+    name: Delete the run's branch
+    needs: work
+    if: always() && github.repository == 'Bobikobi/loomvale' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # a branch left behind is not the job's answer
+    continue-on-error: true
+    permissions:
+      contents: write # deleting a branch asks for this and nothing smaller exists
+    steps:
+      - name: Delete this branch, and any run branch over two days old (one stopped while it waited never got here)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          old=$(date -u -d '2 days ago' +%Y%m%dT%H%M%S)
+          gh api --paginate "repos/$REPO/git/matching-refs/heads/run/" --jq '.[].ref' | while read -r ref; do
+            name=${ref#refs/heads/}
+            # only names this tool makes: run/<slot>/<lane>-<stamp>-<4 hex>
+            [[ "$name" =~ ^run/[0-9]+/[A-Za-z0-9._-]+-([0-9]{8}T[0-9]{6})-[0-9a-f]{4}$ ]] || continue
+            if [ "$name" = "$BRANCH" ] || [[ "${BASH_REMATCH[1]}" < "$old" ]]; then
+              gh api --method DELETE "repos/$REPO/git/refs/heads/$name" && echo "deleted $name"
+            fi
+          done

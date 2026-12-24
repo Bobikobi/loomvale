@@ -1,0 +1,19 @@
+{
+  "id": "fix-painted-things-stop-a-body-20261224T220851-b35c",
+  "kind": "test",
+  "ref": "fix/painted-things-stop-a-body",
+  "sha": "26712fab5472ecfd2a88982e93ec926c3cbb673a",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [
+    "game/test/well-yard.test.ts",
+    "game/test/painted-blocks.test.ts",
+    "game/test/painted-landing.test.ts",
+    "game/test/walk-snags.test.ts",
+    "game/test/kit-stops.test.ts"
+  ],
+  "stage": "handover"
+}
