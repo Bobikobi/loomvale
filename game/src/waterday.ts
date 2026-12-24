@@ -32,8 +32,12 @@ export type DayNumbers = {
   chain: { cell: V2; share: number; len: number; slope: number; life: number; k: number; bright: number };
   /** the line that rolls in to the bank: how far out it starts, the lines' distance and speed, the gaps' length, how much of it stands, how far it strays, the share of the bank that has one; `foam` is the bank foam's strength */
   shore: { reach: number; every: number; speed: number; gap: number; stands: number; stray: number; bank: number; k: number; foam: number };
-  /** a low sun: the red may be no more than `red` of the green, whole when the sun is down (uNoon 0) and gone where uNoon passes `gone` (09:30 to 16:00, so the picked 13:00 is not touched) */
-  low: { red: number; gone: number };
+  /**
+   * A low sun (whole where uNoon is 0, gone where it passes `gone`: 09:30 to 16:00, so the picked 13:00 is not touched). The lake is lit by the hour's mean light, not by its colour: the red is at most `red` of the green,
+   * less `redWarm` for each step of the sun's warmth over `warm`, and the blue loses `blueWarm` of itself times the square of the same, since the hour's grade turns the water toward blue as the sun reddens. From a mean light of `dusk[0]` to `dusk[1]`
+   * (19:30 to 19:50) the blue gains `blueDusk`: there the grade's own water band (grade-shader.ts) starts to turn the water back toward green.
+   */
+  low: { gone: number; warm: number; red: number; redWarm: number; blueWarm: number; blueDusk: number; dusk: V2 };
 };
 
 export const DAY: DayNumbers = {
@@ -48,7 +52,7 @@ export const DAY: DayNumbers = {
   gather: { lo: 0.04, hi: 1, cut: 0.65 },
   chain: { cell: [34, 22], share: 1, len: 8, slope: 0.45, life: 5, k: 1.6, bright: 3 },
   shore: { reach: 22, every: 10, speed: 2, gap: 37, stands: 0.55, stray: 5, bank: 0.6, k: 0.9, foam: 1.2 },
-  low: { red: 0.43, gone: 0.6 },
+  low: { gone: 0.6, warm: 0.47, red: 0.44, redWarm: 0.45, blueWarm: 1.05, blueDusk: 0.38, dusk: [0.605, 0.52] },
 };
 
 /** a number as the shader's text: never without a point */
@@ -161,11 +165,14 @@ export function dayBody(D: DayNumbers, thing: V2): string {
 }
 
 /**
- * The hue of the day's colour as the sun goes down, after dayBody and for the lights' pass alone. A low sun's red lifts the pale wisps most, and the lake read as a grey veil beside the warm sand (17:30, 24.12.2026):
- * the red is kept to a share of the green, then the colour takes the painted water's own hold (`uHold`, look.ts waterHoldTwilight). Both are exactly nothing at 13:00, the hour the look was picked at.
+ * The hue of the day's colour under the hour's light, after dayBody and for the lights' pass alone. By a high sun the colour takes the painted water's own hold (`uHold`, look.ts waterHoldTwilight), gated to exactly nothing at 13:00, the hour
+ * the look was picked at. By a low sun it goes its own way (`low`), so the lake is no grey veil at 17:30 and moves slowly from teal toward the night's blue until 20:30, with no swing to slate blue and back at 19:30.
  */
 export function dayHue(D: DayNumbers): string {
-  return `    wCol.r = mix(wCol.r, min(wCol.r, ${f(D.low.red)} * wCol.g), 1.0 - smoothstep(0.0, ${f(D.low.gone)}, uNoon));
-    wCol *= mix(vec3(1.0), uHold, smoothstep(0.0, 0.05, abs(uHold.r - 1.0)));
+  const { low } = D;
+  return `    float wMean = (uLight.x + uLight.y + uLight.z) / 3.0;
+    float wWarm = max(uWarm - ${f(low.warm)}, 0.0);
+    vec3 wEve = vec3(min(wCol.r, (${f(low.red)} - ${f(low.redWarm)} * wWarm) * wCol.g), wCol.g, wCol.b * (1.0 - ${f(low.blueWarm)} * wWarm * wWarm + ${f(low.blueDusk)} * clamp((${f(low.dusk[0])} - wMean) / ${f(low.dusk[0] - low.dusk[1])}, 0.0, 1.0))) * wMean / max(uLight, vec3(0.001));
+    wCol = mix(wCol * mix(vec3(1.0), uHold, smoothstep(0.0, 0.05, abs(uHold.r - 1.0))), wEve, 1.0 - smoothstep(0.0, ${f(low.gone)}, uNoon));
 `;
 }

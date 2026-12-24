@@ -3,8 +3,9 @@ import { describe, expect, test } from 'vitest';
 import { DAY, dayBody, dayCover, dayHue, type DayNumbers } from '../src/waterday';
 import { sunAt, sunTableOf } from '../src/cast';
 import { dayLit, dayWeight } from '../src/day-light';
+import { applyGrade, gradeAt } from '../src/grade-shader';
 import { lightRowsOf, litAt } from '../src/painted-table';
-import { RIM, STILL, STILL_FS, stillFs, stillLightOf } from '../src/waterstill';
+import { RIM, STILL, STILL_FS, nightOf, stillFs, stillLightOf } from '../src/waterstill';
 
 const THING = [STILL.wet.thing - 1, STILL.wet.thing + 1.5] as const;
 /** what the shader does, without its comments and its spaces */
@@ -44,24 +45,56 @@ describe('the lake by day', () => {
     expect(STILL_FS).toContain('if (uNightK > 0.0) rip = ripple(a, t, W)');
   });
 
-  test('at a low sun the colour keeps its hue; at the hour it was picked at nothing of that shows', () => {
+  // the light as the game lays it: the row, then the day's own shade and sun (painted.ts applyLight)
+  const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
+  const lightOf = (minute: number) => {
+    const row = litAt(rows, minute);
+    return stillLightOf(dayLit(row, sunAt(sunTableOf(undefined), minute), dayWeight(row.elev)));
+  };
+  const step = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+
+  test('the hour turns the colour after the body and before it is lit; at the hour it was picked at nothing of that shows', () => {
     const text = dayHue(DAY);
-    // after the body, before the colour is lit
     expect(STILL_FS.indexOf(text)).toBeGreaterThan(STILL_FS.indexOf('wChain *= sMid * flow'));
     expect(STILL_FS.indexOf(text)).toBeLessThan(STILL_FS.indexOf('add += uLight * (wCol * wCover'));
-    const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
-    // the light as the game lays it: the row, then the day's own shade and sun (painted.ts applyLight)
-    const at = (minute: number) => {
-      const row = litAt(rows, minute);
-      return stillLightOf(dayLit(row, sunAt(sunTableOf(undefined), minute), dayWeight(row.elev)));
+    // the two ways are gated: the low sun's by the high sun, the hold by its own red
+    expect(lightOf(780).noon).toBeGreaterThan(DAY.low.gone);
+    expect(lightOf(780).hold[0]).toBe(1);
+    expect(lightOf(900).noon).toBeGreaterThan(DAY.low.gone);
+    expect(lightOf(1050).noon).toBeLessThan(0.01);
+  });
+
+  test('from 17:30 to 20:00 the lake turns slowly from teal toward the night, one way, and is no grey veil', () => {
+    const { low } = DAY;
+    // the shader's maths for a low sun (dayHue) on the ramp's lower half, over the painted water that takes its place at dusk, through the hour's grade
+    const c = [0.18, 0.39, 0.39] as const;
+    const seen = (minute: number): { hue: number; sat: number } => {
+      const l = lightOf(minute);
+      const mean = (l.light[0] + l.light[1] + l.light[2]) / 3;
+      const warm = Math.max(l.warm - low.warm, 0);
+      const dusk = Math.min(1, Math.max(0, (low.dusk[0] - mean) / (low.dusk[0] - low.dusk[1])));
+      const eve = [Math.min(c[0], (low.red - low.redWarm * warm) * c[1]), c[1], c[2] * (1 - low.blueWarm * warm * warm + low.blueDusk * dusk)];
+      expect(step(0, low.gone, l.noon)).toBe(0);
+      const night = nightOf(l.light);
+      const painted = [0.02, 0.24, 0.35].map((x, i) => x * l.light[i]! * l.hold[i]!);
+      const [r, g, b] = applyGrade(eve.map((x, i) => x * mean * (1 - night) + painted[i]! * night) as [number, number, number], gradeAt(rows, minute));
+      const top = Math.max(r, g, b);
+      const span = top - Math.min(r, g, b);
+      return { hue: top === g ? 120 + (60 * (b - r)) / span : 240 + (60 * (r - g)) / span, sat: span / top };
     };
-    // the two terms are gated: the red's share by the high sun, the hold by its own red
-    expect(at(780).noon).toBeGreaterThan(DAY.low.gone);
-    expect(at(780).hold[0]).toBe(1);
-    expect(at(900).noon).toBeGreaterThan(DAY.low.gone);
-    expect(at(1050).noon).toBeLessThan(0.01);
-    expect(at(1050).hold[0]).toBeLessThan(0.95);
-    expect(at(1050).hold[2]).toBeGreaterThan(1.05);
+    const quarters = Array.from({ length: 11 }, (_, i) => seen(1050 + 15 * i));
+    for (const [i, q] of quarters.entries()) {
+      expect(q.sat).toBeGreaterThan(0.48);
+      if (i === 0) continue;
+      const turn = q.hue - quarters[i - 1]!.hue;
+      expect(turn).toBeGreaterThan(-1);
+      expect(turn).toBeLessThan(6);
+    }
+    expect(seen(1170).hue).toBeGreaterThan(178); // 19:30: it stood at 204, a slate blue between two teals
+    expect(seen(1170).hue).toBeLessThan(190);
   });
 
   test('brings no uniform and no texture of its own', () => {
