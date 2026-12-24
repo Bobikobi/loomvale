@@ -1,13 +1,13 @@
 /**
  * The axe meets the trunk (decisions/2026-12-24-axe-meets-the-trunk.md): from the side the drawn figure stands nearer to the tree it fells by its race's own
- * `FELL_NEARER`, and in its blow the blade lies on the trunk's wood. Read from the pictures as the painted land draws them: the figure at its feet in the middle of
- * the next tile, the axe on its grip in the hand's mark, the oak on its own tile. The work shows the clip's first second (one unit), so only those frames count.
+ * `FELL_NEARER`, and in its blow the blade lies on the trunk's wood. Read from the pictures as the painted land draws them: the figure at its feet beside
+ * the tree, the axe on its grip in the hand's mark, the oak on its own tile. The work shows the clip's first second (one unit), so only those frames count.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Kit } from '@game/schema';
 import { describe, expect, test } from 'vitest';
-import { FELL_NEARER, workStand } from '../../game/src/clips';
+import { FELL_NEARER, FELL_TREE, workStand } from '../../game/src/clips';
 import { BODY_ART_PX, GROUND_FIND, feetBelowAnchor } from '../../game/src/contact';
 import { buildCast, opaqueHeight } from '../src/kit/cast-scale';
 import { REPO_ROOT } from '../src/load';
@@ -49,8 +49,8 @@ const iron = pixels(AXE, (x) => x < 34);
 /** The pictures of each race's blow: the swing at its lowest reach, before the body draws back. A swing that passes before the crown is no blow. Named by eye from the clip. */
 const BLOW: Readonly<Record<string, readonly number[]>> = { 'core/elf': [20, 21], 'core/skeleton': [29, 30] };
 
-/** The px of iron on the wood in each frame of the first second, the figure on the next tile to the right and drawn `along` nearer and `up` higher. */
-function onWood(name: string, [along, up]: readonly [number, number]): number[] {
+/** The px of iron on the wood in each frame of the first second, the figure on the next tile to the right (facing left) or to the left, drawn `along` nearer and `up` higher. The oak never stands mirrored (plantlook.ts), the figure and its axe do. */
+function onWood(name: string, [along, up]: readonly [number, number], facing: 'left' | 'right' = 'left'): number[] {
   const s = sprites[name]!;
   const clip = s.clip!;
   const { grip } = sprites[AXE]!;
@@ -67,10 +67,11 @@ function onWood(name: string, [along, up]: readonly [number, number]): number[] 
     const gy = T - up + (hy - foot) * body;
     const turn = ((clip.hand_tool![f]![0] - grip!.rest_deg) * Math.PI) / 180;
     const hit = new Set<string>();
-    for (const [x, y] of iron) {
-      const dx = (x + 0.5 - grip!.point[0]) * tool;
-      const dy = (y + 0.5 - grip!.point[1]) * tool;
-      const at = cell(gx + dx * Math.cos(turn) - dy * Math.sin(turn), gy + dx * Math.sin(turn) + dy * Math.cos(turn));
+    for (const [px, py] of iron) {
+      const dx = (px + 0.5 - grip!.point[0]) * tool;
+      const dy = (py + 0.5 - grip!.point[1]) * tool;
+      const x = gx + dx * Math.cos(turn) - dy * Math.sin(turn);
+      const at = cell(facing === 'left' ? x : T - x, gy + dx * Math.sin(turn) + dy * Math.cos(turn));
       if (wood.has(at)) hit.add(at);
     }
     out.push(hit.size);
@@ -79,7 +80,7 @@ function onWood(name: string, [along, up]: readonly [number, number]): number[] 
 }
 
 /** art px of iron that must lie on the wood in the blow, and that never may: the axe would stand in the trunk's middle */
-const MEETS = 12;
+const MEETS = 20;
 const BURIED = 90;
 
 describe('the axe meets the trunk from the side', () => {
@@ -90,11 +91,11 @@ describe('the axe meets the trunk from the side', () => {
   });
   test('every race that holds its axe has a measure, and no other', () =>
     expect(fells.map(([, s]) => s.clip!.race).sort()).toEqual(Object.keys(FELL_NEARER).sort()));
-  for (const [name, s] of fells) {
-    test(`${name}: from its own place the blade misses, nearer it meets the wood`, () => {
+  for (const [name, s] of fells) for (const facing of ['left', 'right'] as const) {
+    test(`${name}, facing ${facing}: from the tile's middle the blade misses, from its own spot it meets the wood`, () => {
       const blow = BLOW[s.clip!.race]!;
-      const far = onWood(name, [0, 0]);
-      const near = onWood(name, FELL_NEARER[s.clip!.race]!);
+      const far = onWood(name, [0, 0], facing);
+      const near = onWood(name, FELL_NEARER[s.clip!.race]!, facing);
       expect(blow.map((f) => far[f])).toEqual(blow.map(() => 0));
       for (const f of blow) {
         expect(near[f], `frame ${f}: ${near.join(' ')}`).toBeGreaterThanOrEqual(MEETS);
@@ -102,12 +103,21 @@ describe('the axe meets the trunk from the side', () => {
       }
     });
   }
-  test('a step in the row and up the screen, mirrored; none from above, below, or at other work', () => {
+  test('wherever in the tile the body stands, the figure is drawn on the one spot', () => {
     const [along, up] = FELL_NEARER['core/elf']!;
-    expect(workStand('fell', 'core/elf', 'left')).toEqual([-along, -up]);
-    expect(workStand('fell', 'core/elf', 'right')).toEqual([along, -up]);
-    for (const dir of ['up', 'down'] as const) expect(workStand('fell', 'core/elf', dir)).toEqual([0, 0]);
-    expect(workStand('mine', 'core/elf', 'left')).toEqual([0, 0]);
-    expect(workStand('fell', 'core/human', 'left')).toEqual([0, 0]);
+    for (const [x, y] of [[16, 0], [11.5, 0], [23, -7], [18.25, 8]] as const) {
+      const right = workStand(FELL_TREE, 'core/elf', 'left', [x, y]);
+      expect([x + right[0], y + right[1]]).toEqual([16 - along, -up]);
+      const left = workStand(FELL_TREE, 'core/elf', 'right', [-x, y]);
+      expect([-x + left[0], y + left[1]]).toEqual([along - 16, -up]);
+    }
+  });
+  test('no step from the tile above or below, at a fallen log, at other work, or for a race with no measure', () => {
+    for (const dir of ['up', 'down'] as const) expect(workStand(FELL_TREE, 'core/elf', dir, [0, 16])).toEqual([0, 0]);
+    expect(workStand(FELL_TREE, 'core/elf', 'left', [16, 16])).toEqual([0, 0]);
+    expect(workStand('core/base-kit:props/log_fallen', 'core/elf', 'left', [16, 0])).toEqual([0, 0]);
+    expect(workStand(undefined, 'core/elf', 'left', [16, 0])).toEqual([0, 0]);
+    expect(workStand(FELL_TREE, 'core/human', 'left', [16, 0])).toEqual([0, 0]);
+    expect(FELL_TREE.endsWith(OAK)).toBe(true);
   });
 });

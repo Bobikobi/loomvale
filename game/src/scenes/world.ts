@@ -7120,7 +7120,11 @@ export class WorldScene extends Phaser.Scene {
     this.workFrame(false);
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     const played = this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
-    this.nearer.to = played && app.painted ? workStand(w.kind, this.session!.state.player.race, w.facing) : [0, 0];
+    const at = placedAt(this.b, w.node);
+    const unit = T / ART_PX;
+    this.nearer.to = played && app.painted && at
+      ? workStand(resourceOf(this.b, w.node)?.sprite, this.session!.state.player.race, w.facing, [this.body.x * unit - (at.x + 0.5) * T, this.body.y * unit - (at.y + 0.5) * T])
+      : [0, 0];
     w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
@@ -7138,7 +7142,12 @@ export class WorldScene extends Phaser.Scene {
 
   private workTick(s: GameSession): void {
     const w = this.auto;
-    if (!w || w.pending) return;
+    if (!w) return;
+    if (w.pending) {
+      // she may walk off before the next unit's answer comes: her picture goes with her body
+      if (app.controls.direction() !== null) this.nearer.to = [0, 0];
+      return;
+    }
     const elapsed = s.tick - w.start;
     // the end comes first: a level-up window opening as the unit ends must not undo it
     if (elapsed >= w.ms) return void this.nextUnit(s, w);
