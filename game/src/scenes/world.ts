@@ -164,7 +164,7 @@ import { WorkToolView } from './work-tool';
 import { LIFT_SHIFT, liftShift, walkToSpot } from '../work-walk';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, NEARER_PX_S, WalkWatch, workStand, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, NEARER_PX_S, WalkWatch, crownOver, workStand, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -204,6 +204,8 @@ const NEIGHBOURS: readonly [number, number][] = [
 ];
 /** the wheel's glide between two zoom steps, and the pause that keeps a trackpad's burst of events to one step (CR-109) */
 const WHEEL_GLIDE_MS = 160;
+/** The crown of the tree she walks to begins to open this far from the spot she fells it from, art px (half a tile): it is open when the axe comes up. */
+const OPENS_AHEAD = 32;
 /** How long after a throw begins the stone leaves the hand when the clip names no hand (the arm winds back first; a two-hand push lets go early), ms. With a hand it is the clip's last hand point (`clip.hand`). */
 /** How long the figure lies on the ground after its death clip, before the screen fades (the clip's last frame held). */
 const DIE_HOLD_MS = 700;
@@ -7169,7 +7171,10 @@ export class WorldScene extends Phaser.Scene {
     const units = inst.kind === 'resource' ? resourceOf(this.b, nodeId)!.yield : 1;
     const unit = s.state.nodes[nodeId]?.taken ?? 0;
     // an action on the server waits for its reply, so the work starts when the answer comes
+    const asked = { node: nodeId, facing: s.facing };
+    this.workAsked = asked;
     const res = await s.act(action);
+    if (this.workAsked === asked) this.workAsked = undefined;
     if (!res.ok) return app.ui.toast(res.error, 'bad');
     const busy = res.events.find((e) => e.e === 'busy');
     if (!busy || busy.e !== 'busy') return;
@@ -7185,6 +7190,17 @@ export class WorldScene extends Phaser.Scene {
 
   /** Her walk to the spot she works from (`walkToSpot`), while it lasts: the thing, the way she goes now (`drawnFacing`), the spot in art px, and who waits for her to stand. */
   private workWay: { node: string; facing: Dir; heading: Dir; spot: readonly [number, number]; stands: (there: boolean) => void } | undefined;
+
+  /** The work she has asked for and whose answer is on its way: she stands at the thing already. */
+  private workAsked: { node: string; facing: Dir } | undefined;
+
+  /** The tree she fells while its crown stands before her (`crownOver`), from the last steps of her walk to it until the work ends: the see-through opens there (painted.ts stepSeeChop). */
+  get underCrown(): Phaser.GameObjects.Sprite | undefined {
+    const way = this.workWay;
+    const w = this.auto ?? this.workAsked ?? (way && Math.hypot(way.spot[0] - this.body.x, way.spot[1] - this.body.y) <= OPENS_AHEAD ? way : undefined);
+    if (!w || !this.session) return undefined;
+    return crownOver(resourceOf(this.b, w.node)?.sprite, this.session.state.player.race, w.facing) ? this.nodes.get(w.node) : undefined;
+  }
 
   /** How far the figure works from where its body stands, game px (`workStand`). */
   private workShift(s: GameSession, node: string, facing: Dir): readonly [number, number] {
