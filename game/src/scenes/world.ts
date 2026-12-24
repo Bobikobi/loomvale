@@ -7392,6 +7392,8 @@ export class WorldScene extends Phaser.Scene {
     const at = this.worldToPage(x, y);
     const pan = Math.max(-0.8, Math.min(0.8, (at.x / Math.max(1, this.scale.width / pixelRatio()) - 0.5) * 1.2));
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
+    // the axe and the pick are heard by the animals near them; a trowel and a hand are not
+    if ((w.kind === 'fell' || w.kind === 'mine') && this.session) this.wild?.blow([inst.x, inst.y], this.session.tick);
     // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
     if (w.kind === 'fell') {
       // the wood starts to give: a crack under the blows past the middle
@@ -7429,10 +7431,16 @@ export class WorldScene extends Phaser.Scene {
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
     sound.sfx('crack', { gain: 0.8 });
+    this.crash([inst.x, inst.y]);
     this.burst('fx-grit', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
     this.burst('fx-spark', x, y - 4, 4);
     this.shakeCamera(90, 0.002);
+  }
+
+  /** What the work brings down, the trunk as it lands or the rock as it splits, is as loud as a thrown stone: the animals near it run and the birds go up (#2009). */
+  private crash(tile: readonly [number, number]): void {
+    if (this.session) this.wild?.noise(tile, this.session.tick);
   }
 
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
@@ -7443,6 +7451,7 @@ export class WorldScene extends Phaser.Scene {
     sound.sfx('crack', { gain: 0.9 });
     const land = (): void => {
       sound.sfx('thud', { gain: 1 });
+      this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
       this.shakeCamera(140, 0.003);
