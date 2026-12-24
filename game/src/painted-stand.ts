@@ -148,9 +148,29 @@ export interface RowReach {
  */
 export const LIT_FROM_FOOT: ReadonlySet<string> = new Set(['a7d128923c96', '92e5ee649eab', '85afcada23d2', 'f26639113d5b', '89d80a75b9ce', '7687ee8cdbfe', '272c6193b741']);
 
-/** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
+const crown = (row: number, x1: number, y1: number): PieceStand => ({ parts: [{ box: [0, 0, x1, y1], ground: row }] });
+/**
+ * Crowns the painting's cut parted from the tree under them: the piece ends on a level row in mid leaf and the next piece goes on. Lit from its own last row, the upper half
+ * took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). Each is lit from the foot row of the piece it was cut from (its own px, past its
+ * picture's end). The night's light only: how they sway and whom they cover stays as drawn.
+ */
+export const CUT_CROWNS: Readonly<Record<string, PieceStand>> = {
+  // 392 over 424: its crown; the trunk on its right (x 69 on) is another tree, whole on its own row
+  a31e8ce5b926: crown(148, 68, 56),
+  // 381 over 405, 279 over 329
+  ecf026458109: crown(152, 105, 96),
+  '88b4373c7400': crown(149, 55, 70),
+  // the west wood's pines: 171 over 194, 270 over 295, and one column of 249, 268 and 281 over 315
+  ebb4d5f89638: crown(78, 62, 46),
+  c117f81e669f: crown(62, 41, 29),
+  '57f4efa84749': crown(129, 34, 32),
+  d2087fd41516: crown(96, 45, 29),
+  '111af98acc4f': crown(68, 38, 32),
+};
+
+/** The reading the night's light takes for piece `id`: none for one of LIT_FROM_FOOT, a cut crown's own (CUT_CROWNS), else the file's, if it names the piece. */
 export function litStand(stands: Stands | undefined, id: string | undefined): PieceStand | undefined {
-  return id === undefined || LIT_FROM_FOOT.has(id) ? undefined : stands?.pieces[id];
+  return id === undefined || !stands || LIT_FROM_FOOT.has(id) ? undefined : (CUT_CROWNS[id] ?? stands.pieces[id]);
 }
 
 /** The ground row under every pixel of a piece as the night's light reads it (pool-casters.ts SheetMaps.rows). */

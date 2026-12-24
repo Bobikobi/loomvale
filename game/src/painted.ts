@@ -4650,7 +4650,7 @@ export class PaintedMount {
   private stepLightRows(): boolean {
     if (this.rowsLeft?.length === 0 && !this.rowsJob) return false;
     if (!this.settled()) return false;
-    this.rowsLeft ??= this.stands ? this.scene.objects.flatMap((o, i) => (this.stands!.pieces[pieceOf(this.pictureIds, o.i) ?? ''] ? [i] : [])) : [];
+    this.rowsLeft ??= this.stands ? this.scene.objects.flatMap((o, i) => (this.litStandOf(o.i) ? [i] : [])) : [];
     const t0 = performance.now();
     do {
       if (!this.rowsJob) {

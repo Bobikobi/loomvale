@@ -4,7 +4,7 @@ import { unzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 
 import { type Pieces } from '../src/painted-pieces.js';
-import { LIT_FROM_FOOT, type PieceStand, type Stands, faceRow, groundAt, groundMap, litStand, parseStands, standRects } from '../src/painted-stand.js';
+import { CUT_CROWNS, LIT_FROM_FOOT, type PieceStand, type Stands, faceRow, groundAt, groundMap, lightRows, litStand, parseStands, standRects } from '../src/painted-stand.js';
 
 /** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
 const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
@@ -112,6 +112,26 @@ describe("the valley's stand file", () => {
     for (const id of others) expect(litStand(stands, id)).toBe(stands.pieces[id]);
     expect(litStand(stands, undefined)).toBeUndefined();
     expect(litStand(undefined, others[0])).toBeUndefined();
+  });
+
+  // The night's light only: a crown cut from its tree by a level row is lit from the row of the piece under it, so the cut shows no line of light.
+  test('a crown cut from its tree is lit from the row of the piece it was cut from, and keeps its own cover', () => {
+    const stands = parseStands(raw, 'valley-v1')!;
+    const names = file<Pieces>('valley-v1.pieces.json').pieces;
+    // piece, its row's px in its own picture, its size, its foot
+    const cut = { 392: [148, 101, 57], 381: [152, 106, 97], 279: [149, 56, 71], 171: [78, 63, 47], 270: [62, 42, 30], 249: [129, 35, 33], 268: [96, 46, 30], 281: [68, 39, 33] } as const;
+    expect(Object.keys(CUT_CROWNS).sort()).toEqual(Object.keys(cut).map((i) => names[i]!).sort());
+    for (const [i, [row, w, h]] of Object.entries(cut)) {
+      const id = names[i]!;
+      expect(stands.pieces[id]).toBeUndefined();
+      expect(litStand(stands, id)).toBe(CUT_CROWNS[id]);
+      const lit = lightRows(litStand(stands, id), h - 1, w, h)!;
+      expect(lit.d[0]).toBe(row - (h - 1));
+      // the whole last row, but for the other tree on 392's right
+      const last = [...lit.d.subarray(w * (h - 1))];
+      expect(last.every((d, x) => d === (i === '392' && x > 68 ? 0 : row - (h - 1)))).toBe(true);
+    }
+    expect(litStand(undefined, names['392'])).toBeUndefined();
   });
 
   // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 150, its foot row 149), so a body walks behind
