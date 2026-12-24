@@ -1221,7 +1221,10 @@ function throwTorch(ctx: Ctx, kind: string, flight: Flight, prey?: number): void
   const why = rest && whyNoTorchOn(b, s, rest);
   if (why) refuse(why);
   delete p.torchLit;
+  const told = ctx.events.length;
   removeItem(ctx, kind, 1, true);
+  // the hand is empty because the torch flew: `stone_thrown` tells it, and nobody took anything off
+  ctx.events = [...ctx.events.slice(0, told), ...ctx.events.slice(told).filter((ev) => ev.e !== 'unwear')];
   if (rest) (p.torches ??= []).push({ id: torchFireId(rest, tick), item: kind, at: [rest[0], rest[1]], lit: tick, until: tick + b.params.torch!.burn_ms });
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: rest ?? null, ms: b.params.stones.throw_ms });
   if (!rest) ctx.events.push({ e: 'torch_out', item: kind });
@@ -2951,6 +2954,8 @@ export function fightHurt(bundle: Bundle, state: State, amount: number, foe: str
   ctx.s.tick = tick;
   hurt(ctx, amount, 'foe', foe);
   fallIfDown(ctx);
+  // a fall in a fight ends no step, so the torch of who fell goes out here
+  if (ctx.fell) settleTorches(ctx);
   return { state: ctx.s, events: ctx.events };
 }
 

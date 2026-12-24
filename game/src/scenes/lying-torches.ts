@@ -36,6 +36,8 @@ export interface AirTorch {
   ground: number;
   /** 1 while it burns, falling to 0 as it goes under water */
   share: number;
+  /** where its stick is drawn: the flame stands just over it */
+  depth: number;
 }
 
 interface Shown {
@@ -43,6 +45,8 @@ interface Shown {
   flame?: Phaser.GameObjects.Sprite;
   light?: Light;
   pool: PoolLight;
+  /** where its flame stands among the figures and the trees while no night lies over the land */
+  depth: number;
 }
 
 export class LyingTorches {
@@ -64,7 +68,7 @@ export class LyingTorches {
     const at = { kind: 'fire' as const, x: 0, y: 0 };
     const spare = this.spare.pop();
     const light = spare ? Object.assign(spare, at, { on: true }) : this.layer?.add({ ...at, ...(this.painted && { ground: false }) });
-    return { stick, flame, light, pool: { x: 0, y: 0, kind: 'torch', seed } };
+    return { stick, flame, light, pool: { x: 0, y: 0, kind: 'torch', seed }, depth: 0 };
   }
 
   /** Lays a torch's flame and light at the foot of its flame; `ground` is the line its pool lies on. */
@@ -74,8 +78,8 @@ export class LyingTorches {
     Object.assign(v.pool, { x: foot.x, y: ground, share, high: ground > foot.y ? ground - foot.y : undefined });
   }
 
-  /** One frame: what burns at `tick` and has landed is drawn on the ground, what `air` tells burns in the hand or in the air, the rest is gone. `flameDepth` is where a fire's flame stands now. */
-  frame(state: PublicState, tick: number, time: number, flameDepth: number, landed: (torch: LyingTorch) => boolean, air: readonly AirTorch[] = []): void {
+  /** One frame: what burns at `tick` and has landed is drawn on the ground, what `air` tells burns in the hand or in the air, the rest is gone. `over` is where a fire's flame stands over the night, none by day: then each stands at its own ground, so what is before it covers it. */
+  frame(state: PublicState, tick: number, time: number, over: number | undefined, landed: (torch: LyingTorch) => boolean, air: readonly AirTorch[] = []): void {
     if (state.player.torches === undefined && this.shown.size === 0 && air.length === 0) return;
     const race = state.player.race.split('/').pop()!;
     const burning = lyingTorches(state, tick);
@@ -91,6 +95,7 @@ export class LyingTorches {
       const v = this.burn(race, seedOf(torch), stick);
       const foot = flameFoot(x, y, LYING_TURN, baseOf(stick));
       this.lay(v, foot, foot.y, 1);
+      v.depth = y;
       this.shown.set(torch.id, v);
     }
     air.forEach((at, i) => {
@@ -100,10 +105,11 @@ export class LyingTorches {
       // the flicker of the one it will be on the ground, so its light does not jump as it lands
       if (!v) this.shown.set(id, (v = this.burn(race, flying[i] ? seedOf(flying[i]!) : 101)));
       this.lay(v, flameFoot(at.x, at.y, at.turn, T / 64), at.ground, at.share);
+      v.depth = at.depth + 0.001;
     });
     for (const [id, v] of this.shown) {
       if (!want.has(id)) this.remove(id, v);
-      else v.flame?.setFrame(Math.floor(time / TORCH_FLAME_MS + v.pool.seed!) % TORCH_FLAME_FRAMES).setDepth(flameDepth);
+      else v.flame?.setFrame(Math.floor(time / TORCH_FLAME_MS + v.pool.seed!) % TORCH_FLAME_FRAMES).setDepth(over ?? v.depth);
     }
   }
 

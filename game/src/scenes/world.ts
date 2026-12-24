@@ -3470,6 +3470,8 @@ export class WorldScene extends Phaser.Scene {
   }
   /** she owned a torch at the last refresh, so the first one is seen once */
   private torchWas = false;
+  /** her torch sheets still in the making when the pump last ran */
+  private torchLeft = false;
   /** she held one at the last refresh */
   private torchShown = false;
   /** the thrown torches that burn on the ground (scenes/lying-torches.ts) */
@@ -4097,9 +4099,10 @@ export class WorldScene extends Phaser.Scene {
     this.drawStreak(time);
     this.gripFrame(this.time.now);
     this.placeFlame(time);
-    if (this.torchWas) torchPump(TORCH_PUMP_MS);
+    // what was queued is finished though the torch has left the bag: its pictures would wait in memory otherwise
+    if (this.torchWas || this.torchLeft) this.torchLeft = torchPump(TORCH_PUMP_MS);
     (this.lyingTorches ??= new LyingTorches(this, DEPTH.dig, this.light, app.painted !== undefined))
-      .frame(s.state, s.tick, time, this.fireNightDepth() + 1, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item), this.stones?.inAir());
+      .frame(s.state, s.tick, time, this.night > 0.15 ? this.fireNightDepth() + 1 : undefined, (torch) => !this.stones?.holds(key(torch.at[0], torch.at[1]), torch.item), this.stones?.inAir());
     this.updatePrompt(s);
     this.haunt(s, time);
   }

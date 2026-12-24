@@ -195,8 +195,8 @@ export class StoneLayer {
   inAir(): AirTorch[] {
     const out: AirTorch[] = [];
     const h = this.inHand;
-    if (h?.torch && h.image.visible) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1 });
-    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y, share: f.image.alpha });
+    if (h?.torch && h.image.visible) out.push({ x: h.image.x, y: h.image.y, turn: h.image.rotation, ground: h.footY, share: 1, depth: h.image.depth });
+    for (const f of this.flying) if (f.torch) out.push({ x: f.image.x, y: f.image.y, turn: f.image.rotation, ground: f.shadow.y, share: f.image.alpha, depth: f.image.depth });
     return out;
   }
 
