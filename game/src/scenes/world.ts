@@ -100,7 +100,8 @@ import { DIRS, type Dir } from '../input';
 import { WHISPERS, pickOf } from '../lore';
 import { EffectLayer, type LevelPicture } from '../effect-layer';
 import { CAMPFIRE_SPLIT, EFFECTS, LAY, LAY_PAINTED, MOMENTS, groundBits, isEarned, landingDust, largerEarned, momentsOf, spawnsOf, type BurstTexture, type Earned, type MomentAt, type MomentId, type MomentSpawn } from '../effects';
-import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
+import { type Cook, cookEnd, cookOn, cookTold } from '../cooking';
+import { FIRE_ANSWER_LOOK, campHiss, fireAnswer, newFireAnswer, type FireAnswer } from '../fire-answer';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
@@ -128,7 +129,7 @@ import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
 import { FireFlicker, FlameClock, emberEvery, seedOf, seeded, sparkGap } from '../flicker';
-import { campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
+import { BURNT, CAMP_SMOKE_EVERY, SMOKE_EVERY, campAir, campSmokeCap, fireAir, glintAir, type AirSource } from '../air-core';
 import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { natureAt, type Scape, soundscape } from '../soundscape';
@@ -668,7 +669,9 @@ export class WorldScene extends Phaser.Scene {
   /** the camp fire's light in the light layer, on a painted land: the night pool lights its ground (fireLights), the layer casts the shadows of what stands in it (nightSun) */
   private campLights = new Map<string, Light>();
   private embers = new Map<string, Emitter>();
-  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number }>();
+  private readonly campFireAir = new Map<string, { sources: ReturnType<typeof campAir>; answer: FireAnswer; answerAt: number; cookedAt: number }>();
+  /** the food on the camp's fire now, from the tick it goes on until it is ready, lost or broken off (cooking.ts); none for most of the game, and then nothing of it runs */
+  private cook: Cook | undefined;
   private fireAnswers = false;
   private fireAnswersPaused = false;
   private fogs: Phaser.GameObjects.Image[] = [];
@@ -714,6 +717,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly signBoards = new SignBoards();
   /** the crackle heard now, from the soundscape, and when the breath next moves it (CR-110) */
   private crackle: Scape['crackle'] = { level: 0, pan: 0 };
+  /** the rain is heard on a fire near her (hearPlace) */
+  private rainHisses = false;
   private crackleAt = 0;
   private blinks: Blink[] = [];
   private breathers: Breather[] = [];
@@ -2795,7 +2800,7 @@ export class WorldScene extends Phaser.Scene {
         this.embers.set(id, embers);
         const sources = campAir(id, cx, bottom, ambientOf(RICH));
         for (const a of sources) a.ground = row;
-        this.campFireAir.set(id, { sources, answer: newFireAnswer(), answerAt: -Infinity });
+        this.campFireAir.set(id, { sources, answer: newFireAnswer(), answerAt: -Infinity, cookedAt: -Infinity });
       }
       if (RICH.light) {
         const glow = this.glow(cx, bottom - 8 * FIRE_SHARE, false);
@@ -3356,7 +3361,8 @@ export class WorldScene extends Phaser.Scene {
 
   private resetFireAnswerClocks(): void {
     for (const f of this.fires.values()) f.answerAt = f.fedAt = -Infinity;
-    for (const camp of this.campFireAir.values()) camp.answerAt = -Infinity;
+    // the fire food cooks on goes on from where the game's clock stood: the window she cooks from would else end with its steam at full height at once
+    for (const [id, camp] of this.campFireAir) if (this.cook?.camp !== id) camp.answerAt = -Infinity;
     this.fireAnswersPaused = false;
   }
 
@@ -3371,6 +3377,8 @@ export class WorldScene extends Phaser.Scene {
     // another valley's clock: whoever has a house is put where this one has them
     this.homesMinute = -1;
     this.homesTick = undefined;
+    this.cook = undefined;
+    for (const camp of this.campFireAir.values()) camp.cookedAt = -Infinity;
     this.resetFireAnswerClocks();
     if (!session.started) sound.weather(0, 0, false);
     // her own standing and walking sheets first, then every other clip
@@ -3423,8 +3431,12 @@ export class WorldScene extends Phaser.Scene {
     this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
     this.busyBlows = undefined;
     this.unbind = [
-      session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
+      session.on('busy', ({ verb, ms, recipe }) => {
+        this.startBusy(verb, ms, session.tick);
+        this.startCook(session, recipe);
+      }),
       session.on('events', (events) => {
+        if (this.cook) cookTold(this.cook, events);
         this.biteDrawn(events);
         this.hitBeat(events);
         this.fightClips(events);
@@ -4230,7 +4242,9 @@ export class WorldScene extends Phaser.Scene {
       if (!fire) continue;
       const [smoke, ember] = fire.sources;
       if (this.fireAnswers && !this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) continue;
-      smoke.rate.cap = campSmoke;
+      const cooks = this.cook?.camp === id;
+      smoke.rate.cap = cooks ? amb.fireSmoke : campSmoke;
+      smoke.rate.every = cooks ? SMOKE_EVERY : CAMP_SMOKE_EVERY;
       ember.rate.cap = amb.campEmbers;
       out.push(smoke, ember);
     }
@@ -4356,6 +4370,7 @@ export class WorldScene extends Phaser.Scene {
     this.stones?.frame(this.time.now);
     this.packs?.frame(this.time.now);
     this.chargeFrame(s);
+    if (this.cook) this.cookFrame(this.cook, s);
     if (this.fireAnswers && RICH.motion) this.answerFires(s.tick, time);
     app.painted?.stepAirAndRain?.(time);
     if (app.painted) this.drawPaintedRest(s, time);
@@ -4455,7 +4470,7 @@ export class WorldScene extends Phaser.Scene {
       const [smoke, ember] = camp.sources;
       if (!this.fireInView(smoke.x, smoke.ground, AIR_SOURCE_PAD + T)) continue;
       const a = camp.answer;
-      fireAnswer(a, 'full', this.windAtFire(smoke.x, smoke.ground, seconds), rain, Infinity, tick - camp.answerAt);
+      fireAnswer(a, 'full', this.windAtFire(smoke.x, smoke.ground, seconds), rain, Infinity, tick - camp.answerAt, tick - camp.cookedAt, this.cook?.camp === id);
       camp.answerAt = tick;
       smoke.drift = a.smokeLean;
       smoke.gain = a.smokeAmount;
@@ -5216,7 +5231,11 @@ export class WorldScene extends Phaser.Scene {
     const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
     // a stone bowl's fire hisses as the camp's at full wood, and is as quiet as the camp's while the answers rest (a pause, a room, motion off)
     const bowl = scape.crackle.bowl && this.fireAnswers && !this.fireAnswersPaused ? bowlHiss(this.rainOnFires()) : 0;
-    sound.hiss(scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : bowl), scape.crackle.pan);
+    const rains = scape.crackle.level * (heard && heard.stage !== 'out' ? heard.answer.hiss : bowl);
+    this.rainHisses = rains > 0;
+    // food hisses on the camp's fire by the same one voice, so the louder of the two is heard and never both; quiet while a window holds the clock
+    const cooks = this.cook && !s.paused ? scape.fire.level * campHiss(this.rainOnFires(), true) : 0;
+    sound.hiss(Math.max(rains, cooks), cooks > rains ? scape.fire.pan : scape.crackle.pan);
     this.hearThreats(s);
   }
 
@@ -5823,6 +5842,24 @@ export class WorldScene extends Phaser.Scene {
     // Lifting, setting down and throwing have their own motions.
     this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
+  }
+
+  /** Food goes on the camp's fire (cooking.ts): its flame jumps, its plume thickens to steam, and one sizzle says so, unless the rain is heard to hiss on a fire already. */
+  private startCook(s: GameSession, recipe: string | undefined): void {
+    this.cook = recipe !== undefined && this.fireAnswers ? cookOn(this.b, this.campLit, recipe, s.tick, s.state.player.busyUntil) : undefined;
+    if (!this.cook) return;
+    const fire = this.campFireAir.get(this.cook.camp);
+    if (fire) fire.cookedAt = s.tick;
+    if (!this.rainHisses) sound.sfx('sizzle');
+  }
+
+  /** The food is ready, lost or broken off: the steam eases off with the answer, and what is ready or lost sends up a last puff, dark when it is lost. */
+  private cookFrame(cook: Cook, s: GameSession): void {
+    const end = cookEnd(cook, s.tick, s.busy);
+    if (!end) return;
+    this.cook = undefined;
+    const smoke = this.campFireAir.get(cook.camp)?.sources[0];
+    if (smoke && end !== 'off') smoke.burst = { seq: (smoke.burst?.seq ?? 0) + 1, n: FIRE_ANSWER_LOOK.cookPuffs, ...(end === 'lost' && { tint: BURNT }) };
   }
 
   private drawBusy(s: GameSession): void {

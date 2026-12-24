@@ -531,7 +531,7 @@ export class PaintedAir {
       const spot = (): [number, number, number] => [s.x, s.y, s.ground];
       if (s.burst && s.burst.seq !== kind.seq) {
         kind.seq = s.burst.seq;
-        kind.flight.burst(time, s.burst.n, spot);
+        kind.flight.burst(time, s.burst.n, spot, 0, s.drift, 1 + (s.steam ?? 0) * FIRE_ANSWER_LOOK.steamRise, s.burst.tint);
       }
       this.draw(kind, time, s.emitting, spot, darkness, s.gain, s.drift, s.steam);
     }
