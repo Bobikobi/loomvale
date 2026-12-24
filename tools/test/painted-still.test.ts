@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { grownAlready, regrow, wholeOf } from '../src/painted-still';
+import { grownAlready, markWood, regrow, wholeOf } from '../src/painted-still';
 
 describe('the stored still water grown to the painted shore', () => {
   // 10 x 6 texels of 4 scene px: water in the four left columns, the plate's shallows two texels wider, sand after them
@@ -55,6 +55,31 @@ describe('the stored still water grown to the painted shore', () => {
     const one = regrow(f, d, ground, W * 4, H * 4);
     expect(at(one.ramp, 6, 3)).toEqual([7, 180, 0, 255]);
     expect(at(one.ramp, 7, 3)[1]).toBe(180);
+  });
+
+  test('grey wood behind a dark drawn line stands in the water, wet sand of the same size does not', () => {
+    // a post 8 x 8 px inside a line one px wide, and a patch of wet sand as large, open to dry sand on one side; both joined the water
+    const w = 40;
+    const h = 20;
+    const paint = (x: number, y: number): readonly number[] => {
+      if (x >= 6 && x < 14 && y >= 6 && y < 14) return [150, 146, 138, 255];
+      if (x >= 5 && x < 15 && y >= 5 && y < 15) return [24, 22, 30, 255];
+      if (x >= 26 && x < 34 && y >= 6 && y < 14) return [170, 164, 152, 255];
+      return x >= 34 ? [226, 190, 120, 255] : [40, 110, 150, 255];
+    };
+    const ground = new Uint8ClampedArray(w * h * 4);
+    const mask = new Uint8Array(w * h);
+    const bed = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const c = paint(x, y);
+      ground.set(c, (y * w + x) * 4);
+      mask[y * w + x] = c[0] === 24 || c[0] === 226 ? 0 : 1;
+      bed[y * w + x] = c[0] === 40 ? 1 : 0;
+    }
+    const stands = new Uint8Array(w * h);
+    expect(markWood(stands, bed, mask, ground, w, h)).toBe(64);
+    expect([stands[10 * w + 10], stands[10 * w + 30]]).toEqual([1, 0]);
+    expect(mask[10 * w + 10]).toBe(1);
   });
 
   test('a field that is not this tool\'s own work is taken', () => {

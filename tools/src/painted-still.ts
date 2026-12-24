@@ -23,7 +23,7 @@ const TEXEL = 4;
 /** texels a new piece of water looks for its neighbour's depth: as far as the water can grow */
 const REACH = Math.ceil((2 * SHALLOWS.reach + SHALLOWS.wet.reach) / TEXEL);
 /** the sha256 of a stored field that is this tool's own work: grown again it would creep further up the sand (5,513 scene px on the valley) and its tone would fade twice, so it is refused */
-export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8'];
+export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', 'a98f984f8eac47c14de0994771a35a7edee400ecf07be4cf0454828ad59c747b'];
 export const grownAlready = (file: Uint8Array): boolean => GROWN.includes(createHash('sha256').update(file).digest('hex'));
 
 /** One picture per unit laid into the whole land, RGBA. A unit's file may be wider than the unit (the last column is padded), so a row is read at the file's own width. */
@@ -48,8 +48,48 @@ export interface Pixels {
   data: Uint8Array | Uint8ClampedArray;
 }
 
+/**
+ * Wood and stone among what the growth took for wet sand: a grey patch of at least `size` scene px (its median red at most `grey` over blue) with a dark drawn line (no channel over `line`) on `rim` or more
+ * of its dry rim. Wet sand has no such line and lies browner. Marked in `stands`: the patch stays in the mask as a thing that stands in the water, so the wave does not run over it and the water beside it does
+ * not take its light.
+ */
+export const WOOD = { size: 24, grey: 20, line: 84, rim: 0.4, blueOverRed: 30, greenOverRed: 6 } as const;
+export function markWood(stands: Uint8Array, bed: Uint8Array, mask: Uint8Array, plate: Uint8ClampedArray, sw: number, sh: number): number {
+  const over = (i: number): number => plate[i * 4]! - plate[i * 4 + 2]!;
+  const sandy = (i: number): boolean => !!mask[i] && !bed[i] && -over(i) < WOOD.blueOverRed && plate[i * 4 + 1]! - plate[i * 4]! < WOOD.greenOverRed;
+  const seen = new Uint8Array(sw * sh);
+  let marked = 0;
+  for (let s = 0; s < seen.length; s++) {
+    if (seen[s] || !sandy(s)) continue;
+    seen[s] = 1;
+    const run = [s];
+    let dry = 0;
+    let line = 0;
+    for (let k = 0; k < run.length; k++) {
+      const x = run[k]! % sw;
+      const y = (run[k]! - x) / sw;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        if (x + dx < 0 || x + dx >= sw || y + dy < 0 || y + dy >= sh) continue;
+        const j = (y + dy) * sw + x + dx;
+        if (!mask[j]) {
+          dry++;
+          if (Math.max(plate[j * 4]!, plate[j * 4 + 1]!, plate[j * 4 + 2]!) <= WOOD.line) line++;
+        } else if (!seen[j] && sandy(j)) {
+          seen[j] = 1;
+          run.push(j);
+        }
+      }
+    }
+    if (run.length < WOOD.size || line < WOOD.rim * dry || !dry) continue;
+    if (run.map(over).sort((a, b) => a - b)[run.length >> 1]! > WOOD.grey) continue;
+    for (const i of run) stands[i] = 1;
+    marked += run.length;
+  }
+  return marked;
+}
+
 /** The stored field and ramp with the water grown to the shore the ground picture (`plate`, RGBA, `sw` x `sh`) paints. */
-export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: number, sh: number): { added: number; field: Uint8ClampedArray; ramp: Uint8ClampedArray; water: Uint8Array } {
+export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: number, sh: number): { added: number; wood: number; field: Uint8ClampedArray; ramp: Uint8ClampedArray; water: Uint8Array } {
   const mask = new Uint8Array(sw * sh);
   const stands = new Uint8Array(sw * sh);
   for (let y = 0; y < sh; y++) {
@@ -60,7 +100,9 @@ export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: 
       if (old.data[i + 2] === 0) stands[y * sw + x] = 1;
     }
   }
+  const bed = mask.slice();
   const added = growToShore(mask, plate, sw, sh);
+  const wood = markWood(stands, bed, mask, plate, sw, sh);
   const f = waterFieldOf(mask, sw, sh, TEXEL, [{ x0: 0, y0: 0, w: sw, h: sh, opaque: stands }]);
   const deep = new Uint8ClampedArray(ramp.data);
   const wetAt = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < f.w && y < f.h && ramp.data[(y * f.w + x) * 4 + 3]! >= 128;
@@ -81,7 +123,7 @@ export function regrow(old: Pixels, ramp: Pixels, plate: Uint8ClampedArray, sw: 
   for (let i = 0; i < label.length; i++) if (label[i] && ramp.data[i * 4 + 3]! >= 128) votes[label[i]!]!.set(ramp.data[i * 4 + 1]!, (votes[label[i]!]!.get(ramp.data[i * 4 + 1]!) ?? 0) + 1);
   const strength = votes.map((v) => [...v].sort((a, b) => b[1] - a[1])[0]?.[0]);
   for (let i = 0; i < label.length; i++) if (label[i] && strength[label[i]!] !== undefined) deep[i * 4 + 1] = strength[label[i]!]!;
-  return { added, field: fieldPixels(f), ramp: deep, water: f.water };
+  return { added, wood, field: fieldPixels(f), ramp: deep, water: f.water };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -117,5 +159,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (!was.equals(old[k]!.data)) writeFileSync(join(resolve(out), files[k]!), PNG.sync.write(old[k]!, { deflateLevel: 9 }));
     }
   }
-  console.log(`${r.added} scene pixels of painted shallows joined the water`);
+  console.log(`${r.added} scene pixels of painted shallows joined the water, ${r.wood} of them wood or stone that stands in it`);
 }
