@@ -31,7 +31,7 @@ function walk(misty: boolean): { eye: boolean[]; cloud: number[] } {
   const gaze = { visible: false, setTexture() { return this; }, setPosition() { return this; }, setVisible(v: boolean) { this.visible = v; return this; } };
   const h: { cloud?: WolfCloud; [k: string]: unknown } = {
     gaze, art: { foot: { x: 100, y: 100 }, sunk: 0 },
-    spr: { visible: true, depth: 100, frame: { name: '0' }, texture: { key: 'core/wolf' }, scaleX: 0.25, scaleY: 0.25, flipX: false },
+    spr: { visible: true, depth: 100, getData: () => undefined, frame: { name: '0' }, texture: { key: 'core/wolf' }, scaleX: 0.25, scaleY: 0.25, flipX: false },
   };
   const found = { key: 'core/wolf_idle_side', view: 'side', head: [20, 10], cell: [64, 64], anchor: [32, 60], w: 64, h: 64, flip: false };
   const time = { now: 0 };
