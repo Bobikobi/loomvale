@@ -16,7 +16,8 @@ describe('the valley\'s mist (public #1307)', () => {
     const near = (got: number[], want: number[]) => got.forEach((v, i) => expect(Math.abs(v - want[i]!), `${got} against ${want}`).toBeLessThan(3));
     const day = shownAt(600);
     near(day.light, [237, 232, 227]);
-    near(day.shade, [163, 160, 157]);
+    // 163, 160, 157 until 24.12.2026: under the day's refitted grade that shade left thin mist up to 16 of 255 too red over water and leaves, so the red was taken off it (look lead, 24.12.2026)
+    near(day.shade, [153, 162, 153]);
     const dusk = shownAt(1170);
     near(dusk.light, [173, 156, 154]);
     near(dusk.shade, [124, 112, 110]);
