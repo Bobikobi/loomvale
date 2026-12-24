@@ -55,7 +55,7 @@ uniform vec3 uBase;
 uniform float uPasses;
 uniform vec4 uT;            // relief, gain, low, high
 uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
-uniform float uGlow1;       // how far the body is the light itself (lightBody `glow`)
+uniform float uGlow1;       // how far the body is the light itself (lightBody, its glow)
 uniform vec2 uFo;           // foLow, foHigh
 uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
 uniform vec3 uGM0;
