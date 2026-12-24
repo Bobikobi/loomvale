@@ -98,6 +98,12 @@ export const MOTE: AirSpec = {
   lit: false,
 };
 
+/**
+ * The soft specks of a dry morning's haze (morning-haze.ts; the picture picked on card one-air-b-1224 had about ninety in a view): the pollen's own picture and way, many more of them and half as
+ * strong, sorted by the tile row so they draw together. They are born where light falls and drift to where light falls (bothEndsLit), none in a piece's, a crown's or a cloud's shade, as in that picture.
+ */
+export const HAZE_MOTE: AirSpec = { ...MOTE, alpha: [0, 0.5, 0.5, 0], crowd: 5.5, byRow: true };
+
 export const DUST: AirSpec = {
   key: 'fx-air-dust',
   // a speck and no halo, laid over so the ground under it cannot turn it green: never to be taken for a firefly
@@ -475,6 +481,9 @@ export function shaftSpot(rng: () => number, [x1, y1, x2, y2]: readonly [number,
   return [x1 + (x2 - x1) * along - ((y2 - y1) / len) * aside, y1 + (y2 - y1) * along + ((x2 - x1) / len) * aside];
 }
 
+/** Whether both ends of a piece's way lie off the shade (`shaded`): a corner of shade crossed on the way is no matter. */
+export const bothEndsLit = (p: AirPiece, shaded: (x: number, y: number) => boolean): boolean => !shaded(p.x, p.y) && !shaded(p.x + (p.vx * p.life) / 1000, p.y + (p.vy * p.life) / 1000);
+
 /** One kind's live pieces, in slots that are reused: one birth each `every` ms while it emits, never more than `cap` alive. */
 export class AirFlight {
   readonly slots: (AirPiece | undefined)[] = [];
@@ -484,14 +493,17 @@ export class AirFlight {
     private readonly spec: FlightSpec,
     public rate: Rate,
     private readonly rng: () => number,
+    /** whether a piece just born may live, read once from its whole way: one that may not is not there; left out, all may */
+    private readonly keep?: (p: AirPiece) => boolean,
   ) {}
 
-  /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from. A kind that stops emitting lets its pieces live out. */
-  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?], drift = 0, riseScale = 1): void {
+  /** `spot` says where the next piece shows first, and with a third number the ground row of the source it rises from; none, and this turn gives no piece. A kind that stops emitting lets its pieces live out. */
+  step(now: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, drift = 0, riseScale = 1): void {
     this.sweep(now);
     if (!emitting || now < this.next || this.alive_ >= this.rate.cap) return;
     this.next = now + this.rate.every;
-    this.put(this.free_, now, spot(), drift, riseScale);
+    const at = spot();
+    if (at) this.put(this.free_, now, at, drift, riseScale);
   }
 
   /** `n` pieces at once, past the rate and the cap; with a `gap` (ms) each is born that much after the one before it. */
@@ -527,6 +539,7 @@ export class AirFlight {
   }
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
-    this.slots[free < 0 ? this.slots.length : free] = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
+    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
+    if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

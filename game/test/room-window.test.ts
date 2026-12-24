@@ -41,6 +41,12 @@ describe("a room's window is live", () => {
     expect(worst).toBeLessThanOrEqual(12);
   });
 
+  test('is darker in a storm by day, as the land outside is', () => {
+    const light = (g?: number) => rgb(windowLook({ ...valley(15.5, 'rain'), gloom: g }).glass).reduce((n, v) => n + v, 0);
+    expect(light(0)).toBe(light());
+    expect(light(1)).toBeLessThan(light() * 0.85);
+  });
+
   test('the weather outside is the weather in it: streaks only in rain, a veil in fog and in the valley\'s mist', () => {
     expect(windowLook(valley(12)).drops).toBe(0);
     expect(windowLook(valley(12, 'rain')).drops).toBe(DROPS);

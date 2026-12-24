@@ -75,21 +75,23 @@ import { PaintedShine } from './painted-shine';
 import { PaintedWindows } from './painted-windows';
 import { PaintedDoors } from './painted-doors';
 import { closedDoors } from './door-leaf';
-import { paintedWindows } from './window-glow';
+import { glassMask, paintedWindows } from './window-glow';
 import { PaintedFlecks } from './painted-flecks';
 import { faceGain, type ShineData } from './painted-shine-core';
-import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitters } from './painted-emitters';
+import { chimneyTops, drawsLight, isLight, lampHeads, parseEmitters, type Emitter, type Emitters } from './painted-emitters';
 import { parseOpenings, shinePanes, type Openings } from './painted-openings';
 import { parsePieces, pieceOf, type Pieces } from './painted-pieces';
 import { LIFT, edgeBlur, isOvercast } from './painted-sun';
-import { FOOT_POINTS, FootShade, Kept, ShadeShare } from './painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, ShadeShare, pointInShade } from './painted-foot-shade';
 import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
-import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
+import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
+import { gloomShare } from './air';
+import { stormLit, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
@@ -326,6 +328,8 @@ interface WorldShape extends Phaser.Scene {
   veil?: Phaser.GameObjects.Container;
   /** the hour's dark, 0 by day to 1 (world.ts) */
   readonly darkness: number;
+  /** how much of the morning haze there is now, 0 to 1 (morning-haze.ts) */
+  readonly hazeShare: number;
   /** the sun dust's line while it drifts (world.ts `placeSunDust`) */
   readonly sunDustLine?: Phaser.Geom.Line;
   /** what the air rises from in the world: fires, the camp fire and quest targets (world.ts) */
@@ -1066,6 +1070,10 @@ export class PaintedMount {
   doors?: PaintedDoors;
   /** the leaves' flicker (painted-flecks.ts) */
   private flecks?: PaintedFlecks;
+  /** how dark a storm makes the day (storm-light.ts dayGloom), and the share it lights the lamps and the windows with; world.ts hands it over by `setSky` */
+  storm = 0;
+  private stormNext = 0;
+  private stormLamps = 0;
   /** the share of direct sun the air leaves (air.ts `light`): 1 in a clear sky, the overcast floor under rain or fog; world.ts hands it over by `setSky` */
   private sunShare = 1;
   private clouds = true;
@@ -1100,6 +1108,8 @@ export class PaintedMount {
   private readonly sunKept = new Kept<Sun>();
   private readonly noonKept = new Kept<readonly [number, number, number]>();
   private readonly lampsOnKept = new Kept<readonly [number, number, number]>();
+  private readonly stormOnKept = new Kept<readonly [number, number, number]>();
+  private readonly stormTopKept = new Kept<readonly [number, number, number]>();
   private tintOfWater: [number, number, number] = [1, 1, 1];
   private reflTint: [number, number, number] = [1, 1, 1];
   private sunOfWater: [number, number, number] = [1, 1, 1];
@@ -1250,6 +1260,8 @@ export class PaintedMount {
   private waterReach?: WaterReach;
   /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
   private ground?: GroundKinds;
+  /** the land's file of the trees its animals shelter at (painted-wild.ts crownTiles reads it), when it has one */
+  shelter?: unknown;
   private waterMask?: WaterMask;
   /** the swimmers' dry tiles and the field they were read from (dryTiles) */
   private dryFor?: { of: WaterReach | undefined; tiles: number[] };
@@ -2541,56 +2553,20 @@ export class PaintedMount {
   }
 
   /** Scene piece `i` draws a lamp (its emitters file gives it a light): a lamp's post, which its own light lights bounded (pool-casters.ts readyLights, light.ts OWN_LIGHT). */
+  /** The lit glass scene piece `i` draws, from its emitters. */
+  private litGlass(i: number): Emitter[] | undefined {
+    const id = this.pictureIds?.pieces[String(i)];
+    return id ? this.emitters?.emitters[id]?.filter((e) => e.drawn === 'lit' && isLight(e)) : undefined;
+  }
+
   /**
    * Scene piece `i`'s lit glass as a mask of its own `w` x `h` pixels (pool-casters.ts SheetMaps.glass): 1 inside a lit emitter's box, 2 on that box's palest GLASS.core share of
    * opaque pixels by their painted `rgba`, read over each pixel's 3 x 3 and grown from the palest as one piece (the flame's heart, which keeps its painted colour), or undefined when it draws no lit glass.
    */
   private glassOf(i: number, w: number, h: number, rgba: ArrayLike<number>): Uint8Array | undefined {
-    const id = this.pictureIds?.pieces[String(i)];
-    const list = id ? this.emitters?.emitters[id]?.filter((e) => e.drawn === 'lit' && isLight(e)) : undefined;
+    const list = this.litGlass(i);
     if (!list?.length) return undefined;
-    const out = new Uint8Array(w * h);
-    for (const { box: [bx, by, bw, bh], at: [fx, fy] } of list) {
-      const at: number[] = [];
-      for (let y = Math.max(0, by); y < Math.min(h, by + bh); y++) {
-        for (let x = Math.max(0, bx); x < Math.min(w, bx + bw); x++) {
-          const k = y * w + x;
-          if (rgba[k * 4 + 3]! < 128) continue;
-          out[k] = 1;
-          at.push(k);
-        }
-      }
-      // the heart is one blob, not specks: each pixel ranked by the paleness of its 3 x 3 inside the glass, ties to the one nearest the light's own point
-      const luma = (k: number) => 299 * rgba[k * 4]! + 587 * rgba[k * 4 + 1]! + 114 * rgba[k * 4 + 2]!;
-      const soft = new Map<number, number>();
-      for (const k of at) {
-        let sum = 0;
-        let n = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const x = (k % w) + dx;
-            const q = k + dy * w + dx;
-            if (x < 0 || x >= w || !out[q]) continue;
-            sum += luma(q);
-            n++;
-          }
-        }
-        soft.set(k, Math.round(sum / n));
-      }
-      const far = (k: number) => ((k % w) - fx) ** 2 + (Math.floor(k / w) - fy) ** 2;
-      const better = (a: number, b: number) => soft.get(b)! - soft.get(a)! || far(a) - far(b) || a - b;
-      // grown from the palest pixel, the palest pixel touching it taken each step, so the heart is one piece
-      const want = Math.round(at.length * GLASS.core);
-      const edge = new Set<number>(at.length ? [[...at].sort(better)[0]!] : []);
-      for (let got = 0; got < want && edge.size; got++) {
-        const k = [...edge].sort(better)[0]!;
-        edge.delete(k);
-        out[k] = 2;
-        const x = k % w;
-        for (const q of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < w * h && out[q] === 1) edge.add(q);
-      }
-    }
-    return out;
+    return glassMask(rgba, w, h, list);
   }
 
   /** Scene piece `i` draws a window (its openings): a house, whose lit windows light it as their own (pool-casters.ts readyLights `of`). */
@@ -5142,9 +5118,28 @@ export class PaintedMount {
   noonLight(): readonly [number, number, number] {
     return this.flatAt(this.noonKept, NOON_MINUTE);
   }
+  /** The most a street lamp or a lit window lights the ground to at `minute`: noon, and in a storm by day never under the same hour's own dry light (storm-light.ts stormTop). */
+  lampTop(minute = this.minuteNow()): readonly [number, number, number] {
+    const noon = this.noonLight();
+    if (this.stormNext <= 0 && this.storm <= 0) return noon;
+    const m = Math.floor(minute);
+    return this.stormTopKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => stormTop(noon, this.dryLight(m)));
+  }
+  /** The light on a flat patch of ground at a whole minute with no storm in it. */
+  private dryLight(m: number): readonly [number, number, number] {
+    return groundLightOf(dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m))).flat;
+  }
   /** The light on a flat patch of ground at the minute the lamps come on, as groundLight will give it then: what their boxes are filled from ahead (PaintedPool.prepare). */
   lampsOnLight(): readonly [number, number, number] {
     return this.flatAt(this.lampsOnKept, GATES.lamp.on);
+  }
+  /** The light on a flat patch of ground at `minute` in a storm dark enough for the first lamp (gloomShare), as groundLight will give it then: what the storm's lamps are made ahead from. */
+  stormOnLight(minute: number): readonly [number, number, number] {
+    const m = Math.floor(minute);
+    return this.stormOnKept.get([this.rows, m, this.hold.has('twohours'), this.bundle.params.light?.sun], () => {
+      const l = dayLit(litAt(this.rows, m, this.hold.has('twohours')), sunAt(sunTableOf(this.bundle.params.light?.sun as never), m), this.dayAt(m));
+      return groundLightOf(stormLit(l, 0.5)).flat;
+    });
   }
   private flatAt(kept: Kept<readonly [number, number, number]>, minute: number): readonly [number, number, number] {
     const twohours = this.hold.has('twohours');
@@ -5193,10 +5188,13 @@ export class PaintedMount {
 
   /**
    * The day's sky, from the air the world scene read: `light` is the share of direct sun. Under rain or fog it is the overcast floor (faint, soft shadows, no drifting patches, one even light); a clear sky has the whole sun and the
-   * patches of the days that have clouds (`clouds`). A change lays the light again at once.
+   * patches of the days that have clouds (`clouds`). `storm` is the dark of a storm by day (storm-light.ts dayGloom). A change lays the light again at once.
    */
-  setSky(light: number, clouds: boolean): void {
+  setSky(light: number, clouds: boolean, storm = 0): void {
     this.cloudShade?.setOn(this.hold.has('nosun') || (!isOvercast(light) && clouds));
+    // the storm's dark waits for the clock's next minute (applyLight): a storm comes slower than that, so it lays the light no more often than any day
+    this.stormNext = storm;
+    this.stormLamps = gloomShare(storm);
     if (light === this.sunShare && clouds === this.clouds) return;
     this.sunShare = light;
     this.clouds = clouds;
@@ -5241,9 +5239,10 @@ export class PaintedMount {
     if (!this.windows && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const list = paintedWindows(this.openings?.openings, (i) => pieceOf(this.pictureIds, i), this.scene.objects, this.origin);
       this.windows = new PaintedWindows(this.world, list, this.sprites, this.houseSeed(), this.houseDawn());
+      this.windows.addHeads(this.scene.objects.flatMap((o, i) => (this.litGlass(i) ?? []).map((e) => ({ obj: i, w: o.w, h: o.h, box: e.box, at: e.at }))), this.sprites);
       this.windows.depthOver = (i, ...box) => this.stand?.over(i, ...box);
     }
-    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'));
+    this.windows?.step(this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps, this.stormNext);
     if (!this.doors && this.sprites.length > 0 && this.sprites.length === this.scene.objects.length) {
       const rooms = this.world.roomDoorTiles?.() ?? [];
       const pieceAt = (i: number) => pieceOf(this.pictureIds, i);
@@ -5259,7 +5258,7 @@ export class PaintedMount {
         return m && o ? { data: m.normal, w: o.w } : undefined;
       });
       this.doors.depthOver = (i, ...box) => this.stand?.over(i, ...box);
-      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows')) ?? 0;
+      this.doors.lit = (house) => this.windows?.shareOf(house, this.minuteNow(), !this.hold.has('nowindows'), this.stormLamps) ?? 0;
       this.world.lightHomes?.();
     }
   }
@@ -5301,7 +5300,7 @@ export class PaintedMount {
     const l = this.lit;
     if (!l || !this.shine || this.hold.has('noshine')) return;
     const cam = this.world.cameras.main;
-    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime, lampPool: poolAt(this.minuteNow(), 'lamp') };
+    const view = this.hold.has('nosweep') ? undefined : { x: cam.scrollX + cam.width / 2, seconds: this.waterTime, lampPool: poolAt(this.minuteNow(), 'lamp', this.stormLamps) };
     const nosun = this.hold.has('nosun');
     const strength = (x: number, y: number): number => (nosun ? 1 : this.sunWeather * (1 - this.lift.at(x, y)));
     this.shine.step(true, l.elev, l.sun, l.sl, strength, view);
@@ -5320,7 +5319,8 @@ export class PaintedMount {
     this.litMinute = minute;
     this.litGraded = graded;
     const table = sunTableOf(this.bundle.params.light?.sun as never);
-    const l = dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute));
+    this.storm = this.stormNext;
+    const l = stormLit(dayLit(litAt(this.rows, minute, this.hold.has('twohours')), sunAt(table, minute), this.dayAt(minute)), this.storm);
     this.lit = l;
     this.wind = l.wind;
     const w = this.world;
@@ -5748,7 +5748,15 @@ export class PaintedMount {
 
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {
-    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground)));
+    return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground), (x, y) => this.shadedAt((x - this.x0 * T) * ART, (y - this.y0 * T) * ART)));
+  }
+
+  /** Whether the ground at an art px lies in a crown's, a cloud's or a standing piece's shade at the hour's light: the shade the pieces' feet read (shadeObjects), for one point. */
+  private shadedAt(ax: number, ay: number): boolean {
+    if (this.coverShadeOf(ax, ay) >= 0.5 || (this.cloudShade?.depthAt(this.x0 * T + ax / ART, this.y0 * T + ay / ART) ?? 0) >= 0.5) return true;
+    const { lit, shadeMass } = this;
+    const objs = this.scene.objects;
+    return !!lit && !!shadeMass && this.hasAlpha() && pointInShade(objs, lit, shadeMass, (j, r, c) => this.alphaAt(objs[j]!, r, c) >= 128, ax, ay);
   }
 
   private stepAir(time: number): void {
@@ -5767,6 +5775,7 @@ export class PaintedMount {
       zones: RICH.motion ? w.airZones() : undefined,
       // a room or a held air steps no rain, so its last share must not keep the pollen and fireflies at rest
       wet: w.room || this.hold.has('air') ? 0 : (this.rain?.heard ?? 0),
+      haze: w.room || this.hold.has('air') ? 0 : w.hazeShare,
     });
   }
 
@@ -7520,6 +7529,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   const ground = sideFile('ground.json', 'rain lands by the map\'s tile tags');
   const stand = sideFile('stand.json', 'houses cover by their one foot row');
   const walls = sideFile('walls.json', 'the walls are drawn a whole unit at a time');
+  const shelter = sideFile('shelter.json', 'no animal goes to a tree from the rain');
   // the painted lamps and panes come from these three
   const lampFile = (name: string): Promise<unknown> => sideFile(name, 'no painted lamps or panes');
   const pieces = lampFile('pieces.json');
@@ -7543,6 +7553,7 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setStand(await stand);
   mount.setGround(await ground);
   mount.setWalls(await walls);
+  mount.shelter = await shelter;
   // a blade's height is asked from here on: the trial's patches are set before the first one is made
   const trial = grassTrialOf(search);
   setDeep(trial.deep);
