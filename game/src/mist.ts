@@ -105,8 +105,14 @@ export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number 
 /** How a find picked up by hand lies in the ground (senses.ts): the share of its picture that shows, from the top, and its tilt in degrees. */
 export const FIND_LIES = { shown: 0.7, tilt: 35 } as const;
 
-/** The painted mote's place from the middle of the find it leads to, tiles: at its top right edge, clear of every find that lies on the ground (mist.test.ts). */
-export const MOTE_BESIDE: readonly [number, number] = [0.28, -0.27];
+/**
+ * The painted mote's place from the middle of the find it leads to, tiles: at the top right edge of its picture as it lies. Most finds lie low in their tile; one that
+ * rises high has the star higher, where it would touch it otherwise. mist.test.ts holds every find's star clear of it and within about 4 art px of it.
+ */
+const BESIDE_LOW: readonly [number, number] = [0.31, -0.08];
+const BESIDE_HIGH: readonly [number, number] = [0.28, -0.27];
+const LIES_HIGH: ReadonlySet<string> = new Set(['core/base-kit:items/axe']);
+export const moteBeside = (sprite: string | undefined): readonly [number, number] => (sprite !== undefined && LIES_HIGH.has(sprite) ? BESIDE_HIGH : BESIDE_LOW);
 const BESIDE_OVER = 1.5;
 
 /**
@@ -164,7 +170,7 @@ export function moteFind(b: Bundle, s: PublicState, clears: readonly Clear[], fr
     const { x, y } = b.instances[id]!;
     const d = Math.hypot(x - from[0], y - from[1]);
     if (mistDensity(clears, b.map.width, b.map.height, x + 0.5, y + 0.5) > 0) {
-      if (hidden === undefined) [hidden, hiddenAt] = [id, d];
+      if (hidden === undefined || d < hiddenAt) [hidden, hiddenAt] = [id, d];          // by day the loop stops at the first, by dark the nearest counts
     } else if (lit && d < openAt && Math.max(Math.abs(x - from[0]), Math.abs(y - from[1])) <= reach) [open, openAt] = [id, d];
   }
   if (open !== undefined && openAt <= hiddenAt) return { id: open, clear: true };
