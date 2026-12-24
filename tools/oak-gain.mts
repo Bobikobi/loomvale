@@ -77,8 +77,10 @@ try {
       return { x: Math.floor((b.x - c.worldView.x) * c.zoom), y: Math.floor((b.y - c.worldView.y) * c.zoom), width: Math.ceil(b.width * c.zoom), height: Math.ceil(b.height * c.zoom), ink: n * p.scaleX * p.scaleY * c.zoom * c.zoom }; })()`);
     const grab = async () => PNG.sync.read(Buffer.from((await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { x: Math.max(0, box.x), y: Math.max(0, box.y), width: box.width, height: box.height, scale: 1 } })).data, 'base64'));
     await shown(); const a = await grab();
-    await page.eval(`(() => { const p = __game.world.player; window.__flags = p.renderFlags; Object.defineProperty(p, 'renderFlags', { configurable: true, get: () => 0, set: (v) => { window.__flags = v; } }); return 1; })()`); await shown(); const b = await grab();
-    await page.eval(`(() => { const p = __game.world.player; delete p.renderFlags; p.renderFlags = window.__flags; return 1; })()`); await shown();
+    await page.eval(`(() => { const p = __game.world.player; p.willRender = () => false; return 1; })()`); await shown(); const b = await grab();
+    await page.eval(`(() => { const p = __game.world.player; delete p.willRender; return 1; })()`); await shown();
+    const back = await grab(); let left = 0; for (let i = 0; i < a.data.length; i += 4) if (Math.max(Math.abs(a.data[i]! - back.data[i]!), Math.abs(a.data[i + 1]! - back.data[i + 1]!), Math.abs(a.data[i + 2]! - back.data[i + 2]!)) > 8) left++;
+    if (left > 0.05 * box.ink) throw new Error(`the measure did not put her back: ${left} px differ`);
     let moved = 0; for (let i = 0; i < a.data.length; i += 4) if (Math.max(Math.abs(a.data[i]! - b.data[i]!), Math.abs(a.data[i + 1]! - b.data[i + 1]!), Math.abs(a.data[i + 2]! - b.data[i + 2]!)) > 8) moved++;
     seen.push({ frame: Math.max(0, n - 1), share: Number((moved / box.ink).toFixed(3)) });
     console.log('seen', JSON.stringify(seen.at(-1)), 'ink', Math.round(box.ink), 'moved', moved, JSON.stringify(box));
