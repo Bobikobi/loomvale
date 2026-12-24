@@ -1,11 +1,13 @@
 // Two takes of one felling, the branch's build and develop's, the same steps on a clock stepped by hand (a trial rig for #2013, never merged):
 //   E2E_GPU=1 tsx tools/axe-noise-film.mts <the branch's build> <develop's build> <out folder>          REHEARSE=1: no film, the check of the animals alone ('-' for develop's build: the branch alone)
 //
-// The place: the oak core/oak-trees#1 (19,15), felled from 19,14, at 10:00 of the first morning. She stands still at 17,4 for 3 s with the axe, sneaks down to 17,12 and by 18,12 and
-// 18,14 to 19,14 (walking, the sparrow is lost), stands there a moment, and fells it in one go. The film begins as she stands by the oak and ends 5 s after the trunk is down.
-// THE CHECK, before the first blow: a deer, a hare, a sparrow and a crow within earshot of the oak (6 tiles, 8 for the deer and the hare) and calm, all four, in both builds. It is
-// tried without pictures first, at the hours and waits below; a build in which no try holds is not filmed (exit 1), and develop is filmed at the branch's hour and wait or not at all.
-// It is read once more on the film's own frame before the first blow (exit 1 when it does not hold there). One browser at a time.
+// The place: the oak core/oak-trees#1 (19,15). She stands still for a few seconds with the axe, sneaks to the oak (walking, the sparrow is lost), stands there a moment, and fells it in one go. The film
+// begins as she stands by the oak and ends 5 s after the trunk is down.
+// THE CHECK, before the first blow: a deer, a hare, a sparrow and a crow within earshot of the oak (6 tiles, 8 for the deer and the hare) and calm, all four. On develop a head that is up raises the
+// next one and none comes down, so by the old way in (from 17,4 at 10:00) all of them were up before the first blow. The tries below were found with both kernels alone, over 399 ways in: from the
+// north-east, after 4 s of standing still, all four stay calm for at least 5.4 s in both, also when she walks a tenth faster or slower. Develop is looked at first, without pictures; the first try that holds in both is filmed
+// in both, the same place, way and hour. When none holds on develop the branch is filmed at its own first try, and develop at the same one as it is, into develop-as-it-is/, with the count.
+// Each film reads the check once more on its own frame before the first blow (exit 1 when it does not hold there). One browser at a time.
 //
 // <out>/{branch,develop}/clip.mp4 (1920 x 1080, 60 a second), stills/, take.json (a row a frame: the four animals' tile, state and drawn verb), meta.json for clip:gate;
 // <out>/develop-left-branch-right.mp4: the middle 960 px of both, one to one; <out>/check.json: what every try held.
@@ -24,18 +26,26 @@ const OUT = resolve(outArg);
 const REHEARSE = process.env.REHEARSE === '1';
 const OAK = 'core/oak-trees#1';
 const OAK_AT = [19, 15] as const;
-const START = [17, 4] as const;
-const WAY: [number, number][] = [[17, 8], [17, 12], [18, 12], [18, 14], [19, 14]];
 const KINDS = ['roe', 'hare', 'sparrow', 'crow'] as const;
-/** the tries: minute of the first morning, seconds she stands by the oak before the first swing */
-const TRIES: [number, number][] = [[600, 2], [600, 1], [540, 2], [660, 2], [480, 2], [600, 0.4], [540, 1], [660, 1]];
+/** A try: where she starts and by which tiles she sneaks to the last of them, beside the oak; the seconds she first stands still; the minute of the first morning; the seconds she stands by the oak before the first swing. */
+type Plan = { start: [number, number]; way: [number, number][]; still: number; minute: number; wait: number };
+const SOUTH: [number, number][] = [[19, 16]];
+const TRIES: Plan[] = [
+  { start: [24, 12], way: SOUTH, still: 4, minute: 600, wait: 1 }, { start: [24, 13], way: SOUTH, still: 3.5, minute: 600, wait: 1 }, { start: [24, 11], way: SOUTH, still: 4, minute: 600, wait: 1 },
+  { start: [24, 12], way: SOUTH, still: 5, minute: 580, wait: 1 }, { start: [24, 13], way: SOUTH, still: 5, minute: 700, wait: 1 }, { start: [24, 13], way: SOUTH, still: 3, minute: 580, wait: 1 },
+  { start: [17, 4], way: [[17, 8], [17, 12], [18, 12], [18, 14], [19, 14]], still: 3, minute: 600, wait: 2 },
+];
+const standOf = (p: Plan): [number, number] => p.way.at(-1)!;
+const wayName = (p: Plan): string => `${p.start.join(',')} to ${standOf(p).join(',')}`;
+/** as many tries that hold on develop are enough to go to the branch with */
+const ENOUGH = 3;
 const FPS = 60;
 const DT = 1000 / FPS;
 const AFTER_S = 5;
 
 type Leg = { x: number; y: number; dir: [number, number] };
 type Beast = { spot: number; kind: string; at: [number, number]; state: string };
-type Try = { build: string; minute: number; wait: number; tick: number; stands: [number, number]; calm: Beast[]; near: Beast[]; held: string[]; steps: number };
+type Try = { build: string; way: string; still: number; minute: number; wait: number; tick: number; stands: [number, number]; calm: Beast[]; near: Beast[]; held: string[]; steps: number };
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff2': 'font/woff2' };
 const serve = async (dist: string) => {
@@ -86,7 +96,7 @@ const IN_PAGE = `window.__film = (() => {
   };
 })(); 1`;
 
-interface Stage { page: Page; name: string; legs: Leg[]; renderer: string; close: () => Promise<void> }
+interface Stage { page: Page; name: string; legs: Map<string, Leg[]>; renderer: string; close: () => Promise<void> }
 
 /** A build opened, a woken human with an axe, the page's boxes shut, the drawing settled and the clock in this file's hands. */
 async function open(dist: string, name: string): Promise<Stage> {
@@ -114,9 +124,10 @@ async function open(dist: string, name: string): Promise<Stage> {
     const renderer = await page.eval<string>(`(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'n/a'; })()`);
     if (!REHEARSE && /swiftshader|llvmpipe|software/i.test(renderer)) throw new Error('software renderer: ' + renderer);
     const frames = async (n: number) => { const f0 = await page.eval<number>(`__game.world.game.loop.frame`); for (let i = 0; i < 600; i++) { await sleep(100); if ((await page.eval<number>(`__game.world.game.loop.frame`)) - f0 >= n) break; } };
-    // the oak first, so the ground round it is drawn; then the start
-    await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, __painted.setMinuteFirstDay(${TRIES[0]![0]}), 1)`);
-    for (const [x, y] of [[19, 14], START] as const) {
+    // every place she stands or starts from once, so the ground round it is drawn; one beside another is drawn with it
+    await page.eval(`(__game.session.state.player.bag['core/axe'] = 1, __painted.setMinuteFirstDay(${TRIES[0]!.minute}), 1)`);
+    const places = [...new Map(TRIES.flatMap((t) => [standOf(t), t.start]).map((at) => [at.join(','), at])).values()].filter((at, i, all) => !all.slice(0, i).some((o) => Math.hypot(o[0] - at[0], o[1] - at[1]) < 2.5));
+    for (const [x, y] of places) {
       await page.eval(moveExpression(x, y, 'down'));
       let clear = 0;
       for (let i = 0; i < 60 && clear < 3; i++) {
@@ -131,18 +142,27 @@ async function open(dist: string, name: string): Promise<Stage> {
     }
     // the way over the ground's own round feet and shut tiles, by the game's route, a leg after the other
     const ground = await page.eval<{ discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> }>(`(() => { const w = __game.world, s = __game.session, open = {};
-      for (let y = 2; y <= 17; y++) for (let x = 13; x <= 23; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
+      for (let y = 2; y <= 19; y++) for (let x = 13; x <= 29; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
       return { open, discs: (w.kitFeet(s, __game.painted && __game.painted.trunkDiscs) || []).map((q) => ({ x: q.x, y: q.y, r: q.r })) }; })()`);
-    const legs: Leg[] = [];
-    let from: [number, number] = [(START[0] + 0.5) * 64, (START[1] + 0.5) * 64];
-    for (const to of WAY) {
-      const mid = [(to[0] + 0.5) * 64, (to[1] + 0.5) * 64];
-      const part = boxRoute(from, { tile: to }, (x, y) => ground.open[`${x},${y}`] ?? false, ground.discs.filter((q) => Math.hypot(q.x - mid[0]!, q.y - mid[1]!) < 700), 4);
-      if (!part) throw new Error(`${name}: no way from ${from.map((v) => (v / 64).toFixed(1)).join(',')} to ${to.join(',')}`);
-      for (const l of part) legs.push({ x: l.x, y: l.y, dir: [l.dir[0], l.dir[1]] });
-      if (part.length) from = [part.at(-1)!.x, part.at(-1)!.y];
+    const legs = new Map<string, Leg[]>();
+    for (const plan of TRIES) {
+      if (legs.has(wayName(plan))) continue;
+      const found: Leg[] = [];
+      let from: [number, number] = [(plan.start[0] + 0.5) * 64, (plan.start[1] + 0.5) * 64];
+      let whole = true;
+      for (const to of plan.way) {
+        const mid = [(to[0] + 0.5) * 64, (to[1] + 0.5) * 64];
+        const part = boxRoute(from, { tile: to }, (x, y) => ground.open[`${x},${y}`] ?? false, ground.discs.filter((q) => Math.hypot(q.x - mid[0]!, q.y - mid[1]!) < 700), 4);
+        if (!part) { whole = false; break; }
+        for (const l of part) found.push({ x: l.x, y: l.y, dir: [l.dir[0], l.dir[1]] });
+        if (part.length) from = [part.at(-1)!.x, part.at(-1)!.y];
+      }
+      // a way that does not go through takes its tries out, not the run
+      if (!whole) { console.log(name, 'NO WAY', wayName(plan)); continue; }
+      legs.set(wayName(plan), found);
+      console.log(name, 'way', wayName(plan), ':', found.map((l) => `${l.dir.join(',')} to ${(l.x / 64).toFixed(1)},${(l.y / 64).toFixed(1)}`).join(' | '));
     }
-    console.log(name, 'way', legs.map((l) => `${l.dir.join(',')} to ${(l.x / 64).toFixed(1)},${(l.y / 64).toFixed(1)}`).join(' | '));
+    if (!legs.size) throw new Error(`${name}: no way to the oak at all`);
     await page.eval(`(() => { const u = document.getElementById('ui'); if (u) u.style.visibility = 'hidden'; return 1; })()`);
     await page.eval(IN_PAGE);
     await page.eval(`(() => { let q = []; let v = performance.now(); performance.now = () => v; window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
@@ -152,18 +172,23 @@ async function open(dist: string, name: string): Promise<Stage> {
   } catch (e) { await close(); throw e; }
 }
 
-/** Everything up to the first swing: the start, 3 s still, the sneak, the wait by the oak. Then what the animals in earshot do. */
-async function approach(st: Stage, minute: number, wait: number): Promise<Try> {
+const clock = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+/** Everything up to the first swing: the start, the standing still, the sneak, the wait by the oak. Then what the animals in earshot do. */
+async function approach(st: Stage, plan: Plan, wait = plan.wait): Promise<Try> {
   const { page } = st;
+  const { start, minute } = plan;
+  const stand = standOf(plan);
   await page.eval(`(__film.let(), __game.world.dropWork(), __game.controls.setSneak(false), 1)`);
   await page.eval(`(__painted.setMinuteFirstDay(${minute}), 1)`);
-  await page.eval(moveExpression(START[0], START[1], 'down'));   // binds the session again: the animals begin at their places
+  await page.eval(moveExpression(start[0], start[1], 'down'));   // binds the session again: the animals begin at their places
   const step = () => page.eval(`window.__step(${DT})`);
-  for (let i = 0; i < FPS * 3; i++) await step();
-  await page.eval(`(__game.controls.setSneak(true), __film.go(${JSON.stringify(st.legs)}), 1)`);
+  for (let i = 0; i < Math.round(FPS * plan.still); i++) await step();
+  await page.eval(`(__game.controls.setSneak(true), __film.go(${JSON.stringify(st.legs.get(wayName(plan)))}), 1)`);
   let steps = 0;
   for (; ; steps++) {
-    if (steps > FPS * 30) throw new Error(`${st.name}: she does not get to the oak: ${await page.eval<string>(`JSON.stringify([__game.world.body.x / 64, __game.world.body.y / 64, __game.session.pos, __game.ui.blocking])`)}`);
+    // one that does not get there is a try that fails, not the end of the run
+    if (steps > FPS * 30) { console.log(st.name, 'STUCK on the way', wayName(plan), await page.eval<string>(`JSON.stringify([__game.world.body.x / 64, __game.world.body.y / 64, __game.session.pos, __game.ui.blocking])`)); break; }
     if (await page.eval<boolean>(`(() => { const done = __film.steer(); window.__step(${DT}); return done; })()`)) break;
   }
   await page.eval(`(__game.controls.setSneak(false), 1)`);
@@ -171,19 +196,19 @@ async function approach(st: Stage, minute: number, wait: number): Promise<Try> {
   const { near, tick, stands } = await page.eval<{ near: Beast[]; tick: number; stands: [number, number] }>(`({ near: __film.near(), tick: __game.session.tick, stands: [...__game.session.pos] })`);
   const calm = near.filter((a) => !['ALERT', 'FLEE', 'SLEEP'].includes(a.state));
   const held = KINDS.filter((k) => calm.some((a) => a.kind === k));
-  const t: Try = { build: st.name, minute, wait, tick, stands, calm, near, held: stands[0] === 19 && stands[1] === 14 ? held : [], steps };
-  console.log('CHECK', st.name, `${minute / 60}:00, stands ${wait} s at ${stands.join(',')}, sneaked ${(steps / FPS).toFixed(1)} s:`, near.map((a) => `${a.kind}#${a.spot} ${a.at.join(',')} ${a.state}`).join(' ; '), t.held.length === 4 ? 'HOLDS' : `lacks ${KINDS.filter((k) => !held.includes(k)).join(', ')}`);
+  const t: Try = { build: st.name, way: wayName(plan), still: plan.still, minute, wait, tick, stands, calm, near, held: stands[0] === stand[0] && stands[1] === stand[1] ? held : [], steps };
+  console.log('CHECK', st.name, `${clock(minute)} from ${start.join(',')} after ${plan.still} s still, stands ${wait} s at ${stands.join(',')}, sneaked ${(steps / FPS).toFixed(1)} s:`, near.map((a) => `${a.kind}#${a.spot} ${a.at.join(',')} ${a.state}`).join(' ; '), t.held.length === 4 ? 'HOLDS' : `lacks ${KINDS.filter((k) => !held.includes(k)).join(', ')}`);
   return t;
 }
 
 /** The film, from the wait by the oak to 5 s after the fall. The first of it is stepped again from the start, so both builds are filmed over the very same steps. */
-async function take(st: Stage, t: Try): Promise<void> {
+async function take(st: Stage, plan: Plan, t: Try, asItIs: boolean): Promise<void> {
   const { page } = st;
   const out = join(OUT, st.name);
   mkdirSync(join(out, 'frames'), { recursive: true });
   mkdirSync(join(out, 'stills'), { recursive: true });
-  const again = await approach(st, t.minute, 0);
-  const spots = t.calm.map((a) => a.spot);
+  const again = await approach(st, plan, 0);
+  const spots = (asItIs ? t.near : t.calm).map((a) => a.spot);
   const rows: Record<string, unknown>[] = [];
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
   let n = 0;
@@ -208,6 +233,7 @@ async function take(st: Stage, t: Try): Promise<void> {
   const at = (f: number) => Math.max(0, Math.min(n - 1, Math.round(f)));
   const before = ((rows[Math.max(0, first - 1)]?.beasts ?? []) as Beast[]).filter((b) => !['ALERT', 'FLEE', 'SLEEP'].includes(b.state)).map((b) => b.kind);
   if (KINDS.every((k) => before.includes(k))) console.log('CHECK IN THE FILM', st.name, 'HOLDS: the frame before the first blow has all four calm');
+  else if (asItIs) console.log('IN THE FILM', st.name, 'calm on the frame before the first blow:', before.join(', ') || 'none', '(filmed as it is)');
   else { console.error('CHECK IN THE FILM', st.name, 'FAILED: calm on the frame before the first blow:', before.join(', ') || 'none'); process.exitCode = 1; }
   const stills: Record<string, number> = { '01-before-the-first-blow': at(first - 1), '02-blow-plus-0.5s': at(first + 30), '03-blow-plus-1.0s': at(first + 60), '04-blow-plus-2.0s': at(first + 120), '05-blow-plus-4.5s': at(first + 270), '06-the-trunk-goes': at(down), '07-goes-plus-0.6s': at(down + 36), '08-goes-plus-1.0s': at(down + 60), '09-goes-plus-1.4s': at(down + 84), '10-goes-plus-1.8s': at(down + 108), '11-goes-plus-2.5s': at(down + 150), '12-goes-plus-4.0s': at(down + 240) };
   for (const [k, f] of Object.entries(stills)) writeFileSync(join(out, 'stills', `${k}.jpg`), execFileSync('cat', [join(out, 'frames', `${String(f).padStart(5, '0')}.jpg`)], { maxBuffer: 1 << 26 }));
@@ -224,26 +250,45 @@ async function take(st: Stage, t: Try): Promise<void> {
 mkdirSync(OUT, { recursive: true });
 const tries: Try[] = [];
 const save = () => writeFileSync(join(OUT, 'check.json'), JSON.stringify(tries, null, 1));
-/** One build, one browser at a time: the tries until one holds, and its film. */
-async function film(dist: string, name: string, order: [number, number][]): Promise<[number, number]> {
+/** One build, one browser at a time. 'look': which tries hold, no film. 'film': the first that holds, filmed. 'as it is': the one try given, filmed whether it holds or not. */
+async function film(dist: string, name: string, order: Plan[], how: 'look' | 'film' | 'as it is'): Promise<Plan[]> {
   const st = await open(dist, name);
+  const good: Plan[] = [];
   try {
-    for (const [minute, wait] of order) {
-      const t = await approach(st, minute, wait);
+    for (const plan of order.filter((p) => st.legs.has(wayName(p)))) {
+      const t = await approach(st, plan);
       tries.push(t); save();
-      if (t.held.length < 4) continue;
-      console.log('THE CHECK HOLDS', name, `${minute / 60}:00, ${wait} s by the oak`);
-      if (!REHEARSE) await take(st, t);
-      return [minute, wait];
+      if (t.held.length < KINDS.length && how !== 'as it is') continue;
+      good.push(plan);
+      if (t.held.length === KINDS.length) console.log('THE CHECK HOLDS', name, `${clock(plan.minute)}, ${wayName(plan)}, ${plan.wait} s by the oak`);
+      if (how === 'look' && good.length < ENOUGH) continue;
+      if (how !== 'look' && !REHEARSE) await take(st, plan, t, how === 'as it is');
+      break;
     }
-    throw new Error(`THE CHECK FAILED in ${name}: in no try are a deer, a hare, a sparrow and a crow calm in earshot: it was not filmed`);
+    return good;
   } finally { await st.close(); }
 }
+const pair = (left: string) => { if (!REHEARSE) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(OUT, left, 'clip.mp4'), '-i', join(OUT, 'branch', 'clip.mp4'), '-filter_complex', '[0:v]crop=960:1080:480:0[a];[1:v]crop=960:1080:480:0[b];[a][b]hstack=shortest=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', '-movflags', '+faststart', join(OUT, `${left}-left-branch-right.mp4`)]); };
+const NONE = 'in no try are a deer, a hare, a sparrow and a crow calm in earshot: it was not filmed';
 try {
-  const good = await film(branchDist, 'branch', TRIES);
-  // the same hour and wait in the other build, and no other: two films of two hours are no pair
-  if (developDist !== '-') await film(developDist, 'develop', [good]);
-  if (!REHEARSE && developDist !== '-') execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(OUT, 'develop', 'clip.mp4'), '-i', join(OUT, 'branch', 'clip.mp4'), '-filter_complex', '[0:v]crop=960:1080:480:0[a];[1:v]crop=960:1080:480:0[b];[a][b]hstack=shortest=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '14', '-movflags', '+faststart', join(OUT, 'develop-left-branch-right.mp4')]);
+  if (developDist === '-') {
+    if (!(await film(branchDist, 'branch', TRIES, 'film')).length) throw new Error(`THE CHECK FAILED in branch: ${NONE}`);
+  } else {
+    // develop first: it is the harder one. The same place, way and hour in both, or it is no pair
+    const calm = await film(developDist, 'develop', TRIES, 'look');
+    const looked = tries.length;
+    const [both] = calm.length ? await film(branchDist, 'branch', calm, 'film') : [];
+    if (both) {
+      if (!(await film(developDist, 'develop', [both], 'film')).length) throw new Error(`THE CHECK FAILED in develop at the try that held there before: ${NONE}`);
+      pair('develop');
+    } else {
+      console.log(`NOT CALM ON DEVELOP: of ${looked} tries ${calm.length} held there and none in both; develop is filmed as it is`);
+      const [own] = await film(branchDist, 'branch', TRIES, 'film');
+      if (!own) throw new Error(`THE CHECK FAILED in branch: ${NONE}`);
+      await film(developDist, 'develop-as-it-is', [own], 'as it is');
+      pair('develop-as-it-is');
+    }
+  }
   console.log(process.exitCode ? 'FILM-DONE, WITH A CHECK THAT FAILED (above)' : 'FILM-DONE');
 } catch (e) { console.error('FAILED', String(e)); process.exitCode = 1; } finally { save(); }
 process.exit(process.exitCode ?? 0);
