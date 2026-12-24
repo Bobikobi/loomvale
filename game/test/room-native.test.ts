@@ -74,7 +74,7 @@ describe('the shop room is laid out for the sheets as drawn', () => {
   test("every prop the room draws is in FOOD_PROPS or HOME_PROPS, so none is left on the reduced sheet", () => {
     const src = readFileSync(new URL('../src/scenes/room.ts', import.meta.url), 'utf8');
     const used = new Set([...src.matchAll(/'props\/([a-z_]+)'/g)].map((m) => m[1]!));
-    expect(used.size).toBeGreaterThan(10);
+    expect(used.size).toBeGreaterThan(8);
     expect([...used].filter((n) => !FOOD_PROPS.includes(n) && !HOME_PROPS.includes(n))).toEqual([]);
   });
 

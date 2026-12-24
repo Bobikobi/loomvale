@@ -24,7 +24,7 @@ function figure(frames: number, stride: boolean) {
   const body = { walked: 0, moving: false, frame() { /* the test moves it */ } };
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
     b: { sprites: { walk: info } } as unknown as Bundle, world: { playerFrame: () => ({ key: 'walk', flip: false }) }, textures: { exists: () => false },
-    player: { setFlipX() {}, setOrigin() {} }, body, facing: 'up', look: 'up', drawBody() {}, canControl: () => false, atDoor: () => false, facesCounter: () => false,
+    player: { setFlipX() {}, setOrigin() {} }, body, facing: 'up', look: 'up', drawBody() {}, canControl: () => false, atDoor: () => false,
   }) as unknown as { faceFrame(): void; walk(s: unknown, delta: number): void };
   const at = (walked: number) => { body.walked = walked; body.moving = true; room.walk({ state: {} }, 16); return shown.at(-1); };
   return { room, at };

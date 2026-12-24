@@ -2,6 +2,7 @@
  * Twenty passes through the shop's door, on stand-ins for the engine's parts that keep count: what a pass leaves behind (listeners on
  * the page, the scale, the camera and the loader, textures, timers, objects) must not grow with the passes.
  */
+import { readFileSync } from 'node:fs';
 import type { Bundle, SpriteInfo } from '@game/kernel';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -24,6 +25,7 @@ vi.mock('phaser', () => {
   };
   return new Proxy(known as Record<string | symbol, unknown>, { get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub), has: () => true });
 });
+vi.mock('../src/kitart', async (real) => ({ ...(await real<object>()), standingRows: () => ({ top: 0, bottom: 15, h: 16 }) }));
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
 vi.mock('../src/ui/touch', () => ({ mountTouch: () => {} }));
@@ -34,6 +36,9 @@ beforeEach(() => { vi.useFakeTimers(); openPage(); });
 afterEach(() => { delete app.session; delete app.world; uiOriginals.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const listeners = (e: EventEmitter) => e.eventNames().reduce((n, name) => n + e.listenerCount(name), 0);
+
+/** The shop's own painting, as the door loads it (house-room.ts). */
+const SHEET = JSON.parse(readFileSync(new URL('../painted/rooms/pell-shop.json', import.meta.url), 'utf8')) as object;
 
 /** Node's emitter with the engine's `off(name, fn, context)`. */
 class Emitter extends EventEmitter {
@@ -64,7 +69,7 @@ function parts(textures: Set<string>, scale: Emitter) {
   });
   const queued: string[] = [];
   const load = Object.assign(new Emitter(), {
-    image: (key: string) => void queued.push(key), spritesheet: (key: string) => void queued.push(key), isLoading: () => false,
+    image: (key: string) => void queued.push(key), json: () => undefined, spritesheet: (key: string) => void queued.push(key), isLoading: () => false,
     start: () => void setTimeout(() => { for (const key of queued.splice(0)) textures.add(key); load.emit('complete'); }, 50),
   });
   let made = 0;
@@ -75,7 +80,7 @@ function parts(textures: Set<string>, scale: Emitter) {
     return { getContext: () => ({ createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} }), refresh() {}, setFilter() {} };
   };
   const add = new Proxy({}, { get: () => (_x: number, _y: number, key?: string) => { made++; return thing(typeof key === 'string' ? key : ''); } });
-  return { cam, load, made: () => made, on: { cameras: { main: cam }, load, add, events: new Emitter(), scale, textures: { exists: (key: string) => textures.has(key), createCanvas }, tweens: { add() {} }, time: { now: 0 }, children: { list: [] } } };
+  return { cam, load, made: () => made, on: { cameras: { main: cam }, load, add, events: new Emitter(), scale, textures: { exists: (key: string) => textures.has(key), get: () => ({ has: () => true }), createCanvas }, renderer: {}, cache: { json: { exists: () => true, get: () => SHEET } }, tweens: { add() {} }, time: { now: 0 }, children: { list: [] } } };
 }
 
 it('leave no listener and no texture more than the first pass did', async () => {

@@ -27,9 +27,9 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** In a shop's room (scenes/room.ts): the tile in front of the counter, and the tile above the door. */
-const IN_FRONT_OF_COUNTER: readonly [number, number] = [3, 5];
-const ABOVE_DOOR: readonly [number, number] = [2, 7];
+/** In Pell's house (room-house.ts, cells of half a tile): the cell in front of the counter, and the one above the way in. */
+const IN_FRONT_OF_COUNTER: readonly [number, number] = [5, 8];
+const ABOVE_DOOR: readonly [number, number] = [3, 9];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {

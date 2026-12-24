@@ -16,27 +16,19 @@ The card of [PLACE_LOOK.md](../../art/PLACE_LOOK.md) section 1 for the inside of
 
 ## What is there
 
-| Piece | Kit id | State |
+A room is one painting of its own, cut into its pieces: `game/painted/rooms/<sheet>.png` and `.json`, a row for every object. Its walk map is a row of `HOUSES` in `game/src/room-house.ts`.
+
+| Room | Sheet | What is in it |
 |---|---|---|
-| Plank floor, three tiles | `core/tiles/planks`, `planks_1`, `planks_2` | drawn 22.12, laid from our own boards |
-| Back wall, two runs | `core/props/room_wall_left`, `room_wall_right` | drawn 22.12, laid from our own boards |
-| Window, day and night | `core/props/shop_window` | drawn 22.12 |
-| Runner and door mat | `core/props/runner`, `door_mat` | drawn 22.12 |
-| Stove in its brick chimney, three frames | `core/props/hearth` | drawn 22.12 |
-| Counter, scale | `core/props/counter`, `scale` | drawn 22.12 |
-| Sleeping cat | `core/props/shop_cat` | drawn 22.12, from a cat in the drafts store |
-| Jar shelf | `core/props/jar_shelf` | drawn 22.12, from the kit shelf's own drawing |
-| Barrel | `core/props/pear_barrel` | drawn 22.12 |
-| Crate, sack, potted herb | `core/props/mushroom_crate`, `flour_sack`, `potted_herb` | drawn 22.12 |
-| Stew bowl and tea mug on the counter | `core/props/counter_stew`, `counter_tea` | fitted 22.12 from their items' own drawings |
-| Lantern over Maru's desk, unlit and lit | `core/props/hanging_lantern` | cut 22.12 from our own lantern post's drawing |
-| Food sign | `core/props/shop_sign_food` | not placed: a building carries no sign of its own (the owner, 19.12). The old code-drawn picture stays for the pixel valley's test map |
-| Desk and wall map | `core/props/maru_desk`, `maru_map` | exists (#1654), kept as drawn |
+| Maru's house | `maru-house` | a sleeping side with a desk and a map, a kitchen half apart, a hearth, the stairs down |
+| Pell's shop | `pell-shop` | the counter with its scales and the sleeping cat, a stone chimney with an iron stove that burns day and night, a shelf of goods, a peg rail with a satchel and a hide coat, staffs and an axe, baskets, a bucket of trowels, a potted herb, a sack, the runner |
+| Maru's cellar | kit pieces of 22.12 (`maru_bed`, `maru_stairs`, the wall's two runs, the runner) | waits for its own painting at this measure |
 
-As built (whole frames of 1920x1080): [Pell's shop at noon](../frames/2026-12-22-room-built-pell-noon.png) and [at 22:00](../frames/2026-12-22-room-built-pell-night.png), [Maru's room at noon](../frames/2026-12-22-room-built-maru-noon.png).
+Where a painting does not load, a plain room of the kit's pieces of 22.12 stands in for it, so that a person can still be talked to.
 
-Sizes beside a person in a room (the player is 70 art px): the keeper as tall as the player; a barrel 0.65-0.75; a crate, a sack, a potted herb 0.5-0.6; a bowl or a mug on the counter 0.35-0.45 (the look lead, 22.12). A piece is fitted to its size from its drawing, never scaled in the game.
+**The measure.** A person is 96 art px, in every painted room alike. A thing over half a metre is drawn at most 1.3 times life beside them, a smaller one at most twice life, so that a mug still reads. `pnpm check` holds every piece that stands in a room to it (`tools/src/kit/room-sizes.ts`). This replaces the sizes of 22.12 (a person of 70, a mug of 0.35-0.45 of them, a barrel of 0.65-0.75), which made the first shop's things up to six times life. Edges are dark brown, as the painting has them; no blue line goes round a thing.
 
+**The window and the sun.** The window shows the hour and the weather outside (`room-window.ts`). While the sun comes in, its patch lies on the floor, and one soft shaft with a little slow dust hangs between the window and the patch, both as strong as the sun outside: none at night, under cloud, in rain or in thick mist.
 
 ## How one room differs from the next
 
