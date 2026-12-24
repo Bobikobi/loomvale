@@ -214,6 +214,10 @@ export interface LightRow extends PaintedHour {
   cover?: number;
   /** the warmth of the shadows at this hour (private #44 B, rule L3): per channel, what a full shadow's tint is multiplied by, so a sunset's shadow turns red-brown instead of cool. Read only by the shadow's tint (`shadeTint`), never by the ambient (V5c: warming the ambient broke the water's hue). none: [1, 1, 1] */
   warm?: [number, number, number];
+  /** the valley's mist as the screen shows it at this hour, its lit side and its shade, 0..1 (mist-form.ts `mistTonesAt`); none: worked out from the row's own light */
+  mist?: { light: [number, number, number]; shade: [number, number, number] };
+  /** what the day's light gives back to the still water at this hour, per channel, in place of `waterHoldTwilight` (look.ts); the night's own hold stays worked out beside it. none: worked out from the row's own light */
+  waterTwilight?: [number, number, number];
   /** the wind at this hour, a column per season: [x, y, speed (tiles a second), k] (wind.ts); none: the engine's own */
   wind?: Record<string, [number, number, number, number]>;
 }
@@ -234,6 +238,8 @@ export interface Lit {
   cover?: number;
   /** the shadow's warmth now (the table's `warm`, [1, 1, 1] when a row names none) */
   warm: [number, number, number];
+  /** the still water's twilight hold now when a row beside this minute names one, else none (worked out from the light: waterstill.ts `stillLightOf`) */
+  waterTwilight?: [number, number, number];
   /** the wind now (the table's `wind`, its season column) */
   wind: Wind;
   fog?: FogData;

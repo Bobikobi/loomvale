@@ -5,6 +5,8 @@
 import type { WeatherName } from '@game/schema';
 
 import lightTables from './painted-light.json';
+import { dayLit, dayWeight } from './day-light';
+import { waterHoldTwilight } from './look';
 import { coverDeep } from './painted-cover';
 import { placeOf, SEASON_ENDS, turnOf, wetness } from './evening';
 import { gradeBetween, gradeOf, type GradeRow } from './grade-shader';
@@ -121,6 +123,9 @@ export function eveningRowsOf(scene: { id: string; hourset?: string }, season: n
   return withEvening(scene, turned <= 0 ? of(from) : turned >= 1 ? of(to) : gradeBetween(of(from), of(to), turned));
 }
 
+/** What a row gives the still water by its own light at its own minute, the day's look laid over it as the frame has it: the side of a line that names none. */
+const twilightOf = (r: LightRow): [number, number, number] => waterHoldTwilight(dayLit(litAt([r], r.minute), { up: true, sx: 1, sy: 0, length: 1, alpha: 1 }, dayWeight(r.elev)));
+
 /** The world's light at a minute of the day: a straight line between the two rows around it, round the clock (the last row to the first over midnight). `hold` keeps the first and last row outside them instead (the standard's old two hours, a measure's lever). */
 export function litAt(rows: readonly LightRow[], minute: number, hold = false, season: string = WIND_SEASON): Lit {
   const n = rows.length;
@@ -154,6 +159,7 @@ export function litAt(rows: readonly LightRow[], minute: number, hold = false, s
     // a row with no number takes the rule's at its own height, so a line between a named row and an unnamed one is a line between two numbers
     cover: a.cover === undefined && b.cover === undefined ? undefined : mix(a.cover ?? coverDeep(a.elev), b.cover ?? coverDeep(b.elev), t),
     warm: mix3(a.warm ?? NO_WARM, b.warm ?? NO_WARM, t),
+    waterTwilight: a.waterTwilight || b.waterTwilight ? mix3(a.waterTwilight ?? twilightOf(a), b.waterTwilight ?? twilightOf(b), t) : undefined,
     wind: windBetween(a.wind, b.wind, t, season),
     fog: a.fog && b.fog ? { bottom: mix(a.fog.bottom, b.fog.bottom, t), top: mix(a.fog.top, b.fog.top, t) } : undefined,
   };
