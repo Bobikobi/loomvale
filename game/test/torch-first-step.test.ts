@@ -125,12 +125,12 @@ describe('by torch, after waking', () => {
   });
 
   test.each(RACES)('%s: the first step any way round, half a second after the light, shows no frame without its map, nor does the stop', (race) => {
-    for (const dir of DIRS) {
+    for (const gait of ['slow_walk', 'walk'] as const) for (const dir of DIRS) {
       frame = 0;
       coming = [];
       const w = night(race);
       w.show(w.stand('down'), 30);
-      expect(unlit([...w.show(w.walk('walk', dir), 8), ...w.show(w.stand(dir), 8)])).toEqual([]);
+      expect(unlit([...w.show(w.walk(gait, dir), 8), ...w.show(w.stand(dir), 8)])).toEqual([]);
     }
   });
 
@@ -175,8 +175,9 @@ describe('by torch, after waking', () => {
   test('a walk whose map is late on the line keeps the lit stand, a tenth of a second at most', () => {
     const w = night('core/human');
     const stand = w.stand('down');
-    const walk = w.walk('walk', 'left');
-    line = (url) => (url.includes('_jog_') ? 34 : 3);
+    // the calm walk is the one she sets off in, so its maps are asked for before the normal pace's
+    const walk = w.walk('slow_walk', 'left');
+    line = (url) => (url.includes('_slow_walk_') ? 34 : 3);
     w.show(stand, 30);
     const late = w.show(walk, 12);
     expect(unlit(late)).toEqual([]);
