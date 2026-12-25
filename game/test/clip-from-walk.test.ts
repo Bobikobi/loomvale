@@ -1,13 +1,13 @@
 /**
- * Work begun out of a walk shows its clip: a lift, a throw, a gather and a chop, each pressed on the move. The scene's own `walk`, `playClip` and `drawClip` with its own
+ * Work begun out of a walk shows its clip: every action a key starts that holds her, pressed on the move and answered at once or late. The scene's own `walk`, `playClip` and `drawClip` with its own
  * clip player, 60 frames a second; the kernel's answer (she is busy for so long) is given, the ground is open.
  */
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { type Action, type Bundle, newState, step } from '@game/kernel';
+import { type Action, type Bundle, newState, resourceKind, step, treasureKind } from '@game/kernel';
 
 import { app } from '../src/app';
-import { ClipPlayer } from '../src/clips';
+import { ClipPlayer, VERB_OF_AUTO } from '../src/clips';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 import { SpeedRamp } from '../src/walkfeel';
@@ -43,7 +43,7 @@ function hold(way: readonly [number, number], gait: 'run' | 'walk'): void {
 
 interface Scene {
   body: Walker;
-  session: { tick: number };
+  session: { tick: number; replies: { at: number; give(): void }[] };
   time: { now: number };
   figure: ClipPlayer;
   walk(s: unknown, ms: number): void;
@@ -53,26 +53,41 @@ interface Scene {
   throwNow(aim: readonly [number, number], kind: string, power: number): void;
 }
 
-const node = (source: string): string => Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && i.source === source)![0];
-/** What is pressed, and the clip it plays. */
+const node = (work: string): string => Object.entries(b.instances).find(([, i]) => VERB_OF_AUTO[i.kind === 'resource' ? resourceKind(b.resources[i.source]!) : treasureKind(b.treasures[i.source]!)] === work)![0];
+/** Every action a key starts that holds her and has a clip, and the sheet it plays. */
 const WORK: Record<string, { press(w: Scene): unknown; sheet: RegExp }> = {
   'the lift of a large stone': { press: (w) => w.liftStone('core/large-stone'), sheet: /_lift_/ },
   'a small stone picked up': { press: (w) => w.liftStone('core/stone'), sheet: /_pickup_/ },
   'a throw': { press: (w) => w.throwNow([14, 12], 'core/stone', 500), sheet: /_throw_/ },
+  'a large stone pushed off': { press: (w) => w.throwNow([14, 12], 'core/large-stone', 500), sheet: /_push_/ },
+  'a gather': { press: (w) => w.startWork(node('pickup')), sheet: /_pickup_/ },
+  'a chop': { press: (w) => w.startWork(node('fell')), sheet: /_fell_/ },
+  'a rock broken': { press: (w) => w.startWork(node('quarry')), sheet: /_quarry_/ },
+  'a dig': { press: (w) => w.startWork(node('dig')), sheet: /_dig_/ },
+  'a line cast': { press: (w) => w.startWork(node('fish')), sheet: /_fish_/ },
 };
+/** How long the answer takes: at once on this machine, 150 ms late with an account. */
+const ANSWERS = { 'at once': 0, '150 ms late': 150 } as const;
 
-function rig(drawn: string[]): Scene {
+function rig(drawn: string[], late: number): Scene {
   const started = step(b, newState(b, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!started.ok) throw new Error(started.error);
   const session = {
     bundle: b, pos: [12, 12] as [number, number], facing: 'right', tick: 0, paused: false, waiting: false,
     state: started.state,
     get busy() { return this.tick < this.state.player.busyUntil; },
+    replies: [] as { at: number; give(): void }[],
     act(action: Action) {
+      if (late === 0) return this.answer(action);
+      // as the account's session does: the player waits for the answer, and only then is she busy
+      this.waiting = true;
+      return new Promise((done) => this.replies.push({ at: this.tick + late, give: () => { this.waiting = false; done(this.answer(action)); } }));
+    },
+    answer(action: Action) {
       const ms = 1200;
       this.state = { ...this.state, player: { ...this.state.player, busyUntil: this.tick + ms } };
       const events: object[] = [{ e: 'busy', verb: action.t, ms }];
-      if (action.t === 'throw') events.push({ e: 'stone_thrown', kind: 'core/stone', from: [12, 12], ms: 300 });
+      if (action.t === 'throw') events.push({ e: 'stone_thrown', kind: action.kind, from: [12, 12], ms: 300 });
       return { ok: true, state: this.state, events };
     },
     report: () => undefined,
@@ -90,28 +105,35 @@ function rig(drawn: string[]): Scene {
 }
 
 describe('work pressed on the move shows its clip', () => {
-  const cases = ['the lift of a large stone', 'a small stone picked up', 'a throw', 'a gather', 'a chop'].flatMap((what) => (['walk', 'run', 'stand'] as const).flatMap((gait) => (gait === 'stand' ? ['let go'] as const : ['held', 'let go'] as const).map((key) => [what, gait, key] as const)));
-  test.each(cases)('%s from a %s, the key %s', async (what, gait, key) => {
+  const moves = [['walk', 'held'], ['walk', 'let go'], ['run', 'held'], ['run', 'let go'], ['stand', 'let go']] as const;
+  const cases = Object.keys(WORK).flatMap((what) => moves.flatMap(([gait, key]) => (Object.keys(ANSWERS) as (keyof typeof ANSWERS)[]).map((answer) => [what, gait, key, answer] as const)));
+  test.each(cases)('%s from a %s, the key %s, answered %s', async (what, gait, key, answer) => {
     const drawn: string[] = [];
-    const w = rig(drawn);
-    const frame = (): string | undefined => {
-      drawn.length = 0;
+    const w = rig(drawn, ANSWERS[answer]);
+    const frame = async (): Promise<string | undefined> => {
       w.time.now += FRAME;
       w.session.tick = Math.round(w.time.now);
+      for (const r of w.session.replies.splice(0)) {
+        if (r.at <= w.session.tick) r.give();
+        else w.session.replies.push(r);
+      }
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      drawn.length = 0;
       w.walk(w.session, FRAME);
       w.drawClip(w.time.now);
       return drawn.at(-1);
     };
     hold([gait === 'stand' ? 0 : 1, 0], gait === 'run' ? 'run' : 'walk');
-    for (let i = 0; i < 30; i++) frame();
+    for (let i = 0; i < 30; i++) await frame();
     expect(w.body.moving, 'on the move before it').toBe(gait !== 'stand');
     if (key === 'let go') hold([0, 0], 'walk');
-    const does = what === 'a gather' ? { press: (x: Scene) => x.startWork(node('core/berry-bushes')), sheet: /_pickup_/ } : what === 'a chop' ? { press: (x: Scene) => x.startWork(node('core/oak-trees')), sheet: /_fell_/ } : WORK[what]!;
-    void does.press(w);
+    void WORK[what]!.press(w);
     for (let i = 0; i < 5; i++) await Promise.resolve();
-    const seen = [1, 2, 3, 4, 5, 6].map(frame);
+    while (w.session.replies.length > 0) await frame();
+    for (let i = 1; i <= 6; i++) {
+      expect(await frame(), `frame ${i} after the answer`).toMatch(WORK[what]!.sheet);
+      expect(w.figure.active, 'the clip is under way').toBe(true);
+    }
     expect(w.body.moving, 'she stands at it').toBe(false);
-    expect(w.figure.active, 'the clip is under way').toBe(true);
-    for (const sheet of seen) expect(sheet).toMatch(does.sheet);
   });
 });
