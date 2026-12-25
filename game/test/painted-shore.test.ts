@@ -244,7 +244,7 @@ test('the edge is made of round feet, never of the face kind the box slides alon
 
 test('nobody is drawn behind the water: its edge gives no row to stand behind, a parapet does', () => {
   const kind = (k: string): Disc[] => landDiscs(1, 1)({ ...blocks, lines: blocks.lines.filter((l) => l.kind === k) });
-  const behind = (feet: Disc[]): number => feet.filter((d) => behindTrunk(d.x, d.y - 16, feet, 14, FOOT_DRAWN) < Infinity).length;
+  const behind = (feet: Disc[]): number => feet.filter((d) => behindTrunk(d.x, d.y - 16, feet, 14, FOOT_DRAWN, SOLE_DRAWN) < Infinity).length;
   expect(behind(kind('water'))).toBe(0);
   expect(behind(kind('parapet'))).toBeGreaterThan(50);
 });
