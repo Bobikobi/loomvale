@@ -59,7 +59,22 @@ describe('the framebuffers made ahead', () => {
     while (warm.step());
     pool.get(1024, 1024);
     expect(log.asked).toBe(2);
-    expect(Object.hasOwn(gl, 'checkFramebufferStatus')).toBe(false);
+  });
+
+  it('ask when the first request found a spare in the pool, which asks nothing', () => {
+    const { gl, pool, log } = engine();
+    pool.get(256, 256).release();
+    const warm = new PoolWarm(pool, SIZES(), gl);
+    while (warm.step());
+    // the spare's own question, and the first framebuffer the warm-up makes
+    expect(log.asked).toBe(2);
+  });
+
+  it('set one function on the context and leave it there', () => {
+    const { gl, pool } = engine();
+    const warm = new PoolWarm(pool, SIZES(), gl);
+    const once = gl.checkFramebufferStatus;
+    while (warm.step()) expect(gl.checkFramebufferStatus).toBe(once);
   });
 
   it('a card that cannot make the first one still says so', () => {

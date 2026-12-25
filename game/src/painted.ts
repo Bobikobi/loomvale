@@ -178,7 +178,6 @@ const SEE_TEX_WARM_MIN = 8;
 /** One warm texture is made in this many standing frames (its framebuffer is 8 to 16 ms of the frame). */
 const SEE_TEX_WARM_EVERY = 3;
 const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
-/** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
 /**
  * What each fog layer's stated speed (look.ts FOG_LAYERS) is multiplied by in the shader. The live engine measured the big bank at 55 frame px a second
