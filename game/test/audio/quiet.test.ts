@@ -131,9 +131,8 @@ test("a room at rest is silent, whatever lies outside its door: the crickets, th
     sound.weather(0, 1, sheltered, night(0), 0.9);
   };
   sound.ambience('night');
-  outside(false);
-  hear(9);
-  outside(false);
+  // the game says what is heard several times a second; the file is asked for after a while beside a fire
+  for (let s = 0; s < 10; s += 1) { outside(false); hear(1); }
   await fileComes();
   outside(false);
   hear(2);
@@ -159,9 +158,7 @@ test("what burns in the room is heard in it, and what happens outside comes in q
   console.info(`the owl: ${open.toFixed(1)} dB outside, ${inside.toFixed(1)} dB in a room`);
   expect(inside).toBeGreaterThan(SILENT);
   expect(inside).toBeLessThan(open - 4);
-  sound.hearth(0.9);
-  hear(9);
-  sound.hearth(0.9);
+  for (let s = 0; s < 10; s += 1) { sound.hearth(0.9); hear(1); }
   await fileComes();
   sound.hearth(0.9);
   expect(loudest(hear(3), RATE)).toBeGreaterThan(-45);
