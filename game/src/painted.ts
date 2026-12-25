@@ -2636,7 +2636,7 @@ export class PaintedMount {
   }
 
   /** The map's props with a foot on this land although their tile is open (painted-rests.ts `feet`). */
-  footed(): readonly string[] {
+  propFeet(): readonly string[] {
     return this.rests?.feet ?? [];
   }
 
