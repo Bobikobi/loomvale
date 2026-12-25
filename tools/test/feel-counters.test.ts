@@ -158,3 +158,75 @@ describe('the power the record was taken on', () => {
     expect(buildLog(runRecorder(5, () => undefined), { load_avg: 1, screen_h_px: 1080, power: 'battery' }).power).toBe('battery');
   });
 });
+
+/** The page's recorder on a fake sprite whose pose changes: every read of a sheet's pixels is counted with the frame it fell in. */
+function runPoses(poses: string[], opts: { drop?: string } = {}) {
+  const queue: ((now: number) => void)[] = [];
+  const reads: { key: string; after: number }[] = [];
+  let ran = 0;
+  // a sheet per pose: opaque from its own head row down to its own sole row
+  const rows: Record<string, [number, number]> = { human_walk_left: [3, 17], human_idle_left: [2, 18], human_run_left: [5, 16] };
+  const gone = new Set<string>();
+  const sheets = Object.fromEntries(Object.entries(rows).map(([key, [top, bot]]) => [key, { key, top, bot }]));
+  let drawn: { key: string; top: number; bot: number } | undefined;
+  const c2d = {
+    canvas: { width: 0, height: 0 },
+    clearRect: () => undefined,
+    drawImage: (img: { key: string; top: number; bot: number }) => { if (gone.has(img.key)) throw new Error('the picture is closed'); drawn = img; },
+    getImageData: (_x: number, _y: number, w: number, h: number) => {
+      reads.push({ key: drawn!.key, after: ran });
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = drawn!.top; y <= drawn!.bot; y++) for (let x = 0; x < w; x++) data[(y * w + x) * 4 + 3] = 255;
+      return { data };
+    },
+  };
+  const player = { texture: { key: '' }, frame: {} as object, scaleY: 0.5, y: 0, originY: 1, displayHeight: 10 };
+  const cam = { zoom: 2, scrollY: 0 };
+  const g = { game: {}, session: { facing: 'left' }, world: { body: { x: 1, y: 2 }, player, cameras: { main: cam }, textures: { getPixelAlpha: () => { throw new Error('the texture is gone'); } } } };
+  const ctx: Record<string, unknown> = { __game: g, document: { createElement: () => ({ getContext: () => c2d }) }, performance: { now: () => 0 }, requestAnimationFrame: (cb: (now: number) => void) => queue.push(cb), addEventListener: () => undefined };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(RECORDER, ctx);
+  poses.forEach((key, i) => {
+    player.texture = { key };
+    player.frame = { name: '0', realWidth: 4, realHeight: 20, x: 0, y: 0, cutX: 0, cutY: 0, cutWidth: 4, cutHeight: 20, source: { image: sheets[key] } };
+    player.y = 100 + 3 * i;
+    cam.scrollY = 7 * i;
+    queue.shift()!(i * 16.7);
+    ran = i + 1;
+  });
+  if (opts.drop) gone.add(opts.drop);
+  const feel = ctx.__feel as Capture & { stop: boolean };
+  const during = reads.length;
+  feel.stop = true;
+  return { feel, during, reads, rows };
+}
+
+describe('her sheets are read after the leg, never in a walking frame', () => {
+  const poses = ['human_walk_left', 'human_walk_left', 'human_idle_left', 'human_run_left', 'human_walk_left', 'human_idle_left'];
+
+  test('no frame of the leg reads a pixel, and each pose is read once after the stop', () => {
+    const { feel, during, reads } = runPoses(poses);
+    expect(during).toBe(0);
+    expect([feel.head!.length, feel.figH!.length]).toEqual([6, 6]);
+    expect(feel.stand).toBeGreaterThan(0);
+    expect(reads.map((r) => r.key).sort()).toEqual(['human_idle_left', 'human_run_left', 'human_walk_left']);
+  });
+
+  test('the heights are the ones the read in the frame gave: the head from the frame\'s own place and scale, her height from the first side-view idle on', () => {
+    const { feel, rows } = runPoses(poses);
+    expect(feel.head).toEqual(poses.map((key, i) => (100 + 3 * i - 10 + rows[key]![0] * 0.5 - 7 * i) * 2));
+    // 17 opaque rows (2 to 18) at half scale and zoom 2 are 17 screen px, from the third frame, where she first stands
+    expect(feel.figH!.slice(0, 2)).toEqual([null, null]);
+    for (const h of feel.figH!.slice(2)) expect(h).toBeCloseTo(17, 9);
+  });
+
+  test('a sheet closed before the leg ended costs its own pose its head and nothing else, and is named', () => {
+    const { feel } = runPoses(poses, { drop: 'human_run_left' });
+    expect(feel.head!.map((h) => h === null)).toEqual([false, false, false, true, false, false]);
+    expect(feel.stand).toBeGreaterThan(0);
+    expect(feel.rowFault!.some((f) => f.includes('human_run_left') && f.includes('(no rows)'))).toBe(true);
+    const log = buildLog({ ...feel, t0: 0 }, { load_avg: 1, screen_h_px: 1080 });
+    expect(log.frames.map((f) => f.head_top_px === undefined)).toEqual([false, false, false, true, false, false]);
+  });
+});

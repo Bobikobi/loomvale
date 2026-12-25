@@ -271,12 +271,12 @@ describe('her size is the build\'s own, not the repo\'s constant', () => {
 
   test('the page recorder reads the figure off the sprite and carries no number of the repo\'s', () => {
     compiles(RECORDER);
-    expect(RECORDER).toContain('R.stand');
+    expect(RECORDER).toContain("'stand'");
     expect(RECORDER).toContain('botOf');
     // one view, the side one: the front and the back sheets are 2 px apart, and the first frame's pose is not the same in every scene
     expect(RECORDER).toContain('_idle_(left|right)$');
     // the old line multiplied the repo's FIGURE_ART_H into the page
-    expect(RECORDER).not.toMatch(/R\.figH\.push\(\d/);
+    expect(RECORDER).not.toMatch(/figH\.push\(\d/);
   });
 });
 
