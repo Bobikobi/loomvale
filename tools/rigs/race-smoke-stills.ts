@@ -72,7 +72,7 @@ try {
           let q = 0, cx = 0, cy = 0, bx = 0, by = 0, out = 0; const W = a.w, ox = p.flipX ? W - p.originX * W : p.originX * W, sx = p.flipX ? -p.scaleX : p.scaleX;
           for (let i = 0; i < f.puffs; i++) { const g = f.age[i], d = g < 0.2 ? g / 0.2 : (1 - g) / 0.8; q += d; cx += d * f.x[i]; cy += d * f.y[i]; bx += d * f.bornX[i]; by += d * f.bornY[i];
             if (g * 1400 < 1000 / ${FPS} - 0.01) { const px = Math.floor(f.bornX[i] / sx + ox), py = Math.floor(f.bornY[i] / p.scaleY + p.originY * a.h); if (!(a.alpha[py * W + px] >= 128)) out++; } }
-          return { t: window.__t, key: p.texture.key, frame: String(p.frame.name), x: p.x, y: p.y, f: __game.session.facing, cx: cx / q, cy: cy / q, bx: bx / q, by: by / q, out, n: f.puffs, ${FEET} }; })()`));
+          return { t: window.__t, key: p.texture.key, frame: String(p.frame.name), x: p.x, y: p.y, f: __game.session.facing, cx: cx / q, cy: cy / q, bx: bx / q, by: by / q, out, n: f.puffs, ord: (() => { const L = w.children.list, k = w.raceSmoke?.smokes.get(p), i = L.indexOf(p); return k && !(L.indexOf(k.back) < i && i < L.indexOf(k.fore)) ? 1 : 0; })(), ${FEET} }; })()`));
         if (KEEP(n)) await page.screenshot(join(frames, `${String(n).padStart(4, '0')}.png`));
       }
     };
@@ -81,7 +81,7 @@ try {
     await step(12);
     await page.eval(`(() => { __game.world.game.loop.wake(); return 1; })()`);
     writeFileSync(join(dir, `walk-${fx}.json`), JSON.stringify(walk));
-    console.log('fx', fx, 'frames', n, 'births off the body', walk.reduce((x, y) => x + y.out, 0), 'edge line', await page.eval('__painted.edgeLine'), 'gaps read', await page.eval('__game.world.raceSmoke?.gaps?.size ?? 0'));
+    console.log('fx', fx, 'frames', n, 'layers out of order', walk.filter((x) => (x as unknown as { ord: number }).ord).length, 'births off the body', walk.reduce((x, y) => x + y.out, 0), 'edge line', await page.eval('__painted.edgeLine'), 'gaps read', await page.eval('__game.world.raceSmoke?.gaps?.size ?? 0'));
   }
   console.log('CLIP-DONE', JSON.stringify((page as unknown as { errors: unknown }).errors));
 } catch (e) { console.log('FAILED', String(e)); process.exitCode = 1; } finally { await browser.close(); server.close(); }

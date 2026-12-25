@@ -74,6 +74,19 @@ export class RaceSmoke {
     }
   }
 
+  /** Each smoke's two layers take their body's row of this frame. Before the frame is drawn, not in PRE_RENDER: the scene sorts its list ahead of that, so a body coming down the screen would stand before its own smoke. */
+  stand(): void {
+    for (const [src, s] of this.smokes) if (src.active) this.row(s, src);
+  }
+
+  private row(s: Smoke, src: SmokeSource): void {
+    // setting a depth has the scene sort its whole list again, the same depth too
+    if (s.depth === src.depth) return;
+    s.depth = src.depth;
+    s.back.setDepth(src.depth - (s.flight.air.light ? BEHIND_OUTLINE : BEHIND));
+    s.fore.setDepth(src.depth + BEFORE);
+  }
+
   destroy(): void {
     this.update([], undefined, 0, 0);
   }
@@ -147,12 +160,7 @@ export class RaceSmoke {
       f.reset();
       return;
     }
-    // setting a depth has the scene sort its whole list again, the same depth too
-    if (s.depth !== src.depth) {
-      s.depth = src.depth;
-      s.back.setDepth(src.depth - (f.air.light ? BEHIND_OUTLINE : BEHIND));
-      s.fore.setDepth(src.depth + BEFORE);
-    }
+    this.row(s, src);
     const w = src.frame.cutWidth;
     // the origin in the frame's pixels; a mirrored frame is mirrored about its own middle, so its origin is read from the other side
     const ox = src.flipX ? w - src.originX * w : src.originX * w;
