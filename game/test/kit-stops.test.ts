@@ -53,7 +53,10 @@ const pieces = [
   const foot = read(p.ref)!;
   const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
   const cx = (p.x + p.w / 2) * ART_PX;
-  return { ...p, bottom: (p.y + p.h) * ART_PX - foot.below, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
+  const edge = (p.y + p.h) * ART_PX;
+  const tree = Object.values(p.b.instances).some((i) => i.kind === 'resource' && whole.resources[i.source]!.solid);
+  // the row it sorts by: its tile's lower edge, a tree to fell by its drawn foot
+  return { ...p, bottom: edge - foot.below, row: tree ? edge - foot.below : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
 
 /** Hold a direction from a body point until she first meets a circle; where she stands then. The foot is measured without a small plant's mark: with it she leans past and never comes to a stop there (plant-lean.test.ts). */
@@ -157,7 +160,7 @@ describe('a kit piece stops her at its drawn foot', () => {
     const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
       const { x, y } = meet(kitFeetOf(p.b, read, {}, FOOTED)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
       const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN));
-      return Math.min(y + SOLE_DRAWN, cap) + 1 > kitFeetOf(p.b, read, {}, FOOTED)(s)[0]!.front! ? [] : [p.at];
+      return Math.min(y + SOLE_DRAWN, cap) + 1 > p.row ? [] : [p.at];
     }));
     expect(under).toEqual([]);
   });
@@ -177,7 +180,7 @@ describe('a kit piece stops her at its drawn foot', () => {
     for (const p of pieces) {
       const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
       // the row the piece sorts by: its tile's lower edge, for a tree to fell its drawn foot
-      const front = discs[0]!.front!;
+      const front = p.row;
       const { hem } = read(p.ref)!;
       const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
       const cx = (p.x + p.w / 2) * ART_PX;
