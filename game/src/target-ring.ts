@@ -126,6 +126,8 @@ export function movingLots(at: { x: number; y: number }, size: { width: number; 
 
 /** Whether a picture's box comes within `reach` of a point, from its own place and size: asked before anything is worked out for it. */
 function within(o: Phaser.GameObjects.Image, at: { x: number; y: number }, reach: number): boolean {
+  // a hidden picture may still hold a texture that was taken away, and asking its size throws
+  if (!o.visible || o.alpha < 0.05 || o.frame?.source === null) return false;
   const left = o.x - o.displayWidth * o.originX;
   const top = o.y - o.displayHeight * o.originY;
   return !(left > at.x + reach || left + o.displayWidth < at.x - reach || top > at.y + reach || top + o.displayHeight < at.y - reach);
@@ -276,6 +278,9 @@ class Ring {
   /** the light all round at full strength, from which each drawing takes its share */
   private full?: HTMLCanvasElement;
   private size = '';
+  /** the camera's zoom the pictures were drawn for, and the zoom at the last frame shown */
+  private drawnFor = 0;
+  private seen = 0;
   private rest: number = RING.rest;
   private drawn = -1;
   /** the faint line where tall plants cover the ring: a picture for each depth of plant, as many as have been needed */
@@ -366,8 +371,16 @@ class Ring {
     });
   }
 
+  /** The zoom to draw for: while the camera's zoom glides, the last pictures are kept and scale with the world, and new ones are made once it rests. */
+  sizedFor(zoom: number): number {
+    const rests = zoom === this.seen;
+    this.seen = zoom;
+    return rests || !this.drawnFor ? zoom : this.drawnFor;
+  }
+
   /** The pictures of a ring of this width at this zoom and lift, drawn once. */
   prepare(wide: number, zoom: number, lift: number): void {
+    this.drawnFor = zoom;
     // the lines keep a little weight where the camera stands far (a shop's room), so they do not fade out
     this.build((wide * zoom) / 2, Math.max(0.65, zoom / 12), lift);
   }
@@ -536,8 +549,9 @@ export class TargetRings {
     const zoom = this.scene.cameras.main.zoom;
     at.forEach((spot, i) => {
       const ring = (this.rings[i] ??= new Ring(this.scene, `${this.scene.scene.key}-${i}`, i + 1));
-      ring.show(spot, zoom, now, motion, lift);
-      ring.showThrough(spot, zoom, now, this.tall(spot, now));
+      const sized = ring.sizedFor(zoom);
+      ring.show(spot, sized, now, motion, lift);
+      ring.showThrough(spot, sized, now, this.tall(spot, now));
     });
     for (let i = at.length; i < this.rings.length; i++) this.rings[i]!.hide();
     this.lying = at.map((s) => ({ x: s.x, y: s.y, wide: s.wide, depth: s.depth ?? ringDepth(s.y, s.wide) }));

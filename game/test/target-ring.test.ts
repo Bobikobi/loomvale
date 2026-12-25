@@ -220,6 +220,41 @@ describe('the rings on a scene', () => {
     vi.unstubAllGlobals();
   });
 
+  it('asks no size of a hidden picture, which may hold a texture that was taken away', () => {
+    const gone = {
+      visible: false,
+      alpha: 1,
+      frame: { source: null },
+      get displayWidth(): number {
+        throw new TypeError("Cannot read properties of null (reading 'sourceSize')");
+      },
+    };
+    const unseen = Object.create(gone) as { visible: boolean };
+    unseen.visible = true;
+    const rings = new TargetRings(bareScene([gone, unseen]) as never);
+    rings.fight = true;
+    expect(() => rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false)).not.toThrow();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps its pictures while the zoom glides, and makes them once it rests', () => {
+    const calls: Record<string, number> = {};
+    const scene = bareScene([], calls);
+    const rings = new TargetRings(scene as never);
+    rings.fight = true;
+    const at = [{ x: 0, y: 100, wide: RING.creature }];
+    rings.show(at, 0, false);
+    const made = calls.made!;
+    for (const [frame, zoom] of [13, 14, 15].entries()) {
+      scene.cameras.main.zoom = zoom;
+      rings.show(at, 16 * (frame + 1), false);
+    }
+    expect(calls.made).toBe(made);
+    rings.show(at, 64, false);
+    expect(calls.made).toBeGreaterThan(made);
+    vi.unstubAllGlobals();
+  });
+
   it('takes away a ring with a faint line over a tall plant', () => {
     const reed = reedAt(0);
     const rings = new TargetRings(bareScene([reed]) as never);
