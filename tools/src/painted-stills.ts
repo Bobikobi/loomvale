@@ -20,6 +20,7 @@
  * DIR/<a|b>/<name>.png, or DIR/<name>.png without --beside, and DIR/stills.json: the renderer, each scene's facts and time, and the differing pixels.
  * STILLS_SETTLE_MS (900000) is how long the land may take to settle. Exit 0 all taken, 1 the run broke, 2 bad use.
  */
+import { BODY_BOX, FOOT_RADIUS } from '../../game/src/walking';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -234,6 +235,86 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
   return Number(litSoFar.split(' ')[0] || 0);
 }
 
+/** RIG: every jump round a scene's body, flown by the running game's own planner and sorter; which drawn thing changes sides with her, when, and how much of her lies under it. */
+const RIG_GAIT = { walk: 364, run: 182 };
+const RIG_JUMP = `window.__jump = (X0, Y0, RX, RY, gait, from, to, only) => {
+  const w = window.__game.world, m = window.__painted, s = window.__game.session, p = w.player, A = 4, T = 16;
+  if (!window.__things) {
+    const seen = new Set(), add = (q, id) => { if (q && !seen.has(q) && q.frame && q.texture) { seen.add(q); q.__id = id; } };
+    m.sprites.forEach((q, i) => add(q, 'piece ' + m.spriteObj[i].i + ' ' + m.spriteObj[i].kind));
+    for (const n of m.stand ? m.stand.shown() : []) n.imgs.forEach((q) => add(q, 'rows of ' + n.o.i));
+    for (const q of w.children.list) if (q !== p && q.texture && /^core\\//.test(q.texture.key) && /props|sign|lantern|tree|arch|stone|statue|stag/.test(q.texture.key) && !/chars|creature|fx/.test(q.texture.key)) add(q, q.texture.key + ' ' + Math.round(q.x / T) + ',' + Math.round(q.y / T));
+    window.__things = [...seen];
+    window.__px = new Map();
+  }
+  const pixels = (f) => { let a = window.__px.get(f); if (!a) { const c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight); a = { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }; window.__px.set(f, a); } return a; };
+  const on = (q, a, x, y) => { let u = Math.floor(((x - q.x) / q.displayWidth + q.originX) * a.w); const v = Math.floor(((y - q.y) / q.displayHeight + q.originY) * a.h); if (q.flipX) u = a.w - 1 - u; return u >= 0 && v >= 0 && u < a.w && v < a.h && a.d[(v * a.w + u) * 4 + 3] > 127; };
+  const share = (q) => { let n = 0, all = 0; const fa = pixels(p.frame), L = p.x - p.displayWidth * p.originX, U = p.y - p.displayHeight * p.originY; let qa; try { qa = pixels(q.frame); } catch { return -1; }
+    for (let y = U + 0.125; y < U + p.displayHeight; y += 0.5) for (let x = L + 0.125; x < L + p.displayWidth; x += 0.5) if (on(p, fa, x, y)) { all++; if (on(q, qa, x, y)) n++; } return all ? n / all : 0; };
+  const near = window.__things.filter((q) => q.visible && q.alpha > 0 && Math.abs((q.x - q.displayWidth * (q.originX - 0.5)) * A - X0) < RX + 90 + q.displayWidth * 2 && Math.abs((q.y - q.displayHeight * (q.originY - 0.5)) * A - Y0) < RY + 110 + q.displayHeight * 2 && q.displayHeight * A >= 26);
+  const discs = w.landingGround(s).discs, starts = [];
+  const free = (x, y) => { for (const d of discs) if (Math.hypot(x - d.x, y - d.y) < d.r + FOOTR) return false; for (const dx of [-HX, HX]) for (const dy of [-HY, HY]) { const t = [Math.floor((x + dx) / 64), Math.floor((y + dy) / 64)]; if (!w.canWalk(s, t[0], t[1], t)) return false; } return true; };
+  const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  if (only) starts.push(only); else for (let y = Y0 - RY; y <= Y0 + RY; y += 8) for (let x = X0 - RX; x <= X0 + RX; x += 8) for (let q = 0; q < 8; q++) starts.push([x, y, q]);
+  const pos = [...s.pos], was = [w.body.x, w.body.y], facing = s.facing, out = { starts: starts.length, near: near.length, flights: 0, same: 0, twice: 0, once: 0, rows: [] };
+  const lows = () => { m.stepLow(); m.standStep(); };
+  for (const [x, y, q] of starts.slice(from, to)) {
+    if (!free(x, y)) continue;
+    s.pos = [Math.floor(x / 64), Math.floor(y / 64)];
+    const n = Math.hypot(...WAYS[q]), way = [WAYS[q][0] / n, WAYS[q][1] / n];
+    s.facing = way[0] > 0.1 ? 'right' : way[0] < -0.1 ? 'left' : way[1] > 0 ? 'down' : 'up';
+    w.hop = null; w.lift = 0; w.body.x = x; w.body.y = y;
+    const v = 64 / GAIT[gait]; w.paceX = way[0] * v; w.paceY = way[1] * v;
+    const f = w.flight(s);
+    if (!f) continue;
+    out.flights++;
+    w.drawBody(); lows();
+    const side = near.map((q) => q.depth > p.depth), first = [...side], ch = near.map(() => []);
+    w.hop = { from: f.from, to: f.to, tile: [f.tile[0], f.tile[1]], gone: 0, ms: f.ms, peak: 18, harm: 0, runs: true };
+    const N = Math.ceil(f.ms / (1000 / 60));
+    const place = (i) => { const k = Math.min(1, (i * 1000 / 60) / f.ms); w.body.x = f.from[0] + (f.to[0] - f.from[0]) * k; w.body.y = f.from[1] + (f.to[1] - f.from[1]) * k; w.lift = 18 * 4 * k * (1 - k); };
+    for (let i = 1; i <= N; i++) {
+      place(i);
+      if (i === N) { w.hop = null; w.lift = 0; }
+      w.drawBody(); lows();
+      near.forEach((q, j) => { const b = q.depth > p.depth; if (b !== side[j]) { side[j] = b; ch[j].push([i, b ? 'behind' : 'front', +share(q).toFixed(2)]); } });
+    }
+    near.forEach((q, j) => {
+      const c = ch[j];
+      if (!c.some((e) => e[2] > 0.02)) return;
+      const same = first[j] === side[j];
+      if (c.length === 1) out.once++; else if (same) out.same++; else out.twice++;
+      const top = Math.max(...c.map((e) => e[2]));
+      if (c.length === 1 && top <= 0.2 && !only) return;
+      // the least of her under it at any frame of the flight
+      let least = 1, at = 0; w.hop = { from: f.from, to: f.to, tile: f.tile, gone: 0, ms: f.ms, peak: 18, harm: 0, runs: true };
+      if (c.length === 1) for (let i = 1; i < N; i++) { place(i); w.drawBody(); const e = share(q); if (e < least) { least = e; at = i; } }
+      out.rows.push([q.__id, gait, x, y, WAYS[starts_way(x, y, way)].join(), N, c, c.length === 1 ? [at, +least.toFixed(2)] : 0]);
+    });
+    w.hop = null; w.lift = 0;
+  }
+  function starts_way(_x, _y, way) { return WAYS.findIndex((e) => Math.sign(e[0]) === Math.sign(Math.round(way[0] * 10)) && Math.sign(e[1]) === Math.sign(Math.round(way[1] * 10))); }
+  s.pos = pos; s.facing = facing; w.paceX = w.paceY = 0; w.hop = null; w.lift = 0; w.body.x = was[0]; w.body.y = was[1]; w.drawBody(); lows();
+  return JSON.stringify(out);
+}, 1`;
+async function rigJumps(page: Page, s: Still): Promise<void> {
+  await page.eval(RIG_JUMP.replace('FOOTR', String(FOOT_RADIUS)).replaceAll('HX', String(BODY_BOX.w / 2)).replaceAll('HY', String(BODY_BOX.h / 2)).replace('GAIT', JSON.stringify(RIG_GAIT)));
+  await page.eval('(window.__things = undefined, 1)');
+  const X = Math.round(s.body![0] * 8) * 8, Y = Math.round(s.body![1] * 8) * 8;
+  for (const gait of ['walk', 'run']) {
+    const sum = { flights: 0, same: 0, twice: 0, once: 0, near: 0 };
+    const rows: unknown[] = [];
+    for (let at = 0, total = 1; at < total; at += 400) {
+      const got = JSON.parse(await page.eval<string>(`window.__jump(${X}, ${Y}, 120, 120, '${gait}', ${at}, ${at + 400})`)) as { starts: number; near: number; flights: number; same: number; twice: number; once: number; rows: unknown[] };
+      total = got.starts; sum.near = got.near;
+      for (const k of ['flights', 'same', 'twice', 'once'] as const) sum[k] += got[k];
+      rows.push(...got.rows);
+    }
+    console.log(`JUMP ${s.name} ${gait} ${JSON.stringify(sum)}`);
+    for (const row of rows) console.log(`JROW ${s.name} ${JSON.stringify(row)}`);
+  }
+}
+
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
@@ -280,8 +361,9 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
       const stuck = why.startsWith('she stands at') && (await page.eval<boolean>(solidOn(s.at)));
       throw new NotTaken(`${s.name} did not take: ${why}${stuck ? `, a prop stands on ${s.at.join(',')}: stand one tile off` : ''}`);
     }
-    return { png: await shot(page), facts };
+    { const png = await shot(page); return { png, facts }; }
   } finally {
+    try { await rigJumps(page, s); } catch (e) { console.log(`JUMP failed ${String(e).slice(0, 700)}`); }
     await page.eval(GO);
   }
 }
