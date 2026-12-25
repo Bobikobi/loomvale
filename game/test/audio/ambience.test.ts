@@ -37,8 +37,9 @@ test('a long night does not hold on to every cricket that ever sang', () => {
   const a = audio();
   const player = new AmbiencePlayer(a.context, a.node);
   player.play('night');
-  const held = () => (player as unknown as { active: { sources: unknown[] } }).active.sources.length;
+  const held = () => (player as unknown as { active: { timers: unknown[] } }).active.timers.length;
   const atFirst = held();
+  expect(atFirst).toBeGreaterThan(0);
   vi.advanceTimersByTime(3_600_000);
   expect(a.started()).toBeGreaterThan(1_000);
   expect(held()).toBe(atFirst);
