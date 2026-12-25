@@ -763,7 +763,7 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | core/old-bridge:before | restore | 8,6 2x2 | rich | core/base-kit:tiles/bridge | content/core/restores/old-bridge.json |
 | ambience:day | sound | - | n/a | a region card's day or night air | content/core/map.json |
 | ambience:night | sound | - | n/a | a region card's day or night air | content/core/map.json |
-| bed:fire | sound | - | n/a | a bed that follows the player's distance | game/src/audio/beds.ts |
+| bed:fire | sound | - | n/a | a recording that follows the player's distance | game/src/audio/fire.ts |
 | bed:prowl | sound | - | n/a | a bed that follows the player's distance | game/src/audio/beds.ts |
 | bed:stream | sound | - | n/a | a bed that follows the player's distance | game/src/audio/beds.ts |
 | cue:birds_lift | sound | - | n/a | shape and sound: wings | game/src/cues.ts |

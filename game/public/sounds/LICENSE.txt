@@ -1,4 +1,4 @@
-fire.ogg: a burning fire
+fire.mp3: a burning fire
 
 Cut from "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/
 Released under the Creative Commons Zero 1.0 public domain dedication:

@@ -124,9 +124,7 @@ async function startAudio(rainLevel = 0, windLevel = 0) {
 async function fireComes(context: FakeContext, heard: () => void) {
   vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
   Object.assign(context, { decodeAudioData: () => Promise.resolve({ duration: 40 }) });
-  heard();
-  context.currentTime += FIRE_WAIT;
-  heard();
+  for (let s = 0; s <= FIRE_WAIT; s += 1, context.currentTime += 1) heard();
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 }
 
@@ -398,6 +396,20 @@ test('of the camp fire and a burning one near it the louder is heard, as one voi
   expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
   sound.bed('fire', 0);
   expect(context.gains.at(-1)!.gain.targets.at(-1)!.value).toBe(0);
+});
+
+test('of two fires about as near the one heard stays, however its flame flickers, until the other is clearly louder', async () => {
+  const { sound, context } = await startAudio();
+  await fireComes(context, () => sound.crackle(0.9, 0.6));
+  sound.crackle(0.9, 0.6);
+  const side = () => (context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value;
+  for (const level of [1, 0.8, 0.95, 0.78]) {
+    sound.bed('fire', 1, -0.6);
+    sound.crackle(level, 0.6);
+    expect(side()).toBeCloseTo(0.6);
+  }
+  sound.crackle(0.5, 0.6);
+  expect(side()).toBeCloseTo(-0.6);
 });
 
 test("the room's own fire comes through no wall: an open hearth is bright, one behind iron has no highs", async () => {
