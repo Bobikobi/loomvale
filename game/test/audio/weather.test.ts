@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { INDOOR_CUTOFF, INDOOR_SHARE } from '../../src/audio/beds';
+import { INDOOR_CUTOFF, INDOOR_SHARE, windBedOf } from '../../src/audio/beds';
 
 class FakeNode {
   readonly outputs: FakeNode[] = [];
@@ -163,12 +163,13 @@ test('the wind gain and band rise with the gust and fade to calm', async () => {
   const { sound, context, windOut, windBand, rainOut } = await startAudio();
   expect(windOut.gain.value).toBe(0);
   expect(rainOut.gain.value).toBe(0);
-  sound.weather(0, 0.3, false);
+  // the top third of a gust: a third of the way from the floor to a whole one
+  sound.weather(0, 0.8, false);
   const soft = windOut.gain.targets.at(-1)!;
   const low = windBand.frequency.targets.at(-1)!.value;
   expect(soft.value).toBeGreaterThan(0);
   context.currentTime += 0.25;
-  sound.weather(0, 0.9, false);
+  sound.weather(0, 1, false);
   expect(windOut.gain.targets.at(-1)!.value).toBeCloseTo(soft.value * 3);
   expect(windBand.frequency.targets.at(-1)!.value).toBeGreaterThan(low);
   sound.weather(0, 0, false);
@@ -177,16 +178,36 @@ test('the wind gain and band rise with the gust and fade to calm', async () => {
   expect(rainOut.gain.targets).toEqual([]);
 });
 
+test('the wind bed is silent under a passing gust, and on a calm or ordinary day under any gust', async () => {
+  // under the floor nothing at all
+  expect(windBedOf(0.7, false).gain).toBe(0);
+  expect(windBedOf(0.5, true).gain).toBe(0);
+  // above it the bed rises from nothing, with no step
+  expect(windBedOf(0.701, false).gain).toBeCloseTo(0, 2);
+  expect(windBedOf(1, false).gain).toBeCloseTo(0.32);
+  // an ordinary day (air.ts: strength up to 0.9) is silent at the hardest gust; a windy one and a storm are heard
+  expect(windBedOf(1, false, 0.9).gain).toBe(0);
+  expect(windBedOf(1, true, 0.5).gain).toBe(0);
+  expect(windBedOf(1, false, 1.05).gain).toBeCloseTo(0.16);
+  expect(windBedOf(1, false, 1.2).gain).toBeCloseTo(0.32);
+  expect(windBedOf(1, false, 2.5).gain).toBeCloseTo(0.32);
+  const { sound, windOut } = await startAudio();
+  sound.weather(0, 1, false, undefined, 0.9);
+  expect(windOut.gain.targets.filter((t) => t.value !== 0)).toEqual([]);
+  sound.weather(0, 1, false, undefined, 2.5);
+  expect(windOut.gain.targets.at(-1)!.value).toBeCloseTo(0.32);
+});
+
 test('a house takes the wind down and dulls it at once, though the gust stands still, and gives it back outside', async () => {
   const { sound, windOut, windBand } = await startAudio();
-  sound.weather(0, 0.8, false);
+  sound.weather(0, 1, false);
   const open = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
-  sound.weather(0, 0.8, true);
+  sound.weather(0, 1, true);
   const inside = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
   expect(inside.gain).toBeGreaterThan(0);
   expect(inside.gain).toBeLessThan(open.gain * 0.6);
   expect(inside.band).toBeLessThan(open.band / 1.5);
-  sound.weather(0, 0.8, false);
+  sound.weather(0, 1, false);
   expect(windOut.gain.targets.at(-1)!.value).toBe(open.gain);
   expect(windBand.frequency.targets.at(-1)!.value).toBe(open.band);
 });
