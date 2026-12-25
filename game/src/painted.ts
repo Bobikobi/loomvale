@@ -128,6 +128,7 @@ import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, SOLE_BELOW_B
 import { frameNow } from './view';
 import { opaqueBoxOf, unionRect, type Box } from './opaque-box';
 import { PlaceGrid } from './place-grid';
+import { PoolWarm, type CtxPool } from './pool-warm';
 import { alphaKnown, alphaOfRgba, readsWhole, sheetAlpha } from './sheet-alpha';
 
 /** Noon, minutes of the day: the hour the night pool's bound is read at (noonLight). */
@@ -179,7 +180,6 @@ const SEE_TEX_WARM_MIN = 8;
 const SEE_TEX_WARM_EVERY = 3;
 const seeTexCap = (bytes: number): number => Math.max(2, Math.min(SEE_TEX_MAX, Math.floor(SEE_TEX_SIZE_BYTES / bytes)));
 /** Phaser's pool of framebuffers, keyed by exact size (renderer.drawingContextPool) */
-type CtxPool = { setMaxAge(ms: number): void; get(w: number, h: number): { release(): void } };
 type BandTex = { flipY: boolean; pma: boolean; width: number; height: number; pixels: unknown; update(...a: unknown[]): void; generateMipmap(): void; destroy(): void };
 /**
  * What each fog layer's stated speed (look.ts FOG_LAYERS) is multiplied by in the shader. The live engine measured the big bank at 55 frame px a second
@@ -1249,9 +1249,8 @@ export class PaintedMount {
   private alphaQueue: StreamUnitMeta[] = [];
   /** B4c: the framebuffer sizes still to be made ahead of the walk (undefined until first light settles), and how long an idle one is kept */
   private readonly born = performance.now();
-  private warmQ?: [number, number][];
-  private warmPool?: CtxPool;
-  private warmHeld: { release(): void }[] = [];
+  /** the framebuffers made ahead; null where the engine has no pool */
+  private poolWarm?: PoolWarm | null;
   /** a streamed land's wall shade per unit (stepWallShade), its canvases, and the units whose shade waits */
   /** a streamed unit's wall shade: an image for each rectangle that holds some (wall-rects.ts) */
   private shadeImgs = new Map<string, Phaser.GameObjects.Image[]>();
@@ -5583,14 +5582,15 @@ export class PaintedMount {
    * B4c (private #44): the sizes the walk would otherwise make mid-frame. Every see-through filter draws into two framebuffers of its crown's bucket size (bucketFilter), a unit's
    * pictures into one of the unit's size, and Phaser makes a size's framebuffer on the first request (checkFramebufferStatus, 8 to 16 ms in the stutter walk's profile) or, when the
    * oldest idle one is over `maxAge`, resizes that one to the new size. So once the standing unit is lit and settled (or WARM_AFTER_MS after the mount), one framebuffer a frame is made for each size the land can ask
-   * (two for each crown size, one pair for a unit size) and put back in the pool, and `maxAge` is raised so an idle one is not taken for a size it was not made for. Held off by `nowarm4c`.
+   * (two for each crown size, one pair for a unit size) and put back in the pool, and `maxAge` is raised so an idle one is not taken for a size it was not made for. Only the first one asks the card whether it is whole (`PoolWarm`; `?hold=warmasked`: each one asks). Held off by `nowarm4c`.
    */
   private stepPoolWarm(): boolean {
     if (this.hold.has('nowarm4c') || !(this.settled() || performance.now() - this.born > WARM_AFTER_MS)) return false;
-    if (!this.warmQ) {
-      const pool = (this.world.sys.game.renderer as unknown as { drawingContextPool?: CtxPool }).drawingContextPool;
-      this.warmQ = [];
+    if (this.poolWarm === undefined) {
+      const { drawingContextPool: pool, gl } = this.world.sys.game.renderer as unknown as { drawingContextPool?: CtxPool; gl?: WebGLRenderingContext };
+      this.poolWarm = null;
       if (!pool || !this.tiles) return false;
+      const sizes: [number, number][] = [];
       const crowns = new Map<string, [number, number, number]>();
       for (const o of this.scene.objects) {
         const w = bucketUp(o.w);
@@ -5600,18 +5600,13 @@ export class PaintedMount {
         else crowns.set(`${w}x${h}`, [w, h, 1]);
       }
       // the sizes most crowns have first, two framebuffers each (one pair per filter), then the unit sizes (a pair each), then the rare crown sizes
-      for (const [w, h] of [...crowns.values()].sort((a, b) => b[2] - a[2])) this.warmQ.push([w, h], [w, h]);
+      for (const [w, h] of [...crowns.values()].sort((a, b) => b[2] - a[2])) sizes.push([w, h], [w, h]);
       const seen = new Set<string>();
-      for (const u of this.tiles.units) if (!seen.has(`${u.w}x${u.h}`) && seen.add(`${u.w}x${u.h}`)) this.warmQ.push([u.w, u.h], [u.w, u.h]);
+      for (const u of this.tiles.units) if (!seen.has(`${u.w}x${u.h}`) && seen.add(`${u.w}x${u.h}`)) sizes.push([u.w, u.h], [u.w, u.h]);
       pool.setMaxAge(600_000);
-      this.warmPool = pool;
+      this.poolWarm = new PoolWarm(pool, sizes, this.hold.has('warmasked') ? undefined : gl);
     }
-    const next = this.warmQ.shift();
-    if (!next || !this.warmPool) return false;
-    // two requests of one size are two framebuffers: the first is held until the second is made
-    this.warmHeld.push(this.warmPool.get(next[0], next[1]));
-    if (this.warmHeld.length === 2 || !this.warmQ.length || this.warmQ[0]![0] !== next[0] || this.warmQ[0]![1] !== next[1]) for (const c of this.warmHeld.splice(0)) c.release();
-    return true;
+    return this.poolWarm?.step() ?? false;
   }
 
   /** whether the camera moved in the last 400 ms (the walk, or the camera settling after it) */
