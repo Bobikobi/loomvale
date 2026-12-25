@@ -98,7 +98,7 @@ import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
-import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteAt, moteBeside, moteFind } from '../mist';
+import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteAt, moteBeside, moteFind, toolsLying } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
@@ -635,6 +635,8 @@ export class WorldScene extends Phaser.Scene {
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the explorer's mote of light: leads through the mist to a find picked up by hand */
   private mote: Phaser.GameObjects.Image | undefined;
+  /** the stars over the start's own tools while they lie on the ground, by spot */
+  private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
   private veil!: Phaser.GameObjects.Container;
   /** the player's shape in the stencil that keeps the haze and the frame off the player, a copy of every frame */
@@ -5729,29 +5731,59 @@ export class WorldScene extends Phaser.Scene {
    * beyond lies hidden, so a mote of light stands on the way to it, at the pocket's edge from where the character is,
    * and at the find once it is near: on it at the classic scale, at its top right edge on a painted land. Gone once the find is taken, or, by day, when the find stands in the clear;
    * by dark it also marks the nearest find she can see in the clear (`moteFind`), for the same start.
+   * The start's own tools have stars of their own (`placeToolStars`).
    */
   private placeMote(s: GameSession, clears: Clear[], time: number): void {
+    const tools = this.placeToolStars(s, time);
     let want: { x: number; y: number } | undefined;
     if (attrAt(this.b, s.state, 'senses') > 0) {
-      const find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id));
-      const inst = find && this.b.instances[find.id];
+      // a tool with a star of its own is not marked twice
+      const find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id) && !tools.has(id));
       // a find in the clear is one she sees: the mote stands at it, never on the way
-      if (inst) want = moteAt(s.pos, [inst.x, inst.y], find.clear ? Infinity : (clears[0]?.r ?? 5), app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : undefined);
+      if (find) want = this.starAt(s, find.id, find.clear ? Infinity : (clears[0]?.r ?? 5));
     }
     if (!want) {
       this.mote?.setVisible(false);
       return;
     }
-    if (!this.mote) {
-      makeSensesTextures(this);
-      // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
-      this.mote = app.painted
-        ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
-        : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+    this.mote ??= this.makeStar();
+    this.showStar(this.mote, want, time);
+  }
+
+  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots. */
+  private placeToolStars(s: GameSession, time: number): ReadonlySet<string> {
+    const lying = new Set(toolsLying(this.b, s.state).map((t) => t.id));
+    for (const [id, star] of this.toolStars) if (!lying.has(id)) star.setVisible(false);
+    for (const id of lying) {
+      const want = this.starAt(s, id, Infinity);
+      if (!want) continue;
+      let star = this.toolStars.get(id);
+      if (!star) this.toolStars.set(id, (star = this.makeStar()));
+      this.showStar(star, want, time);
     }
-    if (app.painted) want = { x: Math.round(want.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(want.y * ART_PX - MOTE_ART_PX / 2) / ART_PX };
-    // the twinkle is slow and small: a sign, not an alarm
-    this.mote.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? 0.7 + 0.3 * Math.sin(time / 380) : 1);
+    return lying;
+  }
+
+  /** Where the star of a find stands, in tiles: at the find, or on the way to one farther than `reach` (`moteAt`). */
+  private starAt(s: GameSession, id: string, reach: number): { x: number; y: number } | undefined {
+    const inst = this.b.instances[id];
+    if (!inst) return undefined;
+    return moteAt(s.pos, [inst.x, inst.y], reach, app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : undefined);
+  }
+
+  private makeStar(): Phaser.GameObjects.Image {
+    makeSensesTextures(this);
+    // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
+    return app.painted
+      ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
+      : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+  }
+
+  private showStar(star: Phaser.GameObjects.Image, at: { x: number; y: number }, time: number): void {
+    const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_ART_PX / 2) / ART_PX } : at;
+    // the twinkle is slow and small: a sign, not an alarm. By day it keeps over 0.75, or the star reads as one more daisy; in the dark it dips to 0.4
+    const low = 0.75 - 0.35 * this.night;
+    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
   }
 
   /**
@@ -8393,7 +8425,9 @@ export class WorldScene extends Phaser.Scene {
         }
       } else {
         const img = this.digs.get(nodeId);
-        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : 'Pick up', run: () => app.ui.dig(nodeId), tile };
+        // one of the start's own tools says its name; any other find stays unnamed until it is in the hand
+        const own = toolsLying(b, s.state).find((t) => t.id === nodeId);
+        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : own ? `Pick up ${b.items[own.item]?.name ?? own.item}` : 'Pick up', run: () => app.ui.dig(nodeId), tile };
       }
     }
     for (const [id, c] of Object.entries(b.camps)) {
