@@ -6,7 +6,7 @@ import { WATER } from '../src/standing';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
-const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { w: number; h: number; rows: number[][] };
+const fix = JSON.parse(readFileSync(new URL('./fixtures/valley-still-water-alpha.json', import.meta.url), 'utf8')) as { sha256: string; w: number; h: number; rows: number[][] };
 const alpha = new Uint8Array(fix.w * fix.h);
 fix.rows.forEach((runs, y) => {
   let x = 0;
@@ -15,7 +15,7 @@ fix.rows.forEach((runs, y) => {
     x += n;
   });
 });
-const SCENE = { width: 2483, height: 1792, water: { smooth: [544, 520, 736, 1640] } } as never;
+const SCENE = { width: 2483, height: 1792 };
 const CELL = 4;
 const UNITS: PxRect[] = [
   { x: 0, y: 0, w: 1280, h: 896 },
@@ -27,7 +27,7 @@ const reach = reachOf(SCENE, alpha, fix.w, fix.h, CELL);
 
 /**
  * STILL_FS's own early returns, written out literally (waterstill.ts main): the cell of the pixel from the quad's texture coordinate, the field read at the cell's centre,
- * and, inside the smooth box, the 4 x 4 B-spline's coverage. A pixel the shader can write is one that gets past them.
+ * and, near the bank (a wet texel within RIM of it, a dry one with water among the four texels nearest the pixel), the 4 x 4 B-spline's coverage. A pixel the shader can write is one that gets past them.
  */
 function shaderWrites(px: number, py: number, u: PxRect): boolean {
   const [W, H] = [2483, 1792];
@@ -37,10 +37,11 @@ function shaderWrites(px: number, py: number, u: PxRect): boolean {
   const a = [Math.floor(((share[0]! + tc[0]! * share[2]!) * W + STILL.grid.x) / STILL_CELL), Math.floor(((share[1]! + tc[1]! * share[3]!) * H + STILL.grid.y) / STILL_CELL)];
   const centre = [(a[0]! + 0.5) * STILL_CELL, (a[1]! + 0.5) * STILL_CELL];
   const grid = (tx: number, ty: number): number => alpha[(fix.h - 1 - Math.min(fix.h - 1, Math.max(0, ty))) * fix.w + Math.min(fix.w - 1, Math.max(0, tx))]! / 255;
-  const [x0, y0, x1, y1] = [544, 1792 - 1640, 736, 1792 - 520];
-  if (centre[0]! >= x0 && centre[0]! < x1 && centre[1]! >= y0 && centre[1]! < y1) {
-    const pf = [centre[0]! / CELL - 0.5, centre[1]! / CELL - 0.5];
-    const pi = [Math.floor(pf[0]!), Math.floor(pf[1]!)];
+  const pf = [centre[0]! / CELL - 0.5, centre[1]! / CELL - 0.5];
+  const pi = [Math.floor(pf[0]!), Math.floor(pf[1]!)];
+  const own = grid(Math.floor(centre[0]! / CELL), Math.floor(centre[1]! / CELL)) >= 0.5;
+  // deep water is written either way (its 16 texels are all wet), so the wet side needs no distance here
+  if (own || [0, 1].some((i) => [0, 1].some((j) => grid(pi[0]! + i, pi[1]! + j) >= 0.5))) {
     const ff = [pf[0]! - pi[0]!, pf[1]! - pi[1]!];
     const bs = (o: number, t: number): number => (o < -0.5 ? (1 - t) ** 3 / 6 : o < 0.5 ? (3 * t ** 3 - 6 * t * t + 4) / 6 : o < 1.5 ? (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6 : t ** 3 / 6);
     let cov = 0;
@@ -51,13 +52,18 @@ function shaderWrites(px: number, py: number, u: PxRect): boolean {
     }
     return cov >= 0.5;
   }
-  return grid(Math.floor(centre[0]! / CELL), Math.floor(centre[1]! / CELL)) >= 0.5;
+  return false;
 }
 
 const inside = (r: PxRect, x: number, y: number): boolean => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 describe('the still water draws only where the shader can write', () => {
   const all = UNITS.map((u) => unitRects(reach, u));
+
+  it('reads the field the valley ships: a new field in the land\'s manifest needs this fixture made again', () => {
+    const ships = JSON.parse(readFileSync(new URL('../painted/valley-v1.json', import.meta.url), 'utf8')) as { files: { path: string; sha256: string }[] };
+    expect(ships.files.find((f) => f.path === 'tiles/still-field.png')?.sha256).toBe(fix.sha256);
+  });
 
   it('holds every pixel the shader can write, on the real valley, in rectangles of its own unit that do not overlap', () => {
     let writes = 0;
@@ -105,19 +111,19 @@ describe('the still water draws only where the shader can write', () => {
     }
     console.log(lines.join('\n'));
     const whole = UNITS.reduce((s, u) => s + u.w * u.h, 0);
-    expect(all.reduce((s, rs) => s + area(rs), 0) / whole).toBeLessThan(0.14);
+    expect(all.reduce((s, rs) => s + area(rs), 0) / whole).toBeLessThan(0.15); // reads 14.2%: the water reaches the painted shore (#1898); it was 12.0% while the shore's strip stayed dry
     expect(all[3]).toEqual([]);
-    expect(share['camp']!).toBeLessThan(0.3);
+    expect(share['camp']!).toBeLessThan(0.39); // reads 37.4%, for the same reason; it was 28.8%, and most of the growth is dry ground inside the rectangles, where the shader leaves early
     expect(share['meadow']!).toBeLessThan(0.2);
     expect(share['town (tile 18,3)']!).toBeLessThan(0.05);
   });
 
-  it('holds every pixel the module itself says can be written, also on a scene whose height is no multiple of the cell and a smooth box through a shore', () => {
+  it('holds every pixel the module itself says can be written, also on a scene whose height is no multiple of the cell', () => {
     const gw = 60;
     const gh = 40;
     const field = new Uint8Array(gw * gh);
     for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if ((x - 30) ** 2 / 400 + (y - 18) ** 2 / 100 < 1 || (x > 5 && x < 12 && y > 28 && y < 36)) field[y * gw + x] = 255;
-    const odd = reachOf({ width: 237, height: 158, water: { smooth: [40, 20, 110, 90] } } as never, field, gw, gh, 4);
+    const odd = reachOf({ width: 237, height: 158 }, field, gw, gh, 4);
     const unit = { x: 0, y: 0, w: 237, h: 158 };
     const rects = unitRects(odd, unit);
     let wrote = 0;

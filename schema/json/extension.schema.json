@@ -26016,6 +26016,12 @@
                           "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                           "type": "integer"
                         },
+                        "hold_ms": {
+                          "minimum": 12,
+                          "maximum": 32,
+                          "description": "The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                          "type": "integer"
+                        },
                         "anchor": {
                           "description": "The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body's feet.",
                           "type": "array",
@@ -27614,7 +27620,7 @@
                               ]
                             },
                             "weather": {
-                              "description": "Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).",
+                              "description": "Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).",
                               "anyOf": [
                                 {
                                   "const": "cover",
@@ -29149,7 +29155,7 @@
                     ],
                     "properties": {
                       "kind": {
-                        "description": "A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.",
+                        "description": "A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.",
                         "anyOf": [
                           {
                             "const": "predator",

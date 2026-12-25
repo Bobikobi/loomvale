@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 
-import { STILL, STILL_CELL, STILL_FS, smoothBoxOf, stillFs, type StillNumbers } from '../src/waterstill.js';
+import { STILL, STILL_CELL, STILL_FS, RIM, nightOf, stillFs, type StillNumbers } from '../src/waterstill.js';
 import { SHADE_AHEAD, shadeUploads, StillWater, type ShadeUp } from '../src/waterstill-layers.js';
 
 vi.mock('phaser', () => ({
@@ -36,6 +36,7 @@ test('both streamed painted water passes draw one effect cell on each pixel of t
       expect(new Set(row.map((pixel) => pixel[0])).size).toBe(12); // and no two pixels share a cell
     }
     expect(uniforms.get('uFieldCell')).toBe(4);
+    expect(uniforms.get('uNightK')).toBe(0); // full light: no night's shore
     expect(uniforms.get('uGrid')).toEqual([6, 3]);
     expect(uniforms.get('uDashView')).toBe(0.5);
   }
@@ -223,9 +224,9 @@ describe('the shader source', () => {
   test('takes its numbers from the object it is built from', () => {
     const other: StillNumbers = { ...STILL, foam: { ...STILL.foam, cut: 0.31 }, grid: { x: 0.5, y: 0.25 } };
     const fs = stillFs(other);
-    expect(fs).toContain('nf > 0.31 -');
+    expect(fs).toContain('smoothstep(0.31 - 0.08, 0.31 + 0.08, nf');
     expect(fs).toContain('vec2(0.500, 0.250)');
-    expect(STILL_FS).toContain(`nf > ${STILL.foam.cut.toFixed(2)} -`);
+    expect(STILL_FS).toContain(`smoothstep(${STILL.foam.cut.toFixed(2)} - 0.08`);
     expect(fs).not.toBe(STILL_FS);
   });
 
@@ -267,19 +268,68 @@ describe('the water hue family and the midday glare (order v11b)', () => {
   });
 });
 
-describe('the smoothed outline of a land\'s box (scene.json water.smooth)', () => {
-  test('the box reaches the shader in scene px with its rows counted from the bottom, and a land without one gets nowhere', () => {
-    expect(smoothBoxOf({ height: 1792, water: { smooth: [544, 520, 736, 1640] } })).toEqual([544, 152, 736, 1272]);
-    expect(smoothBoxOf({ height: 1792, water: { slope: 1 } })).toEqual([0, 0, 0, 0]);
-    expect(smoothBoxOf({ height: 1792 })).toEqual([0, 0, 0, 0]);
-  });
-
-  test('the shader takes the water\'s coverage smoothly inside the box only, and keeps the texel\'s own test everywhere else', () => {
-    expect(STILL_FS).toContain('uniform vec4 uSmooth;');
-    expect(STILL_FS).toContain('if (centre.x >= uSmooth.x && centre.x < uSmooth.z && centre.y >= uSmooth.y && centre.y < uSmooth.w) {');
+describe('the outline at the waterline', () => {
+  test('the shader takes the water\'s coverage smoothly near the bank, on wet and dry texels alike, and a texel speaks for itself away from it', () => {
+    expect(RIM).toBeGreaterThanOrEqual(STILL.foam.hi + 2); // the foam's widest reach, and the spline's
+    expect(STILL_FS).toContain(`bool rim = fd.a >= 0.5 ? fd.b * 255.0 / 4.0 < ${RIM.toFixed(1)}`);
+    expect(STILL_FS).toContain('if (rim) {');
     expect(STILL_FS).toContain('float wk = bspline(kx, ff.x) * bspline(ky, ff.y);');
     expect(STILL_FS).toContain('if (cov < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
     expect(STILL_FS).toContain('} else if (fd.a < 0.5) { gl_FragColor = vec4(vec3(ident), 1.0); return; }');
+  });
+
+  test('the layer fades to the painting\'s own colour at the bank, and the foam and the dashes give back less light in the dark', () => {
+    expect(STILL.edge[0]).toBeLessThan(1);
+    expect(STILL.edge[1]).toBeLessThanOrEqual(3);
+    expect(STILL_FS).toContain('darkOut = mix(vec3(1.0), darkOut, soft);');
+    expect(STILL.night.k).toBeLessThan(0.5);
+    expect(STILL.night.k).toBeGreaterThan(0);
+    expect(STILL_FS).toContain('* hour * foam) * dim;');
+    // the murky shallows (blue about red in the plate) carry no foam, the clear ones all of it
+    expect(STILL.foam.clear[0]).toBeGreaterThan(0);
+    expect(STILL.foam.clear[1]).toBeLessThan((175 - 110) / 255);
+    expect(STILL_FS).toContain('pf0.b - pf0.r');
+    expect(STILL_FS).toContain('* hour * dash');
+  });
+
+  test('the night\'s shore is off by day, whole in the dark, and moves in steps between', () => {
+    expect(nightOf([1, 1, 1])).toBe(0);
+    expect(nightOf([STILL.night.to, STILL.night.to, STILL.night.to])).toBe(0);
+    expect(nightOf([0.1, 0.2, 0.4])).toBe(1);
+    let last = 1;
+    for (let l = STILL.night.from; l <= STILL.night.to; l += 0.005) {
+      const k = nightOf([l, l, l]);
+      expect(k * 64).toBe(Math.round(k * 64));
+      expect(k).toBeLessThanOrEqual(last);
+      last = k;
+    }
+    // by day the shader takes the old lift and nothing of the night's
+    expect(STILL_FS).toMatch(/if \(uRamp > 0\.5 && uNightK > 0\.0\) \{[\s\S]*?\} else if \(uRamp > 0\.5\) add \+= own0/);
+  });
+
+  test('a brighter line at the bank is one number, and where the water\'s field ends it stays at the passed strength', () => {
+    const at = (line: number): string => stillFs({ ...STILL, shore: { ...STILL.shore, line } });
+    expect(STILL_FS).toContain('up += mix(7.0, 14.0, soft)');
+    expect(at(20)).toContain('up += mix(7.0, 20.0, soft)');
+    expect(at(4)).toContain('up += mix(4.0, 4.0, soft)');
+  });
+
+  test('the foam\'s two noises run only within its reach, and the sun\'s sweep only while there is a sun: both are 0 past that', () => {
+    expect(STILL_FS).toMatch(/float foam = 0\.0;\n {2}if \(dS < width \+ 1\.0\) \{\n {4}float nf = [\s\S]*?smoothstep\(width - 0\.2, width \+ 1\.0, dS\)/);
+    const sweep = STILL_FS.slice(STILL_FS.indexOf('if (uDash > 0.0) {'));
+    expect(sweep.match(/^ {2}add \+= .*$/gm)).toHaveLength(2);
+    for (const line of sweep.match(/^ {2}add \+= .*$/gm)!) expect(line).toContain('* uDash *');
+  });
+
+  test('a small body of water carries no foam, and the still pool no dashes of light; the stream keeps the dashes, the river and the lake both', () => {
+    // the strengths the valley's ramp holds, 0 to 255: the beach pool 25, the small stream 32, the river and the lake 179
+    expect(32 / 255).toBeLessThan(STILL.small[0]);
+    expect(179 / 255).toBeGreaterThan(STILL.small[1]);
+    expect(25 / 255).toBeLessThan(STILL.flow[0]);
+    expect(32 / 255).toBeGreaterThan(STILL.flow[1]);
+    expect(STILL_FS).toContain('foam *= open;');
+    expect(STILL_FS).toContain('* sMid * flow;');
+    expect(STILL_FS).toContain('* sMid * flow * room');
   });
 
   test('the cubic B-spline weights of the four texels sum to one', () => {
