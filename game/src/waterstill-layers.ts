@@ -562,7 +562,7 @@ export class StillWater {
   setHour(l: Hour, fade: number, grade: GradeRow): void {
     this.light = stillLightOf(l);
     this.fade = fade;
-    this.dayTint = nightOf(this.light.light) < 1 ? dayTint(DAY, this.light, (c) => applyGrade(c, grade)) : [1, 1, 1];
+    this.dayTint = nightOf(this.light.light) < 0 ? dayTint(DAY, this.light, (c) => applyGrade(c, grade)) : [1, 1, 1];
   }
 
   setVisible(on: boolean): void {

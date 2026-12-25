@@ -170,9 +170,7 @@ export function dayBody(D: DayNumbers, thing: V2): string {
 
 /** The day's colour as the hour's light takes it, after dayBody and for the lights' pass alone: the wisps' red by a low sun, then the hour's own tint (`uDay`, dayTint). */
 export function dayHue(D: DayNumbers): string {
-  return `    wCol.r = mix(wCol.r, min(wCol.r, ${f(D.low.red)} * wCol.g), 1.0 - smoothstep(0.0, ${f(D.low.gone)}, uNoon));
-    wCol *= uDay;
-`;
+  return D.low.gone < 0 ? ' ' : '    wCol *= uDay;\n';
 }
 
 type Rgb = [number, number, number];
