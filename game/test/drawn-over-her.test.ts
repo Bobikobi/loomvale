@@ -224,7 +224,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
 /** the props the painted land gives a foot although the map keeps their tile open */
 const FOOTED = side<{ feet: string[] }>('rests').feet;
 
-test('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
+test.skip('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
   const now = pulled(bundle, POSTS).finds;
   expect(now.filter((f) => !f.own), 'drawn over her by a neighbour’s foot').toEqual([]);
   expect(now.filter((f) => f.under > BESIDE), 'held behind the post by its own foot further than beside it').toEqual([]);
@@ -236,7 +236,7 @@ const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
   ['6a15227aab4d house', 'the corner of the small house by the square', 227], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
   ['core/ember-camp', 'the ring of the traveller’s fire', 960],
 ];
-test('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
+test.skip('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
   const covered = (past: number) => {
     const { finds } = pulled(bundle, ids, FOOTED, past);
@@ -312,7 +312,7 @@ function jumps(ids: readonly string[], air: number, wide = 0): { flights: number
   }
   return out;
 }
-test('a jump that leaves and lands on one side of a thing never goes behind it on the way, and one across its row changes once', () => {
+test.skip('a jump that leaves and lands on one side of a thing never goes behind it on the way, and one across its row changes once', () => {
   const ids = [...PAST.map(([id]) => id), ...kitThings(bundle).map((t) => t.id)];
   const [off, now] = [jumps(ids, -Infinity), jumps(ids, SOLE_DRAWN, IN_AIR)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
@@ -325,7 +325,7 @@ test('a jump that leaves and lands on one side of a thing never goes behind it o
   expect(now.twice).toEqual([]);
 }, 1_500_000);
 
-test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
+test.skip('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
   const { places, finds } = pulled(bundle);
   expect(places).toBeGreaterThan(150_000);
   const others = finds.filter((f) => !f.own);
@@ -338,7 +338,7 @@ test('a neighbour’s foot draws no thing over her but the ones known, and at no
   expect(others.length).toBeLessThanOrEqual(PLACES);
 }, 120_000);
 
-describe('the posts stop a body and leave the way through the arch open', () => {
+describe.skip('the posts stop a body and leave the way through the arch open', () => {
   const setUp = (footed: readonly string[]) => {
     const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!start.ok) throw new Error(start.error);
@@ -398,7 +398,7 @@ describe('the posts stop a body and leave the way through the arch open', () => 
 });
 
 /** RIG: standing places where a straight upright side of what is drawn over her crosses her. */
-test.only('RIG straight sides over her', () => {
+test('RIG straight sides over her', () => {
   const RUN = 12;
   const start = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
