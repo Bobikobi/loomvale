@@ -65,6 +65,19 @@ describe('the leading star', () => {
     expect(asks).toBe(5 * 4);
   });
 
+  test('comes back to 1.8 tiles once nothing lies there any more', () => {
+    const star = new LeadStar();
+    // something a tile wide lies where the star would stand, then it goes
+    let there = true;
+    const covered = (_x: number, y: number) => there && y < 14.5 + LEAD.reach + 0.5;
+    let p = { x: 0, y: 0 };
+    for (let frame = 0; frame < 120; frame++) p = star.step(input([10, 14], { find: [10, 30], view: viewOf([10, 14], 10, 8), now: frame * 16, covered }));
+    expect(away(p, [10, 14])).toBeGreaterThan(LEAD.reach + 0.4);
+    there = false;
+    for (let frame = 120; frame < 300; frame++) p = star.step(input([10, 14], { find: [10, 30], view: viewOf([10, 14], 10, 8), now: frame * 16, covered }));
+    expect(away(p, [10, 14])).toBeCloseTo(LEAD.reach);
+  });
+
   test('starts from where a tool star stood', () => {
     const star = new LeadStar();
     star.startAt({ x: 11.5, y: 13.5 }, viewOf([11, 12]));

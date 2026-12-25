@@ -97,7 +97,10 @@ export class LeadStar {
     return spot(this.reach);
   }
 
-  /** Asks what lies under the kept place first; only when it is covered, the places from `LEAD.reach` outward, a few a frame. */
+  /**
+   * At `LEAD.reach` it asks only what lies under that place, and goes outward when it is covered. Farther out it asks from
+   * `LEAD.reach` again, so it comes back as soon as a nearer place is clear. A few places a frame; it stays until one is found.
+   */
   private search(o: LeadInput, covered: NonNullable<LeadInput['covered']>, spot: (reach: number) => { x: number; y: number }, end: number): void {
     let asks = 0;
     const isClear = (reach: number): boolean => {
@@ -114,8 +117,11 @@ export class LeadStar {
       const stale = !a || a.key !== o.key || o.now - a.at >= LEAD.askMs || Math.hypot(o.from[0] - a.from[0], o.from[1] - a.from[1]) >= LEAD.moved;
       if (!stale) return;
       this.asked = { from: o.from, key: o.key, at: o.now };
-      tries++;
-      if (!isClear(this.reach)) this.next = 0;
+      if (this.reach > LEAD.reach) this.next = 0;
+      else {
+        tries++;
+        if (!isClear(this.reach)) this.next = 1;
+      }
     }
     while (this.next !== undefined && tries < LEAD.tries) {
       const reach = LEAD.reach + this.next * LEAD.out;
@@ -124,11 +130,6 @@ export class LeadStar {
         this.reach = LEAD.reach;
         this.next = undefined;
         break;
-      }
-      // the kept place was asked first
-      if (reach === this.reach) {
-        this.next++;
-        continue;
       }
       tries++;
       if (isClear(reach)) {
