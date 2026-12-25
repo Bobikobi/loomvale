@@ -111,7 +111,8 @@ export function drawingAt(b: Nodes, id: string): string | undefined {
 }
 
 /** What a painted land puts before a ref when it makes a copy of the picture (painted-bark.ts, painted-cuts.ts, painted.ts `stoneSkin`). */
-const COPY = /^(?:stone:|bark\d+:|cut\d+:)+/;
+export const COPIED = '(?:stone:|bark\\d+:|cut\\d+:)*';
+const COPY = new RegExp(`^${COPIED}`);
 
 /**
  * The node family a drawing or a texture key belongs to: the key as it would read had the node worn its first drawing (`bark3:core/base-kit:props/oak_wide` is
