@@ -79,6 +79,8 @@ const SHUT_BEHIND = [
   'core/bell-bushes#0 at 27,9',
   'core/berry-bushes#0 at 10,8',
   'core/berry-bushes#3 at 11,11',
+  // the lake's drawn edge is under its feet since 24.12
+  'core/forest-mushrooms#5 at 10,22',
   'core/moon-reeds#0 at 10,24',
   'core/oak-trees#3 at 1,13',
   'core/oak-trees#5 at 14,10',

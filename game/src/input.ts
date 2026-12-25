@@ -61,6 +61,9 @@ export const KEY_BUTTON: Record<string, Button> = {
 
 /** The dialogue, menu or title screen that has the player's attention, or the crossing's card while only the sea lies under it. */
 function topWindow(): Element | null {
+  // words that end the page are over every window, one opened after them too (ui.ts `putNotice`)
+  const ending = document.querySelector('#ui > .title-screen.notice');
+  if (ending) return ending;
   const layers = document.querySelectorAll('#ui > .layer');
   return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen') ?? document.querySelector('#ui > .sea-card');
 }

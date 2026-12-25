@@ -1235,7 +1235,7 @@ export function contactGridAll(r: CasterRaster, f: ContactFeet): ContactShade {
  * 12-08 fade, composeShadows). Row 0 of the shadow is her lowest row, as the cast layer lays it (cast.ts footRows). undefined for a lying body or one with no pixel.
  * `small`: a tiny plant's rows each sweep an oval as deep as that row is wide, so its shadow follows the plant and starts at its stem.
  * `oval` (`rooted`, or the torch in her hand): the footprint swept along the shadow is an oval as wide as each foot in a row of the body, not a block (a `round` thing follows its own outline and is left as it was). A light level with a wide thing lays every row on the same `thick` ground rows, and a tree's
- * roots came out as a bar with square ends (#1204, the dead trees). Only a tree on spread roots asks for it (PoolCaster.roots): under a straight front an oval let light in at the corners.
+ * roots came out as a bar with square ends (#1204, the dead trees). A leafy crown's row is deeper, up to CROWN_DEEP, and whole. Only a tree on spread roots asks for it (PoolCaster.roots): under a straight front an oval let light in at the corners.
  * `blur` is the cast layer's edge blur (painted.ts edgeBlur, a Gaussian's sigma in art px): each pixel is spread by its band's share of it (FALLOFF.bands, L15), so the shadow is sharp
  * near the ground and soft away from it as every other shadow of the land; 0 lays it unblurred.
  */
@@ -1249,6 +1249,13 @@ export interface HerShade {
 
 /** A texel no height reaches, in `lowestAt` (over every height a mask can hold). */
 const NO_HEIGHT = 0x7fff;
+/** How deep a rooted tree's row lies on the ground, as a share of its width: a crown is round, so a light level with it throws an oval, not a bar with straight ends (#1204). A full circle at the camera's slant would be half (ring.ts SQUASH); this much already reads as a crown's shade and darkens less ground. */
+const CROWN_SHARE = 0.3;
+/** The deepest such row, art px. */
+const CROWN_DEEP = 28;
+/** The drawn share of a tree between the first and last pixel of its rows from which it is in leaf (the valley's oaks 0.80 to 1.00, the kit's 0.93 up); under it, bare limbs (the dead tree 0.63), which keep the shallow foot. */
+const LEAFY = 0.72;
+
 /** `herShade`'s two grids, kept between casts and grown when a shadow needs more: the lowest height that reaches each texel, and its share in sixteenths. */
 let lowestAt = new Int16Array(0);
 let shareAt = new Uint8Array(0);
@@ -1264,6 +1271,8 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
   const mw = r.w;
   let feet = -1;
   let top = -1;
+  let spans = 0;
+  let drawn = 0;
   for (let y = 0; y < r.h; y++) {
     const row = y * mw;
     let x = 0;
@@ -1271,18 +1280,22 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
     if (x === mw) continue;
     if (top < 0) top = y;
     feet = y;
+    if (!rooted) continue;
+    let last = mw - 1;
+    while (!mask[row + last]) last--;
+    spans += last - x + 1;
+    for (let g = x; g <= last; g++) if (mask[row + g]) drawn++;
   }
   if (feet < 0) return undefined;
+  const leafy = rooted && !small && !round && drawn >= LEAFY * spans;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
   // softer below, so no sharp slab of her own lies at her feet (#1277)
   const tall = feet - top;
   const thick = Math.max(0, Math.round(sun.thick ?? 0));
+  const most = leafy ? Math.max(thick, CROWN_DEEP) : thick;
   // from her own torch the footprint ends at the soles, not half its depth before them
-  const k0 = sun.heel ? 1 - Math.max(1, thick) : -(thick >> 1);
-  const k1 = k0 + Math.max(1, thick) - 1;
-  // the share of a row's half width that each of the footprint's rows leaves off at both its ends
-  const inset: number[] = [];
-  for (let k = k0; k <= k1; k++) inset.push(oval && thick > 1 ? 1 - Math.sqrt(1 - ((2 * k - k0 - k1) / thick) ** 2) : 0);
+  const k0 = sun.heel ? 1 - Math.max(1, most) : -(most >> 1);
+  const k1 = k0 + Math.max(1, most) - 1;
   // a round thing casts from each column's own foot, no higher than `line`, and presses a seam into the ground along it (cast.ts ROUND)
   const line = round ? feet - Math.round((tall + 1) * ROUND.base) : feet;
   const seam = round ? Math.round((tall + 1) * ROUND.seam) : 0;
@@ -1330,29 +1343,35 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
         if (x === mw) break;
         const start = x;
         while (x < mw && mask[row + x]) x++;
-        if (oval && start > right) {
+        if (!oval) {
+          for (let k = k0; k <= k1; k++) {
+            const at = (dy + k - gy0) * gw + dx - gx0;
+            low.fill(z, at + start, at + x);
+          }
+          reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
+          continue;
+        }
+        if (start > right) {
           left = start;
           right = x - 1;
           for (let g = x; g < mw && g - right <= 2 * thick; g++) if (mask[row + g]) right = g;
-        }
-        // a tiny plant's foot is a pixel or three under a wider crown: each of its rows is as deep as it is wide
-        const deep = small ? Math.min(thick, right + 1 - left) : 0;
-        for (let k = k0; k <= k1; k++) {
-          if (small && (k < -(deep >> 1) || k >= deep - (deep >> 1))) continue;
-          const at = (dy + k - gy0) * gw + dx - gx0;
-          if (!oval) {
-            low.fill(z, at + start, at + x);
-            continue;
-          }
-          const share = small ? (deep > 1 ? 1 - Math.sqrt(1 - ((2 * k + 1 - (deep & 1 ? 1 : 0)) / deep) ** 2) : 0) : inset[k - k0]!;
-          const off = Math.floor(((right + 1 - left) / 2) * share);
-          const from = Math.max(start, left + off);
-          const to = Math.min(x, right + 1 - off);
+        } else if (leafy) continue;
+        // a crown is round, so its row sweeps an oval that grows with it (no deeper than twice the row's height: a trunk and low roots keep `thick`), and its gaps are laid too: the light between
+        // two boughs of one crown is no stripe on the ground. Bare limbs keep `thick`, and every gap of theirs stays lit. A tiny plant's foot is a pixel or three under a wider crown: each of its
+        // rows is as deep as it is wide
+        const wide = right + 1 - left;
+        const deep = small ? Math.min(thick, wide) : leafy ? Math.min(most, Math.max(thick, Math.min(Math.round(wide * CROWN_SHARE), 2 * z))) : Math.max(1, thick);
+        const d0 = sun.heel && !small ? 1 - deep : -(deep >> 1);
+        for (let n = 0; n < deep; n++) {
+          if (d0 + n > k1) break;
+          const off = Math.floor((wide / 2) * (1 - Math.sqrt(1 - ((2 * n + 1 - deep) / deep) ** 2)));
+          const from = (leafy ? left + off : Math.max(start, left + off)) + dx;
+          const to = (leafy ? right + 1 - off : Math.min(x, right + 1 - off)) + dx;
           if (from >= to) continue;
+          const at = (dy + d0 + n - gy0) * gw - gx0;
           low.fill(z, at + from, at + to);
-          reach(from + dx, to - 1 + dx, dy + k, dy + k);
+          reach(from, to - 1, dy + d0 + n, dy + d0 + n);
         }
-        if (!oval) reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
       }
     }
   } else {
