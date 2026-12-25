@@ -50,7 +50,6 @@ try {
   await p.eval(TWEEN_PIN);
   const key = (type: 'keydown' | 'keyup', code: string, shift: boolean): Promise<unknown> => p.eval(`(window.dispatchEvent(new KeyboardEvent('${type}',{code:'${code}',key:'${code}',shiftKey:${shift},bubbles:true})),1)`);
   const read = (): Promise<{ x: number; y: number; hop: boolean; pos: [number, number]; said: string; view: number[]; draw: Record<string, unknown> }> => p.eval(`(()=>{const w=__game.world,c=w.cameras.main,v=c.worldView,q=w.player;return {x:w.body.x,y:w.body.y,hop:!!w.hop,pos:[...__game.session.pos],said:[...document.querySelectorAll('.toast')].map(e=>e.textContent).join('|'),view:[(q.x-v.x)*c.zoom,(q.y-v.y)*c.zoom],draw:{tex:q.texture.key,frame:String(q.frame.name),flip:q.flipX,x:q.x,dw:q.displayWidth,ox:q.originX,bpx:w.body.x,bpy:w.body.y}}})()`);
-  await p.eval(`(()=>{const q=__game.session.state.player;q.attrs.might=5;for(const [id,i] of Object.entries(__game.bundle.items))if(i.tool)q.bag[id]=1;return 1})()`);
   const used: string[] = [];
   for (const s of wanted) {
     const dir = `${OUT}/${s.id}`;
@@ -64,7 +63,7 @@ try {
     if (s.src !== 'stone') used.push(`${spot.x},${spot.y}`);
     const d = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[s.way] as [number, number];
     const at: [number, number] = [spot.x - d[0] * 4, spot.y - d[1] * 4];
-    await p.eval(`(()=>{const q=__game.session.state.player;if(q.stones)q.stones.carry=undefined;return 1})()`);
+    await p.eval(`(()=>{const q=__game.session.state.player;q.attrs.might=5;q.bag={'core/axe':1,'core/basket':1};if(q.stones)q.stones.carry=undefined;return 1})()`);
     await p.eval(moveExpression(at[0], at[1], s.way));
     for (let k = 0; k < 4; k++) { await step(60); await sleep(1200); }
     const run = s.gait === 'run';
