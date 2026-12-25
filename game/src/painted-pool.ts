@@ -29,7 +29,7 @@ import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } fr
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
-import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -1592,8 +1592,8 @@ export class PaintedPool {
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
-    // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
-    const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
+    // a built piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf; a plant has none, hasRim), read before covers take their pixels out
+    const rim = this.rimmed(cs) ? (this.rim = rimOf(r, this.rim)) : undefined;
     // a check counts the texels the covers take off a piece's rim: the CPU leaves the rim clear, so the GPU's own texels are the covers' less those
     const pre = gpu && rim && cs.covers?.length ? r.mask.slice(0, r.w * r.h) : undefined;
     let gone = this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
@@ -1608,6 +1608,11 @@ export class PaintedPool {
     ct.tex.refresh();
     if (gpu) this.gpuBodyCheck(gpu.px, r, out, ct.w, gone);
     return ct;
+  }
+
+  /** Whether caster `cs` keeps the ground's light on its rim: asked by the CPU's fill, the card's and the name of what was checked. */
+  private rimmed(cs: PoolCaster): boolean {
+    return !this.noRim && hasRim(cs.maps, cs.built);
   }
 
   /** The caster colour tables last made for each light's gain, kept while the gain is the same three numbers (a steady piece's lights hold still; a flame's do not). */
@@ -1674,7 +1679,7 @@ export class PaintedPool {
       const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
         twin: cs.lift,
         built: cs.built,
-        rim: cs.maps.full === true && !this.noRim,
+        rim: this.rimmed(cs),
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,
         flameBase: this.flame,
@@ -1684,7 +1689,7 @@ export class PaintedPool {
       this.counters.gpuFill++;
       this.counters.gpuMs += performance.now() - t0;
       const kind = [
-        cs.maps.full && !this.noRim ? 'rim' : '',
+        this.rimmed(cs) ? 'rim' : '',
         cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
         ownAt >= 0 ? 'glass' : '',

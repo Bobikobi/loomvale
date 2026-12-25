@@ -1381,6 +1381,7 @@
         "solid": true,
         "hazard": {
           "kind": "predator",
+          "reach": 1,
           "window": [
             "night"
           ]

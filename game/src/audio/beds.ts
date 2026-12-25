@@ -7,7 +7,7 @@ export type BedId = 'fire' | 'stream' | 'dread' | 'prowl';
 export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
 
 /** The loudest each bed gets at level 1, under the ambience bus. */
-const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.7, dread: 0.8, prowl: 0.9 };
+const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.45, dread: 0.8, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
 /** the glide of a rain level fed every frame (painted rain's live intensity): about one frame, so the sound starts and stops with the drops */

@@ -189,6 +189,8 @@ export interface Disc {
   lean?: number;
   /** the row the piece it belongs to sorts by, art px (its tile's lower edge), for a kit piece; a painted trunk has none */
   front?: number;
+  /** the edge of something that lies flat (the water): it stops a body, and nobody stands behind it (contact.ts `behindTrunk`) */
+  flat?: true;
   /** the piece's drawn foot, for a kit piece: what of her would show through it from behind (contact.ts `footRow`) */
   sill?: Sill;
 }
