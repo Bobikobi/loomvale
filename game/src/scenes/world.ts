@@ -3693,11 +3693,11 @@ export class WorldScene extends Phaser.Scene {
     const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
     // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
-    const air = this.hop ? IN_AIR : { aside: 0, soles: 0 };
     // in the air too, by the ground under her: a flight that stays on one side of a thing keeps its order, one that crosses its row changes it there
-    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN + air.soles);
+    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
     // and before a thing she stands south of, also with another thing's foot beside her
-    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2 + air.aside, FOOT_DRAWN, SOLE_DRAWN + air.soles);
+    const wide = this.hop ? IN_AIR : 0;
+    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2 + wide, FOOT_DRAWN + wide, SOLE_DRAWN);
     this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
     const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
