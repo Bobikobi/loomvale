@@ -314,8 +314,8 @@ describe('the outline at the waterline', () => {
     expect(at(4)).toContain('up += mix(4.0, 4.0, soft)');
   });
 
-  test('the foam\'s two noises run only within its reach, and the sun\'s sweep only while there is a sun: both are 0 past that', () => {
-    expect(STILL_FS).toMatch(/float foam = 0\.0;\n {2}if \(dS < width \+ 1\.0\) \{\n {4}float nf = [\s\S]*?smoothstep\(width - 0\.2, width \+ 1\.0, dS\)/);
+  test('the foam\'s two noises run only within its reach and for the day\'s body, and the sun\'s sweep only while there is a sun: both are 0 past that', () => {
+    expect(STILL_FS).toMatch(/float foam = 0\.0;\n {2}float nf = 0\.5;\n {2}if \(dS < width \+ 1\.0 \|\| \(uPass > 0\.5 && uNightK < 1\.0\)\) \{\n {4}nf = [\s\S]*?smoothstep\(width - 0\.2, width \+ 1\.0, dS\)/);
     const sweep = STILL_FS.slice(STILL_FS.indexOf('if (uDash > 0.0) {'));
     expect(sweep.match(/^ {2}add \+= .*$/gm)).toHaveLength(2);
     for (const line of sweep.match(/^ {2}add \+= .*$/gm)!) expect(line).toContain('* uDash *');
@@ -328,7 +328,8 @@ describe('the outline at the waterline', () => {
     expect(25 / 255).toBeLessThan(STILL.flow[0]);
     expect(32 / 255).toBeGreaterThan(STILL.flow[1]);
     expect(STILL_FS).toContain('foam *= open;');
-    expect(STILL_FS).toContain('* sMid * flow;');
+    expect(STILL_FS).toContain('* sMid * flow * uNightK;'); // the night's dashes
+    expect(STILL_FS).toContain('wChain *= sMid * flow *'); // the day's chains
     expect(STILL_FS).toContain('* sMid * flow * room');
   });
 

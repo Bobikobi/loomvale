@@ -14,6 +14,7 @@ import { groundLightOf, waterHold, waterHoldTwilight, sparkleOf, warmthOf, type 
 import { burnOf } from './fogform';
 import { SWEEP } from './painted-shine-core';
 import { baseLumaPixels, fieldPixels, fillEdge, rampPixels, waterFieldOf, type Footprint, type WaterField } from './waterfield';
+import { DAY, dayBody, dayCover, dayHue, type DayNumbers } from './waterday';
 import { addMissedWater, fadeTone, growToShore, seamPixels, toneAtScene } from './waterseam';
 
 /**
@@ -96,8 +97,8 @@ export const OUTLINE_LIFT = { lo: 0.28, hi: 0.36, reach: [2, 5, 8], clear: 4, ri
 /** within this many texels of the bank the outline and the distances are read smoothly (the foam's widest reach and a texel) */
 export const RIM = 5;
 
-/** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
-export function stillFs(S: StillNumbers): string {
+/** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend). By day the lake wears the colour of `D` (waterday.ts); at full night (uNightK 1) none of that runs */
+export function stillFs(S: StillNumbers, D: DayNumbers = DAY): string {
   const DARK = `    // round 16: what stands in the water does not light a ring round it. The depth counted things like the bank, so the open water was darkened and the water within 16 art px of a rock was not: that was the ring.
     // Things now count at 1.7 times their distance and for a third of it, the shore as before; on the shadow side the thing counts as the shore, so the ring is broken there
     float ringK = mix(0.65, 1.0, smoothstep(0.1, 0.6, shade));
@@ -254,27 +255,32 @@ void main () {
   float dT = fd.g * 255.0 / 4.0;
   float dA = fd.b * 255.0 / 4.0;
   float soft = smoothstep(${S.edge[0].toFixed(1)}, ${S.edge[1].toFixed(1)}, dS); // what the layer does fades out to the painting's own colour at the bank, so its outline draws no line
-  float hour = mix(${S.night.k.toFixed(2)}, 1.0, smoothstep(${S.night.from.toFixed(2)}, ${S.night.to.toFixed(2)}, (uLight.x + uLight.y + uLight.z) / 3.0)); // the foam and the dashes give back less light than the water's own share once the day is gone
+${dayCover(D, RIM)}  float hour = mix(${S.night.k.toFixed(2)}, 1.0, smoothstep(${S.night.from.toFixed(2)}, ${S.night.to.toFixed(2)}, (uLight.x + uLight.y + uLight.z) / 3.0)); // the foam and the dashes give back less light than the water's own share once the day is gone
   float t = uTime;
   vec2 W = uWind;
   vec2 X = vec2(-W.y, W.x);
   float u = dot(a, W);
   float v = dot(a, X);
-  // streaks: two noises long along the gust and thin across it, each carried by the gust, cut into three tones; weaker toward the bank, where the foam is
-  float n1 = vnoise(vec2(u / ${S.streak.along.toFixed(1)} - t * ${(S.streak.speed / S.streak.along).toFixed(4)}, v / ${S.streak.across.toFixed(2)}) + 17.3);
-  float n2 = vnoise(vec2(u / ${(S.streak.along * 0.55).toFixed(2)} - t * ${((S.streak.speed * 1.7) / (S.streak.along * 0.55)).toFixed(4)}, v / ${(S.streak.across * 0.6).toFixed(2)}) + 91.7);
-  float n = 0.62 * n1 + 0.38 * n2;
+  // streaks: two noises long along the gust and thin across it, each carried by the gust, cut into three tones; weaker toward the bank, where the foam is (the night's: they fade out as the day's body comes)
   float sMid = smoothstep(${S.streak.fromShore[0].toFixed(1)}, ${S.streak.fromShore[1].toFixed(1)}, dA);
-  float darkS = (n < ${S.streak.dark.toFixed(2)} ? 1.0 : 0.0) * sMid;
-  float lightS = (n > ${S.streak.light.toFixed(2)} ? 1.0 : 0.0) * sMid;
+  float darkS = 0.0;
+  float lightS = 0.0;
+  if (uNightK > 0.0) {
+    float n1 = vnoise(vec2(u / ${S.streak.along.toFixed(1)} - t * ${(S.streak.speed / S.streak.along).toFixed(4)}, v / ${S.streak.across.toFixed(2)}) + 17.3);
+    float n2 = vnoise(vec2(u / ${(S.streak.along * 0.55).toFixed(2)} - t * ${((S.streak.speed * 1.7) / (S.streak.along * 0.55)).toFixed(4)}, v / ${(S.streak.across * 0.6).toFixed(2)}) + 91.7);
+    float n = 0.62 * n1 + 0.38 * n2;
+    darkS = (n < ${S.streak.dark.toFixed(2)} ? 1.0 : 0.0) * sMid * uNightK;
+    lightS = (n > ${S.streak.light.toFixed(2)} ? 1.0 : 0.0) * sMid * uNightK;
+  }
   // foam: the width breathes on a swell that rolls along the shore; broken by a noise along it
   float swell = 0.5 + 0.5 * sin(TAU * (t / ${S.foam.period.toFixed(2)} + dot(a, vec2(1.0, 0.8)) * ${S.foam.wave.toFixed(4)}));
   float width = ${S.foam.lo.toFixed(2)} + ${(S.foam.hi - S.foam.lo).toFixed(2)} * swell;
   // a coarse noise places the patches and a fine one tears them; the edges are soft and cut into three tones, so a patch is not a block
-  // past the foam's reach it is 0 whatever the noises say, so they are worked out only within it
+  // past the foam's reach it is 0 whatever the noises say, so they are worked out only within it, and where the day's body is torn by the same noise
   float foam = 0.0;
-  if (dS < width + 1.0) {
-    float nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
+  float nf = 0.5;
+  if (dS < width + 1.0 || (uPass > 0.5 && uNightK < 1.0)) {
+    nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
     foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
     foam = floor(foam * 3.0 + 0.5) / 3.0;
   }
@@ -284,11 +290,15 @@ void main () {
   foam *= open;
   float wetS = (dS > width && dS <= width + ${S.wet.width.toFixed(1)}) ? 1.0 : 0.0;
   float wetT = 1.0 - smoothstep(${(S.wet.thing - 1).toFixed(1)}, ${(S.wet.thing + 1.5).toFixed(1)}, dT); // round 16: the wet band round a thing fades over 2.5 art px instead of ending on a step
-  // patches: slow broad noise cut into steps, carried by the gust; the deeper part takes a little light off, the shallower part gives a little back
-  float np = vnoise(a / ${S.patch.scale.toFixed(1)} - W * t * ${(S.patch.speed / S.patch.scale).toFixed(4)} + 41.7);
-  // order v11b: the patch edge is a soft step (width soft of the noise), not a cut: a cut patch of 22 art px reads as a dark blotch at midday (bar F7w)
-  float deepP = smoothstep(${S.patch.cut.toFixed(2)} - ${S.patch.soft.toFixed(2)}, ${S.patch.cut.toFixed(2)} + ${S.patch.soft.toFixed(2)}, np) * sMid;
-  float liftP = (1.0 - smoothstep(${(S.patch.cut - 0.28).toFixed(2)} - ${S.patch.soft.toFixed(2)}, ${(S.patch.cut - 0.28).toFixed(2)} + ${S.patch.soft.toFixed(2)}, np)) * sMid;
+  // patches: slow broad noise cut into steps, carried by the gust; the deeper part takes a little light off, the shallower part gives a little back (the night's, as the streaks)
+  float deepP = 0.0;
+  float liftP = 0.0;
+  if (uNightK > 0.0) {
+    float np = vnoise(a / ${S.patch.scale.toFixed(1)} - W * t * ${(S.patch.speed / S.patch.scale).toFixed(4)} + 41.7);
+    // order v11b: the patch edge is a soft step (width soft of the noise), not a cut: a cut patch of 22 art px reads as a dark blotch at midday (bar F7w)
+    deepP = smoothstep(${S.patch.cut.toFixed(2)} - ${S.patch.soft.toFixed(2)}, ${S.patch.cut.toFixed(2)} + ${S.patch.soft.toFixed(2)}, np) * sMid * uNightK;
+    liftP = (1.0 - smoothstep(${(S.patch.cut - 0.28).toFixed(2)} - ${S.patch.soft.toFixed(2)}, ${(S.patch.cut - 0.28).toFixed(2)} + ${S.patch.soft.toFixed(2)}, np)) * sMid * uNightK;
+  }
   // dashes: one art pixel thick, horizontal, 2 to ${S.dash.maxLen} long, drifting with the gust and each on its own slow life
   // round 12 (switch sunlane, uLane 0 = today): at a low sun the dashes crowd into a lane along the sun's screen direction, about the same count (the lane takes up to 1.8 times, the rest 0.1)
   vec2 pnL = (a * uArt - 0.5 * uSize) / uSize.y * vec2(1.0, -1.0); // the quad's y runs up: the sun's screen direction (y down, as the world gives it) needs the flip
@@ -303,17 +313,21 @@ void main () {
   float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2 * smoothstep(0.30, 0.40, litD)), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
-  vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
-  float dcx = floor(dq.x / ${S.dash.cell.toFixed(1)});
-  float dh = hash(vec2(dcx, dq.y) + 3.1);
-  float dlen = ${S.dash.minLen.toFixed(1)} + floor(hash(vec2(dcx, dq.y) + 9.7) * ${(S.dash.maxLen - S.dash.minLen + 1).toFixed(1)});
-  float doff = floor(hash(vec2(dcx, dq.y) + 17.3) * (${S.dash.cell.toFixed(1)} - dlen + 1.0));
-  float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
-  float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
-  float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow;
+  float dash = 0.0;
+  if (uNightK > 0.0) { // the night's: the day has its chains
+    vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
+    float dcx = floor(dq.x / ${S.dash.cell.toFixed(1)});
+    float dh = hash(vec2(dcx, dq.y) + 3.1);
+    float dlen = ${S.dash.minLen.toFixed(1)} + floor(hash(vec2(dcx, dq.y) + 9.7) * ${(S.dash.maxLen - S.dash.minLen + 1).toFixed(1)});
+    float doff = floor(hash(vec2(dcx, dq.y) + 17.3) * (${S.dash.cell.toFixed(1)} - dlen + 1.0));
+    float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
+    float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
+    dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow * uNightK;
+  }
   float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
-  float rip = ripple(a, t, W) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
+  float rip = 0.0;
+  if (uNightK > 0.0) rip = ripple(a, t, W) * uNightK * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
   if (rip < 0.0 && litD * dim < ${S.floor.toFixed(3)}) rip = -rip; // the floor forbids darkening this water: that piece is a lighter one
   float lcR = 116.0 * pow(max(litD * dim, 0.001), 2.2 / 3.0);
   vec3 darkOut = vec3(1.0); // what the darks pass leaves of this pixel (a multiplier); the lights pass recomputes it for the outline lift
@@ -341,9 +355,11 @@ ${DARK}
       float meanY = sumY / nY;
       if (darkN < ${OUTLINE_LIFT.lo.toFixed(2)} + 0.04 && yo > meanY + ${OUTLINE_LIFT.rim.toFixed(2)} && (bandN < 0.99 || (dS > ${OUTLINE_LIFT.clear.toFixed(1)} && dT > ${OUTLINE_LIFT.clear.toFixed(1)}))) darkOut *= clamp(meanY / max(yo, 0.01), 0.55, 1.0);
     }
+    darkOut *= 1.0 - wCover; // the day's colour takes the painting's place by its cover; what is left of the painting keeps its own darks
     gl_FragColor = vec4(darkOut, 1.0);
     return;
   }
+${dayBody(D, [S.wet.thing - 1, S.wet.thing + 1.5])}  float wOwnK = 1.0 - wCover; // the share of the painting's own water that still shows
   // the sun's road across the frame toward the sun, glints in it as art-pixel cells carried by the gust, each on its own slow clock
   vec2 pn = (a * uArt - 0.5 * uSize) / uSize.y * vec2(1.0, 1.0 - 2.0 * uMarks); // darkmarks: the quad's y runs up, the sun's direction is y down
   vec2 Ls = normalize(uL);
@@ -357,14 +373,25 @@ ${DARK}
   vec3 glint = vec3(mean3) + (uSun - vec3(mean3)) * mix(0.25, 0.9, uMarks);
   // a dash is lighter than the water it lies on by about the same share on dark water as on bright: what it adds follows the painting's brightness here (on the dark bone-moor water the flat add read as snow)
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
-  vec3 pf0 = texture2D(uPlate, uvCell).rgb;
+  vec3 pf0 = wOwn;
+  if (uNightK >= 1.0) pf0 = texture2D(uPlate, uvCell).rgb;
   foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, pf0.b - pf0.r);
+  if (uNightK < 1.0) {
+    foam *= mix(${D.shore.foam.toFixed(2)}, 1.0, uNightK);
+    keep = mix(keep, clamp(0.15 + 1.4 * dot(wCol, vec3(0.2126, 0.7152, 0.0722)) * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0), wCover);
+  }
   vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * hour * foam) * dim;
+  if (uNightK < 1.0) {
+    // the day's own: its colour lit as the ground beside it and shaded as the water is, its chains and its rolling line.
+${dayHue(D)}    wChain *= 1.0 - uNightK;
+    add += uLight * (wCol * wCover + ${S.dash.add.toFixed(3)} * hour * ${D.chain.bright.toFixed(2)} * wChain * keep + ${S.foam.add.toFixed(3)} * hour * ${D.shore.k.toFixed(2)} * wCrest * (1.0 - uNightK)) * dim;
+    dash += wChain;
+  }
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
   vec3 own0 = pf0 * tone0; // the water's own colour, as the seam band leaves it
-  if (rip > 0.0) add += own0 * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
+  if (rip > 0.0) add += own0 * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim * wOwnK; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
   if (uRamp > 0.5 && uNightK > 0.0) {
     // the night's shore (STILL.shore): the day's lift would leave the shallows as dark as the deep; the band takes the night's own blue and the painted wave a little light. Through dusk the one turns into the other
@@ -372,13 +399,13 @@ ${DARK}
     float up = ${S.shore.lift.toFixed(1)} * (0.5 + strength) * (1.0 - smoothstep(0.0, ${S.shore.to.toFixed(1)}, dS)) * smoothstep(${S.shore.clear[0].toFixed(2)}, ${S.shore.clear[1].toFixed(2)}, pf0.b - pf0.r);
     up += mix(${Math.min(S.shore.edge, S.shore.line).toFixed(1)}, ${S.shore.line.toFixed(1)}, soft) * smoothstep(${S.shore.luma[0].toFixed(2)}, ${S.shore.luma[1].toFixed(2)}, pl) * (1.0 - smoothstep(${S.shore.lineTo[0].toFixed(1)}, ${S.shore.lineTo[1].toFixed(1)}, dS)) * step(2.0, dT);
     float day = ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) * soft;
-    add += mix(own0, vec3(${S.shore.tint.map((v) => v.toFixed(2)).join(', ')}) * pl, ${S.shore.mix.toFixed(2)} * uNightK) * uLight * (pow(1.0 + mix(day, up, uNightK) / lcR, 3.0 / 2.2) - 1.0) * dim;
-  } else if (uRamp > 0.5) add += own0 * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
+    add += mix(own0, vec3(${S.shore.tint.map((v) => v.toFixed(2)).join(', ')}) * pl, ${S.shore.mix.toFixed(2)} * uNightK) * uLight * (pow(1.0 + mix(day, up, uNightK) / lcR, 3.0 / 2.2) - 1.0) * dim * wOwnK;
+  } else if (uRamp > 0.5) add += own0 * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft * wOwnK;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;
     float wl = 1.0 - smoothstep(${OUTLINE_LIFT.lo.toFixed(2)}, ${OUTLINE_LIFT.hi.toFixed(2)}, dot(p0, vec3(0.2126, 0.7152, 0.0722)));
-    if (wl > 0.0) {
+    if (wl > 0.0 && wOwnK > 0.0) {
       vec3 sum = vec3(0.0);
       float band = 1.0;
       float n = 0.0;
@@ -398,11 +425,11 @@ ${DARK}
       if (n > 0.5 && (band < 0.99 || (dS > ${OUTLINE_LIFT.clear.toFixed(1)} && dT > ${OUTLINE_LIFT.clear.toFixed(1)}))) {
         // the water round the line is dimmed by the darks pass as this pixel is, so what the line lacks is lacked in that dimmed light
         { ${DARK} }
-        add += max(sum / n - p0 * texture2D(uTone, utc).rgb, vec3(0.0)) * darkOut * wl * uLight * dim * ${OUTLINE_LIFT.k.toFixed(2)};
+        add += max(sum / n - p0 * texture2D(uTone, utc).rgb, vec3(0.0)) * darkOut * wl * uLight * dim * ${OUTLINE_LIFT.k.toFixed(2)} * wOwnK;
       }
     }
   }
-  add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid;
+  add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid * uNightK; // the glints are the night's: by day the chains are
   add += uSun * uWarm * road * 0.03 * dim * sMid;
   if (uDash > 0.0) { // no sun, no sweep: every term below is times uDash
   // One short dash to a cell, drifting as it fades. Its phase follows the camera relative to the cell's centre, with y counted down from the top of the plate.
@@ -422,7 +449,7 @@ ${DARK}
   vec2 into = vec2(texture2D(uField, uvA + vec2(near.x, 0.0)).r - texture2D(uField, uvA - vec2(near.x, 0.0)).r, texture2D(uField, uvA + vec2(0.0, near.y)).r - texture2D(uField, uvA - vec2(0.0, near.y)).r);
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
-  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001)) * uNightK;
   }
   gl_FragColor = vec4(add, 1.0);
 }`;
