@@ -8,6 +8,8 @@ import { button, h } from './dom';
 export const NO_GRAPHICS =
   "Loomvale draws with your browser's graphics engine (WebGL), and it is off here. In Chrome: Settings, System, turn on 'Use graphics acceleration when available', then restart Chrome. Your save is safe.";
 export const VALLEY_BROKE = 'Something broke in the valley. Reload to go on; your save is safe.';
+/** The same, where the browser keeps no save (`session.unsaved`): no promise is made that reloading would break. */
+export const VALLEY_BROKE_UNSAVED = 'Something broke in the valley. Reload to start again: this browser is not keeping a save.';
 
 /** Whether the browser gives a WebGL context at all. Without one Phaser would draw on a plain canvas, where the painted valley throws every frame. */
 export function hasWebGL(doc: Pick<Document, 'createElement'>): boolean {

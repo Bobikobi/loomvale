@@ -38,9 +38,11 @@ async function open(page: Page, url: string): Promise<void> {
   await until(page, `location.href === ${JSON.stringify(url)} && document.querySelector('.title-screen button')`, `the title at ${url}`);
 }
 
-/** A frame made to throw once, with the valley drawn and nothing open over it. Returns what is wrong, if anything. */
+/** A frame made to throw once, with the valley drawn and the bag open over it. Returns what is wrong, if anything. */
 async function stopped(page: Page): Promise<string | undefined> {
   page.errors.length = 0;
+  await page.press('KeyI');
+  await until(page, `document.querySelector('#ui > .layer')`, 'the bag');
   await page.eval(`(window.__game.game.events.once('step', () => { throw new Error('thrown on purpose'); }), 1)`);
   try {
     await until(page, NOTICE, 'words over the valley', 20_000);
@@ -55,7 +57,8 @@ async function stopped(page: Page): Promise<string | undefined> {
   if (!page.errors.some((e) => e.includes('thrown on purpose'))) return 'what was thrown is not in the console';
   await page.screenshot(join(OUT, 'valley-broke.png'));
   await page.eval('window.__before = 1');
-  await page.tap('.title-screen button', 'Reload');
+  // the keyboard's button is the words' own, whatever window was open under them
+  await page.press('Enter');
   await until(page, `window.__before === undefined && document.querySelector('.title-screen button')`, 'the title again after Reload');
   return undefined;
 }
