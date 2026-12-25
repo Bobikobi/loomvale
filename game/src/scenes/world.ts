@@ -5218,7 +5218,7 @@ export class WorldScene extends Phaser.Scene {
       this.paceX = (this.body.x - x) / delta;
       this.paceY = (this.body.y - y) / delta;
     }
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs * 1000 < this.paceMs * this.b.params.gait.run_permille), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
