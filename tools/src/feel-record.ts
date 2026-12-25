@@ -12,6 +12,8 @@
  * the same light. Then 8 s untimed warm-up, then the 20 s leg of `ROUTE`: standing, a straight walk, a stop, a diagonal walk, a turn between two held
  * keys, a stop, and the same again the other way. The route is fixed in code (the keys and their times); it starts where the walk to the town square ends, in whichever of its four turnings (`chooseRoute`) has the least blocked ground, so two runs walk the same ground.
  *
+ * `--entry` records something else: the first seconds of a game from the page's first frame, a new one and a continued one (feel-entry.ts).
+ *
  * Frames come from the page's own requestAnimationFrame time and the key events from the page's own listeners (one clock), so no round trip to the
  * browser sits inside the timed window. E2E_GPU=1 draws on this machine's real GPU and the run refuses a software renderer; with E2E_SOFT=1 (or on CI) the run is
  * SwiftShader, says so, and its frame time is no measure of a player's.
@@ -36,6 +38,7 @@ import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
 import { B6_CLOCKS, B6_READ, type GpuTimer } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
+import { recordEntry } from './feel-entry';
 import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
@@ -716,11 +719,13 @@ interface Args {
   runs: number;
   scene: string;
   clouds: boolean;
+  /** the entry of a game from the page's first frame in place of the route (feel-entry.ts) */
+  entry: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE, clouds: false };
+  const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE, clouds: false, entry: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
@@ -729,8 +734,10 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
     else if (k === '--scene' && v && (SCENE_NAMES as readonly string[]).includes(v)) a.scene = argv[++i]!;
     else if (k === '--clouds') a.clouds = true;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] [--scene ${SCENE_NAMES.join('|')}] [--clouds])`;
+    else if (k === '--entry') a.entry = true;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry)`;
   }
+  if (a.entry && (a.clouds || a.scene !== DEFAULT_SCENE)) return 'bad use: --entry records the first seconds of a game, which have no --scene and no --clouds';
   return a;
 }
 
@@ -749,6 +756,14 @@ export async function main(argv: readonly string[]): Promise<number> {
   mkdirSync(dirname(a.out), { recursive: true });
   for (let n = 1; n <= a.runs; n++) {
     try {
+      if (a.entry) {
+        for (const log of await recordEntry({ dist: a.dist, label: `entry #${n}` })) {
+          const file = a.out.replace(/(\.json)?$/, `-${log.kind}${a.runs === 1 ? '' : `-${n}`}.json`);
+          writeFileSync(file, JSON.stringify(log));
+          console.log(`[entry #${n}] -> ${file}`);
+        }
+        continue;
+      }
       const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true, clouds: a.clouds });
       const file = a.runs === 1 ? a.out : a.out.replace(/(\.json)?$/, `-${n}.json`);
       writeFileSync(file, JSON.stringify(log));
