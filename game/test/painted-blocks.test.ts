@@ -24,7 +24,10 @@ import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
-const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
+const whole = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
+/** the hand-drawn lines; the water's edge is made by a tool and has its own test (painted-shore.test.ts) */
+const pools = whole.lines.filter((l) => l.kind === 'water').map((l) => l.pts as [number, number][]);
+const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water') };
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
 const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
 interface Box { x: number; y: number; w: number; h: number }
@@ -44,7 +47,7 @@ type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
   lateOf: [] as string[], zeroWalkLines: [] as string[],
-  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, late: 0, judged: 0 },
+  slide: { candidates: 0, inside: 0, corner: 0, narrow: 0, scene: 0, river: [] as string[], pastParapet: [] as string[], late: 0, judged: 0 },
 };
 
 /** A new body that takes over the outline already made of its land: the game makes it once, and these walks make thousands of bodies, which without this run for hours. */
@@ -465,12 +468,34 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     const W = Math.ceil((scene.cols * ART_PX) / STEP);
     const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
     const lost = [...before].filter((k) => !after.has(k)).map((k) => [(k % W) * STEP, Math.floor(k / W) * STEP] as P);
-    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)));
+    // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
+    // and the strip of sand below the bridge's south tile 9,7 was stood on through the parapet only: no tile beside it leads there
+    const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 7; };
+    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
     expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
   });
 });
+
+/** The starts at the bridge's south parapet that the sliding bar leaves to the river's own tiles: her drawn feet (scene px) and the held direction. Both start in the slot between the deck and the river's shut tiles.
+ * This file's ground is the scene's cells, where the bridge's middle is river; on the map's own tiles nobody is trapped at any of them (painted-shore.test.ts). */
+const AT_THE_RIVER = ['541,372 1,1', '541,372 -1,0'];
+
+/** The starts that run on past the parapet's lean west end within the 20 frames: judged for their pace, a closed list as well. */
+const PAST_THE_PARAPET = ['399,396 -1,1'];
+
+/** Whether a held walk comes as far in its direction with the lines there as without them: what stops it is the land's own shut tile, not a line. */
+const sameStop = (bx: number, by: number, dir: readonly [number, number]): boolean => {
+  const [lined, bare] = [withLines, without].map((land) => {
+    const w = walkerOn(land);
+    w.x = bx;
+    w.y = by;
+    for (let f = 0; f < 20; f++) w.frame(dir, DT, LIGHT_STEP_MS, open, land);
+    return w;
+  }) as [Walker, Walker];
+  return Math.abs((lined.x - bare.x) * dir[0] + (lined.y - bare.y) * dir[1]) < 1;
+};
 
 describe('sliding along a line', () => {
   test.each(blocks.lines.map((l) => [l.id, l] as const))('%s: a held direction at up to 60 degrees to the line keeps a fifth of the pace', (_id, line) => {
@@ -498,7 +523,12 @@ describe('sliding along a line', () => {
         if (line.closed && insidePoly([sx, sy], line.pts as P[])) { tally.slide.inside++; continue; }
         // a start in a channel too narrow for her body (the far side is shut within a body's width) is a slot between two walls: she may stop there
         const far = BLOCK_RADIUS + FOOT_RADIUS + 3 + 2 * FOOT_RADIUS + 4;
-        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) { tally.slide.narrow++; continue; }
+        if (!boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, withLines)) {
+          // at the bridge the slot is the land's own: its far side is a shut tile of the river or the bank, with the line taken off too
+          if (line.id === 'bridge-south' && !boxFree(...bodyAt(a[0] + ux * 6 + side * nx * far, a[1] + uy * 6 + side * ny * far), open, without)) tally.slide.river.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
+          else tally.slide.narrow++;
+          continue;
+        }
         // a run she cannot keep up even without the lines (a scene wall a little way on, a cliff) is the scene's dead end, not this line's
         const bare = walkerOn(without);
         bare.x = bx;
@@ -506,7 +536,11 @@ describe('sliding along a line', () => {
         for (let f = 0; f < 8; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         const [bmx, bmy] = [bare.x, bare.y];
         for (let f = 0; f < 12; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
-        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) { tally.slide.scene++; continue; }
+        if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) {
+          if (line.id === 'bridge-south' && sameStop(bx, by, dir)) tally.slide.river.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
+          else tally.slide.scene++;
+          continue;
+        }
         const w = walkerOn(withLines);
         w.x = bx;
         w.y = by;
@@ -522,6 +556,12 @@ describe('sliding along a line', () => {
         // only judge the run if she is still within the line's length: past its end she is free anyway
         const [fx, fy] = feetOf(w);
         const t = ((fx - a[0]) * ux + (fy - a[1]) * uy) / len;
+        if (line.id === 'bridge-south' && (t < 0.05 || t > 0.95)) {
+          // the bridge's south parapet by name: her run past its end is judged too, she keeps the pace
+          if (moved < 0.2 * pace) stuck.push(`${line.id} past its end, from ${sx.toFixed(0)},${sy.toFixed(0)} dir ${dir}: ${moved.toFixed(1)} of ${pace.toFixed(1)}`);
+          tally.slide.pastParapet.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
+          continue;
+        }
         if (t < 0.05 || t > 0.95) { tally.slide.late++; tally.lateOf.push(line.id); continue; }
         tally.slide.judged++;
         if (moved < 0.2 * pace) {
@@ -689,10 +729,14 @@ describe('what the walk tests left unjudged', () => {
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
-    const { candidates, judged, inside, corner, narrow, scene, late } = tally.slide;
+    const { candidates, judged, inside, corner, narrow, scene, river, late } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${narrow} in a narrow channel, ${scene} at the scene's dead end, ${late} past the line's end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(13);
     expect(inside + narrow + scene).toBeLessThanOrEqual(8);
+    // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
+    // deck is walked is judged by the walks over it (painted-shore.test.ts)
+    expect(river).toEqual(AT_THE_RIVER);
+    expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     expect(corner).toBeLessThanOrEqual(2);
     const ruinWall = tally.lateOf.filter((id) => id === 'ruin-gate-w' || id === 'ruin-north-wall').length;
     expect(ruinWall, "past the line's end at the south ruin's north wall and its west post").toBeLessThanOrEqual(5);
