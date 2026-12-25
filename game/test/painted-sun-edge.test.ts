@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { edgeTint, packTint } from '../src/painted-sun-edge.js';
+import { EDGE_DIRS, edgeTint, edgeWidth, packTint } from '../src/painted-sun-edge.js';
 
 type Rgb = [number, number, number];
 const unpack = (t: number): Rgb => [(t >> 16) & 0xff, (t >> 8) & 0xff, t & 0xff];
@@ -22,13 +22,34 @@ describe('the edge by day', () => {
     expect(jumps).toEqual([]);
   });
 
-  test('it is dark on every ground, and stands off it by three quarters of the ground\'s own lightness', () => {
-    for (const l of [0.18, 0.25, 0.29, 0.31, 0.42, 0.5]) expect(l - luma(unpack(edgeTint(grass(l), NOON, 0))), `ground ${l}`).toBeCloseTo(l * 0.75, 2);
+  test('it is dark on every ground, and stands off it by half of the ground\'s own lightness', () => {
+    for (const l of [0.18, 0.25, 0.29, 0.31, 0.42, 0.5]) expect(l - luma(unpack(edgeTint(grass(l), NOON, 0))), `ground ${l}`).toBeCloseTo(l * 0.5, 2);
     for (const l of [0.05, 0.18, 0.29]) unpack(edgeTint(grass(l), NOON, 0)).forEach((v, c) => expect(v, `ground ${l}, channel ${c}`).toBeLessThan(grass(l)[c]!));
   });
 
   test('the light on the ground does not touch it before the night', () => {
-    expect(edgeTint([60, 72, 16], [0.2, 0.2, 0.3], 0)).toBe(packTint([15, 18, 4]));
+    expect(edgeTint([60, 72, 16], [0.2, 0.2, 0.3], 0)).toBe(packTint([30, 36, 8]));
+  });
+});
+
+describe('the width of the edge', () => {
+  test('is whole screen px at every zoom, in step with the view, and never drops out', () => {
+    for (const px of [1, 2, 3])
+      for (const zoom of [2, 3, 4, 6, 8, 9, 12, 16, 24]) {
+        const wide = edgeWidth(zoom, px) * zoom;
+        expect(wide, `${px} px at zoom ${zoom}`).toBeCloseTo(Math.max(1, Math.round((px * zoom) / 12)), 9);
+        expect(wide).toBeGreaterThanOrEqual(1);
+      }
+    expect([1, 2, 3].map((px) => edgeWidth(12, px) * 12)).toEqual([1, 2, 3]);
+    // three was the land's own art pixel, a quarter of a world unit
+    expect(edgeWidth(12, 3)).toBe(0.25);
+  });
+  test('0 is no line', () => {
+    expect(edgeWidth(12, 0)).toBe(0);
+  });
+  test('stands on all eight sides, each one whole width out', () => {
+    expect(new Set(EDGE_DIRS.map(String)).size).toBe(8);
+    for (const [x, y] of EDGE_DIRS) expect(Math.max(Math.abs(x), Math.abs(y))).toBe(1);
   });
 });
 
