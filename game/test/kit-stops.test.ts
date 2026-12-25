@@ -157,7 +157,7 @@ describe('a kit piece stops her at its drawn foot', () => {
     const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
       const { x, y } = meet(kitFeetOf(p.b, read, {}, FOOTED)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
       const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN));
-      return Math.min(y + SOLE_DRAWN, cap) + 1 > (p.y + p.h) * ART_PX ? [] : [p.at];
+      return Math.min(y + SOLE_DRAWN, cap) + 1 > kitFeetOf(p.b, read, {}, FOOTED)(s)[0]!.front! ? [] : [p.at];
     }));
     expect(under).toEqual([]);
   });
@@ -176,7 +176,8 @@ describe('a kit piece stops her at its drawn foot', () => {
   test('behind a piece nothing of her feet shows under its drawn edge', () => {
     for (const p of pieces) {
       const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
-      const front = (p.y + p.h) * ART_PX;
+      // the row the piece sorts by: its tile's lower edge, for a tree to fell its drawn foot
+      const front = discs[0]!.front!;
       const { hem } = read(p.ref)!;
       const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
       const cx = (p.x + p.w / 2) * ART_PX;
