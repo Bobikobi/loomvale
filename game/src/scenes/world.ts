@@ -86,6 +86,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
+import { GROUND_COVER } from '../painted-wind';
 import { crownTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
@@ -98,7 +99,8 @@ import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
-import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteAt, moteBeside, moteFind, toolsLying } from '../mist';
+import { LeadStar } from '../lead-star';
+import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_CELL, moteAt, moteBeside, moteFind, toolsLying } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
@@ -262,6 +264,12 @@ export interface Target {
   ground?: { x: number; y: number };
   /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
+}
+
+/** A find's star: its picture, and on a painted land the dark edge under it by day. */
+interface Star {
+  img: Phaser.GameObjects.Image;
+  edge?: Phaser.GameObjects.Image;
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -634,9 +642,13 @@ export class WorldScene extends Phaser.Scene {
   private chimneys: { x: number; y: number }[] = [];
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the explorer's mote of light: leads through the mist to a find picked up by hand */
-  private mote: Phaser.GameObjects.Image | undefined;
+  private mote: Star | undefined;
   /** the stars over the start's own tools while they lie on the ground, by spot */
-  private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
+  private readonly toolStars = new Map<string, Star>();
+  /** where the leading star stands, frame by frame */
+  private readonly lead = new LeadStar();
+  /** where a tool's own star last stood on the screen, tiles; the leading star starts from there */
+  private toolSeen: { x: number; y: number } | undefined;
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
   private veil!: Phaser.GameObjects.Container;
   /** the player's shape in the stencil that keeps the haze and the frame off the player, a copy of every frame */
@@ -3504,6 +3516,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.session = session;
     this.kept.drop();
+    this.lead.hide();
+    this.toolSeen = undefined;
     // another valley's clock: whoever has a house is put where this one has them
     this.homesMinute = -1;
     this.homesTick = undefined;
@@ -5750,62 +5764,89 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The explorer's mote (NEXT 16 c): a find picked up by hand that this start can see in the mist's thickening or
-   * beyond lies hidden, so a mote of light stands on the way to it, at the pocket's edge from where the character is,
+   * beyond lies hidden, so a mote of light leads to it: a short way from where the character is, on the line to the find (lead-star.ts),
    * and at the find once it is near: on it at the classic scale, at its top right edge on a painted land. Gone once the find is taken, or, by day, when the find stands in the clear;
    * by dark it also marks the nearest find she can see in the clear (`moteFind`), for the same start.
-   * The start's own tools have stars of their own (`placeToolStars`).
+   * The start's own tools have stars of their own (`placeToolStars`), and while one of those is on the screen this one waits.
    */
   private placeMote(s: GameSession, clears: Clear[], time: number): void {
     const tools = this.placeToolStars(s, time);
-    let want: { x: number; y: number } | undefined;
-    if (attrAt(this.b, s.state, 'senses') > 0) {
-      // a tool with a star of its own is not marked twice
-      const find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id) && !tools.has(id));
-      // a find in the clear is one she sees: the mote stands at it, never on the way
-      if (find) want = this.starAt(s, find.id, find.clear ? Infinity : (clears[0]?.r ?? 5));
-    }
-    if (!want) {
-      this.mote?.setVisible(false);
+    let find: { id: string; clear: boolean } | undefined;
+    // a tool with a star of its own is not marked twice
+    if (!tools.seen && attrAt(this.b, s.state, 'senses') > 0) find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id) && !tools.lying.has(id));
+    const inst = find && this.b.instances[find.id];
+    if (!find || !inst) {
+      this.lead.hide();
+      if (this.mote) this.hideStar(this.mote);
       return;
     }
+    if (this.toolSeen) this.lead.startAt(this.toolSeen);
+    this.toolSeen = undefined;
+    const view = this.cameras.main.worldView;
+    const painted = app.painted;
+    const at = this.lead.step({
+      from: [this.player.x / T - 0.5, this.player.y / T - 1],
+      find: [inst.x, inst.y],
+      beside: this.besideStar(inst),
+      view: { x: view.x / T, y: view.y / T, right: view.right / T, bottom: view.bottom / T },
+      now: time,
+      key: `${find.id}:${painted?.piecesVersion ?? 0}`,
+      clear: find.clear,
+      // what the star would lie on: trees, walls, bodies and built things, never the ground's own grass and flowers
+      ...(painted?.baseMode ? { covered: (x: number, y: number) => painted.standsOver(x * T, y * T, 0, true, GROUND_COVER) } : {}),
+    });
     this.mote ??= this.makeStar();
-    this.showStar(this.mote, want, time);
+    this.showStar(this.mote, at, time);
   }
 
-  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots. */
-  private placeToolStars(s: GameSession, time: number): ReadonlySet<string> {
+  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots, and whether one of the stars is on the screen. */
+  private placeToolStars(s: GameSession, time: number): { lying: ReadonlySet<string>; seen: boolean } {
     const lying = new Set(toolsLying(this.b, s.state).map((t) => t.id));
-    for (const [id, star] of this.toolStars) if (!lying.has(id)) star.setVisible(false);
+    for (const [id, star] of this.toolStars) if (!lying.has(id)) this.hideStar(star);
+    const view = this.cameras.main.worldView;
+    let seen = false;
     for (const id of lying) {
-      const want = this.starAt(s, id, Infinity);
-      if (!want) continue;
+      const inst = this.b.instances[id];
+      if (!inst) continue;
+      const want = moteAt(s.pos, [inst.x, inst.y], Infinity, this.besideStar(inst));
       let star = this.toolStars.get(id);
       if (!star) this.toolStars.set(id, (star = this.makeStar()));
       this.showStar(star, want, time);
+      if (view.contains(want.x * T, want.y * T)) {
+        seen = true;
+        this.toolSeen = want;
+      }
     }
-    return lying;
+    return { lying, seen };
   }
 
-  /** Where the star of a find stands, in tiles: at the find, or on the way to one farther than `reach` (`moteAt`). */
-  private starAt(s: GameSession, id: string, reach: number): { x: number; y: number } | undefined {
-    const inst = this.b.instances[id];
-    if (!inst) return undefined;
-    return moteAt(s.pos, [inst.x, inst.y], reach, app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : undefined);
+  /** Where a find's star stands from the find's middle: at its picture's edge on a painted land, on it at the classic scale. */
+  private besideStar(inst: { source: string }): readonly [number, number] {
+    return app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : [0, 0];
   }
 
-  private makeStar(): Phaser.GameObjects.Image {
+  private makeStar(): Star {
     makeSensesTextures(this);
-    // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
-    return app.painted
-      ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
-      : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+    // on a painted land drawn at the art pixel, on its grid, with its edge under it for the day; at the classic scale the 5 x 5 glint
+    if (!app.painted) return { img: this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2) };
+    const make = (frame: string) => this.add.image(0, 0, 'senses-mote', frame).setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX);
+    return { edge: make('edge'), img: make('star') };
   }
 
-  private showStar(star: Phaser.GameObjects.Image, at: { x: number; y: number }, time: number): void {
-    const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_ART_PX / 2) / ART_PX } : at;
+  private hideStar(star: Star): void {
+    star.img.setVisible(false);
+    star.edge?.setVisible(false);
+  }
+
+  private showStar(star: Star, at: { x: number; y: number }, time: number): void {
+    const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_CELL / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_CELL / 2) / ART_PX } : at;
     // the twinkle is slow and small: a sign, not an alarm. By day it keeps over 0.75, or the star reads as one more daisy; in the dark it dips to 0.4
     const low = 0.75 - 0.35 * this.night;
-    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
+    const alpha = RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1;
+    star.img.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(alpha);
+    // the edge parts a pale star from a pale ground by day; it goes as the dark comes
+    const edge = alpha * (1 - this.night);
+    star.edge?.setPosition(want.x * T, want.y * T).setAlpha(edge).setVisible(edge > 0);
   }
 
   /**

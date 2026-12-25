@@ -5882,9 +5882,10 @@ export class PaintedMount {
 
   /**
    * Whether anything standing on a nearer row than `ground` has a pixel over the world point: she, anyone else, a wall, a painted piece or a woods tree. With `known` it starts
-   * no read of a picture: a sheet nobody has read yet covers nothing, and a wall's rectangle whose pixels are not read covers as a whole.
+   * no read of a picture: a sheet nobody has read yet covers nothing, and a wall's rectangle whose pixels are not read covers as a whole. Painted pieces of the kinds in
+   * `leftOut` do not count.
    */
-  standsOver(x: number, y: number, ground: number, known = false): boolean {
+  standsOver(x: number, y: number, ground: number, known = false, leftOut?: ReadonlySet<string>): boolean {
     const work = this.overWork;
     work.asks++;
     const p = this.world.player;
@@ -5910,6 +5911,7 @@ export class PaintedMount {
       const top = s.y - s.displayHeight * s.originY;
       if (x < left || y < top || x >= left + s.displayWidth || y >= top + s.displayHeight) continue;
       const o = k < pieces ? this.spriteObj[k]! : undefined;
+      if (o && leftOut?.has(o.kind)) continue;
       // a house or a stall drawn row by row (painted-stand-draw.ts): its sprite lies under everything, and each pixel stands on its own row
       if (o && this.stand && !this.stand.off && this.stand.depthOf(o.i) !== undefined) {
         const [ox, oy] = this.origin;

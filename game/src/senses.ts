@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { kitImage, layOnGround } from './kitart';
-import { FIND_LIES, MOTE_ART_PX, moteInk } from './mist';
+import { FIND_LIES, MOTE_CELL, MOTE_EDGE, moteEdge, moteInk } from './mist';
 
 /** The colours of the chosen stills: a warm gold glow, near-white glints. */
 const GOLD = 0xffe28c;
@@ -34,14 +34,20 @@ export function makeTextures(scene: Phaser.Scene): void {
   g.fillStyle(WHITE, 0.35).fillRect(0, 2, 1, 1).fillRect(4, 2, 1, 1).fillRect(2, 0, 1, 1).fillRect(2, 4, 1, 1);
   g.generateTexture('senses-glint', 5, 5);
   g.clear();
-  const mid = (MOTE_ART_PX - 1) / 2;
-  for (let y = 0; y < MOTE_ART_PX; y++) {
-    for (let x = 0; x < MOTE_ART_PX; x++) {
+  // the star and, beside it, its edge: two frames of one texture, so the two are drawn with one bind
+  const mid = (MOTE_CELL - 1) / 2;
+  for (let y = 0; y < MOTE_CELL; y++) {
+    for (let x = 0; x < MOTE_CELL; x++) {
       const ink = moteInk(x - mid, y - mid);
       if (ink.alpha > 0) g.fillStyle(ink.gold ? GOLD : 0xffffff, ink.alpha).fillRect(x, y, 1, 1);
+      const edge = moteEdge(x - mid, y - mid);
+      if (edge > 0) g.fillStyle(MOTE_EDGE, edge).fillRect(MOTE_CELL + x, y, 1, 1);
     }
   }
-  g.generateTexture('senses-mote', MOTE_ART_PX, MOTE_ART_PX);
+  g.generateTexture('senses-mote', MOTE_CELL * 2, MOTE_CELL);
+  const mote = scene.textures.get('senses-mote');
+  mote.add('star', 0, 0, 0, MOTE_CELL, MOTE_CELL);
+  mote.add('edge', 0, MOTE_CELL, 0, MOTE_CELL, MOTE_CELL);
   g.destroy();
 }
 

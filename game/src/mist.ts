@@ -102,6 +102,17 @@ export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number 
   return { gold: true, alpha: near === 0 && far <= 7 ? 1 - (far - 2) * 0.17 : 0 };
 }
 
+/** The star's picture with room for its edge round it, art pixels across: each of its two frames (senses.ts). */
+export const MOTE_CELL = MOTE_ART_PX + 2;
+/** The star's edge by day: a dark blue-black, the same ink the figures' shadows take. */
+export const MOTE_EDGE = 0x1b1a2e;
+
+/** What the star's edge shows `dx`, `dy` art pixels from its middle: one art pixel round the body and the rays, as strong as the ink it borders, and nothing under the star itself. */
+export function moteEdge(dx: number, dy: number): number {
+  if (moteInk(dx, dy).alpha > 0) return 0;
+  return Math.max(moteInk(dx - 1, dy).alpha, moteInk(dx + 1, dy).alpha, moteInk(dx, dy - 1).alpha, moteInk(dx, dy + 1).alpha);
+}
+
 /** How a find picked up by hand lies in the ground (senses.ts): the share of its picture that shows, from the top, and its tilt in degrees. */
 export const FIND_LIES = { shown: 0.7, tilt: 35 } as const;
 
