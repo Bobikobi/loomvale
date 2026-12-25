@@ -54,7 +54,7 @@ const pieces = [
   const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
   const cx = (p.x + p.w / 2) * ART_PX;
   const edge = (p.y + p.h) * ART_PX;
-  const tree = Object.values(p.b.instances).some((i) => i.kind === 'resource' && whole.resources[i.source]!.solid);
+  const tree = Object.values<(typeof whole)['instances'][string]>(p.b.instances).some((i) => i.kind === 'resource' && whole.resources[i.source]!.solid);
   // the row it sorts by: its tile's lower edge, a tree to fell by its drawn foot
   return { ...p, bottom: edge - foot.below, row: tree ? edge - foot.below : edge, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
