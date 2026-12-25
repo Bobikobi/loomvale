@@ -2,7 +2,8 @@
  * Which pixels of an elf's sheet are bare skin, so the skin can shine at night while hair and clothes do not (the owner, 24.12). Pure: it reads the sheet's colours (sheet-colours.ts), and draws nothing.
  *
  * Seven colours are skin wherever they lie. Two golds are the skin's and the hair's alike: there a frame's hair is its largest joined piece of gold, and the other gold is skin. Where a strand touches
- * a shoulder the piece runs on into the skin, so a gold pixel of it with skin on most sides is skin too.
+ * a shoulder the piece runs on into the skin, so a gold pixel of it with skin on most sides is skin too. A lock that flies free of it (a run's ponytail) is hair as well: a large piece no lower than the
+ * hair, with little skin along it. And the hair's own lights are drawn in skin's colours: a tan pixel among the hair with no rose skin near it, and a fleck the hair closes in on, are hair.
  */
 import type { SheetColours } from './sheet-colours';
 
@@ -11,9 +12,17 @@ export const SKIN_FLAG = 8;
 
 const SKIN = [0xf6a07f, 0xf3c7a0, 0xd38c66, 0xfae3c8, 0xb4764f, 0x9e6b3c, 0xc99a5e];
 const GOLD = [0xeda83a, 0xb8661f];
+/** the two of the skin's colours that also shade the hair */
+const TAN = [0x9e6b3c, 0xc99a5e];
 /** how far round a gold pixel its neighbours are read, and the share of them that must be skin */
 const ROUND = 3;
 const MOSTLY = 0.55;
+/** a loose lock: at least this many pixels, and skin beside fewer than this share of them */
+const LOCK = 40;
+const LOCK_SKIN = 0.3;
+/** the share of hair round a tan pixel, and round any skin's, that makes it the hair's */
+const IN_HAIR = 0.2;
+const DEEP_IN_HAIR = 0.75;
 
 /** Whether the sheet under this key is an elf's. */
 export function isElfSheet(key: string): boolean {
@@ -23,11 +32,11 @@ export function isElfSheet(key: string): boolean {
 /** The marks of an `aw` x `ah` sheet of frames `fw` x `fh`: SKIN_FLAG where a pixel is skin, else 0. Yields after each frame, so a caller can spread it (normal-maps.ts). */
 export function* skinSteps(colours: SheetColours, alpha: Uint8Array, aw: number, ah: number, fw: number, fh: number): Generator<void, Uint8Array> {
   const { idx, pal } = colours;
-  // 1 skin, 2 gold, by palette index
+  // 1 rose skin, 3 tan skin, 2 gold, by palette index
   const kind = new Uint8Array(pal.length / 3);
   for (let c = 0; c < kind.length; c++) {
     const rgb = (pal[c * 3]! << 16) | (pal[c * 3 + 1]! << 8) | pal[c * 3 + 2]!;
-    kind[c] = SKIN.includes(rgb) ? 1 : GOLD.includes(rgb) ? 2 : 0;
+    kind[c] = TAN.includes(rgb) ? 3 : SKIN.includes(rgb) ? 1 : GOLD.includes(rgb) ? 2 : 0;
   }
   const out = new Uint8Array(aw * ah);
   // the frame's kinds with a clear border, so no neighbour is asked for its place
@@ -39,22 +48,35 @@ export function* skinSteps(colours: SheetColours, alpha: Uint8Array, aw: number,
   for (let fy = 0; fy + fh <= ah; fy += fh)
     for (let fx = 0; fx + fw <= aw; fx += fw) {
       let gold = false;
+      // the figure's own box in the frame: nothing past it is looked at again
+      let x0 = fw;
+      let x1 = 0;
+      let y0 = fh;
+      let y1 = 0;
       for (let y = 0; y < fh; y++) {
         let from = (fy + y) * aw + fx;
         let to = (y + b) * W + b;
         for (let x = 0; x < fw; x++, from++, to++) {
           const v = alpha[from]! < 128 ? 0 : kind[idx[from]!]!;
           k[to] = v;
-          if (v === 1) out[from] = SKIN_FLAG;
-          else if (v === 2) gold = true;
+          if (!v) continue;
+          if (v === 2) gold = true;
+          else out[from] = SKIN_FLAG;
+          if (x < x0) x0 = x;
+          if (x >= x1) x1 = x + 1;
+          if (y < y0) y0 = y;
+          y1 = y + 1;
         }
       }
       if (gold) {
-        const hair = largest(k, piece, stack, W);
-        for (let y = 0; y < fh; y++)
-          for (let x = 0; x < fw; x++) {
+        const { hair, low } = hairOf(k, piece, stack, W, (y0 + b) * W, (y1 + b) * W);
+        for (let y = y0; y < y1; y++)
+          for (let x = x0; x < x1; x++) {
             const at = (y + b) * W + x + b;
-            if (k[at] === 2 && (piece[at] !== hair || amongSkin(k, at, W))) out[(fy + y) * aw + fx + x] = SKIN_FLAG;
+            if (!k[at]) continue;
+            if (k[at] === 2) {
+              if (!hair[piece[at]!] || amongSkin(k, at, W)) out[(fy + y) * aw + fx + x] = SKIN_FLAG;
+            } else if (y + b <= low && hairsLight(k, piece, hair, at, W)) out[(fy + y) * aw + fx + x] = 0;
           }
       }
       yield;
@@ -62,44 +84,81 @@ export function* skinSteps(colours: SheetColours, alpha: Uint8Array, aw: number,
   return out;
 }
 
-/** Numbers the joined pieces of gold (corners join) in `piece` and gives the largest one's number. */
-function largest(k: Uint8Array, piece: Uint16Array, stack: Int32Array, W: number): number {
+/** Numbers the joined pieces of gold (corners join) between two places of the frame in `piece` and says of each number whether it is hair: the largest one, and the loose locks. `low` is the largest one's last row. */
+function hairOf(k: Uint8Array, piece: Uint16Array, stack: Int32Array, W: number, from: number, to: number): { hair: boolean[]; low: number } {
   piece.fill(0);
-  let n = 0;
+  // by number: the pixels, those with skin beside them, the sum of their rows
+  const size = [0];
+  const bare = [0];
+  const rows = [0];
+  let low = 0;
   let best = 0;
-  let most = 0;
-  for (let s = 0; s < k.length; s++) {
+  for (let s = from; s < to; s++) {
     if (k[s] !== 2 || piece[s]) continue;
-    piece[s] = ++n;
+    const n = size.length;
+    piece[s] = n;
     stack[0] = s;
-    let size = 0;
+    let px = 0;
+    let by = 0;
+    let row = 0;
+    let last = 0;
     for (let top = 1; top > 0; ) {
       const at = stack[--top]!;
-      size++;
+      const y = (at / W) | 0;
+      px++;
+      row += y;
+      if (y > last) last = y;
+      let skin = 0;
       for (let dy = -W; dy <= W; dy += W)
-        for (let q = at + dy - 1; q <= at + dy + 1; q++)
-          if (k[q] === 2 && !piece[q]) {
+        for (let q = at + dy - 1; q <= at + dy + 1; q++) {
+          const v = k[q]!;
+          if (v & 1) skin = 1;
+          else if (v && !piece[q]) {
             piece[q] = n;
             stack[top++] = q;
           }
+        }
+      by += skin;
     }
-    if (size > most) {
-      most = size;
+    size.push(px);
+    bare.push(by);
+    rows.push(row);
+    if (px > size[best]!) {
       best = n;
+      low = last;
     }
   }
-  return best;
+  const hair = size.map((px, n) => n > 0 && (n === best || (px >= LOCK && bare[n]! < LOCK_SKIN * px && rows[n]! <= low * px)));
+  return { hair, low };
+}
+
+/** Whether a skin-coloured pixel is a light in the hair. */
+function hairsLight(k: Uint8Array, piece: Uint16Array, hair: readonly boolean[], at: number, W: number): boolean {
+  // most pixels are deep in the skin: a neighbour tells, and the square is not read
+  if (k[at] === 3 ? k[at - 1] === 1 || k[at + 1] === 1 || k[at - W] === 1 || k[at + W] === 1 : k[at - 1] !== 2 && k[at + 1] !== 2 && k[at - W] !== 2 && k[at + W] !== 2) return false;
+  let hairs = 0;
+  let rose = 0;
+  for (let dy = -ROUND; dy <= ROUND; dy++)
+    for (let dx = -ROUND; dx <= ROUND; dx++) {
+      const q = at + dy * W + dx;
+      if (k[q] === 1) rose++;
+      else if (k[q] === 2 && hair[piece[q]!]) hairs++;
+    }
+  const all = (2 * ROUND + 1) ** 2;
+  return hairs >= DEEP_IN_HAIR * all || (k[at] === 3 && rose === 0 && hairs >= IN_HAIR * all);
 }
 
 /** Whether most of the figure's own colours round a gold pixel are skin. One with no skin beside it is deep in the hair, and is not read further. */
 function amongSkin(k: Uint8Array, at: number, W: number): boolean {
-  if (k[at - 1] !== 1 && k[at + 1] !== 1 && k[at - W] !== 1 && k[at + W] !== 1 && k[at - W - 1] !== 1 && k[at - W + 1] !== 1 && k[at + W - 1] !== 1 && k[at + W + 1] !== 1) return false;
+  let beside = false;
+  for (let dy = -W; dy <= W && !beside; dy += W) for (let q = at + dy - 1; q <= at + dy + 1; q++) if (k[q]! & 1) beside = true;
+  if (!beside) return false;
   let skin = 0;
   let all = 0;
   for (let dy = -ROUND; dy <= ROUND; dy++)
     for (let dx = -ROUND; dx <= ROUND; dx++) {
       const v = k[at + dy * W + dx]!;
-      if (v === 1) skin++;
+      if (v & 1) skin++;
       if (v) all++;
     }
   return skin >= MOSTLY * all;

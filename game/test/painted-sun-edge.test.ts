@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { LINE_SOFT, edgeTint, packTint } from '../src/painted-sun-edge.js';
+import { LINE_SOFT, edgeTint, fineLineOf, packTint } from '../src/painted-sun-edge.js';
 
 type Rgb = [number, number, number];
 const unpack = (t: number): Rgb => [(t >> 16) & 0xff, (t >> 8) & 0xff, t & 0xff];
@@ -46,5 +46,11 @@ describe('the edge at night', () => {
     const at = (k: number): number => luma(unpack(edgeTint([160, 150, 110], [0.2, 0.2, 0.3], k)));
     expect(at(0)).toBeGreaterThan(at(0.5));
     expect(at(0.5)).toBeGreaterThan(at(1));
+  });
+});
+
+describe("the trial's line", () => {
+  test('is as wide as the address says, none under nothing, and the game has its own without the word', () => {
+    expect(['', '?racefx=1', '?fineline', '?fineline=1', '?fineline=0.5', '?fineline=none', '?fineline=lots'].map(fineLineOf)).toEqual([undefined, undefined, 1, 1, 0.5, -1, 1]);
   });
 });

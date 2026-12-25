@@ -75,7 +75,7 @@ import { FootShade, Kept } from './painted-foot-shade';
 import { dawnOf, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, GLASS, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
-import { LINE_SOFT, edgeTint } from './painted-sun-edge';
+import { LINE_SOFT, edgeTint, fineLineOf } from './painted-sun-edge';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -5729,15 +5729,15 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.fineLine ? LINE_SOFT : this.edgeLine), this.edgeFine || this.fineLine ? Math.abs(p.scaleY) : undefined);
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.fineLine ? LINE_SOFT : this.edgeLine), this.fineLine ? this.fineLine * Math.abs(p.scaleY) : this.edgeFine ? Math.abs(p.scaleY) : undefined);
   }
 
   /** another share of the ground's colour for the figure's own line (painted-sun-edge.ts LINE_SOFT); every figure's when left out */
   edgeLine?: number;
   /** the figure's own line is one pixel of its drawing wide, not the land's art pixel, which is 1.7 of them */
   edgeFine = false;
-  /** a still's switch: the finer, softer line on every figure and townsperson (`fineline`), off by default */
-  private readonly fineLine = new URLSearchParams(window.location.search).has('fineline');
+  /** a still's switch: the softer line on every figure and townsperson, this many pixels of its drawing wide (`fineline=1`, `0.5`, or `none`), off by default */
+  private readonly fineLine = fineLineOf(window.location.search);
 
   /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
   private edgeNow(ground: [number, number, number], line?: number): number {
@@ -5751,7 +5751,7 @@ export class PaintedMount {
       const [ox, oy] = offs[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
       e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
-      e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
+      e.setDepth(p.depth - 0.5).setVisible(p.visible && d >= 0).setTint(tint);
     });
   }
 
@@ -5790,7 +5790,7 @@ export class PaintedMount {
         e.foot = foot;
         e.rgb = this.groundUnder(fx, fy);
       }
-      this.layEdge(p, e.copies, this.edgeNow(e.rgb, this.fineLine ? LINE_SOFT : undefined), this.fineLine ? Math.abs(p.scaleY) : undefined);
+      this.layEdge(p, e.copies, this.edgeNow(e.rgb, this.fineLine ? LINE_SOFT : undefined), this.fineLine ? this.fineLine * Math.abs(p.scaleY) : undefined);
     }
   }
 
