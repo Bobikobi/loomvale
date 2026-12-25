@@ -168,7 +168,7 @@ beforeAll(async () => {
 
 /** The row her own may not pass at a body point, on the scene's rows, by the game's own rules (`sortPlayer`): she sorts by her soles, or by this where it is less. */
 const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number })[], past: number, wide = 0): number =>
-  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2 + wide, FOOT_DRAWN + wide, past)) - ART_PX;
+  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past, wide)) - ART_PX;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
 function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN): { places: number; finds: Find[] } {
@@ -305,7 +305,7 @@ function jumps(ids: readonly string[], air: number, wide = 0): { flights: number
           if (sides[0] !== sides[1]) {
             out.crossed++;
             if (changes > 1) out.twice.push(at);
-          } else if (first === was) out.back.push(at);
+          } else if (first === was || changes > 1) out.back.push(at);
         }
       }
     }
