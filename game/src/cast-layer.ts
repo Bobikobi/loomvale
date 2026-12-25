@@ -60,7 +60,7 @@ export type CastMode = 'drawn' | 'rest' | 'moving';
 export interface Caster {
   readonly image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   readonly layer: CastLayerName;
-  /** a person who only walks now and then is `moving` for the walk and `drawn` again where they stand (the next update hides the shadow of the other mode) */
+  /** a person who only walks now and then is `moving` for the walk and `rest` again where they stand (the next update hides the shadow of the other mode) */
   mode: CastMode;
   enabled: boolean;
   /** a body (the player, the people): STYLE 4's body light, one step on each side, baked per sun key */
