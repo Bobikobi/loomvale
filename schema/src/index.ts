@@ -2197,6 +2197,13 @@ export const ClipBody = Type.Object(
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
     lead: Type.Optional(Int(1, 63, 'How many first frames play once on entering painted rest before the idle loops. Less than the sheet\'s frames. Left out, the whole sheet loops.')),
     travel_mpx: Type.Optional(Int(1, 384000, 'Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.')),
+    hold_ms: Type.Optional(
+      Int(
+        12,
+        32,
+        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+      ),
+    ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(
       Int(
@@ -2529,7 +2536,7 @@ export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const FIRE_CODES = ['keeps_away', 'holds_edge', 'drawn_to_lamp', 'ignores'] as const;
 /** What a water tile is to the kind (CREATURE_BEHAVIOUR section 1). */
 export const WATER_CODES = ['wall', 'crosses', 'swims', 'lives_in', 'edge'] as const;
-/** A kind's answer to rain and storm (CREATURE_BEHAVIOUR section 2): cover in rain, roosts in a storm, stays in while it rains, none. */
+/** A kind's answer to rain and storm (CREATURE_BEHAVIOUR section 2): cover under a tree in rain, roosts in a crown in rain, stays in while it rains, none. */
 export const WEATHER_CODES = ['cover', 'roosts', 'stays_in', 'none'] as const;
 /** What the town is to the kind (CREATURE_BEHAVIOUR sections 2 and 5): a wall it avoids, its own ground, or nothing. */
 export const TOWN_CODES = ['avoids', 'town_kind', 'none'] as const;
@@ -2605,7 +2612,7 @@ const Behaviour = Type.Object(
     carrion: Type.Optional(Type.Boolean({ description: 'It comes to a carcass within sight + 4 after 30 think steps (CREATURE_BEHAVIOUR section 2). Absent: no.' })),
     fire: literals(FIRE_CODES, 'A fire on the ground: prey keeps away, a hunter holds at the edge of its safe ring, a moth is drawn to a lamp, or it ignores the fire (CREATURE_BEHAVIOUR section 2).'),
     water: literals(WATER_CODES, 'A water tile: a wall, crossed in the air, swum, lived in, or the edge it lives along (CREATURE_BEHAVIOUR section 1).'),
-    weather: literals(WEATHER_CODES, 'Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).'),
+    weather: literals(WEATHER_CODES, 'Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).'),
     town: literals(TOWN_CODES, 'The town: a wall it never crosses, its own ground (a town kind: the sparrow, the crow, the rat under a roof), or nothing (CREATURE_BEHAVIOUR sections 2 and 5).'),
     habitat: Type.Array(TileTag, {
       minItems: 1,

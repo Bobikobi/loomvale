@@ -79,10 +79,12 @@ export const HER_SHADOW = {
 /**
  * The shadows she casts standing at (x, y) in world px among `lights`, nearest reach first; none when the night is not down. Every other standing thing takes the same: given its `height` (world px,
  * feet to top), a shadow's length comes from the light's height (heightLength), and the lights she holds cast it too; without it, her table (`HER_SHADOW.length`), and her torch's length (HELD_TORCH.shadow).
+ * `wide`: the thing's width in art px: a footprint is no deeper than the thing is wide, so a bush of 8 px lays no block of 10.
  */
-export function herSuns(x: number, y: number, lights: readonly HerLight[], night: number, height?: number): HerSun[] {
+export function herSuns(x: number, y: number, lights: readonly HerLight[], night: number, height?: number, wide: number = HER_SHADOW.depth): HerSun[] {
   if (night <= 0) return [];
-  const reach: { d: number; r: number; dx: number; dy: number; f: number; add: [number, number, number]; k: number }[] = [];
+  const thick = Math.max(1, Math.min(HER_SHADOW.depth, Math.round(wide)));
+  const reach: { d: number; r: number; dx: number; dy: number; f: number; add: [number, number, number]; k: number; own: boolean }[] = [];
   for (const [k, l] of lights.entries()) {
     // of what she holds, only the torch casts her own shadow (the owner, 14.12)
     const own = height === undefined && l.held === true;
@@ -101,7 +103,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const level = paintedPoolTexel(Math.round(c + (dx * 4) - 0.5), Math.round(c + (dy * 4) - 0.5), c, l.radius);
     const lamp = lampOf(l.kind ?? 'lantern', l.held);
     const add: [number, number, number] = [lamp[0]! * l.strength * level, lamp[1]! * l.strength * level, lamp[2]! * l.strength * level];
-    reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength), add, k });
+    reach.push({ d, r, dx, dy, f: Math.min(1, (1 - d / r) / (1 - HER_SHADOW.whole)) * Math.min(1, l.strength), add, k, own });
   }
   reach.sort((a, b) => b.f - a.f);
   const use = reach.slice(0, HER_SHADOW.lights);
@@ -120,7 +122,7 @@ export function herSuns(x: number, y: number, lights: readonly HerLight[], night
     const turn = Math.round((Math.atan2(l.dy, l.dx) / (2 * Math.PI)) * 16) * ((2 * Math.PI) / 16);
     // soft, as a night pool's sun is (cast.ts Sun.soft, #1277): the ground at her feet is the pool's own contact, so the shadow lays no slab of its own there and its rows lie a band
     // softer; a light level with her no longer lays her silhouette as a sharp checker block in the contact band (closes DECISIONS 2026-12-08's retry when, track #1204)
-    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick: HER_SHADOW.depth, soft: true, add: l.add, light: l.k });
+    out.push({ up: true, sx: Math.round(Math.cos(turn) * length * 1000) / 1000, sy: Math.round(Math.sin(turn) * length * 1000) / 1000, length, alpha, thick, soft: true, ...(l.own ? { heel: true } : {}), add: l.add, light: l.k });
   }
   return out;
 }

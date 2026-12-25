@@ -152,7 +152,7 @@ A client-only layer, display only: it reads the kernel's events and changes noth
 | effect | starts on | size in tiles (frame) | beside the figure (about 1 wide, 1.5 tall) |
 |---|---|---|---|
 | hit-spark | `hit` struck by the player, on the foe's tile | 1.0 x 1.0 | inside it |
-| crit-hit | a critical `hit` of the player; a `hit` by a foe; the chase's `hurt` by a predator (on the player) | 1.5 x 1.25 | the figure's height |
+| crit-hit | a critical `hit` of the player, on the foe's tile; a bite plays none | 1.5 x 1.25 | the figure's height |
 | landing-dust | where a `jump` lands and where a thrown stone lands, on dry ground (path, riverbank, town, ruin); a meadow keeps its leaves | 1.375 x 0.72 | under its knees |
 | campfire | a fire standing `full`; the kit's burning look is hidden while it shows | 0.63 x 0.88, shown at 1.2x | a fire may stand taller than a figure's waist |
 

@@ -136,6 +136,15 @@ function chargeOf(s: Spell, at: number, hush: number): number {
   return rise * (1 - ramp(at, s.first + s.onset + (2 * s.body) / 3, s.first + s.onset + s.body));
 }
 
+/** How dark a storm of this charge makes the land by day: half-way as the thunder begins (nature-schedule.ts THUNDER_CHARGE), whole a little after. */
+const gloomOf = (charge: number): number => ramp(charge, 0.3, 0.7);
+
+/**
+ * The share of its light a lamp, a lit window and a torch by day burn with in this gloom, as `PoolLight.share`: from half to whole, as the evening brings them (light.ts GATES), and up to that half over the tenth before it, so a window the storm alone lights does not go out in one step as the night overtakes it.
+ * A light that has its own hour takes the larger of the two, so the lamps, the windows and the torch come on together and none goes out as the evening meets the storm.
+ */
+export const gloomShare = (gloom: number): number => (gloom >= 0.5 ? gloom : Math.max(0, gloom - 0.4) * 5);
+
 /** The cloud and the wind a day carries apart from its spells: four keys a day, eased from one to the next across the turn of a day. */
 function cloudKey(day: SkyDay, card: AirCard, i: number): number {
   const u = unit(day.draw, 30 + i);
@@ -221,6 +230,11 @@ export interface Air {
   haze: number;
   /** how near the sky is to a strike */
   charge: number;
+  /**
+   * how dark a storm makes the land by day, 0 on any other day or rain and 1 at its darkest: the one number the storm's light, the lamps, the lit windows and a torch by day read.
+   * It says nothing of the night, which keeps its own hours, and no rule reads it: a dark storm is not a night
+   */
+  gloom: number;
   /** how wet the world is, as a mean */
   wet: number;
   /** the warmth of the air, -1 to 1 */
@@ -234,7 +248,7 @@ export interface Air {
 }
 
 export const newAir = (): Air => ({
-  sun: 0, moon: 0, season: 0, cloud: 0, rain: 0, wind: { strength: 0, direction: 0, gustiness: 0 }, mist: 0, haze: 0, charge: 0, wet: 0, warm: 0,
+  sun: 0, moon: 0, season: 0, cloud: 0, rain: 0, wind: { strength: 0, direction: 0, gustiness: 0 }, mist: 0, haze: 0, charge: 0, gloom: 0, wet: 0, warm: 0,
   light: 1, dark: 0, evening: { calm: 1, grey: 0, afterRain: 0, haze: 0 },
 });
 
@@ -312,6 +326,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
   out.mist = Math.max(fog, card['mist.after_rain'] * wet * (1 - clamp(rain * 4)) * (1 - sun) * (1 - clamp(strength)));
   out.haze = haze;
   out.charge = charge;
+  out.gloom = gloomOf(charge);
   out.wet = wet;
   out.warm = clamp(-0.3 + card['warm.day'] * sun * (0.4 + 0.6 * light) - 0.25 * rain, -1, 1);
   out.moon = moonFace(dateMs) * (1 - ramp(sun, 0, 0.15)) * (1 - cloud);
@@ -325,7 +340,7 @@ export function airAt(sky: Sky, card: AirCard, tick: number, dateMs: number, out
 }
 
 /** The numbers of the air that already have a reader. The others have none, so a day that holds still does not name them. */
-export type SteadyAir = Pick<Air, 'cloud' | 'rain' | 'charge' | 'light' | 'mist'>;
+export type SteadyAir = Pick<Air, 'cloud' | 'rain' | 'charge' | 'gloom' | 'light' | 'mist'>;
 
 /** The dials a steady day reads. */
 export type SteadyCard = Pick<AirCard, 'look.rain' | 'look.fog' | 'fog.floor' | 'light.overcast'>;
@@ -347,7 +362,7 @@ export const rainAnswer = (rain: number): number => clamp(rain / FULL_RAIN);
 /** Whether a storm over a region thunders: only where the whole rain falls, as it always was. */
 const thunders = (card: Pick<AirCard, 'look.rain'>): boolean => card['look.rain'] >= 1;
 
-export const newSteadyAir = (): SteadyAir => ({ cloud: 0, rain: 0, charge: 0, light: 1, mist: 0 });
+export const newSteadyAir = (): SteadyAir => ({ cloud: 0, rain: 0, charge: 0, gloom: 0, light: 1, mist: 0 });
 
 /**
  * The air of a day whose weather holds from noon to noon, written into `out`: under rain or fog the whole sky is one deck and the sun is
@@ -359,6 +374,8 @@ export function steadyAir(word: WeatherName | undefined, day: number, card: Stea
   out.cloud = CLOUD_BUCKETS[held ?? (deck ? CLOUD_BUCKETS.length - 1 : cloudBucket(cloudCover(day)))]!;
   out.rain = word === 'rain' ? card['look.rain'] * FULL_RAIN : 0;
   out.charge = word === 'rain' && thunders(card) ? 1 : 0;
+  // a held rain stands as it was approved: it thunders, and it is no dark storm
+  out.gloom = 0;
   out.light = deck ? card['light.overcast'] : 1;
   out.mist = word === 'fog' ? card['fog.floor'] * card['look.fog'] : 0;
   return out;
@@ -377,4 +394,5 @@ export function rainNow(spells: readonly Spell[], card: AirCard, draw: number, a
     out.rain = Math.max(out.rain, card['look.rain'] * fallOf(s, draw, at, hour));
     if (thunders(card)) out.charge = Math.max(out.charge, chargeOf(s, at, card['spell.hush'] * hour));
   }
+  out.gloom = gloomOf(out.charge);
 }

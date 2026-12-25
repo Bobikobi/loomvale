@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import * as kernel from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { airCard, FULL_RAIN, spellsOf } from '../src/air';
+import { airCard, FULL_RAIN, gloomShare, spellsOf } from '../src/air';
 import { THUNDER_CHARGE } from '../src/audio/nature-schedule';
 import { DayAir } from '../src/day-air';
 import { OVERCAST } from '../src/painted-sun';
@@ -90,6 +90,37 @@ describe('the air over the player', () => {
         expect(there.read({ ...under('rain', [width - 2, height - 2], n * D + at) })).toMatchObject({ rain, charge });
       }
     }
+  });
+
+  test('a storm by day is dark on one number: whole at its height, none on a rain without thunder, and none under a held rain', () => {
+    const length = b.params.day_length_ms;
+    const day = new DayAir(b);
+    let storms = 0;
+    for (let n = 0; n < 60; n++) {
+      let top = 0;
+      let charged = 0;
+      let was = 0;
+      for (let k = 0; k < 288; k++) {
+        const at = Math.round((k * length) / 288);
+        const { gloom, charge } = day.read({ ...under('rain'), tick: n * length + at });
+        // half-way as the thunder begins, so the lamps come on with it, and it never jumps between two looks five minutes apart
+        expect(gloom >= 0.5).toBe(charge >= THUNDER_CHARGE);
+        if (at > 0) expect(Math.abs(gloom - was)).toBeLessThan(0.35);
+        was = gloom;
+        top = Math.max(top, gloom);
+        charged = Math.max(charged, charge);
+      }
+      expect(top).toBe(charged >= 0.7 ? 1 : 0);
+      if (top > 0) storms++;
+    }
+    expect(storms).toBeGreaterThan(5);
+    expect(day.read(under('rain'), 'rain').gloom).toBe(0);
+    expect(day.read(under('clear')).gloom).toBe(0);
+  });
+
+  test('a light takes its share of the gloom as the evening gives it: none, a short rise to half, then to whole', () => {
+    expect([0, 0.4, 0.5, 0.75, 1].map(gloomShare)).toEqual([0, 0, 0.5, 0.75, 1]);
+    expect(gloomShare(0.45)).toBeCloseTo(0.25, 9);
   });
 
   test('the banks take the region\'s share on a day of fog and none of it on another', () => {
