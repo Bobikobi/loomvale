@@ -1,0 +1,6 @@
+## 2026-12-25 ✅ A small sheet is read back once, whole: a band or a frame of it costs as much
+
+- **Rule:** a picture of up to 262,144 px (`WHOLE_PX`, `game/src/sheet-alpha.ts`) is read in one step, and what the light map read of a sheet is kept for the grass and the shadows (`keepAlpha`, `frameRgba`). A larger one is read in bands of 8,192 px for its map, and by the frame while nobody has read it.
+- **Why (counted, laptop GPU, develop 8c4712a86):** in the first seconds of a game a read of 8,192 px takes about 1.5 ms and a read of one 128 px frame about 3 ms, about what the whole small sheet takes. An animal's sheet was read 20 times for its light map and once more for each frame. That was the largest named part of the pictures over 50 ms: 1.7 of 5.3 s in a new game's first 8 s (CPU profile, one run). Why a small read costs that much is not proven; an empty page does not show it.
+- **Tried on the way:** ❌ the light maps of the animals in a queue of their own, a step a frame, nearest first (`perf/animal-maps`): with 20 reads a sheet it left the count of long pictures inside develop's own spread. Left out; the read is what cost.
+- **Retry when:** the light maps still show in the entry's stops; then their unpacking goes to a worker, as the torch's does. Track: #1019. Model: Claude Opus 5.6.

@@ -10,6 +10,7 @@
 import type * as Phaser from 'phaser';
 
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
+import { keepAlpha, WHOLE_PX } from './sheet-alpha';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -44,12 +45,10 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
 }
 
 /**
- * The same, in steps: the picture is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for the whole sheet's read (held-torch.ts spreads
- * it over frames). The generator returns the pixels as `pixelsOf` does.
+ * The same, in steps: a picture over `WHOLE_PX` is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for a large sheet's read
+ * (held-torch.ts spreads it over frames). A smaller one is read whole in one step: a band of it costs what the whole does. The generator returns the pixels as `pixelsOf` does.
  */
 const SLICE_PX = 8192;
-/** A picture of at most this many pixels is read in one step: each band of a small sheet costs what the whole sheet does (1 to 2 ms in the first seconds of a game, 16 bands an animal's sheet). */
-const WHOLE_PX = 262_144;
 
 /** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
 export const workStage = { at: '' };
@@ -318,6 +317,7 @@ export class NormalMaps {
       }
       yield;
     }
+    keepAlpha(sheet, { w: a.width, h: a.height, alpha });
     workStage.at = 'ready';
     this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
     this.lend(key, tex, img);
