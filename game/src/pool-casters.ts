@@ -1119,6 +1119,15 @@ export function steadyCoverKey(key: string): string {
 }
 
 /**
+ * The frame a leaning piece of the wind sheet stands on at rest, from its cover's key: the sheet's texture and the frame's name; undefined for any other cover. A steady piece reads its covers so,
+ * for a tree's light lies where the tree stands at rest: a pixel given up to the lean was in no tree's light, and showed the ground's as a bright line along the cut between two crowns.
+ */
+export function restFrameOf(key: string): { texture: string; frame: string } | undefined {
+  const m = /^(painted:wind@[^#]*)#(\d+):-?\d+#/.exec(key);
+  return m ? { texture: m[1]!, frame: `${m[2]}:0` } : undefined;
+}
+
+/**
  * The night's contact (track #1204, contact-shadows step 1): the ground under a standing body's feet keeps less of the pool's lift, so it stands on the ground and does not
  * float in the light. `share` the lift taken away at the feet, fading to none `reach` art px out (counted half as far down the ground as along it, the shade lies flat);
  * `lean` art px the shade leans away from the light that holds the feet; `band` how far over the lowest foot row a column's lowest pixel may be and still stand on the ground.

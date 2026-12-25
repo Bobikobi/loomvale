@@ -84,7 +84,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
-import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
+import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, restFrameOf, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
@@ -6846,17 +6846,26 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** A cover as a steady piece reads it (its key without a blade's lean): made once for a cover record that stays, not for each piece each frame. */
+  /** A cover as a steady piece reads it (its key without a blade's lean, a tree on the wind sheet at rest): made once for a cover record that stays, not for each piece each frame. */
   private readonly steadyOf = new WeakMap<object, CasterCover & { key: string }>();
 
   private steadyCovers(covers: NonNullable<PoolCaster['covers']>): NonNullable<PoolCaster['covers']> {
     const out: (CasterCover & { key: string })[] = [];
     for (const c of covers) {
       let s = this.steadyOf.get(c);
-      if (!s) this.steadyOf.set(c, (s = { ...c, key: steadyCoverKey(c.key) }));
+      if (!s) this.steadyOf.set(c, (s = { ...c, ...this.restAlpha(c), key: steadyCoverKey(c.key) }));
       out.push(s);
     }
     return out;
+  }
+
+  /** The alpha of a leaning piece's own frame at rest, the size of every lean's (restFrameOf); nothing for a cover that stands on no wind sheet. */
+  private restAlpha(c: CasterCover & { key: string }): Pick<CasterCover, 'alpha'> | undefined {
+    const at = restFrameOf(c.key);
+    const sheet = at && this.textures.get(at.texture);
+    if (!sheet?.has(at!.frame)) return undefined;
+    const a = this.frameAlpha?.of(sheet.get(at!.frame));
+    return a && a.w === c.aw && a.h === c.ah ? { alpha: a.alpha } : undefined;
   }
 
   /** The records of the covers listed already, by sprite: what a cover was made from and the record it gave, so a cover that is unchanged is not made again (coversOf). */
