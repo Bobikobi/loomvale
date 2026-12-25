@@ -92,7 +92,7 @@ import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seat
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare } from './air';
-import { stormLit, stormTop } from './storm-light';
+import { stormLit, stormMist, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
@@ -5405,7 +5405,7 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), mistDayAt(this.rows, minute, this.hold.has('twohours')));
+    this.mist?.light(stormMist(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');

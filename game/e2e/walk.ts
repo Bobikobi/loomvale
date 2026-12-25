@@ -295,7 +295,7 @@ export class FreeWalk {
   }
 
   /**
-   * A box that opened by itself under the walk (the night's warning, a task done) is tapped away, so the walk
+   * A box that opened by itself under the walk (a task done, a fire burning low) is tapped away, so the walk
    * goes on: the box's own next tap, not an A press on the game, so a test that counts A presses is untouched.
    * A box types its line out and takes a tap per line, so it is tapped until it is gone. False when no plain
    * box was open — a box with choices is the test's to answer.
