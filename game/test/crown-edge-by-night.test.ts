@@ -5,10 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { PaintedPool } from '../src/painted-pool';
+import { leanCopy } from '../src/painted-wind';
+import { WorldScene } from '../src/scenes/world';
+import { SignBoards } from '../src/sign-boards';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+  const base: Record<string | symbol, unknown> = { BlendModes: { NORMAL: 0 } };
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (base[k] ?? t[k] ?? any)), has: () => true });
 });
 
 interface Tree { piece: number; x: number; y: number; w: number; h: number; foot: number; rows: number[][] }
@@ -24,7 +28,7 @@ function solid(t: Tree, x: number, y: number): boolean {
 }
 
 /** The grove's two trees (the real cut between them), lit by one lamp: each one's texels as the pool filled them, 0 where the ground's light shows. */
-function fill(built: boolean): { x: number; y: number; mask: Uint8Array; out: Uint32Array; w: number; h: number; stride: number }[] {
+function fill(built: boolean, covers: Record<number, unknown[]> = {}): { x: number; y: number; mask: Uint8Array; out: Uint32Array; w: number; h: number; stride: number }[] {
   const map: Record<string, unknown> = new Proxy({}, { get: () => () => map });
   const textures = {
     exists: () => false,
@@ -47,10 +51,37 @@ function fill(built: boolean): { x: number; y: number; mask: Uint8Array; out: Ui
     steady: true,
     rest: 'standing',
     ...(built ? { built: true } : {}),
+    ...(covers[t.piece] ? { covers: covers[t.piece] } : {}),
   }));
   const world = { base: [0.3, 0.3, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], casters };
   for (let i = 0; i < 6; i++) pool.update({ x: 0, y: 0, width: 240, height: 135 } as never, [{ kind: 'lamp', x: 72, y: 72, high: 14 }], world as never);
   return inside.casterTex.filter((t) => t?.raster).map((t) => ({ x: t!.raster!.x, y: t!.raster!.y, mask: t!.raster!.mask, out: t!.u32, w: t!.raster!.w, h: t!.raster!.h, stride: t!.w }));
+}
+
+/** the frame's margin for its leans, art px each side */
+const LEAN = 2;
+
+/** What the game lists before the back tree while the front one stands on the wind sheet's frame `lean`: the scene's own coversOf and steadyCovers over the two trees' sprites. */
+function coversAt(lean: number): { key: string }[] {
+  const [back, front] = [TREES.find((t) => t.piece === 366)!, TREES.find((t) => t.piece === 380)!];
+  const [w, h] = [front.w + 2 * LEAN, front.h];
+  const rest = Uint8ClampedArray.from({ length: front.w * h * 4 }, (_, i) => (solid(front, front.x + (Math.floor(i / 4) % front.w), front.y + Math.floor(i / 4 / front.w)) ? 255 : 0));
+  const key = 'painted:wind@1,1';
+  const texture: { key: string; has: (n: string) => boolean; get: (n: string) => unknown } = { key, has: (n) => frames.has(n), get: (n) => frames.get(n) };
+  const frames = new Map([-1, 0, 1].map((k) => {
+    const sheet = new Uint8ClampedArray(w * h * 4);
+    leanCopy(rest, rest, front.w, 0, 0, front.w, h, LEAN, k, sheet, new Uint8ClampedArray(w * h * 4), w, 0, 0);
+    return [`380:${k}`, { name: `380:${k}`, texture, seen: { alpha: Uint8Array.from({ length: w * h }, (_, i) => sheet[i * 4 + 3]!), w, h } }];
+  }));
+  const sprite = (t: Tree, depth: number, extra: object): object => ({ x: (t.x - OX) / 4, y: (t.y - OY) / 4, originX: 0, originY: 0, displayWidth: t.w / 4, displayHeight: t.h / 4, depth, visible: true, active: true, alpha: 1, blendMode: 0, rotation: 0, flipX: false, texture: { key: 'painted:objects@1,1' }, data: undefined, ...extra });
+  const body = sprite(back, 2, {});
+  const crown = sprite(front, 6, { x: (front.x - LEAN - OX) / 4, displayWidth: w / 4, texture, frame: frames.get(`380:${lean}`) });
+  const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+    children: { list: [body, crown] }, signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), steadyOf: new WeakMap(), nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false,
+    coverCounts: {}, frameAlpha: { of: (f: { seen: unknown }) => f.seen }, time: { now: 0 }, textures: { get: () => texture },
+  }) as unknown as { coversOf(p: object, pb: object): { key: string }[]; steadyCovers(c: { key: string }[]): { key: string }[] };
+  const [x, y] = [(back.x - OX) / 4, (back.y - OY) / 4];
+  return scene.steadyCovers(scene.coversOf(body, { x, y, right: x + back.w / 4, bottom: y + back.h / 4 }));
 }
 
 /** The texels of a body the pool left to the ground's light: all, and those beside the other tree (the cut between them). */
@@ -71,6 +102,28 @@ describe('the edge of a painted piece by night', () => {
     const [a, b] = fill(false);
     for (const t of [a!, b!]) expect(t.mask.reduce((s, v) => s + v, 0)).toBeGreaterThan(5000);
     expect([bare(a!, b!), bare(b!, a!)]).toEqual([{ all: 0, cut: 0 }, { all: 0, cut: 0 }]);
+  });
+
+  // a tree's light lies where the tree stands at rest: a pixel its lean carries out of it shows the light of the tree behind, or, where that one gave the pixel up to the lean, the ground's
+  it('a crown leaning in the wind takes no light off the tree behind it, so no bright line comes on along their cut', () => {
+    const back = TREES.find((t) => t.piece === 366)!;
+    const front = TREES.find((t) => t.piece === 380)!;
+    const lines = [-1, 0, 1].map((lean) => {
+      const covers = coversAt(lean);
+      expect(covers).toHaveLength(1);
+      const b = fill(false, { 366: covers }).find((t) => t.x === back.x - OX && t.y === back.y - OY)!;
+      let bareOut = 0;
+      let litUnder = 0;
+      for (let y = 0; y < back.h; y++) for (let x = 0; x < back.w; x++) {
+        const [X, Y] = [back.x + x, back.y + y];
+        if (!solid(back, X, Y)) continue;
+        const lit = b.out[y * b.stride + x] !== 0;
+        if (!lit && !solid(front, X, Y)) bareOut++;
+        if (lit && solid(front, X, Y)) litUnder++;
+      }
+      return { lean, bareOut, litUnder };
+    });
+    expect(lines).toEqual([-1, 0, 1].map((lean) => ({ lean, bareOut: 0, litUnder: 0 })));
   });
 
   it('what is built keeps the ground\'s light on its rim', () => {
