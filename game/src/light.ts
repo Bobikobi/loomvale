@@ -587,6 +587,8 @@ export interface Lamp {
   x: number;
   y: number;
   head: number;
+  /** the share of its light it keeps now, when something dips its flame (the night bell); 1 when left out */
+  keeps?: number;
 }
 
 /**
@@ -616,7 +618,7 @@ export function lampLights(
   const out: { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number }[] = [];
   for (const [k, l] of lamps.entries()) {
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
-    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share, high: l.head });
+    if (near) out.push({ x: l.x, y: l.y, kind, seed: seed + k, share: l.keeps === undefined ? share : Math.round(share * l.keeps * 20) / 20, high: l.head });
   }
   return out;
 }

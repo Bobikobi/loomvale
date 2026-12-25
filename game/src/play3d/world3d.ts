@@ -38,6 +38,7 @@ import type { Effective } from '../settings';
 import { sound, type Heard } from '../audio';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { BLOW_GAIN } from '../audio/heard';
+import { NightBell } from '../audio/night-bell';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { DIG_SPOT_SPRITE, RICH } from '../config';
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
@@ -267,6 +268,8 @@ export class World3D implements WorldView {
   private auto: { node: string; kind: WorkKind; action: Action; start: number; ms: number; hits: number; unit: number; units: number; pending: boolean; facing: Dir; underfoot: boolean; onDone?: () => void } | null = null;
   private readonly held = new Set<string>();
   private lanternFor: number | undefined;
+  /** the night bell's hours; this door has no old lantern to dip */
+  private readonly nightBell = new NightBell();
   /** the reports a player standing still owes the kernel while a hunt runs; the 3D door has no walking predators to watch with */
   private readonly stillReports = new StandingReports();
   private fell = false;
@@ -935,6 +938,7 @@ export class World3D implements WorldView {
       this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
       sound.weather(rainAnswer(air.rain), wind, false, nature);
+      if (this.nightBell.strikes(s.tick, this.b.params.day_length_ms)) sound.nightBell();
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);

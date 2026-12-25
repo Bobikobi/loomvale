@@ -68,6 +68,7 @@ import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
 import { INDOOR_CUTOFF, INDOOR_SHARE } from '../audio/beds';
 import { BLOW_GAIN } from '../audio/heard';
+import { NightBell, atOldLantern, bellDip, dippedLight } from '../audio/night-bell';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
@@ -607,6 +608,10 @@ export class WorldScene extends Phaser.Scene {
   private light: LightLayer | undefined;
   /** every lamp of the land, painted or a lantern post (addLamp): the night pool lights the ones whose pool reaches the view */
   private readonly lamps: Lamp[] = [];
+  /** the night bell's hours, the scene's time it last struck, and the two old lanterns whose flames dip with it (night-bell.ts) */
+  private readonly nightBell = new NightBell();
+  private bellAt: number | undefined;
+  private readonly bellLamps: { lamp: Lamp; glow: Light | undefined }[] = [];
   /** the kit's lamp posts (a prop whose picture draws a lamp): at night they take the hour as a fire's ring does, their glass lit by its mask (refreshFires, fireCasts) */
   private readonly lampPosts: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
   /** the stone fire bowls, whose fire burns while motion is on (bowl-flames.ts) */
@@ -1089,6 +1094,8 @@ export class WorldScene extends Phaser.Scene {
     const read = this.b.params.light?.read;
     // the lamps are listed again with the land's props (addLamp), so a scene built again on this instance does not hold them twice
     this.lamps.length = 0;
+    this.bellLamps.length = 0;
+    this.bellAt = undefined;
     this.lampPosts.length = 0;
     this.bowls.length = 0;
     this.windows.length = 0;
@@ -4504,6 +4511,10 @@ export class WorldScene extends Phaser.Scene {
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : rainAnswer(this.rainNow), wind, this.room !== undefined, nature, this.air.windStrength);
+      if (this.nightBell.strikes(s.tick, this.b.params.day_length_ms)) {
+        this.bellAt = this.time.now;
+        sound.nightBell();
+      }
       this.showSignatures(s);
       this.hearPlace(s);
     }
@@ -4686,7 +4697,13 @@ export class WorldScene extends Phaser.Scene {
     this.liveWalker(time);
     for (const f of this.fires.values()) if (!this.fireAnswers || this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
     for (const f of this.ringFires.values()) if (this.fireInView(f.spr.x, f.spr.y, T * 2)) this.loopFlame(f, time);
-    for (const b of this.bowls) if (this.fireInView(b.flame.x, b.flame.y, T * 2)) stepBowl(b, time, RICH.motion, this.fireAnswers ? this.rainOnFires() : 0);
+    const dip = this.dipLanterns();
+    for (const b of this.bowls) {
+      if (!this.fireInView(b.flame.x, b.flame.y, T * 2)) continue;
+      // the bell presses a bowl's flame down as a full rain does
+      const bell = dip > 0 && this.bellLamps.some(({ lamp }) => Math.abs(lamp.x - b.post.x) < T && Math.abs(lamp.y - b.post.y) < T) ? dip : 0;
+      stepBowl(b, time, RICH.motion, Math.max(bell, this.fireAnswers ? this.rainOnFires() : 0));
+    }
     for (const d of this.drifting) d.update(time);
     if (RICH.motion && !app.painted?.hold.has('wind')) this.maskSway.update(time, this.cameras.main.worldView, this.windNow());
     if (!this.signBoards.empty) {
@@ -6664,7 +6681,22 @@ export class WorldScene extends Phaser.Scene {
   /** A lamp, painted or a lantern post: on a painted land its pool is the night pool's and the light layer adds its head's glow alone; elsewhere the layer draws both. */
   private addLamp(l: Lamp): void {
     this.lamps.push(l);
-    this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
+    const glow = this.light?.add({ kind: 'lamp', x: l.x, y: l.y, head: { x: l.x, y: l.y - l.head }, ground: !app.painted });
+    if (atOldLantern(this.b.map.props, l.x / T, l.y / T)) this.bellLamps.push({ lamp: l, glow });
+  }
+
+  /** The two old lanterns dip as the bell rings, and come back; how far they are down now, 0 to 1. Costs nothing between two strokes. */
+  private dipLanterns(): number {
+    if (this.bellAt === undefined) return 0;
+    const ms = this.time.now - this.bellAt;
+    const dip = bellDip(ms);
+    if (dip === 0 && ms > 0) this.bellAt = undefined;
+    const keeps = dippedLight(dip);
+    for (const { lamp, glow } of this.bellLamps) {
+      lamp.keeps = keeps;
+      if (glow) glow.strength = keeps;
+    }
+    return dip;
   }
 
   /** The lantern burns around the player while they are out in the night it was lit for; in town or by day it is out. */
