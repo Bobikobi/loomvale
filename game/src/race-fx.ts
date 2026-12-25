@@ -81,6 +81,23 @@ export interface TrailRules {
   root_ms: number;
 }
 
+/** What hangs between the legs of a body that goes up or down the screen, where its trails lie along it and are hard to see: the puffs behind it, laid end to end as wisps. */
+export interface LegRules {
+  /** each wisp's root and its end, art px to a side of the pelvis' middle, and its length as a share of the body's height */
+  wisps: readonly (readonly [number, number, number])[];
+  links: number;
+  /** art px across at the root and at the end */
+  across: readonly [number, number];
+  /** the darkness at the root and at the end, 0 to 1 */
+  dark: readonly [number, number];
+  /** ms of one slow wave along it, how far its end goes to a side, art px, and how much of its length comes and goes */
+  wave: number;
+  bend: number;
+  breath: number;
+  /** ms in which the puffs give way to the wisps, and take over again */
+  turn: number;
+}
+
 /** One race's air about its body. */
 export interface AirRules {
   /** how many puffs a body gives */
@@ -125,6 +142,7 @@ export interface AirRules {
   /** Going sideways, the share of its way off the body's middle a puff keeps: arms swing, and one born at the end of a stride hung in the clear as a spot. */
   close: number;
   trail?: TrailRules;
+  legs?: LegRules;
 }
 
 /** Heavy smoke (the owner, 24.12): it sinks along the body, close to it and slowly, to nothing about the knee, and small trails with a readable edge hang behind a body that goes. */
@@ -152,6 +170,8 @@ export const SMOKE: AirRules = {
   close: 0.7,
   // four between the ribs, from the collar down, and one from the pelvis
   trail: { at: [0.72, 0.66, 0.55, 0.5, 0.41], toward: [0.54, 0.51, 0.48, 0.45, 0.42], links: 5, gaps: true, lag: [68, 124, 84, 108, 60], tall: 0.3, droop: 5, lean: 2, hang: 5, gather: 0.8, rest: 0.8, root: 4, across: [2.6, 1.4], dark: [0.68, 0], upright: 0.75, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
+  // three behind the legs, from the pelvis to about the knee, of three lengths: one length read as a skirt
+  legs: { wisps: [[-3.4, -4.6, 0.33], [0.3, -0.6, 0.27], [3.2, 4.2, 0.22]], links: 5, across: [5.4, 2], dark: [1, 0.12], wave: 1300, bend: 1.8, breath: 0.15, turn: 70 },
 };
 
 /** The elf's halo is the light itself, glowing a little (the owner, 24.12): brightest at her body and falling off evenly, moving slowly and always, with no puff to be seen; nothing of it by day. */
@@ -333,6 +353,11 @@ export class SmokeFlight {
   readonly wide: Float32Array;
   readonly turn: Float32Array;
   readonly shade: Float32Array;
+  /** 1 where the drawing is a trail's link and not a soft puff */
+  readonly link: Uint8Array;
+  /** the puffs behind the body, which hang between its legs when it goes up or down the screen, and how far they do so now, 0 to 1 */
+  private readonly behind: Uint8Array;
+  private low = 0;
   /** each puff's age, 0 to 1, and where it was born, from the body's place then, world px */
   readonly age: Float32Array;
   readonly bornX: Float32Array;
@@ -367,6 +392,8 @@ export class SmokeFlight {
     this.wide = new Float32Array(this.count);
     this.turn = new Float32Array(this.count);
     this.shade = new Float32Array(this.count);
+    this.link = new Uint8Array(this.count).fill(1, puffs);
+    this.behind = Uint8Array.from(Array.from({ length: puffs }, (_, i) => i).filter((i) => !inFront(air, i)));
     this.age = new Float32Array(puffs);
     this.bornX = new Float32Array(puffs);
     this.bornY = new Float32Array(puffs);
@@ -417,6 +444,42 @@ export class SmokeFlight {
     const tall = Math.max(1e-6, soles - top);
     this.stepPuffs(now, points, ox, oy, sx, sy, art, soles, tall, 1 - aside * (1 - R.close), 1 - pace * (1 - (R.going ?? 1)));
     if (R.trail) this.stepTrails(R.trail, now, points, ox, oy, sx, sy, art, fresh ? 1 : 1 - Math.exp(-dt / R.trail.root_ms), aside, pace);
+    if (R.trail && R.legs) {
+      const want = aside < 0.5 ? pace : 0;
+      this.low = fresh ? want : want + (this.low - want) * Math.exp(-dt / R.legs.turn);
+      this.stepLegs(R.legs, now, tall, art);
+    }
+  }
+
+  /** The puffs behind the body thin out, then the same drawings come back as wisps from the pelvis (the lowest trail's root), and the other way about: none is seen to jump. */
+  private stepLegs(L: LegRules, now: number, tall: number, art: number): void {
+    const wisps = this.low > 0.5;
+    const seen = Math.abs(this.low * 2 - 1);
+    const rx = this.rootX[this.rootX.length - 1]!;
+    const ry = this.rootY[this.rootY.length - 1]!;
+    for (let n = 0; n < this.behind.length; n++) {
+      const i = this.behind[n]!;
+      this.link[i] = wisps ? 1 : 0;
+      const j = Math.floor(n / L.links);
+      if (!wisps || j >= L.wisps.length) {
+        this.shade[i] = this.shade[i]! * (wisps ? 0 : seen);
+        continue;
+      }
+      const [side, end, share] = L.wisps[j]!;
+      const wave = now / L.wave + j * 0.37;
+      const long = share * tall * (1 - L.breath + L.breath * Math.sin(wave * Math.PI * 2));
+      const k = n % L.links;
+      const at = (u: number): number => (side + (end - side) * u) / art + ((L.bend * u) / art) * Math.sin((wave - u * 0.6) * Math.PI * 2);
+      const mid = (k + 0.5) / L.links;
+      const dx = at((k + 1) / L.links) - at(k / L.links);
+      const dy = long / L.links;
+      this.x[i] = rx + at(mid);
+      this.y[i] = ry + long * mid;
+      this.wide[i] = (L.across[0] + (L.across[1] - L.across[0]) * mid) / art;
+      this.long[i] = Math.hypot(dx, dy) * 2 + this.wide[i]! * 0.5;
+      this.turn[i] = Math.atan2(dy, dx);
+      this.shade[i] = (L.dark[0] + (L.dark[1] - L.dark[0]) * mid) * seen;
+    }
   }
 
   private stepPuffs(now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, soles: number, tall: number, close: number, going: number): void {

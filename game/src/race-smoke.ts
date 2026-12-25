@@ -167,9 +167,11 @@ export class RaceSmoke {
     f.step(now, src.x, src.y, points, ox, src.originY * src.frame.cutHeight, src.flipX ? -src.scaleX : src.scaleX, src.scaleY, ART);
     const dark = f.air.alpha * hour;
     for (let i = 0; i < f.count; i++) {
-      const alpha = f.shade[i]! * (i < f.puffs ? dark : hour);
+      const alpha = f.shade[i]! * (f.link[i] ? hour : dark);
       const img = s.imgs[i]!.setVisible(alpha > 0);
       if (alpha <= 0) continue;
+      // a puff that hangs as a wisp takes the link's drawing, of the same texture
+      if (!f.air.light && Number(img.frame.name) !== f.link[i]) img.setFrame(f.link[i]!);
       img
         .setPosition(src.x + f.x[i]!, src.y + f.y[i]!)
         .setScale(f.long[i]! / SIZE, f.wide[i]! / SIZE)

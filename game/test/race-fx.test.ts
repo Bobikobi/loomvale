@@ -199,6 +199,46 @@ describe('the skeleton smoke', () => {
     }
   });
 
+  test('up and down the screen the puffs behind it hang between its legs as wisps of three lengths, from the pelvis and off the ground; sideways and standing they are puffs', () => {
+    const wisps = (f: SmokeFlight): number[] => Array.from({ length: f.puffs }, (_, i) => i).filter((i) => f.link[i] === 1);
+    for (const vy of [1, -1]) {
+      const f = new SmokeFlight(SMOKE);
+      const at = go(f, 120, 0, vy);
+      go(f, 120, 0, vy, at, () => {
+        const mine = wisps(f);
+        expect(mine.every((i) => !inFront(SMOKE, i))).toBe(true);
+        const seen = mine.filter((i) => f.shade[i]! > 0);
+        expect(seen.length).toBe(SMOKE.legs!.wisps.length * SMOKE.legs!.links);
+        for (const i of seen) {
+          expect(up(f, i)).toBeLessThan(0.5);
+          expect(up(f, i)).toBeGreaterThan(0.05);
+          expect(Math.abs(f.x[i]! * 4)).toBeLessThan(8);
+        }
+      });
+    }
+    expect(new Set(SMOKE.legs!.wisps.map(([, , long]) => long)).size).toBe(3);
+    for (const vx of [0, 1]) {
+      const f = new SmokeFlight(SMOKE);
+      go(f, 120, vx, 0);
+      expect(wisps(f)).toEqual([]);
+    }
+  });
+
+  test('the puffs give way to the wisps and come back without a jump', () => {
+    const f = new SmokeFlight(SMOKE);
+    let was: { shade: number; link: number }[] | undefined;
+    const calm = (): void => {
+      const now = Array.from({ length: f.puffs }, (_, i) => ({ shade: f.shade[i]!, link: f.link[i]! }));
+      // a drawing changes from a puff to a link only while it is all but gone
+      if (was) now.forEach((d, i) => d.link !== was![i]!.link && expect(Math.min(d.shade, was![i]!.shade)).toBeLessThan(0.35));
+      was = now;
+    };
+    let at = go(f, 60, 1, 0, undefined, calm);
+    at = go(f, 60, 0, -1, at, calm);
+    at = go(f, 60, 0, 0, at, calm);
+    go(f, 60, 0, 1, at, calm);
+  });
+
   test('coming down the screen its trails begin under the breastbone', () => {
     const highest = (vy: number): number => {
       const f = new SmokeFlight(SMOKE);
@@ -259,7 +299,7 @@ describe('the skeleton smoke', () => {
         for (let x = -14; x <= 14; x += 2) {
           let clear = 1;
           for (let i = 0; i < f.count; i++) {
-            const puff = i < f.puffs;
+            const puff = f.link[i] === 0;
             // from the drawing's middle to the spot, along its length and across it
             const dx = x / 4 - f.x[i]!;
             const dy = -f.y[i]!;
