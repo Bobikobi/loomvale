@@ -12,7 +12,7 @@ import { readPng } from '../../tools/src/pngcache';
 import type { Pieces } from '../src/painted-pieces';
 import { silhouettePoints } from '../src/painted-silhouette';
 import type { StreamUnitMeta } from '../src/painted-stream';
-import { pointBox } from '../src/see-box';
+import { boxReaches, pointBox } from '../src/see-box';
 import { CUT_SIDES, cutSideCrosses, cutSidesOf } from '../src/see-cut-side';
 import { HiddenBody } from '../src/see-hidden';
 
@@ -59,7 +59,9 @@ function wants(i: number, x: number, y: number, body: HiddenBody, open: boolean,
   });
   const o = scene.objects[i]!;
   const cut = listed ? sides.get(i) : undefined;
-  const want = o.fy > y && n >= COVER && (body.now || (!!cut && (open || cutSideCrosses(cut, pointBox(pts), o.x0, o.y0, o.w, 1))));
+  const box = pointBox(pts);
+  const crosses = !!cut && cutSideCrosses(cut, box, o.x0, o.y0, o.w, 1);
+  const want = o.fy > y && boxReaches(box, o.x0, o.y0, o.w, o.h, 1) && ((n >= COVER && (body.now || crosses)) || (!!cut && open));
   body.settle(pts.map(([, py], k) => [POINTS[k]![0], y - py]));
   return want;
 }

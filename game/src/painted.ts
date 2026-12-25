@@ -6725,7 +6725,8 @@ export class PaintedMount {
         }
         // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
         const cut = o && this.cutSides.get(o.i);
-        if (n >= SEE_THROUGH.cover && (this.hidden.now || (cut && (this.seeMasks.has(s) || cutSideCrosses(cut, box, left, top, ow, ART))))) want = 1;
+        if (n >= SEE_THROUGH.cover && (this.hidden.now || (cut && cutSideCrosses(cut, box, left, top, ow, ART)))) want = 1;
+        else if (cut && this.seeMasks.has(s)) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
