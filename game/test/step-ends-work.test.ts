@@ -274,14 +274,16 @@ describe('a window opened during work', () => {
   function page(r: ReturnType<typeof rig>) {
     const layers: Layer[] = [];
     const nothing = () => undefined;
-    const ui = Object.assign(Object.create(UI.prototype) as object, { layers, root: new El(), waiting: new Map(), holdCheer: nothing, renderHud: nothing, runBandSoon: nothing, closeMinimap: nothing, setPrompt: nothing, runBand: nothing, toast: vi.fn() }) as unknown as UI & { panel(open: () => void): void };
+    const ui = Object.assign(Object.create(UI.prototype) as object, { layers, root: new El(), waiting: new Map(), holdCheer: nothing, renderHud: nothing, runBandSoon: nothing, closeMinimap: nothing, setPrompt: nothing, runBand: nothing, toast: vi.fn() }) as unknown as UI;
+    // the panel is the UI's own business: the test presses its button
+    const { panel } = ui as unknown as { panel(open: () => void): void };
     app.ui = ui;
     app.bundle = b;
     app.session = r.session;
     app.world = r.world as unknown as typeof app.world;
     return {
       open(window: (ui: UI) => void): El {
-        ui.panel(() => window(ui));
+        panel.call(ui, () => window(ui));
         expect(layers).toHaveLength(1);
         return layers[0]!.el as unknown as El;
       },
