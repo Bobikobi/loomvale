@@ -82,9 +82,10 @@ describe('the fight’s ring', () => {
     wolf.art = { lift: 5, sunk: 0 };
     world.drawRings({ state: pub, tick: night });
     expect(rings.at).toEqual([{ x: 100, y: 79, wide: RING.creature }]);
-    world.drawRings({ state: pub, tick: night + 1_999 });
+    // the swing is timed by the frame it was pressed on, 100 ms before this one
+    world.drawRings({ state: pub, tick: night - 100 + 1_999 });
     expect(rings.at).toHaveLength(1);
-    world.drawRings({ state: pub, tick: night + 2_000 });
+    world.drawRings({ state: pub, tick: night - 100 + 2_000 });
     expect(rings.at).toEqual([]);
     fight.dispose();
   });
