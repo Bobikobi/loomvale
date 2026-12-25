@@ -5830,7 +5830,8 @@ export class WorldScene extends Phaser.Scene {
     makeSensesTextures(this);
     // on a painted land drawn at the art pixel, on its grid, with its edge under it for the day; at the classic scale the 5 x 5 glint
     if (!app.painted) return { img: this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2) };
-    const make = (frame: string) => this.add.image(0, 0, 'senses-mote', frame).setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX);
+    // over the painted mist, as a wolf's eye is (`NIGHT_LAYERS`): the star leads into the mist and is never veiled by it
+    const make = (frame: string) => this.add.image(0, 0, 'senses-mote', frame).setOrigin(0).setDepth(NIGHT_LAYERS.eye).setScale(T / ART_PX);
     return { edge: make('edge'), img: make('star') };
   }
 
