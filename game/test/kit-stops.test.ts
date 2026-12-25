@@ -88,7 +88,6 @@ const SHUT_BEHIND = [
   'core/forest-mushrooms#5 at 10,22',
   'core/moon-reeds#0 at 10,24',
   'core/oak-trees#3 at 1,13',
-
   'core/oak-trees#11 at 11,19',
   'core/river-fish#0 at 8,2',
   'core/river-fish#1 at 10,1',
