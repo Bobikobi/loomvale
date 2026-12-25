@@ -5,7 +5,7 @@ import { Browser, sleep } from '../../game/e2e/cdp';
 import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { landIn, placeScript } from '../src/counter-record';
-import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM, STEP_MS } from '../src/stepped-clock';
+import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM } from '../src/stepped-clock';
 
 const [dist, out] = process.argv.slice(2) as [string, string];
 mkdirSync(out, { recursive: true });
@@ -31,6 +31,9 @@ try {
   await page.eval(placeScript(at));
   await landIn(page, at, 'the oak');
   await page.eval('(window.__painted.setMinute(720), 1)');
+  // 0.1 s a step, the longest the game takes whole: a step costs seconds on GitHub's software drawing
+  const STEP_MS = 100;
+  const t0 = Date.now();
   const run = async (ms: number): Promise<void> => { for (let t = 0; t < ms; t += STEP_MS) { await page.eval(`window.__step(${STEP_MS})`); await sleep(5); } };
   await run(1500);
   await closeBoxes(page);
@@ -43,7 +46,7 @@ try {
     const clip = { x: Math.max(0, Math.min(1920 - 760, Math.round(f.x - 380))), y: Math.max(0, Math.min(1080 - 640, Math.round(f.y - 440))), width: 760, height: 640, scale: 1 };
     const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip });
     writeFileSync(join(out, `${++n}-${name}.png`), Buffer.from(r.data, 'base64'));
-    console.log(`${name}: ${f.key}, the shade's alpha ${f.shade.join(' ')}`);
+    console.log(`${Math.round((Date.now() - t0) / 1000)} s ${name}: ${f.key}, the shade's alpha ${f.shade.join(' ')}`);
   };
   const till = (ms: number): string => `(() => { const s = window.__game.session; s.state.nodes[${JSON.stringify(id)}] = { ...(s.state.nodes[${JSON.stringify(id)}] ?? {}), readyAt: s.tick + ${ms} }; return 1; })()`;
   await shot('standing');
