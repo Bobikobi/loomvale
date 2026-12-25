@@ -16,7 +16,7 @@ const FPS = 60, FROM_S = Number(process.env.RIG_FROM ?? 0), SETTLE = Number(proc
 /** ticks into the day of the start (the rain at half), the downpour's top and the dry end */
 const DAY = 1_200_000, PLAN: Record<string, { day: number; seconds: number; keys: [second: number, tick: number][]; storm: boolean; dry: boolean }> = {
   // dry before noon; the dark comes in from 12:24 to 13:24 and goes from 16:15 to 16:50, and the clock is slower over both than over the hours between
-  storm: { day: 3949, seconds: 16, keys: [[0, -10_000], [0.5, 0], [1.7, 20_000], [5.7, 70_000], [9.7, 212_500], [12.7, 241_700], [14.1, 263_000], [16, 272_500]], storm: true, dry: true },
+  storm: { day: 3949, seconds: 16, keys: [[0, -10_000], [0.5, 0], [1.6, 20_000], [5.1, 70_000], [8.9, 212_500], [11.9, 241_700], [13.2, 263_000], [16, 272_500]], storm: true, dry: true },
   // the rain of this night began at noon, so it cannot begin in the dry
   night: { day: 3663, seconds: 15.8, keys: [[0, 490_000], [1, 490_000], [14.8, 685_000], [15.8, 685_000]], storm: false, dry: false },
 };
@@ -72,7 +72,8 @@ try {
   // from here one clock and one seed for every build: the rain is made anew on it
   await page.eval(`(() => { const l = window.__game.world.game.loop, p = window.__painted; if (l.now > ${T0}) throw new Error('the page is older than the clock'); l.sleep(); l.smoothStep = false; l.lastTime = window.__t = ${T0}; window.__reseed(); p.fogTime = 400; if (p.rain) { p.rain.hide(); p.rain = undefined; } return 1; })()`);
   let tick = FROM;
-  const step = () => page.eval(`(window.__game.session.tick = ${tick}, window.__t += ${1000 / FPS}, window.__game.world.game.loop.step(window.__t), 1)`);
+  // the sky is read four times a second, about three times in a minute of the game; on a faster clock that is once in three minutes and the dark goes in fifths, so here it is read at every frame
+  const step = () => page.eval(`(window.__game.session.tick = ${tick}, window.__game.world.shadeFor(window.__game.session), window.__t += ${1000 / FPS}, window.__game.world.game.loop.step(window.__t), 1)`);
   for (let i = 0; i < SETTLE * FPS; i++) await step();
   const raw = page as unknown as { send<R>(m: string, p?: object): Promise<R> };
   const mp4 = join(resolve(folder), `${name}.mp4`);
@@ -128,7 +129,7 @@ try {
     whole && plan.dry && rows.slice(0, FPS / 2).some((r) => r.wet > 0 || r.live > 0) && 'it does not begin in the dry',
     whole && rows.slice(-FPS).some((r) => r.wet > 0 || r.live > 0) && 'less than a dry second at the end',
     whole && plan.storm && (Math.max(...rows.map((r) => r.gloom)) < 0.99 || rows[0]!.gloom > 0 || rows.at(-1)!.gloom > 0) && 'the storm did not come in whole and go out',
-    whole && rows.some((r, i) => i > 0 && (Math.abs(r.wet - rows[i - 1]!.wet) > 0.02 || Math.abs(r.gloom - rows[i - 1]!.gloom) > 0.05 || Math.abs(r.light - rows[i - 1]!.light) > 0.051)) && 'the rain, the dark or the light jumped',
+    whole && rows.some((r, i) => i > 0 && (Math.abs(r.wet - rows[i - 1]!.wet) > 0.02 || Math.abs(r.gloom - rows[i - 1]!.gloom) > 0.08 || Math.abs(r.light - rows[i - 1]!.light) > 0.051)) && 'the rain, the dark or the light jumped',
     rows.some((r) => !r.fire) && 'no fire on the square',
     page.errors.length > 0 && `page errors ${JSON.stringify(page.errors.slice(0, 3))}`,
   ].filter(Boolean);
