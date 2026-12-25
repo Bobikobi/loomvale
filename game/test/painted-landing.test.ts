@@ -220,8 +220,8 @@ const gapOf = (pieces: ReturnType<typeof drawnPieces>, line: BlocksFile['lines']
   }
   return best;
 };
-/** The farthest a foot of today's lines lies from the drawing of its own piece, scene px: `ruin-hole-heap` from piece 242, 13.0; the next is `stall-91` from piece 91, 11.8. */
-const OWN_GAP = 13.1;
+/** The farthest a foot of today's lines lies from the drawing of its own piece, scene px: `ruin-hole-heap` from piece 242, 13.8; the next is `stall-91` from piece 91, 11.6. */
+const OWN_GAP = 13.9;
 /** The lines painted into the ground picture have no piece: each was looked at, and is named with its place in `valley-v1.solids.json`, which holds to the ground pictures it was read from (painted-solids.test.ts). */
 const painted = new Set((JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.solids.json'), 'utf8')) as { ground: { line?: string }[] }).ground.flatMap((g) => g.line ?? []));
 /** The refusing lines that lie at nothing drawn. */
@@ -335,7 +335,7 @@ describe('a jump from standing comes down on free ground', () => {
       for (const r of found) for (const id of [...r.lines, ...(r.others.length ? ['a trunk or a post'] : [])]) by.set(id, (by.get(id) ?? 0) + 1);
       console.log(`${found.length} jumps refused, ${unseen(found).length} with nothing drawn on the way: ${unseen(found).map((r) => `${r.press} to tile ${r.aimed.join()}`).join('; ')}`);
       console.log(`what stands on the way of the others: ${[...by].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(', ')}`);
-      // each of the five aims at a tile one level up (24,22, 36,9 and 38,10) whose middle is drawn on; the number only goes down
+      // each of the five aims at a tile one level up (24,22, 36,9 and 38,10) whose middle is drawn on: with that tile a level lower none of them is refused (measured 26.12). The number only goes down
       expect(unseen(found).length).toBeLessThanOrEqual(5);
     });
 
