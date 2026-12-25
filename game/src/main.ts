@@ -47,6 +47,7 @@ async function mountTrial(): Promise<void> {
 const perf = startPerf(query, settingsStorage());
 applyDisplay(document.documentElement, perf.settings);
 app.controls.setWalkPace(walkPaceOf(query, perf.settings.walkPace));
+app.controls.setHunted(() => (app.session?.state.player.chase ?? null) !== null);
 /** The title and, behind it, the game. */
 function start(): void {
   // the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow

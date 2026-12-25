@@ -498,6 +498,24 @@ describe('the calm way: the walk is what she does by herself', () => {
     expect(at(RUN_LEAVE - 0.01).gait).toBe('slow_walk');
   });
 
+  test('while a wolf hunts her Shift and the full push are the run, and the direction alone stays the walk', () => {
+    const { c, key } = hands();
+    c.setWalkPace('calm');
+    let hunted = true;
+    c.setHunted(() => hunted);
+    key('keydown', 'ArrowRight');
+    expect(c.ask().gait).toBe('slow_walk');
+    key('keydown', 'ShiftLeft');
+    expect(c.ask().gait).toBe('run');
+    hunted = false;
+    expect(c.ask().gait).toBe('walk');
+    key('keyup', 'ShiftLeft');
+    c.setStick([1, 0]);
+    expect(c.ask().gait).toBe('walk');
+    hunted = true;
+    expect(c.ask().gait).toBe('run');
+  });
+
   test('the brisk setting, a page with no choice, a figure with no calm walk and ?walk=old go as before', () => {
     for (const set of [(c: Controls) => c.setWalkPace('brisk'), () => undefined, (c: Controls) => { c.setWalkPace('calm'); c.setCalmDrawn(false); }]) {
       const { c, key } = hands();

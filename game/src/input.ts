@@ -96,6 +96,8 @@ export class Controls {
   private pace: WalkPace | undefined;
   /** whether the figure has a calm walk drawn: one that has none goes the brisk way */
   private calmDrawn = true;
+  /** whether a wolf hunts her: then the fast gait of the calm way is the run */
+  private isHunted: () => boolean = () => false;
   private walkCueHandlers = new Set<(cue: string) => void>();
   private handlers = new Set<(b: Button) => boolean | void>();
   private upHandlers = new Set<(b: Button) => void>();
@@ -233,6 +235,11 @@ export class Controls {
     this.tellWalk();
   }
 
+  /** Who answers whether she is hunted (the running session, main.ts). */
+  setHunted(fn: () => boolean): void {
+    this.isHunted = fn;
+  }
+
   /** The calm way is this player's own; `?walk=old` keeps the walk as it was. */
   private get offersCalm(): boolean {
     return this.pace === 'calm' && this.calmDrawn && this.mode !== 'old';
@@ -245,7 +252,7 @@ export class Controls {
 
   /** What Shift and the stick pushed fully give. */
   private fast(): Gait {
-    return this.calm ? 'walk' : 'run';
+    return this.calm && !this.isHunted() ? 'walk' : 'run';
   }
 
   private keyGait(): Gait {
