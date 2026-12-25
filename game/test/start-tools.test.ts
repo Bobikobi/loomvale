@@ -54,6 +54,7 @@ describe('the start\'s own tools', () => {
 
   test('the scene draws the stars whatever the hour and the senses', () => {
     const world = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
-    expect(world).toMatch(/this\.placeToolStars\(s, time\);/);
+    // right after the mist in the frame's step, under no condition
+    expect(world).toMatch(/const clears = this\.drawMist\(s, real\);\s*this\.placeToolStars\(s, time\);/);
   });
 });
