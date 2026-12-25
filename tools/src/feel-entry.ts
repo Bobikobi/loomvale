@@ -287,7 +287,7 @@ export interface EntryLog {
 }
 
 /** One run: a cold browser, a new game, then Continue on its save. Each log is handed to `keep` as its entry ends, so a fault in the second leaves the first. */
-export async function recordEntry(o: { dist: string; label: string; hold?: string }, keep: (log: EntryLog) => void): Promise<void> {
+export async function recordEntry(o: { dist: string; label: string; hold?: string; profile?: boolean }, keep: (log: EntryLog, profile?: unknown) => void): Promise<void> {
   const power = powerSource();
   const local = await serve(resolve(o.dist));
   let browser: Browser | undefined;
@@ -299,6 +299,11 @@ export async function recordEntry(o: { dist: string; label: string; hold?: strin
     for (const kind of ENTRY_KINDS) {
       const before = loadavg()[0]!;
       await open(page, url);
+      if (o.profile) {
+        await page.send('Profiler.enable');
+        await page.send('Profiler.setSamplingInterval', { interval: 500 });
+        await page.send('Profiler.start');
+      }
       if (kind === 'new') {
         await page.tap('.title-screen button', 'New game');
         await page.tap('.card.race', 'Human');
@@ -307,6 +312,7 @@ export async function recordEntry(o: { dist: string; label: string; hold?: strin
       await page.waitFor('!!window.__game && !!window.__game.session && window.__game.session.started', 'the character to wake', 120_000, false);
       await closeBoxes(page);
       await toAndFro(page);
+      const profile = o.profile ? (await page.send<{ profile: unknown }>('Profiler.stop')).profile : undefined;
       const renderer = await page.eval<string>(`(() => { const gl = window.__game.game.renderer.gl; const e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`);
       const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
       if (process.env.E2E_GPU === '1' && software) throw new EntryFault(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
@@ -316,8 +322,8 @@ export async function recordEntry(o: { dist: string; label: string; hold?: strin
       if (report.stepped === null) throw new EntryFault(`${kind}: she never moved, so the log is of a standing valley`);
       // a machine that got busy during the entry proves no milliseconds either
       const load = Number(Math.max(before, loadavg()[0]!).toFixed(2));
-      keep({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(local.url.length), recorded_at: new Date().toISOString() } });
-      console.log([`[${o.label}] ${kind}${o.hold ? `, hold=${o.hold}` : ''} (${renderer}, power ${power})`, ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
+      keep({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(local.url.length), recorded_at: new Date().toISOString(), ...(o.profile ? { profiled: true } : {}) } }, profile);
+      console.log([`[${o.label}] ${kind}${o.hold ? `, hold=${o.hold}` : ''} (${renderer}, power ${power})`, ...(o.profile ? ['under the profiler: the milliseconds are longer than a plain run\'s'] : []), ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
     }
   } finally {
     if (browser) await browser.close();

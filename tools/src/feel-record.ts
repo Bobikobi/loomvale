@@ -723,6 +723,8 @@ interface Args {
   entry: boolean;
   /** the game's own `?hold=` levers for an entry, so one build records its two ways */
   hold?: string;
+  /** an entry's CPU profile beside its log (`.cpuprofile`, Chrome's own format): which function a stop is made of */
+  profile?: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
@@ -741,10 +743,12 @@ export function parseArgs(argv: readonly string[]): Args | string {
     }
     else if (k === '--clouds') a.clouds = true;
     else if (k === '--entry') a.entry = true;
+    else if (k === '--profile') a.profile = true;
     else if (k === '--hold' && v && /^[\w,]+$/.test(v)) a.hold = argv[++i]!;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry [--hold LEVER,...]))`;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry [--hold LEVER,...] [--profile]))`;
   }
   if (a.entry && (a.clouds || named)) return 'bad use: --entry records the first seconds of a game, which have no --scene and no --clouds';
+  if (a.profile && !a.entry) return 'bad use: --profile goes with --entry';
   if (a.hold && !a.entry) return 'bad use: --hold goes with --entry (pnpm feel:split holds the levers of the route)';
   return a;
 }
@@ -765,9 +769,10 @@ export async function main(argv: readonly string[]): Promise<number> {
   for (let n = 1; n <= a.runs; n++) {
     try {
       if (a.entry) {
-        await recordEntry({ dist: a.dist, label: `entry #${n}`, hold: a.hold }, (log) => {
+        await recordEntry({ dist: a.dist, label: `entry #${n}`, hold: a.hold, profile: a.profile }, (log, profile) => {
           const file = a.out.replace(/(\.json)?$/, `-${log.kind}${a.runs === 1 ? '' : `-${n}`}.json`);
           writeFileSync(file, JSON.stringify(log));
+          if (profile) writeFileSync(file.replace(/\.json$/, '.cpuprofile'), JSON.stringify(profile));
           console.log(`[entry #${n}] -> ${file}`);
         });
         continue;

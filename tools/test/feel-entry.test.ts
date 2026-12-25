@@ -98,6 +98,8 @@ describe('feel:record --entry', () => {
   it('holds the game\'s levers, for the two ways of one build', () => {
     expect(parseArgs(['--entry', '--hold', 'nosheetqueue'])).toMatchObject({ entry: true, hold: 'nosheetqueue' });
     expect(parseArgs(['--hold', 'nosheetqueue'])).toContain('bad use');
+    expect(parseArgs(['--entry', '--profile'])).toMatchObject({ entry: true, profile: true });
+    expect(parseArgs(['--profile'])).toContain('bad use');
     expect(parseArgs(['--entry', '--hold', 'a&b=c'])).toContain('bad use');
   });
 
