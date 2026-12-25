@@ -6,9 +6,11 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { type Action, type Bundle, type State, makeWalkable, CAMP_SPOTS, placeCarcass, serialize } from '@game/kernel';
+import { type Action, type Bundle, type PublicState, type State, makeWalkable, CAMP_SPOTS, OWN_FIRE, placeCarcass, serialize } from '@game/kernel';
 
 import { app } from '../src/app';
+import { T } from '../src/config';
+import { carcassLooks } from '../src/carcass-look';
 import { WorldScene } from '../src/scenes/world';
 import { KeptPress } from '../src/kept-press';
 import { Session } from '../src/session';
@@ -418,4 +420,88 @@ test('a jump pressed during a craft and a direction 100 ms later: she is free, t
   expect(jumps).toHaveLength(1);
   expect(r.body.x).toBeLessThan((HER[0] - 1) * 64);
   expect(r.heard.filter((e) => ['craft', 'item', 'miss', 'xp'].includes(e))).toEqual([]);
+});
+
+describe('the land during work', () => {
+  /** A picture the layers can lay down: what is asked of it is kept, the rest is its own answer. */
+  const picture = () => {
+    const seen = { visible: true, scale: 1, alpha: 1 };
+    const img: Record<string, unknown> = {
+      seen, width: 64, height: 64, texture: { key: '' },
+      setVisible(v: boolean) { seen.visible = v; return self; },
+      setScale(v: number) { seen.scale = v; return self; },
+      setAlpha(v: number) { seen.alpha = v; return self; },
+      getData: () => undefined,
+    };
+    const self: unknown = new Proxy(img, { get: (t, key) => key in t ? t[key as string] : () => self });
+    return self as { seen: typeof seen };
+  };
+
+  /** The rig's scene with the things of the land it draws: the camp's fire, the mend's picture, her own fire, and what lies dressed. */
+  function land(r: ReturnType<typeof rig>) {
+    const camp = picture();
+    const restored: string[] = [];
+    const lain: { id: number; scale: number }[] = [];
+    const own = { spr: picture(), flame: picture(), nightLight: picture(), air: [], own: undefined, stage: 'out', answerAt: -Infinity, fedAt: -Infinity, answer: {}, lit: '', unlit: '', baseDepth: 0 };
+    const none = { refresh() { /* not looked at here */ } };
+    const world = Object.assign(r.world, {
+      night: 0, fires: new Map([[OWN_FIRE, own]]), lampPosts: [], fireSide: [], effects: { has: () => false }, ringFires: new Map(), campArt: new Map([['core/campfire', camp]]), campLit: new Set<string>(),
+      campCycles: new Map(), embers: new Map(), campGlows: new Map(), campLights: new Map(), restoreArt: new Map(), stormLamps: 0, stormAhead: false,
+      tweens: { killTweensOf() { /* none run here */ }, add() { /* none run here */ } }, refreshNodes() { /* not looked at here */ }, refreshGlints() { /* not looked at here */ },
+      fireCasts: () => false, campfireFlame: () => undefined, piles: none, stones: none, snares: none, packs: none,
+      carcasses: { refresh(state: PublicState, tick: number) { lain.splice(0, lain.length, ...carcassLooks(b, state, tick).map(({ id, scale }) => ({ id, scale }))); } },
+    }) as unknown as { refresh(): void; fires: Map<string, { stage: string }>; campLit: Set<string>; fireLights(s: Session): unknown[] };
+    app.painted = { placesRestored: (ids: string[]) => { restored.splice(0, restored.length, ...ids); }, hearthBuilt: () => undefined, holdsWalk: () => false, hold: new Set() } as unknown as typeof app.painted;
+    r.session.on('change', () => world.refresh());
+    return () => {
+      // the beat of a quarter second, and whatever the state's own changes redrew
+      world.refresh();
+      return JSON.stringify({ fire: world.fires.get(OWN_FIRE)!.stage, camp: [...world.campLit], mended: restored, lain });
+    };
+  }
+  const half = (r: ReturnType<typeof rig>, ms: number) => { for (const end = r.session.tick + ms / 2; r.session.tick < end;) r.frame(); };
+
+  test.each(['kindle', 'dress', 'build', 'restore'] as const)('a %s half done draws the land as before it, across an hour that turns too; a step leaves it so, and the end shows it done', (verb) => {
+    const r = rig();
+    const drawn = land(r);
+    const before = drawn();
+    const ms = begin(r, verb);
+    expect(drawn(), 'as it begins').toBe(before);
+    half(r, ms);
+    // what an hour's turn or a bite does: the state is read again half way
+    (r.session as unknown as { emit(e: 'change', p: undefined): void }).emit('change', undefined);
+    expect(drawn(), 'half way').toBe(before);
+    way = [-1, 0];
+    r.frame();
+    expect(r.session.busy).toBe(false);
+    expect(drawn(), 'after a step').toBe(before);
+
+    way = [0, 0];
+    const whole = rig();
+    const shows = land(whole);
+    begin(whole, verb);
+    while (whole.session.busy) whole.frame();
+    whole.frame();
+    expect(shows(), 'at the end').not.toBe(before);
+  });
+
+  test('a fire being laid does not crackle until it burns', () => {
+    const r = rig();
+    const world = Object.assign(r.world, { player: { x: 12.5 * T, y: 13 * T }, crackleGain: () => 1, fires: new Map(), fireAnswers: false, hearThreats: () => undefined }) as unknown as { hearPlace(s: Session): void; crackle: { level: number } };
+    const heard = () => { world.hearPlace(r.session); return world.crackle.level; };
+    const ms = begin(r, 'kindle');
+    expect(heard()).toBe(0);
+    half(r, ms);
+    expect(heard()).toBe(0);
+    while (r.session.busy) r.frame();
+    r.frame();
+    expect(heard()).toBeGreaterThan(0);
+  });
+
+  test('neither door draws the land past `shownOf`', () => {
+    const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    for (const file of ['scenes/world.ts', 'play3d/world3d.ts']) {
+      expect(read(file).match(/(firesideAt|soundscape|fireStage|fireBurns|questTargets|mistClears)\(this\.b, s\.state|carcasses\S*\.refresh\(s\.state/g), file).toBeNull();
+    }
+  });
 });

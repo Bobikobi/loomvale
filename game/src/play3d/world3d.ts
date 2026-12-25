@@ -57,7 +57,7 @@ import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
 import { createScenery, groundY, modelOf, standalone, walkY, WATER_Y, type MapData, type Places, type Scenery } from './scenery';
-import type { GameSession } from '../session-surface';
+import { shownOf, type GameSession } from '../session-surface';
 import { stoneView } from '../stone';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
@@ -659,7 +659,7 @@ export class World3D implements WorldView {
   private async refresh(): Promise<void> {
     const s = this.session;
     if (!s) return;
-    const p = s.state.player;
+    const p = shownOf(s).player;
     for (const [id, art] of this.restoreArt) {
       // the old bridge is whole from the wake: the first fire's reward only opens the story the stone tells
       const done = p.restored.includes(id) || id === 'core/old-bridge';
@@ -817,7 +817,7 @@ export class World3D implements WorldView {
 
   /** A few yellow lights over every target of the first open step of the main task, so the next place to go reads from the map itself. */
   private refreshGlints(s: GameSession): void {
-    const targets = questTargets(this.b, s.state, s.tick);
+    const targets = questTargets(this.b, shownOf(s), s.tick);
     const k = JSON.stringify(targets);
     if (k === this.glintKey) return;
     this.glintKey = k;
@@ -934,7 +934,7 @@ export class World3D implements WorldView {
       this.showSignatures(s);
       const air = this.air.read(s);
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
+      this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
       sound.weather(rainAnswer(air.rain), wind, false, nature);
     }
@@ -1082,7 +1082,7 @@ export class World3D implements WorldView {
 
   /** The lantern burns around the player while they are out in the night it was lit for; in town, by a camp or by day it is out. */
   private placeLantern(s: GameSession): void {
-    const lit = this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
+    const lit = this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
     const flicker = 0.5 + 0.5 * Math.sin(this.ambientTime * 5.8) * Math.sin(this.ambientTime * 2.4);
     this.scenery.lantern.intensity = lit ? 14 + 4 * flicker : 0;
   }
