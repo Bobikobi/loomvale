@@ -348,15 +348,15 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
 
 /**
  * A film must be recorded in the game a player has. A page that names `painted=` keeps its own query whole and loses the game's defaults
- * (`paintedQuery`, game/src/trial.ts), so it has to carry `seethrough=1` and `base=1` itself; any other page gets them, unless its own
- * `seethrough` comes first and turns it off. A meta says its page in `query` or `url`, or `none: <why>` for a clip that was not recorded in the
+ * (`paintedQuery`, game/src/trial.ts), so it has to carry `seethrough=1` itself, and `base=1` when its land is valley-v1 (another land stands on
+ * no map of its own; a page that names no land is valley-v1). A page without `painted=` gets both, unless its own value comes first and turns it off. A meta says its page in `query` or `url`, or `none: <why>` for a clip that was not recorded in the
  * game (a sheet, a render). Neither fails: a film whose page is unknown is the one this check is for.
  */
 export function checkPlayerDefaults(meta: ClipMeta | undefined): Check[] {
   if (!meta) return [];
   const texts = [meta.query, meta.url].filter((t): t is string => typeof t === 'string');
   const source = `${at('game/src/trial.ts', 'export const PAINTED_DEFAULT')}, presenceOf`;
-  const bar = 'the page a player has: the see-through on, and on a painted= page the valley as the land (base=1)';
+  const bar = 'the page a player has: the see-through on, and on valley-v1 the valley as the land (base=1)';
   if (!texts.some(nonBlank)) return [{ id: 'player-defaults', pass: false, value: 'no page in the meta: write `query` (or `url`) as the page the clip was recorded on, or "none: <why>" for a clip not recorded in the game', bar, source }];
   const add = new Set<string>();
   const none: string[] = [];
@@ -371,7 +371,8 @@ export function checkPlayerDefaults(meta: ClipMeta | undefined): Check[] {
     const q = new URLSearchParams(search);
     const { seeThrough, base } = presenceOf(search);
     if (!seeThrough && (q.has('painted') || q.has('seethrough'))) add.add('seethrough=1');
-    if (!base && (q.has('painted') || q.has('base'))) add.add('base=1');
+    const valley = (q.get('painted') || 'valley-v1') === 'valley-v1';
+    if (!base && valley && (q.has('painted') || q.has('base'))) add.add('base=1');
   }
   if (add.size === 0 && none.length > 0 && none.length === texts.filter(nonBlank).length) return [{ id: 'player-defaults', pass: true, info: true, value: none[0]!, bar, source }];
   return [{ id: 'player-defaults', pass: add.size === 0, value: add.size === 0 ? 'as a player has it' : `add ${[...add].join(' and ')} to the page's query (before any other value of the same key)`, bar, source }];

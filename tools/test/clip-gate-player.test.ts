@@ -27,6 +27,13 @@ describe('player-defaults: a film is recorded in the game a player has', () => {
     expect(one({ query: '?painted=valley-v1' }).value).toContain('seethrough=1 and base=1');
   });
 
+  test('base=1 is owed on valley-v1 alone: another land passes without it, and a page that names no land is the valley', () => {
+    expect(one({ query: '?debug&painted=pond-v1&seethrough=1' }).pass).toBe(true);
+    expect(one({ query: '?debug&painted=pond-v1' }).value).not.toContain('base=1');
+    expect(one({ query: '?debug&painted=valley-v1&seethrough=1' }).value).toContain('add base=1');
+    expect(one({ query: '?debug&painted=&seethrough=1' }).value).toContain('add base=1');
+  });
+
   test('the first value of a key wins, as in the game', () => {
     expect(one({ query: '?debug&seethrough=0' }).pass).toBe(false);
     expect(one({ query: '?debug&base=0' }).value).toContain('add base=1');
