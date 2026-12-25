@@ -50,7 +50,10 @@ const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
 
 let base: Bundle;
 let state: State;
+/** the kernel's rule for a hop's landing: a solid thing shuts its whole tile */
 let walkable: ReturnType<typeof makeWalkable>;
+/** the painted land's walk, the game's and the server's: a solid thing stops her at its foot and its tile stays open */
+let ground: ReturnType<typeof makeWalkable>;
 let stands: (x: number, y: number) => boolean;
 let open: Open;
 /** every tile the map lets her stand on whose middle is in a block */
@@ -61,7 +64,8 @@ beforeAll(() => {
   if (!r.ok) throw new Error(r.error);
   state = r.state;
   walkable = makeWalkable(base);
-  stands = (x, y) => walkable(x, y, state.player);
+  ground = makeWalkable(base, true);
+  stands = (x, y) => ground(x, y, state.player);
   open = (x, y) => stands(x, y);
   blocked = [];
   for (let y = 0; y < base.map.height; y++) for (let x = 0; x < base.map.width; x++) if (stands(x, y) && shut(x, y)) blocked.push([x, y]);
@@ -87,6 +91,8 @@ describe('a hop never sets her down in a drawn foot line', () => {
 
   test.each(INSIDE)('%i,%i, inside %s: the key aimed there, and now finds nothing to land on', (x, y) => {
     const hops = hopsTo([x, y]);
+    // a solid thing on the tile (the arch's east post on 22,11) keeps every hop off it already
+    if (!walkable(x, y, state.player)) return expect(hops).toEqual([]);
     // without the landing's test the key aims at the tile from a tile beside it: that hop set her down inside the line
     expect(hops.length).toBeGreaterThan(0);
     for (const { from, facing } of hops) expect(aim(from, facing, shut), `from ${from} facing ${facing}`).toBeUndefined();
@@ -123,7 +129,7 @@ describe('a tile the session hands back is left for the nearest clear one her ow
   /** the scene's walk rule for a body on `at` (`World.canWalk`): the kernel's tiles, and its height rule for a step between two of them */
   const walkRule = (at: Tile): Open => {
     const s = { pos: [at[0], at[1]] as [number, number], tick: 0, state };
-    return (x, y, from) => canEnter(base, walkable, new Map(), s, x, y, from, true);
+    return (x, y, from) => canEnter(base, ground, new Map(), s, x, y, from, true);
   };
   /** what a server answers to the step out from `at`: the kernel with its travel rule on (G56), no time passed since she was set there */
   const taken = (at: Tile, to: readonly [number, number]) =>

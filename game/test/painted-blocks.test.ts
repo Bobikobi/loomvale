@@ -576,10 +576,8 @@ describe('nothing the game needs lies inside a closed ring', () => {
       return false;
     };
     // a solid prop is a thing she cannot stand on or in anyway (a rubble heap, a hazard): inside a ring it loses nothing she can walk to
-    // the two lamps by the arch burn by the hour and nobody uses them: the stone ring round the column holds their light, not a thing to reach
-    const LAMPS = ['core/arch-bowl-west', 'core/arch-bowl-east'];
     for (const r of rings) {
-      for (const p of (map.props as { id?: string; sprite: string; x: number; y: number; w: number; h: number; solid?: boolean }[]).filter((q) => !q.solid && !LAMPS.includes(q.id ?? ''))) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: prop ${p.id ?? p.sprite} ${x},${y}`);
+      for (const p of (map.props as { id?: string; sprite: string; x: number; y: number; w: number; h: number; solid?: boolean }[]).filter((q) => !q.solid)) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) if (tileIn(x, y, r.poly)) inRing.push(`${r.id}: prop ${p.id ?? p.sprite} ${x},${y}`);
       for (const s of map.stones.spots as { x: number; y: number; kind: string }[]) if (tileIn(s.x, s.y, r.poly)) inRing.push(`${r.id}: stone ${s.kind} ${s.x},${s.y}`);
       if (tileIn(map.spawn.x, map.spawn.y, r.poly)) inRing.push(`${r.id}: spawn`);
     }
