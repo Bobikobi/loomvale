@@ -26,8 +26,7 @@ break the world for me? Objects are one case, not the whole job.
   kit. CI warns (a notice, not a failed check, for now) when a pull request adds or changes such a picture under
   `content/kit/` and its body has no line `Player eye: <your verdict>` (tools/src/pr-rules.ts; AGENTS.md, the stage table).
 - On request, over any picture: a play screenshot, a scene, a trial sheet, "does this make sense".
-- The 3D game at `/play3d/` draws no held clips today: say "3D: not applicable" in the pull request until it does;
-  then the same questions are asked of its stills.
+- The 3D game at `/play3d/` is locked (the owner, 2026-12-24): a clip is not carried to it; say "3D: not applicable" in the pull request.
 
 ## What you are given
 

@@ -36,13 +36,13 @@ describe('the steady air of a day', () => {
 
   test('a clear day and no sky at all leave the valley as it was, under the day\'s own cloud', () => {
     for (const [sky, own] of [['clear', card(1200, 1400)], [undefined, undefined]] as const) {
-      expect(air(sky, own)).toEqual({ cloud: CLOUD_BUCKETS[cloudBucket(cloudCover(0))], rain: 0, charge: 0, light: 1, mist: 0 });
+      expect(air(sky, own)).toEqual({ cloud: CLOUD_BUCKETS[cloudBucket(cloudCover(0))], rain: 0, charge: 0, gloom: 0, light: 1, mist: 0 });
       for (const fog of [0, 0.3, 1]) expect(bankFog(fog, 0, 1)).toBe(fog);
     }
   });
 
   test('rain is the whole sky\'s cloud, at the card\'s share of the decided drops', () => {
-    expect(air('rain', card(1200, 1000))).toEqual({ cloud: CLOUD_BUCKETS.at(-1), rain: 1.2 * FULL_RAIN, charge: 1, light: OVERCAST, mist: 0 });
+    expect(air('rain', card(1200, 1000))).toEqual({ cloud: CLOUD_BUCKETS.at(-1), rain: 1.2 * FULL_RAIN, charge: 1, gloom: 0, light: OVERCAST, mist: 0 });
     expect(air('rain')).toMatchObject({ rain: FULL_RAIN, charge: 1 });
     expect(air('rain', card(600, 1000)).charge).toBe(0);
   });

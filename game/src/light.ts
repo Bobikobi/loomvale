@@ -588,8 +588,9 @@ export function lampLights(
   view: { x: number; y: number; width: number; height: number },
   seed: number = 41,
   kind: 'lamp' | 'window' = 'lamp',
+  storm: number = 0,
 ): { x: number; y: number; kind: 'lamp' | 'window'; seed: number; share: number; high: number; of?: number; glass?: readonly [number, number] }[] {
-  const share = Math.round(poolAt(minute, kind) * 20) / 20;
+  const share = Math.round(poolAt(minute, kind, storm) * 20) / 20;
   if (share <= 0) return [];
   // the pool's radius at the flame's widest (a lamp's glass holds it still today), art px to world px
   const reach = lightNow(PAINTED_LIGHTS[kind], FLAME_LEVELS).radius / 4;
@@ -605,8 +606,8 @@ export function lampLights(
  * The night pool's lit windows now (track #1204): a lit window is one more kind of the night pool, read as a lamp is (GATES.window, none by day), its pool on the ground in front of
  * its wall and its light at the glass's height. Drawn under the sprites like every night pool, so a body standing in it is lit by its own normal map and the pool is not painted over it.
  */
-export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x: number; y: number; width: number; height: number }): ReturnType<typeof lampLights> {
-  return lampLights(windows, minute, view, 71, 'window');
+export function windowLights(windows: readonly Lamp[], minute: Minute, view: { x: number; y: number; width: number; height: number }, storm: number = 0): ReturnType<typeof lampLights> {
+  return lampLights(windows, minute, view, 71, 'window', storm);
 }
 
 /**
@@ -619,13 +620,13 @@ export function houseWindowLights(
   view: { x: number; y: number; width: number; height: number },
   seed: number,
   dawn: number = HOUSE_NIGHT.dawn,
+  storm: number = 0,
 ): ReturnType<typeof lampLights> {
-  const gate = poolAt(minute, 'window');
-  if (gate <= 0) return [];
+  if (poolAt(minute, 'window', storm) <= 0) return [];
   const reach = lightNow(PAINTED_LIGHTS.window, FLAME_LEVELS).radius / 4;
   const out: ReturnType<typeof lampLights> = [];
   for (const [k, l] of windows.entries()) {
-    const share = Math.round(gate * (l.own ?? houseLit(l.house, minute, seed, l.rank, dawn)) * 20) / 20;
+    const share = Math.round(houseShare(l.house, minute, seed, l.rank, dawn, storm, l.own) * 20) / 20;
     if (share <= 0) continue;
     const near = l.x > view.x - reach && l.x < view.x + view.width + reach && l.y > view.y - reach && l.y < view.y + view.height + reach;
     // `of`: the house that draws the window, which its light lights as its own, bounded (pool-casters.ts readyLights), below its glass's top (`glass`, its half size)
@@ -667,8 +668,11 @@ export function noonBound(kind: PaintedLightKind): boolean {
   return kind === 'lamp' || kind === 'window';
 }
 
-/** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night. */
-export function poolAt(minute: Minute, kind: LightKind): number {
+/** How strongly a kind of light paints its pool at a minute of the day, 0 by day to 1 at night; `storm` is the share a dark storm by day lights it with (storm-light.ts stormShare). */
+export function poolAt(minute: Minute, kind: LightKind, storm: number = 0): number {
+  return Math.max(storm, gateAt(minute, kind));
+}
+function gateAt(minute: Minute, kind: LightKind): number {
   const g = GATES[kind];
   const m = ((minute % MINUTES) + MINUTES) % MINUTES;
   if (m >= g.full || m < g.fade) return 1;
@@ -677,9 +681,9 @@ export function poolAt(minute: Minute, kind: LightKind): number {
   return 0;
 }
 
-/** Whether any of the night's own lights (GATES) has its hour now: from the fires' 16:30 to their 07:30. */
-export function poolHour(minute: Minute): boolean {
-  return (Object.keys(GATES) as LightKind[]).some((kind) => poolAt(minute, kind) > 0);
+/** Whether any of the night's own lights (GATES) has its hour now, from the fires' 16:30 to their 07:30, or a dark storm by day lights them. */
+export function poolHour(minute: Minute, storm: number = 0): boolean {
+  return storm > 0 || (Object.keys(GATES) as LightKind[]).some((kind) => poolAt(minute, kind) > 0);
 }
 
 /**
@@ -755,6 +759,12 @@ export function houseLit(id: string, minute: Minute, seed: number, rank?: HouseR
   const t = houseMinutes(id, seed, rank, dawn);
   const span = (a: number, b: number): number => Math.max(0, Math.min(1, (m - a) / N.fade, (b - m) / N.fade));
   return Math.max(span(t.on, t.out), t.again ? span(t.again[0], t.again[1]) : 0);
+}
+
+/** What a house's windows show at a minute: the hour's window gate times the house's own share (`own`, where the one who lives there gives it), and in a dark storm by day (`storm`) every house's at least that, whatever its own minutes. */
+export function houseShare(id: string, minute: Minute, seed: number, rank?: HouseRank, dawn: number = HOUSE_NIGHT.dawn, storm: number = 0, own?: number): number {
+  const gate = poolAt(minute, 'window');
+  return Math.max(storm, gate > 0 ? gate * (own ?? houseLit(id, minute, seed, rank, dawn)) : 0);
 }
 
 /** The game minutes a sleeping house's fire takes to burn down, and to draw again at the land's dawn (30 are 25 s of play). */
