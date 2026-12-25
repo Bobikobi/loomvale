@@ -1,0 +1,121 @@
+{
+  "id": "feat-race-halo-20261225T230137-99c1",
+  "kind": "stills",
+  "ref": "feat/race-halo",
+  "sha": "5f525943bdf8f227d93ecefad48b01c8c6b8f15f",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "elf-stone-today",
+        "at": [
+          23,
+          23
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "elf",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "racefx=a",
+          "elflight=0.297",
+          "elfskin=6",
+          "fineline=today"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "elf-stone-fine",
+        "at": [
+          23,
+          23
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "elf",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "racefx=a",
+          "elflight=0.297",
+          "elfskin=6",
+          "fineline=1"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "elf-stone-thin",
+        "at": [
+          23,
+          23
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "elf",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "racefx=a",
+          "elflight=0.297",
+          "elfskin=6",
+          "fineline=0.5"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "elf-stone-none",
+        "at": [
+          23,
+          23
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "elf",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "racefx=a",
+          "elflight=0.297",
+          "elfskin=6",
+          "fineline=none"
+        ],
+        "hold": [],
+        "moving": false
+      }
+    ]
+  }
+}
