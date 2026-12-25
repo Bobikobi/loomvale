@@ -6,6 +6,7 @@ import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { landIn, placeScript } from '../src/counter-record';
 import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM } from '../src/stepped-clock';
+import { TWEEN_PIN } from '../src/pixel-compare';
 
 const [dist, out] = process.argv.slice(2) as [string, string];
 mkdirSync(out, { recursive: true });
@@ -35,7 +36,10 @@ try {
   const STEP_MS = 100;
   const t0 = Date.now();
   const run = async (ms: number): Promise<void> => { for (let t = 0; t < ms; t += STEP_MS) { await page.eval(`window.__step(${STEP_MS})`); await sleep(5); } };
-  await run(1500);
+  await run(500);
+  // the game's tweens read Date.now, which the frozen clock sets back: without this the falling trunk never falls
+  await page.eval(TWEEN_PIN);
+  await run(1000);
   await closeBoxes(page);
   let n = 0;
   const shot = async (name: string): Promise<void> => {
