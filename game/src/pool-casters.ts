@@ -521,7 +521,7 @@ function shadeOf(r: CasterRaster, foot: number, sx: number, sy: number, n: Float
  * The texels on a painted piece's rim, `width` rings deep: an opaque texel with a side (left, right, up or down) on a clear texel, off the raster, or on an outer ring. A painted
  * land's piece is cut from the painting with a pixel or two of what was painted round it (the ground, a halo: the valley lamps' outermost pixel is drawn twice as pale as the
  * dark outline inside it, 13.12 probe): lit as the body, that pixel took the body's light and showed as a pale line round the silhouette (the owner's ring round the valley's
- * lamps, 13.12 22:05). The pool leaves the rim the ground's light. `into` is reused when large enough.
+ * lamps, 13.12 22:05). The pool leaves a built piece's rim the ground's light (hasRim). `into` is reused when large enough.
  */
 export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Uint8Array {
   const { w, h, mask } = r;
@@ -540,6 +540,12 @@ export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Ui
   }
   return rim;
 }
+
+/**
+ * Whether a piece of the painting keeps the ground's light on its rim (rimOf): what is built or lies there (`built`, a lamp, a house, a stone), never a plant. The wood's trees are cut from the painting along
+ * straight lines where two of them meet, so by a dark crown the ground's light stood on each cut as a bright line across the leaves (24.12). The one answer the CPU's fill, the card's and their check read.
+ */
+export const hasRim = (maps: { full?: boolean }, built: boolean | undefined): boolean => maps.full === true && built === true;
 
 /** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
 const PIECE_RIM = 2;
