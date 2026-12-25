@@ -245,7 +245,7 @@ export class UI {
     return this.layers.length > 0 || this.titleOpen;
   }
 
-  /** Opens a panel that reads the state: work under way is taken back first, so it never shows what will not stay. */
+  /** Opens a panel. A unit gathered or dug is taken back first; a craft, a build, a fire's laying, a mend or a dressing waits under it, so a panel reads `shownOf`, never the raw state: it must not show what a step can still take back. */
   private panel(open: () => void): void {
     app.world?.dropWork();
     open();
