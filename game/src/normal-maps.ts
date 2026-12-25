@@ -7,10 +7,10 @@
  * When it comes it serves both lights: the day's sun reads it as the texture's normal data (Phaser's lights pipeline samples it at the frame's own coordinates, so half the
  * size is the same picture), and the night's pool reads its pixels and the sheet's alpha (painted-pool.ts casters, pool-casters.ts).
  */
-import { keepAlpha, WHOLE_PX } from './sheet-alpha';
 import type * as Phaser from 'phaser';
 
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
+import { keepAlpha, WHOLE_PX } from './sheet-alpha';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
