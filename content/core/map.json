@@ -1381,6 +1381,7 @@
         "solid": true,
         "hazard": {
           "kind": "predator",
+          "reach": 1,
           "window": [
             "night"
           ]
@@ -2777,7 +2778,7 @@
             "fall_from": 550
           },
           "storm": {
-            "rain": 1000,
+            "from": 500,
             "share": 333
           },
           "night": {
@@ -2818,7 +2819,7 @@
             "deck": 900
           },
           "rain": {
-            "peak_min": 550
+            "peak_min": 300
           },
           "mist": {
             "after_rain": 250

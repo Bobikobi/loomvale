@@ -415,6 +415,8 @@ export class PaintedThreads {
   private shown = true;
   /** the frame and the camera whose shared shader settings are already on the program (the lean draw) */
   private drawn?: { frame: number; context: object; camera: object };
+  /** counts each time the threads that can cut a body were made anew (grass-rise.ts reads a standing body's cut again only then) */
+  cutV = 0;
   /** the feet's edges already found, by body; emptied when the threads change */
   private readonly edges = new Map<string, ReturnType<typeof threadEdge>>();
   private slots: (Chunk | undefined)[] = [];
@@ -706,6 +708,7 @@ export class PaintedThreads {
       this.made.set(was.key, was);
     }
     this.edges.clear();
+    this.cutV++;
     if (!placed && ((chunk?.front.length ?? 0) || (was?.front.length ?? 0))) this.dirty = true;
   }
 
@@ -781,6 +784,7 @@ export class PaintedThreads {
     if (before.size !== chunk.before.size || [...before].some(([k, ground]) => chunk.before.get(k) !== ground)) {
       chunk.before = before;
       this.edges.clear();
+      this.cutV++;
     }
     this.fronts(chunk);
     return true;
@@ -1084,6 +1088,7 @@ export class PaintedThreads {
       this.made.clear();
       this.job = undefined;
       this.edges.clear();
+      this.cutV++;
       this.dirty = true;
     }
     const i0 = Math.floor((vx - MARGIN) / CHUNK.w);

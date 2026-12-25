@@ -1,11 +1,11 @@
 /** The wet ground's picture side: which texels are written, when nothing is, and which ground a patch is. */
 import { describe, expect, test } from 'vitest';
 import ground from '../painted/valley-v1.ground.json';
-import { WetField, lowAt, patchAt, type RainDays, type WetKind } from '../src/wet-core';
+import { WetField, lowAt, patchAt, wholeDay, type RainDays, type WetKind } from '../src/wet-core';
 import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
 
 const DAY = 1_200_000;
-const RAIN: RainDays = { dayMs: DAY, strength: (d) => (d === 1 ? 1 : 0) };
+const RAIN: RainDays = { dayMs: DAY, falls: (d) => wholeDay(d === 1 ? 1 : 0, DAY) };
 const LAND = { x: 0, y: 0, w: 60, h: 40 };
 const VIEW: PatchView = { x: 4, y: 4, w: 24, h: 16 };
 
@@ -132,7 +132,7 @@ describe('the kind of a patch', () => {
 describe('each region keeps its own sky', () => {
   const names = patchRegions(7, LAND, (x) => (x < 15 ? 'west' : 'east'));
   const land = (rainOf: (id: string) => RainDays): RegionWetField => new RegionWetField(7, LAND, names, () => 'stone', () => 0, rainOf);
-  const DRY: RainDays = { dayMs: DAY, strength: () => 0 };
+  const DRY: RainDays = { dayMs: DAY, falls: () => [] };
 
   test('one sky over all of them is the one field', () => {
     const one = field();

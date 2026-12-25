@@ -5,9 +5,9 @@ import { describe, expect, test } from 'vitest';
 import params from '../../content/core/params.json';
 import {
   BEAT_MS,
-  DOSE_FULL,
   DRY_OUT,
   FAINTEST,
+  RUN_DAYS,
   LOW_CELL,
   PATCHES_PER_TILE,
   STRONGEST,
@@ -17,15 +17,23 @@ import {
   lowAt,
   patchAt,
   puddleOf,
-  walkBound,
   weatherAt,
   wetnessOf,
+  wholeDay,
   type RainDays,
   type WetKind,
   type WetPatch,
 } from '../src/wet-core';
+import { airCard, fallsOf } from '../src/air';
+import { loadBundle } from '../../tools/test/helpers/world';
 
 const DAY = 1_200_000;
+const BUNDLE = loadBundle();
+const CARD = airCard(BUNDLE.map.cards!.find((c) => c.id === BUNDLE.map.card)!);
+/** a day's draw, well spread */
+const DRAWS = (n: number): number => Math.imul(n + 1, 0x9e3779b1) >>> 0;
+/** two spells in one day, a gap between them in which some of the ground pales */
+const SPELLS = [{ from: 0, to: 200_000, strength: 1 }, { from: 200_000, to: 320_000, strength: 0.6 }, { from: 600_000, to: 800_000, strength: 1.4 }];
 const SEC = 1000;
 const SEEDS = [1, 7, 42, 1307, 90210];
 /** one screen: 30 x 17 tiles */
@@ -33,7 +41,7 @@ const W = 30 * PATCHES_PER_TILE;
 const H = 17 * PATCHES_PER_TILE;
 
 /** a rain of `strength` on the days listed, dry on the rest */
-const rainOn = (strength: number, ...days: number[]): RainDays => ({ dayMs: DAY, strength: (d) => (days.includes(d) ? strength : 0) });
+const rainOn = (strength: number, ...days: number[]): RainDays => ({ dayMs: DAY, falls: (d) => wholeDay(days.includes(d) ? strength : 0, DAY) });
 /** day 1 rains, day 2 is dry */
 const ONE = rainOn(1, 1);
 
@@ -268,7 +276,7 @@ describe('puddles', () => {
 describe('the same after a reload', () => {
   const coverAt = (x: number): number => (x % 9 === 0 ? 0.7 : 0);
   const rect = { x: -5, y: 3, w: 40, h: 20 };
-  const rain: RainDays = { dayMs: DAY, strength: (d) => [0, 0.7, 1.2, 0, 1, 0, 0][d] ?? 0 };
+  const rain: RainDays = { dayMs: DAY, falls: (d) => (d === 4 ? SPELLS : wholeDay([0, 0.7, 1.2, 0, 1, 0, 0][d] ?? 0, DAY)) };
 
   test('a field walked beat by beat, one that jumped and one made now hold equal values', () => {
     const walked = new WetField(7, rect, mixed, coverAt, rain);
@@ -288,7 +296,7 @@ describe('the same after a reload', () => {
 
   test('a clock set back and a sky learnt late are taken', () => {
     let known = false;
-    const late: RainDays = { dayMs: DAY, strength: (d) => (known && d === 1 ? 1 : 0) };
+    const late: RainDays = { dayMs: DAY, falls: (d) => wholeDay(known && d === 1 ? 1 : 0, DAY) };
     const f = new WetField(7, rect, mixed, coverAt, late);
     expect(f.advance(DAY + 300 * SEC)).toBe(0);
     known = true;
@@ -303,33 +311,74 @@ describe('the same after a reload', () => {
     expect(f.wetness).toEqual(made.wetness);
   });
 
-  test('the walk back is bounded, and what lies past the bound changes nothing', () => {
+  test('the walk back is bounded, and what lies past the bound changes nothing: a run of the game\'s own rain days read from two starts is one ground', () => {
     let reads = 0;
-    const forever = (s: number, dayMs: number): RainDays => ({ dayMs, strength: () => (reads++, s) });
-    for (const [s, dayMs] of [[0.7, DAY], [1, DAY], [0.01, DAY], [FAINTEST, 600_000]] as const) {
-      reads = 0;
-      expect(weatherAt(forever(s, dayMs), 1000 * dayMs).dose).toBe(DOSE_FULL);
-      expect(reads).toBeLessThanOrEqual(walkBound(dayMs, s));
+    weatherAt({ dayMs: DAY, falls: () => (reads++, wholeDay(1, DAY)) }, 1000 * DAY);
+    expect(reads).toBeLessThanOrEqual(2 * RUN_DAYS);
+    for (let run = 0; run < 12; run++) {
+      const falls = (d: number) => (d < 0 ? [] : fallsOf({ word: 'rain', draw: DRAWS(run * 100 + d) }, CARD, DAY));
+      // the same last days, once with nothing before them and once with a day of the strongest rain there
+      const at = (before: number, tick: number) => weatherAt({ dayMs: DAY, falls: (d) => (d === 1 ? wholeDay(before, DAY) : d === 0 || d > RUN_DAYS ? [] : falls(d)) }, tick);
+      for (const kind of KINDS) for (const cover of [0, 0.5, 1]) {
+        const ps = screen(kind, 7, cover).slice(0, 200);
+        for (const into of [0, 0.25, 0.5, 0.99]) {
+          const tick = (RUN_DAYS + into) * DAY;
+          const [a, b] = [at(FAINTEST, tick), at(STRONGEST, tick)];
+          for (const p of ps) expect([wetnessOf(p, a), puddleOf(p, a)]).toEqual([wetnessOf(p, b), puddleOf(p, b)]);
+        }
+      }
     }
-    expect(walkBound(DAY, 0.7)).toBe(4);
-    // at that dose every patch is as wet as it gets, under a full cover too
-    const w = { dose: DOSE_FULL, strength: 1, dryFor: 0, until: DAY };
-    for (const kind of KINDS) for (const c of [0, 1]) for (const p of screen(kind, 7, c)) expect(DOSE_FULL * p.through).toBeGreaterThanOrEqual(p.cap - 1e-6);
-    expect(screen('grass', 7).every((p) => wetnessOf(p, w) === 255)).toBe(true);
   });
 
   test('a dry day empties every patch, at the shortest day the parameters allow', () => {
     const shortest = params.params.day_length_ms.min;
     expect(DRY_OUT).toBeLessThanOrEqual(shortest);
-    const w = weatherAt({ dayMs: shortest, strength: (d) => (d === 1 ? STRONGEST : 0) }, 3 * shortest - 1);
+    const w = weatherAt({ dayMs: shortest, falls: (d) => wholeDay(d === 1 ? STRONGEST : 0, shortest) }, 3 * shortest - 1);
     for (const kind of KINDS) for (const p of screen(kind, 7)) expect(wetnessOf(p, w) + puddleOf(p, w)).toBe(0);
+  });
+});
+
+describe('the rain comes and goes inside its day', () => {
+  const day: RainDays = { dayMs: DAY, falls: (d) => (d === 1 ? SPELLS : []) };
+
+  test('the ground pales between two spells, darkens again in the second and is dry after a dry day', () => {
+    const ps = screen(quarters, 7);
+    const at = (t: number): number => mean(wetAll(ps, day, DAY + t));
+    expect(at(320_000)).toBeGreaterThan(200);
+    expect(at(590_000)).toBeLessThan(at(330_000) - 60);
+    expect(at(800_000)).toBeGreaterThan(at(600_000) + 60);
+    expect(at(2 * DAY - SEC)).toBe(0);
+  });
+
+  test('water is seen only on ground that is full, through the gap and the second spell too', () => {
+    const ps = [...screen('stone', 7), ...screen('earth', 42)].filter((p) => p.low > 0);
+    let seen = 0;
+    for (let t = DAY; t < 2 * DAY + DRY_OUT; t += SEC) {
+      const w = weatherAt(day, t);
+      for (const p of ps) {
+        if (puddleOf(p, w) === 0) continue;
+        seen++;
+        expect(wetnessOf(p, w)).toBe(255);
+      }
+    }
+    expect(seen).toBeGreaterThan(1000);
+  });
+
+  test('a real rain day costs no more looks than its changes and a few', () => {
+    const f = new WetField(7, { x: 0, y: 0, w: W, h: H }, quarters, () => 0, { dayMs: DAY, falls: (d) => (d === 1 ? fallsOf({ word: 'rain', draw: DRAWS(3) }, CARD, DAY) : []) });
+    f.advance(DAY - SEC);
+    const v0 = f.visits;
+    let changes = 0;
+    for (let t = DAY; t < 2 * DAY + DRY_OUT; t += 50 / 3) changes += f.advance(t);
+    expect(changes).toBeGreaterThan(W * H * 10);
+    expect(f.visits - v0).toBeLessThan(changes + 3 * W * H);
   });
 });
 
 describe('the cost of one screen (30 x 17 tiles, 2040 patches)', () => {
   test('a patch is worked out about once a change, nothing runs once the ground is full or dry, and a frame between two beats does nothing', () => {
     let reads = 0;
-    const f = new WetField(7, { x: 0, y: 0, w: W, h: H }, quarters, () => 0, { dayMs: DAY, strength: (d) => (reads++, ONE.strength(d)) });
+    const f = new WetField(7, { x: 0, y: 0, w: W, h: H }, quarters, () => 0, { dayMs: DAY, falls: (d) => (reads++, ONE.falls(d)) });
     const seen = (from: number, to: number): { visits: number; changes: number; updates: number; busiest: number; reads: number } => {
       const v0 = f.visits;
       reads = 0;

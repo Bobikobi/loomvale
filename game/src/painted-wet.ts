@@ -11,7 +11,7 @@
 import * as Phaser from 'phaser';
 import { RICH } from './config';
 import type { CoverMasks } from './painted-cover';
-import { BEAT_MS, weatherAt, type RainDays } from './wet-core';
+import { BEAT_MS, weatherAt, type Fall, type RainDays } from './wet-core';
 import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
 import { WetGround } from './painted-wet-ground';
 import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
@@ -265,6 +265,8 @@ interface TexGL {
   glWrapper: { updateTexturing(s: { texturing: { flipY: boolean; premultiplyAlpha: boolean } }): void };
 }
 
+const sameFalls = (a: readonly Fall[], b: readonly Fall[]): boolean => a === b || (a.length === b.length && a.every((f, i) => f.from === b[i]!.from && f.to === b[i]!.to && f.strength === b[i]!.strength));
+
 export class PaintedWet {
   private field?: RegionWetField;
   private shares = new Float32Array(0);
@@ -275,12 +277,12 @@ export class PaintedWet {
   private readonly window = new WetWindow();
   private readonly quads = new Map<string, { q: Phaser.GameObjects.Shader; plate: Phaser.Textures.Texture; dress: () => void }>();
   /** the days' rain seen or asked, by region and day: a server's game knows only today's sky over the player, so what was played through is kept here */
-  private readonly seen = new Map<string, number>();
+  private readonly seen = new Map<string, readonly Fall[]>();
   private beat = -1;
   private raining = false;
   private sky: [number, number, number] = [0, 0, 0];
   private water: WetNow['water'];
-  private readonly today = new Map<string, string>();
+  private readonly today = new Map<string, { day: number; falls: readonly Fall[] }>();
   /** the share of a patch's puddle its bank lets stand, NaN until a wet day asks */
   private banks = new Float32Array(0);
   private readonly rings = new PuddleRings();
@@ -312,8 +314,8 @@ export class PaintedWet {
     private readonly scene: Phaser.Scene,
     private readonly origin: readonly [number, number],
     private readonly dayMs: number,
-    /** the day's rain strength over a painting point (art px), undefined where and when nobody knows it */
-    private readonly strengthOn: (day: number, x: number, y: number) => number | undefined,
+    /** the day's rain over a painting point (art px), undefined where and when nobody knows it */
+    private readonly fallsOn: (day: number, x: number, y: number) => readonly Fall[] | undefined,
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
   ) {
     this.plates = new WetGround(scene);
@@ -401,11 +403,11 @@ export class PaintedWet {
   private rainOf(region: string): RainDays {
     return {
       dayMs: this.dayMs,
-      strength: (day) => {
+      falls: (day) => {
         const key = `${region}:${day}`;
-        const known = this.strengthOn(day, ...this.at.get(region)!);
+        const known = this.fallsOn(day, ...this.at.get(region)!);
         if (known !== undefined) this.seen.set(key, known);
-        return known ?? this.seen.get(key) ?? 0;
+        return known ?? this.seen.get(key) ?? [];
       },
     };
   }
@@ -420,12 +422,12 @@ export class PaintedWet {
     this.raining = false;
     for (const id of this.at.keys()) {
       const rain = this.rainOf(id);
-      const now = `${day}:${rain.strength(day)}`;
+      const falls = rain.falls(day);
       const was = this.today.get(id);
       // the sky's answer for today changed (a server's first word, a forced sky): the region's patches are worked out again
-      if (was !== now && was?.startsWith(`${day}:`)) this.field?.refresh(id);
-      this.today.set(id, now);
-      if (!this.field) this.raining ||= weatherAt(rain, beat * BEAT_MS).dose > 0;
+      if (was?.day === day && !sameFalls(was.falls, falls)) this.field?.refresh(id);
+      this.today.set(id, { day, falls });
+      if (!this.field) this.raining ||= weatherAt(rain, beat * BEAT_MS).course.some((f) => f.strength > 0 && f.from < tick);
     }
   }
 

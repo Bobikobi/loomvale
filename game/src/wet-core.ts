@@ -6,11 +6,11 @@
  * some `spare` that has to dry off before it pales again. Start, spare and drying speed are three separate draws from the hash of its place, so the patches turn in a scattered order and
  * dry in another one. A low spot is a second tank over a small round of patches: it begins to fill when every ground under it is full, deepest patch first, and shrinks from its edge.
  *
- * Nothing is stored. The day's sky is one strength a game day (air.ts `steadyAir(...).rain`), so the state at a tick is worked out from the days before it: a reload gives the same picture.
- * The walk back is bounded: a dry day always empties every tank (`DRY_OUT` is under the shortest day the schema allows), so only the unbroken run of rain days up to now counts, and it
- * stops once `DOSE_FULL` has fallen, past which more rain changes nothing (`walkBound`: 3 days for a card at 0.7 and a 20 minute day).
+ * Nothing is stored. The rain comes and goes inside its day, and a day's spells are known from its draw (air.ts `fallsOf`), so the state at a tick is played through from the days before
+ * it: a reload gives the same picture. The walk back is bounded: a dry day always empties every tank (`DRY_OUT` is under the shortest day the schema allows), so only the unbroken run of
+ * rain days up to now counts, and `RUN_DAYS` of it at most.
  *
- * Amounts are ms of rain at strength 1; times are ms of the world's tick.
+ * Amounts are ms of rain at strength 1, the rain the owner approved (air.ts `FULL_RAIN`); times are ms of the world's tick.
  */
 import { hash } from './painted-blades-core';
 
@@ -67,50 +67,54 @@ export const LOW_RADIUS = [1.6, 3.2] as const;
 
 /** The longest any patch takes to dry to nothing, its puddle first. */
 export const DRY_OUT = Math.max(...Object.values(WET_KINDS).map((k) => (k.start[1] + k.ramp + k.spare[1]) / k.dry[0] + (k.puddles ? PUDDLE_FILL / PUDDLE_DRY : 0)));
-/** The rain past which more changes nothing anywhere, under the thickest cover too. */
-export const DOSE_FULL = Math.max(PUDDLE_FROM + PUDDLE_FILL, ...Object.values(WET_KINDS).map((k) => k.start[1] + k.ramp + k.spare[1])) / COVER_THROUGH;
+/** The days of an unbroken run of rain that are read, today with them: by then a patch is where it would be had it rained for ever (wet-core.test.ts). */
+export const RUN_DAYS = 6;
 
-/** The rain as the game gives it: a strength for each game day of one region (air.ts `steadyAir`), 0 on a dry day and on a day nobody knows. */
+/** A stretch of rain of one strength inside its day, in ms from the day's start. */
+export interface Fall {
+  from: number;
+  to: number;
+  strength: number;
+}
+
+/** The rain as the game gives it: the stretches of each game day of one region in their order (air.ts `fallsOf`), none on a dry day and on a day nobody knows. The same list for the same day. */
 export interface RainDays {
   dayMs: number;
-  strength: (day: number) => number;
+  falls: (day: number) => readonly Fall[];
 }
+
+const DRY: readonly Fall[] = [];
+/** A day it rains through at one strength. */
+export const wholeDay = (strength: number, dayMs: number): readonly Fall[] => (strength > 0 ? [{ from: 0, to: dayMs, strength }] : DRY);
 
 /** What the days up to a tick have done, the same for every patch of the region. */
 export interface WetWeather {
-  /** the rain fallen in the run of rain days that reaches this tick or ended before it */
-  dose: number;
-  /** how hard it rains now, 0 when it does not */
-  strength: number;
-  /** how long it has been dry since the run ended */
-  dryFor: number;
-  /** the tick the day ends, when the strength may change */
+  tick: number;
+  /** the run's stretches from its first drop to the end of the tick's day, rain and dry air (strength 0) in turn, each ending where the next begins; none on a day with no rain in its run */
+  course: readonly Fall[];
+  /** the tick the day ends */
   until: number;
 }
 
-const strengthOn = (rain: RainDays, day: number): number => {
-  const s = day < 0 ? 0 : rain.strength(day);
-  return s > 0 ? Math.max(FAINTEST, Math.min(STRONGEST, s)) : 0;
-};
-
-/** The most days `weatherAt` reads for a rain never fainter than `least`: today, and the days it takes for `DOSE_FULL` to fall. */
-export function walkBound(dayMs: number, least = FAINTEST): number {
-  return 1 + Math.ceil(DOSE_FULL / (dayMs * Math.max(FAINTEST, least)));
-}
-
-/** The weather's work up to `tick`. Reads back over the days in a row it rained, `walkBound` of them at most. */
+/** The weather's course around `tick`: the days in a row it rained up to it, and its own day to the end. */
 export function weatherAt(rain: RainDays, tick: number): WetWeather {
   const { dayMs } = rain;
   const day = Math.floor(tick / dayMs);
-  const into = tick - day * dayMs;
-  const strength = strengthOn(rain, day);
-  let dose = strength * into;
-  for (let d = day - 1; dose < DOSE_FULL; d--) {
-    const s = strengthOn(rain, d);
-    if (s === 0) break;
-    dose += s * dayMs;
+  const until = (day + 1) * dayMs;
+  const course: Fall[] = [];
+  let first = day;
+  while (first > 0 && day - first < RUN_DAYS - 1 && rain.falls(first - 1).length > 0) first--;
+  let end = -1;
+  for (let d = Math.max(0, first); d <= day; d++) {
+    for (const f of rain.falls(d)) {
+      const from = d * dayMs + f.from;
+      if (end >= 0 && from > end) course.push({ from: end, to: from, strength: 0 });
+      end = d * dayMs + f.to;
+      course.push({ from, to: end, strength: Math.max(FAINTEST, Math.min(STRONGEST, f.strength)) });
+    }
   }
-  return { dose: Math.min(dose, DOSE_FULL), strength, dryFor: strength > 0 ? 0 : into, until: (day + 1) * dayMs };
+  if (end >= 0 && end < until) course.push({ from: end, to: until, strength: 0 });
+  return { tick, course, until };
 }
 
 /** One patch's own numbers, fixed by its place, its kind and what stands over it. */
@@ -174,42 +178,61 @@ export function patchAt(seed: number, kind: WetKind, x: number, y: number, cover
   };
 }
 
-/** How long a patch in a low spot stays full after the rain, while the spot still holds water. */
-const heldFor = (p: WetPatch, fell: number): number => (p.low > 0 ? Math.max(0, Math.min(PUDDLE_FILL, fell - PUDDLE_FROM)) / PUDDLE_DRY : 0);
-
-function wetSteps(p: WetPatch, w: WetWeather): number {
-  const fell = w.dose * p.through;
-  const tank = Math.min(p.cap, fell) - p.dry * Math.max(0, w.dryFor - heldFor(p, fell));
-  if (tank >= p.start + p.ramp) return p.steps;
-  return Math.max(0, Math.floor(((tank - p.start) / p.ramp) * p.steps));
+/** What a patch holds: the rain in its ground, and the rain in the low spot over it, of which what is past `PUDDLE_FROM` stands as water. */
+export interface WetState {
+  tank: number;
+  pool: number;
 }
 
-function puddleSteps(p: WetPatch, w: WetWeather): number {
-  if (p.low <= 0) return 0;
-  const water = Math.min(PUDDLE_FILL, w.dose * p.through - PUDDLE_FROM) - PUDDLE_DRY * w.dryFor;
-  return Math.max(0, Math.floor((water / PUDDLE_FILL - (1 - p.low)) * WET_STEPS));
+/**
+ * `ms` of one stretch pass over a patch. Water that stands on it dries off first, and its ground is held full meanwhile. The low spot's own tank empties faster than any ground that can
+ * hold a puddle, so water never comes back to a patch that is not full again.
+ */
+function pass(p: WetPatch, st: WetState, strength: number, ms: number): void {
+  if (strength > 0) {
+    const fell = strength * p.through * ms;
+    st.tank = Math.min(p.cap, st.tank + fell);
+    st.pool = Math.min(PUDDLE_FROM + PUDDLE_FILL, st.pool + fell);
+    return;
+  }
+  st.tank = Math.max(0, st.tank - p.dry * Math.max(0, ms - heldFor(p, st.pool)));
+  st.pool = Math.max(0, st.pool - PUDDLE_DRY * ms);
 }
+
+/** How long a patch in a low spot stays full in dry air, while the spot still holds water. */
+const heldFor = (p: WetPatch, pool: number): number => (p.low > 0 ? Math.max(0, pool - PUDDLE_FROM) / PUDDLE_DRY : 0);
+
+function stateAt(p: WetPatch, w: WetWeather): WetState {
+  const st = { tank: 0, pool: 0 };
+  for (const f of w.course) {
+    if (f.from >= w.tick) break;
+    pass(p, st, f.strength, Math.min(f.to, w.tick) - f.from);
+  }
+  return st;
+}
+
+const wetSteps = (p: WetPatch, tank: number): number => (tank >= p.start + p.ramp ? p.steps : Math.max(0, Math.floor(((tank - p.start) / p.ramp) * p.steps)));
+const puddleSteps = (p: WetPatch, pool: number): number => (p.low > 0 ? Math.max(0, Math.floor(((pool - PUDDLE_FROM) / PUDDLE_FILL - (1 - p.low)) * WET_STEPS)) : 0);
 
 /** How wet the patch is, 0 (dry) to 255, in steps of WET_STEP. */
-export const wetnessOf = (p: WetPatch, w: WetWeather): number => wetSteps(p, w) * WET_STEP;
+export const wetnessOf = (p: WetPatch, w: WetWeather): number => wetSteps(p, stateAt(p, w).tank) * WET_STEP;
 /** How much water stands on it, 0 to 255 (the middle of the deepest spot), in steps of WET_STEP; above 0 only where the wetness is 255. */
-export const puddleOf = (p: WetPatch, w: WetWeather): number => puddleSteps(p, w) * WET_STEP;
+export const puddleOf = (p: WetPatch, w: WetWeather): number => puddleSteps(p, stateAt(p, w).pool) * WET_STEP;
 
-/** The ms from now to the patch's next change if the weather holds; Infinity when it has none left. */
-export function nextChange(p: WetPatch, w: WetWeather): number {
-  const n = wetSteps(p, w);
-  const m = puddleSteps(p, w);
-  const fell = w.dose * p.through;
+/** The ms into a stretch of this strength at which the patch, holding `st` at its start, shows another step; Infinity when none comes of it. */
+function changeIn(p: WetPatch, st: WetState, strength: number): number {
+  const n = wetSteps(p, st.tank);
+  const m = puddleSteps(p, st.pool);
   let at = Infinity;
-  if (w.strength > 0) {
-    const rate = w.strength * p.through;
-    if (n < p.steps) at = (p.start + (p.ramp * (n + 1)) / p.steps - fell) / rate;
+  if (strength > 0) {
+    const rate = strength * p.through;
+    if (n < p.steps) at = (p.start + (p.ramp * (n + 1)) / p.steps - st.tank) / rate;
     const goal = 1 - p.low + (m + 1) / WET_STEPS;
-    if (p.low > 0 && goal <= 1) at = Math.min(at, (PUDDLE_FROM + PUDDLE_FILL * goal - fell) / rate);
+    if (p.low > 0 && goal <= 1) at = Math.min(at, (PUDDLE_FROM + PUDDLE_FILL * goal - st.pool) / rate);
     return at;
   }
-  if (n > 0) at = heldFor(p, fell) + (Math.min(p.cap, fell) - p.start - (p.ramp * n) / p.steps) / p.dry - w.dryFor;
-  if (m > 0) at = Math.min(at, (Math.min(PUDDLE_FILL, fell - PUDDLE_FROM) - PUDDLE_FILL * (1 - p.low + m / WET_STEPS)) / PUDDLE_DRY - w.dryFor);
+  if (n > 0) at = heldFor(p, st.pool) + (st.tank - p.start - (p.ramp * n) / p.steps) / p.dry;
+  if (m > 0) at = Math.min(at, (st.pool - PUDDLE_FROM - PUDDLE_FILL * (1 - p.low + m / WET_STEPS)) / PUDDLE_DRY);
   return at;
 }
 
@@ -237,9 +260,14 @@ export class WetField {
   /** the revision of each patch's last change, and the tick of its next */
   private readonly changed: Uint32Array;
   private readonly next: Float64Array;
+  /** what each patch held at the start of the stretch it was last worked out in, and that stretch's place in the course */
+  private readonly tank: Float64Array;
+  private readonly pool: Float64Array;
+  private readonly stretch: Uint16Array;
+  private readonly st: WetState = { tank: 0, pool: 0 };
+  private weather?: WetWeather;
   private at = -1;
   private due = 0;
-  private until = 0;
 
   constructor(
     seed: number,
@@ -259,6 +287,9 @@ export class WetField {
     this.puddle = new Uint8Array(n);
     this.changed = new Uint32Array(n);
     this.next = new Float64Array(n);
+    this.tank = new Float64Array(n);
+    this.pool = new Float64Array(n);
+    this.stretch = new Uint16Array(n);
   }
 
   /** The days' rain is known better than before (a server's first answer, a forced sky): the next `advance` works every patch out again. */
@@ -271,8 +302,14 @@ export class WetField {
     const beat = Math.floor(tick / BEAT_MS) * BEAT_MS;
     const back = this.at < 0 || beat < this.at;
     if (!back && beat < this.due) return 0;
-    const all = back || beat >= this.until;
-    const w = weatherAt(this.rain, beat);
+    const all = back || !this.weather || beat >= this.weather.until;
+    if (all) {
+      this.weather = weatherAt(this.rain, beat);
+      this.tank.fill(0);
+      this.pool.fill(0);
+      this.stretch.fill(0);
+    }
+    const w = this.weather!;
     let count = 0;
     let due = w.until;
     for (let i = 0; i < this.patches.length; i++) {
@@ -280,8 +317,9 @@ export class WetField {
       if (!p) continue;
       if (all || this.next[i]! <= beat) {
         this.visits++;
-        const wet = wetnessOf(p, w);
-        const pud = puddleOf(p, w);
+        const next = this.work(i, p, w, beat);
+        const wet = wetSteps(p, this.st.tank) * WET_STEP;
+        const pud = puddleSteps(p, this.st.pool) * WET_STEP;
         if (wet !== this.wetness[i] || pud !== this.puddle[i]) {
           this.wetness[i] = wet;
           this.puddle[i] = pud;
@@ -289,15 +327,50 @@ export class WetField {
           count++;
         }
         // a ms early, so a rounded number never makes a change late; a beat that finds nothing asks again at the next
-        this.next[i] = Math.max(beat + BEAT_MS, Math.ceil((beat + nextChange(p, w) - 1) / BEAT_MS) * BEAT_MS);
+        this.next[i] = Math.max(beat + BEAT_MS, Math.ceil((next - 1) / BEAT_MS) * BEAT_MS);
       }
       due = Math.min(due, this.next[i]!);
     }
     if (count > 0) this.revision++;
     this.at = beat;
     this.due = due;
-    this.until = w.until;
     return count;
+  }
+
+  /** Leaves in `st` what patch `i` holds at `beat`; the tick of its next change in the weather to come, or the day's end. */
+  private work(i: number, p: WetPatch, w: WetWeather, beat: number): number {
+    const { st } = this;
+    const { course } = w;
+    let k = this.stretch[i]!;
+    st.tank = this.tank[i]!;
+    st.pool = this.pool[i]!;
+    while (k < course.length && course[k]!.to <= beat) {
+      const f = course[k++]!;
+      pass(p, st, f.strength, f.to - f.from);
+    }
+    // kept at the start of a stretch, so the same sums are done whatever beats a field was asked at, and two fields hold equal values
+    this.tank[i] = st.tank;
+    this.pool[i] = st.pool;
+    this.stretch[i] = k;
+    if (k >= course.length) return w.until;
+    if (course[k]!.from < beat) pass(p, st, course[k]!.strength, beat - course[k]!.from);
+    const [tank, pool] = [st.tank, st.pool];
+    let at = beat;
+    let next = w.until;
+    for (; k < course.length; k++) {
+      const f = course[k]!;
+      const from = Math.max(at, f.from);
+      const change = from + changeIn(p, st, f.strength);
+      if (change <= f.to) {
+        next = change;
+        break;
+      }
+      pass(p, st, f.strength, f.to - from);
+      at = f.to;
+    }
+    st.tank = tank;
+    st.pool = pool;
+    return next;
   }
 
   /** The patches (index into the arrays) changed after `revision`, written into `out`; from 0, every patch that was ever wet. */

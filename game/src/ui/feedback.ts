@@ -40,7 +40,7 @@ export const EVENT_SOUNDS = {
   fall: { sfx: 'bell', detune: -1200 },
   seen: { sfx: 'growl' },
   safe: { sfx: 'safe' },
-  bag_full: { sfx: 'back' },
+  bag_full: { sfx: 'bag' },
   unpack: { sfx: 'pickup' },
   drop: { sfx: 'thud', gain: 0.4 },
   spoil: { sfx: 'miss', detune: -300, gain: 0.65 },

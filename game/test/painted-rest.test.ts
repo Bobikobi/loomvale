@@ -2,6 +2,7 @@ import type { Bundle } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BobEnds } from '../src/feel';
 import { app } from '../src/app';
+import { KeptPress } from '../src/kept-press';
 import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
 import { RICH } from '../src/config';
 import type { Dir } from '../src/input';
@@ -74,6 +75,7 @@ function harness({ omitAltSide = false } = {}) {
   if (omitAltSide) delete sprites[idle(alt, 'left')];
   const ready = new Set(Object.keys(sprites));
   const b = {
+    resources: {},
     params, sprites, map: { id: 'test/valley' }, races: { [race]: { sprite: walk(base), sprite_alt: walk(alt), home: [] } },
     items: { 'test/top': { wear: { set: 'test/coat' } }, 'test/legs': { wear: { set: 'test/coat' } } },
   } as unknown as Bundle;
@@ -100,19 +102,21 @@ function harness({ omitAltSide = false } = {}) {
   app.painted = {
     hold: new Set(), afterAdvance: nothing, holdsWalk: () => false,
     woodsCasters: () => undefined, pieceCasters: empty, windowLamps: empty,
-    groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined,
-    houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined,
+    groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined, lampTop: () => undefined,
+    houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'hopFrame', 'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
-    'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
+    'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
+    'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'update' | 'playerFrame'> & {
     faceFrame(): void;
     playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
+    kept: new KeptPress(),
+    hopFrame: (_s: unknown, ms: number) => ms,
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
@@ -121,7 +125,7 @@ function harness({ omitAltSide = false } = {}) {
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    fogs: [], cloudBake: [], refreshIn: Infinity, shade: { setFillStyle: nothing },
+    fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
     momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,

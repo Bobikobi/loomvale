@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
@@ -207,6 +207,8 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'recipe', 'at']) && typeof value.recipe === 'string' && isTile(value.at);
     case 'eat':
       return hasOnlyKeys(value, ['t', 'item']) && typeof value.item === 'string';
+    case 'treat':
+      return hasOnlyKeys(value, ['t', 'npc', 'at']) && typeof value.npc === 'string' && isTile(value.at);
     case 'feed':
       return hasOnlyKeys(value, ['t', 'fire', 'item', 'at'])
         && typeof value.fire === 'string'
@@ -376,6 +378,7 @@ export function spendWalk(
   movementCreditMs: number,
   leg: Tile | null = null,
   gait: Gait = 'walk',
+  jumps = false,
 ): { at: number; creditMs: number; leg: Tile | null } | undefined {
   // the pace the load allows (the 23.10 decision) at the gait the step names: a heavy player cannot report a light walk
   const stepMs = gaitStepMs(bundle, state, gait);
@@ -383,7 +386,9 @@ export function spendWalk(
   const elapsedSinceMove = Math.max(0, tick - state.player.movedAt);
   const reach = Math.min(2 + Math.floor(elapsedSinceMove / stepMs), maxReach);
   // the octile length of the walk (G56): a free walk on a diagonal pays for its distance, not its staircase
-  const charge = walkCharge(bundle, state, from, target, reach, leg);
+  // a jump pays for its own way, over a stream or up a face as well, where there is no walk to charge
+  const milli = jumps ? jumpCharge(from, target) : undefined;
+  const charge = jumps ? (milli === undefined ? undefined : { milli, leg: null }) : walkCharge(bundle, state, from, target, reach, leg);
   if (charge === undefined) return { at: tick, creditMs: movementCreditMs, leg: null };
 
   const maxCreditMs = maxReach * stepMs;
@@ -402,6 +407,12 @@ function nextMovementCredit(...walk: Parameters<typeof spendWalk>): { at: number
 
 function actionTile(action: Action, current: Tile): Tile {
   return 'at' in action ? action.at : current;
+}
+
+/** The pace an action's own way is paid at: a jump keeps her run through the air, so it is paid as a run; a move names its gait; anything else is a walk. */
+export function paceOf(action: Action): Gait | undefined {
+  if (action.t === 'jump') return 'run';
+  return action.t === 'move' ? action.gait : undefined;
 }
 
 function refused(error: string): never {
@@ -558,6 +569,9 @@ async function route(request: IncomingMessage, response: ServerResponse, options
         body.tick,
         movementAt,
         movementCreditMs,
+        null,
+        paceOf(body.action),
+        body.action.t === 'jump',
       );
     }
     const result = step(options.bundle, state, body.action, body.tick, { validateTravel: true });

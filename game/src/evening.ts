@@ -1,33 +1,46 @@
 /**
- * Which evening a day has (track #118). The river world's light table holds its calm sunset in its own rows and three more evenings beside them (painted-light.json `evenings`); this file
- * chooses one from the day's weather and the day number and from nothing of the player's, so the same day under the same sky gives everyone the same evening. Pure: no Phaser, no browser.
+ * Which evening a day has (track #118). The river world's light table holds two evenings for each season, a dry one and a wet one (painted-light.json `evenings.year`); this file says where a day
+ * stands between them, from the season, the world's day number and the day's weather and from nothing of the player's, so the same day under the same sky gives everyone the same evening. Pure:
+ * no Phaser, no browser.
  *
- * Two evenings in a row never match, and the choice does not look back to make sure of it: a phone in the shared world is told today's sky alone. The even days choose from
- * one pair (rain, haze) and the odd days from the other (cold, calm), so neighbours cannot meet whatever their weather is.
+ * Two evenings in a row are never alike, and the choice does not look back to make sure of it: a phone in the shared world is told today's sky alone. The even days have one half of the way
+ * between the two ends and the odd days the other, with the season's own gap between the halves (`evenings.gap`), so neighbours cannot meet whatever their weather is. The weather moves the evening inside its half.
  */
 import type { WeatherName } from '@game/schema';
 
+import type { Season } from './season';
 import { CLOUD_BUCKETS } from './sky';
-import { WIND_SEASON } from './wind';
 
-/** calm: the table's own rows; cold: grey, for an overcast sky; rain: the clear air a rain leaves; haze: soft and pale, for a still, warm day. */
-export type Evening = 'calm' | 'cold' | 'rain' | 'haze';
+/** The two ends of each season's evenings: under a clear sky, and with rain or cloud in it. */
+export const SEASON_ENDS = {
+  winter: ['winter-clear-cold', 'winter-broken-cloud'],
+  spring: ['spring-dry', 'spring-after-rain'],
+  summer: ['summer-dry', 'summer-still-warm'],
+  autumn: ['autumn-broken-cloud', 'autumn-overcast'],
+} as const satisfies Record<Season, readonly [string, string]>;
 
-type Pair = readonly [even: Evening, odd: Evening];
+/** The seasons by their number (season.ts), and the seasons whose even days have the first end: so chosen that the even and the odd evenings stay apart while one season turns to the next. */
+const BY_NUMBER: readonly Season[] = ['winter', 'spring', 'summer', 'autumn'];
+const EVEN_IS_DRY: Readonly<Record<Season, boolean>> = { winter: true, spring: false, summer: false, autumn: false };
 
-/**
- * The evening of an even and of an odd day, by the day's sky, by season. The game has no season yet: `none` is the year round, and a season takes its place here under its own name, as a
- * row's wind does. A season's rows keep the two pairs apart (game/test/evening.test.ts).
- */
-export const EVENINGS: Readonly<Record<string, Readonly<Record<'rain' | 'overcast' | 'clear', Pair>>>> = {
-  none: { rain: ['rain', 'cold'], overcast: ['haze', 'cold'], clear: ['haze', 'calm'] },
-};
+/** How far to each side of the half a season's evenings turn to the next one's, in seasons: about a fortnight. Outside it a season has its own evenings alone. */
+export const TURN = 1 / 6;
 
-/** The evening of a day: `sky` is the day's weather over the player (none from a server that sends none), `cloud` the day's cloud bucket (sky.ts). Fog and the heaviest cloud are overcast. */
-export function eveningOf(day: number, sky: WeatherName | undefined, cloud: number, season: string = WIND_SEASON): Evening {
-  const of = EVENINGS[season] ?? EVENINGS['none']!;
-  const pair = sky === 'rain' ? of.rain : sky === 'fog' || cloud === CLOUD_BUCKETS.length - 1 ? of.overcast : of.clear;
-  return pair[day % 2 === 0 ? 0 : 1];
+/** How much of rain and cloud the day's sky has, 0 to 1 (none from a server that sends no word). */
+export const wetness = (sky: WeatherName | undefined, cloud: number): number => (sky === 'rain' || sky === 'fog' ? 1 : cloud / CLOUD_BUCKETS.length);
+
+/** The place of a day between its season's two ends, 0 the first and 1 the second. `day` is the world's own number and may lie below 0. */
+export function placeOf(season: Season, gap: number, day: number, wet: number): number {
+  const half = (1 - gap) / 2;
+  const even = Math.abs(day % 2) === 0;
+  return even === EVEN_IS_DRY[season] ? half * wet : 1 - half + half * wet;
+}
+
+/** The two seasons round a season's number (0 up to 4) and how far the first has turned to the second, 0 to 1. */
+export function turnOf(season: number): readonly [from: Season, to: Season, turned: number] {
+  const i = Math.floor(season);
+  const x = Math.min(1, Math.max(0, (season - i - 0.5 + TURN) / (2 * TURN)));
+  return [BY_NUMBER[i % 4]!, BY_NUMBER[(i + 1) % 4]!, x * x * (3 - 2 * x)];
 }
 
 /** The minutes in which the evenings differ on the screen, both ends left out: from the last row they share before the sunset to the first one after it. */
