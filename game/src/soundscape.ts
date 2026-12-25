@@ -12,7 +12,7 @@ import { seedOf } from './flicker';
 
 /** [near, far] in tiles: full volume inside near, silent beyond far. */
 export const FIRE_RANGE = [1.5, 12] as const;
-export const STREAM_RANGE = [3, 12] as const;
+export const STREAM_RANGE = [1.5, 6] as const;
 export const DREAD_RANGE = [0, 6] as const;
 /** A burning fire crackles within six tiles of it, louder nearer, and not at all once it is out. */
 export const CRACKLE_RANGE = [1.5, 6] as const;
@@ -73,8 +73,8 @@ function groundSound(spots: readonly Spot[], x: number, y: number, far: number):
   return { distance, pan: spot ? panFor(spot.x + 0.5 - x, far) : 0 };
 }
 
-/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units. */
-export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE): NatureFrame {
+/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out. */
+export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE, hunter = Infinity): NatureFrame {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   const ground = tiles(b);
@@ -87,11 +87,16 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
     warmMeadow: tagAt(b.map, tx, ty) === 'meadow' && cardAt(b, tx, ty)?.climate !== 'cold',
     water: groundSound(ground.water, x, y, FROG_RANGE[1]),
     grove: groundSound(ground.grove, x, y, GROVE_RANGE[1]),
+    at: [x, y],
+    hunter,
   };
 }
 
-/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. */
-export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number): Scape {
+/**
+ * The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. `indoors`: in a house the position is its door's, what is outside comes
+ * through the walls (audio/beds.ts `Walls`), and no dread comes in at all.
+ */
+export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number, indoors = false): Scape {
   const none = { level: 0, pan: 0 };
   const scape: Scape = { fire: none, stream: none, dread: none, crackle: none };
 
@@ -106,9 +111,9 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   const water = groundSound(tiles(b).water, x, y, STREAM_RANGE[1]);
   scape.stream = { level: falloff(water.distance, ...STREAM_RANGE), pan: water.pan };
 
-  // dread: the ruins, and a predator's ground while it hunts; never on safe ground, softer by day
+  // dread: the ruins, and a predator's ground while it hunts; never on safe ground or in a house, softer by day
   const here: [number, number] = [Math.floor(x), Math.floor(y)];
-  if (!isSafe(b, state, here)) {
+  if (!indoors && !isSafe(b, state, here)) {
     const ruin = nearest(tiles(b).ruin, x, y);
     let near = ruin.distance;
     for (const h of hazardsOf(b)) {

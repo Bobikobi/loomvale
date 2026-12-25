@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { addMissedWater, MISSED, SEAM, seamPixels, toneAtScene } from '../src/waterseam.js';
+import { addMissedWater, fadeTone, growToShore, MISSED, SEAM, SHALLOWS, seamPixels, toneAtScene, TONE_SHORE } from '../src/waterseam.js';
 
 /** a plate of `w` x `h` art pixels at art 1: the top `cut` rows `top`, the rest `bottom` (RGB) */
 function plateOf(w: number, h: number, cut: number, top: number[], bottom: number[]): Uint8ClampedArray {
@@ -127,5 +128,125 @@ describe('the seam multiplier at scene resolution', () => {
     const fixed = toneAtScene(art, new Uint8Array([1]), 1, plate, sw, sh, 4, { x: 0, y: 0 });
     expect(plain[0]).toBeGreaterThan(240);
     expect(fixed[0]).toBeLessThan(110);
+  });
+});
+
+describe('the painted shallows between the bed and the shore', () => {
+  const w = 120;
+  const h = 20;
+  const at = (colour: (x: number) => readonly [number, number, number]): { mask: Uint8Array; plate: Uint8ClampedArray } => {
+    const mask = new Uint8Array(w * h);
+    const plate = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { mask[y * w + x] = x < 30 ? 1 : 0; plate.set([...colour(x), 255], (y * w + x) * 4); }
+    return { mask, plate };
+  };
+  const PALE = [110, 150, 175] as const; // the pale shallows
+  const SAND = [226, 190, 120] as const;
+  const GRASS = [90, 120, 60] as const;
+
+  test('the bed floods through them and stops at the sand and at the grass', () => {
+    for (const land of [SAND, GRASS]) {
+      const { mask, plate } = at((x) => (x < 44 ? PALE : land));
+      expect(growToShore(mask, plate, w, h)).toBe(14 * h);
+      expect(mask[10 * w + 43]).toBe(1);
+      expect(mask[10 * w + 44]).toBe(0);
+    }
+  });
+
+  test('blue that is not joined to the bed is not water, and the flood has a reach', () => {
+    const gap = at((x) => (x < 30 || x > 40 ? PALE : SAND));
+    expect(growToShore(gap.mask, gap.plate, w, h)).toBe(0);
+    const wide = at(() => PALE);
+    expect(growToShore(wide.mask, wide.plate, w, h)).toBe(Math.min(2 * SHALLOWS.reach + SHALLOWS.wet.reach, w - 30) * h); // a reach for the clear shallows, one more for the murky, a short one for the wet sand
+  });
+
+  test('the murky shallows past the clear ones join too, heather and grass in shade do not', () => {
+    const MURKY = [126, 146, 133] as const; // the beach pool's rim: the sand shows through
+    for (const land of [[120, 95, 130], [60, 82, 56], SAND] as const) {
+      const { mask, plate } = at((x) => (x < 36 ? PALE : x < 50 ? MURKY : land));
+      expect(growToShore(mask, plate, w, h)).toBe(20 * h);
+    }
+  });
+
+  test('the wet sand under the last wave joins, a short reach only, and dry sand does not', () => {
+    const WET = [150, 142, 118] as const;
+    const { mask, plate } = at((x) => (x < 36 ? PALE : WET));
+    expect(growToShore(mask, plate, w, h)).toBe((6 + SHALLOWS.wet.reach) * h);
+    const strip = at((x) => (x < 36 ? PALE : x < 40 ? WET : SAND));
+    expect(growToShore(strip.mask, strip.plate, w, h)).toBe(10 * h);
+    const bank = at((x) => (x < 36 ? PALE : GRASS));
+    expect(growToShore(bank.mask, bank.plate, w, h)).toBe(6 * h);
+    expect(SHALLOWS.wet.reach).toBeLessThan(SHALLOWS.reach / 2);
+  });
+
+  test('a painted foam line in the shallows leaves no hole', () => {
+    const { mask, plate } = at((x) => (x < 44 ? PALE : SAND));
+    for (let y = 4; y < 14; y++) plate.set([225, 228, 222, 255], (y * w + 36) * 4);
+    expect(growToShore(mask, plate, w, h)).toBe(14 * h);
+    expect(mask[8 * w + 36]).toBe(1);
+  });
+
+  test('a small dry spot inside the bed\'s own water stays dry while the shallows join', () => {
+    const { mask, plate } = at((x) => (x < 44 ? PALE : SAND));
+    for (let y = 6; y < 12; y++) for (let x = 10; x < 16; x++) { mask[y * w + x] = 0; plate.set([...SAND, 255], (y * w + x) * 4); }
+    expect(growToShore(mask, plate, w, h)).toBe(14 * h);
+    expect(mask[8 * w + 12]).toBe(0);
+  });
+
+  test('the seam band lets go toward the shore and is whole far from it', () => {
+    const tw = 40; // 160 x 8 scene px, water in the left 30 texels
+    const water = new Uint8Array(tw * 2).map((_, i) => (i % tw < 30 ? 1 : 0));
+    const tone = new Uint8ClampedArray(160 * 8 * 4).fill(80);
+    fadeTone(tone, water, tw, 4, 160, 8);
+    const px = (x: number): number => tone[(4 * 160 + x) * 4]!;
+    expect(px(119)).toBe(255);
+    expect(px(120 - TONE_SHORE.from)).toBe(255);
+    expect(px(120 - TONE_SHORE.to)).toBe(80);
+    for (let x = 60; x < 119; x++) expect(px(x + 1) - px(x)).toBeLessThanOrEqual(8); // no step a player can see
+  });
+
+  test('a river above the lake keeps its tone to the byte, and the letting go comes in under it with no level edge', () => {
+    // a river 24 texels wide down the whole picture, toned dark all over; the lake's rows begin at 40
+    const w = 24;
+    const top = 40;
+    const h = top + TONE_SHORE.rise + 40;
+    const tone = new Uint8ClampedArray(w * 4 * h * 4).fill(80);
+    const water = new Uint8Array(w * (h / 4)).fill(1);
+    for (let y = 0; y < h / 4; y++) water[y * w] = water[y * w + w - 1] = 0;
+    const was = tone.slice(0, top * w * 4 * 4);
+    fadeTone(tone, water, w, 4, w * 4, h, top);
+    expect(tone.slice(0, was.length)).toEqual(was);
+    const bank = (y: number): number => tone[(y * w * 4 + 8) * 4]!; // 4 px off the bank
+    for (let y = 1; y < h; y++) expect(bank(y) - bank(y - 1)).toBeLessThanOrEqual(4);
+    expect(bank(top + TONE_SHORE.rise)).toBe(255);
+  });
+});
+
+describe('the seam band held to the lake', () => {
+  // the ground of the valley's upper river with its stones, a gap of land wider than the band under it, then a lake painted in two tones
+  const river = JSON.parse(readFileSync(new URL('fixtures/valley-upper-river.json', import.meta.url), 'utf8')) as { w: number; h: number; rgb: string; bed: string };
+  const gap = SEAM.band + 20;
+  const lake = river.h + gap;
+  const h = lake + 80;
+  const rgb = Buffer.from(river.rgb, 'base64');
+  const bits = Buffer.from(river.bed, 'base64');
+  const plate = plateOf(river.w, h, lake + 40, BLUE, TEAL);
+  const bed = new Uint8Array(river.w * h).fill(1, river.w * lake);
+  for (let i = 0; i < river.w * river.h; i++) {
+    plate.set(rgb.subarray(i * 3, i * 3 + 3), i * 4);
+    bed[i] = (bits[i >> 3]! >> (i & 7)) & 1;
+  }
+
+  test('the shade under the river stones is no second tone: nothing is toned there, and the lake keeps its band', () => {
+    const r = seamPixels(plate, river.w, h, 1, bed, river.w, h);
+    expect(r.rgba.subarray(0, river.w * river.h * 4).every((v) => v === 255)).toBe(true);
+    expect(r.rgba[((lake + 38) * river.w + 30) * 4]).toBeLessThan(0.75 * 255);
+  });
+
+  test('a dark body smaller than a second painting makes no band', () => {
+    const p = plateOf(W, H, H, BLUE, TEAL);
+    for (let y = 100; y < 120; y++) for (let x = 10; x < 30; x++) p.set(TEAL, (y * W + x) * 4);
+    expect(20 * 20).toBeLessThan(SEAM.body);
+    expect(seamPixels(p, W, H, 1, water, W, H).seam).toBe(0);
   });
 });

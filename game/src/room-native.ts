@@ -7,13 +7,14 @@
 import type { SpriteInfo } from '@game/kernel';
 import { STAND_ROWS, TALL_ROWS } from './body-rows';
 import { type ClipSprites, clipFor } from './clips';
+import { untorched } from './held-torch';
 import type { Dir } from './input';
 
 /** What the native copy of a sheet is called: the ref after this prefix. */
 export const NATIVE = 'room:';
 
-/** The furniture of the food room, by name under `props/` (the floor's tiles are 16 px and never reduced). */
-export const FOOD_PROPS: readonly string[] = ['room_wall_left', 'room_wall_right', 'runner', 'door_mat', 'hearth', 'shop_window', 'jar_shelf', 'counter', 'scale', 'shop_cat', 'pear_barrel', 'mushroom_crate', 'potted_herb', 'flour_sack', 'counter_stew', 'counter_tea'];
+/** What a room built of kit pieces stands on, by name under `props/` (the floor's tiles are 16 px and never reduced): the walls, the window, the runner, and the stove and the counter of a shop whose painting did not come. */
+export const FOOD_PROPS: readonly string[] = ['room_wall_left', 'room_wall_right', 'runner', 'door_mat', 'hearth', 'shop_window', 'counter'];
 
 /** The pieces of a character's home, by name under `props/` (the desk and the wall map of the cottage room, DECISIONS 2026-12-21; the shelf and the barrel from the existing kit; the lantern that lights the room at night): loaded only when a character has a home. The cellar's bed and the stairs down to it (DECISIONS 2026-12-22) are drawn in the kit. */
 export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map', 'shelf', 'pear_barrel', 'maru_bed', 'maru_stairs', 'hanging_lantern'];
@@ -44,7 +45,8 @@ export function standingBodyOf(sprites: Readonly<Record<string, SpriteInfo>>, ra
   const idle = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
   const rows = idle === undefined ? undefined : STAND_ROWS[idle];
   const stand = idle === undefined ? undefined : (sprites as ClipSprites)[idle]?.clip;
-  const clip = (sprites as ClipSprites)[key]?.clip;
+  // with a torch in the hand the sheet on screen is a copy under a name of its own
+  const clip = (sprites as ClipSprites)[untorched(key)]?.clip;
   const tall = rows ? rows[1] - rows[0] + 1 : TALL_ROWS;
   if (!rows || !stand || !clip || tall >= TALL_ROWS) return undefined;
   const size = (stand.fit_permille ?? 1000) / (clip.fit_permille ?? 1000);
@@ -105,6 +107,8 @@ export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, origin
 export const KEEPER_ROWS: Readonly<Record<string, number>> = {
   'core/base-kit:chars/trader': 96,
   'core/base-kit:chars/trader_blink': 96,
+  // a person with sheets of their own (townsfolk.ts): the stand from the front gives the size of all their sheets, which are cut in one frame. Pell in her shop
+  'core/base-kit:chars/pell_idle_front': 96,
   // Maru at home (home-hours.ts): his standing sheet from the front gives the size of all his sheets, which are cut in one frame
   'core/base-kit:chars/maru_idle_front': 65,
   'core/base-kit:chars/elder': 88,

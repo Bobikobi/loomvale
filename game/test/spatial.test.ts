@@ -1,7 +1,7 @@
 /** Sound by position: the falloff never rises with distance, a voice keeps its pitch, the places sound where they stand. */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, campTile, newState, OWN_FIRE } from '@game/kernel';
+import { type Bundle, campTile, newState, OWN_FIRE, walkableFor } from '@game/kernel';
 import { falloff, panFor, voicePitch } from '../src/audio/spatial';
 import { CRACKLE_RANGE, DREAD_RANGE, FIRE_RANGE, STREAM_RANGE, soundscape } from '../src/soundscape';
 import { BOWL_CRACKLE, BOWL_FLAMES, bowlHiss } from '../src/bowl-flames';
@@ -86,6 +86,23 @@ describe('soundscape', () => {
     expect(STREAM_RANGE[0]).toBeLessThan(STREAM_RANGE[1]);
   });
 
+  test('the stream belongs to the water\'s side: much of the valley\'s walkable ground does not hear it', () => {
+    const walk = walkableFor(b, true);
+    const state = newState(b, 1);
+    let ground = 0;
+    let heard = 0;
+    for (let y = 0; y < b.map.height; y += 1) {
+      for (let x = 0; x < b.map.width; x += 1) {
+        if (!walk(x, y, state.player)) continue;
+        ground += 1;
+        if (soundscape(b, state, 0, x + 0.5, y + 0.5).stream.level > 0) heard += 1;
+      }
+    }
+    // about half at 6 tiles (at 12 tiles nine tiles in ten heard it)
+    expect(heard / ground).toBeGreaterThan(0.3);
+    expect(heard / ground).toBeLessThan(0.6);
+  });
+
   test('dread gathers on unsafe ruin ground, more by night, and never on safe ground', () => {
     const state = newState(b, 1);
     const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
@@ -99,6 +116,17 @@ describe('soundscape', () => {
     const square = b.map.slots.find((s) => s.id === 'core/town-square')!;
     expect(soundscape(b, state, night, square.x + 1, square.y + 1).dread.level).toBe(0);
     expect(DREAD_RANGE[1]).toBeGreaterThan(DREAD_RANGE[0]);
+  });
+
+  test('no dread comes into a house, whatever is around its door, and the stream still does', () => {
+    const state = newState(b, 1);
+    const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
+    const at = [b.params.day_length_ms / 2, deep.x + deep.w / 2, deep.y + deep.h / 2] as const;
+    const outside = soundscape(b, state, ...at);
+    const inside = soundscape(b, state, ...at, true);
+    expect(outside.dread.level).toBeGreaterThan(0);
+    expect(inside.dread.level).toBe(0);
+    expect({ ...inside, dread: outside.dread }).toEqual(outside);
   });
 
   test('a burning fire crackles within six tiles of it, louder nearer, and is silent once out (6b)', () => {

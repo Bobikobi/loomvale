@@ -37,6 +37,7 @@ import { emissiveFileOf } from './kit/emissive';
 import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
+import { largeStoneProblems } from './stone-place';
 
 export interface Assembled {
   bundle: Bundle | undefined;
@@ -214,7 +215,6 @@ export function flattenParams(p: ParamsBody): Params {
       noise_run: p.gait.noise_run.value,
     },
     jump: {
-      first_minute_ms: p.jump.first_minute_ms.value,
       up_levels: p.jump.up_levels.value,
       breath_cost: p.jump.breath_cost.value,
       breath_refill_per_s: p.jump.breath_refill_per_s.value,
@@ -304,6 +304,7 @@ export function flattenParams(p: ParamsBody): Params {
       bolt_max_tiles: p.wild.bolt_max_tiles.value,
       throw_ms: p.wild.throw_ms.value,
       strike_noise: p.wild.strike_noise.value,
+      work_noise: p.wild.work_noise.value,
       fire_keep_day: p.wild.fire_keep_day.value,
       fire_keep_night: p.wild.fire_keep_night.value,
       town_keep_day: p.wild.town_keep_day.value,
@@ -791,6 +792,12 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
       const [own, first] = [d, res.sprite].map((ref) => litSide(ref.split('/').pop()!));
       if (own !== undefined && first !== undefined && own !== first) err(id, where, `"${d}" is lit another way than "${res.sprite}" (game/src/plantlook.ts): a further drawing takes its light from the same side as the first`);
     });
+    if (res.sprite_hours) {
+      sprite(id, 'node.sprite_hours', res.sprite_hours);
+      if (!res.hours) err(id, 'node.sprite_hours', 'a sheet that opens with the hour needs "hours": without them the node is always open');
+      const sheet = b.sprites[res.sprite_hours];
+      if (sheet && (sheet.frames ?? 1) < 2) err(id, 'node.sprite_hours', `"${res.sprite_hours}" has one frame: the sheet holds the closed one first and the open one last`);
+    }
     if (res.sprite_empty) sprite(id, 'node.sprite_empty', res.sprite_empty);
     if (res.sprite_empty_more) {
       const [want, have] = [res.sprite_more?.length ?? 0, res.sprite_empty_more.length];
@@ -886,6 +893,11 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
     sprite(id, 'npc.sprite', n.sprite);
     place(id, 'npc', n.place.slot);
     if (n.shop && !b.shops[n.shop]) err(id, 'npc.shop', `no shop "${n.shop}"`);
+    if (n.treat) {
+      item(id, 'npc.treat.item', n.treat.item);
+      const dish = b.items[n.treat.item];
+      if (dish && (dish.kind !== 'food' || !dish.food || dish.food.satiety < 1 || (dish.food.hurt ?? 0) > 0)) err(id, 'npc.treat.item', `"${n.treat.item}" is no dish that heals: a free dish is a food, and never one that hurts`);
+    }
     if (n.home) {
       if (n.home.when) when(id, 'npc.home.when', n.home.when);
       // the line fits one box (G14)
@@ -1101,6 +1113,7 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
   });
   const movedStones = new Set<string>();
   (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
+  for (const p of largeStoneProblems(b)) issues.push({ file, where: p.where, message: p.message, level: 'warning' });
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {

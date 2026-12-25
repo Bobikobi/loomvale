@@ -10,6 +10,8 @@ import { NIGHT_LAYERS, RAMPS } from './light';
 import { DROPS_MAX, dropInto, newDropNow, ownLean, RAIN_LOOK, RainField, type KindAt } from './rain-core';
 import { GROUND_SQUASH, MARK_FRAMES, MARK_HALF, MARK_INK, markAlpha, markFrame, markScale, type MarkShape } from './painted-rain-marks';
 import { RAIN_HEAD, RAIN_TAIL } from './rain';
+import { rainAnswer } from './air';
+import { scaleAt } from './rain-scale';
 import { poolGroundLevel } from './light';
 import { seeded } from './flicker';
 import { AIR_PREFIX } from './idle-air';
@@ -33,12 +35,12 @@ const HEAD_RGB = RAMPS[3]![4]!;
 const NIGHT_MARK = 0.67;
 
 /**
- * How strong a streak is drawn, of its drop's own opacity `own`: the day's times `RAIN_LOOK.dayAlpha`, held at 1. At full night away from every light it is the drop's own, and in a light's
- * pool it rises with the light (`lit`, 0 to 1) to the day's: at two thirds of its own the night's streak was lost on dark stone, and on lit stone in a lamp's pool (24.12).
+ * How strong a streak is drawn, of its drop's own opacity `own`: `dark` and `day` are the scale's shares of it at full night and by day (rain-scale.ts), held at 1. In a light's pool it rises with the light (`lit`, 0 to 1) from the night's
+ * strength to the day's: a night's streak is lost on lit stone in a lamp's pool (24.12).
  */
-export function streakAlpha(own: number, night: number, lit: number): number {
-  const day = Math.min(1, own * RAIN_LOOK.dayAlpha);
-  return day - (day - own) * night * (1 - lit);
+export function streakAlpha(own: number, night: number, lit: number, dark: number, day: number): number {
+  const top = Math.min(1, own * day);
+  return top - (top - Math.min(1, own * dark)) * night * (1 - lit);
 }
 
 /**
@@ -175,6 +177,18 @@ export function litBy(l: RainLight, x: number, y: number): number {
   return Math.min(1, l.strength * poolGroundLevel(Math.hypot(x - l.x, y - l.y) * ART, l.radius));
 }
 
+/** The most any of the lights gives at a world point. A light whose square does not hold the point is passed over by two subtractions, before its distance is taken. */
+export function litAt(lights: readonly RainLight[], x: number, y: number): number {
+  let lit = 0;
+  for (let k = 0; k < lights.length; k++) {
+    const l = lights[k]!;
+    const reach = l.radius / ART;
+    if (Math.abs(x - l.x) >= reach || Math.abs(y - l.y) >= reach) continue;
+    lit = Math.max(lit, litBy(l, x, y));
+  }
+  return lit;
+}
+
 export class PaintedRain {
   private readonly field: RainField;
   private readonly streaks: Phaser.GameObjects.Image[] = [];
@@ -191,8 +205,12 @@ export class PaintedRain {
     kindAt: KindAt,
     /** whether anything drawn over the ground has a pixel at the world point (painted.ts `standsOver`) */
     covered: (x: number, y: number) => boolean,
+    /** the row a drop comes to rest on (painted.ts `restAt`) */
+    rest?: (x: number, y: number) => number,
+    /** whether a world point lies on a flight of steps (painted.ts `onSteps`) */
+    onSteps?: (x: number, y: number) => boolean,
   ) {
-    this.field = new RainField(seeded(1307_2), kindAt, covered);
+    this.field = new RainField(seeded(1307_2), kindAt, covered, rest, onSteps);
   }
 
   /** Whether it has anything to draw or to ease: a dry day is false, and then nothing here runs. */
@@ -230,9 +248,14 @@ export class PaintedRain {
     this.held[i] = -1;
   }
 
-  /** How wet the air is, 0 on a dry day to 1 at the day's full rain, easing with the rain: what pollen and fireflies rest by. */
+  /** Where the rain stands on its scale (rain-scale.ts), 0 on a dry day to 1 at the downpour, easing with the rain. */
   get wet(): number {
     return Math.min(1, this.field.level / Math.max(this.share, 1e-6));
+  }
+
+  /** What answers the rain and is not its drawing (the sound, the fires, the pollen and fireflies at rest): the same answer the classic door gives (air.ts `rainAnswer`), of the eased rain. */
+  get heard(): number {
+    return rainAnswer(this.wet);
   }
 
   step({ time, view, rain, windX, gust, darkness, lights }: RainNow): void {
@@ -244,13 +267,16 @@ export class PaintedRain {
     if (!this.scene.textures.exists(STREAK_KEY) || !this.scene.textures.exists(MARKS_KEY)) return;
     const night = Math.min(1, Math.max(0, (darkness - 0.15) / 0.35));
     const f = this.field;
-    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: 1 + (RAIN_LOOK.dayDrops - 1) * (1 - night) });
-    const dim = 1 + (NIGHT_MARK - 1) * night;
+    // where the rain stands on its scale now: the eased strength
+    const s = Math.max(1e-3, this.wet);
+    f.step({ now: time, view, zoom, target: rain * this.share, windX, gust, more: scaleAt('drops', s, night) / s });
     const lift = liftOf(night);
-    // by day the streak is wider, stronger and lighter, the drops more and the marks stronger, fading to the band's own look as the night comes (rain-core.ts RAIN_LOOK)
-    const day = 1 - night;
-    const wideK = 1 + (RAIN_LOOK.dayWidth - 1) * day;
-    const markK = 1 + (RAIN_LOOK.dayMark - 1) * day;
+    const wideK = scaleAt('width', s, night);
+    const dark = scaleAt('streak', s, 1);
+    const bright = scaleAt('streak', s, 0);
+    const splash = scaleAt('splash', s, night);
+    const damp = scaleAt('damp', s, night);
+    const spread = scaleAt('spread', s, night);
     const drops = f.drops;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i]!;
@@ -268,8 +294,7 @@ export class PaintedRain {
         continue;
       }
       const img = this.hold(i);
-      let lit = 0;
-      if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, n.x, n.y));
+      const lit = night > 0 ? litAt(lights, n.x, n.y) : 0;
       if (img.tintTopLeft !== lift) img.setTint(lift);
       img
         .setPosition(n.x, n.y)
@@ -277,7 +302,7 @@ export class PaintedRain {
         .setRotation(Math.atan2(-own, 1))
         // the length is the reference length grown with the zoom (in `step`); the width stays a screen width of 1 to 2 px at any zoom, as a drop's trail is a line, not a body
         .setScale((n.width * wideK) / zoom, (n.length * n.cut) / STREAK_PX / zoom)
-        .setAlpha(streakAlpha(n.alpha, night, lit))
+        .setAlpha(streakAlpha(n.alpha, night, lit, dark, bright))
         .setVisible(true);
     }
     const marks = f.marks;
@@ -291,20 +316,20 @@ export class PaintedRain {
       }
       img ??= this.marks[i] = this.scene.add.image(0, 0, MARKS_KEY, 0).setDepth(MARK_DEPTH).setTintMode(Phaser.TintModes.SCREEN);
       img.vertexRoundMode = 'off';
-      let lit = 0;
-      if (night > 0) for (let k = 0; k < lights.length; k++) lit = Math.max(lit, litBy(lights[k]!, m.x, m.y));
+      const lit = night > 0 ? litAt(lights, m.x, m.y) : 0;
       const frame = markFrame(m.kind, m.size, m.variant, u);
       // the spray is lifted as the streak is, so it holds over pale stone; a ring keeps its blue and a damp spot its dark
-      const markLift = MARK_FRAMES[frame]!.shape.t === 'spray' ? lift : 0;
+      const shape = MARK_FRAMES[frame]!.shape.t;
+      const markLift = shape === 'spray' ? lift : 0;
       if (img.tintTopLeft !== markLift) img.setTint(markLift);
       img
         .setFrame(frame)
         .setFlipX(m.flip)
         // a medium, drawn at the screen's pixels: the landing point itself (no rounding to the art grid) and a scale that follows the age smoothly
         .setPosition(m.x, m.y)
-        .setScale(markScale(m.kind, m.size, u) / (ART * MARK_TEXELS))
-        // the night's factor and the pool's light, so a splash is not the brightest thing on a dark square
-        .setAlpha(Math.min(1, markAlpha(m.kind, u) * markK) * (dim + (1 - dim) * lit))
+        .setScale((markScale(m.kind, m.size, u) * (shape === 'spray' && !m.tight ? spread : 1)) / (ART * MARK_TEXELS))
+        // a light's pool gives back what the night takes, so a splash is not the brightest thing on a dark square
+        .setAlpha(Math.min(1, markAlpha(m.kind, u) * (shape === 'damp' ? damp : splash) * (1 + (1 / NIGHT_MARK - 1) * night * lit)))
         .setVisible(true);
     }
   }

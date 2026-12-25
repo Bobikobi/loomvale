@@ -84,24 +84,21 @@ export function throwAim(b: Bundle, s: Pick<GameSession, 'pos' | 'facing'>, look
  * The tile the jump key aims at (DECISIONS 2026-11-22, the jump and the fall): ahead, the way the player faces, one tile if a
  * foot can stand there, else two when the tile between is a gap of water. The line and the heights are the kernel's own
  * `jumpRule` (the very function `step` and G71's walk read), so the client never aims at a landing the kernel refuses by shape;
- * breath, the first minute and the rest are the kernel's to answer. Undefined when there is nothing to land on.
- *
- * `shut` names a tile whose middle is no place to stand although a foot can stand on the tile: on the painted land, inside a closed foot line or on a line's own feet
- * (painted.ts `inBlock`). A hop lands on the tile's middle, so such a landing is refused as a blocked tile is, and she is never set down inside a thing.
+ * breath and the rest are the kernel's to answer. Undefined when there is nothing to land on.
+ * Where on the tile she comes down, clear of the painted land's drawn lines, is `hopLanding`'s (flight.ts).
  */
 export function jumpTarget(
   b: Bundle,
   walkable: Walkable,
   nodeAt: ReadonlyMap<string, string>,
   s: Pick<GameSession, 'pos' | 'tick' | 'state' | 'facing'>,
-  shut: (x: number, y: number) => boolean = () => false,
 ): Tile | undefined {
   const rule = jumpRule(b);
   const [dx, dy] = DIRS[s.facing];
   for (const len of [1, 2]) {
     const to: Tile = [s.pos[0] + dx * len, s.pos[1] + dy * len];
     if (!rule([s.pos[0], s.pos[1]], to).ok) continue;
-    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1]) || shut(to[0], to[1])) continue;
+    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1])) continue;
     return to;
   }
   return undefined;
@@ -187,8 +184,10 @@ export interface Disc {
   r: number;
   /** On the first circle of a small plant's foot: the x of its last one, in the same row. A walk that would meet that foot leans aside a little before (`leanAside`). */
   lean?: number;
-  /** the row the piece it belongs to sorts by, art px (its tile's lower edge), for a kit piece; a painted trunk has none */
+  /** the row the piece it belongs to sorts by, art px (its tile's lower edge), for a kit piece; a painted thing has it where its line names one (painted-blocks.ts `front`), a painted trunk has none */
   front?: number;
+  /** the edge of something that lies flat (the water): it stops a body, and nobody stands behind it (contact.ts `behindTrunk`) */
+  flat?: true;
   /** the piece's drawn foot, for a kit piece: what of her would show through it from behind (contact.ts `footRow`) */
   sill?: Sill;
 }
@@ -391,7 +390,7 @@ function nearby(p: Point, reach: number, discs: readonly Disc[]): Disc[] {
 }
 
 /** The route walker asks the same geometry for every candidate segment. */
-function segmentFree(p: Point, to: Point, open: Open, discs: readonly Disc[]): boolean {
+export function segmentFree(p: Point, to: Point, open: Open, discs: readonly Disc[]): boolean {
   const v: Point = [to[0] - p[0], to[1] - p[1]];
   // A face is met by the box, as the walker meets it: a segment shorter than the box's height cannot slip through one, so the end is the only place to look (the start is free by the caller).
   return sweepTiles(p, v, open).time === 1

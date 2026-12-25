@@ -52,7 +52,7 @@ What the numbers show:
 
 ### 1.3 The proposal, in numbers
 
-Every visible beat keeps a sound (G24) and the found jingle becomes rare again (G25). Nothing here is built; the same numbers go to the 3D door (`play3d/world3d.ts` calls the same effects for the same beats).
+Every visible beat keeps a sound (G24) and the found jingle becomes rare again (G25). Nothing here is built; the same numbers go to the 3D door (`play3d/world3d.ts` calls the same effects for the same beats). (The 3D door is locked, 2026-12-24: nothing there is owed.)
 
 Quieter (the target is the peak at the speaker):
 
@@ -114,7 +114,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 It is the inverse distance of a point source with a near zone, so a sound beside the player does not jump as they step, and a cause at the edge of a phone's view (about 7 tiles across) is already near half.
 
-**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click` and `safe`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
+**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
 
 **Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors: the 3D door projects the wolf through its camera to tell whether it is in view): in the replayed opening it was 4.5 tiles away and off-screen, so it played at 0.62 of its level through the low-pass. The ruin's whisper is placed at the ruin tile it comes from. The world's cues (birds, a fish) keep their own curve (`cueGain` in `cues.ts`: a hint is never quieter than a third), and the far bell keeps its fixed far level. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its tile, and the curve does the rest.
 
@@ -133,6 +133,10 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | `thud` / `strike` / `crack` | 17 / 7 / 8 | 11 / 7 / 8 | 11 / 7 / 8 |
 | Gaps under 1 s between two effects | 452 | 317 | 324 |
 
+**What falls silent at night** (24.12, `NightHush` in `game/src/audio/nature-schedule.ts`, both doors). A step within 4 tiles of the water silences the frogs until 3 s after the last one: the player stands still, or has gone. A wolf that is out within 6 tiles silences the frogs, the owl and the crickets until it has been farther for 4 s. Out in about 1 s, back in about 2.5. The wolf's eyes are its visible twin (G27).
+
+**By a burning fire** (24.12, `game/src/fireside.ts`, both doors). On safe ground within 6 tiles of a fire that burns, the night's music plays at 0.3 of its level, no whisper comes, no eyes open within those 6 tiles, and a wolf that only keeps its post has no prowl layer and does not silence the crickets. A hunt, a strike at the wolf, a step off the safe ground or the fire's end gives it all back: the prowl and the silence within about a second, the music in about 1.5.
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |
@@ -142,6 +146,8 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
 | A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
 | The float goes under | `tug`, then the catch's `plop` | whole |
+| The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
+| A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
 
 A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
@@ -293,6 +299,8 @@ Measured and written down; the ear is the owner's. The two columns play the same
 So B answers the length, the states and the switching, but not the sound of real instruments, which is what the owner liked in C. C played live answers all of it except a person's performance, for about 2 to 4 MB.
 
 ### 5.4 What ships
+
+**25.12: the music is switched off** (the owner: it does not suit the game). `MUSIC_ON` in `game/src/audio/music-on.ts` holds every piece back, fetches no file and hides the switch in Settings; what follows is what plays when it is on. The jingles still ring.
 
 - **The files.** `game/public/music/`, 2,418,101 bytes in five Ogg Vorbis files: `routine.ogg` 1,299,841, `night.ogg` 324,692, `hunting.ogg` 267,759, `combat.ogg` 291,800, `near-death.ogg` 234,009. The licence is `LICENSE.txt` beside them; the credit is in CREDITS.md and the game's Credits window.
 - **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player, or the player's own strike at it), the player's own hunt (the game has no such state: it never comes), night off the town's cobbles, else the routine. A change is taken after the signals have asked for it for 1 s (the first state of a session at once), crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.

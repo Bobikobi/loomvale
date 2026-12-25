@@ -7,7 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
-import { AirFlight, BUTTERFLY, bodyInto, DUST, duskShade, FLY, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirSource, type AirSpec, type BodySpec } from './air-core';
+import { AirFlight, bothEndsLit, BUTTERFLY, bodyInto, DUST, duskShade, FLY, HAZE_MOTE, LEAF, MOTE, newBodyNow, pieceAt, pieceInto, shaftSpot, type AirPiece, type AirSource, type AirSpec, type BodySpec } from './air-core';
 import { burstLook, landsAt, WATER_RING_GAP_MS, WATER_RINGS, type BitSpec, type WaterRing } from './painted-bursts';
 import { MARK_DEPTH } from './painted-rain';
 import type { BurstStyle, BurstTexture } from './effects';
@@ -73,8 +73,10 @@ export interface AirNow {
   shaft?: Phaser.Geom.Line;
   /** what rises from the world's fires, camp fire, quest targets and chimneys now */
   sources: readonly AirSource[];
-  /** how wet the air is, 0 dry to 1 in the day's full rain (painted-rain.ts `wet`): pollen and fireflies rest while it rains, fading with it and born no more past half */
+  /** how wet the air is, 0 dry to 1 from the rain of FULL on (painted-rain.ts `heard`): pollen and fireflies rest while it rains, fading with it and born no more past half */
   wet?: number;
+  /** how much of the morning haze is in the air, 0 to 1 (morning-haze.ts): its specks fade with it */
+  haze?: number;
   /** where leaves and butterflies are born, refreshed to the view; none where the land has no tiles of that kind */
   zones?: { meadow: AirZone; grove: AirZone };
 }
@@ -365,6 +367,9 @@ export class PaintedAir {
   private readonly thrown = new Map<string, Thrown>();
   private readonly throwRng = seeded(1658);
   private readonly mote: Kind;
+  /** the haze's specks, with their own draws, so a morning leaves the other air's as they were */
+  private readonly hazeMote: Kind;
+  private readonly hazeRng = seeded(1224);
   private readonly dust: Kind;
   private readonly fly: Kind;
   private readonly bodies: BodyKind[];
@@ -378,15 +383,18 @@ export class PaintedAir {
     private readonly scene: Phaser.Scene,
     /** whether something standing on a nearer row than `ground` covers the world point */
     covered: (x: number, y: number, ground: number) => boolean,
+    /** whether the ground at the world point lies in shade now: asked for both ends of its way when a speck of the haze is born, about 14 births a second at most */
+    private readonly shaded: (x: number, y: number) => boolean = () => false,
   ) {
     this.cover = new CoverLookup(scene as unknown as CoverScene, covered);
     const amb = ambientOf(RICH);
-    const kind = (spec: AirSpec, rate: { every: number; cap: number }): Kind => {
+    const kind = (spec: AirSpec, rate: { every: number; cap: number }, rng = this.rng, keep?: (p: AirPiece) => boolean): Kind => {
       bake(scene, spec);
       const crowd = spec.crowd ?? 1;
-      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, this.rng), imgs: [] };
+      return { spec, flight: new AirFlight(spec, { every: rate.every / crowd, cap: rate.cap * crowd }, rng, keep), imgs: [] };
     };
     this.mote = kind(MOTE, amb.motes);
+    this.hazeMote = kind(HAZE_MOTE, amb.motes, this.hazeRng, (p) => bothEndsLit(p, this.shaded));
     this.dust = kind(DUST, amb.dust);
     this.fly = kind(FLY, amb.flies);
     const body = (spec: BodySpec, rate: { every: number; cap: number }): BodyKind => ({ spec, flight: new AirFlight(spec, rate, this.rng), imgs: [], pick: () => this.bodyZones![spec.zone]!.pick(this.rng) });
@@ -394,7 +402,7 @@ export class PaintedAir {
   }
 
   hide(): void {
-    for (const k of [this.mote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
+    for (const k of [this.mote, this.hazeMote, this.dust, this.fly, ...this.bodies, ...this.sourced.values(), ...[...this.thrown.values()].map((t) => (t.kind === 'medium' ? t.of : t))]) for (const img of k.imgs) img?.setVisible(false);
   }
 
   /** Throws a burst of the effect layer as this land draws it (painted-bursts.ts): `n` bits from (x, y) over the ground row they come down on. False when its picture is not loaded. */
@@ -468,12 +476,16 @@ export class PaintedAir {
     }
   }
 
-  step({ time, view, night, darkness, shaft, sources, zones, wet = 0 }: AirNow): void {
+  step({ time, view, night, darkness, shaft, sources, zones, wet = 0, haze = 0 }: AirNow): void {
     this.cover.step();
     const inView = (): [number, number] => [view.x + this.rng() * view.width, view.y + this.rng() * view.height];
     // pollen and fireflies rest while it rains: what is in the air fades with the rain, and none is born once it is past half
     const dry = wet < 0.5;
     this.draw(this.mote, time, !night && dry, inView, undefined, 1 - wet);
+    if (haze > 0 || this.hazeMote.imgs.length) {
+      const spot = (): readonly [number, number] => [view.x + this.hazeRng() * view.width, view.y + this.hazeRng() * view.height];
+      this.draw(this.hazeMote, time, haze > 0, spot, undefined, haze);
+    }
     this.draw(this.fly, time, night && dry, inView, undefined, 1 - wet);
     this.draw(this.dust, time, !!shaft, () => shaftSpot(this.rng, [shaft!.x1, shaft!.y1, shaft!.x2, shaft!.y2], SUN_DUST.width * T));
     this.stepSources(time, view, darkness, sources);
@@ -545,7 +557,7 @@ export class PaintedAir {
     }
   }
 
-  private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?], darkness?: number, fade = 1, drift = 0, steam = 0): void {
+  private draw({ spec, flight, imgs, falls }: Kind, time: number, emitting: boolean, spot: () => readonly [number, number, number?] | undefined, darkness?: number, fade = 1, drift = 0, steam = 0): void {
     flight.step(time, emitting, spot, drift, 1 + steam * FIRE_ANSWER_LOOK.steamRise);
     // an ambient light is over the night's pool at every hour; a source's own only once the pool would dim it, and by day it sorts by its row
     // past 0.15 the shade is deep enough that a fire's pieces stand over it (world.ts lifts the classic ones there)

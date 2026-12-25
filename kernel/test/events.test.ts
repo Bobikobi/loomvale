@@ -238,10 +238,12 @@ describe('safe', () => {
   });
 
   test('a camp part built under a hunt makes the ground safe: the hunt ends there, told safe, and gives its bites back', () => {
-    const b = world();
-    const camp = b.map.slots.find((x) => x.kind === 'camp')!;
-    const fire = campTile(b, b.camps['core/campfire']!.slot)!;
-    const at = beside(b, begin(b), fire, camp);
+    const open = world();
+    const camp = open.map.slots.find((x) => x.kind === 'camp')!;
+    const fire = campTile(open, open.camps['core/campfire']!.slot)!;
+    const at = beside(open, begin(open), fire, camp);
+    // the wolf keeps its den beside the place she builds from: a den's hunt holds only inside its reach
+    const b = world([wolf(at[0], at[1])]);
     const s = place(begin(b), at, NIGHT);
     expect(isSafe(b, s, at)).toBe(false);
     const cap = hpCap(b, s);

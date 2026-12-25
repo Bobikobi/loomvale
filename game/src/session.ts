@@ -31,6 +31,7 @@ import {
   newState,
   inRect,
   placedAt,
+  regionAt,
   serialize,
   step,
   weatherOn,
@@ -40,6 +41,7 @@ import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
 import type { ActResult, Facing, GameSession, LogEntry, SessionEvents } from './session-surface';
 import { s1 } from './net/s1';
 import { STALL_SLOT, canPlaceStall, chunkKey, slotContent } from './places';
+import { STEP_ENDS } from './work';
 
 /**
  * The save file's version. 2 came with the new opening (the axe, the three
@@ -413,7 +415,7 @@ export class Session implements GameSession {
     return this.tick < this.state.player.busyUntil;
   }
 
-  /** The kernel books a unit's yield and xp as its work begins, and a step away takes them back (`cancelWork`): until a gathered or dug unit lands, what is the player's is the state before it. Anything else (a fare, a craft) counts at once. */
+  /** The kernel books what work gives and costs as it begins, and a step away takes it back (`cancelWork`): until the work lands (`STEP_ENDS`), what is the player's is the state before it, so a craft's luck is not read early. Anything else (a fare) counts at once. */
   get shown(): State {
     return this.busy && this.undo?.unit ? this.undo.state : this.state;
   }
@@ -529,8 +531,19 @@ export class Session implements GameSession {
 
   /** The day's weather over the player's tile: the world's one sky, or this game's own on the day it was brought to it (issue 581). */
   sky(): WeatherName {
-    return weatherOn(this.bundle, this.state, this.pos[0], this.pos[1], dayOf(this.bundle, this.tick));
+    const [x, y] = this.pos;
+    const { seed, sky } = this.state;
+    const day = dayOf(this.bundle, this.tick);
+    const region = regionAt(this.bundle.map, x, y);
+    const was = this.skyRead;
+    if (was && was.day === day && was.region === region && was.seed === seed && was.sky === sky) return was.word;
+    const word = weatherOn(this.bundle, this.state, x, y, day);
+    this.skyRead = { day, region, seed, sky, word };
+    return word;
   }
+
+  /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
+  private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
 
   /** Ask the kernel without changing anything: would this action be accepted? */
   check(action: Action): string | undefined {
@@ -554,10 +567,11 @@ export class Session implements GameSession {
     const action: Action = gait === 'walk' ? { t: 'move', at: [at[0], at[1]] } : { t: 'move', at: [at[0], at[1]], gait };
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return;
+    // the world goes on under her work: the state to go back to hears the same report, so a step still takes back the work and nothing else
+    const under = this.undo && this.busy ? step(this.bundle, this.undo.state, action, this.tick) : undefined;
+    this.undo = this.undo && under?.ok && !under.events.some((e) => e.e === 'fall') ? { ...this.undo, state: under.state } : null;
     this.state = r.state;
     this.keep(action, this.tick, r.state.seed);
-    // a hunt heard during work changes the world under it: that work can no longer be taken back
-    this.undo = null;
     if (r.events.length === 0) return;
     this.wake(r.events);
     this.emit('events', r.events);
@@ -568,7 +582,7 @@ export class Session implements GameSession {
   act(action: Action): ActResult {
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return r;
-    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: action.t === 'gather' || action.t === 'dig' };
+    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: STEP_ENDS.has(action.t) };
     this.keep(action, this.tick, this.state.seed);
     this.state = r.state;
     this.undo = null;
@@ -644,7 +658,7 @@ export class Session implements GameSession {
     if (!this.busy || !this.undo) return false;
     this.state = this.undo.state;
     this.tail = this.undo.tail;
-    if (this.opening && !this.opening.full) this.opening.log.length = Math.min(this.opening.log.length, this.undo.opening);
+    if (this.opening && !this.opening.full) this.opening.log.splice(this.undo.opening, 1);
     this.deferred = [];
     this.pickup = null;
     this.undo = null;

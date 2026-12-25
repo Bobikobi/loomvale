@@ -424,6 +424,11 @@ export const ResourceBody = Type.Object(
           'The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.',
       }),
     ),
+    sprite_hours: Type.Optional({
+      ...SpriteRef,
+      description:
+        'A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.',
+    }),
     growth: Type.Optional(
       Type.Array(SpriteRef, {
         minItems: 1,
@@ -725,6 +730,21 @@ export const NpcBody = Type.Object(
       ),
     ),
     shop: Type.Optional(Id),
+    treat: Type.Optional(
+      Type.Object(
+        {
+          item: { ...Id, description: 'The food given, one of it: a dish that heals and never hurts.' },
+          offer: { ...Text, description: 'Said while it still waits for the player: that it is free, that it is one, and that the next has a price.' },
+          given: { ...Text, description: 'Said as the player eats it.' },
+          full: { ...Text, description: 'Said in place of the offer while the player\'s health is full: it waits for them.' },
+        },
+        {
+          additionalProperties: false,
+          description:
+            'One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.',
+        },
+      ),
+    ),
     home: Type.Optional(
       Type.Object(
         {
@@ -1950,7 +1970,6 @@ export const ParamsBody = Type.Object(
     ),
     jump: Type.Object(
       {
-        first_minute_ms: { ...Bounded, description: 'Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop\'s rule of ANIMATION.md section 2).' },
         up_levels: { ...Bounded, description: 'The most levels one jump climbs: 1 is a low rock or ledge. A face higher than this is climbed by a crossing (G68). A jump down has no limit.' },
         breath_cost: { ...Bounded, description: 'Breath points one jump costs, the same points as a fight\'s breath (`combat.breath_base`, `breath_per_stamina`; a dodge costs `dodge_breath`). Outside a fight nothing else spends them.' },
         breath_refill_per_s: { ...Bounded, description: 'Breath points won back each second outside a fight, up to the same cap a fight uses.' },
@@ -2030,6 +2049,7 @@ export const ParamsBody = Type.Object(
         bolt_max_tiles: { ...Bounded, description: 'The farthest a den\'s bolt hole lies from its mouth, by the squared distance.' },
         throw_ms: { ...Bounded, description: 'Game milliseconds a thrown stone takes to leave the hand (HUNTING section 5, T0).' },
         strike_noise: { ...Bounded, description: 'Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9).' },
+        work_noise: { ...Bounded, description: 'Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal\'s ear added (HUNTING section 4). Over a weapon\'s strike and always under 8, the noise that starts a flight: the trunk coming down makes that one.' },
         fire_keep_day: { ...Bounded, description: 'Tiles a prey kind keeps from a burning fire on the ground by day (CREATURE_BEHAVIOUR section 2).' },
         fire_keep_night: { ...Bounded, description: 'The same by night: a lit circle nothing grazes in. At least the fire\'s safe ring and one tile more (the check).' },
         town_keep_day: { ...Bounded, description: 'Tiles a wild kind keeps from the town\'s cobbles by day (CREATURE_BEHAVIOUR section 2).' },
@@ -2183,6 +2203,13 @@ export const ClipBody = Type.Object(
       }),
     ),
     sole: Type.Optional(Int(0, 384, 'The row of the frame the feet stand on, for a front or back gait whose planted foot travels up or down the picture with the ground: the figure\'s height on the ground and the poses a stop ends on are read from it. Left out, they are read from the drawing.')),
+    hold_ms: Type.Optional(
+      Int(
+        12,
+        32,
+        'The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet\'s name with .joints.json).',
+      ),
+    ),
     anchor: Type.Tuple([Int(0, 384), Int(0, 384)], { description: 'The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body\'s feet.' }),
     fit_permille: Type.Optional(
       Int(
@@ -2515,7 +2542,7 @@ export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const FIRE_CODES = ['keeps_away', 'holds_edge', 'drawn_to_lamp', 'ignores'] as const;
 /** What a water tile is to the kind (CREATURE_BEHAVIOUR section 1). */
 export const WATER_CODES = ['wall', 'crosses', 'swims', 'lives_in', 'edge'] as const;
-/** A kind's answer to rain and storm (CREATURE_BEHAVIOUR section 2): cover in rain, roosts in a storm, stays in while it rains, none. */
+/** A kind's answer to rain and storm (CREATURE_BEHAVIOUR section 2): cover under a tree in rain, roosts in a crown in rain, stays in while it rains, none. */
 export const WEATHER_CODES = ['cover', 'roosts', 'stays_in', 'none'] as const;
 /** What the town is to the kind (CREATURE_BEHAVIOUR sections 2 and 5): a wall it avoids, its own ground, or nothing. */
 export const TOWN_CODES = ['avoids', 'town_kind', 'none'] as const;
@@ -2591,7 +2618,7 @@ const Behaviour = Type.Object(
     carrion: Type.Optional(Type.Boolean({ description: 'It comes to a carcass within sight + 4 after 30 think steps (CREATURE_BEHAVIOUR section 2). Absent: no.' })),
     fire: literals(FIRE_CODES, 'A fire on the ground: prey keeps away, a hunter holds at the edge of its safe ring, a moth is drawn to a lamp, or it ignores the fire (CREATURE_BEHAVIOUR section 2).'),
     water: literals(WATER_CODES, 'A water tile: a wall, crossed in the air, swum, lived in, or the edge it lives along (CREATURE_BEHAVIOUR section 1).'),
-    weather: literals(WEATHER_CODES, 'Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).'),
+    weather: literals(WEATHER_CODES, 'Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).'),
     town: literals(TOWN_CODES, 'The town: a wall it never crosses, its own ground (a town kind: the sparrow, the crow, the rat under a roof), or nothing (CREATURE_BEHAVIOUR sections 2 and 5).'),
     habitat: Type.Array(TileTag, {
       minItems: 1,
@@ -2898,7 +2925,7 @@ const Prop = (max: number) =>
         Type.Object(
           {
             kind: Type.Union(HAZARD_KINDS.map((k) => Type.Literal(k)), {
-              description: 'A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.',
+              description: 'A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.',
             }),
             window: Type.Array(Type.Union(HAZARD_WINDOWS.map((k) => Type.Literal(k))), {
               minItems: 1,
@@ -2983,7 +3010,7 @@ const AirDials = Type.Object(
       fall_from: Dial(0, 1000, 'The cloud from which the sun begins to weaken.'),
     }),
     storm: Dials('Which rain is a storm.', {
-      rain: Dial(0, 2000, 'The rain it takes to thunder.'),
+      from: Dial(0, 1000, 'How charged the air is when it begins to thunder; a storm\'s charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.'),
       share: Dial(0, 1000, 'The share of rain days that carry a storm.'),
     }),
     night: Dials('How dark the night is.', {

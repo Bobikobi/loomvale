@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
 import { CLOUD_ALPHA } from '../src/sky.js';
-import { EDGE_BLUR, LIFT, OVERCAST, cloudDepth, edgeBlur, sunStrength, weatherStrength } from '../src/painted-sun.js';
+import { EDGE_BLUR, LIFT, OVERCAST, cloudDepth, edgeBlur, isOvercast, sunStrength } from '../src/painted-sun.js';
 
 describe('one sun strength per moment', () => {
   test('a clear sky with no cloud is the whole sun, and an overcast one leaves the floor', () => {
-    expect(sunStrength(weatherStrength(false), 0)).toBe(1);
-    expect(sunStrength(weatherStrength(true), 0)).toBe(OVERCAST);
+    expect(sunStrength(1, 0)).toBe(1);
+    expect(sunStrength(OVERCAST, 0)).toBe(OVERCAST);
     expect(OVERCAST).toBeGreaterThan(0);
     expect(OVERCAST).toBeLessThan(0.3);
   });
@@ -41,8 +41,13 @@ describe('one sun strength per moment', () => {
   });
 
   test('the shadow\'s edge is softer under an overcast sky', () => {
-    expect(edgeBlur(false)).toBe(EDGE_BLUR.clear);
-    expect(edgeBlur(true)).toBe(EDGE_BLUR.overcast);
+    expect(edgeBlur(1)).toBe(EDGE_BLUR.clear);
+    expect(edgeBlur(OVERCAST)).toBe(EDGE_BLUR.overcast);
     expect(EDGE_BLUR.overcast).toBeGreaterThan(EDGE_BLUR.clear * 2);
   });
+});
+
+test('what takes a yes or a no reads the sun as behind the weather at the floor, and as out when it is whole', () => {
+  expect(isOvercast(OVERCAST)).toBe(true);
+  expect(isOvercast(1)).toBe(false);
 });

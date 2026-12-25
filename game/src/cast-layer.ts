@@ -60,13 +60,13 @@ export type CastMode = 'drawn' | 'rest' | 'moving';
 export interface Caster {
   readonly image: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   readonly layer: CastLayerName;
-  /** a person who only walks now and then is `moving` for the walk and `drawn` again where they stand (the next update hides the shadow of the other mode) */
+  /** a person who only walks now and then is `moving` for the walk and `rest` again where they stand (the next update hides the shadow of the other mode) */
   mode: CastMode;
   enabled: boolean;
   /** a body (the player, the people): STYLE 4's body light, one step on each side, baked per sun key */
   readonly body: boolean;
   /** how it meets the ground (cast.ts Rest): standing on its feet, lying along the ground, or sunk into it */
-  readonly rest: Rest;
+  rest: Rest;
   /** the size its picture is shown at, as a share of the size its texture is drawn at (a boulder at 0.7 of its item picture): its shadow is cut to it; absent, whole */
   readonly share?: number;
   /** by night, the shadows this caster casts from the lights near it, at its feet (world px): one thing's own answer, so nothing else casts from a light and no layer repaints when a light moves (her.ts) */
@@ -79,6 +79,8 @@ export interface Caster {
   feetHid?: boolean;
   /** An airborne body's registered ground point, independent of its current silhouette. */
   ground?: readonly [number, number];
+  /** grass cuts the legs: how far over its ground its shadow lies, world px (grass-rise.ts); its picture and its key stay */
+  rise?: number;
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts, cast: false) */
   castless?: readonly CastBox[];
   /** the draw it gave its plane last, with what that draw was made from (CastLayer.lay): the same numbers give the same draw, with nothing worked out again */
@@ -511,7 +513,7 @@ export class CastLayer {
     const y = footRows(Math.round((feet - oy) * this.density), shadow).shadow;
     // the standard's shadow starts a little under the feet, by 3% of the piece's height (in the layer's rows: the frame's height at its density), all but its contact, which
     // stays on the feet (cast.ts dropOf); a lying or sunk thing's shadow keeps its rows where the thing lies, so it is not moved
-    const drop = painted && rest === 'standing' ? Math.trunc(height * this.density * 0.03) : 0;
+    const drop = painted && (rest === 'standing' || rest === 'rooted') ? Math.trunc(height * this.density * 0.03) : 0;
     const key = `${maskKey}${flip ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}${drop ? `+${drop}` : ''}`;
     return { layer: caster.layer, shadow, x, y, drop, tex, frame, density, flip, rest, shear, own, left, feet, height, ox, oy, painted, key };
   }
@@ -682,7 +684,7 @@ export class CastLayer {
     const leftEdge = x + corner.x * scale;
     const topEdge = y + corner.y * scale;
     const sx = (caster.ground ? caster.ground[0] - leftEdge : own.image.width * scale / 2) * (1 - up.size);
-    const sy = (caster.ground ? caster.ground[1] - topEdge : own.image.height * scale / 2) * (1 - up.size);
+    const sy = (caster.ground ? caster.ground[1] - (caster.rise ?? 0) - topEdge : own.image.height * scale / 2) * (1 - up.size);
     own.image.setPosition(leftEdge + sx, topEdge + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
     own.contact.setPosition(x, y).setVisible((!this.multiply || (this.smallContact && isSmallBird(caster.image.texture.key))) && (caster.lift ?? 0) <= 0);
@@ -951,7 +953,7 @@ export class CastLayer {
       const width = frame.cutWidth / density;
       const height = frame.cutHeight / density;
       const left = (caster.restAt?.[0] ?? img.x) - width / 2;
-      const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+      const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
       want = this.inView(left, feet - height, width, height, area);
       const f = this.fit;
       if (want && reached) same = f.caster === caster && f.frame === frame && f.density === density && f.width === width && f.height === height && f.left === left && f.feet === feet;
@@ -997,7 +999,7 @@ export class CastLayer {
     const density = this.densityOf(img.texture.key) / (caster.share ?? 1);
     const width = frame.cutWidth / density;
     const height = frame.cutHeight / density;
-    const feet = caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0));
+    const feet = (caster.ground?.[1] ?? caster.restAt?.[1] ?? ((this.multiply ? img.y + (1 - img.originY) * height : img.y) + (caster.lift ?? 0))) - (caster.rise ?? 0);
     const left = (caster.restAt?.[0] ?? img.x) - width / 2;
     if (!this.inView(left, feet - height, width, height, area)) return false;
     this.keepFit(caster, frame, density, width, height, left, feet);

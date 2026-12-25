@@ -80,6 +80,6 @@ describe('every picture and measure holds one date', () => {
     const having = (re: RegExp) => files.filter((f) => re.test(readFileSync(join(src, f), 'utf8'))).sort();
     expect(having(/\bgetMonth\(|\bgetUTCMonth\(/)).toEqual([]);
     // a new caller takes its date from RealDate and is added here
-    expect(having(/\bseasonOf\(/)).toEqual(['air.ts', 'season.ts']);
+    expect(having(/\bseasonOf\(/)).toEqual(['air.ts', 'scenes/world.ts', 'season.ts']);
   });
 });

@@ -47,6 +47,8 @@ const ANSWERS: Record<Action['t'], Answer> = {
   check_snare: line(() => ({ e: 'nothing', verb: 'check_snare' })),
   craft: gain,
   eat: moment({ e: 'eat', item: 'core/berries', hp: 90 }),
+  // eaten where it is given, so it answers as a meal from the bag does
+  treat: moment({ e: 'eat', item: 'core/berries', hp: 90 }),
   feed: line(() => ({ e: 'fire', id: 'core/elder-hearth', until: 1000 })),
   kindle: line(() => ({ e: 'fire', id: 'own', until: 1000 })),
   buy: gain,

@@ -44,7 +44,7 @@ const CUT: Record<string, Fate> = {
   'fx-pvfx-campfire': kept('effect-layer.ts', 'a tended fire\'s flame loop, rich pixels (`make`)'),
   'fx-bowl-wet': kept('effect-layer.ts', 'a stone bowl\'s flame pressed by rain (bowl-flames.ts): the same kept sprite, on another sheet'),
   'fx-pvfx-hit-spark': kept('scenes/world.ts', 'a landed hit, rich pixels'),
-  'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit and a bite, rich pixels'),
+  'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit, rich pixels'),
   'fx-glow': hidden('the stepped light of a moment: a new level and a thing just made have their own smooth light (made-light.ts), a finished quest and a safe place have none on a painted land (decisions/2026-12-23-light-at-a-new-level.md), and the lantern and lamps have the pool'),
   'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the dust of a landing, the wolf\'s and the player\'s, rich pixels'),
   'fx-ring-*-through*-*x*': kept('target-ring.ts', 'the target ring\'s line over plants'),

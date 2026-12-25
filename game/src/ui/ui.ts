@@ -28,7 +28,8 @@ import type { Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
-import type { GameSession } from '../session-surface';
+import { toolsLying } from '../mist';
+import { shownOf, type GameSession } from '../session-surface';
 import {
   activeQuests,
   visibleSteps,
@@ -55,7 +56,7 @@ import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
 import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
-import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
+import { FULL_BAG, HEAVY_LINE, NO_ROOM, filledUp, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
   openBag,
   openCraft,
@@ -71,6 +72,7 @@ import {
   openOpeningReview,
   openSearch,
 } from './panels';
+import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
 import { sound, UI_CUE_GAIN } from '../audio';
@@ -175,12 +177,16 @@ export class UI {
   private turned = false;
   /** the line over a view whose picture was lost (`coverView`) */
   private covered: HTMLElement | undefined;
-  /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
-  private warnedNight: number | undefined;
+  /** words that end the page stand over it (`putNotice`): no button reaches anything under them */
+  private ended = false;
+  /** the night (its end tick) the torch was lit for, so it is lit once per night */
+  private litNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
   private warnedFires = new Set<string>();
   /** the pace at the last look, so turning heavy is said once */
   private loadSeen: { band?: 'light' | 'steady' | 'heavy' } = {};
+  /** the bag at the last look, so becoming full is said once (load.ts) */
+  private readonly bagSeen: Parameters<typeof filledUp>[0] = {};
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -243,7 +249,7 @@ export class UI {
     return this.layers.length > 0 || this.titleOpen;
   }
 
-  /** Opens a panel that reads the state: work under way is taken back first, so it never shows what will not stay. */
+  /** Opens a panel. A unit gathered or dug is taken back first; a craft, a build, a fire's laying, a mend or a dressing waits under it, so a panel reads `shownOf`, never the raw state: it must not show what a step can still take back. */
   private panel(open: () => void): void {
     app.world?.dropWork();
     open();
@@ -364,7 +370,7 @@ export class UI {
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
-    if (this.covered) return true;
+    if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -385,6 +391,8 @@ export class UI {
       if (b === 'a') void this.sail();
       return true;
     }
+    // pressed a moment before the hands are free: the world keeps it and plays it then
+    if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
     else if (b === 'jump') app.world?.jump?.();
     // B held charges a throw (DECISIONS 2026-11-22): released, the stone leaves at the power reached; with none in hand it says so
@@ -441,6 +449,32 @@ export class UI {
     el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
   }
 
+  /** The browser gives no WebGL (notice.ts): the title's frame says so, and neither New game nor Continue is offered. */
+  noGraphics(): void {
+    this.loadingEl?.remove();
+    this.loadingEl = undefined;
+    this.titleShown = true;
+    this.titleOpen = true;
+    this.root.querySelector('.title-screen')?.remove();
+    document.body.classList.add('at-title');
+    this.putNotice(NO_GRAPHICS, 'Try again');
+  }
+
+  /** The valley's frame threw and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
+  valleyBroke(): void {
+    this.putNotice(app.session?.unsaved ? VALLEY_BROKE_UNSAVED : VALLEY_BROKE, 'Reload');
+  }
+
+  private putNotice(words: string, label: string): void {
+    this.ended = true;
+    app.session?.pause();
+    // whatever was open stays under the words and takes no click, key or focus
+    for (const under of this.root.children) (under as HTMLElement).inert = true;
+    const el = notice(words, label, () => location.reload());
+    this.root.append(el);
+    el.querySelector('button')?.focus();
+  }
+
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
   begin(session: GameSession): void {
     if (!this.ready) {
@@ -459,8 +493,8 @@ export class UI {
     if (this.covered) session.pause();
     if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
-    // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
-    this.warnedNight = undefined;
+    // a new session is a new walk: the night's torch is lit again (the world's bind clears its lantern)
+    this.litNight = undefined;
     this.healthSeen = undefined;
     this.healthUntil = 0;
     this.trackerKey = '';
@@ -511,7 +545,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -544,7 +578,7 @@ export class UI {
       setClass(p.dark, dark.soon ? 'chip dark soon' : 'chip dark');
       setText(p.darkText, dark.text);
     }
-    this.warnAtNight(s);
+    this.lightAtNight(s);
     this.warnFireLow(s);
     this.tellMorning();
     this.renderSea(s);
@@ -556,6 +590,10 @@ export class UI {
     const load = loadView(b, st);
     paintLoad(p.load, load);
     if (turnedHeavy(this.loadSeen, load.band)) this.toast(HEAVY_LINE, 'info');
+    if (filledUp(this.bagSeen, s, load)) {
+      flashFull(this.hud);
+      sound.sfx('bag');
+    }
     p.log.hidden = !unlocked.log;
     this.renderTracker(s);
     this.renderHudMap(s);
@@ -674,19 +712,15 @@ export class UI {
   }
 
   /**
-   * Dark outside a safe place lights the lantern and opens one warning box,
-   * once a night (G31): the player left safety after dark, or dark came while
-   * they were out. The lantern is a sign that the night began, not a shield.
+   * Dark outside a safe place lights the torch, once a night (G31): the player left safety after dark, or dark came while
+   * they were out. No box opens, so the walk goes on: the countdown before dark, the clock and the torch are the warning. The torch is
+   * a sign that the night began, not a shield.
    */
-  private warnAtNight(s: GameSession): void {
+  private lightAtNight(s: GameSession): void {
     const night = lanternNight(app.bundle, s.state, s.pos, s.tick);
-    if (night === undefined || night === this.warnedNight || this.blocking || s.paused) return;
-    this.warnedNight = night;
+    if (night === undefined || night === this.litNight || s.state.player.aboard || s.paused) return;
+    this.litNight = night;
     app.world?.lightLantern();
-    void say(this, null, [
-      'Dark. Your lantern is lit - but its light keeps nothing away.',
-      'Out here the night hunts. The town and a burning camp are safe; go back to one, or keep your eyes open.',
-    ]);
   }
 
   /**
@@ -729,7 +763,7 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
@@ -748,8 +782,10 @@ export class UI {
               .slice(0, 2)
               .map((step) => step.short ?? step.text);
     }
-    // rebuilt only when its words change, not on every tick
-    const key = JSON.stringify([ids, title, lines]);
+    const tools = lyingToolLines(b, st);
+    lines = [...lines, ...tools];
+    // rebuilt only when its words change, or after a fall while tools still lie where she woke, not on every tick
+    const key = JSON.stringify([ids, title, lines, tools.length > 0 ? st.player.falls : 0]);
     if (key === this.trackerKey) return;
     this.trackerKey = key;
     this.tracker.replaceChildren(
@@ -802,6 +838,8 @@ export class UI {
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {
+    // a refusal has no event to sound for it; what a step left behind is sounded by its event (feedback.ts)
+    if (NO_ROOM.test(text)) sound.sfx('bag');
     this.queueToast({ lines: [text], tone, ...(icon ? { icon } : {}) });
     this.runBand();
   }
@@ -1235,6 +1273,11 @@ export function fallLines(b: typeof app.bundle, town: string, lost: readonly { i
     `You wake ${label ? `in the ${label.toLowerCase()}` : 'where you started'}.`,
     lost.length > 0 ? 'Your pack lies where you died.' : 'You had gathered nothing out there, so nothing is lost.',
   ];
+}
+
+/** The tracker's counts for the start's own tools while they lie on the ground, one line a tool, gone when picked up: a player who fell and woke in town still reads them. */
+export function lyingToolLines(b: typeof app.bundle, st: Parameters<typeof toolsLying>[1]): string[] {
+  return toolsLying(b, st).map((t) => `${b.items[t.item]?.name ?? t.item} 0/1`);
 }
 
 function setText(node: Text | HTMLElement, text: string): void {

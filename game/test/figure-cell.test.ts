@@ -204,6 +204,8 @@ describe('a sheet with a cell of its own', () => {
     for (const name of ['idle_front', 'jog_front', 'run_front', 'carry_left', 'hit_heavy_back']) {
       expect(standingBodyOf(sprites, 'core/human', `core/base-kit:chars/human_${name}`), name).toEqual(her(kit[`chars/human_${name}`]!));
     }
+    // the same sheet with a torch in the hand goes by a name of its own
+    expect(standingBodyOf(sprites, 'core/human', `${TORCH_PREFIX}core/base-kit:chars/human_idle_front`)).toEqual(her(kit['chars/human_idle_front']!));
     // the elf and the skeleton fill the first drawing's rows and keep its numbers
     for (const race of ['elf', 'skeleton']) expect(standingBodyOf(sprites, `core/${race}`, `core/base-kit:chars/${race}_idle_front`), race).toBeUndefined();
   });

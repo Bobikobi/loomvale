@@ -1,13 +1,13 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "774 rows (714 with art, 60 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
+  "summary": "775 rows (714 with art, 61 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 308,
     "drawn clip": 302,
     "code-drawn": 103,
     "missing": 0,
-    "n/a": 60
+    "n/a": 61
   },
   "by_kind": {
     "camp": {
@@ -144,7 +144,7 @@
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
-      "n/a": 45
+      "n/a": 46
     },
     "stone": {
       "16px": 0,
@@ -7400,6 +7400,16 @@
       "sheet": null
     },
     {
+      "id": "sfx:bag",
+      "kind": "sound",
+      "where": "-",
+      "state": "n/a",
+      "frames": null,
+      "note": "synthesized",
+      "source": "game/src/audio/sfx.ts",
+      "sheet": null
+    },
+    {
       "id": "sfx:bell",
       "kind": "sound",
       "where": "-",
@@ -7740,9 +7750,19 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@23,22",
+      "id": "core/large-stone@29,22",
       "kind": "stone",
-      "where": "23,22",
+      "where": "29,22",
+      "state": "rich",
+      "frames": null,
+      "note": "core/large-stone; core/base-kit:items/stone",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/items/stone.png"
+    },
+    {
+      "id": "core/large-stone@3,27",
+      "kind": "stone",
+      "where": "3,27",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7763,16 +7783,6 @@
       "id": "core/large-stone@38,11",
       "kind": "stone",
       "where": "38,11",
-      "state": "rich",
-      "frames": null,
-      "note": "core/large-stone; core/base-kit:items/stone",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/items/stone.png"
-    },
-    {
-      "id": "core/large-stone@7,28",
-      "kind": "stone",
-      "where": "7,28",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
