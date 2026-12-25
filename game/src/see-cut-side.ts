@@ -46,3 +46,11 @@ export function cutSideCrosses(sides: readonly CutSide[], box: PointBox, left: n
   }
   return false;
 }
+
+/**
+ * Whether the window of a listed piece is wanted though she is not hidden, for a piece whose box she touches: `open` (it is open, or on its way shut) keeps it so, over the gaps between the leaves too;
+ * else enough of her must be `covered` and a line must cross her. The rest as in cutSideCrosses.
+ */
+export function cutWindow(sides: readonly CutSide[], open: boolean, covered: boolean, box: PointBox, left: number, top: number, w: number, art: number): boolean {
+  return open || (covered && cutSideCrosses(sides, box, left, top, w, art));
+}

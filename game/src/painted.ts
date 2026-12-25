@@ -25,6 +25,7 @@ import type { FigureWindow } from './figure-mask';
 import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
+import { type CutSide, cutSidesOf, cutWindow } from './see-cut-side';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
 import { type WindowSort, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from './see-waist';
@@ -1315,6 +1316,8 @@ export class PaintedMount {
   private heights?: Heights;
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
   private pictureIds?: Pieces;
+  /** the pieces cut from the painting along a square side, by scene number (see-cut-side.ts) */
+  private cutSides: ReadonlyMap<number, readonly CutSide[]> = new Map();
   private emitters?: Emitters;
   /** the doors and windows those pictures draw (painted-openings.ts), read beside them: the land's reflective glass panes come from here */
   private openings?: Openings;
@@ -2539,6 +2542,7 @@ export class PaintedMount {
   /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane and every piece stands, and one without the others, none of theirs. */
   setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
+    this.cutSides = cutSidesOf(this.pictureIds);
     this.emitters = parseEmitters(emitters, this.scene.id);
     this.chimneyRising = undefined;
     this.openings = parseOpenings(openings, this.scene.id);
@@ -6653,7 +6657,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. Ten pieces with a square cut side open also when that side crosses her (see-cut-side.ts). One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
@@ -6719,7 +6723,11 @@ export class PaintedMount {
             this.hidden.mark(q);
           }
         }
-        if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
+        // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
+        const cut = o && this.cutSides.get(o.i);
+        // a leaning piece's frame is wider than its art by the lean on each side: the line stands at the art's edge
+        const covered = n >= SEE_THROUGH.cover;
+        if ((covered && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), covered, box, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
