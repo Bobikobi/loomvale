@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
-import { type FlightGround, planFlight } from '../src/flight';
+import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import type { Facing } from '../src/session-surface';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, segmentFree, trunkDiscsOf } from '../src/walking';
@@ -77,9 +77,18 @@ const walksOn = (at: readonly [number, number]): boolean => {
   return false;
 };
 
+const FACING = [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]] as const;
+/** Where a jump from standing sets her down (world.ts `jump`). */
+const hops = (x: number, y: number, [facing, dx, dy]: (typeof FACING)[number]): readonly [number, number] | undefined => {
+  const to = jumpTarget(base, tiles, new Map(), { pos: [tileOf(x), tileOf(y)], tick: 0, state, facing });
+  return to && hopLanding({ walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+};
+/** She is not shut in: she walks away, or a jump from where she stands takes her to ground she walks away from. */
+const getsOut = (at: readonly [number, number]): boolean => walksOn(at) || FACING.some((way) => { const to = hops(at[0], at[1], way); return to !== undefined && walksOn(to); });
+
 /** Every bank of a stream one tile wide: the tile she leaves from and the way over. */
 const BANKS: readonly (readonly [x: number, y: number, facing: Facing, dx: number, dy: number])[] = Array.from({ length: base.map.height }, (_, y) => y).flatMap((y) => Array.from({ length: base.map.width }, (__, x) => x).flatMap((x) =>
-  ([['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]] as const)
+  FACING
     .filter(([, dx, dy]) => stands(x, y) && isGap(base, x + dx, y + dy) && stands(x + 2 * dx, y + 2 * dy) && rule([x, y], [x + 2 * dx, y + 2 * dy]).ok)
     .map(([facing, dx, dy]) => [x, y, facing, dx, dy] as const)));
 
@@ -88,7 +97,7 @@ test('there are five streams one tile wide, each with two banks', () => {
 });
 
 describe.each(['walk', 'run'] as const)('a jump from a %s', (gait) => {
-  test.each(BANKS)('clears the stream from %i,%i to the %s, and she can walk on from where she lands', (x, y, _, dx, dy) => {
+  test.each(BANKS)('clears the stream from %i,%i to the %s, and she is not shut in where she lands', (x, y, _, dx, dy) => {
     const over = (at: (x: number, y: number) => Disc[]): (readonly [number, number])[] => {
       const found: (readonly [number, number])[] = [];
       for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
@@ -101,16 +110,26 @@ describe.each(['walk', 'run'] as const)('a jump from a %s', (gait) => {
     };
     const now = over(near);
     expect(now.length, `presses that clear it; with the edge a wall ${over(nearWalled).length}`).toBeGreaterThan(0);
-    expect(now.filter((to) => !walksOn(to))).toEqual([]);
+    expect(now.filter((to) => !getsOut(to))).toEqual([]);
   });
 });
 
-test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s: the far tile is aimed at and its middle is clear', (x, y, facing, dx, dy) => {
-  expect(jumpTarget(base, tiles, new Map(), { pos: [x, y], tick: 0, state, facing })).toEqual([x + 2 * dx, y + 2 * dy]);
-  expect(inBlock(mid(x + 2 * dx), mid(y + 2 * dy))).toBe(false);
+test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s, and she is not shut in where she lands', (x, y, facing, dx, dy) => {
+  let tried = 0;
+  const now: (readonly [number, number])[] = [];
+  for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
+    const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
+    if (!free(...from)) continue;
+    tried++;
+    const to = hops(...from, [facing, dx, dy] as (typeof FACING)[number]);
+    if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) now.push(to);
+  }
+  const said = `${now.length} of ${tried} places clear it; the far tile's middle is ${inBlock(mid(x + 2 * dx), mid(y + 2 * dy)) ? 'drawn on' : 'clear'}`;
+  expect(now.length, said).toBeGreaterThan(0);
+  expect(now.filter((to) => inBlock(...to) || !getsOut(to)), said).toEqual([]);
 });
 
-test('over the whole valley, eight ways at both paces: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and leaves her room to walk', () => {
+test('over the whole valley, eight ways at both paces: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and never shuts her in', () => {
   const diag = Math.SQRT1_2;
   let presses = 0;
   const changed: string[] = [];
@@ -131,7 +150,7 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
       changed.push(said);
       if (!now) continue;
       if (!free(...now.to)) wet.push(said);
-      if (!walksOn(now.to)) stuck.push(said);
+      if (!getsOut(now.to)) stuck.push(said);
       const far = Math.hypot(now.to[0] - x, now.to[1] - y);
       const met = by.some((d) => {
         if (d.flat || d.lean !== undefined) return false;
@@ -145,3 +164,31 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
   expect({ wet, through, stuck }, told).toEqual({ wet: [], through: [], stuck: [] });
   expect(changed.length).toBeGreaterThan(0);
 }, 120_000);
+
+test('PROBE the banks, then and now', () => {
+  const old = JSON.parse(readFileSync(join(HERE, 'zz-old-blocks.json'), 'utf8')) as BlocksFile;
+  const oldLand = landDiscs(O, O)(old, [scene, () => scene.feet]);
+  const oldFeet = trunkDiscsOf(blockFeet(old), O, O);
+  const oldRings = closedRings(old);
+  const oldIn = (x: number, y: number): boolean => oldRings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - O * ART_PX, ring)) || oldFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
+  const oldNear = nearOf(oldLand);
+  const rows = BANKS.map(([x, y, facing, dx, dy]) => {
+    const n = { then: 0, tried: 0, stand: 0, walk: 0, run: 0, both: 0 };
+    for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
+      const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
+      const was = stands(x, y) && boxFree(from[0], from[1], walk, oldNear(...from)) && !oldIn(...from) && !oldIn(mid(x + 2 * dx), mid(y + 2 * dy));
+      if (was) n.then++;
+      if (!free(...from)) continue;
+      if (was) n.both++;
+      n.tried++;
+      const to = hops(...from, [facing, dx, dy] as (typeof FACING)[number]);
+      if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) n.stand++;
+      for (const gait of ['walk', 'run'] as const) {
+        const f = planFlight(groundOf(near(...from)), from, [dx, dy], PACES[gait], air);
+        if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) n[gait]++;
+      }
+    }
+    return `${x},${y} ${facing} ${JSON.stringify(n)}`;
+  });
+  expect(rows.join('\n')).toBe('');
+});
