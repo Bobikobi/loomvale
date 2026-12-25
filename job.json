@@ -1,0 +1,19 @@
+{
+  "id": "rig-clear-takes-20261225T230015-3a29",
+  "kind": "test",
+  "ref": "rig/clear-takes",
+  "sha": "1808b5baa34298ce1081bbd8e6dda676e37c6c19",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [
+    "game/test/audio/quiet.test.ts",
+    "game/test/audio/sounds.test.ts",
+    "game/test/audio/weather.test.ts",
+    "game/test/audio/fire.test.ts",
+    "game/test/room-sound.test.ts"
+  ],
+  "stage": "handover"
+}
