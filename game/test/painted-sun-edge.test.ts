@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { edgeTint, packTint } from '../src/painted-sun-edge.js';
+import { EDGE_DIRS, EDGE_PX, edgeTint, packTint } from '../src/painted-sun-edge.js';
 
 type Rgb = [number, number, number];
 const unpack = (t: number): Rgb => [(t >> 16) & 0xff, (t >> 8) & 0xff, t & 0xff];
@@ -22,13 +22,23 @@ describe('the edge by day', () => {
     expect(jumps).toEqual([]);
   });
 
-  test('it is dark on every ground, and stands off it by three quarters of the ground\'s own lightness', () => {
-    for (const l of [0.18, 0.25, 0.29, 0.31, 0.42, 0.5]) expect(l - luma(unpack(edgeTint(grass(l), NOON, 0))), `ground ${l}`).toBeCloseTo(l * 0.75, 2);
+  test('it is dark on every ground, and stands off it by half of the ground\'s own lightness', () => {
+    for (const l of [0.18, 0.25, 0.29, 0.31, 0.42, 0.5]) expect(l - luma(unpack(edgeTint(grass(l), NOON, 0))), `ground ${l}`).toBeCloseTo(l * 0.5, 2);
     for (const l of [0.05, 0.18, 0.29]) unpack(edgeTint(grass(l), NOON, 0)).forEach((v, c) => expect(v, `ground ${l}, channel ${c}`).toBeLessThan(grass(l)[c]!));
   });
 
   test('the light on the ground does not touch it before the night', () => {
-    expect(edgeTint([60, 72, 16], [0.2, 0.2, 0.3], 0)).toBe(packTint([15, 18, 4]));
+    expect(edgeTint([60, 72, 16], [0.2, 0.2, 0.3], 0)).toBe(packTint([30, 36, 8]));
+  });
+});
+
+describe('the width of the edge', () => {
+  test("is counted in the figure's own pixels, thinner than the land's art pixel, and the same on all eight sides", () => {
+    // the land's art pixel is 5/3 of a pixel of the figure's drawing
+    expect(EDGE_PX).toBeGreaterThanOrEqual(0);
+    expect(EDGE_PX).toBeLessThan(5 / 3);
+    expect(new Set(EDGE_DIRS.map(String)).size).toBe(8);
+    for (const [x, y] of EDGE_DIRS) expect(Math.max(Math.abs(x), Math.abs(y))).toBe(1);
   });
 });
 

@@ -88,7 +88,7 @@ import { FOOT_POINTS, FootShade, Kept, ShadeShare, pointInShade } from './painte
 import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, shearOf, worldOf } from './painted-table';
 export { litAt, lightRowsOf };
 import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
-import { edgeTint } from './painted-sun-edge';
+import { EDGE_DIRS, EDGE_PX, edgeTint } from './painted-sun-edge';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -978,8 +978,6 @@ function mirrorSafe(s: Phaser.GameObjects.Sprite): void {
     },
   });
 }
-/** where the eight copies that make a figure's edge stand off it, world units: one art px */
-const EDGE_OFFS: readonly (readonly [number, number])[] = [[-0.25, 0], [0.25, 0], [0, -0.25], [0, 0.25], [-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]];
 
 /** B4c: the framebuffer warm-up starts at first light's settle, or this long after the mount when first light is not near (a walk that starts far from the valley) */
 const WARM_AFTER_MS = 5000;
@@ -1783,7 +1781,7 @@ export class PaintedMount {
     this.link = presence.link ?? false;
     this.baseMode = presence.base ?? false;
     this.deviceClock = presence.deviceClock ?? false;
-    this.edgeOn = presence.edge;
+    this.edgeOn = presence.edge && EDGE_PX > 0;
     this.contactOn = presence.contact;
     this.circleLook = presence.circle ?? circleOf('');
     this.seeThrough = presence.seeThrough;
@@ -6203,7 +6201,7 @@ export class PaintedMount {
   }
 
   /**
-   * The figure's edge: one art pixel all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
+   * The figure's edge: `EDGE_PX` of its own drawing all round, a dark line in the ground's own colour (painted-sun-edge.ts), so the figure stands off the ground on any land.
    * The ground under the feet is read from the painting's own ground plate. The edge is the figure's frame drawn eight times, flat, behind it; it never touches the sprite's pixels and it is never lit by the engine.
    */
   private stepEdge(): void {
@@ -6236,12 +6234,14 @@ export class PaintedMount {
     return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
-  /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
+  /** The eight copies of `p`, `EDGE_PX` pixels of its own drawing out, in one tint (the figure's edge, and the town people's). */
   private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
+    const wide = EDGE_PX * Math.abs(p.scaleX);
+    const high = EDGE_PX * Math.abs(p.scaleY);
     copies.forEach((e, i) => {
-      const [ox, oy] = EDGE_OFFS[i]!;
+      const [dx, dy] = EDGE_DIRS[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
-      e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
+      e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + dx * wide, p.y + dy * high);
       e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
     });
   }
@@ -7139,8 +7139,8 @@ export class PaintedMount {
       m.seat = seat;
       // whole frame px, and up where it does not come out whole: a copy may end a part of a px over the cut, never under it
       for (const [s, img] of m.own) {
-        const [ox, oy] = EDGE_OFFS[this.edge.indexOf(s)]!;
-        img.setPosition(m.w / 2 + m.padX - Math.round(ox / p.scaleX) * (p.flipX ? -1 : 1), m.h / 2 + m.padY + Math.floor(-oy / p.scaleY));
+        const [dx, dy] = EDGE_DIRS[this.edge.indexOf(s)]!;
+        img.setPosition(m.w / 2 + m.padX - dx * Math.round(EDGE_PX) * (p.flipX ? -1 : 1), m.h / 2 + m.padY + Math.floor(-dy * EDGE_PX));
       }
     }
     const ctx = m.tex.getContext();
