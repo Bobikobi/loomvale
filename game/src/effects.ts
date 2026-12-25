@@ -253,7 +253,8 @@ export const MOMENT_IDS = Object.keys(MOMENTS) as MomentId[];
 /** Where a moment is laid: on the player, on a tile, on a fire (its hearth), or on a foe's figure (its tile when it is not drawn). */
 export type MomentAt =
   | { on: 'player' }
-  | { on: 'tile'; tile: readonly [number, number] }
+  /** `off`: how far from the tile's middle, in tiles, for a body that stands off it */
+  | { on: 'tile'; tile: readonly [number, number]; off?: readonly [number, number] }
   | { on: 'fire'; id: string }
   /** where the animal just dressed whole lay (the event names no tile; the scene still has its picture) */
   | { on: 'carcass' }

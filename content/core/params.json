@@ -1366,12 +1366,6 @@
       }
     },
     "jump": {
-      "first_minute_ms": {
-        "value": 60000,
-        "min": 30000,
-        "max": 180000,
-        "step": 15000
-      },
       "up_levels": {
         "value": 1,
         "min": 1,
