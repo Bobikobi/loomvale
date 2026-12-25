@@ -5578,12 +5578,12 @@ export class PaintedMount {
    * B4c (private #44): the sizes the walk would otherwise make mid-frame. Every see-through filter draws into two framebuffers of its crown's bucket size (bucketFilter), a unit's
    * pictures into one of the unit's size, and Phaser makes a size's framebuffer on the first request (checkFramebufferStatus, 8 to 16 ms in the stutter walk's profile) or, when the
    * oldest idle one is over `maxAge`, resizes that one to the new size. So once the standing unit is lit and settled (or WARM_AFTER_MS after the mount), one framebuffer a frame is made for each size the land can ask
-   * (two for each crown size, one pair for a unit size) and put back in the pool, and `maxAge` is raised so an idle one is not taken for a size it was not made for. Held off by `nowarm4c`.
+   * (two for each crown size, one pair for a unit size) and put back in the pool, and `maxAge` is raised so an idle one is not taken for a size it was not made for. Only the first one asks the card whether it is whole (`PoolWarm`; `?hold=warmasked`: each one asks). Held off by `nowarm4c`.
    */
   private stepPoolWarm(): boolean {
     if (this.hold.has('nowarm4c') || !(this.settled() || performance.now() - this.born > WARM_AFTER_MS)) return false;
     if (this.poolWarm === undefined) {
-      const pool = (this.world.sys.game.renderer as unknown as { drawingContextPool?: CtxPool }).drawingContextPool;
+      const { drawingContextPool: pool, gl } = this.world.sys.game.renderer as unknown as { drawingContextPool?: CtxPool; gl?: WebGLRenderingContext };
       this.poolWarm = null;
       if (!pool || !this.tiles) return false;
       const sizes: [number, number][] = [];
@@ -5600,7 +5600,7 @@ export class PaintedMount {
       const seen = new Set<string>();
       for (const u of this.tiles.units) if (!seen.has(`${u.w}x${u.h}`) && seen.add(`${u.w}x${u.h}`)) sizes.push([u.w, u.h], [u.w, u.h]);
       pool.setMaxAge(600_000);
-      this.poolWarm = new PoolWarm(pool, sizes);
+      this.poolWarm = new PoolWarm(pool, sizes, this.hold.has('warmasked') ? undefined : gl);
     }
     return this.poolWarm?.step() ?? false;
   }
