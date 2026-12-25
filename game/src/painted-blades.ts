@@ -10,7 +10,7 @@ import { app } from './app';
 import { hiddenRows } from './grass-rise';
 import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
-import { alphaKnown, maskOfSheet, sheetAlpha } from './sheet-alpha';
+import { alphaKnown, maskOfSheet, readsWhole, sheetAlpha } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
@@ -537,6 +537,27 @@ export class PaintedBlades {
 
   private readonly thingOfSprite = new WeakMap<object, Thing>();
 
+  /**
+   * A frame's pixels, of which only the alpha is asked. A read of one frame costs what a read of its whole sheet costs (sheet-alpha.ts): about 3 ms a frame in the first seconds
+   * of a game, 330 of them. So the sheet is read once, shared with the shadow pass, and the frame is cut from it. A sheet too large for that is read by the frame, as before.
+   */
+  private pixelsOfFrame(img: CanvasImageSource, f: Phaser.Textures.Frame): Uint8ClampedArray | undefined {
+    const [w, h] = [f.cutWidth, f.cutHeight];
+    const sheet = readsWhole(img) ? sheetAlpha(img) : null;
+    if (sheet && f.cutX >= 0 && f.cutY >= 0 && f.cutX + w <= sheet.w && f.cutY + h <= sheet.h) {
+      const out = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[(y * w + x) * 4 + 3] = sheet.alpha[(f.cutY + y) * sheet.w + f.cutX + x]!;
+      return out;
+    }
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    if (!x) return undefined;
+    x.drawImage(img, f.cutX, f.cutY, w, h, 0, 0, w, h);
+    return x.getImageData(0, 0, w, h).data;
+  }
+
   /** A sprite's feet and height in scene px, by the alpha of its frame (the last twelve rows give the feet's width), the way the trial measured it. */
   private thingOf(a: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): Thing | undefined {
     const f = a.frame;
@@ -545,13 +566,9 @@ export class PaintedBlades {
     const key = `${a.texture.key}|${f.name}`;
     let m = this.geomOf.get(key);
     if (!m) {
-      const c = document.createElement('canvas');
-      c.width = f.cutWidth;
-      c.height = f.cutHeight;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      if (!x) return undefined;
-      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-      const d = x.getImageData(0, 0, c.width, c.height).data;
+      const c = { width: f.cutWidth, height: f.cutHeight };
+      const d = this.pixelsOfFrame(img, f);
+      if (!d) return undefined;
       let y0 = 1e9;
       let y1 = -1;
       // the whole drawing's sides (the head and tail reach past the feet)

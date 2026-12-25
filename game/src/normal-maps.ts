@@ -48,6 +48,8 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
  * it over frames). The generator returns the pixels as `pixelsOf` does.
  */
 const SLICE_PX = 8192;
+/** A picture of at most this many pixels is read in one step: each band of a small sheet costs what the whole sheet does (1 to 2 ms in the first seconds of a game, 16 bands an animal's sheet). */
+const WHOLE_PX = 262_144;
 
 /** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
 export const workStage = { at: '' };
@@ -61,7 +63,7 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx || !w || !h) return undefined;
   const data = new Uint8ClampedArray(w * h * 4);
-  const rows = Math.max(1, Math.floor(SLICE_PX / w));
+  const rows = w * h <= WHOLE_PX ? h : Math.max(1, Math.floor(SLICE_PX / w));
   try {
     for (let y = 0; y < h; y += rows) {
       const bh = Math.min(rows, h - y);
