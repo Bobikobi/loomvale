@@ -129,7 +129,7 @@ describe("the valley's stand file", () => {
   test('a cut crown is lit from the foot row of the piece under it, but for another tree beside it in its picture', () => {
     // 392 over 424, as they lie on the land: its foot row 56, the tree's 1196
     const o = { y0: 1048, w: 101, h: 57 };
-    const lit = lightRows(cutCrown(o, { fy: 1196 }, CUT_CROWNS['a31e8ce5b926']!.box), 56, o.w, o.h)!;
+    const lit = lightRows(cutCrown(o, { fy: 1196 }, CUT_CROWNS['a31e8ce5b926']), 56, o.w, o.h)!;
     const last = [...lit.d.subarray(o.w * (o.h - 1))];
     expect(last.map((d) => 1048 + 56 + d)).toEqual(last.map((_, x) => (x > 68 ? 1104 : 1196)));
     // with no column named the whole picture is the crown
