@@ -200,7 +200,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
     console.log(`[${label}] page loaded in ${((Date.now() - loaded) / 1000).toFixed(0)} s, ${renderer}`);
     await page.eval(openingInPage);
     await closeBoxes(page);
-    await page.eval(QUIET_ROLLS);
+    // scratch: the rolls stay as in play
     // the queues drain in real time (workers and uploads), then the clock is ours
     for (let k = 0; k < 120; k++) {
       await sleep(500);
@@ -224,8 +224,10 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       await page.eval(placeScript(at));
       lap('place', await until(page, `(() => { const b = window.__game.world.body; return Math.floor(b.x / ${ART_PX}) === ${at[0]} && Math.floor(b.y / ${ART_PX}) === ${at[1]}; })()`, `the body at the place of ${scene.name}`));
       lap('land', await landIn(page, at, scene.name));
-      await page.eval(`(window.__painted.setMinute(${scene.minute}), 1)`);
-      lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 6`, `the light at minute ${scene.minute}`));
+      await page.eval(NAMES);
+      await page.eval(`(() => { const P = window.__painted; for (const h of ['clock', 'wind', 'water', 'fog', 'cloud']) P.hold.delete(h); P.frozenTick = undefined; P.setMinute(${scene.minute}); return 1; })()`);
+      console.log('TICK ' + (await page.eval<string>(`JSON.stringify([window.__game.session.tick, [...window.__painted.hold]])`)));
+      lap('light', await until(page, `Math.abs(window.__painted.litMinute - ${scene.minute}) <= 25`, `the light at minute ${scene.minute}`));
       if (scene.lantern) await page.eval(`(window.__game.world.lightLantern(), 1)`);
       if (scene.crowd) await page.eval(`(${futureLoadSetup()}, 1)`);
       let expects = 0;
@@ -240,9 +242,6 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       phases.push(`census ${await page.eval<string>(CENSUS)}`);
       await holdsPlace('before its frames');
       if (!(await page.eval<boolean>(GROUND_IN))) throw new SceneFault(`the scene ${scene.name} did not take: the land in its view is not all loaded (${await page.eval<string>(GROUND_OUT)})`);
-      await page.eval(NAMES);
-      // scratch: the day's clock runs on, as in play
-      console.log('TICK ' + (await page.eval<string>(`(() => { const P = window.__painted, g = window.__game; P.hold.delete('clock'); P.frozenTick = undefined; return JSON.stringify([g.session.tick, g.bundle.params.day_length_ms]); })()`)));
       await page.eval(RECORDER);
       for (let i = 0; i < o.frames + 2; i += 5) {
         await step(page, 5);

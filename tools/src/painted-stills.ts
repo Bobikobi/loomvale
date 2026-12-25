@@ -382,6 +382,6 @@ if (process.argv[1]?.endsWith('painted-stills.ts')) {
   // scratch: names the uploads of the meadow's noon, never lands
   const dist = process.argv[process.argv.indexOf('--dist') + 1]!;
   import('./counter-record')
-    .then((m) => m.recordCounters({ dist, scenes: ['meadow-wind'], frames: 900, viewport: { width: 640, height: 360, mobile: false } as Viewport }))
+    .then((m) => m.recordCounters({ dist, scenes: ['meadow-wind'], frames: 700, viewport: { width: 960, height: 540, mobile: false } as Viewport }))
     .then(() => { console.log('NOON-DONE'); process.exit(0); }, (e: unknown) => { console.log('NOON-FAIL', e); process.exit(1); });
 }
