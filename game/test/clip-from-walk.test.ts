@@ -43,11 +43,13 @@ function hold(way: readonly [number, number], gait: 'run' | 'walk'): void {
 
 interface Scene {
   body: Walker;
-  session: { tick: number; replies: { at: number; give(): void }[] };
+  hopBusy: number;
+  session: { state: { player: { busyUntil: number } }; tick: number; replies: { at: number; give(): void }[] };
   time: { now: number };
   figure: ClipPlayer;
   walk(s: unknown, ms: number): void;
   drawClip(now: number): void;
+  playClip(verb: string, lasts: number): boolean;
   liftStone(kind: string): void;
   startWork(node: string): Promise<void>;
   throwNow(aim: readonly [number, number], kind: string, power: number): void;
@@ -135,5 +137,25 @@ describe('work pressed on the move shows its clip', () => {
       expect(w.figure.active, 'the clip is under way').toBe(true);
     }
     expect(w.body.moving, 'she stands at it').toBe(false);
+  });
+
+  test('what is left of a jump she has landed from does not hold her: the walk takes the place of its landing', () => {
+    const drawn: string[] = [];
+    const w = rig(drawn, 0);
+    w.session.state.player.busyUntil = 1000;
+    w.hopBusy = 1000;
+    expect(w.playClip('land', 300)).toBe(true);
+    w.drawClip(w.time.now);
+    expect(drawn.at(-1)).toMatch(/_land_/);
+    hold([1, 0], 'run');
+    for (let i = 0; i < 3; i++) {
+      w.time.now += FRAME;
+      w.session.tick = Math.round(w.time.now);
+      w.walk(w.session, FRAME);
+      w.drawClip(w.time.now);
+    }
+    expect(w.body.moving).toBe(true);
+    expect(w.figure.active, 'the landing is over').toBe(false);
+    expect(drawn.at(-1)).toBe('walking');
   });
 });
