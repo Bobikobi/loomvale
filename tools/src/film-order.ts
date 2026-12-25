@@ -14,12 +14,12 @@ type Way = 'right' | 'left' | 'up' | 'down';
 interface Scene { id: string; at: [number, number]; way: Way; gait?: 'walk' | 'run'; jump: number | { past: number }; again?: number; frames: number; upAt?: number; turn?: [number, Way]; only?: true; also?: Way }
 const F = 95;
 const SCENES: Scene[] = [
-  { id: 'a-oak', at: [1212, 1364], way: 'right', also: 'up', gait: 'run', jump: { past: 1236 }, frames: 70, upAt: 45 },
-  { id: 'b-oak-today', at: [1040, 1440], way: 'right', also: 'up', gait: 'walk', jump: { past: 1072 }, frames: 80, upAt: 55 },
-  { id: 'c-pine', at: [1112, 1560], way: 'left', also: 'up', gait: 'walk', jump: { past: 1080 }, frames: 80, upAt: 55 },
-  { id: 'd-whole', at: [1128, 1400], way: 'left', also: 'up', gait: 'walk', jump: { past: 1096 }, frames: 80, upAt: 55 },
-  { id: 'e-lamp', at: [1280, 248], way: 'right', gait: 'run', jump: { past: 1356 }, frames: 85, upAt: 66 },
-  { id: 'f-house', at: [1090, 204], way: 'left', gait: 'run', jump: { past: 1004 }, frames: 80, upAt: 62 },
+  { id: 'a2-oak', at: [1228, 1348], way: 'right', also: 'up', gait: 'run', jump: { past: 1236 }, frames: 60, upAt: 40 },
+  { id: 'b2-oak', at: [1068, 1412], way: 'right', also: 'up', gait: 'walk', jump: { past: 1072 }, frames: 60, upAt: 40 },
+  { id: 'c2-pine', at: [956, 1356], way: 'left', also: 'down', gait: 'run', jump: { past: 952 }, frames: 60, upAt: 40 },
+  { id: 'd2-whole', at: [1100, 1364], way: 'left', also: 'down', gait: 'walk', jump: { past: 1096 }, frames: 60, upAt: 40 },
+  { id: 'e2-lamp', at: [1336, 280], way: 'right', gait: 'run', jump: { past: 1344 }, frames: 60, upAt: 40 },
+  { id: 'f2-house', at: [988, 300], way: 'left', also: 'up', gait: 'walk', jump: { past: 984 }, frames: 60, upAt: 40 },
 ];
 const CODE: Record<Way, string> = { right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp', down: 'ArrowDown' };
 const [dist, out, query = '', only = ''] = process.argv.slice(2) as [string, string, string?, string?];
