@@ -221,6 +221,12 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
 }
 
 /**
+ * How much further (art px) to every side a thing counts in `beforePiece` for a body in the air. A flight passes where no body stands: over a foot, or close by a post whose lamp or board reaches
+ * wider than its foot, and there another foot would draw her behind it for a few frames.
+ */
+export const IN_AIR = 24;
+
+/**
  * The row (art px, the lowest one) that the things with a named row (`front`) a body stands before sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
  * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
  * She stands before one with her soles past its row; before a kit piece (it has a `sill`) also from the moment she is south of its circle.
