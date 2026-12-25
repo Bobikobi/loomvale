@@ -1,4 +1,4 @@
-/** One-off on a rig branch, never merged: the new sounds of 24.12, scene by scene: the game's picture and its own mix. E2E_GPU=1 pnpm exec tsx game/e2e/sound-take.ts DIST OUT [scene,scene] */
+/** One-off on a rig branch, never merged: the new sounds of 24.12, scene by scene: the game's picture and its own mix. E2E_GPU=1 pnpm exec tsx game/e2e/sound-take.ts DIST OUT [scene,scene]; `river` alone runs by itself */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Browser, sleep, type Page } from './cdp';
@@ -75,6 +75,16 @@ try {
   await page.waitFor('window.__painted.deferredDone()', 'the land', 600_000, false); await closeBoxes(page);
   await js(page, `p.quests['core/first-fire'] = 'done'; p.bag['core/maru-house-key'] = 1; s.met.add('core/elder'); p.hp = 100000; ${put(12, 5)}; w.bind(s)`);
   await page.waitFor('!!window.__out', 'the sound', 20_000); await sleep(1500);
+  // row 11 is open ground from the river's edge (x 11, 1 tile from water) to x 19 (8 tiles): full, then silent, then full again
+  if (only === 'river') {
+    const river = async (what: string) => { const l = `${what} ${await page.eval<string>(`JSON.stringify({ x: __game.session.pos[0], y: __game.session.pos[1], beds: __game.sound.state().beds })`)}`; log.push(l); console.log(l); };
+    const go = async (key: string, there: string) => { await page.key(key, 'keyDown'); try { await page.waitFor(there, 'the walk', 12_000); } finally { await page.key(key, 'keyUp'); } };
+    await js(page, `${hour(10)}; w.skyForce = 'clear'; s.facing = 'left'; ${put(19, 11)}`); await sleep(8000);
+    await rec(page, 'river', async () => {
+      const t0 = Date.now(); const at = (w: string) => river(`${((Date.now() - t0) / 1000).toFixed(1)} s ${w}`);
+      await sleep(3000); await at('far'); await go('ArrowLeft', '__game.session.pos[0] <= 11'); await at('reached the water'); await sleep(5000); await at('leaves'); await go('ArrowRight', '__game.session.pos[0] >= 19'); await at('far again'); await sleep(3000);
+    });
+  } else {
   await js(page, `${hour(22)}; w.skyForce = 'rain'; ${put(12, 5)}`); await sleep(6000);
   await rec(page, '1-rain', async () => { await sleep(6000); await enter(page); await sleep(8000); });
   if (!(await page.eval<boolean>('!!__game.world.room'))) await enter(page);
@@ -115,5 +125,6 @@ try {
   await rec(page, '8-fire', async () => { await sleep(8000); await hold(page, 'ArrowDown', 900); await sleep(3500); await hold(page, 'ArrowUp', 1100); await sleep(7000); });
   await js(page, `p.hp = 100000; ${put(20, 5)}; ${hour(23.99)}; const day = g.bundle.params.day_length_ms; s.tick -= Math.max(0, 5000 - 0.01 / 24 * day)`); await sleep(100);
   await rec(page, '9-bell', async () => { await sleep(14_000); });
+  }
   console.log('errors', JSON.stringify(page.errors.slice(0, 5)));
 } finally { log.push(...faults); if (faults.length) { console.log(`FAULTS ${faults.join('; ')}`); process.exitCode = 1; } writeFileSync(`${out}/log.txt`, log.join('\n')); await browser.close(); local.server.close(); }
