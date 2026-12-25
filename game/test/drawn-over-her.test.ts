@@ -363,7 +363,7 @@ test('RIG straight sides over her', () => {
     places++;
     queue.push([bx + STEP, by], [bx - STEP, by], [bx, by + STEP], [bx, by - STEP]);
     const [x, soles] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX];
-    const row = Math.min(soles, capAt(bx, by, around, SOLE_DRAWN)) + 1;
+    const row = Math.min(soles, Math.max(by + FOOT_DRAWN - ART_PX, behindTrunk(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - ART_PX - 4, beforePiece(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) - ART_PX)) + 1;
     mask.fill(0);
     let any = false;
     for (const [ti, t] of beside(x, soles).entries()) {
