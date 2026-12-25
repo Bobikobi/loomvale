@@ -58,6 +58,19 @@ try {
       writeFileSync(join(out, `${part}.json`), JSON.stringify(info, null, 1));
       console.log(`${part} ${at} ${JSON.stringify(v).slice(0, 120)}`);
     }
+  for (const [x, y] of [[5, 9], [15, 14]] as const) {
+    const at = `${x}, ${y}`;
+    await page.eval(`(() => { const g = window.__game; g.session.pos = [${at}]; g.session.state.player.at = [${at}]; g.world.placePlayer(${at}); return 1; })()`);
+    await step(20);
+    for (let k = 0; k < 60 && (await page.eval<number>(BUSY)) > 0; k++) await sleep(500);
+    await step(120);
+    await closeBoxes(page);
+    await page.eval(still);
+    await step(1);
+    const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(out, `late-${x}-${y}.png`), Buffer.from(r.data, 'base64'));
+    console.log(`late ${at} busy ${await page.eval<number>(BUSY)}`);
+  }
   console.log('VALLEY-VIEWS DONE');
 } finally {
   await browser.close().catch(() => undefined);

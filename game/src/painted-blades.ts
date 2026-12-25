@@ -775,7 +775,6 @@ export class PaintedBlades {
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
       const lying = this.lying(a);
       // the threads ask for a lying thing's edge alone: the silhouettes are read by the blades only
-      if (this.sown && !lying) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
       if (lying) {
