@@ -575,6 +575,10 @@ const GAZE_ASK_MS = 250;
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+/** A trial's stage, for a still: `stage=wolf.31.16` draws the bank wolf on this tile. Drawn only: the rules keep it where it is. */
+const STAGED = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('stage') ?? '')).split('.');
+const stagedWolf = STAGED[0] === 'wolf' ? ([Number(STAGED[1]), Number(STAGED[2])] as Spot) : undefined;
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -6129,7 +6133,8 @@ export class WorldScene extends Phaser.Scene {
         continue;
       }
       const awake = windowOpen(this.b, rule, s.tick);
-      const drawn = wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
+      const put = rule.id === 'core/bank-wolf' ? stagedWolf : undefined;
+      const drawn = put ? { at: put, heading: [s.state.player.at[0] < put[0] ? -1 : 1, 0] as Spot, run: undefined } : wolfDrawn(this.b, rule, s.state, s.tick, h.run, this.huntWalk(s));
       h.run = drawn.run;
       const [x, y] = drawn.at;
       const [hx, hy] = drawn.heading;

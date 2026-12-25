@@ -170,10 +170,14 @@ function shownTones(rows: readonly LightRow[], minute: number, graded: readonly 
   return { light: applyGrade(t.light, g), shade: applyGrade(t.shade, g) };
 }
 
+/** A trial, off without its word: `mistnight=0.08` in the page's address is the brightest a bank shows once it is dark, in the place of MIST.night.most. */
+const trialMost = ((v) => (v > 0 && v <= 1 ? v : undefined))(typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('mistnight')));
+
 /** The tones worked out from the hour's own light. */
 function workedTones(rows: readonly LightRow[], minute: number, twohours: boolean, graded: readonly LightRow[]): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
-  const { left, most } = MIST.night;
+  const { left } = MIST.night;
+  const most = trialMost ?? MIST.night.most;
   const day = mistDayAt(rows, minute, twohours);
   // by day there is no such limit: it comes down with the light, and is `most` once the night is whole
   return mistTones(light, fogSkyOf(light), gradeAt(graded, minute), MIST.keep, left + (1 - left) * day, most / Math.max(1 - day, most));
