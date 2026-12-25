@@ -8,7 +8,7 @@ import { falloff, panFor } from './audio/spatial';
 import { footfallsBetween } from './audio/steps';
 import { type ClipSprites, gaitPose } from './clips';
 import { T } from './config';
-import { type RoomSheet, houseLights } from './house-room';
+import { type RoomSheet, flameLights } from './house-room';
 import type { Dir } from './input';
 import { ART_PX } from './walking';
 
@@ -38,7 +38,7 @@ const CLOTHS: ReadonlySet<string> = new Set(['woven_floor_mat', 'runner']);
 /** The room's fire as heard from (x, y); undefined where the room has none with a voice. */
 export function hearthHeard(d: RoomSheet, x: number, y: number): { level: number; pan: number; cutoff?: number } | undefined {
   const voice = FIRE_VOICE[d.fire.on];
-  const fire = houseLights(d)[0];
+  const fire = flameLights(d)[0];
   if (!voice || !fire) return undefined;
   const near = falloff(Math.hypot(fire.x - x, fire.y - y), ...HEARTH_RANGE);
   return { level: voice.far + (voice.near - voice.far) * near, pan: panFor(fire.x - x, HEARTH_RANGE[1]), cutoff: voice.cutoff };
