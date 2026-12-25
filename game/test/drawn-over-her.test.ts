@@ -414,6 +414,7 @@ test('RIG straight sides over her', () => {
   const mask = new Int32Array(W * TALL);
   let places = 0;
   let overAny = 0;
+  const ends = new Map<string, [number, number, number, string[]]>();
   const hits: { id: string; at: [number, number]; run: number; share: number; col: number }[] = [];
   while (queue.length) {
     const [bx, by] = queue.pop()!;
@@ -455,9 +456,24 @@ test('RIG straight sides over her', () => {
         if (run > (best?.run ?? 0)) best = { run, t: a || b, col: i };
       }
     }
+    if (best && best.run >= RUN && share < 0.55) {
+      const id = beside(x, soles)[best.t - 1]!.id.split(' ')[0]!;
+      const listed = CUT_SIDES[id];
+      const th = beside(x, soles)[best.t - 1]!;
+      if (listed) {
+        const e = ends.get(id) ?? [0, 0, 0, []];
+        const edge = best.col + x - HALF - 1 === th.x0 || best.col + x - HALF - 1 === th.x0 + th.w;
+        const opens = cutSideCrosses(listed, { left: x - HALF, right: x + HALF, top: soles - TALL, bottom: soles }, th.x0, th.y0, th.w, 1, false);
+        e[0]++;
+        if (edge) e[1]++;
+        if (edge && !opens) { e[2]++; e[3].push(`${x},${soles} run ${best.run}`); }
+        ends.set(id, e);
+      }
+    }
     if (best && best.run >= RUN) hits.push({ id: beside(x, soles)[best.t - 1]!.id, at: [x, soles], run: best.run, share, col: best.col });
   }
   console.log(`RIG places ${places}, something over her at ${overAny}, a straight side of ${RUN} px or more at ${hits.length}; of those under 0.55 covered ${hits.filter((h) => h.share < 0.55).length}`);
+  for (const [id, e] of ends) console.log(`RIG listed ${id}: straight ${e[0]}, on the box side ${e[1]}, still whole with the mend ${e[2]} ${e[3].slice(0, 5).join(' | ')}`);
   for (const min of [12, 16, 20, 24, 30]) console.log(`RIG run >= ${min}: ${hits.filter((h) => h.run >= min).length}, not hidden ${hits.filter((h) => h.run >= min && h.share < 0.55).length}`);
   const by = new Map<string, { n: number; clear: number; run: number; at: [number, number] }>();
   for (const h of hits) {
