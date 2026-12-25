@@ -31,7 +31,7 @@ Moving
 - More things are solid: the camp's built pieces, trees, stones and props stop her at their foot, and so do the arch's pillars, ruin walls and the water's edge. The bridge has side walls (#1901, #1919, #1955, #2048, #2057).
 
 Seeing her
-- Behind leaves the figure is seen from the waist up, through leaves that stay in part (#2092).
+- Behind the leaves of the painted crowns and bushes the figure is seen from the waist up, through leaves that stay in part (#2092, #2102).
 - Behind stone, houses, huts and stalls she is also seen from the waist up, and many places where a thing covered her wrongly, or she was drawn over it, are mended (#1842, #1877, #2077).
 - Soft curved grass grows from the ground, with a few deep patches that hide her feet (#1862, #1950).
 
@@ -63,6 +63,7 @@ Speed and safety
 Known
 - There is still a pause when you enter the game.
 - The town at night still runs heavy on some machines.
+- At one spot by an oak near 19.7,19.8 the leaves cover the player's face.
 
 What creators notice
 - The README alone now walks a newcomer through adding one item (#1834).
@@ -71,6 +72,7 @@ What creators notice
 What changed underneath
 - `KERNEL_VERSION` moves from 0.53.0 to 0.66.0. An opening played before the jump change is still accepted at sign-up (#2072).
 - The 3D game at `/play3d/` is locked: the page stays as it is and no work is done on it (#2042).
+- A jump test stands on open ground, and idle townspeople cast a still shadow (#2100, #2101).
 
 ## v0.1.22 - 2026-12-20
 
