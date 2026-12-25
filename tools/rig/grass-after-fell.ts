@@ -88,7 +88,7 @@ try {
     }
   };
   const oaks = (): Promise<Oak[]> =>
-    page.eval<Oak[]>(`(() => { const w = window.__game.world; return [...w.nodes].map(([id, s]) => ({ id, x: w.b.instances[id].x, y: w.b.instances[id].y, pic: s.texture['key'] })).filter((o) => o.pic.endsWith('props/tree_oak')); })()`);
+    page.eval<Oak[]>(`(() => { const w = window.__game.world; return [...w.nodes].filter(([id, s]) => w.b.instances[id] && s.texture).map(([id, s]) => ({ id, x: w.b.instances[id].x, y: w.b.instances[id].y, pic: s.texture['key'] })).filter((o) => o.pic.endsWith('props/tree_oak')); })()`);
   const stand = async (x: number, y: number): Promise<void> => {
     const at = `${x + 2}, ${y + 1}`;
     await page.eval(`(() => { const g = window.__game; g.session.pos = [${at}]; g.session.state.player.at = [${at}]; g.world.placePlayer(${at}); window.__painted.setMinute(720); return 1; })()`);
@@ -142,15 +142,23 @@ try {
   for (const o of all) say(`oak ${o.id} at ${o.x},${o.y}: ${o.pic}`);
   await pass('pair', A, B);
 
-  const told = await page.eval<number>(`(() => { const th = window.__painted.blades.threads; let n = 0; for (const [, s] of window.__game.world.nodes) { const pic = s.texture['key']; if (pic.startsWith('stone:')) { th.standing.set(pic, 3); n++; } } th.staticSig = ''; return n; })()`);
+  const FORGET = `(() => { const th = window.__painted.blades.threads; for (const pic of [...th.standing.keys()]) if (pic.startsWith('stone:')) th.standing.delete(pic); th.staticSig = ''; return 1; })()`;
+  // every picture drawn over the grass's own layer that the grass does not count as standing
+  const missed = await page.eval<string[]>(`(() => { const w = window.__game.world, th = window.__painted.blades.threads, out = {}; for (const c of w.children.list) { const pic = c.texture ? c.texture['key'] : ''; if (!pic || !c.visible || c.alpha < 0.02 || c.depth <= 3.6 || c.depth >= 8000 || (th.standing.get(pic) & 1)) continue; const k = pic.replace(/[0-9]+/g, 'N'); out[k] = (out[k] || 0) + 1; } return Object.entries(out).map(([k, n]) => k + ' x' + n); })()`);
+  say(`not counted as standing: ${missed.join(' | ')}`);
+  const told = await page.eval<number>(`(() => { const th = window.__painted.blades.threads; let n = 0; for (const [, s] of window.__game.world.nodes) { const pic = s.texture ? s.texture['key'] : ''; if (pic.startsWith('stone:')) { th.standing.set(pic, 3); n++; } } th.staticSig = ''; return n; })()`);
   say(`the grass is told of ${told} trees on paving`);
   await step(12);
-  if (told) await pass('told', A, B);
+  if (told) {
+    await pass('told', A, B);
+    await page.eval(FORGET);
+    await step(12);
+    await pass('untold', A, B);
+  }
 
   const paved = (o: Oak): boolean => o.pic.startsWith('stone:');
   const next = all.flatMap((low) => (paved(low) && low.id !== B ? all.filter((up) => up.id !== low.id && low.y - up.y >= 1 && low.y - up.y <= 3 && Math.abs(up.x - low.x) <= 3).map((up) => [up, low] as const) : []))[0];
   if (next) {
-    await page.eval(`(() => { const th = window.__painted.blades.threads; for (const pic of [...th.standing.keys()]) if (pic.startsWith('stone:')) th.standing.delete(pic); th.staticSig = ''; return 1; })()`);
     await stand(next[0].x, next[0].y);
     await pass('other', next[0].id, next[1].id);
   } else say('no other pair with its lower oak on paving');
