@@ -286,6 +286,7 @@ function jumps(ids: readonly string[], air: number, wide = 0, G = 2): { flights:
           out.flights++;
           const first = before(x, y, SOLE_DRAWN);
           let [was, changes, seen] = [first, 0, false];
+          const shares: string[] = [];
           for (let gone = 1000 / 60; ; gone += 1000 / 60) {
             const landed = gone >= f.ms;
             const [bx, by] = flightAt(f, gone);
@@ -294,6 +295,9 @@ function jumps(ids: readonly string[], air: number, wide = 0, G = 2): { flights:
             // the drawing rides the arc, 18 art px high at its top
             if (now !== was) {
               changes++;
+              { let n = 0; const X = bx - ART_PX, S = by + SOLE_DRAWN - ART_PX - 18 * 4 * k * (1 - k);
+                for (let px = Math.max(0, Math.ceil(X - HALF - t.x0)); px <= Math.min(t.w - 1, X + HALF - t.x0); px++) for (let py = Math.max(0, Math.ceil(S - TALL - t.y0)); py < Math.min(t.h, S - t.y0); py++) if (t.solid(px, py)) n++;
+                shares.push(`${Math.round(gone * 0.06)}:${now ? 'front' : 'behind'}:${Math.round((100 * n) / (19 * 48))}%`); }
               seen ||= touches(bx - ART_PX, by + SOLE_DRAWN - ART_PX - 18 * 4 * k * (1 - k));
             }
             was = now;
@@ -302,7 +306,7 @@ function jumps(ids: readonly string[], air: number, wide = 0, G = 2): { flights:
           // an end on the row itself lies on neither side
           if (!seen || [y, f.to[1]].some((v) => Math.abs(v + SOLE_DRAWN - ART_PX - row) < ON_ROW_ITSELF)) continue;
           const sides = [y, f.to[1]].map((v) => v + SOLE_DRAWN - ART_PX > row - 1);
-          const at = `${t.id}: ${gait} from ${x},${y} by ${dx},${dy} to ${f.to.map(Math.round)}, ${changes} changes`;
+          const at = `${t.id}: ${gait} from ${x},${y} by ${dx},${dy} to ${f.to.map(Math.round)}, ${changes} changes [${shares.join(' ')}]`;
           if (sides[0] !== sides[1]) {
             out.crossed++;
             if (changes > 1) out.twice.push(at);
@@ -395,24 +399,11 @@ describe('the posts stop a body and leave the way through the arch open', () => 
   });
 });
 
-test('RIG all things', () => {
-  const all = [...painted, ...kitThings(bundle)].filter((t) => t.h >= LOW);
-  const seen = new Set<string>();
-  const ids = all.map((t) => t.id).filter((id) => !seen.has(id) && seen.add(id));
-  const sum = (name: string, r: ReturnType<typeof jumps>) => {
-    const by = new Map<string, number>();
-    for (const l of [...r.back, ...r.twice]) { const id = l.split(':')[0]!; by.set(id, (by.get(id) ?? 0) + 1); }
-    console.log(`RIG ${name}: ${ids.length} things ${r.flights} jumps, back ${r.back.length}, twice ${r.twice.length}, things ${by.size}`);
-    return by;
-  };
-  const dev = sum('develop', jumps(ids, -Infinity, 0, 5));
-  OLD.on = true;
-  const old = sum('wide for all', jumps(ids, SOLE_DRAWN, IN_AIR, 5));
-  OLD.on = false;
-  const r = jumps(ids, SOLE_DRAWN, IN_AIR, 5);
-  const now = sum('wide for passed', r);
-  const none = sum('no wide', jumps(ids, SOLE_DRAWN, 0, 5));
-  const worse = [...new Set([...dev.keys(), ...old.keys(), ...now.keys(), ...none.keys()])].map((id) => [id, dev.get(id) ?? 0, old.get(id) ?? 0, now.get(id) ?? 0, none.get(id) ?? 0] as const).filter((q) => q[3] !== q[1] || q[2] !== q[1]).sort((a, b) => (b[3] - b[1]) - (a[3] - a[1]));
-  for (const q of worse.slice(0, 40)) console.log(`RIG thing ${q.join(' ; ')}`);
-  for (const l of [...r.back, ...r.twice].filter((l) => (now.get(l.split(':')[0]!) ?? 0) > (dev.get(l.split(':')[0]!) ?? 0)).slice(0, 40)) console.log(`RIG at ${l}`);
-}, 1_500_000);
+test('RIG the eleven', () => {
+  const ids = ['aa6e1cb864ed oak', '20f7a6b1dcca pine', '0a3f1871f1e6 bush'];
+  const [dev, now] = [jumps(ids, -Infinity, 0, 5), jumps(ids, SOLE_DRAWN, IN_AIR, 5)];
+  const key = (l: string) => l.split(' to ')[0]!;
+  const had = new Map([...dev.back, ...dev.twice].map((l) => [key(l), l]));
+  for (const l of [...now.back, ...now.twice]) console.log(`ELEVEN ${had.has(key(l)) ? 'both' : 'NEW '} ${l}${had.has(key(l)) ? ` || develop ${had.get(key(l))!.split(', ').at(-1)}` : ''}`);
+  for (const [k, l] of had) if (![...now.back, ...now.twice].some((q) => key(q) === k)) console.log(`ELEVEN gone ${l}`);
+}, 600_000);
