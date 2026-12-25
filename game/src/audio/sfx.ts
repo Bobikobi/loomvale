@@ -1,13 +1,11 @@
 /** Runtime-synthesized interactions, feedback cues, and distant-world sounds. */
 import { noiseBuffer, playPulse } from './synth';
 
-export const SFX_IDS = [
-  'strike', 'crack', 'snap', 'tug', 'rustle', 'pluck', 'dig', 'thud', 'douse',
-  'hammer', 'sizzle', 'coin', 'pickup', 'ui', 'back', 'miss', 'good', 'perfect',
-  'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'wings', 'plop',
-  'journal', 'howl', 'snarl', 'latch', 'bag',
-] as const;
-export type SfxId = (typeof SFX_IDS)[number];
+export type SfxId =
+  | 'strike' | 'crack' | 'snap' | 'tug' | 'rustle' | 'pluck' | 'dig' | 'thud' | 'douse'
+  | 'hammer' | 'sizzle' | 'coin' | 'pickup' | 'ui' | 'back' | 'miss' | 'good'
+  | 'perfect' | 'step' | 'whisper' | 'bell' | 'click' | 'voice' | 'growl' | 'safe'
+  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl' | 'latch' | 'bag';
 
 export interface SfxOptions {
   pan?: number;

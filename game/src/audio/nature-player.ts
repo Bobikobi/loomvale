@@ -2,7 +2,6 @@ import { seeded } from '../flicker';
 import { INDOOR_CUTOFF, INDOOR_THUNDER } from './beds';
 import { HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird, thunderKind } from './nature-schedule';
 import type { BirdCall, NatureFrame, ThunderKind, ThunderStrike } from './nature-schedule';
-import { steadyOn } from './steady-on';
 import { renderNatureVoice, renderThunderVoice } from './nature-voices';
 import type { NatureVoice } from './nature-voices';
 
@@ -40,10 +39,8 @@ const FRAME_GAP_MS = 1_000;
 
 export class NaturePlayer {
   private readonly outdoors: GainNode;
-  /** the frogs, which a wolf near silences */
+  /** the owl and the frogs, which a wolf near silences */
   private readonly nightVoices: GainNode;
-  /** the owl, which a wolf silences too; it goes through the walls, so one call lasts across a door */
-  private readonly owlVoice: GainNode;
   /** the frogs, which a step beside the water silences too */
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
@@ -67,16 +64,13 @@ export class NaturePlayer {
   private thunderSheltered: boolean | undefined;
   private active = false;
 
-  /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one. */
-  constructor(private readonly context: AudioContext, destination: AudioNode, calls: AudioNode = destination) {
+  constructor(private readonly context: AudioContext, destination: AudioNode) {
     this.outdoors = context.createGain();
     this.thunder = context.createGain();
     this.outdoors.gain.value = 0;
     this.thunder.gain.value = 0;
     this.outdoors.connect(destination);
     this.nightVoices = context.createGain();
-    this.owlVoice = context.createGain();
-    this.owlVoice.connect(calls);
     this.frogVoices = context.createGain();
     this.frogVoices.connect(this.nightVoices).connect(this.outdoors);
     this.thunderWalls = context.createBiquadFilter();
@@ -120,7 +114,7 @@ export class NaturePlayer {
   private setHush(next: { frogs: boolean; wolf: boolean }): void {
     const was = this.hushed;
     this.hushed = next;
-    if (next.wolf !== was.wolf) for (const voice of [this.nightVoices, this.owlVoice]) this.glide(voice.gain, next.wolf ? 0 : 1, next.wolf ? HUSH_FADE : RETURN_FADE);
+    if (next.wolf !== was.wolf) this.glide(this.nightVoices.gain, next.wolf ? 0 : 1, next.wolf ? HUSH_FADE : RETURN_FADE);
     if (next.frogs !== was.frogs) this.glide(this.frogVoices.gain, next.frogs ? 0 : 1, next.frogs ? HUSH_FADE : RETURN_FADE);
     if ((was.frogs || was.wolf) && !next.frogs && !next.wolf) this.frogs.in(this.frogDraw() * FIRST_FROG_S);
   }
@@ -154,9 +148,9 @@ export class NaturePlayer {
       this.play(this.lastBird, bird.level, (this.birdDraw() * 2 - 1) * 0.72, this.outdoors, 0.92 + this.birdDraw() * 0.16);
     }
 
-    if (!owlAt(frame.minute, frame.sunrise)) this.owls.reset();
+    if (sheltered || !owlAt(frame.minute, frame.sunrise)) this.owls.reset();
     else if (!this.hushed.wolf && this.owls.due(seconds, this.owlDraw, 25, 70)) {
-      this.play('owl', 0.55, (this.owlDraw() * 2 - 1) * 0.55, this.owlVoice);
+      this.play('owl', 0.55, (this.owlDraw() * 2 - 1) * 0.55, this.nightVoices);
     }
 
     const frogs = frogLevel(frame.minute, frame.water.distance, sheltered);
@@ -165,8 +159,8 @@ export class NaturePlayer {
       this.play('frog', frogs, frame.water.pan, this.frogVoices, 0.88 + this.frogDraw() * 0.24);
     }
 
-    this.loop('insects', steadyOn('insects') ? insectLevel(frame.minute, frame.warmMeadow, rain, frame.cover, sheltered) : 0, 0);
-    this.loop('leaves', steadyOn('leaves') ? leafLevel(wind, frame.grove.distance, sheltered) : 0, frame.grove.pan);
+    this.loop('insects', insectLevel(frame.minute, frame.warmMeadow, rain, frame.cover, sheltered), 0);
+    this.loop('leaves', leafLevel(wind, frame.grove.distance, sheltered), frame.grove.pan);
   }
 
   updateThunder(strike: ThunderStrike | undefined, sheltered: boolean): void {
