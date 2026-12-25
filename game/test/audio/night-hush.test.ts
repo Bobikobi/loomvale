@@ -203,16 +203,14 @@ describe('the crickets', () => {
   /** The bed's crickets: each chirp's chain is envelope, pan, level, the crickets' gain, the bed, the output. */
   const cricketsOf = (made: Node[]) => chain(made.filter((n) => n.started).at(-1)!)[3]!;
 
-  test('fade for a wolf while the drone and the bell go on, and come back after it', () => {
+  test('fade for a wolf while the bell goes on, and come back after it', () => {
     vi.useFakeTimers();
     const { context, out, made } = audio();
     const bed = new AmbiencePlayer(context, out as unknown as AudioNode);
     bed.play('night');
-    const drone = made.find((n) => n.started)!;
     vi.advanceTimersByTime(10_000);
     const crickets = cricketsOf(made);
     expect(chain(crickets)).toHaveLength(2);
-    expect(chain(drone)).not.toContain(crickets);
     bed.hush(true);
     bed.hush(true);
     expect(crickets.gain.targets).toEqual([{ value: 0, constant: HUSH_FADE }]);

@@ -336,7 +336,7 @@ test('a bed built after the feed ended starts at the day\'s level, not the last 
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(0.2 * 0.34);
 });
 
-test("a house's walls stand between the player and every sound of the place outside: the night, the stream, a prowl and a fire", async () => {
+test('what lies steadily outside is shut out of a house: the crickets, the stream, a prowl and a fire; what happens there comes in dull', async () => {
   const { sound, context, rainOut } = await startAudio();
   const bus = rainOut.outputs[0] as FakeGain;
   // what the place's own beds play into
@@ -347,24 +347,27 @@ test("a house's walls stand between the player and every sound of the place outs
   sound.hiss(0.3);
   const fires = context.panners.slice(4);
   expect(fires).toHaveLength(2);
-  const walls = beds[0]!.outputs[0] as FakeGain;
-  for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([walls]);
-  const tone = walls.outputs[0] as FakeFilter;
-  expect(tone.outputs).toEqual([bus]);
-  // outside they are not there
-  expect(walls.gain.value).toBe(1);
+  const steady = beds[0]!.outputs[0] as FakeGain;
+  for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([steady]);
+  expect(steady.outputs).toEqual([bus]);
+  const calls = context.gains.find((g) => g.outputs[0] instanceof FakeFilter && g.outputs[0].outputs[0] === bus)!;
+  const tone = calls.outputs[0] as FakeFilter;
+  // outside the walls are not there
+  expect(steady.gain.value).toBe(1);
+  expect(calls.gain.value).toBe(1);
   expect(tone.frequency.value).toBe(context.sampleRate / 2);
 
   sound.weather(0, 0, true);
-  expect(walls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
-  expect(INDOOR_SHARE).toBeLessThan(1);
+  expect(steady.gain.targets.at(-1)!.value).toBe(0);
+  expect(calls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
   expect(tone.frequency.targets.at(-1)!.value).toBe(INDOOR_CUTOFF);
   // asked again and again while she is in, nothing is set anew
   sound.weather(0, 0, true);
   sound.rain(0.4, true);
-  expect(walls.gain.targets).toHaveLength(1);
+  expect(steady.gain.targets).toHaveLength(1);
   sound.weather(0, 0, false);
-  expect(walls.gain.targets.at(-1)!.value).toBe(1);
+  expect(steady.gain.targets.at(-1)!.value).toBe(1);
+  expect(calls.gain.targets.at(-1)!.value).toBe(1);
   expect(tone.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
 });
 

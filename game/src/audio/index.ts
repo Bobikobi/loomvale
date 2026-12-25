@@ -232,13 +232,13 @@ function ensureGraph(): AudioGraph {
     ambience,
     player,
     pieces: new PiecePlayer(audio, player.input),
-    ambiencePlayer: new AmbiencePlayer(audio, walls.input),
-    beds: new BedPlayer(audio, ambience, walls.input),
-    crackle: new Crackle(audio, walls.input),
-    hiss: new Crackle(audio, walls.input, hissBuffers, 0.5),
+    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls),
+    beds: new BedPlayer(audio, ambience, walls.steady),
+    crackle: new Crackle(audio, walls.steady),
+    hiss: new Crackle(audio, walls.steady, hissBuffers, 0.5),
     hearth: new Crackle(audio, ambience),
     walls,
-    nature: new NaturePlayer(audio, ambience),
+    nature: new NaturePlayer(audio, ambience, walls.calls),
     analyser,
   };
   prepareSignCreaks(signCreakCount);
@@ -393,7 +393,7 @@ function prepareSignCreaks(count: number): void {
   signCreakCount = count;
   if (!context || !graph) return;
   while (signCreaks.length > count) signCreaks.pop()!.destroy();
-  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.input));
+  while (signCreaks.length < count) signCreaks.push(new SignCreak(context, graph.walls.steady));
 }
 
 function signCreak(board: number, gain: number, pan: number, cents: number): void {

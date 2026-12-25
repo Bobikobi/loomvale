@@ -20,29 +20,37 @@ export const INDOOR_CUTOFF = 1_300;
 /** The share of the thunder heard inside a house. */
 export const INDOOR_THUNDER = 0.4;
 
-/** The share of a place's own sound (the night, the stream, a fire outside) heard inside a house: what the roof leaves of the rain and the wind. */
+/** The share of what happens outside (the bell, the owl, a far howl) heard inside a house. */
 export const INDOOR_SHARE = 0.5;
 
-/** The way a sound made outside takes to the player: open to the top outside, and through a house's walls inside it, quieter and without its highs. */
+/**
+ * The two ways a sound made outside takes to the player, both open outside. In a house `steady` is shut: what lies outside without an end (the stream, the crickets, a fire) is not
+ * heard in a room, where it was taken for wind. `calls` is what happens outside (the bell, the owl): it comes through the walls quieter and without its highs.
+ */
 export class Walls {
-  readonly input: GainNode;
+  readonly steady: GainNode;
+  readonly calls: GainNode;
   private readonly tone: BiquadFilterNode;
   private sheltered = false;
 
   constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
-    this.input = context.createGain();
+    this.steady = context.createGain();
+    this.calls = context.createGain();
     this.tone = context.createBiquadFilter();
-    this.input.gain.value = 1;
+    this.steady.gain.value = 1;
+    this.calls.gain.value = 1;
     this.tone.type = 'lowpass';
     this.tone.frequency.value = context.sampleRate / 2;
-    this.input.connect(this.tone).connect(destination);
+    this.steady.connect(destination);
+    this.calls.connect(this.tone).connect(destination);
   }
 
   set(sheltered: boolean): void {
     if (sheltered === this.sheltered) return;
     this.sheltered = sheltered;
     const now = this.context.currentTime;
-    this.input.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
+    this.steady.gain.setTargetAtTime(sheltered ? 0 : 1, now, WEATHER_GLIDE);
+    this.calls.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
     this.tone.frequency.setTargetAtTime(sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2, now, WEATHER_GLIDE);
   }
 }
@@ -89,7 +97,7 @@ export class BedPlayer {
   private prowls: ReturnType<typeof setTimeout> | null = null;
   private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
 
-  /** `place`: where the beds of the place itself go (through a house's walls); the rain and the wind know their own way through a roof. */
+  /** `place`: where the beds of the place itself go (shut out of a house); the rain and the wind know their own way through a roof. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,

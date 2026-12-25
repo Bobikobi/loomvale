@@ -64,7 +64,8 @@ export class NaturePlayer {
   private thunderSheltered: boolean | undefined;
   private active = false;
 
-  constructor(private readonly context: AudioContext, destination: AudioNode) {
+  /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one. */
+  constructor(private readonly context: AudioContext, destination: AudioNode, private readonly calls: AudioNode = destination) {
     this.outdoors = context.createGain();
     this.thunder = context.createGain();
     this.outdoors.gain.value = 0;
@@ -148,9 +149,9 @@ export class NaturePlayer {
       this.play(this.lastBird, bird.level, (this.birdDraw() * 2 - 1) * 0.72, this.outdoors, 0.92 + this.birdDraw() * 0.16);
     }
 
-    if (sheltered || !owlAt(frame.minute, frame.sunrise)) this.owls.reset();
+    if (!owlAt(frame.minute, frame.sunrise)) this.owls.reset();
     else if (!this.hushed.wolf && this.owls.due(seconds, this.owlDraw, 25, 70)) {
-      this.play('owl', 0.55, (this.owlDraw() * 2 - 1) * 0.55, this.nightVoices);
+      this.play('owl', 0.55, (this.owlDraw() * 2 - 1) * 0.55, sheltered ? this.calls : this.nightVoices);
     }
 
     const frogs = frogLevel(frame.minute, frame.water.distance, sheltered);
