@@ -19,6 +19,8 @@ import {
   LEAN,
   NE,
   ORIGIN,
+  PLACED,
+  STANDS_KIT,
   SHORT_CELL,
   SHIFT,
   TALL_CELL,
@@ -162,7 +164,6 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
 
 /** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
@@ -173,8 +174,6 @@ function grassHeightAt(ax: number, ay: number): number {
   return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
-/** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
-const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 const CREATURES = /creatures\/(sparrow|crow|hare|roe|wolf)/;
 /** how many creatures near the walker are cut by the grass at once */
 const SKIRTED = 8;
@@ -774,9 +773,12 @@ export class PaintedBlades {
       const b = this.box;
       if (!flatBounds(a, b)) a.getBounds(b);
       if (b.right < v.x - pad || b.x > v.right + pad || b.bottom < v.y - pad || b.y > v.bottom + pad) continue;
+      const lying = this.lying(a);
+      // the threads ask for a lying thing's edge alone: the silhouettes are read by the blades only
+      if (this.sown && !lying) continue;
       const o = this.placedOf(a);
       if (o) out.push(o);
-      if (this.lying(a)) {
+      if (lying) {
         if (!this.seats.has(a)) this.seat(a);
         this.stand_log(a);
         const e = this.edgeOf.get(a);
