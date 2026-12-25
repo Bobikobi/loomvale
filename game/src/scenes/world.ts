@@ -3647,8 +3647,9 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /** Whether the waking is dark and waits for her sheets; the pixel ground never waits (`figureHere`). */
   private sheetsInDark(dark: boolean): void {
-    const sheets = this.sheets();
+    const sheets = app.painted && this.sheets();
     if (sheets) sheets.dark = dark;
   }
 
