@@ -90,7 +90,7 @@ function page(webgl = true) {
   const asked: SheetAsk[] = [];
   const workers: { onmessage?: (e: { data: SheetMade }) => void; onerror?: () => void; dead?: boolean }[] = [];
   vi.stubGlobal('Worker', class {
-    constructor() { workers.push(this); }
+    constructor() { workers.push(this as (typeof workers)[number]); }
     postMessage(a: SheetAsk) { asked.push(a); }
     terminate() { (this as { dead?: boolean }).dead = true; }
   });

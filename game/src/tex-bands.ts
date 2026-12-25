@@ -53,7 +53,7 @@ export function layBand(r: BandRenderer, store: BandStorage, band: Band): void {
  * filter call uploads the storage again from its pixels (none: it would be emptied); the storage was made with that filter, so the call is skipped for the join. Its
  * pixels are then a closed bitmap, as painted.ts leaves a laid storage: a later filter call uploads nothing. Null where the manager refuses the key.
  */
-export function adoptStorage(textures: Phaser.Textures.TextureManager, key: string, store: BandStorage, image: ImageBitmap, closed: ImageBitmap): Phaser.Textures.Texture | null {
+export function adoptStorage(textures: Phaser.Textures.TextureManager, key: string, store: BandStorage, image: ImageBitmap | HTMLImageElement, closed: ImageBitmap): Phaser.Textures.Texture | null {
   store.generateMipmap();
   const up = store.update;
   store.update = () => undefined;
