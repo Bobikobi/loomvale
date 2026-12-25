@@ -15,10 +15,10 @@ export interface ThunderTake {
   reach: ThunderReach;
 }
 
-/** Every take the owner has approved. A new one is one more row here, its file, and its line in `sounds/LICENSE.txt` and in the credits. */
+/** Every take the owner has approved. A new one is one more row here, its file (an mp3: every browser decodes it), and its line in `sounds/LICENSE.txt` and in the credits. */
 export const THUNDER_TAKES: readonly ThunderTake[] = [
-  { file: 'sounds/thunder-near-1.ogg', reach: 'near' },
-  { file: 'sounds/thunder-far-1.ogg', reach: 'far' },
+  { file: 'sounds/thunder-near-1.mp3', reach: 'near' },
+  { file: 'sounds/thunder-far-1.mp3', reach: 'far' },
 ];
 
 /** Up to this many metres a strike is overhead, and up to this many near. */
