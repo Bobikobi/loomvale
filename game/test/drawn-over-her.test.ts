@@ -164,7 +164,7 @@ beforeAll(async () => {
   painted = await paintedThings();
 }, 60_000);
 
-/** Her sort row at a body point, on the scene's rows, by the game's own rules (`sortPlayer`). */
+/** The row her own may not pass at a body point, on the scene's rows, by the game's own rules (`sortPlayer`): she sorts by her soles, or by this where it is less. */
 const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number })[], past: number): number =>
   Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past)) - ART_PX;
 
@@ -272,7 +272,7 @@ function jumps(ids: readonly string[], air: number): { flights: number; back: st
       for (let px = Math.max(0, Math.ceil(x - HALF - t.x0)); px <= Math.min(t.w - 1, x + HALF - t.x0); px++) for (let py = Math.max(0, Math.ceil(soles - TALL - t.y0)); py < Math.min(t.h, soles - t.y0); py++) if (t.solid(px, py) && ++n >= COVERED) return true;
       return false;
     };
-    const before = (x: number, y: number, past: number): boolean => capAt(x, y, around, past) + 1 >= row;
+    const before = (x: number, y: number, past: number): boolean => Math.min(y + SOLE_DRAWN - ART_PX, capAt(x, y, around, past)) + 1 >= row;
     for (const gait of ['walk', 'run'] as const) {
       const speed = ART_PX / gaitStepMs(bundle, state, gait);
       for (let x = STEP * Math.floor((cx - t.w / 2 - ART_PX) / STEP); x <= cx + t.w / 2 + ART_PX; x += STEP) for (let y = STEP * Math.floor((cy - 1.5 * ART_PX) / STEP); y <= cy + 1.5 * ART_PX; y += STEP) {
