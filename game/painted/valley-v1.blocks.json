@@ -785,6 +785,13 @@
       "pts": [[1649, 626], [1659, 626]]
     },
     {
+      "id": "boulder-moor-wall",
+      "kind": "rock",
+      "height": 26,
+      "why": "The boulder against the moor wall, painted into the ground (scene x2142-2168, front edge y1198).",
+      "pts": [[2149, 1181], [2163, 1181]]
+    },
+    {
       "id": "rock-145",
       "kind": "rock",
       "height": 24,
