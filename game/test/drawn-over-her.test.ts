@@ -321,7 +321,8 @@ describe.skip('the posts stop a body and leave the way through the arch open', (
 });
 
 /** RIG: standing places where a straight upright side of what is drawn over her crosses her. */
-test('RIG straight sides over her', () => {
+for (const plain of [false, true]) test(`RIG straight sides over her ${plain}`, () => {
+  console.log(`RIG BODY ${plain ? 'a box 18 x 48 on the soles' : 'the drawn sheet'}`);
   const RUN = 12;
   // the body as the game draws and samples it: the first frame of the race's sheet at the body's factor (painted.ts figScale)
   const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
@@ -332,6 +333,7 @@ test('RIG straight sides over her', () => {
   const HALF = 15, TALL = 56;
   const W0 = 2 * HALF + 3;
   const bodyAt = Array.from({ length: W0 * TALL }, (_, q) => {
+    if (plain) return Math.abs((q % W0) - HALF - 1) <= 9 && TALL - Math.floor(q / W0) <= 48;
     const sx = Math.floor(((q % W0) - HALF - 1 + 0.5) / K + 64), sy = Math.floor(low + 1 - (TALL - Math.floor(q / W0) - 0.5) / K);
     return sx >= 0 && sx < 128 && sy >= 0 && sy < 128 && sheet.data[(sy * sheet.width + sx) * 4 + 3]! > 0;
   });
