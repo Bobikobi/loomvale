@@ -9,11 +9,12 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
+import { BODY_ART_PX } from '../src/contact';
 import type { Pieces } from '../src/painted-pieces';
 import { silhouettePoints } from '../src/painted-silhouette';
 import type { StreamUnitMeta } from '../src/painted-stream';
 import { boxReaches, pointBox } from '../src/see-box';
-import { CUT_SIDES, cutSideCrosses, cutSidesOf, cutWindow } from '../src/see-cut-side';
+import { CUT_SIDES, cutSideCrosses, cutSidesOf, cutWindow, drawnBody } from '../src/see-cut-side';
 import { HiddenBody } from '../src/see-hidden';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,9 +26,9 @@ const scene = read<{ objects: Piece[]; tiles: { units: StreamUnitMeta[]; pieces:
 const pieces = read<Pieces>(GAME, 'painted', 'valley-v1.pieces.json');
 const sides = cutSidesOf(pieces);
 
-/** the human's standing frame, sampled as the window samples it (painted.ts figScale) */
+/** the first frame of the human's sheet at the size a painted land draws it, sampled as the window samples it (painted.ts figScale) */
 const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
-const POINTS = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, 1);
+const POINTS = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, BODY_ART_PX);
 /** the easing of the window: this long from shut to open (painted.ts SEE_LOCAL.perMs), and a frame */
 const EASE = 150, FRAME = 1000 / 60;
 /** as many covered points as open a window at all (painted.ts SEE_THROUGH) */
@@ -59,8 +60,9 @@ function wants(i: number, x: number, y: number, body: HiddenBody, open: boolean,
   });
   const o = scene.objects[i]!;
   const cut = listed ? sides.get(i) : undefined;
-  const box = pointBox(pts);
-  const want = o.fy > y && boxReaches(box, o.x0, o.y0, o.w, o.h, 1) && ((n >= COVER && body.now) || (!!cut && cutWindow(cut, open, n >= COVER, box, o.x0, o.y0, o.w, 1)));
+  const drawn = drawnBody(x, y, 1, 1);
+  const touches = boxReaches(pointBox(pts), o.x0, o.y0, o.w, o.h, 1) || (!!cut && boxReaches(drawn, o.x0, o.y0, o.w, o.h, 1));
+  const want = o.fy > y && touches && ((n >= COVER && body.now) || (!!cut && cutWindow(cut, open, drawn, o.x0, o.y0, o.w, 1)));
   body.settle(pts.map(([, py], k) => [POINTS[k]![0], y - py]));
   return want;
 }
@@ -99,12 +101,23 @@ describe('a piece cut along a square side', () => {
     expect(at(944, 1480, false)).toEqual([]);
   });
 
+  test('1196,1376 and 264,884: the stump and the moss open too, where the points sampled on the sheet and the row she sorts by missed the line', () => {
+    expect(at(1196, 1376)).toEqual(['ae0c9a7838a0']);
+    expect(at(264, 884)).toEqual(['589dca75aba3']);
+    for (const [x, y] of [[1196, 1376], [264, 884]] as const) expect(at(x, y, false)).toEqual([]);
+    // the bad case: eight px up, as the oak's trunk beside the stump lifts her row, fewer than 12 rows of the line are left on her
+    const [i, line] = [...sides].find(([k]) => pieces.pieces[String(k)] === 'ae0c9a7838a0')!;
+    const o = scene.objects[i]!;
+    expect(cutSideCrosses(line, drawnBody(1196, 1376, 1, 1), o.x0, o.y0, o.w, 1)).toBe(true);
+    expect(cutSideCrosses(line, drawnBody(1196, 1368, 1, 1), o.x0, o.y0, o.w, 1)).toBe(false);
+  });
+
   test('tile 6,12, where a small crown covers the legs (DECISIONS 2026-12-22): no piece of the list is near, so it stays as that rule leaves it', () => {
     for (let x = 5 * 64; x <= 6 * 64; x += 4) for (let y = 11 * 64; y <= 12 * 64; y += 4) expect(at(x, y), `${x},${y}`).toEqual([]);
   });
 
   test('no window without the line on the body: beside it, below it and for a land without a pieces file', () => {
-    const box = pointBox(POINTS.map(([dx, up]): [number, number] => [100 + dx, 100 - up]));
+    const box = drawnBody(100, 100, 1, 1);
     const line = [['left', 0, 40]] as const;
     expect(cutSideCrosses(line, box, 100, 55, 30, 1)).toBe(true);
     expect(cutSideCrosses(line, box, 130, 55, 30, 1)).toBe(false);
