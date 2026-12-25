@@ -118,7 +118,7 @@ const tileOf = (x: number, y: number): Tile => [Math.floor(x / ART_PX), Math.flo
 const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACING)[number]): readonly [number, number] | undefined => {
   const to = aim(tileOf(x, y), facing);
   if (!to) return undefined;
-  return hopLanding({ walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+  return hopLanding({ air: (tx, ty) => feet(tx, ty, state.player) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
 };
 
 describe('a jump from standing comes down on free ground', () => {
@@ -212,7 +212,7 @@ describe('a jump from standing comes down on free ground', () => {
     expect(from.size).toBeGreaterThan(750);
     expect(refusedBefore).toBeGreaterThan(800);
     // what is left lies past something drawn, on a tile whose middle is drawn on too: 217 on 25.12, 86 of them because the free ground lies nearer than half a hop
-    expect(refused.length).toBeLessThanOrEqual(217);
+    expect(refused.length).toBe(217);
   }, 120_000);
 
   describe('on bare ground with one thing on it', () => {
@@ -224,16 +224,16 @@ describe('a jump from standing comes down on free ground', () => {
       // she stands 3 px short of the tile's edge; only its first 20 px are free
       const near = [125, 96] as const;
       const past = (x: number) => x > 148;
-      expect(hopLanding({ walk: flat, shut: past, discs: [] }, near, [1, 0], [2, 1])).toBeUndefined();
+      expect(hopLanding({ air: () => true, walk: flat, shut: past, discs: [] }, near, [1, 0], [2, 1])).toBeUndefined();
       const but = (x: number, y: number) => past(x) && !(x === 160 && y === 96);
-      expect(hopLanding({ walk: flat, shut: but, discs: [] }, near, [1, 0], [2, 1])).toEqual([160, 96]);
+      expect(hopLanding({ air: () => true, walk: flat, shut: but, discs: [] }, near, [1, 0], [2, 1])).toEqual([160, 96]);
     });
 
     test('a small plant between her and the free ground is no wall, a trunk is', () => {
       const shutMiddle = (x: number, y: number) => x === 160 && y === 96;
       const plant = foot(118, 96, 4, 118);
-      expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [plant] }, from, [1, 0], [2, 1])).toEqual([154, 96]);
-      expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [foot(118, 96, 4)] }, from, [1, 0], [2, 1])).toBeUndefined();
+      expect(hopLanding({ air: () => true, walk: flat, shut: shutMiddle, discs: [plant] }, from, [1, 0], [2, 1])).toEqual([154, 96]);
+      expect(hopLanding({ air: () => true, walk: flat, shut: shutMiddle, discs: [foot(118, 96, 4)] }, from, [1, 0], [2, 1])).toBeUndefined();
     });
   });
 

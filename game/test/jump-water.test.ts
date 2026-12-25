@@ -81,7 +81,7 @@ const FACING = [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]]
 /** Where a jump from standing sets her down (world.ts `jump`). */
 const hops = (x: number, y: number, [facing, dx, dy]: (typeof FACING)[number]): readonly [number, number] | undefined => {
   const to = jumpTarget(base, tiles, new Map(), { pos: [tileOf(x), tileOf(y)], tick: 0, state, facing });
-  return to && hopLanding({ walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+  return to && hopLanding(groundOf(near(x, y)), [x, y], [dx, dy], to);
 };
 /** She is not shut in: she walks away, or a jump from where she stands takes her to ground she walks away from. */
 const getsOut = (at: readonly [number, number]): boolean => walksOn(at) || FACING.some((way) => { const to = hops(at[0], at[1], way); return to !== undefined && walksOn(to); });
@@ -171,42 +171,14 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
   expect(changed.length).toBeGreaterThan(0);
 }, 120_000);
 
-test('PROBE why a place does not clear', async () => {
-  const old = JSON.parse(readFileSync(join(HERE, 'zz-old-blocks.json'), 'utf8')) as BlocksFile;
-  const oldFeet = trunkDiscsOf(blockFeet(old), O, O);
-  const oldRings = closedRings(old);
-  const oldIn = (x: number, y: number): boolean => oldRings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - O * ART_PX, ring)) || oldFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
-  const oldNear = nearOf(landDiscs(O, O)(old, [scene, () => scene.feet]));
-  const own = blocks.lines.map((l) => ({ kind: l.kind as string, d: trunkDiscsOf(blockFeet({ ...blocks, lines: [l] }), O, O) }));
-  own.push({ kind: 'round foot', d: trunkDiscsOf(scene.feet, O, O) });
-  const rows = BANKS.map(([x, y, facing, dx, dy]) => {
-    const then = { stand: 0, walk: 0, run: 0 };
-    const now = { free: 0, stand: 0, walk: 0, run: 0 };
-    const lost = { stand: 0, walk: 0, run: 0 };
-    const why: Record<string, number> = {};
-    for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
-      const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
-      const across = (to?: readonly [number, number]): boolean => to !== undefined && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2;
-      const stood = boxFree(from[0], from[1], walk, oldNear(...from)) && !oldIn(...from);
-      const cleared = stood && !oldIn(mid(x + 2 * dx), mid(y + 2 * dy)); // every jump went to the tile's middle then
-      const was = { stand: cleared, walk: cleared, run: cleared };
-      const is = free(...from);
-      const does = { stand: is && across(hops(...from, [facing, dx, dy] as (typeof FACING)[number])), walk: is && across(planFlight(groundOf(near(...from)), from, [dx, dy], PACES.walk, air)?.to), run: is && across(planFlight(groundOf(near(...from)), from, [dx, dy], PACES.run, air)?.to) };
-      if (is) now.free++;
-      for (const k of ['stand', 'walk', 'run'] as const) { if (was[k]) then[k]++; if (does[k]) now[k]++; if (is && was[k] && !does[k]) lost[k]++; }
-      if (!is || does.run) continue;
-      let hit = '';
-      let firstFree = 0;
-      for (let k = 2; k <= 3 * ART_PX; k += 2) {
-        const p = [from[0] + dx * k, from[1] + dy * k] as const;
-        const met = own.find((o) => o.kind !== "water's edge" && o.d.some((c) => c.lean === undefined && !c.flat && Math.hypot(p[0] - c.x, p[1] - c.y) < c.r + FOOT_RADIUS));
-        if (!firstFree && !hit && met) hit = met.kind;
-        if (!firstFree && (tileOf(p[0]) - x) * dx + (tileOf(p[1]) - y) * dy === 2 && free(...p)) firstFree = k;
-      }
-      const r = hit ? `behind ${hit}` : firstFree ? `free ground at ${firstFree}` : 'no free ground on that line of the far tile';
-      why[r] = (why[r] ?? 0) + 1;
-    }
-    return `${x},${y} ${facing} then ${JSON.stringify(then)} now ${JSON.stringify(now)} lost where still free ${JSON.stringify(lost)} why ${JSON.stringify(why)}`;
-  });
-  expect(rows.join('\n')).toBe('');
+test('a jump from standing by the side of her tile crosses a stream whose far middle is drawn on: her body touches two tiles of the water', () => {
+  const water = (_: number, y: number): boolean => y === 1;
+  const ground = { air: () => true, walk: (x: number, y: number) => !water(x, y), shut: (_: number, y: number) => y > 150, discs: [] };
+  for (const x of [68, 96, 124]) expect(hopLanding(ground, [x, 20], [0, 1], [1, 2])).toEqual([x, 148]);
+  // a wall in that row is no water
+  expect(hopLanding({ ...ground, air: (_: number, y: number) => y !== 1 }, [96, 20], [0, 1], [1, 2])).toBeUndefined();
+});
+
+test('PROBE standing now', () => {
+  expect(BANKS.map(([x, y, facing, dx, dy]) => { let n = 0; for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) { const f = [x * ART_PX + ox, y * ART_PX + oy] as const; if (!free(...f)) continue; const to = hops(...f, [facing, dx, dy] as (typeof FACING)[number]); if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) n++; } return `${x},${y} ${n}`; }).join(' | ')).toBe('');
 });

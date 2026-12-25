@@ -113,9 +113,9 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
  * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
  * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
- * itself; undefined when that lies on something drawn.
+ * itself, whatever stands on the way there; undefined when that lies on something drawn.
  */
-export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
+export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
   const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
   const whole = tiles * ART_PX;
@@ -125,10 +125,10 @@ export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, fro
   const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
   // a small plant's foot is leaned past, as on a walk
   const stops = near.filter((d) => d.lean === undefined);
-  // two tiles are a hop over water: the tile between and the water's drawn edge are flown over, anything else on the line stops it
-  const between = tiles > 1 ? [start[0] + way[0], start[1] + way[1]] : undefined;
-  const over: Open = (x, y, at) => (between !== undefined && x === between[0] && y === between[1]) || g.walk(x, y, at);
-  const ahead = between ? lineFrom(from, way, over, stops.filter((d) => !d.flat)) : lineFrom(from, way, g.walk, stops);
+  // two tiles are a hop over water: the row she crosses (her body's width may touch two of its tiles) and the water's drawn edge are flown over
+  const between = tiles > 1 ? (x: number, y: number): boolean => (way[0] !== 0 ? x === start[0] + way[0] : y === start[1] + way[1]) : undefined;
+  const over: Open = (x, y, at) => (between?.(x, y) && g.air(x, y)) || g.walk(x, y, at);
+  const ahead = lineFrom(from, way, over, between ? stops.filter((d) => !d.flat) : stops);
   const on = (at: Point): boolean => {
     if (!clear) return false;
     const [dx, dy] = [clear[0] - at[0], clear[1] - at[1]];
