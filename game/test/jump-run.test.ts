@@ -322,7 +322,7 @@ describe('a jump pressed again in the air, 100 ms before the landing', () => {
   });
 });
 
-test('the ground answers a landing under her soles, off the tile\'s middle too, and from standing at the middle as before', async () => {
+test('the ground answers a landing under her soles, off the tile\'s middle too, and from standing a tile straight ahead', async () => {
   const b = land(OPEN);
   const T = ART_PX;
   for (const runs of [true, false]) {
@@ -355,6 +355,34 @@ test('the ground answers a landing under her soles, off the tile\'s middle too, 
     if (runs) {
       expect(Math.abs((hop.to[1] / ART_PX) % 1 - 0.5)).toBeGreaterThan(0.1);
       expect(px(off.tile, off.off).map(Math.round)).toEqual(leaves.map(Math.round));
-    } else expect(dust[0]).toEqual([5, 12]);
+    } else expect([hop.to[0] - leaves[0]!, hop.to[1] - leaves[1]!].map(Math.abs).sort((a, b) => a - b)).toEqual([0, ART_PX]);
   }
+});
+
+describe('a jump from standing off the tile\'s middle', () => {
+  const edge = ART_PX / 2 - 1;
+  const spots: [string, readonly [number, number]][] = [['the middle', [0, 0]], ['the right edge', [edge, 0]], ['the left edge', [-edge, 0]], ['the lower edge', [0, edge]], ['the upper edge', [0, -edge]]];
+  test.each(spots)('from %s, four ways: she lands a tile straight ahead of her body, and no frame moves her more than the jump\'s own even step', async (_, [dx, dy]) => {
+    const middle = 12.5 * ART_PX;
+    for (const [facing, x, y] of [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]] as const) {
+      hold([0, 0], 'walk');
+      const world = rig(land(OPEN), [middle + dx, middle + dy], facing);
+      world.frame();
+      const from = [world.body.x, world.body.y] as const;
+      const even = (ART_PX / base.params.jump.air_ms) * FRAME;
+      let last: readonly [number, number] = from;
+      world.jump();
+      await Promise.resolve();
+      await Promise.resolve();
+      let most = 0;
+      for (let i = 0; i < 40; i++) {
+        world.frame();
+        most = Math.max(most, Math.hypot(world.body.x - last[0], world.body.y - last[1]));
+        last = [world.body.x, world.body.y];
+      }
+      expect(most).toBeLessThanOrEqual(even * 1.001);
+      expect(last[0]).toBeCloseTo(from[0] + x * ART_PX, 6);
+      expect(last[1]).toBeCloseTo(from[1] + y * ART_PX, 6);
+    }
+  });
 });
