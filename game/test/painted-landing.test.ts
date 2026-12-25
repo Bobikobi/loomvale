@@ -169,6 +169,7 @@ describe('every gap of the valley a running jump clears, at her run of today and
     const walkMs = gaitStepMs(base, state, 'walk');
     const RUNS = { today: ART_PX / Math.floor((walkMs * 1000) / 2000), trial: ART_PX / Math.floor((walkMs * 1000) / 1500) };
     const only: string[] = [];
+    const banks: string[] = [];
     const seen = { today: { gaps: 0, presses: 0, share: [] as number[] }, trial: { gaps: 0, presses: 0, share: [] as number[] } };
     for (let y = 1; y < base.map.height - 1; y++) for (let x = 1; x < base.map.width - 1; x++) {
       if (!stands(x, y)) continue;
@@ -193,10 +194,12 @@ describe('every gap of the valley a running jump clears, at her run of today and
           seen[k].presses += got[k].length;
           seen[k].share.push(...got[k]);
         }
+        banks.push(`${x},${y} by ${dx},${dy}: ${got.today.length} and ${got.trial.length}`);
         if (got.today.length > 0 && got.trial.length === 0) only.push(`${x},${y} by ${dx},${dy}`);
       }
     }
     // five streams, each from both banks, pressed from up to 64 places on the near tile: 353 presses cross today and 339 at the trial's run
+    expect(banks).toEqual([]);
     expect({ only, today: seen.today.gaps, trial: seen.trial.gaps }).toEqual({ only: [], today: 10, trial: 10 });
     expect(seen.trial.presses).toBeGreaterThan(seen.today.presses * 0.9);
     // today her run alone carries her over; at the trial's the far bank is reached by going up to 1.26 of her run in the air (`OVER_WATER`)
