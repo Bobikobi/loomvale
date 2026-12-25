@@ -10,7 +10,7 @@
  * A browser or renderer that cannot do this (no worker, no WebGL), `?hold=nosheetqueue`, and a sheet the worker could not have go through the page's loader as before.
  */
 import * as Phaser from 'phaser';
-import { type Band, type BandStorage, adoptStorage, bandRenderer, bandStorage, bandsLaid, filterStorage, layBand } from './tex-bands';
+import { type BandStorage, adoptStorage, bandRenderer, bandStorage, bandsLaid, filterStorage, layBand } from './tex-bands';
 import type { SheetAsk, SheetMade } from './sheet-worker';
 
 /** The most rows of a band: 2048 x 128 px is about a millisecond's upload. */

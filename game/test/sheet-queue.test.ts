@@ -86,7 +86,7 @@ function page(webgl = true) {
   };
   game.textures = textures;
   const asked: SheetAsk[] = [];
-  let workers: { onmessage?: (e: { data: SheetMade }) => void; onerror?: () => void; dead?: boolean }[] = [];
+  const workers: { onmessage?: (e: { data: SheetMade }) => void; onerror?: () => void; dead?: boolean }[] = [];
   vi.stubGlobal('Worker', class {
     constructor() { workers.push(this); }
     postMessage(a: SheetAsk) { asked.push(a); }
