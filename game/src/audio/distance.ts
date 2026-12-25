@@ -23,6 +23,7 @@ export const DISTANCES = {
   bite: { whole: 2, gone: 12, why: 'jaws snapping shut, sharp' },
   wings: { whole: 2, gone: 12, why: 'three birds at once' },
   landing: { whole: 2, gone: 10, why: 'paws on soft ground' },
+  brook: { whole: 1.5, gone: 8, why: 'narrow water over stones' },
   smallFire: { whole: 1.5, gone: 8, why: 'a few sticks burning' },
   dig: { whole: 1.5, gone: 8, why: 'a trowel in earth' },
   door: { whole: 1.5, gone: 8, why: 'a latch, one click' },
@@ -34,8 +35,8 @@ export const DISTANCES = {
 } as const satisfies Record<string, SoundRow>;
 export type DistanceId = keyof typeof DISTANCES;
 
-/** Running water by its width in tiles: a brook is gone in six, the widest river in eighteen. */
-export const WATER = { whole: [1.5, 3], gone: [5, 18], perTile: 1.3 } as const;
+/** Water up to so many tiles wide is a brook, and sounds. The wide river is calm and has no sound of its own (the owner, 26.12). */
+export const BROOK_WIDTH = 2;
 /** Thunder, in metres: the nearest lightning there is and the farthest. It is heard everywhere in the valley. */
 export const THUNDER_METRES = [50, 2_200] as const;
 /** The share of the way after which a sound also fades to nothing, and the highs left where it is whole and where it is gone, Hz. */
@@ -54,13 +55,6 @@ export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   douse: 'smallFire', sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', wings: 'wings', plop: 'fish', latch: 'door',
   coin: null, pickup: null, ui: null, back: null, miss: null, good: null, perfect: null, click: null, voice: null, safe: null, journal: null,
 };
-
-export function waterRow(width: number): { whole: number; gone: number } {
-  const [least, most] = WATER.gone;
-  const gone = Math.min(most, least + WATER.perTile * Math.max(1, width));
-  const [narrow, wide] = WATER.whole;
-  return { gone, whole: narrow + (wide - narrow) * (gone - least) / (most - least) };
-}
 
 /** What is left of a sound `tiles` away: its level, 0 to 1, and its highs in Hz, left out while they are whole. */
 export function carried({ whole, gone }: { whole: number; gone: number }, tiles: number): { level: number; highs?: number } {

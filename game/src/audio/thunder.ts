@@ -30,8 +30,10 @@ export const THUNDER_TAKES: readonly ThunderTake[] = [
   { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1 },
   { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1 },
   { file: 'sounds/thunder-close-3.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1 },
-  { file: 'sounds/thunder-near-1.mp3', weight: { near: 5, far: 2 }, gain: 1 },
+  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 1 },
+  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 1 },
   { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 1 },
+  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 1 },
 ];
 
 /** The level of the nearest strike: the ambience bus (0.5) and the master (0.8) taken back, so it is as loud as the file the owner heard. The farthest keeps a share of it. */
