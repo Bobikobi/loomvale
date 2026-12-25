@@ -62,8 +62,8 @@ export class FightOn {
    * at a wolf that has not seen them. The copy's engagement alone is no danger: it is taken by distance, and it does not see a fire or a camp made
    * since the fight began.
    */
-  attacking(ms: number): boolean {
-    return this.foe !== undefined && this.struckAt !== undefined && ms - this.struckAt < STRUCK_MS;
+  attacking(ms: number, within = STRUCK_MS): boolean {
+    return this.foe !== undefined && this.struckAt !== undefined && ms - this.struckAt < within;
   }
 
   /** Whether a fight world is held now (a wolf awake within its reach of her). */

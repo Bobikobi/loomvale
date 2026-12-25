@@ -199,7 +199,7 @@ import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
 import { FIGURE_ART_H, beforePiece, behindTrunk, footRow } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
-import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
+import { RING, TargetRings, liftAt } from '../target-ring';
 import { ROOM, queueRoomSheets, type RoomScene } from './room';
 import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
 
@@ -219,6 +219,8 @@ const NEIGHBOURS: readonly [number, number][] = [
 ];
 /** the wheel's glide between two zoom steps, and the pause that keeps a trackpad's burst of events to one step (CR-109) */
 const WHEEL_GLIDE_MS = 160;
+/** The fight's ring stays this long after her own last swing at a wolf that does not hunt her. */
+const RING_STRUCK_MS = 2_000;
 /** How long after a throw begins the stone leaves the hand when the clip names no hand (the arm winds back first; a two-hand push lets go early), ms. With a hand it is the clip's last hand point (`clip.hand`). */
 /** How long the figure lies on the ground after its death clip, before the screen fades (the clip's last frame held). */
 const DIE_HOLD_MS = 700;
@@ -928,6 +930,8 @@ export class WorldScene extends Phaser.Scene {
       held?: boolean;
       sidePose?: boolean;
       sunk?: number;
+      /** how high over its ground point the leap draws the body now, world units */
+      lift?: number;
       winding?: boolean;
       /** the front snap under way, which has no sheet (`snapAt`) */
       snap?: { start: number; stop: number; contact?: boolean };
@@ -6500,6 +6504,7 @@ export class WorldScene extends Phaser.Scene {
     const at4 = (v: number) => Math.round(v * 4) / 4;
     const low = sinking(art, now, RICH.motion);
     art.sunk = low ? SINK_PX * baseOf(h.spr) : 0;
+    art.lift = lift;
     h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y - lift + art.sunk);
     // the rows that would go under the ground are cut, so the paws stay on their line; a wind-up that stands still holds one frame
     if (low) h.spr.setCrop(0, 0, found.w, found.anchor[1] + 1 - SINK_PX);
@@ -7753,24 +7758,27 @@ export class WorldScene extends Phaser.Scene {
       this.prompt = label;
       app.ui.setPrompt(label);
     }
-    this.drawRings(s, t);
+    this.drawRings(s);
   }
 
-  /** The marks on the ground (target-ring.ts), drawn only while a fight runs: under the figure, under the wolf that hunts the figure, and under what A would act on. */
-  private drawRings(s: GameSession, t: Target | undefined): void {
-    if (!this.player.visible || this.falling || this.entering) {
+  /**
+   * The fight's ring (target-ring.ts): under the one foe she would hit, while it hunts her or her own strike is fresh. A wolf that leaves the hunt
+   * with no fresh strike, or falls, takes its ring with it; while a wolf that can hunt is only in view, the ring's pictures are made ahead.
+   */
+  private drawRings(s: GameSession): void {
+    const foe = this.fightOn?.foe ?? s.state.player.fight?.foe;
+    const shown = this.player.visible && !this.falling && !this.entering;
+    const running = foe !== undefined && shown && (s.state.player.chase?.hazard === foe || s.state.player.fight?.foe === foe || this.fightOn?.attacking(s.tick, RING_STRUCK_MS) === true);
+    const wolf = running ? this.hazards.find((h) => h.rule?.id === foe && h.spr.visible) : undefined;
+    this.rings.fight = wolf !== undefined;
+    if (!wolf) {
       this.rings.hide();
+      const view = this.cameras.main.worldView;
+      if (this.fightOn?.on && this.hazards.some((h) => h.kind === 'predator' && h.rule && h.spr.visible && view.contains(h.spr.x, h.spr.y) && windowOpen(this.b, h.rule, s.tick))) this.rings.prepare(RING.creature, liftAt(this.night));
       return;
     }
-    const at: RingAt[] = [{ x: this.player.x, y: this.player.y, wide: RING.wide }];
-    const hunter = s.state.player.chase?.hazard;
-    const wolf = hunter === undefined ? undefined : this.hazards.find((h) => h.rule?.id === hunter && h.spr.visible);
-    if (wolf) at.push({ x: wolf.spr.x, y: wolf.spr.y - 1 - (wolf.art?.sunk ?? 0), wide: RING.creature });
-    // what lies on the figure's own tile is inside the figure's ring already
-    if (t && (t.ground || t.tile[0] !== s.pos[0] || t.tile[1] !== s.pos[1])) {
-      at.push({ x: t.ground?.x ?? t.tile[0] * T + T / 2, y: t.ground?.y ?? (t.tile[1] + 1) * T - 1, wide: RING.wide });
-    }
-    this.rings.show(at, this.time.now, RICH.motion, liftAt(this.night));
+    // on the ground under it: a leap lifts the body and a sink lowers the picture, and neither moves the ground
+    this.rings.show([{ x: wolf.spr.x, y: wolf.spr.y - 1 - (wolf.art?.sunk ?? 0) + (wolf.art?.lift ?? 0), wide: RING.creature }], this.time.now, RICH.motion, liftAt(this.night));
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
