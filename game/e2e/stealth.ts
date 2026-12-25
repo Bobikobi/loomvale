@@ -205,8 +205,8 @@ class StealthPlayer {
     if (await this.page.eval<boolean>('!!document.querySelector(".dialog")')) await this.clearPlainDialog();
     const before = await this.state();
     const want = [before.pos[0] + VEC[dir][0], before.pos[1] + VEC[dir][1]];
-    // a box can open by itself under a walk here (the night's warning at dusk): it holds the body where it
-    // stands, so it is tapped away and the step is taken again, twice at most
+    // a box can open by itself under a walk here (a task done): it holds the body where it stands, so it is
+    // tapped away and the step is taken again, twice at most
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.walk.holdTo(want, `the ${dir} tile from ${before.pos.join(',')}`);
       const after = await this.state();
@@ -275,9 +275,9 @@ async function run(page: Page, url: string): Promise<void> {
   await me.walkTo(10, 27, 'the deep reeds');
   if (!(await page.eval<boolean>('__stealth.cover(10, 27)'))) throw new Error('the deep reeds at 10,27 are not cover');
   await page.eval('__stealth.setHour(21)');
-  // dark out in the wild opens the night's one warning box (ui.ts warnAtNight), and an open box holds the world: tapped away
-  await page.waitFor(`!!document.querySelector('.dialog')`, "the night's warning", 5000);
-  await me.clearPlainDialog();
+  // dark out in the wild lights the torch and opens no box (ui.ts lightAtNight, G31)
+  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
+  if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened when dark came');
   await page.waitFor(`(() => { const p = __stealth.predator(); return !!p && !!p.heading && (p.heading[0] !== 0 || p.heading[1] !== 0); })()`, 'the wolf on its round', 30_000);
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the wolf began a chase on the approach');
 
