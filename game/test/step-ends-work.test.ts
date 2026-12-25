@@ -2,7 +2,9 @@
  * A step ends any work (public GAPS row 4): a direction pressed half way through a craft, a build, a fire's laying, a mend or a dressing moves her within 100 ms and
  * everything put in comes back; a unit already finished stays; and nothing is won by starting and stopping. The scene's own methods on the real session, 60 frames a second.
  */
-import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { type Action, type Bundle, type State, makeWalkable, CAMP_SPOTS, placeCarcass, serialize } from '@game/kernel';
 
@@ -10,7 +12,8 @@ import { app } from '../src/app';
 import { WorldScene } from '../src/scenes/world';
 import { KeptPress } from '../src/kept-press';
 import { Session } from '../src/session';
-import type { UI } from '../src/ui/ui';
+import { openBag, openMap, openMenu } from '../src/ui/panels';
+import { type Layer, UI } from '../src/ui/ui';
 import { TurnPace, Walker } from '../src/walking';
 import { SpeedRamp } from '../src/walkfeel';
 import * as work from '../src/work';
@@ -220,19 +223,142 @@ test('starting and stopping a craft wins nothing: the luck is the same each time
   expect(got(r)).toEqual(fair);
 });
 
-test('a window that reads her state takes the work back first, so it never shows the luck of a craft she can still leave', () => {
-  const r = rig();
-  const before = whole(r.session.state);
-  begin(r, 'craft');
-  r.until(300);
-  r.world.dropWork();
-  expect(whole(r.session.state)).toBe(before);
-  expect(r.session.busy).toBe(false);
-  // a throw is no work: a window leaves it as it is
-  r.session.state.player.bag['core/stone'] = 1;
-  expect(r.session.act({ t: 'throw', at: [...HER], aim: [12, 9], kind: 'core/stone' } as Action).ok).toBe(true);
-  r.world.dropWork();
-  expect(r.session.busy).toBe(true);
+/** Just enough of a page for the game's own windows to be built and read. */
+class El {
+  children: (El | string)[] = [];
+  className = '';
+  innerHTML = '';
+  dataset: Record<string, string> = {};
+  attrs: Record<string, string> = {};
+  classList = { add: () => undefined, remove: () => undefined, toggle: () => false, contains: () => false };
+  style = { setProperty: () => undefined, removeProperty: () => undefined };
+  parentElement: El | null = null;
+  append(...c: (El | string)[]) { this.children.push(...c); }
+  prepend(...c: (El | string)[]) { this.children.unshift(...c); }
+  replaceChildren(...c: (El | string)[]) { this.children = c; }
+  setAttribute(k: string, v: string) { this.attrs[k] = v; }
+  getAttribute(k: string) { return this.attrs[k] ?? null; }
+  removeAttribute(k: string) { delete this.attrs[k]; }
+  addEventListener() { /* nobody presses here */ }
+  removeEventListener() { /* nobody presses here */ }
+  clientWidth = 0;
+  clientHeight = 0;
+  querySelector(q: string): El | null { return this.all.find((e) => q === `.${e.className}`) ?? null; }
+  querySelectorAll(): never[] { return []; }
+  getContext(): null { return null; }
+  getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
+  closest(): null { return null; }
+  contains() { return false; }
+  before() { /* nothing stands before it */ }
+  focus() { /* nothing to focus */ }
+  remove() { /* the test lets it go */ }
+  get all(): El[] { return this.children.flatMap((c) => (c instanceof El ? [c, ...c.all] : [])); }
+}
+
+describe('a window opened during work', () => {
+  beforeEach(() => {
+    const document = { createElement: () => new El(), createElementNS: () => new El(), createTextNode: (t: string) => t, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => undefined, body: new El(), documentElement: new El(), hidden: false };
+    const matchMedia = () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined });
+    vi.stubGlobal('Node', El);
+    vi.stubGlobal('HTMLElement', El);
+    vi.stubGlobal('Image', El);
+    vi.stubGlobal('document', document);
+    vi.stubGlobal('matchMedia', matchMedia);
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.stubGlobal('ResizeObserver', class { observe() { /* no sizes here */ } disconnect() { /* no sizes here */ } });
+    vi.stubGlobal('window', { matchMedia, setTimeout: () => 0, clearTimeout: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined, requestAnimationFrame: () => 0, location: { search: '' }, innerWidth: 1280, innerHeight: 720 });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  /** The real UI's own panel, push and pop over the rig's session. */
+  function page(r: ReturnType<typeof rig>) {
+    const layers: Layer[] = [];
+    const nothing = () => undefined;
+    const ui = Object.assign(Object.create(UI.prototype) as object, { layers, root: new El(), waiting: new Map(), holdCheer: nothing, renderHud: nothing, runBandSoon: nothing, closeMinimap: nothing, setPrompt: nothing, runBand: nothing, toast: vi.fn() }) as unknown as UI & { panel(open: () => void): void };
+    app.ui = ui;
+    app.bundle = b;
+    app.session = r.session;
+    app.world = r.world as unknown as typeof app.world;
+    return {
+      open(window: (ui: UI) => void): El {
+        ui.panel(() => window(ui));
+        expect(layers).toHaveLength(1);
+        return layers[0]!.el as unknown as El;
+      },
+      close() { ui.pop(layers[0]!); },
+    };
+  }
+  /** What the open bag holds, as its cells name it, a cell a thing: "Log, 1". */
+  const cells = (el: El) => el.all.filter((e) => e.attrs['data-item']).map((e) => e.attrs['aria-label']!).sort();
+  /** `ms` of real time, a frame at a time; what the game's clock ran of it. */
+  const real = (r: ReturnType<typeof rig>, ms: number) => {
+    const from = r.session.tick;
+    for (let t = 0; t < ms; t += 17) r.frame();
+    return r.session.tick - from;
+  };
+
+  test.each([['map', openMap], ['menu', openMenu], ['bag', openBag]] as const)('a build of 12 s waits under the %s and goes on: it ends after 12 s of played time with nothing lost', (_name, window) => {
+    const camp = b.camps['core/campfire']!;
+    const was = b;
+    b = { ...b, camps: { ...b.camps, 'core/campfire': { ...camp, active_ms: 12_000 } } } as Bundle;
+    try {
+      const r = rig();
+      const ui = page(r);
+      const from = r.session.tick;
+      expect(begin(r, 'build')).toBe(12_000);
+      const done = whole(r.session.state);
+      real(r, 6000);
+      const el = ui.open(window);
+      if (window === openBag) expect(cells(el).filter((c) => c === 'Log, 1')).toHaveLength(4);
+      expect(real(r, 5000)).toBe(0);
+      ui.close();
+      expect(r.session.busy).toBe(true);
+      expect(r.heard).not.toContain('build');
+      while (r.session.busy) r.frame();
+      expect(r.session.tick - from).toBeGreaterThanOrEqual(12_000);
+      expect(r.session.tick - from).toBeLessThanOrEqual(12_017);
+      r.frame();
+      expect(r.heard).toContain('build');
+      expect(whole(r.session.state)).toBe(done);
+      expect(r.session.state.player.bag['core/log'] ?? 0).toBeLessThan(4);
+    } finally {
+      b = was;
+    }
+  });
+
+  test('the bag open during a craft shows what she had before it, neither the made thing nor its class; done, it shows both', () => {
+    const idle = rig();
+    const before = cells(page(idle).open(openBag));
+    const r = rig();
+    const ui = page(r);
+    begin(r, 'craft');
+    real(r, 300);
+    expect(cells(ui.open(openBag))).toEqual(before);
+    ui.close();
+    while (r.session.busy) r.frame();
+    expect(cells(ui.open(openBag))).not.toEqual(before);
+  });
+
+  test('a step after it closes ends the work and gives all back', () => {
+    const r = rig();
+    const ui = page(r);
+    const before = whole(r.session.state);
+    begin(r, 'build');
+    real(r, 300);
+    ui.open(openMap);
+    real(r, 500);
+    ui.close();
+    real(r, 100);
+    expect(r.session.busy).toBe(true);
+    way = [-1, 0];
+    r.frame();
+    expect(r.session.busy).toBe(false);
+    expect(whole(r.session.state)).toBe(before);
+  });
+
+  test('no window reads the state past `shownOf`', () => {
+    for (const file of ['panels', 'levelup', 'tree']) expect(readFileSync(new URL(`../src/ui/${file}.ts`, import.meta.url), 'utf8'), file).not.toMatch(/\b(?:s|session!?\??)\.state\b/);
+  });
 });
 
 test('a report of where she stands goes on under the work: a step still ends it, and what the world did to her stays', () => {
