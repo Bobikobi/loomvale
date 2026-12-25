@@ -1,6 +1,7 @@
 /**
  * When the see-through window opens (painted.ts stepSeeThrough): only when what stands before the figure hides her. A crown over her legs hides nobody, and thinned there it made
  * her read as standing on the tree; it covers her legs now, as a tree does. The window is for a body the player would lose.
+ * One exception: the few pieces cut from the painting along a square side (see-cut-side.ts).
  * Every point sampled on her drawn silhouette is marked by whatever covers it, over all the things before her together, so two crowns that hide half of her each count as one cover.
  * The points are the ones the pieces are tested against already, and the answer is read by the next frame: no second walk over the pieces.
  */
