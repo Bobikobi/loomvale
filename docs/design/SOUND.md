@@ -152,6 +152,21 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
 
+### 1.5 The watch: what is let in
+
+The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
+
+- **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain, its hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26).
+- **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new file that starts a sound turns the test red until its sounds are in the list.
+
+| Mark | When | Where the bar comes from |
+|---|---|---|
+| NOISE | a steady line 12 dB over its neighbours for 3 s | the hums taken out on 26.12: 55 Hz at night, 43 Hz by the ruins |
+| NOISE | 1.2 s or more without a fall of 12 dB, noise 0.5 or more, and octaves that move less than 2.5 times what still noise moves by chance | the game's own: wind 1.1, rain 1.0, river 1.6, leaves 2.1, hush 2.2 against 12 and more for its thunder |
+| HARSH | half the energy or more in 2 to 5 kHz, noise 0.3 or more, over -45 dB | 26 recordings of a real fire: 0 to 34% there |
+
+The numbers refuse what is known to be bad. They do not say that a sound is pleasant: two fire recordings that passed by number were heard as wind, because the low end under 200 Hz swelled. A recording is also listened to, and the owner's ear decides. The bars for steps, cloth, water and calls still rest on the game's own sounds, and move when real recordings of those are measured.
+
 ## 2. The listens
 
 Three one-minute samples of the valley song by day as the town theme, each testing one named difference against A. All three have the same day ambience under them (the wind of `audio/ambience.ts` and four bird calls at fixed times inside its 8 to 20 s spacing), go through the game's own buses and compressor (music 0.45, ambience 0.5, master 0.8), and were rendered offline at 44.1 kHz in headless Chromium, peak-normalised to -1 dBFS and encoded as Ogg Vorbis at 96 kbps (about 570 KB each). The scores and the render script are not in the repository; the scores of B are written out in 2.2.

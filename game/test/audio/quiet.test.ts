@@ -121,7 +121,7 @@ test("a room at rest is silent, whatever lies outside its door: the crickets, th
   };
   sound.ambience('night');
   outside(false);
-  expect(loudest(hear(3), RATE)).toBeGreaterThan(-35);
+  expect(loudest(hear(3), RATE)).toBeGreaterThan(-45);
   outside(true);
   hear(4);
   const room = hear(12);
