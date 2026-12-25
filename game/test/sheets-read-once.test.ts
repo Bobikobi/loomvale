@@ -41,6 +41,7 @@ describe('a small sheet is read once', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const mapOf = (w: number, h: number) => {
+    const sheet = { width: w, height: h } as unknown as CanvasImageSource;
     let land = (): void => undefined;
     vi.stubGlobal('Image', class {
       width = w / 2;
@@ -50,18 +51,28 @@ describe('a small sheet is read once', () => {
         land = () => this.onload?.();
       }
     });
-    const textures = { exists: () => true, get: () => ({ getSourceImage: () => ({ width: w, height: h }), setDataSource: () => undefined }) };
+    const textures = { exists: () => true, get: () => ({ getSourceImage: () => sheet, setDataSource: () => undefined }) };
     const maps = new NormalMaps(textures as unknown as Phaser.Textures.TextureManager, { roe: { url: 'roe.png', normal: true } });
     maps.of('roe');
     land();
-    return maps.of('roe');
+    return { got: maps.of('roe')!, sheet };
   };
 
   it("an animal's light map takes two reads, its own and its sheet's, with every pixel in its place", () => {
-    const got = mapOf(1024, 128)!;
+    const { got } = mapOf(1024, 128);
     expect(reads).toEqual([[512, 64], [1024, 128]]);
     expect(got.alpha).toHaveLength(1024 * 128);
     expect(got.alpha[5 * 1024 + 700]).toBe((700 * 7 + 5 * 13) % 256);
+  });
+
+  it("the grass takes the frames of a sheet whose map is here without a read, and a large sheet's too", () => {
+    for (const [w, h] of [[1024, 128], [2048, 512]] as const) {
+      const { sheet } = mapOf(w, h);
+      reads = [];
+      const d = frameRgba(sheet, { cutX: 128, cutY: 0, cutWidth: 128, cutHeight: 128 })!;
+      expect(reads).toEqual([]);
+      expect(d[(3 * 128 + 5) * 4 + 3]).toBe((133 * 7 + 3 * 13) % 256);
+    }
   });
 
   it('a large sheet is still read in bands, so no step holds the page for the whole of it', () => {
@@ -72,11 +83,11 @@ describe('a small sheet is read once', () => {
 
   it('every frame of a sheet is cut from one read of it, the pixels a read of the frame gives', () => {
     const small = { width: 1024, height: 128 } as unknown as CanvasImageSource;
-    const large = { width: 4096, height: 1024 } as unknown as CanvasImageSource;
+    const large = { width: 2048, height: 512 } as unknown as CanvasImageSource;
     const frames = Array.from({ length: 8 }, (_, i) => ({ cutX: i * 128, cutY: 0, cutWidth: 128, cutHeight: 128 }));
     const cut = frames.map((f) => frameRgba(small, f)!);
     expect(reads).toEqual([[1024, 128]]);
-    // a sheet over the limit is read by the frame, and gives the same alpha
+    // a large sheet nobody has read is read by the frame, and gives the same alpha
     const read = frames.map((f) => frameRgba(large, f)!);
     expect(reads).toHaveLength(1 + frames.length);
     cut.forEach((d, i) => expect(Buffer.from(d).equals(Buffer.from(read[i]!))).toBe(true));
