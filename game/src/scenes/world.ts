@@ -1868,7 +1868,7 @@ export class WorldScene extends Phaser.Scene {
       for (let y = p.y; y < p.y + p.h; y++) {
         for (let x = p.x; x < p.x + p.w; x++) {
           if (p.sign) this.signs.set(key(x, y), p.sign);
-          if (p.note) this.notes.set(key(x, y), { text: p.note, name: noteName(p.sprite) });
+          if (p.note) this.notes.set(key(x, y), { text: p.note, name: noteName(p.sprite, (ref) => this.b.sprites[ref] !== undefined) });
           const searchable = p.id === undefined ? undefined : searchableOn(this.b, p.id);
           if (searchable) this.searches.set(key(x, y), searchable);
           if (p.lit_by) this.litBy.set(key(x, y), p.lit_by);
