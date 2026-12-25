@@ -1,0 +1,109 @@
+{
+  "id": "feat-race-halo-20261225T230057-2d33",
+  "kind": "stills",
+  "ref": "feat/race-halo",
+  "sha": "5f525943bdf8f227d93ecefad48b01c8c6b8f15f",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "skeleton-night-today",
+        "at": [
+          4,
+          6
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "skeleton",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=today"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "skeleton-night-fine",
+        "at": [
+          4,
+          6
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "skeleton",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=1"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "skeleton-night-thin",
+        "at": [
+          4,
+          6
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "skeleton",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=0.5"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "skeleton-night-none",
+        "at": [
+          4,
+          6
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "skeleton",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=none"
+        ],
+        "hold": [],
+        "moving": false
+      }
+    ]
+  }
+}
