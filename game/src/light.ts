@@ -321,7 +321,7 @@ export function poolTexelValue(f: number, cap = true): number {
  * paler), its `reach` (a share of the table's full radius), its `strength` (a share of the night's depth) and its `flicker`: `strength` and `radius` the shares the flame moves them by, together,
  * and `every` the milliseconds of the game clock one step of the flame lasts (0 = steady). There is no second code path per kind.
  */
-export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'moment';
+export type PaintedLightKind = 'lantern' | 'torch' | 'lamp' | 'fire' | 'window' | 'moment' | 'elf';
 export interface PaintedLightRow {
   lamp: readonly [number, number, number];
   reach: number;
@@ -342,6 +342,9 @@ export const PAINTED_LIGHTS: Readonly<Record<PaintedLightKind, PaintedLightRow>>
   // a new level (moment-light.ts): gold on the ground for under a second, on its own curve (momentLevel).
   // The brighter of two lights shows, so beside a lit lantern it adds little: the lantern's shadows and the bushes in it keep their look
   moment: { lamp: [0.95, 0.75, 0.2], reach: 0.8, strength: 0.7, flicker: { strength: 0, radius: 0, every: 0 } },
+  // the elf's own light (elf-light.ts): steady, narrower than any light a hand holds, and white on the ground: added to a blue night, so blue itself, or it would lift the red and green most and turn
+  // grass yellow; how strong it burns is the light's `share`
+  elf: { lamp: [0.54, 0.66, 1], reach: 0.7, strength: 1, flicker: { strength: 0, radius: 0, every: 0 } },
 };
 /**
  * The lamp colour of the torch she holds: redder than a painted torch's row (blue 0.04 against 0.1) so its ground reads at least 1.5 times redder than the lantern's (track #1204, DECISIONS 2026-12-15).

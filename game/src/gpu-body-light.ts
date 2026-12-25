@@ -55,6 +55,8 @@ uniform vec3 uBase;
 uniform float uPasses;
 uniform vec4 uT;            // relief, gain, low, high
 uniform float uMean;        // the body's mean over the plain levels (CASTER_LIGHT.mean)
+uniform float uSkin;        // how far an elf's bare skin shines by itself (skinTexel)
+uniform float uGlow1;       // how far the body is the light itself (lightBody, its glow)
 uniform vec2 uFo;           // foLow, foHigh
 uniform bool uGOn;          // the evening's grade (grade-shader.ts gradeTopOf at the figure, pool 1)
 uniform vec3 uGM0;
@@ -74,7 +76,7 @@ uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base le
 uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
 uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
 uniform bool uRim;
-uniform usampler2D uFlags;  // aw x ah: 4 a flame's pixel (glow), 1 or 2 a lamp's glass (2 its heart)
+uniform usampler2D uFlags;  // aw x ah: 4 a flame's pixel (glow), 1 or 2 a lamp's glass (2 its heart), 16 an elf's bare skin
 uniform bool uHasFlags;
 uniform isampler2D uFeet;   // aw x ah: each pixel's ground row from the body's foot, and the part it belongs to (SheetMaps.rows)
 uniform bool uHasFeet;
@@ -289,6 +291,7 @@ void main() {
   if (part == 0) share = top;
   vec4 sum = texelFetch(uSum, ivec2(max(part, 0), 0), 0);
   if (part != 0 && sum.y > 1e-6) share *= sum.x / sum.y * uMean;
+  if (uGlow1 > 0.0) share = share * (1.0 - uGlow1) + uGlow1;
   uint flags = uHasFlags ? texelFetch(uFlags, ivec2(px, py), 0).r : 0u;
   vec3 t;
   if ((flags & 4u) != 0u) t = uGlow;
@@ -334,6 +337,11 @@ void main() {
         float wb = pc.r * uBaseNight.r * lift(g.r) - pc.b * uBaseNight.b * lift(g.b);
         if (wb > wa) t = g;
       }
+    }
+    // an elf's bare skin shines by itself (skinTexel)
+    if (uSkin > 0.0 && (flags & 16u) != 0u) {
+      vec3 s3 = vec3(lift(t.r), lift(t.g), lift(t.b)) * (1.0 - uSkin) + vec3(lift(uGlow.r), lift(uGlow.g), lift(uGlow.b)) * uSkin;
+      t = vec3(backLift(s3.r, 1.0), backLift(s3.g, 1.0), backLift(s3.b, 1.0));
     }
     // the knee (kneeTexel), with the evening's grade
     vec3 l3 = vec3(lift(t.r), lift(t.g), lift(t.b));
@@ -418,6 +426,10 @@ export interface BodyMore {
   twin?: number;
   /** built or lying in the painting: it takes the pool whole (light.ts bodyMean, bodyHigh) */
   built?: boolean;
+  /** how far the body is the light itself, 0 to 1 (pool-casters.ts lightBody `glow`) */
+  glow?: number;
+  /** how far an elf's bare skin shines by itself, 0 to 1 (pool-casters.ts skinTexel) */
+  skin?: number;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -529,9 +541,13 @@ export class GpuBodyLight {
 
   /** The sheet's pictures as the shader reads them, uploaded once a sheet. */
   private sheetOf(maps: SheetMaps): { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture; feet?: WebGLTexture } {
-    let s = this.sheets.get(maps);
-    if (s) return s;
     const gl = this.gl;
+    let s = this.sheets.get(maps);
+    if (s) {
+      // an elf's marks of skin come some frames after the sheet (normal-maps.ts): they go up alone
+      if (maps.skin && !s.flags) s.flags = this.tex(0, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, maps.skin);
+      return s;
+    }
     const alpha = this.tex(0, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, maps.alpha);
     const normal = this.tex(0, gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, maps.nw, maps.nh, new Uint8Array(maps.normal.buffer, maps.normal.byteOffset, maps.nw * maps.nh * 4));
     let colour: WebGLTexture | undefined;
@@ -544,7 +560,9 @@ export class GpuBodyLight {
     }
     // a flame's pixels (glow) and a lamp's glass, one byte a pixel: 4 glow, 1 or 2 glass
     let flags: WebGLTexture | undefined;
-    if (maps.glow || maps.glass) {
+    // an elf's marks of skin go up as they are (elf-skin.ts)
+    if (maps.skin) flags = this.tex(0, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, maps.skin);
+    else if (maps.glow || maps.glass) {
       const n = maps.aw * maps.ah;
       const f = new Uint8Array(n);
       for (let k = 0; k < n; k++) f[k] = (maps.glow?.[k] ? 4 : 0) | (maps.glass?.[k] ?? 0);
@@ -707,6 +725,8 @@ export class GpuBodyLight {
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
       gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, bodyHigh(more.built));
       gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built));
+      gl.uniform1f(this.loc(m, 'uGlow1'), more.glow ?? 0);
+      gl.uniform1f(this.loc(m, 'uSkin'), more.skin ?? 0);
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {
