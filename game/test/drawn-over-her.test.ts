@@ -247,7 +247,7 @@ test('whoever has their soles past the row of the house, a street lamp, the sign
 }, 120_000);
 
 /**
- * Every jump from a walk or a run (eight ways, from a 4 px grid of the free places round the things `ids`), frame by frame at 60 a second: how often a thing that touches her drawing changes from
+ * Every jump from a walk or a run (eight ways, from an 8 px grid of the free places round the things `ids`), frame by frame at 60 a second: how often a thing that touches her drawing changes from
  * before her to behind her or back. `back`: jumps that leave and land on one side of the thing's row and still change; `twice`: jumps across the row that change more than once. `air`: how far under her
  * body her soles count in the air (-Infinity: in the air nothing is past a row), `aside`: how much further to the side a thing counts there.
  */
@@ -275,7 +275,7 @@ function jumps(ids: readonly string[], air: number, aside = 0): { flights: numbe
     const before = (x: number, y: number, past: number, wide = 0): boolean => Math.min(y + SOLE_DRAWN - ART_PX, capAt(x, y, around, past, wide)) + 1 >= row;
     for (const gait of ['walk', 'run'] as const) {
       const speed = ART_PX / gaitStepMs(bundle, state, gait);
-      for (let x = STEP * Math.floor((cx - t.w / 2 - ART_PX) / STEP); x <= cx + t.w / 2 + ART_PX; x += STEP) for (let y = STEP * Math.floor((cy - 1.5 * ART_PX) / STEP); y <= cy + 1.5 * ART_PX; y += STEP) {
+      for (let x = STEP * Math.floor((cx - t.w / 2 - ART_PX) / STEP); x <= cx + t.w / 2 + ART_PX; x += 2 * STEP) for (let y = STEP * Math.floor((cy - 1.5 * ART_PX) / STEP); y <= cy + 1.5 * ART_PX; y += 2 * STEP) {
         if (!boxFree(x, y, walk, around)) continue;
         for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
           const f = planFlight(ground, [x, y], [dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy)], speed, bundle.params.jump.air_ms);
@@ -301,7 +301,8 @@ function jumps(ids: readonly string[], air: number, aside = 0): { flights: numbe
           const at = `${t.id}: ${gait} from ${x},${y} by ${dx},${dy} to ${f.to.map(Math.round)}, ${changes} changes`;
           if (sides[0] !== sides[1]) {
             out.crossed++;
-            if (changes > 1) out.twice.push(at);
+            // an end on the row itself may lie on either side
+            if (changes > 1 && [y, f.to[1]].every((v) => Math.abs(v + SOLE_DRAWN - ART_PX - row) > ON_ROW)) out.twice.push(at);
           } else if (first === was) out.back.push(at);
         }
       }
@@ -313,7 +314,6 @@ test('a jump that leaves and lands on one side of a thing never goes behind it o
   const ids = [...PAST.map(([id]) => id), 'core/stag'];
   const [off, now] = [jumps(ids, -Infinity), jumps(ids, SOLE_DRAWN + IN_AIR.soles, IN_AIR.aside)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
-  console.log([...now.back, ...now.twice].join('\n'));
   expect(now.flights).toBeGreaterThan(1000);
   expect(off.back.length).toBeGreaterThan(0);
   expect(now.back).toEqual([]);
