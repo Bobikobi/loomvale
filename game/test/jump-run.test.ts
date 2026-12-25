@@ -8,6 +8,7 @@ import { type Action, type Bundle, type State, flightRule, gaitStepMs, isGap, ma
 
 import { app } from '../src/app';
 import { planFlight } from '../src/flight';
+import { KeptPress } from '../src/kept-press';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 import { SpeedRamp } from '../src/walkfeel';
@@ -49,6 +50,7 @@ interface Rig {
   hop: unknown;
   session: { pos: [number, number]; tick: number; state: State };
   jump(): void;
+  keepPress(button: 'jump'): boolean;
   frame(): void;
 }
 
@@ -78,14 +80,15 @@ function rig(b: Bundle, at: readonly [number, number], facing: 'up' | 'down' | '
   const nothing = () => undefined;
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: 0 },
-    room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, fellAfterHop: null, lift: 0, lockedTold: '', look: facing,
+    room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, auto: null, kept: new KeptPress(), fellAfterHop: null, lift: 0, lockedTold: '', look: facing,
     puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, walkFrame: nothing, playClip: () => false, fallDown: nothing,
-  }) as unknown as Rig & { time: { now: number }; hopFrame(s: unknown, ms: number): number | undefined; walk(s: unknown, ms: number): void };
+  }) as unknown as Rig & { time: { now: number }; hopFrame(s: unknown, ms: number): number | undefined; walk(s: unknown, ms: number): void; kept: KeptPress; playKept(s: unknown, ms: number): void };
   world.frame = () => {
     world.time.now += FRAME;
     session.tick = Math.round(world.time.now);
     const left = world.hopFrame(session, FRAME);
     world.walk(session, left ?? FRAME);
+    if (world.kept.waits) world.playKept(session, FRAME);
   };
   return world;
 }
@@ -259,6 +262,63 @@ describe('a jump on the move', () => {
     for (let i = 0; i < 40 && world.hop; i++) world.frame();
     expect(world.session.state.player.at).toEqual([12, 8]);
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe('a jump pressed again in the air, 100 ms before the landing', () => {
+  /** Runs one way, jumps, pushes `next` in the air, presses jump 100 ms early: each frame's step of the second jump as a share of the run's, and its way. */
+  async function again(first: readonly [number, number], next: readonly [number, number]): Promise<{ shares: number[]; way: [number, number]; landing: number }> {
+    const b = land(OPEN);
+    const world = rig(b, [12.3 * ART_PX, 12.4 * ART_PX], 'right');
+    hold(first, 'run');
+    const pace = ART_PX / gaitStepMs(b, world.session.state, 'run');
+    for (let i = 0; i < 30; i++) world.frame();
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    const one = world.hop;
+    const air = b.params.jump.air_ms;
+    const shares: number[] = [];
+    let landing = 0;
+    let from: [number, number] | undefined;
+    for (let f = 1; f < 80; f++) {
+      if (f * FRAME >= air - 200) hold(next, 'run');
+      if (Math.abs(f * FRAME - (air - 100)) < FRAME / 2) expect(world.keepPress('jump')).toBe(true);
+      const last = [world.body.x, world.body.y] as const;
+      world.frame();
+      await Promise.resolve();
+      await Promise.resolve();
+      const step = Math.hypot(world.body.x - last[0], world.body.y - last[1]) / (pace * FRAME);
+      if (world.hop && world.hop !== one) {
+        if (from) shares.push(step);
+        else {
+          from = [world.body.x, world.body.y];
+          landing = step;
+        }
+      } else if (from) return { shares, landing, way: [Math.sign(Math.round(world.body.x - from[0])), Math.sign(Math.round(world.body.y - from[1]))] };
+    }
+    return { shares, landing, way: [0, 0] };
+  }
+
+  test.each(WAYS)('with the same keys held (%i, %i) it goes on at 90 percent of the run or more in every frame', async (x, y) => {
+    const { shares, landing, way } = await again([x, y], [x, y]);
+    expect(shares.length).toBeGreaterThan(20);
+    expect(Math.min(landing, ...shares)).toBeGreaterThanOrEqual(0.9);
+    expect(Math.max(landing, ...shares)).toBeLessThanOrEqual(1.01);
+    expect(way).toEqual([x, y]);
+  });
+
+  test.each(WAYS)('with a new way (%i, %i) pushed in the air it goes the new way, as fast', async (x, y) => {
+    const { shares, way } = await again([1, 0], [x, y]);
+    expect(way).toEqual([x, y]);
+    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.9);
+  });
+
+  test('with the keys let go it is the jump of one who stands', async () => {
+    const { way, shares } = await again([1, 0], [0, 0]);
+    // one tile ahead in the whole time in the air
+    expect(way[0]).toBe(1);
+    expect(shares.at(-1)).toBeLessThan(0.8);
   });
 });
 

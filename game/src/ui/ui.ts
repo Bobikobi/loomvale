@@ -391,6 +391,8 @@ export class UI {
       if (b === 'a') void this.sail();
       return true;
     }
+    // pressed a moment before the hands are free: the world keeps it and plays it then
+    if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
     else if (b === 'jump') app.world?.jump?.();
     // B held charges a throw (DECISIONS 2026-11-22): released, the stone leaves at the power reached; with none in hand it says so

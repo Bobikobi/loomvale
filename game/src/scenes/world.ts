@@ -183,6 +183,7 @@ import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../f
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { type Hands, type KeptButton, KeptPress } from '../kept-press';
 import { type Flight, type FlightGround, flightAt, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
@@ -988,11 +989,15 @@ export class WorldScene extends Phaser.Scene {
   private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean } | null = null;
   /** the `busyUntil` of her last jump: past the landing it holds her next act and not her feet */
   private hopBusy = -1;
+  /** the speed that jump left with, art px a ms; 0 from standing */
+  private hopSpeed = 0;
   /** how fast her body went over the ground in the last walked frame, art px a ms on each axis: a jump keeps it */
   private paceX = 0;
   private paceY = 0;
   /** a jump asked of the kernel and not answered yet (a server answers later): the hop's wait stands from now */
   private hopAsked = false;
+  /** the last act, jump or throw pressed while her hands were busy (kept-press.ts) */
+  private readonly kept = new KeptPress();
   /** a fall that the hop in the air holds back until it lands: where the body fell, and where it wakes */
   private fellAfterHop: { from: [number, number]; to: [number, number]; pack?: number } | null = null;
   /** how high the drawing rides above the body, in art pixels: the hop's arc (the shadow keeps the ground) */
@@ -1211,10 +1216,15 @@ export class WorldScene extends Phaser.Scene {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
       if (this.packTap(pointer.x, pointer.y)) return;
       const tile = this.pointerTile(pointer);
-      if (tile) this.throwMousePress(tile);
+      if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
     });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!(pointer.event instanceof MouseEvent) || this.charge?.source !== 'mouse') return;
+      if (!(pointer.event instanceof MouseEvent)) return;
+      if (this.kept.waits) {
+        const to = this.pointerTile(pointer);
+        if (to) this.kept.aim('mouse', to);
+      }
+      if (this.charge?.source !== 'mouse') return;
       const tile = this.pointerTile(pointer);
       if (tile) this.throwAimTo(tile);
     });
@@ -1222,6 +1232,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.event instanceof MouseEvent) {
         if (!pointer.leftButtonReleased()) return;
+        this.kept.release('mouse', this.time.now);
         if (this.charge?.source === 'mouse') {
           this.releaseCharge('mouse');
           return;
@@ -3490,6 +3501,7 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
+    this.kept.drop();
     // another valley's clock: whoever has a house is put where this one has them
     this.homesMinute = -1;
     this.homesTick = undefined;
@@ -4496,6 +4508,7 @@ export class WorldScene extends Phaser.Scene {
       this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha);
     }
     this.walk(s, this.hopFrame(s, real));
+    if (this.kept.waits) this.playKept(s, real);
     // she stands already, and the walk draws her no more: the jog's lift runs out by itself
     if (this.bobEnds.running && !this.falling) this.standOnFeet();
     this.releaseStones(this.time.now);
@@ -5056,6 +5069,57 @@ export class WorldScene extends Phaser.Scene {
     return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.waiting && !app.ui.blocking && !this.peek.active;
   }
 
+  /** What holds her hands now (kept-press.ts): what ends by itself is `busy`, what takes the control from her is `away`. */
+  private hands(s: GameSession): Hands {
+    if (this.canControl(s) && !this.hop && !this.hopAsked && !this.auto && !this.falling) return 'free';
+    const away = this.room !== undefined || this.falling || this.entering || this.wakeHeld !== undefined || s.paused || app.ui.blocking || this.peek.active || s.tick < (s.state.player.asleepUntil ?? 0);
+    return away ? 'away' : 'busy';
+  }
+
+  /** A press of act, jump or throw that comes while her hands are busy is kept for a moment; true when it was, and the press is done with. */
+  keepPress(button: KeptButton, tile?: KernelTile): boolean {
+    const s = this.session;
+    if (!s || this.hands(s) !== 'busy') return false;
+    this.kept.keep(button, this.time.now, app.controls.vector(), tile);
+    return true;
+  }
+
+  /** The mouse's throw, kept as the buttons are; not a click that could throw nothing (on a pack, on her own tile, with no stone), which would take a waiting press's place. */
+  private keepMousePress(pointer: Phaser.Input.Pointer, tile: KernelTile): boolean {
+    const s = this.session;
+    if (!s || this.hands(s) !== 'busy' || (tile[0] === s.pos[0] && tile[1] === s.pos[1]) || throwKind(this.b, s.state) === undefined) return false;
+    const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    if (this.packs?.tap(at.x / T, at.y / T, s.tick, s.pos)) return false;
+    return this.keepPress('mouse', tile);
+  }
+
+  /** The kept press, played once her hands are free. After the walk's frame, so a jump pressed in the air leaves at the pace she lands with. */
+  private playKept(s: GameSession, ms: number): void {
+    const p = this.kept.frame(ms, LONGEST_FRAME_MS, this.time.now, this.hands(s), app.controls.vector());
+    if (!p) return;
+    if (p.button === 'a') return this.interact();
+    // a direction held since then is the way she means, though her turn has not had its frames yet
+    const [x, y] = app.controls.vector();
+    if (x !== 0 || y !== 0) {
+      s.facing = facingFor([x, y], s.facing);
+      this.look = facing8For([x, y], this.look);
+    }
+    if (p.button === 'jump') {
+      // pressed in the air of a run's jump, it goes on at that jump's speed, the way held now: the landing frame has no pace of its own
+      const length = Math.hypot(x, y);
+      const on = length > 0 && this.hopSpeed > 0 && s.state.player.busyUntil === this.hopBusy;
+      return this.jump(on ? [(x / length) * this.hopSpeed, (y / length) * this.hopSpeed] : undefined);
+    }
+    if (p.button === 'b') {
+      this.throwPress();
+      if (p.tile) this.throwDragTo(p.tile);
+    } else if (p.tile) this.throwMousePress([p.tile[0], p.tile[1]]);
+    // let go before her hands were free: the throw leaves now, at the power its own hold reached
+    if (p.heldMs === undefined || !this.charge) return;
+    this.charge.start = this.time.now - p.heldMs;
+    this.releaseCharge(this.charge.source);
+  }
+
   /**
    * The free walk (NEXT 22 a): the body moves with the held input and slides along what it meets, and each tile
    * its feet enter is the player's, told to the kernel in order. The facing follows the motion's leading axis.
@@ -5145,8 +5209,11 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
-    this.paceX = delta > 0 ? (this.body.x - x) / delta : 0;
-    this.paceY = delta > 0 ? (this.body.y - y) / delta : 0;
+    // the crumb of a frame a landing may leave says nothing of her pace
+    if (delta >= 1) {
+      this.paceX = (this.body.x - x) / delta;
+      this.paceY = (this.body.y - y) / delta;
+    }
     sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
@@ -7702,10 +7769,11 @@ export class WorldScene extends Phaser.Scene {
    * player faces, or two across a gap of water (`jumpTarget`); from a walk or a run a flight at her own speed (`flight`). The kernel answers by its own
    * rule (breath, a face too high) and the refusal is told in its words. The hop's look is a code STAND-IN (`hop`).
    */
-  jump(): void {
+  jump(pace?: readonly [number, number]): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    const runs = this.body.moving;
+    if (pace) [this.paceX, this.paceY] = pace;
+    const runs = pace !== undefined || this.body.moving;
     const flight = runs ? this.flight(s) : undefined;
     // with no flight in it, the hop of a standing jump, from where her body is
     const start = [this.body.x, this.body.y] as const;
@@ -7741,6 +7809,7 @@ export class WorldScene extends Phaser.Scene {
       const ms = flight?.ms ?? (runs ? Math.min(air, Math.hypot(down[0] - off[0], down[1] - off[1]) / speed) : air);
       if (!this.playClip('jump', ms, true)) this.faceFrame();
       this.hopBusy = s.state.player.busyUntil;
+      this.hopSpeed = runs ? speed : 0;
       this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };
       // the feet leave the ground: a little of it kicked back where they stood
       this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from, off: offMiddle(off, from) } });
@@ -7928,17 +7997,25 @@ export class WorldScene extends Phaser.Scene {
 
   /** The phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved (eight ways). */
   throwDrag(dx: number, dy: number): void {
-    if (!this.charge || Math.hypot(dx, dy) < 16) return;
-    const s = this.session;
-    if (!s) return;
+    if (Math.hypot(dx, dy) < 16) return;
     const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-    const aim: KernelTile = [s.pos[0] + Math.round(Math.cos(eighth)) * THROW_AIM_TILES, s.pos[1] + Math.round(Math.sin(eighth)) * THROW_AIM_TILES];
+    const way = [Math.round(Math.cos(eighth)) * THROW_AIM_TILES, Math.round(Math.sin(eighth)) * THROW_AIM_TILES] as const;
+    this.kept.aim('b', way);
+    this.throwDragTo(way);
+  }
+
+  /** Aims the charge under way `way` tiles from her, where that is on the map. */
+  private throwDragTo(way: readonly [number, number]): void {
+    const s = this.session;
+    if (!s || !this.charge) return;
+    const aim: KernelTile = [s.pos[0] + way[0], s.pos[1] + way[1]];
     if (aim[0] < 0 || aim[1] < 0 || aim[0] >= this.b.map.width || aim[1] >= this.b.map.height) return;
     this.throwAimTo(aim);
   }
 
   /** B released: the throw leaves at the power reached. */
   throwRelease(): void {
+    this.kept.release('b', this.time.now);
     this.releaseCharge('key');
   }
 
@@ -7954,7 +8031,9 @@ export class WorldScene extends Phaser.Scene {
   /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
   private listenOutside(): void {
     this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.event instanceof MouseEvent && pointer.leftButtonReleased()) this.releaseCharge('mouse');
+      if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonReleased()) return;
+      this.kept.release('mouse', this.time.now);
+      this.releaseCharge('mouse');
     });
   }
 
