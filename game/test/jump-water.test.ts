@@ -173,6 +173,7 @@ test('PROBE the banks, then and now', () => {
   const oldIn = (x: number, y: number): boolean => oldRings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - O * ART_PX, ring)) || oldFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
   const oldNear = nearOf(oldLand);
   const rows = BANKS.map(([x, y, facing, dx, dy]) => {
+    const miss: string[] = [];
     const n = { then: 0, tried: 0, stand: 0, walk: 0, run: 0, both: 0 };
     for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
       const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
@@ -182,13 +183,13 @@ test('PROBE the banks, then and now', () => {
       if (was) n.both++;
       n.tried++;
       const to = hops(...from, [facing, dx, dy] as (typeof FACING)[number]);
-      if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) n.stand++;
+      if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) n.stand++; else miss.push(`s${from.join()}`);
       for (const gait of ['walk', 'run'] as const) {
         const f = planFlight(groundOf(near(...from)), from, [dx, dy], PACES[gait], air);
-        if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) n[gait]++;
+        if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) n[gait]++; else miss.push(`${gait[0]}${from.join()}${f ? `>${f.to.map(Math.round).join()}` : ''}`);
       }
     }
-    return `${x},${y} ${facing} ${JSON.stringify(n)}`;
+    return `${x},${y} ${facing} ${JSON.stringify(n)} ${miss.join(' ')}`;
   });
   expect(rows.join('\n')).toBe('');
 });

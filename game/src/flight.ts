@@ -38,8 +38,8 @@ const LOOK = 4;
 const SHORTEST = 0.5;
 /** The longest flight over a drawn line (a fence's feet, a log), art px: a tile and the foot's width, as a jump from standing crosses it. */
 const OVER_LINE = ART_PX + 2 * FOOT_RADIUS;
-/** The longest flight over water one tile wide, art px: two tiles and the foot's width, a little more than her run covers in the air. */
-const OVER_WATER = 2 * ART_PX + 2 * FOOT_RADIUS;
+/** The longest flight over water one tile wide, art px: two tiles and a half, from the near tile's far edge to the far tile's middle. */
+const OVER_WATER = 2.5 * ART_PX;
 
 const tileOf = (p: Point): Tile => [Math.floor(p[0] / ART_PX), Math.floor(p[1] / ART_PX)];
 
@@ -70,11 +70,13 @@ function lineFrom(from: Point, way: Point, open: Open, discs: readonly Disc[]): 
 export function planFlight(g: FlightGround, from: Point, way: Point, speed: number, air: number): Flight | undefined {
   const start = tileOf(from);
   const whole = speed * air;
-  // a small plant's foot is leaned past on a walk and flown over here, and so is the water's drawn edge (`flat`), as the water is; every other round foot stops the line
+  // a small plant's foot is leaned past on a walk and flown over here; every other round foot stops the line
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < OVER_WATER + ART_PX && Math.abs(d.y - from[1]) < OVER_WATER + ART_PX);
-  const stops = near.filter((d) => d.lean === undefined && !d.flat);
+  const stops = near.filter((d) => d.lean === undefined);
   const sky: Open = (x, y) => (x === start[0] && y === start[1]) || g.air(x, y);
   const open = lineFrom(from, way, sky, stops);
+  // over water the water's drawn edge is flown over as the water is
+  const overWater = lineFrom(from, way, sky, stops.filter((d) => !d.flat));
   const overIt = lineFrom(from, way, sky, []);
   // the line crosses a handful of tiles: each is asked once
   const hops = new Map<string, ReturnType<FlightGround['rule']> | undefined>();
@@ -87,7 +89,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
     const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
     const tile = tileOf(to);
     const hop = hopTo(tile);
-    if (!hop?.ok || !(overLine ? overIt : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
+    if (!hop?.ok || !(overLine ? overIt : hop.across ? overWater : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
     // over the water she is as quick as she must be to reach the far bank in the same time; short of the whole flight the time is cut and never the speed
     return { flight: { from, to, tile, ms: Math.min(air, far / speed) }, across: hop.across };
   };
