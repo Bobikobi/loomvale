@@ -59,7 +59,7 @@ function wants(i: number, x: number, y: number, body: HiddenBody, open: boolean,
   });
   const o = scene.objects[i]!;
   const cut = listed ? sides.get(i) : undefined;
-  const want = o.fy > y && n >= COVER && (body.now || (!!cut && cutSideCrosses(cut, pointBox(pts), o.x0, o.y0, o.w, 1, open)));
+  const want = o.fy > y && n >= COVER && (body.now || (!!cut && (open || cutSideCrosses(cut, pointBox(pts), o.x0, o.y0, o.w, 1))));
   body.settle(pts.map(([, py], k) => [POINTS[k]![0], y - py]));
   return want;
 }
@@ -105,9 +105,9 @@ describe('a piece cut along a square side', () => {
   test('no window without the line on the body: beside it, below it and for a land without a pieces file', () => {
     const box = pointBox(POINTS.map(([dx, up]): [number, number] => [100 + dx, 100 - up]));
     const line = [['left', 0, 40]] as const;
-    expect(cutSideCrosses(line, box, 100, 55, 30, 1, false)).toBe(true);
-    expect(cutSideCrosses(line, box, 130, 55, 30, 1, false)).toBe(false);
-    expect(cutSideCrosses(line, box, 100, 92, 30, 1, false)).toBe(false);
+    expect(cutSideCrosses(line, box, 100, 55, 30, 1)).toBe(true);
+    expect(cutSideCrosses(line, box, 130, 55, 30, 1)).toBe(false);
+    expect(cutSideCrosses(line, box, 100, 92, 30, 1)).toBe(false);
     expect(cutSidesOf(undefined).size).toBe(0);
   });
 

@@ -1,0 +1,5 @@
+## 2026-12-25 ✅ A piece cut from the painting along a square side is seen through while that side crosses the figure
+- **Tried:** since the window opens only on a hidden body (2026-12-22, #1691), a piece that covers less than half of the figure stays whole. Ten pieces end in a straight upright line where the painting was cut at a neighbour's box, and the line cut the figure from the face to the thigh (scene 944,1480).
+- **Chosen:** a list of those ten with their lines (`game/src/see-cut-side.ts`). Their window opens also once the line crosses the figure, and shuts when the figure leaves the piece, so a walk past opens it once. The rule of 2026-12-22 holds for everything else; tile 6,12 stays shut.
+- **Left out:** a cairn and a column, whose sides are straight by nature, and an oak at the land's own edge.
+- **Retry when:** the listed pieces are cut again without the straight side: the real cure. The test then fails on the stale entry, and the list goes. Model: Claude Opus 5.6. Link: this pull request.
