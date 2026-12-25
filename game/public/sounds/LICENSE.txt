@@ -1,0 +1,4 @@
+thunder-near-1.ogg: cut from "Thunder.wav" by Xythe, https://freesound.org/people/Xythe/sounds/37299/
+thunder-far-1.ogg: cut from "Distant Thunder.wav" by sarson, https://freesound.org/people/sarson/sounds/195522/
+Both released under the Creative Commons Zero 1.0 public domain dedication:
+https://creativecommons.org/publicdomain/zero/1.0/

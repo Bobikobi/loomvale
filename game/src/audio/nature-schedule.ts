@@ -107,12 +107,9 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
 
 /** How charged the air is when it begins to thunder (air.ts `charge`, 0 to 1): inside a storm's own rain, never in a plain one, however hard it falls. The region cards' `storm.from`. */
 export const THUNDER_CHARGE = 0.5;
-export const NEAR_STRIKE_METRES = 900;
 export const STRIKE_DISTANCE = [450, 2_200] as const;
 /** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
-export const THUNDER_KINDS = ['crack-roll', 'peals', 'rolling-rumble', 'distant-grumble'] as const;
-export type ThunderKind = (typeof THUNDER_KINDS)[number];
 const SOUND_METRES_PER_SECOND = 343;
 const STRIKE_SLOT_MS = 55_000;
 const STRIKE_JITTER_MS = 28_000;
@@ -146,18 +143,6 @@ export function nextThunderStrike(seed: number, charge: number, afterMs: number)
   };
   const strike = strikeIn(slot);
   return strike.atMs > afterMs ? strike : strikeIn(slot + 1);
-}
-
-export function thunderKind(strike: ThunderStrike, previous?: ThunderKind): ThunderKind {
-  const near = strike.distanceMetres <= NEAR_STRIKE_METRES;
-  const kinds: readonly ThunderKind[] = [
-    near ? 'crack-roll' : 'distant-grumble',
-    'peals',
-    'rolling-rumble',
-  ];
-  const choices = kinds.filter((kind) => kind !== previous);
-  const draw = seeded(strike.seed ^ 0xec6b25ad);
-  return choices[Math.floor(draw() * choices.length)]!;
 }
 
 export function thunderDelayMs(distanceMetres: number): number {

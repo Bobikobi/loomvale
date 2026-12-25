@@ -220,6 +220,10 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '',
     '- The music by state: our own tunes, played on the [FluidR3_GM](https://github.com/gleitz/midi-js-soundfonts) soundfont by Frank Wen - Creative Commons Attribution 3.0 (`game/public/music/LICENSE.txt`).',
     '',
+    '## Sounds',
+    '',
+    '- The thunder: cut from [Thunder](https://freesound.org/people/Xythe/sounds/37299/) by Xythe and [Distant Thunder](https://freesound.org/people/sarson/sounds/195522/) by sarson - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '',
   );
   return lines.join('\n');
 }

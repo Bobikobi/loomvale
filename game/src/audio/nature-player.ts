@@ -1,9 +1,10 @@
 import { seeded } from '../flicker';
 import { INDOOR_CUTOFF, INDOOR_THUNDER } from './beds';
-import { HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird, thunderKind } from './nature-schedule';
-import type { BirdCall, NatureFrame, ThunderKind, ThunderStrike } from './nature-schedule';
-import { renderNatureVoice, renderThunderVoice } from './nature-voices';
+import { HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird } from './nature-schedule';
+import type { BirdCall, NatureFrame, ThunderStrike } from './nature-schedule';
+import { renderNatureVoice } from './nature-voices';
 import type { NatureVoice } from './nature-voices';
+import { ThunderSound } from './thunder';
 
 class CallClock {
   private remaining: number | undefined;
@@ -55,8 +56,7 @@ export class NaturePlayer {
   private readonly frogs = new CallClock();
   private lastBird: BirdCall | undefined;
   private previous: NatureFrame | undefined;
-  private lastThunder: ThunderKind | undefined;
-  private preparedThunder: { strike: ThunderStrike; kind: ThunderKind; buffer: AudioBuffer } | undefined;
+  private readonly thunderTakes: ThunderSound;
   private birdDraw = seeded(0);
   private owlDraw = seeded(0);
   private frogDraw = seeded(0);
@@ -77,6 +77,7 @@ export class NaturePlayer {
     this.thunderWalls.type = 'lowpass';
     this.thunderWalls.frequency.value = context.sampleRate / 2;
     this.thunder.connect(this.thunderWalls).connect(destination);
+    this.thunderTakes = new ThunderSound(context, this.thunder);
   }
 
   update(frame: NatureFrame | undefined, rain: number, wind: number, sheltered: boolean): void {
@@ -120,7 +121,6 @@ export class NaturePlayer {
   }
 
   reset(): void {
-    this.preparedThunder = undefined;
     this.thunderSheltered = undefined;
     this.glide(this.thunder.gain, 0);
     if (!this.active) return;
@@ -169,27 +169,12 @@ export class NaturePlayer {
       this.glide(this.thunder.gain, sheltered ? INDOOR_THUNDER : 1);
       this.glide(this.thunderWalls.frequency, sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2);
     }
-    if (!strike) return;
-    const { buffer, kind } = this.prepareThunder(strike);
-    this.preparedThunder = undefined;
-    this.lastThunder = kind;
-    const source = this.context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.thunder);
-    source.onended = () => source.disconnect();
-    source.start();
+    if (strike) this.thunderTakes.play(strike);
   }
 
-  /** Keep only the next strike's buffer so synthesis usually happens before the flash. */
-  prepareThunder(strike: ThunderStrike): { kind: ThunderKind; buffer: AudioBuffer } {
-    if (this.preparedThunder?.strike === strike) return this.preparedThunder;
-    const kind = thunderKind(strike, this.lastThunder);
-    const [left, right] = renderThunderVoice(kind, strike, this.context.sampleRate);
-    const buffer = this.context.createBuffer(2, left.length, this.context.sampleRate);
-    buffer.getChannelData(0).set(left);
-    buffer.getChannelData(1).set(right);
-    this.preparedThunder = { strike, kind, buffer };
-    return this.preparedThunder;
+  /** A storm is charged: its thunder's files are asked for before the first strike. */
+  stormNear(): void {
+    this.thunderTakes.near();
   }
 
   private makeVoice(voice: NatureVoice, destination: AudioNode): PlayingVoice {

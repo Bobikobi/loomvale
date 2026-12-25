@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { tagAt } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
 import {
-  BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, NEAR_STRIKE_METRES, STRIKE_DISTANCE, SUNRISE, THUNDER_KINDS, THUNDER_CHARGE,
-  birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs, thunderKind,
-  type BirdCall, type ThunderKind,
+  BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, STRIKE_DISTANCE, SUNRISE, THUNDER_CHARGE,
+  birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs,
+  type BirdCall,
 } from '../src/audio/nature-schedule';
-import { NATURE_PEAK, THUNDER_SHAPES, renderNatureVoice, renderThunderVoice, type NatureVoice } from '../src/audio/nature-voices';
+import { NATURE_PEAK, renderNatureVoice, type NatureVoice } from '../src/audio/nature-voices';
 import { seeded } from '../src/flicker';
 import { flashAt, lightningStrokes, LightningClock } from '../src/lightning';
 import { AUTO_SETTINGS, motionReduced } from '../src/settings';
@@ -135,23 +135,6 @@ describe('thunder', () => {
       expect(strike.atMs + last.offsetMs + last.durationMs).toBeLessThan(strike.soundAtMs);
     }
   });
-
-  test('varies the sound kind and its seed without immediate repeats, even after skipping strikes', () => {
-    let previous: ThunderKind | undefined;
-    let previousSeed: number | undefined;
-    const kinds = new Set<ThunderKind>();
-    for (const strike of sequence(12).filter((_, i) => i % 3 !== 1)) {
-      const kind = thunderKind(strike, previous);
-      expect(kind).not.toBe(previous);
-      expect(strike.seed).not.toBe(previousSeed);
-      if (kind === 'crack-roll') expect(strike.distanceMetres).toBeLessThanOrEqual(NEAR_STRIKE_METRES);
-      if (kind === 'distant-grumble') expect(strike.distanceMetres).toBeGreaterThan(NEAR_STRIKE_METRES);
-      previous = kind;
-      previousSeed = strike.seed;
-      kinds.add(kind);
-    }
-    expect(kinds).toEqual(new Set(THUNDER_KINDS));
-  });
 });
 
 describe('lightning', () => {
@@ -262,15 +245,4 @@ function checkVoice(samples: Float32Array, cap: number): void {
 
 test.each(Object.keys(NATURE_PEAK) as NatureVoice[])('%s starts and ends at zero and stays below -3 dBFS', (voice) => {
   checkVoice(renderNatureVoice(voice, 48_000), NATURE_PEAK[voice]);
-});
-
-test.each(THUNDER_KINDS)('%s varies by seed, has zero ends and stays below -3 dBFS on both channels', (kind) => {
-  const strike = nextThunderStrike(1318, THUNDER_CHARGE, 0)!;
-  const [left, right] = renderThunderVoice(kind, strike, 48_000);
-  checkVoice(left, THUNDER_SHAPES[kind].peak);
-  checkVoice(right, THUNDER_SHAPES[kind].peak);
-  const [other] = renderThunderVoice(kind, { ...strike, seed: strike.seed ^ 1 }, 48_000);
-  checkVoice(other, THUNDER_SHAPES[kind].peak);
-  expect(left[200]).not.toBe(other[200]);
-  expect(left[200]).not.toBe(right[200]);
 });

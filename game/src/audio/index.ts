@@ -134,7 +134,6 @@ let graph: AudioGraph | null = null;
 let signCreakCount = 0;
 const signCreaks: SignCreak[] = [];
 const lightning = new LightningClock();
-const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
 let volume = 1;
@@ -477,8 +476,7 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
   const { lift, thunder } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, audible !== undefined);
   audible?.updateThunder(thunder, sheltered);
-  const next = lightning.nextStrike;
-  if (next && charge >= THUNDER_CHARGE && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  if (charge >= THUNDER_CHARGE) audible?.stormNear();
   return lift;
 }
 
