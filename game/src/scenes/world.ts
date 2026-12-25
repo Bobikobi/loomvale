@@ -184,6 +184,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
+import { applyRunTrial, runTrialOf } from '../run-trial';
 import { type Flight, type FlightGround, flightAt, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
@@ -3496,6 +3497,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Show this session's world. Called for a new game and for a loaded one. */
   bind(session: GameSession): void {
+    applyRunTrial(this.b, runTrialOf(globalThis.location?.search ?? ''), 'resumeFromServer' in session);
     for (const off of this.unbind) off();
     if (this.room) {
       this.scene.stop(ROOM);

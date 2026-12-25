@@ -153,6 +153,53 @@ describe('a jump on the run obeys the same map as a step', () => {
   });
 });
 
+describe('every gap of the valley a running jump clears, at her run of today and at the trial\'s (`?run=1.5`)', () => {
+  test('is cleared at both; how quick she goes over it, beside her run', () => {
+    const feet = makeWalkable(base, true);
+    const under = (x: number, y: number) => feet(x, y, state.player);
+    const s = { pos: [0, 0] as [number, number], tick: 0, state };
+    const walk: Open = (x, y, from) => canEnter(base, feet, new Map(), s, x, y, from, true);
+    const rule = flightRule(base, under);
+    const air = base.params.jump.air_ms;
+    const walkMs = gaitStepMs(base, state, 'walk');
+    const RUNS = { today: ART_PX / Math.floor((walkMs * 1000) / 2000), trial: ART_PX / Math.floor((walkMs * 1000) / 1500) };
+    const only: string[] = [];
+    const seen = { today: { gaps: 0, presses: 0, share: [] as number[] }, trial: { gaps: 0, presses: 0, share: [] as number[] } };
+    for (let y = 1; y < base.map.height - 1; y++) for (let x = 1; x < base.map.width - 1; x++) {
+      if (!stands(x, y)) continue;
+      for (const [, dx, dy] of FACING) {
+        // one tile of water and ground beyond it
+        if (!isGap(base, x + dx, y + dy) || !stands(x + 2 * dx, y + 2 * dy) || !rule([x, y], [x + 2 * dx, y + 2 * dy]).ok) continue;
+        const discs = land.filter((d) => Math.abs(d.x - mid(x)) < 5 * ART_PX && Math.abs(d.y - mid(y)) < 5 * ART_PX);
+        const ground: FlightGround = { rule, air: (tx, ty) => under(tx, ty) || isGap(base, tx, ty), walk, land: (tx, ty) => stands(tx, ty), shut: inBlock, discs };
+        const cleared = (speed: number): number[] => {
+          const shares: number[] = [];
+          for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
+            const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
+            if (!boxFree(from[0], from[1], walk, discs) || inBlock(from[0], from[1])) continue;
+            const f = planFlight(ground, from, [dx, dy], speed, air);
+            if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) shares.push(Math.hypot(f.to[0] - from[0], f.to[1] - from[1]) / f.ms / speed);
+          }
+          return shares;
+        };
+        const got = { today: cleared(RUNS.today), trial: cleared(RUNS.trial) };
+        for (const k of ['today', 'trial'] as const) if (got[k].length > 0) {
+          seen[k].gaps++;
+          seen[k].presses += got[k].length;
+          seen[k].share.push(...got[k]);
+        }
+        if (got.today.length > 0 && got.trial.length === 0) only.push(`${x},${y} by ${dx},${dy}`);
+      }
+    }
+    // five streams, each from both banks, pressed from up to 64 places on the near tile: 353 presses cross today and 339 at the trial's run
+    expect({ only, today: seen.today.gaps, trial: seen.trial.gaps }).toEqual({ only: [], today: 10, trial: 10 });
+    expect(seen.trial.presses).toBeGreaterThan(seen.today.presses * 0.9);
+    // today her run alone carries her over; at the trial's the far bank is reached by going up to 1.26 of her run in the air (`OVER_WATER`)
+    expect(Math.max(...seen.today.share)).toBeCloseTo(1, 6);
+    expect(Math.max(...seen.trial.share)).toBeLessThan(1.27);
+  });
+});
+
 describe('a tile the session hands back is left for the nearest clear one her own walk reaches', () => {
   /** the scene's walk rule for a body on `at` (`World.canWalk`): the kernel's tiles, and its height rule for a step between two of them */
   const walkRule = (at: Tile): Open => {

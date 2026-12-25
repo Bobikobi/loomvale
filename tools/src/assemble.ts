@@ -206,6 +206,7 @@ export function flattenParams(p: ParamsBody): Params {
     },
     gait: {
       run_div: p.gait.run_div.value,
+      run_permille: p.gait.run_permille.value,
       sneak_mul: p.gait.sneak_mul.value,
       noise_still: p.gait.noise_still.value,
       noise_sneak: p.gait.noise_sneak.value,

@@ -513,6 +513,12 @@
         "max": 2,
         "step": 1
       },
+      "run_permille": {
+        "value": 2000,
+        "min": 1000,
+        "max": 2000,
+        "step": 100
+      },
       "sneak_mul": {
         "value": 2,
         "min": 1,

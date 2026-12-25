@@ -36,7 +36,7 @@ const nothing = () => {};
 const empty = () => [];
 const initialMotion = RICH.motion;
 const params = {
-  day_length_ms: 144_000, liftables: {}, gait: { run_div: 2, sneak_mul: 2 },
+  day_length_ms: 144_000, liftables: {}, gait: { run_div: 2, run_permille: 2000, sneak_mul: 2 },
   load: { base: 100, light_permille: 500, light_step_ms: 360 }, per_point: { might: 0 },
 };
 
