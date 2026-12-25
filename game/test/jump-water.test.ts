@@ -40,8 +40,8 @@ const walk: Open = (x, y, from) => canEnter(base, feet, new Map(), s, x, y, from
 const rule = flightRule(base, under);
 const air = base.params.jump.air_ms;
 const PACES = { walk: ART_PX / gaitStepMs(base, state, 'walk'), run: ART_PX / gaitStepMs(base, state, 'run') };
-/** how far she must be able to walk on from a landing, some way */
-const ROOM = 40;
+/** how far she must be able to get from a landing on foot: two tiles */
+const ROOM = 2 * ART_PX;
 const mid = (t: number): number => (t + 0.5) * ART_PX;
 const tileOf = (at: number): number => Math.floor(at / ART_PX);
 /** the edge taken for a wall, as a flight took it before: the same feet with no mark */
@@ -61,7 +61,21 @@ const near = nearOf(land);
 const nearWalled = nearOf(walled);
 const groundOf = (discs: readonly Disc[]): FlightGround => ({ rule, air: (tx, ty) => under(tx, ty) || isGap(base, tx, ty), walk, land: stands, shut: inBlock, discs });
 const free = (x: number, y: number): boolean => stands(tileOf(x), tileOf(y)) && boxFree(x, y, walk, near(x, y)) && !inBlock(x, y);
-const walksOn = ([x, y]: readonly [number, number]): boolean => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([wx, wy]) => segmentFree([x, y], [x + wx * ROOM, y + wy * ROOM], walk, near(x, y)));
+/** Whether she can get `ROOM` away from a landing on foot, by any way round, in steps of 8 art px. */
+const walksOn = (at: readonly [number, number]): boolean => {
+  const seen = new Set([at.join()]);
+  const open: (readonly [number, number])[] = [at];
+  for (let p = open.pop(); p; p = open.pop()) {
+    if (Math.hypot(p[0] - at[0], p[1] - at[1]) >= ROOM) return true;
+    for (const [dx, dy] of [[8, 0], [-8, 0], [0, 8], [0, -8]] as const) {
+      const next = [p[0] + dx, p[1] + dy] as const;
+      if (seen.has(next.join()) || !segmentFree(p, next, walk, near(...p)) || inBlock(...next)) continue;
+      seen.add(next.join());
+      open.push(next);
+    }
+  }
+  return false;
+};
 
 /** Every bank of a stream one tile wide: the tile she leaves from and the way over. */
 const BANKS: readonly (readonly [x: number, y: number, facing: Facing, dx: number, dy: number])[] = Array.from({ length: base.map.height }, (_, y) => y).flatMap((y) => Array.from({ length: base.map.width }, (__, x) => x).flatMap((x) =>
