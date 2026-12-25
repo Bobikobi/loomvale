@@ -264,6 +264,7 @@ test('order count', () => {
   const everything = [...painted, ...things.filter((t) => t.id.startsWith('NODE'))];
   const over = bucket(everything, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL + 16]);
   const win = { before: 0, after: 0, gained: [] as string[], lost: [] as string[], gainedFree: 0, lostFree: 0, byPoints: 0, byKit: 0, reach: 0, where: '' };
+  const kitGained: string[] = [];
   const seen = new Set<number>();
   const queue: [number, number][] = [[(b.map.spawn.x + 0.5) * ART_PX, (b.map.spawn.y + 0.5) * ART_PX]];
   const by = new Map<string, { n: string[]; o: string[]; both: string[]; gone: string[]; rev: number; depth: number[] }>();
@@ -293,7 +294,7 @@ test('order count', () => {
         (now ? win.gained : win.lost).push(`${bx},${y}`);
         if (!held) now ? win.gainedFree++ : win.lostFree++;
         if (now && opens(x, soles, row, list, false)[0]) win.byPoints++;
-        else if (now) win.byKit++;
+        else if (now) { win.byKit++; kitGained.push(`${bx},${y}`); }
       }
     }
     for (const t of beside(x, soles)) {
@@ -311,6 +312,7 @@ test('order count', () => {
   console.log(`WINDOW most kit plants with a frame in reach at one place: ${win.reach} at ${win.where}; the list has ${nodeTiles.length}`);
   const some = (l: string[]): string => l.filter((_, i) => i % Math.max(1, Math.floor(l.length / 25)) === 0).join(' ');
   console.log('WINDOW gained', some(win.gained));
+  console.log('WINDOW kit', some(kitGained));
   console.log('WINDOW lost', some(win.lost));
   const all = [...by];
   const sum = (f: (e: (typeof all)[number][1]) => number): string => `${all.reduce((s, [, e]) => s + f(e), 0)} places at ${all.filter(([, e]) => f(e) > 0).length} things`;
