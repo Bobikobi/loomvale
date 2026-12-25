@@ -49,7 +49,7 @@ async function main(): Promise<void> {
       const ask = await page.waitFor<string>(`document.querySelector('.card.race') ? 'cards' : [...document.querySelectorAll('.title-screen button')].some((b) => b.textContent.includes('Start a new game')) ? 'ask' : ''`, 'race cards', 60_000);
       if (ask === 'ask') await page.tap('.title-screen button', 'Start a new game');
       await page.waitFor(`!!document.querySelector('.card.race')`, 'race cards', 60_000);
-      await page.tap('.card.race', 'Human');
+      await page.tap('.card.race', process.env.RACE ?? 'Human');
       await page.tap('.title-screen button', 'Wake up');
       await page.waitFor(`!!window.__game?.session?.started`, 'game', 240_000);
       await page.eval(carveIn('Counter'));
