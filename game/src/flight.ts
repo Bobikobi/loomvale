@@ -110,9 +110,10 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
 
 /**
  * Where a jump from standing sets her down on `tile`, the one the key aims at: straight ahead of her body, a tile on (two over water), or the nearest free place
- * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over water: with nothing but the water between), or on
- * from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor beyond a line that the hop to the middle does not cross. With no
- * such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle itself; undefined when that lies on something drawn.
+ * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
+ * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
+ * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
+ * itself; undefined when that lies on something drawn.
  */
 export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);

@@ -205,25 +205,6 @@ describe('a jump from standing comes down on free ground', () => {
         if (!to) refused.push(press);
       }
     }
-    const own = blocks.lines.map((l) => ({ kind: l.kind as string, d: trunkDiscsOf(blockFeet({ ...blocks, lines: [l] }), O, O) }));
-    own.push({ kind: 'trunk', d: trunkDiscsOf(scene.feet, O, O) }, { kind: 'arch post', d: [...posts] });
-    const kinds: Record<string, number> = {};
-    for (const press of refused) {
-      const [at, w] = press.split(' ') as [string, string];
-      const [x, y] = at.split(',').map(Number) as [number, number];
-      const way = FACING.find(([f]) => f === w)!;
-      let last: readonly [number, number] = [x, y];
-      let kind = 'nothing';
-      for (let k = 2; k <= 92; k += 2) {
-        const p = [x + way[1] * k, y + way[2] * k] as const;
-        if (segmentFree(last, p, walk, near(x, y)) && !inBlock(...p)) { last = p; continue; }
-        const all = own.map((o) => ({ kind: o.kind, gap: Math.min(...o.d.map((c) => Math.hypot(p[0] - c.x, p[1] - c.y) - c.r - FOOT_RADIUS)) })).sort((a, b) => a.gap - b.gap);
-        kind = !boxFree(p[0], p[1], walk, []) && all[0]!.gap > 4 ? 'map' : all[0]!.kind;
-        break;
-      }
-      kinds[kind] = (kinds[kind] ?? 0) + 1;
-    }
-    expect(JSON.stringify({ places, refusedBefore, from: from.size, refused: refused.length, into, cutOff, kinds })).toBe('');
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
     // the case is still there to be judged: 925 presses from 833 of 10149 places on 25.12

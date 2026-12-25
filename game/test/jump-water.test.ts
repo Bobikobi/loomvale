@@ -1,6 +1,6 @@
 /**
- * A running jump clears the valley's streams with the water's drawn edge in the way (painted-blocks.ts, `flat`): the edge stops a sole on a walk and is flown over in a jump, as the
- * water it is drawn round is. Every stream one tile wide is tried from both banks, so there is a way back from each.
+ * A jump clears the valley's streams with the water's drawn edge in the way (painted-blocks.ts, `flat`), at a walk, a run and from standing: the edge stops a sole on a walk and is
+ * flown over in a jump over water, as the water is. Every stream one tile wide is tried from both banks, so there is a way back from each.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -92,6 +92,12 @@ const BANKS: readonly (readonly [x: number, y: number, facing: Facing, dx: numbe
     .filter(([, dx, dy]) => stands(x, y) && isGap(base, x + dx, y + dy) && stands(x + 2 * dx, y + 2 * dy) && rule([x, y], [x + 2 * dx, y + 2 * dy]).ok)
     .map(([facing, dx, dy]) => [x, y, facing, dx, dy] as const)));
 
+/** Of the 64 places of each bank's tile (8 art px apart) that are free to stand on, how many clear the stream: from standing, at a walk, at a run. No fewer may. */
+const CLEAR: Record<string, readonly [stand: number, walk: number, run: number]> = {
+  '7,4': [27, 26, 26], '7,6': [21, 21, 21], '9,11': [30, 30, 30], '11,11': [40, 28, 27], '2,17': [24, 24, 24],
+  '2,19': [33, 33, 33], '11,21': [24, 18, 18], '10,22': [17, 9, 9], '12,22': [15, 15, 14], '11,23': [14, 13, 13],
+};
+
 test('there are five streams one tile wide, each with two banks', () => {
   expect(BANKS.length).toBe(10);
 });
@@ -109,7 +115,7 @@ describe.each(['walk', 'run'] as const)('a jump from a %s', (gait) => {
       return found;
     };
     const now = over(near);
-    expect(now.length, `presses that clear it; with the edge a wall ${over(nearWalled).length}`).toBeGreaterThan(0);
+    expect(now.length, `presses that clear it; with the edge a wall ${over(nearWalled).length}`).toBeGreaterThanOrEqual(CLEAR[`${x},${y}`]![gait === 'walk' ? 1 : 2]);
     expect(now.filter((to) => !getsOut(to))).toEqual([]);
   });
 });
@@ -125,7 +131,7 @@ test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s, a
     if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) now.push(to);
   }
   const said = `${now.length} of ${tried} places clear it; the far tile's middle is ${inBlock(mid(x + 2 * dx), mid(y + 2 * dy)) ? 'drawn on' : 'clear'}`;
-  expect(now.length, said).toBeGreaterThan(0);
+  expect(now.length, said).toBeGreaterThanOrEqual(CLEAR[`${x},${y}`]![0]);
   expect(now.filter((to) => inBlock(...to) || !getsOut(to)), said).toEqual([]);
 });
 
@@ -165,31 +171,43 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
   expect(changed.length).toBeGreaterThan(0);
 }, 120_000);
 
-test('PROBE the banks, then and now', () => {
+test('PROBE why a place does not clear', async () => {
+  const oldFlight = (await import('../src/zz-old-flight')) as unknown as { planFlight: typeof planFlight };
   const old = JSON.parse(readFileSync(join(HERE, 'zz-old-blocks.json'), 'utf8')) as BlocksFile;
-  const oldLand = landDiscs(O, O)(old, [scene, () => scene.feet]);
   const oldFeet = trunkDiscsOf(blockFeet(old), O, O);
   const oldRings = closedRings(old);
   const oldIn = (x: number, y: number): boolean => oldRings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - O * ART_PX, ring)) || oldFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
-  const oldNear = nearOf(oldLand);
+  const oldNear = nearOf(landDiscs(O, O)(old, [scene, () => scene.feet]));
+  const own = blocks.lines.map((l) => ({ kind: l.kind as string, d: trunkDiscsOf(blockFeet({ ...blocks, lines: [l] }), O, O) }));
+  own.push({ kind: 'round foot', d: trunkDiscsOf(scene.feet, O, O) });
   const rows = BANKS.map(([x, y, facing, dx, dy]) => {
-    const miss: string[] = [];
-    const n = { then: 0, tried: 0, stand: 0, walk: 0, run: 0, both: 0 };
+    const then = { stand: 0, walk: 0, run: 0 };
+    const now = { free: 0, stand: 0, walk: 0, run: 0 };
+    const lost = { stand: 0, walk: 0, run: 0 };
+    const why: Record<string, number> = {};
     for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
       const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
-      const was = stands(x, y) && boxFree(from[0], from[1], walk, oldNear(...from)) && !oldIn(...from) && !oldIn(mid(x + 2 * dx), mid(y + 2 * dy));
-      if (was) n.then++;
-      if (!free(...from)) continue;
-      if (was) n.both++;
-      n.tried++;
-      const to = hops(...from, [facing, dx, dy] as (typeof FACING)[number]);
-      if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) n.stand++; else miss.push(`s${from.join()}`);
-      for (const gait of ['walk', 'run'] as const) {
-        const f = planFlight(groundOf(near(...from)), from, [dx, dy], PACES[gait], air);
-        if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) n[gait]++; else miss.push(`${gait[0]}${from.join()}${f ? `>${f.to.map(Math.round).join()}` : ''}`);
+      const across = (to?: readonly [number, number]): boolean => to !== undefined && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2;
+      const stood = boxFree(from[0], from[1], walk, oldNear(...from)) && !oldIn(...from);
+      const g: FlightGround = { ...groundOf(oldNear(...from)), shut: oldIn };
+      const was = { stand: stood && !oldIn(mid(x + 2 * dx), mid(y + 2 * dy)), walk: stood && across(oldFlight.planFlight(g, from, [dx, dy], PACES.walk, air)?.to), run: stood && across(oldFlight.planFlight(g, from, [dx, dy], PACES.run, air)?.to) };
+      const is = free(...from);
+      const does = { stand: is && across(hops(...from, [facing, dx, dy] as (typeof FACING)[number])), walk: is && across(planFlight(groundOf(near(...from)), from, [dx, dy], PACES.walk, air)?.to), run: is && across(planFlight(groundOf(near(...from)), from, [dx, dy], PACES.run, air)?.to) };
+      if (is) now.free++;
+      for (const k of ['stand', 'walk', 'run'] as const) { if (was[k]) then[k]++; if (does[k]) now[k]++; if (is && was[k] && !does[k]) lost[k]++; }
+      if (!is || does.run) continue;
+      let hit = '';
+      let firstFree = 0;
+      for (let k = 2; k <= 3 * ART_PX; k += 2) {
+        const p = [from[0] + dx * k, from[1] + dy * k] as const;
+        const met = own.find((o) => o.kind !== "water's edge" && o.d.some((c) => c.lean === undefined && !c.flat && Math.hypot(p[0] - c.x, p[1] - c.y) < c.r + FOOT_RADIUS));
+        if (!firstFree && !hit && met) hit = met.kind;
+        if (!firstFree && (tileOf(p[0]) - x) * dx + (tileOf(p[1]) - y) * dy === 2 && free(...p)) firstFree = k;
       }
+      const r = hit ? `behind ${hit}` : firstFree ? `free ground at ${firstFree}` : 'no free ground on that line of the far tile';
+      why[r] = (why[r] ?? 0) + 1;
     }
-    return `${x},${y} ${facing} ${JSON.stringify(n)} ${miss.join(' ')}`;
+    return `${x},${y} ${facing} then ${JSON.stringify(then)} now ${JSON.stringify(now)} lost where still free ${JSON.stringify(lost)} why ${JSON.stringify(why)}`;
   });
   expect(rows.join('\n')).toBe('');
 });
