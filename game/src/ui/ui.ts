@@ -810,11 +810,12 @@ export class UI {
         toggle?.setAttribute('aria-expanded', 'false');
       }, TRACKER_FADE_MS);
     };
-    // only the time in which the player can see the line counts: a box or a panel, the upright phone's card or the valley
-    // coming back over a lost picture holds the count, and it goes on after
+    // only the time in which the player can see the line counts: a box or a panel, the upright phone's card, the valley
+    // coming back over a lost picture or a page in the background holds the count, and it goes on after
     let left = TRACKER_HOLD_MS;
     const count = (): void => {
-      if (!this.blocking && !this.turned && !this.covered) left -= TRACKER_TICK_MS;
+      // `boxed`, not `blocking`: aboard the boat nothing stands over the line
+      if (!this.boxed && !this.turned && !this.covered && !document.hidden) left -= TRACKER_TICK_MS;
       if (left > 0) this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
       else fade();
     };

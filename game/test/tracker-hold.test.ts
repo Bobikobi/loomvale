@@ -69,3 +69,21 @@ it('waits while the valley comes back over a lost picture', async () => {
   await pass(5800);
   expect(up()).toBe(true);
 });
+
+it('waits while the page is in the background', async () => {
+  openGame(bundle);
+  page.doc.hidden = true;
+  await pass(8000);
+  page.doc.hidden = false;
+  await pass(5800);
+  expect(up()).toBe(true);
+  await pass(GONE - 5800);
+  expect(up()).toBe(false);
+});
+
+it('counts aboard the boat, where nothing stands over the line', async () => {
+  const { session } = openGame(bundle);
+  session.state.player.aboard = { passage: 'core/bay-crossing', segment: 0, event: 0, answers: 0, answeredAt: -1, outcome: 'open' };
+  await pass(GONE);
+  expect(up()).toBe(false);
+});
