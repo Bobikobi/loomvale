@@ -8,6 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drawingAt } from '../src/nodedrawing';
+import { mirroredAt } from '../src/plantlook';
 import { beforeAll, expect, test } from 'vitest';
 import { type Bundle, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -188,6 +190,21 @@ test('order count', () => {
   const discs = kitFeetOf(b, readFoot(b), {}, FOOTED)({ tick: 0, state: start.state } as never, land) as readonly D[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = [...painted.map((t) => ({ ...t, plant: GREEN.test(t.id.split(' ')[1] ?? '') || / snag/.test(t.id) })), ...kitThings(b).map((t) => ({ ...t, plant: GREEN.test(t.id) }))].filter((t) => t.plant);
+  const nodeTiles = Object.entries(b.instances).filter(([, i]) => i.kind === 'resource').map(([id, i]) => ({ id, x: i.x, y: i.y, src: i.source }));
+  for (const n of nodeTiles) {
+    const ref = drawingAt(b, n.id)!;
+    const foot = readFoot(b)(ref);
+    if (!foot) continue;
+    const f = frameOf(b, ref);
+    const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
+    const flip = mirroredAt(b.resources[n.src]!.sprite.split('/').pop()!, n.x, n.y);
+    const bottom = n.y * ART_PX;
+    things.push({ id: `NODE ${n.id} ${ref.split('/').pop()}`, x0: Math.round((n.x + 0.5 - 1) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true, plant: true, footAt: () => undefined,
+      solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + Math.floor((flip ? w - 1 - px : px) / f.scale)) * 4 + 3]! >= 128, row: () => bottom } as (typeof things)[number]);
+  }
+  const FELL = nodeTiles.filter((n) => n.src === 'core/oak-trees');
+  console.log('ORDER oaks to fell', JSON.stringify(FELL));
+  const felling: Record<string, string[]> = {};
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
   console.log('ORDER things', things.length, 'thing 340', JSON.stringify(things.filter((t) => t.x0 === 1556 && t.y0 === 908).map((t) => [t.id, t.foot])));
   /** pixels of her drawing a thing covers from north of her soles, and pixels of a thing south of her soles she covers */
@@ -233,6 +250,7 @@ test('order count', () => {
       if (n.over < COVERED && l.over < COVERED && n.under < COVERED) continue;
       const e = by.get(t.id) ?? { n: [], o: [], both: [], gone: [], rev: 0, depth: [] };
       by.set(t.id, e);
+      for (const o of n.over >= COVERED || l.over >= COVERED ? FELL : []) if (Math.abs(Math.floor(bx / ART_PX) - o.x) <= 1 && Math.abs(Math.floor(y / ART_PX) - o.y) <= 1) (felling[`${o.id} at ${o.x},${o.y} behind ${t.id} ${n.over >= COVERED ? 'NOW' : 'live only'}`] ??= []).push(`${bx},${y}+${soles - t.foot}`);
       const s = `${x},${soles}`;
       if (n.over >= COVERED) { (l.over >= COVERED ? e.both : e.n).push(s); e.depth.push(soles - t.foot); } else if (l.over >= COVERED) e.gone.push(s);
       if (n.under >= COVERED) e.rev++;
@@ -241,6 +259,8 @@ test('order count', () => {
   const all = [...by];
   const sum = (f: (e: (typeof all)[number][1]) => number): string => `${all.reduce((s, [, e]) => s + f(e), 0)} places at ${all.filter(([, e]) => f(e) > 0).length} things`;
   console.log(`ORDER ${places} places walked; soles past the foot, drawn behind: new order ${sum((e) => e.n.length)}; old order too ${sum((e) => e.both.length)}; mended since live ${sum((e) => e.gone.length)}; soles short of the foot, drawn before: ${sum((e) => e.rev)}`);
+  for (const [k, v] of Object.entries(felling)) console.log(`ORDER FELL ${k}: ${v.length} body places ${v.slice(0, 12).join(' ')}`);
+  for (const [id, e] of all) if (id.startsWith('NODE')) console.log(`ORDER ${id}: now ${e.n.length + e.both.length} live only ${e.gone.length} rev ${e.rev}`);
   const depths = all.flatMap(([, e]) => e.depth);
   console.log('ORDER soles past the foot by', JSON.stringify([4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 48].map((d) => [d, depths.filter((v) => v >= d).length])));
   for (const [id, e] of all.filter(([, q]) => q.n.length + q.both.length).sort((p, q) => q[1].depth.length - p[1].depth.length)) console.log(`ORDER ${id}: new ${e.n.length} old ${e.both.length} mended ${e.gone.length} past by up to ${Math.max(...e.depth)}; ${[...e.n, ...e.both].slice(0, 6).join(' ')}`);
