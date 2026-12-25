@@ -234,6 +234,21 @@ describe('a jump from standing comes down on free ground', () => {
     expect(segmentFree([x, y], to!, (a, b) => stands(a, b), near(x, y)), 'nothing but the level lies between').toBe(true);
   });
 
+  test.each([
+    [1160, 1544, 'up', 18, 23, 1],
+    [264, 328, 'up', 4, 4, 1],
+    [2344, 632, 'down', 36, 10, -1],
+  ] as const)('from %i,%i facing %s she lands straight ahead on %i,%i, whose middle is clear but a foot reaches her there', (x, y, facing, tx, ty, up) => {
+    const way = FACING.find(([f]) => f === facing)!;
+    expect(shut(tx, ty), 'its middle is on no line').toBe(false);
+    expect(boxFree(mid(tx), mid(ty), walkRule(), near(x, y)), 'a foot reaches her on its middle').toBe(false);
+    expect(levelAt(base.map, tx, ty) - levelAt(base.map, ...tileOf(x, y)), 'levels up').toBe(up);
+    const to = lands(walkRule(), x, y, way)!;
+    expect(tileOf(...to)).toEqual([tx, ty]);
+    expect(to[0], 'on her own line').toBe(x);
+    expect(boxFree(...to, walkRule(), near(x, y)), 'on free ground').toBe(true);
+  });
+
   test('two levels up are refused, and so is a tile one level up behind something drawn or behind a wall', () => {
     const kept = [base, walkable] as const;
     const [x, y] = [1592, 1512];

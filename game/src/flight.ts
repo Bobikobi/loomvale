@@ -114,7 +114,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
  * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
  * itself, whatever stands on the way there. When that lies on something drawn, or a foot reaches it, a place ahead that only
- * a change of level parts from her comes before it; undefined with neither.
+ * a change of level parts from her comes first; with no such place either, the middle, or undefined when it is drawn on.
  */
 export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
