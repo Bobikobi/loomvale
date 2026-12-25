@@ -238,7 +238,7 @@ test('order count', () => {
   const headOf = POINTS.map((p) => p[1] >= TOP * 0.7);
   const HEADS = headOf.filter(Boolean).length;
   console.log('WINDOW points', POINTS.length, 'head', HEADS, 'top', TOP.toFixed(2));
-  const opens = (x: number, foot: number, row: number, near: readonly Thing[], kit: boolean): [boolean, number] => {
+  const opens = (x: number, foot: number, row: number, near: readonly Thing[], kit: boolean, up = 1): [boolean, number] => {
     const m = new Uint8Array(POINTS.length);
     let painted = 0;
     let most = 0;
@@ -248,7 +248,7 @@ test('order count', () => {
       let n = 0;
       for (let k = 0; k < POINTS.length; k++) {
         const px = Math.floor(x + POINTS[k]![0] - t.x0);
-        const py = Math.floor(foot - POINTS[k]![1] - t.y0);
+        const py = Math.floor(foot - POINTS[k]![1] * up - t.y0);
         if (px < 0 || py < 0 || px >= t.w || py >= t.h || !(t.row(px, py) > row) || !t.solid(px, py)) continue;
         m[k] = 1;
         n++;
@@ -265,6 +265,7 @@ test('order count', () => {
   const over = bucket(everything, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL + 16]);
   const win = { before: 0, after: 0, gained: [] as string[], lost: [] as string[], gainedFree: 0, lostFree: 0, byPoints: 0, byKit: 0, reach: 0, where: '' };
   const kitGained: string[] = [];
+  const fitted = { open: 0, near: 0, gained: [] as string[], lost: [] as string[], lostOf1016: [] as string[], shutAndWas: [] as string[] };
   const seen = new Set<number>();
   const queue: [number, number][] = [[(b.map.spawn.x + 0.5) * ART_PX, (b.map.spawn.y + 0.5) * ART_PX]];
   const by = new Map<string, { n: string[]; o: string[]; both: string[]; gone: string[]; rev: number; depth: number[] }>();
@@ -288,6 +289,13 @@ test('order count', () => {
       if (plants > win.reach) [win.reach, win.where] = [plants, `${bx},${y}`];
       const [was] = opens(x, Math.min(soles, cn), row, list, false);
       const [now] = opens(x, soles, row, list, true);
+      // the points fitted to the idle sheet's drawn height (96 rows at 0.698 of the kit's scale)
+      const [fit, share] = opens(x, soles, row, list, true, (95 * 0.698 * (50 / 67)) / TOP);
+      if (fit) fitted.open++;
+      if (Math.abs(share - 0.55) < 0.05) fitted.near++;
+      if (fit && !now) fitted.gained.push(`${bx},${y}`);
+      if (!fit && now) { fitted.lost.push(`${bx},${y}`); if (!was) fitted.lostOf1016.push(`${bx},${y}=${share.toFixed(2)}`); }
+      if (!fit && was) fitted.shutAndWas.push(`${bx},${y}=${share.toFixed(2)}`);
       if (was) win.before++;
       if (now) win.after++;
       if (was !== now) {
@@ -312,6 +320,11 @@ test('order count', () => {
   console.log(`WINDOW most kit plants with a frame in reach at one place: ${win.reach} at ${win.where}; the list has ${nodeTiles.length}`);
   const some = (l: string[]): string => l.filter((_, i) => i % Math.max(1, Math.floor(l.length / 25)) === 0).join(' ');
   console.log('WINDOW gained', some(win.gained));
+  console.log(`WINDOW fitted: open at ${fitted.open}; over #2102 gained ${fitted.gained.length}, lost ${fitted.lost.length}, of them ones #2102 opened ${fitted.lostOf1016.length}; shut and open before #2102: ${fitted.shutAndWas.length}; within 0.05 of the line ${fitted.near}`);
+  console.log('WINDOW fit gained', some(fitted.gained));
+  console.log('WINDOW fit lost', some(fitted.lost));
+  console.log('WINDOW fit lost of the 1016', fitted.lostOf1016.slice(0, 200).join(' '));
+  console.log('WINDOW fit shut and was', fitted.shutAndWas.join(' '));
   console.log('WINDOW kit', some(kitGained));
   console.log('WINDOW lost', some(win.lost));
   const all = [...by];
