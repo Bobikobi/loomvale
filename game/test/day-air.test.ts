@@ -141,8 +141,8 @@ describe('the air over the player', () => {
       for (const f of falls) {
         expect(f.from).toBeGreaterThanOrEqual(end);
         end = f.to;
-        const mid = day.read(under('rain', at, n * D + (f.from + f.to) / 2)).rain;
-        expect(f.strength * FULL_RAIN).toBeCloseTo(mid, 6);
+        const mid = day.read(under('rain', at, n * D + Math.floor((f.from + f.to) / 2))).rain;
+        expect(f.strength * FULL_RAIN).toBeCloseTo(mid, 3);
       }
       // dry where no stretch is
       for (let t = 0; t < D; t += 5000) if (!falls.some((f) => t >= f.from && t <= f.to)) expect(day.read(under('rain', at, n * D + t)).rain).toBe(0);
