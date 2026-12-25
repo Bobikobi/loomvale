@@ -6,7 +6,7 @@ import type { ParityCase } from './gpu-parity';
 import { type BoxInputs, type BoxTexels, fillBoxAll, layShare } from './pool-box';
 import { BOX_FS, BOX_VS, BoxGl, type CardDevice, UNITS } from './pool-box-gl';
 import { type HerShade, shadeLut, shadePatch } from './pool-casters';
-import { FACE_SHARE, type Standing } from './standing';
+import { FACE_SHARE, type Standing, WATER } from './standing';
 
 interface Target {
   f: WebGLFramebuffer;
@@ -135,7 +135,7 @@ export function runBoxParity(): ParityCase[] {
     const [w, h] = [700, 500];
     const st: Standing = { w, h, mask: new Uint8Array(w * h), nx: new Int8Array(w * h), ny: new Int8Array(w * h) };
     for (let k = 0; k < 90; k++) {
-      const [x0, y0, pw, ph, v] = [rnd(w), rnd(h), 8 + rnd(60), 8 + rnd(90), rnd(6) ? 1 : 2];
+      const [x0, y0, pw, ph, v] = [rnd(w), rnd(h), 8 + rnd(60), 8 + rnd(90), rnd(6) ? 1 : rnd(2) ? 2 : WATER];
       for (let y = y0; y < Math.min(h, y0 + ph); y++) {
         for (let x = x0; x < Math.min(w, x0 + pw); x++) {
           st.mask[y * w + x] = v;
@@ -164,7 +164,7 @@ export function runBoxParity(): ParityCase[] {
     for (let round = 0; round < 12; round++) {
       if (round % 5 === 4) st = field();
       for (const [k, l] of lights.entries()) {
-        const p: BoxInputs = { size, stamp: stamps[rnd(2)]!, lut: lutOf(), ux, uy, st: round % 6 === 5 ? undefined : st, x0: -180 + k * 90 + round * 47, y0: -120 + k * 40 + round * 23, shade: SHADE };
+        const p: BoxInputs = { size, stamp: stamps[rnd(2)]!, lut: lutOf(), water: lutOf(), ux, uy, st: round % 6 === 5 ? undefined : st, x0: -180 + k * 90 + round * 47, y0: -120 + k * 40 + round * 23, shade: SHADE };
         l.at = [p.x0 + c, p.y0 + c];
         if (rnd(4)) {
           const sh = (l.t.share ??= new Uint8Array(size * size));
@@ -178,7 +178,7 @@ export function runBoxParity(): ParityCase[] {
           if (l.t.share?.[i]) used.add('share');
           const [x, y] = [p.x0 + (i % size), p.y0 + Math.floor(i / size)];
           const m = p.st && x >= 0 && y >= 0 && x < p.st.w && y < p.st.h ? p.st.mask[y * p.st.w + x] : 0;
-          if (m) used.add(m === 2 ? 'pane' : 'facing');
+          if (m) used.add(m === 2 ? 'pane' : m === WATER ? 'water' : 'facing');
         }
       }
       const [hx, hy] = lights[1]!.at;

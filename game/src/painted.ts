@@ -95,7 +95,7 @@ import { stormLit, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
-import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing } from './standing';
+import { clusterRects, standingReach, standingRegionSteps, type Rect, type RegionBuffers, type Standing, WATER } from './standing';
 import { CUT_CROWNS, type Stands, castlessBoxes, cutCrown, type LightRows, lightRowSteps, litStand, lowestRow, parseStands, type PieceStand } from './painted-stand';
 import { PaintedStand } from './painted-stand-draw';
 import { type CoverOpening, OPEN_FROM, openCell } from './cover-open';
@@ -105,7 +105,7 @@ import { FrontCut, frontStats } from './painted-front';
 import { OccIndex, footingRow, rowsAbove, stripCover, stripDepth, type Footings, type Occluders } from './painted-occlude';
 import type { WorldScene } from './scenes/world';
 import { StillWater, type StillBaked } from './waterstill-layers';
-import { type WaterReach, reachOf, unitRects } from './water-rects';
+import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
 import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
@@ -143,6 +143,8 @@ const NO_SPRITES: readonly Phaser.GameObjects.Sprite[] = [];
  * (`painted:figure`), her contact patch and the world's sprites are actors, and each asks for the walls' strips over it: a new kind of piece is named here, or it draws hundreds of them (#1767)
  */
 const PIECE_KEY = /^painted:(objects|wind|clumpmesh|front|cover|ground|walls|fog|still|water|wall-shade|halo)/;
+/** The kit's trees with a crown of leaves, by family (nodedrawing.ts familyOf): the ones with a crown's soft shade on the ground under them. A picked fig keeps its crown; a stump, a sapling and a young tree have none. */
+const CROWNED = /props\/(?:tree_oak|fig_tree|fig_tree_empty)$/;
 /** the fog's noise tile, texels a side (the cap on its density is in fogform.ts) */
 const NOISE_SIZE = FOG_NOISE.size;
 /** the longest a streamed land holds her step at an unlit unit's edge, ms (the maze peek's hold) */
@@ -1255,8 +1257,10 @@ export class PaintedMount {
   private litSince?: number;
   /** a streamed land's still water: 'off' until settled, 'loading' while its baked textures come, then 'on' (the StillWater with a quad pair per resident unit) */
   private stillState: 'off' | 'loading' | 'on' | 'none' = 'off';
-  /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it. Undefined while the field is not read, or under `hold=fullwater`: a unit then gets its whole rectangle as before */
+  /** what the still water's shader can write, read once from the baked field when it loads (water-rects.ts): the units' quads are cut to it (not under `hold=fullwater`), and a lamp lights the water in it by its own colours (standingSlices). Undefined while the field is not read: a unit then gets its whole rectangle, and a lamp lights the water as ground */
   private waterReach?: WaterReach;
+  /** the water the standing field was last marked with (standingSlices): a field made before the water was read is marked once when it is */
+  private standingWater?: WaterReach;
   /** what the ground is under a drop that lands (painted-kinds.ts): the land's cell list, and the still water's mask once it is read */
   private ground?: GroundKinds;
   /** the land's file of the trees its animals shelter at (painted-wild.ts crownTiles reads it), when it has one */
@@ -2633,6 +2637,11 @@ export class PaintedMount {
     };
   }
 
+  /** The map's props with a foot on this land although their tile is open (painted-rests.ts `feet`). */
+  propFeet(): readonly string[] {
+    return this.rests?.feet ?? [];
+  }
+
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
   paints(id: string | undefined): boolean {
     return this.baseMode && paintsProp(this.rests, id);
@@ -3844,7 +3853,8 @@ export class PaintedMount {
       Promise.all(files.map((f) => BROWSER_EARLY.fetch(`${this.base}/${f}`).then((b) => this.decodeBoth(b))))
         .then((imgs) => this.later('still-load', () => {
           // canvas textures, as the mount's own bake makes them
-          if (!this.hold.has('fullwater')) this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
+          this.waterReach = this.readWaterReach(imgs[0]![1], still.grid);
+          this.standingStale = true;
           [keys.fieldKey, keys.baseKey, keys.rampKey].forEach((k, i) => this.bitmapTex(k, imgs[i]!));
           const baked: StillBaked = { grid: still.grid, seam: still.seam, ...keys };
           const [x, y] = this.origin;
@@ -3884,7 +3894,7 @@ export class PaintedMount {
       this.waterUnits.set(k, wu);
       this.waterShadeAt = -1;
       // the parts of the unit the shader can write: none = a dry unit (it keeps its shadows' copy, which the blades and the covers read, but gets no quad and no tone), absent = the whole unit
-      const rects = this.waterReach ? unitRects(this.waterReach, { x: u.x, y: u.y, w: u.w, h: u.h }, this.hold.has('waterquads1') ? 1 : 6) : undefined;
+      const rects = this.waterReach && !this.hold.has('fullwater') ? unitRects(this.waterReach, { x: u.x, y: u.y, w: u.w, h: u.h }, this.hold.has('waterquads1') ? 1 : 6) : undefined;
       if (rects && !rects.length) {
         wu.tone = 'in';
         return;
@@ -4831,7 +4841,7 @@ export class PaintedMount {
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
       const family = familyOf(this.bundle, o.texture.key);
-      if (/props\/(?:tree_oak|fig_tree|fig_tree_empty)$/.test(family)) this.woods?.shadeKit(o);
+      if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
       if (seatsOnStone(family)) this.kitTrees.push(o);
       if (/props\/(tree_oak|dead_tree|young_tree|sapling|stump)$/.test(family)) this.mistKit.push(o);
@@ -5073,7 +5083,16 @@ export class PaintedMount {
       rects = this.standingDirty;
       this.standingDirty = [];
     }
-    if (!rects.length || !this.standingMask) return;
+    if (!rects.length || !this.standingMask) {
+      // no piece came or went: only the water may have been read since. It has no facing, so it is written into the field that serves, which is then a new one to whoever keeps a copy
+      const had = this.standingField;
+      if (!had || !this.waterReach || this.standingWater === this.waterReach) return;
+      // in one step: the field is being read, and a box filled between two slices would hold half a river
+      this.standingWater = this.waterReach;
+      for (const _ of markWater(this.waterReach, had.data.mask, WATER)) void _;
+      this.standingField = { ...had, data: { ...had.data, water: true } };
+      return;
+    }
     this.standingTurn ^= 1;
     const set = (this.standingSets[this.standingTurn] ??= { mask: new Uint8Array(px), nx: new Int8Array(px), ny: new Int8Array(px) });
     set.mask.set(this.standingMask);
@@ -5092,7 +5111,11 @@ export class PaintedMount {
     for (const [x0, y0, x1, y1] of this.glassRects()) {
       for (let y = Math.max(0, y0); y < Math.min(height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(width, x1); x++) if (set.mask[y * width + x]) set.mask[y * width + x] = 2;
     }
-    this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny }, ox: this.origin[0], oy: this.origin[1] };
+    // still water where nothing stands, after the facing is made (it is no piece, so nothing faces it). The copy starts from the pieces alone, so a piece that went gives its water back
+    const water = this.waterReach;
+    if (water) yield* markWater(water, set.mask, WATER);
+    this.standingWater = water;
+    this.standingField = { data: { w: width, h: height, mask: set.mask, nx: set.nx, ny: set.ny, water: water !== undefined }, ox: this.origin[0], oy: this.origin[1] };
     if (sc.f.length > 2_000_000) this.standingScratch = undefined;
   }
 
@@ -5458,6 +5481,7 @@ export class PaintedMount {
   bind(session: unknown): void {
     const s = session as SessionShape;
     this.session = s;
+    this.woods?.crownsStand();
     // the figure's size and silhouette are the race's: read again for the session's race
     this.figK = 0;
     this.figPts.length = 0;
@@ -5713,6 +5737,7 @@ export class PaintedMount {
     this.stepGrass(time, delta);
     this.cloudShade?.step(delta, this.wind, this.lit?.elev ?? 0);
     this.stepShine();
+    this.woods?.stepCrowns(delta);
     this.woods?.fade(this.cloudShade?.active && !this.hold.has('nosun') ? this.lift.at : null);
     this.stepFigure(time);
     this.lastDelta = delta;
