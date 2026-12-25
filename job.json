@@ -1,0 +1,179 @@
+{
+  "id": "fix-drawn-before-what-she-stands-in-front-of-20261225T000347-e811",
+  "kind": "stills",
+  "ref": "fix/drawn-before-what-she-stands-in-front-of",
+  "sha": "d5d1e1fd74878e693abf5a72f426e0f77524a946",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "post-west-front",
+        "at": [
+          21,
+          11
+        ],
+        "body": [
+          21.3594,
+          11.4688
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "right",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "post-west-near",
+        "at": [
+          21,
+          11
+        ],
+        "body": [
+          21.3594,
+          11.5
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "up",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "post-west-beside",
+        "at": [
+          21,
+          11
+        ],
+        "body": [
+          21.25,
+          11.375
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "right",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "post-west-behind",
+        "at": [
+          21,
+          11
+        ],
+        "body": [
+          21.5,
+          11.125
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "post-east-front",
+        "at": [
+          22,
+          11
+        ],
+        "body": [
+          22.6875,
+          11.375
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "post-east-behind",
+        "at": [
+          22,
+          11
+        ],
+        "body": [
+          22.5,
+          11.0625
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      }
+    ],
+    "beside": {
+      "ref": "develop",
+      "sha": "bfdd2a20fbeccc4a85a6263e5fa4be49e3733f1e"
+    }
+  }
+}
