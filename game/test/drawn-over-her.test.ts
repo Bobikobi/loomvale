@@ -396,3 +396,76 @@ describe('the posts stop a body and leave the way through the arch open', () => 
     expect(odd).toEqual([]);
   });
 });
+
+/** RIG: standing places where a straight upright side of what is drawn over her crosses her. */
+test.only('RIG straight sides over her', () => {
+  const RUN = 12;
+  const start = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  if (!start.ok) throw new Error(start.error);
+  const walkable = makeWalkable(bundle, true);
+  const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
+  const things = [...painted, ...kitThings(bundle)];
+  const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
+  const seen = new Set<number>();
+  const queue: [number, number][] = [[(bundle.map.spawn.x + 0.5) * ART_PX, (bundle.map.spawn.y + 0.5) * ART_PX]];
+  const W = 2 * HALF + 3;
+  const mask = new Int32Array(W * TALL);
+  let places = 0;
+  let overAny = 0;
+  const hits: { id: string; at: [number, number]; run: number; share: number; col: number }[] = [];
+  while (queue.length) {
+    const [bx, by] = queue.pop()!;
+    const k = bx * 10_000 + by;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const around = near(bx, by);
+    if (!boxFree(bx, by, open, around)) continue;
+    places++;
+    queue.push([bx + STEP, by], [bx - STEP, by], [bx, by + STEP], [bx, by - STEP]);
+    const [x, soles] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX];
+    const row = Math.min(soles, capAt(bx, by, around, SOLE_DRAWN)) + 1;
+    mask.fill(0);
+    let any = false;
+    for (const [ti, t] of beside(x, soles).entries()) {
+      if (t.line && t.foot + 1 > row - 2.6 && inFrontOfLine(t.line, Math.max(0, x - t.x0 - 16), Math.min(t.w, x - t.x0 + 16), Math.floor(row - 1 - t.y0))) continue;
+      for (let i = 0; i < W; i++) for (let j = 0; j < TALL; j++) {
+        const [px, py] = [x - HALF - 1 + i - t.x0, soles - TALL + j - t.y0];
+        if (px < 0 || py < 0 || px >= t.w || py >= t.h || t.row(px, py) <= row || !t.solid(px, py)) continue;
+        mask[j * W + i] = ti + 1;
+        any = true;
+      }
+    }
+    if (!any) continue;
+    overAny++;
+    let body = 0;
+    for (let j = 0; j < TALL; j++) for (let i = 1; i < W - 1; i++) if (mask[j * W + i]) body++;
+    const share = body / ((W - 2) * TALL);
+    // the longest upright side of the whole cover, two columns or more inside her
+    let best: { run: number; t: number; col: number } | undefined;
+    for (let i = 3; i < W - 3; i++) {
+      let run = 0;
+      let was = 0;
+      for (let j = 0; j < TALL; j++) {
+        const [a, b] = [mask[j * W + i - 1]!, mask[j * W + i]!];
+        const dir = a && !b ? 1 : b && !a ? 2 : 0;
+        run = dir && dir === was ? run + 1 : dir ? 1 : 0;
+        was = dir;
+        if (run > (best?.run ?? 0)) best = { run, t: a || b, col: i };
+      }
+    }
+    if (best && best.run >= RUN) hits.push({ id: beside(x, soles)[best.t - 1]!.id, at: [x, soles], run: best.run, share, col: best.col });
+  }
+  console.log(`RIG places ${places}, something over her at ${overAny}, a straight side of ${RUN} px or more at ${hits.length}; of those under 0.55 covered ${hits.filter((h) => h.share < 0.55).length}`);
+  for (const min of [12, 16, 20, 24, 30]) console.log(`RIG run >= ${min}: ${hits.filter((h) => h.run >= min).length}, not hidden ${hits.filter((h) => h.run >= min && h.share < 0.55).length}`);
+  const by = new Map<string, { n: number; clear: number; run: number; at: [number, number] }>();
+  for (const h of hits) {
+    const q = by.get(h.id) ?? { n: 0, clear: 0, run: 0, at: h.at };
+    q.n++;
+    if (h.share < 0.55) q.clear++;
+    if (h.run > q.run && h.share < 0.55) { q.run = h.run; q.at = h.at; }
+    by.set(h.id, q);
+  }
+  for (const [id, q] of [...by].sort((a, b) => b[1].clear - a[1].clear)) console.log(`RIG cut ${id}: ${q.clear} places (${q.n} with the hidden ones), longest ${q.run}, at ${q.at}`);
+}, 900_000);
