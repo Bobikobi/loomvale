@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { type Bundle, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, flightRule, gaitStepMs, isGap, campTile, makeWalkable, newState, step } from '@game/kernel';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
@@ -91,9 +91,9 @@ function frameOf(b: Bundle, ref: string): Frame {
   }
   return f;
 }
-const readFoot = (b: Bundle) => (ref: string): Foot | undefined => {
+const readFoot = (b: Bundle) => (ref: string, lying = false): Foot | undefined => {
   const f = frameOf(b, ref);
-  return footOf(f.data, f.w, f.h, f.scale);
+  return footOf(f.data, f.w, f.h, f.scale, lying);
 };
 
 async function paintedThings(): Promise<Thing[]> {
@@ -127,12 +127,28 @@ async function paintedThings(): Promise<Thing[]> {
   });
 }
 
+/** the camp's fire in the painted ring, burning: the loop's first frame on its own row (world.ts layRingFire), the ring's stones being painted pieces */
+const HEARTH = side<{ hearth: { pieces: string[]; foot: [number, number]; whole: { fire: [number, number] } } }>('rests').hearth;
+function ringFire(id: string, k: number, x: number, y: number, row: number): Thing {
+  const png = readPng(join(GAME, 'public', 'fx', 'pvfx', 'campfire.png'));
+  return { id, x0: Math.round(x - 20 * k), y0: Math.round(y - 50 * k), w: Math.round(40 * k), h: Math.round(56 * k), foot: row, kit: true, footAt: () => undefined, solid: (px, py) => png.data[(Math.floor(py / k) * png.width + Math.floor(px / k)) * 4 + 3]! >= 128, row: () => row };
+}
+/** what the camp has built adds: its pieces on their tiles, its fire in the ring, and the map's fire burning */
+function campThings(b: Bundle, camp: readonly string[]): Thing[] {
+  const props = camp.flatMap((id) => { const c = b.camps[id]!; const t = campTile(b, c.slot)!; return c.slot === 'fire' ? [] : [{ id: `camp ${id}`, sprite: c.sprite, x: t[0], y: t[1], w: 1, h: 1 }]; });
+  const own = kitThings({ ...b, instances: {}, map: { ...b.map, props: props as never } });
+  if (!camp.length) return own;
+  const ember = b.map.props.find((p) => p.id === 'core/ember-camp')!;
+  const [ex, ey] = [(ember.x + 0.5 - 1) * ART_PX, ember.y * ART_PX];
+  return [...own, ringFire('camp core/campfire', 1, ...HEARTH.whole.fire, HEARTH.foot[1]), ringFire('ember-camp burning', 51 / 40, ex, ey, ey)];
+}
+
 function kitThings(b: Bundle): Thing[] {
   const nodes = Object.entries(b.instances).flatMap(([id, i]) => {
     const res = i.kind === 'resource' ? b.resources[i.source] : undefined;
     return res ? [{ id: `node ${id}`, sprite: drawingAt(b, id)!, x: i.x, y: i.y, w: 1, h: 1, hazard: undefined, flip: mirroredAt(res.sprite.split('/').pop()!, i.x, i.y) }] : [];
   });
-  return [...b.map.props.map((p) => ({ ...p, flip: mirroredAt(p.sprite.split('/').pop()!, p.x, p.y) })), ...nodes].filter((p) => !p.hazard && !/crossing_mark|campfire|berries_fallen/.test(p.sprite)).flatMap((p): Thing[] => {
+  return [...b.map.props.map((p) => ({ ...p, flip: mirroredAt(p.sprite.split('/').pop()!, p.x, p.y) })), ...nodes].filter((p) => !p.hazard && !/crossing_mark|berries_fallen/.test(p.sprite)).flatMap((p): Thing[] => {
     const f = frameOf(b, p.sprite);
     const foot = readFoot(b)(p.sprite);
     if (!foot) return [];
@@ -173,17 +189,22 @@ beforeAll(async () => {
 const unmarked = (): BlocksFile => { const f = side<BlocksFile>('blocks'); return { ...f, lines: f.lines.map(({ front: _, ...l }) => l) }; };
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at. */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, mode: 'old' | 'data' | 'rule' = 'rule'): { places: number; finds: Find[]; rows: Map<string, number>; over(x: number, soles: number, row: number, under?: true): { id: string; n: number; foot: number }[]; tags: Map<string, string> } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, mode: 'old' | 'data' | 'rule' = 'rule', camp: readonly string[] = []): { places: number; finds: Find[]; rows: Map<string, number>; over(x: number, soles: number, row: number, under?: true): { id: string; n: number; foot: number }[]; tags: Map<string, string> } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
-  const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(mode === 'old' ? unmarked() : side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [...camp] });
+  const pieces = side<{ pieces: Record<string, string> }>('pieces').pieces;
+  const stones = scene.objects.filter((_, i) => HEARTH.pieces.includes(pieces[String(i)]!));
+  if (stones.length !== 2) throw new Error(`ring of ${stones.length}`);
+  const hearth = { foot: [HEARTH.foot[0] + ART_PX, HEARTH.foot[1] + ART_PX] as const, ring: { left: ART_PX + Math.min(...stones.map((o) => o.x0)), right: ART_PX + Math.max(...stones.map((o) => o.x0 + o.w)), top: ART_PX + Math.min(...stones.map((o) => o.y0)), bottom: ART_PX + Math.max(...stones.map((o) => o.y0 + o.h)) } };
+  const state = { ...start.state, player: { ...start.state.player, camp: [...camp] } };
+  const discs = kitFeetOf(b, readFoot(b), hearth, footed)({ tick: 0, state } as never, landDiscs(1, 1)(standingBlocks(mode === 'old' ? unmarked() : side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const deep = mode === 'rule' ? SOLE_DRAWN : -Infinity;
   const rows = new Map<string, number>();
   const tags = new Map<string, string>();
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
-  const things = [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
+  const things = [...painted, ...kitThings(b), ...campThings(b, camp)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
   const seen = new Set<number>();
   const queue: [number, number][] = [[(b.map.spawn.x + 0.5) * ART_PX, (b.map.spawn.y + 0.5) * ART_PX]];
@@ -314,8 +335,16 @@ describe('the posts stop a body and leave the way through the arch open', () => 
   });
 });
 
-test('rig count', () => {
-  const [was, data, now] = [pulled(bundle, undefined, FOOTED, 'old'), pulled(bundle, undefined, FOOTED, 'data'), pulled(bundle)];
+const FULL = ['core/campfire', 'core/storage-chest'];
+test.each([['no camp', []], ['camp with workshop', [...FULL, 'core/workshop']], ['camp with workbench', [...FULL, 'core/workbench']], ['camp with work stone', [...FULL, 'core/work-stone']]] as [string, string[]][])('rig count %s', (name, camp) => {
+  const [was, data, now] = [pulled(bundle, undefined, FOOTED, 'old', camp), pulled(bundle, undefined, FOOTED, 'data', camp), pulled(bundle, undefined, FOOTED, 'rule', camp)];
+  // the same numbers of the camp's own pieces, and that the walk reaches both sides of each
+  for (const t of [...campThings(bundle, camp), ...kitThings(bundle).filter((q) => q.id === 'core/ember-camp')]) {
+    const n = (r: typeof was) => r.finds.filter((f) => f.id === t.id);
+    const at = [...now.rows].filter(([k]) => { const [x, y] = k.split(',').map(Number) as [number, number]; return Math.abs(x - t.x0 - t.w / 2) < t.w / 2 + HALF && Math.abs(y - t.foot) < 64; });
+    const over = (r: typeof was, k: string) => r.over(...(k.split(',').map(Number) as [number, number]), r.rows.get(k)!).some((q) => q.id === t.id);
+    console.log(`RIGCAMP ${name} | ${t.id} foot ${t.foot} x ${t.x0}-${t.x0 + t.w}: places near ${at.length}, covers her at ${at.filter(([k]) => over(was, k)).length} -> ${at.filter(([k]) => over(now, k)).length}; finds ${n(was).length} -> ${n(now).length}; ${JSON.stringify(n(was).map((f) => [...f.at, f.under]).slice(0, 12))} -> ${JSON.stringify(n(now).map((f) => [...f.at, f.under]).slice(0, 12))}`);
+  }
   const key = (f: Find) => `${f.id} ${f.at}`;
   const had = new Set(was.finds.map(key));
   const out: string[] = [];
@@ -369,5 +398,5 @@ test('rig count', () => {
     const all = pick(tag, want);
     out.push(`RIG right ${n}: ${all.length} ${JSON.stringify(all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 8)) === 0).slice(0, 9).map((at) => { const [x, y] = at.split(',').map(Number) as [number, number]; return [at, was.over(x, y, was.rows.get(at)!).map((t) => `${t.id}:${t.foot}:${t.n}`)]; }))}`);
   }
-  console.log(out.join('\n'));
+  console.log(out.map((l) => l.replace(/^RIG/, `RIG [${name}]`)).join('\n'));
 }, 900_000);

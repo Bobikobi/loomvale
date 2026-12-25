@@ -6,7 +6,7 @@ import { RICH } from '../src/config';
 import { RoomScene } from '../src/scenes/room';
 import { WorldScene } from '../src/scenes/world';
 import { FISH_REEL_MS } from '../src/fishing';
-import { swingsFor, WIND_UP } from '../src/work';
+import { StepAway, swingsFor, WIND_UP } from '../src/work';
 
 // Run the scene methods with their actual logic and only the display objects replaced.
 vi.mock('phaser', () => {
@@ -63,7 +63,9 @@ test.each(['build', 'restore', 'craft'])('the %s busy pose asks for the appropri
     player: { x: 0, y: 0 },
     bar: { clear: vi.fn(), fillStyle: () => ({ fillRect: vi.fn() }) },
     faceFrame: vi.fn(),
+    stepAway: new StepAway(),
   });
+  app.controls = { vector: () => [0, 0] } as unknown as typeof app.controls;
   const ms = 2000;
   const { count, period } = swingsFor(ms);
   world.startBusy(verb, ms, 100);
