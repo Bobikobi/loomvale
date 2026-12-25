@@ -241,6 +241,13 @@ export class PaintedWoods {
     }
   }
 
+  private standing = false;
+
+  /** A game is shown on this land: the next frame takes every kit tree as it stands, so a tree felled before this visit shows no shade that goes. */
+  crownsStand(): void {
+    this.standing = true;
+  }
+
   /** One frame of the kit trees' shades: each goes as its felled crown goes and comes back when the tree stands grown. `fade` lays the share, so it runs after this. */
   stepCrowns(delta: number): void {
     const stays = 1 + CROWN_STAYS_MS / CROWN_FADE_MS;
@@ -252,8 +259,10 @@ export class PaintedWoods {
         of.key = key;
         of.has = of.crowned(key);
       }
-      if (of.has ? q.whole < stays : q.whole > 0) q.whole = Math.max(0, Math.min(stays, q.whole + (of.has ? delta : -delta) / CROWN_FADE_MS));
+      if (this.standing) q.whole = of.has ? stays : 0;
+      else if (of.has ? q.whole < stays : q.whole > 0) q.whole = Math.max(0, Math.min(stays, q.whole + (of.has ? delta : -delta) / CROWN_FADE_MS));
     }
+    this.standing = false;
   }
 
   /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */

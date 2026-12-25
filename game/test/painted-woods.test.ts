@@ -169,7 +169,7 @@ describe('the soft shade under a kit tree\'s crown', () => {
       woods.fade(cloud);
       return alpha;
     };
-    return { tree, run };
+    return { tree, run, woods };
   }
 
   it('goes with the felled crown: whole at the last blow, half gone while the crown lies, nothing after it', () => {
@@ -198,6 +198,15 @@ describe('the soft shade under a kit tree\'s crown', () => {
     expect(half).toBeLessThan(0.6);
     expect(run(800)).toBe(1);
     expect(run(10, () => 0.25)).toBeCloseTo(0.75, 5);
+  });
+
+  it('is not there at all on a land met with the stump, and comes back there too', () => {
+    const { tree, run, woods } = land();
+    tree.texture.key = 'stump';
+    woods.crownsStand();
+    expect(run(10)).toBe(0);
+    tree.texture.key = 'oak';
+    expect(run(1300)).toBe(1);
   });
 
   it('stays under a picked fig, which keeps its crown', () => {
