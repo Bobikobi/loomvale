@@ -4,12 +4,11 @@
  * a path. The drawings are the liked trial's own blade sheets (docs/art/reuse/painted-grass/sources/, drawn by script in the trial, reused as they were picked), laid in the meadow's own greens
  * and reduced once, offline, by docs/art/reuse/painted-grass/blades.py into `valley-v1.grass.png`. Units are scene px (art px from the picture's corner) unless a name says world.
  */
-import { COPIED } from './nodedrawing';
 
 /** What is placed on the ground: the kit's props and items, under every name a painted land's copy of one wears (COPIED), and the plate's own objects and trees. A blade never covers one above its foot band (`occluderOf`). */
-export const PLACED = new RegExp(`^(${COPIED}core/base-kit:(props/(?!fog|grass)|items/)|painted:(objects|wind)@)`);
+export const PLACED = /^(core\/base-kit:(props\/(?!fog|grass)|items\/)|painted:(objects|wind)@)/;
 /** The kit's posts, signs, stones and dead trees, whose foot the grass hides by its own height. */
-export const STANDS_KIT = new RegExp(`^${COPIED}core/base-kit:props/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$`);
+export const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 
 /** the lean steps either way, and the room the sheared top needs at each side of a blade */
 export const LEAN = 2;
