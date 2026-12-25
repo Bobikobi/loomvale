@@ -34,7 +34,7 @@ export type EntryKind = 'new' | 'continue';
 export const ENTRY_KINDS: readonly EntryKind[] = ['new', 'continue'];
 
 /** One noted call: when it began (page ms), how long it held the main thread, what it was, its bytes, the kind of picture an upload came from, and whether that very picture had gone up before. */
-export type EntryCall = [at: number, ms: number, what: 'upload' | 'read' | 'framebuffer', bytes: number, from: string, again?: 1];
+export type EntryCall = [at: number, ms: number, what: 'upload' | 'storage' | 'read' | 'framebuffer', bytes: number, from: string, again?: 1];
 
 /** A long frame as the browser lists it, with its scripts: who called, the function, the file, when and how long. */
 export interface LongFrame {
@@ -64,6 +64,9 @@ export interface Held {
   upload_ms: number;
   /** uploads of a picture that had gone up before */
   again: number;
+  /** empty storages made for a picture that comes in parts: the card may clear the whole of one at its first part */
+  storages: number;
+  storage_mb: number;
   reads: number;
   read_mb: number;
   read_ms: number;
@@ -100,7 +103,7 @@ export interface EntryReport {
 
 /** The calls begun from `from` up to `to`, summed. */
 export function heldIn(calls: readonly EntryCall[], from: number, to: number): Held {
-  const h: Held = { uploads: 0, upload_mb: 0, upload_ms: 0, again: 0, reads: 0, read_mb: 0, read_ms: 0, framebuffer_ms: 0 };
+  const h: Held = { uploads: 0, upload_mb: 0, upload_ms: 0, again: 0, storages: 0, storage_mb: 0, reads: 0, read_mb: 0, read_ms: 0, framebuffer_ms: 0 };
   for (const [at, ms, what, bytes, , again] of calls) {
     if (at < from || at >= to) continue;
     if (what === 'upload') {
@@ -108,6 +111,9 @@ export function heldIn(calls: readonly EntryCall[], from: number, to: number): H
       h.upload_mb += bytes / 1e6;
       h.upload_ms += ms;
       h.again += again ?? 0;
+    } else if (what === 'storage') {
+      h.storages++;
+      h.storage_mb += bytes / 1e6;
     } else if (what === 'read') {
       h.reads++;
       h.read_mb += bytes / 1e6;
@@ -169,7 +175,7 @@ export function entryReport(c: EntryCapture): EntryReport | string {
 
 const heldText = (h: Held, ms: boolean): string => {
   const cost = (v: number): string => (ms ? ` ${v.toFixed(0)} ms` : '');
-  return `${h.uploads} uploads ${h.upload_mb.toFixed(1)} MB${cost(h.upload_ms)}${h.again ? ` (${h.again} of a picture that had gone up before)` : ''}, ${h.reads} readbacks ${h.read_mb.toFixed(1)} MB${cost(h.read_ms)}${ms && h.framebuffer_ms >= 1 ? `, framebuffers ${h.framebuffer_ms.toFixed(0)} ms` : ''}`;
+  return `${h.uploads} uploads ${h.upload_mb.toFixed(1)} MB${cost(h.upload_ms)}${h.again ? ` (${h.again} of a picture that had gone up before)` : ''}${h.storages ? `, ${h.storages} storages made ${h.storage_mb.toFixed(1)} MB` : ''}, ${h.reads} readbacks ${h.read_mb.toFixed(1)} MB${cost(h.read_ms)}${ms && h.framebuffer_ms >= 1 ? `, framebuffers ${h.framebuffer_ms.toFixed(0)} ms` : ''}`;
 };
 
 /** The report in lines. Above the proof load its milliseconds are withheld and the counts stay. */
@@ -212,14 +218,15 @@ export const ENTRY_RECORDER = `(() => {
       const at = performance.now();
       const r = orig.apply(this, arguments);
       const [bytes, from] = size(arguments);
-      note(at, what, bytes, from, what === 'upload' ? again(last(arguments)) : 0);
+      const is = typeof what === 'function' ? what(arguments) : what;
+      note(at, is, bytes, from, is === 'upload' ? again(last(arguments)) : 0);
       return r;
     };
   };
   const kind = (s) => (s && s.constructor ? s.constructor.name : 'empty');
   for (const type of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
-    // an empty storage (no pixels given) is no upload
-    wrap(type, 'texImage2D', 'upload', (a) => (a.length >= 9 ? [last(a) ? a[3] * a[4] * 4 : 0, kind(last(a))] : [area(last(a)), kind(last(a))]));
+    // no pixels given: an empty storage, no upload
+    wrap(type, 'texImage2D', (a) => (a.length >= 9 && !last(a) ? 'storage' : 'upload'), (a) => (a.length >= 9 ? [a[3] * a[4] * 4, kind(last(a))] : [area(last(a)), kind(last(a))]));
     wrap(type, 'texSubImage2D', 'upload', (a) => (a.length >= 9 ? [last(a) ? a[4] * a[5] * 4 : 0, kind(last(a))] : [area(last(a)), kind(last(a))]));
     wrap(type, 'createFramebuffer', 'framebuffer', () => [0, '']);
     wrap(type, 'checkFramebufferStatus', 'framebuffer', () => [0, '']);
@@ -280,7 +287,7 @@ export interface EntryLog {
 }
 
 /** One run: a cold browser, a new game, then Continue on its save. Each log is handed to `keep` as its entry ends, so a fault in the second leaves the first. */
-export async function recordEntry(o: { dist: string; label: string }, keep: (log: EntryLog) => void): Promise<void> {
+export async function recordEntry(o: { dist: string; label: string; hold?: string }, keep: (log: EntryLog) => void): Promise<void> {
   const power = powerSource();
   const local = await serve(resolve(o.dist));
   let browser: Browser | undefined;
@@ -288,7 +295,7 @@ export async function recordEntry(o: { dist: string; label: string }, keep: (log
     browser = await Browser.launch();
     const page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: ENTRY_RECORDER });
-    const url = `${local.url}?debug${seedQuery('core/west-bank')}${SKY_QUERY}`;
+    const url = `${local.url}?debug${seedQuery('core/west-bank')}${SKY_QUERY}${o.hold ? `&hold=${o.hold}` : ''}`;
     for (const kind of ENTRY_KINDS) {
       const before = loadavg()[0]!;
       await open(page, url);
@@ -310,7 +317,7 @@ export async function recordEntry(o: { dist: string; label: string }, keep: (log
       // a machine that got busy during the entry proves no milliseconds either
       const load = Number(Math.max(before, loadavg()[0]!).toFixed(2));
       keep({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(local.url.length), recorded_at: new Date().toISOString() } });
-      console.log([`[${o.label}] ${kind} (${renderer}, power ${power})`, ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
+      console.log([`[${o.label}] ${kind}${o.hold ? `, hold=${o.hold}` : ''} (${renderer}, power ${power})`, ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
     }
   } finally {
     if (browser) await browser.close();

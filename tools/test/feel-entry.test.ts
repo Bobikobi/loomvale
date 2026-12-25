@@ -76,7 +76,7 @@ describe('the entry report', () => {
 });
 
 describe('the recorder in the page', () => {
-  it('notes a picture sent twice, passes the call on, and leaves an empty storage out', () => {
+  it('notes a picture sent twice, passes the call on, and tells an empty storage from an upload', () => {
     class HTMLImageElement { width = 100; height = 100; }
     class ImageBitmap {}
     const sent = vi.fn();
@@ -90,11 +90,17 @@ describe('the recorder in the page', () => {
     gl.texImage2D(1, 0, 1, 512, 512, 0, 1, 1, null);
     expect(sent).toHaveBeenCalledTimes(3);
     const calls = (window.__entry as { calls: unknown[][] }).calls;
-    expect(calls.map((c) => [c[2], c[3], c[4], c[5]])).toEqual([['upload', 40_000, 'HTMLImageElement', undefined], ['upload', 40_000, 'HTMLImageElement', 1]]);
+    expect(calls.map((c) => [c[2], c[3], c[4], c[5]])).toEqual([['upload', 40_000, 'HTMLImageElement', undefined], ['upload', 40_000, 'HTMLImageElement', 1], ['storage', 1_048_576, 'empty', undefined]]);
   });
 });
 
 describe('feel:record --entry', () => {
+  it('holds the game\'s levers, for the two ways of one build', () => {
+    expect(parseArgs(['--entry', '--hold', 'nosheetqueue'])).toMatchObject({ entry: true, hold: 'nosheetqueue' });
+    expect(parseArgs(['--hold', 'nosheetqueue'])).toContain('bad use');
+    expect(parseArgs(['--entry', '--hold', 'a&b=c'])).toContain('bad use');
+  });
+
   it('is its own recording: no scene and no clouds beside it', () => {
     expect(parseArgs(['--entry', '--runs', '3'])).toMatchObject({ entry: true, runs: 3 });
     expect(parseArgs([])).toMatchObject({ entry: false });
