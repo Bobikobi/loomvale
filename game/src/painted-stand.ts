@@ -148,27 +148,43 @@ export interface RowReach {
  */
 export const LIT_FROM_FOOT: ReadonlySet<string> = new Set(['a7d128923c96', '92e5ee649eab', '85afcada23d2', 'f26639113d5b', '89d80a75b9ce', '7687ee8cdbfe', '272c6193b741']);
 
+/** A cut crown's reading (CUT_CROWNS). */
+export interface CutCrown {
+  /** the piece whose foot row lights it */
+  under: string;
+  boxes?: StandPart['box'][];
+  fade?: StandPart['box'];
+}
+
+/** How much further down each row of a `fade` stands than the row over it: at most SAME_FACE, so the crown and its fade are one body of light. */
+const FADE_STEP = 3;
+
 /**
  * Crowns the painting's cut parted from the tree under them, each with the piece it was cut from: the piece ends on a level row in mid leaf and the next one goes on. Lit from its own last row,
- * the upper half took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). It is lit from the foot row of the piece under it (cutCrown). `box`
+ * the upper half took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). It is lit from the foot row of the piece under it (cutCrown). `boxes`
  * (piece px, inclusive): where the crown lies in a picture that holds another tree too. Tree 385 holds the left half of the small tree 340 in its top right corner, 128 art px over its own foot: by a
- * torch the half was dark along an upright line down the small crown's middle. Its box ends on the dark row between that crown and the leaves under it. The night's light only: how they sway and whom they cover stays as drawn.
+ * torch the half was dark along an upright line down the small crown's middle. `fade`: the leaves under it, where the light goes over from the one foot to the other row by row (FADE_STEP); ending
+ * on one row, it drew a level line there.
+ * The night's light only: how they sway and whom they cover stays as drawn.
  * Pine 279 is cut so too and is not here: the piece under it goes on 59 px below the trunk as grass, and that row lit the pine far brighter than its neighbours.
  */
-export const CUT_CROWNS: Readonly<Record<string, { under: string; box?: StandPart['box'] }>> = {
-  a31e8ce5b926: { under: '9d08d6b4f419', box: [0, 0, 68, 56] },
+export const CUT_CROWNS: Readonly<Record<string, CutCrown>> = {
+  a31e8ce5b926: { under: '9d08d6b4f419', boxes: [[0, 0, 68, 56]] },
   ecf026458109: { under: 'e4e2bb74bb36' },
   ebb4d5f89638: { under: 'e4d645d38815' },
   c117f81e669f: { under: '9829937b6fe5' },
   '57f4efa84749': { under: 'b4e84ab37e17' },
   d2087fd41516: { under: 'b4e84ab37e17' },
   '111af98acc4f': { under: 'b4e84ab37e17' },
-  ea3be4bff697: { under: '6fb7f0480a9d', box: [118, 0, 154, 36] },
+  ea3be4bff697: { under: '6fb7f0480a9d', boxes: [[118, 0, 154, 29], [123, 30, 154, 39]], fade: [118, 40, 154, 75] },
 };
 
-/** The night light's reading of a cut crown `o` (land px): its whole picture, or the `box` the crown lies in, on the foot row of the piece `under` it. */
-export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: number }, box: StandPart['box'] = [0, 0, o.w - 1, o.h - 1]): PieceStand {
-  return { parts: [{ box, ground: under.fy - o.y0 }] };
+/** The night light's reading of a cut crown `o` (land px): its whole picture, or the `boxes` the crown lies in, on the foot row of the piece `under` it, and its `fade` a step further down each row. */
+export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: number }, { boxes, fade }: Omit<CutCrown, 'under'> = {}): PieceStand {
+  const ground = under.fy - o.y0;
+  const parts: StandPart[] = (boxes ?? [[0, 0, o.w - 1, o.h - 1]]).map((box) => ({ box, ground }));
+  if (fade) for (let y = fade[1]; y <= fade[3]; y++) parts.push({ box: [fade[0], y, fade[2], y], ground: ground + (y - fade[1] + 1) * FADE_STEP });
+  return { parts };
 }
 
 /** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */

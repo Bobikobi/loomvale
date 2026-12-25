@@ -18,7 +18,7 @@ const { trees } = JSON.parse(readFileSync(new URL('./fixtures/small-oak-cut.json
 const [SMALL, BIG] = trees;
 const BIG_ID = 'ea3be4bff697';
 const CUT = 1556;
-/** the first row under the small crown's left half */
+/** the row under the dark gap that ends the small crown's left half */
 const UNDER = 942;
 
 function solid(t: Tree, x: number, y: number): boolean {
@@ -45,7 +45,7 @@ function lit(X: number, Y: number): (piece: number, x0: number, y0: number, x1: 
   inside.images = [map];
   inside.blends = { gain: 1, max: 2 };
   const cut = CUT_CROWNS[BIG_ID];
-  const rows = cut && lightRows(cutCrown({ y0: BIG.y, w: BIG.w, h: BIG.h }, { fy: SMALL.foot }, cut.box), BIG.foot - BIG.y, BIG.w, BIG.h);
+  const rows = cut && lightRows(cutCrown({ y0: BIG.y, w: BIG.w, h: BIG.h }, { fy: SMALL.foot }, cut), BIG.foot - BIG.y, BIG.w, BIG.h);
   const casters = trees.map((t) => ({
     key: `painted#${t.piece}`,
     maps: { aw: t.w, ah: t.h, nw: t.w, nh: t.h, full: true, alpha: Uint8Array.from({ length: t.w * t.h }, (_, i) => (solid(t, t.x + (i % t.w), t.y + Math.floor(i / t.w)) ? 255 : 0)), normal: new Uint8ClampedArray(t.w * t.h * 4).fill(128), ...(t === BIG && rows ? { rows } : {}) },
@@ -80,7 +80,7 @@ describe('a small crown whose left half lies in the big tree\'s picture', () => 
       const light = lit(X, 960);
       const [left, right] = [light(BIG.piece, CUT - 10, BIG.y, CUT, UNDER), light(SMALL.piece, CUT, BIG.y, CUT + 10, UNDER)];
       ratios.push(left / right);
-      report.push(`feet ${X},960: left ${left.toFixed(0)} right ${right.toFixed(0)}, over the lower border ${light(BIG.piece, 1530, UNDER - 5, CUT, UNDER).toFixed(0)} under it ${light(BIG.piece, 1530, UNDER, CUT, UNDER + 5).toFixed(0)}`);
+      report.push(`feet ${X},960: left ${left.toFixed(0)} right ${right.toFixed(0)}`);
     }
     console.log(`SMALL-OAK\n${report.join('\n')}`);
     for (const r of ratios) {
@@ -90,15 +90,21 @@ describe('a small crown whose left half lies in the big tree\'s picture', () => 
     }
   });
 
-  it('is the only part of the big tree\'s picture that reads the small trunk\'s row', () => {
-    const { box } = CUT_CROWNS[BIG_ID]!;
-    const { d } = lightRows(cutCrown({ y0: BIG.y, w: BIG.w, h: BIG.h }, { fy: SMALL.foot }, box), BIG.foot - BIG.y, BIG.w, BIG.h)!;
-    const rows = new Set<number>();
-    d.forEach((v, i) => {
-      const [x, y] = [BIG.x + (i % BIG.w), BIG.y + Math.floor(i / BIG.w)];
-      rows.add(v);
-      expect(v !== 0).toBe(x >= BIG.x + 118 && y < UNDER);
-    });
-    expect([...rows].map((v) => BIG.foot + v).sort()).toEqual([1089, SMALL.foot]);
+  it('ends in no level line: the light goes down row by row through the leaves under it', () => {
+    const light = lit(1557, 960);
+    const rows = Array.from({ length: 60 }, (_, k) => light(BIG.piece, BIG.x + 125, BIG.y + 25 + k, BIG.x + 135, BIG.y + 26 + k));
+    console.log(`SMALL-OAK rows 25 to 84: ${rows.map((v) => v.toFixed(0)).join(' ')}`);
+    for (let k = 1; k < rows.length; k++) expect(rows[k - 1]! - rows[k]!, `row ${25 + k}`).toBeLessThan(8);
+  });
+
+  it('is the only part of the big tree\'s picture that is lit from another row than its own', () => {
+    const cut = CUT_CROWNS[BIG_ID]!;
+    const { d, body } = lightRows(cutCrown({ y0: BIG.y, w: BIG.w, h: BIG.h }, { fy: SMALL.foot }, cut), BIG.foot - BIG.y, BIG.w, BIG.h)!;
+    const at = (x: number, y: number): number => BIG.foot + d[y * BIG.w + x]!;
+    expect(new Set([at(118, 0), at(154, 29), at(123, 30), at(154, 39)])).toEqual(new Set([SMALL.foot]));
+    expect([at(130, 40), at(130, 75)]).toEqual([SMALL.foot + 3, SMALL.foot + 108]);
+    // the crown and its fade share one sum, so no row of the fade is evened out by itself
+    expect(new Set([body[130], body[39 * BIG.w + 130], body[75 * BIG.w + 130]])).toEqual(new Set([2]));
+    for (const [x, y] of [[117, 10], [117, 60], [122, 35], [130, 76], [60, 100]] as const) expect(at(x, y)).toBe(BIG.foot);
   });
 });
