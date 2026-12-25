@@ -1,7 +1,7 @@
 /**
  * night-light-count.ts <outdir> <name>=<dist> [<name>=<dist> ...]   a rig, not for landing: the speed guard's counts for the jump of a crown's light (#2059) and the bars (#2062).
  *
- * Names it knows: develop, develop2 (the same build again: how far two runs of one build lie apart), light (#2059), shade (#2062), both. Any subset in one command, in any order; each build's
+ * Names it knows: develop, develop2 (the same build again: how far two runs of one build lie apart), light (#2059), shade (#2062), both, and light2, shade2, both2 (each the same build once more). Any subset in one command, in any order; each build's
  * numbers stay in <outdir>/<name>.json, and every command judges all the builds it finds in <outdir>. So: four commands one after another into one folder, or one command with all.
  *
  * Counts only, no milliseconds. The stepped clock and the seeded random: every build stands on the same steps. West bank, 22:00, clear, a torch in the hand; the body is led along one path
@@ -20,7 +20,7 @@ import { GROUND_IN, landIn, placeScript } from '../src/counter-record';
 import { RECORDER } from '../src/feel-record';
 import { BUSY, FROZEN_CLOCK, MOVING_HOLDS, QUIET_ROLLS, SEEDED_RANDOM, STEP_MS } from '../src/stepped-clock';
 
-const NAMES = ['develop', 'develop2', 'light', 'shade', 'both'];
+const NAMES = ['develop', 'develop2', 'light', 'light2', 'shade', 'shade2', 'both', 'both2'];
 const [outdir, ...rest] = process.argv.slice(2);
 const builds = rest.map((r) => [r.slice(0, r.indexOf('=')), r.slice(r.indexOf('=') + 1)] as [string, string]);
 if (!outdir || !builds.length || builds.some(([n, d]) => !NAMES.includes(n) || !existsSync(resolve(d, 'index.html')))) {
@@ -223,7 +223,7 @@ if (dev) {
   const most = (f: (s: Sums) => number): number => Math.max(f(dev), again ? f(again) : 0);
   /** "the same": two runs of one build lay up to 2.4% apart in uploads and 0.7% in shades (the try of 25.12, run 51688047571), so no more than 3% over develop's larger run */
   const SAME = 1.03;
-  for (const name of ['light', 'shade', 'both']) {
+  for (const name of ['light', 'light2', 'shade', 'shade2', 'both', 'both2']) {
     const s = got.get(name);
     if (!s) continue;
     say(`${name} against develop${again ? " (the larger of develop's two runs)" : ''}:`);
@@ -231,12 +231,12 @@ if (dev) {
     bar(`steady fills ${s.pool.steadyFill ?? 0} against ${fills} (at most +5%)`, (s.pool.steadyFill ?? 0) <= fills * 1.05);
     bar(`framebuffers ${s.fbos} against ${most((d) => d.fbos)} (no more)`, s.fbos <= most((d) => d.fbos));
     bar(`uploads ${s.ups} against ${most((d) => d.ups)} (the same: at most +3%, two runs of one build lie 2.4% apart)`, s.ups <= most((d) => d.ups) * SAME);
-    if (name !== 'shade') {
+    if (!name.startsWith('shade')) {
       bar(`draws p50 ${s.draws50} against ${most((d) => d.draws50)} (at most +6)`, s.draws50 <= most((d) => d.draws50) + 6);
       bar(`draws max ${s.drawsMax} against ${most((d) => d.drawsMax)} (at most +16)`, s.drawsMax <= most((d) => d.drawsMax) + 16);
       bar(`standing: turned ${s.still.steadyTurned ?? 0} (0)`, !s.still.steadyTurned);
     }
-    if (name !== 'light') bar(`shades made ${s.pool.herCast ?? 0} against ${most((d) => d.pool.herCast ?? 0)} (the same: at most +3%)`, (s.pool.herCast ?? 0) <= most((d) => d.pool.herCast ?? 0) * SAME);
+    if (!name.startsWith('light')) bar(`shades made ${s.pool.herCast ?? 0} against ${most((d) => d.pool.herCast ?? 0)} (the same: at most +3%)`, (s.pool.herCast ?? 0) <= most((d) => d.pool.herCast ?? 0) * SAME);
     bar(`standing: steady fills ${s.still.steadyFill ?? 0} (no more than develop's ${most((d) => d.still.steadyFill ?? 0)})`, (s.still.steadyFill ?? 0) <= most((d) => d.still.steadyFill ?? 0));
   }
 }
