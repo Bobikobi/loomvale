@@ -2,6 +2,76 @@
 
 One note per tag on `main`, newest first (docs/team/PLATFORM.md section 2).
 
+## v0.1.23 - 2026-12-25
+
+What players notice
+
+The valley's air
+- A thick mist lies over the valley, in three moving layers, with a clear circle round her. Trees and far things get lost in it, more by day than by night (#1754).
+- Rain rises and falls during its day, from a light rain to a downpour, with drops of different sizes and speeds. Thunder comes with a storm, and a storm by day is dark, with the lamps lit (#1650, #2024, #2025, #2046).
+- The valley has eight evenings, two for each season; the day's weather chooses between them. The clear morning has a soft, cool light of its own, and pale sand and paving no longer burn to white at noon (#1867, #2020, #1925, #2027).
+- Every new game gets the same weather on the same days, in the same order (#1916).
+
+Night
+- Lamps, windows and fires light the ground every night, also if you never left town. The houses light one by one at dusk and go out one by one, and a sleeping house lets its chimney smoke die down (#1706, #1822, #2017).
+- When dark finds her outside a safe place her light comes on by itself and no box stops the walk (#2086).
+- Night shadows are rounder, and figures and small things cast them from their feet. Water stays blue by a flame (#1978, #2039, #2062, #2064).
+- A small tree whose crown was split in two is lit from one trunk at night, with no hard edge down its leaves (#2095).
+
+Sound
+- The music is off for now. The short jingles still play. Without the heartbeat of its piece, being near death now shows only on the red health meter (#2094).
+- The wind is heard only when it is strong.
+- The river is heard near the water, the fire bowls crackle, rooms have their own sounds and the weather is heard inside them. Frogs fall silent as you step by the water, and the night goes quiet when a wolf is near (#1895, #1984, #2006, #2011, #2055).
+- Windows, buttons, building, mending, fishing and wading now make a sound, a full bag rustles once, and a volume slider stands beside the Sound switch. The town sign swings and creaks in the wind (#1589, #1702, #2015).
+
+Moving
+- A jump out of a walk or a run keeps her speed and is drawn as a jump. A standing jump lands on free ground ahead and clears a narrow stream (#2058, #2075, #2085).
+- A press of act, jump or throw made a moment early is kept and played when her hands are free. A step now stops any work, and what went into it comes back (#2060, #2063, #2087).
+- Walking turns are tighter, a slow walk and a sneak stop in their own step, and she leans round small plants instead of snagging (#1580, #1753, #1932, #1965, #1977).
+- More things are solid: the camp's built pieces, trees, stones and props stop her at their foot, and so do the arch's pillars, ruin walls and the water's edge. The bridge has side walls (#1901, #1919, #1955, #2048, #2057).
+
+Seeing her
+- Behind leaves the figure is seen from the waist up, through leaves that stay in part (#2092).
+- Behind stone, houses, huts and stalls she is also seen from the waist up, and many places where a thing covered her wrongly, or she was drawn over it, are mended (#1842, #1877, #2077).
+- Soft curved grass grows from the ground, with a few deep patches that hide her feet (#1862, #1950).
+
+The town and its people
+- Maru has a house with a door that opens to his key. Inside are a desk, a map and a cellar with a bed; a night there takes you to dawn. With the key you also find him at home from 20:00 to 05:00 (#1640, #1738, #1837).
+- Pell's shop is a painted room with a shaft of sun. The rooms are shown twice as large and are dark at night round their fires and lanterns (#1747, #1823, #1997).
+- Maru and Pell move where they stand and turn to her (#1962).
+- The buildings show their names when you come near, and a press opens a card. The town keeps one sign (#1575).
+- A fire basket stands in the town square where the well was. The unlit stone ring by Maru's house is gone (#1606, #1725).
+- Standing in a flame now hurts, slowly. By a burning fire on safe ground the night keeps off (#1615, #2035).
+
+Animals
+- In rain the birds go up into the trees and deer and hares stand under them. The animals hear your axe (#2013, #2028).
+- Every wolf shows its red eye through the mist and looks at you before it acts. A wolf that keeps its den hunts only inside its reach, the opening's road at night is out of every wolf's sight, and a press beside a wolf always gives her blow (#1722, #1790, #2049, #2056).
+- Trout are seen from above in the painted water, and the water rings at a catch, a rising fish and a drinking animal (#1693, #1762).
+
+Things, windows and phone
+- Twenty-four items have pictures of their own. A set snare now shows on the ground, the stone fire bowls burn, and the elf and the skeleton hold the axe while they fell (#1565, #1649, #1759, #1788, #1924).
+- A new player's first half hour is clearer: tools to pick up carry a star, the first fire's task says where to build it, and a press anywhere beside a dialogue moves it on (#1771, #1774, #1802, #2054).
+- A find that comes once and is lost in a fall returns to its spot (#1876, #2029).
+- The figure you pick on the race card is the one that wakes (#1881).
+- On a phone on its side the shop opens on its goods and the map on its land, the talk box clears her, and the round buttons show on bright ground (#1888, #1889, #1983).
+
+Speed and safety
+- Two freezes are gone: at the first stop in each view, and when the sun moved over glass, iron and wet stone (#1863, #1931).
+- A browser that cannot draw the game says so. A file or a save that fails says so and is tried again, lost graphics load the page again with the game saved, and two tabs no longer write over each other (#1675, #1732, #1773, #2068).
+- A player whose name is taken at sign-up keeps the opening just played, and it also survives a new release (#1584, #1718).
+
+Known
+- There is still a pause when you enter the game.
+- The town at night still runs heavy on some machines.
+
+What creators notice
+- The README alone now walks a newcomer through adding one item (#1834).
+- `pnpm check` refuses more: a new pair of the same drawing close together, a node or find mostly hidden, and an item that wears another item's picture (#1662, #1666, #1940).
+
+What changed underneath
+- `KERNEL_VERSION` moves from 0.53.0 to 0.66.0. An opening played before the jump change is still accepted at sign-up (#2072).
+- The 3D game at `/play3d/` is locked: the page stays as it is and no work is done on it (#2042).
+
 ## v0.1.22 - 2026-12-20
 
 What players notice
