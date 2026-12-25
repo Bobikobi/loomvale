@@ -152,7 +152,7 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
 
-### 1.5 The watch: what is let in
+### 1.6 The watch: what is let in
 
 The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 
