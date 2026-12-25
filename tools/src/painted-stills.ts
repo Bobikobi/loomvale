@@ -379,11 +379,9 @@ export async function main(argv: readonly string[]): Promise<number> {
 }
 
 if (process.argv[1]?.endsWith('painted-stills.ts')) {
-  main(process.argv.slice(2)).then(
-    (code) => process.exit(code),
-    (e: unknown) => {
-      console.error(e);
-      process.exit(1);
-    },
-  );
+  // scratch: names the uploads of the meadow's noon, never lands
+  const dist = process.argv[process.argv.indexOf('--dist') + 1]!;
+  import('./counter-record')
+    .then((m) => m.recordCounters({ dist, scenes: ['meadow-wind'], frames: 100, viewport: { width: 640, height: 360, mobile: false } as Viewport }))
+    .then(() => { console.log('NOON-DONE'); process.exit(0); }, (e: unknown) => { console.log('NOON-FAIL', e); process.exit(1); });
 }

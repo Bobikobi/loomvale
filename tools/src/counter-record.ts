@@ -51,6 +51,20 @@ export const WARM_STEPS = 30;
 export const UNTIL_STEPS = 400;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
+/** scratch: a step's uploads by size and code line, kept for the steps with more than 60 */
+const NAMES = `(() => {
+  const w = window.__game.world, gl = window.__game.game.renderer.gl; Error.stackTraceLimit = 30;
+  let now = [], n = 0; window.__big = [];
+  for (const fn of ['texImage2D', 'texSubImage2D']) { const was = gl[fn]; gl[fn] = function (...a) {
+    const s = a[a.length - 1], o = fn === 'texImage2D' ? 3 : 4, long = a.length >= 9;
+    now.push([fn, long ? a[o] : s && s.width, long ? a[o + 1] : s && s.height, s && s.constructor ? s.constructor.name : 'none', new Error().stack.split('\\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/https?:[^)]*\\/assets\\//, '')).join(' < ')]);
+    return was.apply(this, a); }; }
+  const was = window.__step;
+  window.__step = function (...a) { now = []; const m0 = window.__painted.minuteNow(); const r = was.apply(this, a); n++;
+    if (now.length > 60) { const by = {}; for (const [fn, x, y, k, at] of now) { const key = fn + ' ' + x + 'x' + y + ' ' + k + ' | ' + at.slice(0, 900); by[key] = (by[key] || 0) + 1; }
+      window.__big.push({ step: n, minute: [m0, window.__painted.minuteNow()], uploads: now.length, top: Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 8) }); }
+    return r; };
+  return 1; })()`;
 const READ = '(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()';
 
 const step = (page: Pick<Page, 'eval'>, n = 1): Promise<unknown> => page.eval(`(() => { for (let i = 0; i < ${n}; i++) window.__step(${STEP_MS}); return 1; })()`);
@@ -180,7 +194,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
     const page = await browser.newPage(o.viewport ?? DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
     const loaded = Date.now();
-    await wake(page, local.url, 'core/west-bank', `${query}&hold=${MOVING_HOLDS.join(',')}`);
+    await wake(page, local.url, 'core/west-bank', query);
     const renderer = await page.eval<string>(RENDERER);
     if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new FeelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
     console.log(`[${label}] page loaded in ${((Date.now() - loaded) / 1000).toFixed(0)} s, ${renderer}`);
@@ -226,8 +240,19 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       phases.push(`census ${await page.eval<string>(CENSUS)}`);
       await holdsPlace('before its frames');
       if (!(await page.eval<boolean>(GROUND_IN))) throw new SceneFault(`the scene ${scene.name} did not take: the land in its view is not all loaded (${await page.eval<string>(GROUND_OUT)})`);
+      // scratch: develop's recorder (it reads in the frame) and this branch's, side by side in one page over the same frames
+      const { RECORDER: OLD } = await import('./feel-record-old');
+      await page.eval(OLD.replaceAll('window.__feel ', 'window.__feelOld '));
       await page.eval(RECORDER);
-      await step(page, o.frames + 2);
+      for (const [key, n] of [['ArrowRight', 60], ['ArrowLeft', 60], ['ArrowUp', 30], ['ArrowDown', 30]] as const) {
+        await page.key(key, 'keyDown');
+        for (let i = 0; i < n; i += 5) { await step(page, 5); await sleep(20); }
+        await page.key(key, 'keyUp');
+        await step(page, 20);
+      }
+      console.log('SAME ' + (await page.eval<string>(`(() => { const o = window.__feelOld, f = window.__feel; o.stop = f.stop = true; const n = Math.min(o.t.length, f.t.length), off = []; let worst = 0, nulls = 0, figs = 0;
+        for (let i = 0; i < n; i++) { const a = o.head[i], b = f.head[i]; if (b === null) nulls++; const d = Math.abs(a - b); if (!(d <= 1e-9)) off.push([i, o.pose[i], a, b]); else worst = Math.max(worst, d); if (o.figH[i] !== f.figH[i]) figs++; }
+        return JSON.stringify({ frames: [o.t.length, f.t.length], poses: new Set(f.pose).size, sheets: [...new Set(f.pose.map((p) => p.split('#')[0]))], headsOff: off.length, first: off.slice(0, 3), worst, nulls, figHOff: figs, stand: [o.stand, f.stand], fault: f.rowFault || null, oldFault: o.rowFault || null }); })()`)));
       const cap = await page.eval<Capture>(READ);
       await holdsPlace('after its frames');
       const log = buildLog(cap, { load_avg: 0, screen_h_px: (o.viewport ?? DESKTOP_1080).height, scene: scene.name });
