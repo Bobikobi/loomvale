@@ -1193,8 +1193,6 @@ export class PaintedMount {
   /** the sprites that carry a see-through mask right now, with their mask image and how much of it is on (0..1) */
   /** how much of the object the mask takes at the figure's middle (a rig sets 0 to test that the filter alone changes nothing) */
   seeFade: number = SEE_LOCAL.fade;
-  /** A TRIAL for the pictures the owner picks from, gone with the pick (`seewin=off`, read once; nothing without it): behind leaves the window takes as much of them as behind stone. */
-  seeTrial: string | null = null;
   readonly seeDefault = SEE_LOCAL;
   /** how far (art px) the full-strength capsule stands out from the figure's outline, and the width of the ramp after it; read when the first mask is made, so a rig sets them first */
   seeGrow: number = SEE_LOCAL.grow;
@@ -6809,7 +6807,7 @@ export class PaintedMount {
 
   /** The share of a thing its window takes where it is deepest: one number a sort (see-waist.ts), the picture itself stays whole in the middle. */
   private fadeOf(sort: WindowSort): number {
-    return this.seeTrial === 'off' ? this.seeFade : windowFade(sort, this.seeFade);
+    return windowFade(sort, this.seeFade);
   }
 
   private seeKey(sort: WindowSort): string {
@@ -7622,6 +7620,5 @@ export async function mountPainted(raw: Bundle, search: string): Promise<Painted
   mount.setZoomValue(zoom.value);
   mount.zoomAuto = zoom.auto;
   mount.directFrame = new URLSearchParams(search).get('reduce') === '0';
-  mount.seeTrial = q.get('seewin');
   return mount;
 }
