@@ -78,7 +78,7 @@ function rig() {
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: T0 }, room: undefined as unknown, wakeHeld: undefined as number | undefined,
     entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, fellAfterHop: null, lift: 0, look: 'right', auto: null as object | null,
-    kept: undefined as unknown, puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, playClip: () => false, fallDown: nothing,
+    kept: undefined as unknown, puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, playClip: () => false, figureIsClipFigure: () => true, fallDown: nothing,
     target: () => ({ label: 'test', tile: [13, 12], run: () => { played.a++; } }),
     throwNow: (aim: readonly number[], _kind: string, power: number) => { played.b++; played.power = power; played.aim = aim; },
     cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } }, packs: undefined as unknown,
