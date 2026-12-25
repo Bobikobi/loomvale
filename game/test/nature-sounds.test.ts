@@ -130,7 +130,8 @@ describe('thunder', () => {
     for (const strike of sequence(12)) {
       expect(flashAt(strike, strike.atMs - 1)).toBe(0);
       expect(flashAt(strike, strike.atMs)).toBeGreaterThan(0);
-      expect(strike.soundAtMs - strike.atMs).toBeCloseTo(strike.distanceMetres * 1_000 / 343);
+      expect(strike.soundAtMs - strike.atMs - strike.leadMs).toBeCloseTo(strike.distanceMetres * 1_000 / 343);
+      if (strike.leadMs > 0) continue;
       const last = lightningStrokes(strike).at(-1)!;
       expect(strike.atMs + last.offsetMs + last.durationMs).toBeLessThan(strike.soundAtMs);
     }
@@ -165,6 +166,7 @@ describe('lightning', () => {
         counts.add(strokes.length);
         let previous: number | undefined;
         for (const { offsetMs, durationMs } of strokes) {
+          if (next.leadMs > 0 && offsetMs <= next.leadMs) previous = undefined;
           if (previous !== undefined) {
             const gap = offsetMs - previous;
             expect(gap).toBeGreaterThanOrEqual(50);
@@ -183,6 +185,28 @@ describe('lightning', () => {
       }
     }
     expect(counts).toEqual(new Set([1, 2, 3, 4]));
+  });
+
+  test('the nearest strike, 50 m off: two faint flickers, the bright stroke, then its thunder at once, and no flash limit broken', () => {
+    let seen = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      const drawn = nextThunderStrike(seed, THUNDER_CHARGE, 0)!;
+      if (drawn.leadMs === 0) continue;
+      seen++;
+      const at = { ...drawn, distanceMetres: 50, soundAtMs: drawn.atMs + drawn.leadMs + thunderDelayMs(50) };
+      const strokes = lightningStrokes(at);
+      for (const { durationMs } of strokes) expect(durationMs).toBeGreaterThan(20);
+      const [first, second, bright] = strokes;
+      expect([first!.offsetMs, bright!.offsetMs]).toEqual([0, at.leadMs]);
+      expect(second!.lift).toBeLessThan(bright!.lift / 4);
+      const blow = at.soundAtMs - at.atMs - bright!.offsetMs;
+      expect(blow).toBeGreaterThan(0);
+      expect(blow).toBeLessThan(200);
+      strokes.forEach((s, i) => { if (i >= 3) expect(s.offsetMs - strokes[i - 3]!.offsetMs - strokes[i - 3]!.durationMs).toBeGreaterThan(1_000); });
+      expect(flashAt(at, at.atMs + 12, false, true)).toBe(0);
+      expect(flashAt(at, at.atMs + at.leadMs + 12, false, true)).toBe(0);
+    }
+    expect(seen).toBeGreaterThan(400 / 14 / 2);
   });
 
   test.each([

@@ -1,4 +1,4 @@
-import { nextThunderStrike, SHELTERED_STORM_LEVEL, STRIKE_DISTANCE, THUNDER_CHARGE, thunderDelayMs, type ThunderStrike } from './audio/nature-schedule';
+import { nextThunderStrike, SHELTERED_STORM_LEVEL, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from './audio/nature-schedule';
 import { falloff } from './audio/spatial';
 import { seeded } from './flicker';
 import look from './lightning-look.json';
@@ -10,7 +10,9 @@ const MAX_STROKES = 4;
 const MAX_CONTINUOUS_STEP_MS = 1_000;
 const MIN_STROKE_GAP_MS = 50;
 const MAX_STROKE_GAP_MS = 400;
-const MAX_STROKE_MS = Math.floor(thunderDelayMs(STRIKE_DISTANCE[0])) - (MAX_STROKES - 1) * MAX_STROKE_GAP_MS;
+const MAX_STROKE_MS = 110;
+/** The two faint flickers that lead up to the nearest strike: when the second comes, as a share of the lead, and how bright they are beside the stroke. */
+const FLICKER = { second: [0.35, 0.6], lift: 0.16 } as const;
 
 interface Stroke {
   offsetMs: number;
@@ -18,16 +20,22 @@ interface Stroke {
   lift: number;
 }
 
-/** The onset gaps are seeded. Four strokes span over a second even from the first stroke's end. */
+/** The onset gaps are seeded. Four strokes span over a second even from the first stroke's end, and so do the nearest strike's two flickers and its one or two strokes. */
 export function lightningStrokes(strike: ThunderStrike): Stroke[] {
   const draw = seeded(strike.seed ^ 0x1a43b7e1);
-  const count = 1 + Math.floor(draw() * MAX_STROKES);
+  const drawn = 1 + Math.floor(draw() * MAX_STROKES);
+  const count = strike.leadMs > 0 ? Math.min(2, drawn) : drawn;
   const strokeMs = Math.min(look.strokeMs, MAX_STROKE_MS);
   const safeGap = count === MAX_STROKES ? Math.ceil((FLASH_WINDOW_MS + strokeMs + 1) / (MAX_STROKES - 1)) : MIN_STROKE_GAP_MS;
   const minGap = Math.max(safeGap, Math.min(MAX_STROKE_GAP_MS, look.minGapMs));
   const maxGap = Math.max(minGap, Math.min(MAX_STROKE_GAP_MS, look.maxGapMs));
   const strokes: Stroke[] = [];
-  let offsetMs = 0;
+  let offsetMs = strike.leadMs;
+  if (strike.leadMs > 0) {
+    const [from, to] = FLICKER.second;
+    const second = strike.leadMs * (from + seeded(strike.seed ^ 0x51f0a3c9)() * (to - from));
+    for (const at of [0, second]) strokes.push({ offsetMs: at, durationMs: strokeMs * look.minStrokeScale, lift: FLICKER.lift });
+  }
   for (let index = 0; index < count; index++) {
     const gap = minGap + Math.floor(draw() * (maxGap - minGap + 1));
     strokes.push({
@@ -62,6 +70,8 @@ interface ActiveStrike {
   strokes: Stroke[];
   started: number;
   flash: boolean;
+  /** its thunder has come */
+  rolled: boolean;
 }
 
 /** The game clock picks the strike. The same real-time timeline drives its strokes and sound. */
@@ -98,7 +108,7 @@ export class LightningClock {
       if (charge >= THUNDER_CHARGE) {
         const strokes = lightningStrokes(next);
         const flash = !reducedMotion && now >= this.flashAfter;
-        this.active = { strike: next, strokes, started: now, flash };
+        this.active = { strike: next, strokes, started: now, flash, rolled: false };
         struck = next;
         const last = strokes.at(-1)!;
         if (flash) this.flashAfter = now + last.offsetMs + last.durationMs + FLASH_WINDOW_MS;
@@ -109,8 +119,13 @@ export class LightningClock {
     if (reducedMotion) active.flash = false;
     const { strike, strokes, started } = active;
     const strikeTime = strike.atMs + (now - started);
-    if (strikeTime >= strike.soundAtMs) {
+    if (!active.rolled && strikeTime >= strike.soundAtMs) {
       this.rolls++;
+      active.rolled = true;
+    }
+    // the nearest strike's thunder comes while it still flashes
+    const last = strokes.at(-1)!;
+    if (active.rolled && strikeTime >= strike.atMs + last.offsetMs + last.durationMs) {
       this.active = undefined;
       return { lift: 0, struck };
     }

@@ -1,3 +1,4 @@
+import { THUNDER_METRES } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -107,7 +108,9 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
 
 /** How charged the air is when it begins to thunder (air.ts `charge`, 0 to 1): inside a storm's own rain, never in a plain one, however hard it falls. The region cards' `storm.from`. */
 export const THUNDER_CHARGE = 0.5;
-export const STRIKE_DISTANCE = [450, 2_200] as const;
+export const STRIKE_DISTANCE = THUNDER_METRES;
+/** One strike in so many falls right on her, up to so many metres away. Its light and its sound come nearly together, so it is led up to: a faint flicker and the crackle, this long before the blow, ms. */
+export const NEAREST = { oneIn: 14, metres: 150, leadMs: 1_300 } as const;
 /** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
 export const SHELTERED_STORM_LEVEL = 0.25;
 const SOUND_METRES_PER_SECOND = 343;
@@ -120,6 +123,8 @@ export interface ThunderStrike {
   soundAtMs: number;
   seed: number;
   distanceMetres: number;
+  /** From the first faint flicker to the bright stroke, ms: 0 but for the nearest. */
+  leadMs: number;
   pan: number;
 }
 
@@ -132,12 +137,16 @@ export function nextThunderStrike(seed: number, charge: number, afterMs: number)
     const draw = seeded(strikeSeed);
     const atMs = index * STRIKE_SLOT_MS + 20_000 + Math.floor(draw() * STRIKE_JITTER_MS);
     const [near, far] = STRIKE_DISTANCE;
-    const distanceMetres = Math.round(near + draw() * (far - near));
+    const where = draw() * NEAREST.oneIn;
+    const nearest = where < 1;
+    const distanceMetres = Math.round(nearest ? near + where * (NEAREST.metres - near) : NEAREST.metres + 1 + (where - 1) / (NEAREST.oneIn - 1) * (far - NEAREST.metres - 1));
+    const leadMs = nearest ? NEAREST.leadMs : 0;
     return {
       atMs,
-      soundAtMs: atMs + thunderDelayMs(distanceMetres),
+      soundAtMs: atMs + leadMs + thunderDelayMs(distanceMetres),
       seed: strikeSeed,
       distanceMetres,
+      leadMs,
       pan: (draw() * 2 - 1) * 0.6,
     };
   };

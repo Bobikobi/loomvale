@@ -3,10 +3,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
 
-import { nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
+import { NEAREST, nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
 import { PACE, pickTake, REACH_METRES, reachOf, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
 
-const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, pan: 0.3 });
+const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, leadMs: distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0, pan: 0.3 });
 const row = (file: string, weight: ThunderTake['weight'], lead?: number): ThunderTake => ({ file, weight, gain: 1, lead });
 const TEAR = THUNDER_TAKES[0]!;
 
@@ -74,7 +74,7 @@ test('with one take of a reach another follows it, and a lone take is all there 
 });
 
 test('the farther a strike, the quieter and duller, and its own seed sets its pace and the length of its roll', () => {
-  const [close, middle, far] = [450, 1_200, 2_200].map((m) => thunderShape(strike(m)));
+  const [close, middle, far] = [60, 1_200, 2_200].map((m) => thunderShape(strike(m)));
   expect(close!.level).toBeGreaterThan(middle!.level);
   expect(middle!.level).toBeGreaterThan(far!.level);
   expect(close!.cutoff).toBeGreaterThan(middle!.cutoff);
@@ -140,12 +140,12 @@ test('the blow comes when the sound of the strike does, and what crackles before
   sound.near();
   await settled();
   for (const seed of [1, 2, 3]) {
-    const { at, playbackRate } = (sound.strike(strike(480, seed)), started.at(-1)!);
-    // the crackle starts with the flash, or within a third of a second of it, and the blow is where the distance puts it
+    const { at, playbackRate } = (sound.strike(strike(50, seed)), started.at(-1)!);
+    // the crackle starts with the first faint flicker, or within a third of a second of it, and the blow is where the distance puts it
     expect(at).toBeGreaterThanOrEqual(100);
     expect(at).toBeLessThan(100.34);
-    expect(at + 1.3 / playbackRate.value).toBeGreaterThanOrEqual(100 + 480 / 343 - 0.001);
-    expect(at + 1.3 / playbackRate.value).toBeLessThan(100 + 480 / 343 + 0.1);
+    expect(at + 1.3 / playbackRate.value).toBeGreaterThanOrEqual(101.3 + 50 / 343 - 0.001);
+    expect(at + 1.3 / playbackRate.value).toBeLessThan(101.3 + 50 / 343 + 0.12);
   }
 });
 

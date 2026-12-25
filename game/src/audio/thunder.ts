@@ -4,13 +4,13 @@
  * silently, its flash and all else as ever.
  */
 import { seeded } from '../flicker';
-import { STRIKE_DISTANCE, thunderDelayMs, type ThunderStrike } from './nature-schedule';
+import { NEAREST, STRIKE_DISTANCE, thunderDelayMs, type ThunderStrike } from './nature-schedule';
 import { falloff } from './spatial';
 
 /** What a strike is from here: right on the player, close by, near, or far off. */
 export type ThunderReach = 'nearest' | 'close' | 'near' | 'far';
-/** Up to how many metres each reach goes; a strike falls evenly anywhere in STRIKE_DISTANCE, so about one in sixteen is a nearest one. */
-export const REACH_METRES = { nearest: 560, close: 950, near: 1_500, far: Infinity } as const satisfies Record<ThunderReach, number>;
+/** Up to how many metres each reach goes; `NEAREST` (nature-schedule.ts) says how rare the nearest is, and the rest fall evenly over what is left. */
+export const REACH_METRES = { nearest: NEAREST.metres, close: 700, near: 1_400, far: Infinity } as const satisfies Record<ThunderReach, number>;
 export const THUNDER_REACH = Object.keys(REACH_METRES) as readonly ThunderReach[];
 export const reachOf = (metres: number): ThunderReach => THUNDER_REACH.find((reach) => metres <= REACH_METRES[reach])!;
 
@@ -99,7 +99,7 @@ export class ThunderSound {
     this.loaded.push({ ...take, buffer: await this.context.decodeAudioData(await answer.arrayBuffer()) });
   }
 
-  /** The strike flashes now: its blow is laid where its sound arrives, and what crackles before it starts that much sooner, at the flash itself for the nearest. */
+  /** The strike flashes now: its blow is laid where its sound arrives, and what crackles before it starts that much sooner, with the first faint flicker for the nearest. */
   strike(strike: ThunderStrike): void {
     const take = pickTake(strike, this.loaded, this.last);
     if (!take) return;
@@ -120,7 +120,7 @@ export class ThunderSound {
       this.waiting.delete(source);
       for (const node of [source, air, gain, pan]) node.disconnect();
     };
-    const at = this.context.currentTime + Math.max(0, thunderDelayMs(strike.distanceMetres) / 1_000 - (take.lead ?? 0) / rate);
+    const at = this.context.currentTime + Math.max(0, (strike.leadMs + thunderDelayMs(strike.distanceMetres)) / 1_000 - (take.lead ?? 0) / rate);
     const fade = at + roll * take.buffer.duration / rate;
     gain.gain.setTargetAtTime(0, fade, ROLL_FADE);
     this.waiting.set(source, at);
