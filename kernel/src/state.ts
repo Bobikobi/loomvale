@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.63.0';
+export const KERNEL_VERSION = '0.66.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -33,6 +33,9 @@ export const ONE_SKY_KERNEL = '0.61.0';
 
 /** The first kernel where a find put down and picked up again is still at stake on the walk (G33): a fall after it takes what an older log kept (a replay break). */
 export const FIND_DOWN_KERNEL = '0.63.0';
+
+/** The first kernel where a den predator's hunt ends a step out of its reach: an older log was bitten from wherever the walk went (a replay break). */
+export const DEN_HUNT_KERNEL = '0.64.0';
 
 /** Same list as the schema's ATTRIBUTES (a test keeps them equal); kept here so the kernel needs no runtime import. */
 export const ATTRIBUTES = ['might', 'senses', 'agility', 'luck', 'stamina', 'spirit'] as const;

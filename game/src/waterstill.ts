@@ -14,7 +14,7 @@ import { groundLightOf, waterHold, waterHoldTwilight, sparkleOf, warmthOf, type 
 import { burnOf } from './fogform';
 import { SWEEP } from './painted-shine-core';
 import { baseLumaPixels, fieldPixels, fillEdge, rampPixels, waterFieldOf, type Footprint, type WaterField } from './waterfield';
-import { addMissedWater, seamPixels, toneAtScene } from './waterseam';
+import { addMissedWater, fadeTone, growToShore, seamPixels, toneAtScene } from './waterseam';
 
 /**
  * The side of one effect cell in scene px: one pixel of the plate, which is one art pixel of the painting. The screen's own number
@@ -26,7 +26,12 @@ export const STILL_CELL = 1;
 export type StillNumbers = {
   streak: { along: number; across: number; speed: number; dark: number; light: number; darkMul: number; lightAdd: number; fromShore: readonly [number, number] };
   depth: { drop: number; from: number; to: number; deep: number; lift: number; liftTo: number; turn: number; bands: number; pull: { to: number; k: number; max: number }; glare: { from: number; k: number; max: number } };
-  foam: { lo: number; hi: number; period: number; wave: number; cut: number; add: number; lace: number };
+  /** `clear`: the plate's blue over its red (0 to 1) from which the foam shows at all, and from which it is whole: on murky shallows it stood as white crumbs in the middle of the sand's own colour */
+  foam: { lo: number; hi: number; period: number; wave: number; cut: number; add: number; clear: readonly [number, number] };
+  /** a small body (a pool, a stream) has no swell: the foam fades in over these strengths of the body (the ramp's green, 0 to 1: the valley's pool .10, its stream .13, its river and lake .70) */
+  small: readonly [number, number];
+  /** the dashes of light need water that moves: they fade in between the pool's strength, which has none, and the stream's, which keeps them */
+  flow: readonly [number, number];
   wet: { width: number; mul: number; thing: number; thingMul: number };
   /** the light's dashes: cell length along the gust, share of cells lit, length range, drift in art px a second, strength, life period in seconds */
   dash: { cell: number; prob: number; minLen: number; maxLen: number; speed: number; add: number; period: number };
@@ -34,6 +39,12 @@ export type StillNumbers = {
   patch: { scale: number; speed: number; cut: number; mul: number; lift: number; soft: number };
   /** where the effect cells start against the plate's pixels, in scene px: 0, so a cell's edge is a pixel's edge (1.333 until 05.12, which put every cell edge one screen px off the painting's) */
   grid: { x: number; y: number };
+  /** the layer's work fades in over these texels from the bank */
+  edge: readonly [number, number];
+  /** what the foam and the dashes keep of their light in the dark: `k` where the ground light's mean is under `from`, all of it from `to` */
+  night: { k: number; from: number; to: number };
+  /** the shallows in the dark: see STILL.shore */
+  shore: { lift: number; to: number; tint: readonly [number, number, number]; mix: number; clear: readonly [number, number]; line: number; edge: number; luma: readonly [number, number]; lineTo: readonly [number, number] };
   /** the darks never push the painting under this encoded brightness (0 to 1, after the hour's light): where it is already that dark they leave it */
   floor: number;
   /** the most the darks may take off at one pixel, in L* (the references' deepest step is 16.24): read from the painting's own brightness, the hour's light and the shade */
@@ -54,13 +65,21 @@ export const STILL: StillNumbers = {
     /** order v11b: the bright water of the high sun (uNoon, the sun's elevation: 0 at 17:30, 1 at 13:00) takes `k` of the L* it has above `from` off, at most `max` L* (the owner's pond at 13:00 is 5.3 L* lighter than the reference's; the evening is under `from` and untouched).
      * One shift for the whole body, so the depth ramp's shore-to-deep step (bar D1) does not move. */
     glare: { from: 42, k: 0.3, max: 3 } },
-  /** the foam: width (breathing between lo and hi), the period of the breath, coverage noise cut, strength of the light it adds, lace one pixel out */
-  foam: { lo: 0.9, hi: 2.1, period: 3.2, wave: 0.011, cut: 0.71, add: 0.4, lace: 0.55 },
+  /** the foam: width (breathing between lo and hi), the period of the breath, coverage noise cut, strength of the light it adds */
+  foam: { lo: 0.9, hi: 2.1, period: 3.2, wave: 0.011, cut: 0.64, add: 0.4, clear: [0.02, 0.18] as const },
+  small: [0.2, 0.5],
+  flow: [0.105, 0.12],
   /** the wet band: its width behind the foam and round things, and what it leaves of the light */
   wet: { width: 2.2, mul: 0.93, thing: 2, thingMul: 0.93 },
   dash: { cell: 9, prob: 0.09, minLen: 2, maxLen: 6, speed: 1.2, add: 0.22, period: 6 },
   patch: { scale: 22, speed: 0.5, cut: 0.5, mul: 0.98, lift: 0.03, soft: 0.1 },
   grid: { x: 0, y: 0 },
+  edge: [0.5, 2],
+  night: { k: 0.22, from: 0.3, to: 0.6 },
+  /** the night's shore (nightOf): the water's first `to` art px from the bank are `lift` L* lighter and turn to `tint` by `mix`, only where the painting is `clear` (its blue over its red, 0 to 1), so the light
+   * ends in the shallows and not on wet sand. The wave the painter drew at the bank (its luma in `luma`, up to `lineTo` art px off) gets `line` L* more: THE number of a brighter or a darker line.
+   * Where the water's field ends, across the painted wave, it gets `edge` at most: with 14 there the field's own steps showed as a torn edge. */
+  shore: { lift: 11, to: 14, tint: [0.5, 1.02, 1.16], mix: 0.8, clear: [-0.16, 0.04], line: 14, edge: 7, luma: [0.62, 0.72], lineTo: [2, 5] },
   /** encoded brightness 0.126 is L* 12; the margin is for the light the estimate leaves out (normal map, a cast shadow) */
   floor: 0.19,
   maxStep: 11,
@@ -73,6 +92,9 @@ export const STILL: StillNumbers = {
  * (`rim` above the mean round it) is drawn down to that mean in the darks pass. The soft tone shift of the cut stays.
  */
 export const OUTLINE_LIFT = { lo: 0.28, hi: 0.36, reach: [2, 5, 8], clear: 4, rim: 0.08, k: 1.0 } as const;
+
+/** within this many texels of the bank the outline and the distances are read smoothly (the foam's widest reach and a texel) */
+export const RIM = 5;
 
 /** the fragment shader of both passes; `uPass` 0 writes the darks (a multiplier), 1 the lights (an addend) */
 export function stillFs(S: StillNumbers): string {
@@ -113,7 +135,8 @@ export function stillFs(S: StillNumbers): string {
     } else {
     m = max(m, pow(max(1.0 - ${S.maxStep.toFixed(1)} / lcube, 0.0), 3.0 / 2.2));
     darkOut = vec3(m) * uHold;
-    }`;
+    }
+    darkOut = mix(vec3(1.0), darkOut, soft);`;
   return `
 #pragma phaserTemplate(shaderName)
 precision highp float;
@@ -128,12 +151,12 @@ uniform float uNoon; // 0 below sun elevation .5, 1 from .75 (fogform.ts burnOf)
 uniform vec2 uSize;
 uniform vec2 uGrid;
 uniform float uFieldCell; // scene pixels per baked texel
-uniform vec4 uSmooth; // scene.json water.smooth: a box in scene pixels (x0, y0, x1, y1) where the effect's outline is cut at scene resolution, not by the baked texel's block; empty = nowhere
 uniform float uArt; // scene pixels per effect cell
 uniform float uTime;
 uniform float uPass;
 uniform vec2 uWind;
 uniform vec3 uLight;
+uniform float uNightK;
 uniform vec3 uHold; // look.ts waterHold: the excess of the night's colour taken back off the water (1 by day)
 uniform vec3 uSun;
 uniform vec2 uL;
@@ -201,12 +224,14 @@ void main () {
   vec2 uvCell = unitUv((centre - offset) / uSize);
   vec4 fd = texture2D(uField, uvA);
   float ident = uPass < 0.5 ? 1.0 : 0.0;
-  if (centre.x >= uSmooth.x && centre.x < uSmooth.z && centre.y >= uSmooth.y && centre.y < uSmooth.w) {
-    // inside the box the outline is the 0.5 level of the water's coverage taken smoothly over the texels round the cell (a cubic B-spline over 4 x 4),
-    // so a stair of blocks reads as the slope it stands for; the distances and the tone are the water texels' own, weighted the same way (a corner the stair cut off takes its nearest water texel's)
-    vec2 pf = centre / uFieldCell - 0.5;
-    vec2 pi = floor(pf);
-    vec2 ff = pf - pi;
+  // at the waterline the outline is the 0.5 level of the water's coverage taken smoothly over the texels round the cell (a cubic B-spline over 4 x 4), so a stair of blocks
+  // reads as the slope it stands for; the distances are the water texels' own, weighted the same way (a corner the stair cut off takes its nearest water texel's). Away from the bank a texel speaks for itself
+  vec2 pf = centre / uFieldCell - 0.5;
+  vec2 pi = floor(pf);
+  vec2 ff = pf - pi;
+  bool rim = fd.a >= 0.5 ? fd.b * 255.0 / 4.0 < ${RIM.toFixed(1)}
+    : max(max(texture2D(uField, (pi + vec2(0.5, 0.5)) / uGrid).a, texture2D(uField, (pi + vec2(1.5, 0.5)) / uGrid).a), max(texture2D(uField, (pi + vec2(0.5, 1.5)) / uGrid).a, texture2D(uField, (pi + 1.5) / uGrid).a)) >= 0.5;
+  if (rim) {
     float cov = 0.0;
     vec4 acc = vec4(0.0);
     float top = -1.0;
@@ -228,6 +253,8 @@ void main () {
   float dS = fd.r * 255.0 / 4.0;
   float dT = fd.g * 255.0 / 4.0;
   float dA = fd.b * 255.0 / 4.0;
+  float soft = smoothstep(${S.edge[0].toFixed(1)}, ${S.edge[1].toFixed(1)}, dS); // what the layer does fades out to the painting's own colour at the bank, so its outline draws no line
+  float hour = mix(${S.night.k.toFixed(2)}, 1.0, smoothstep(${S.night.from.toFixed(2)}, ${S.night.to.toFixed(2)}, (uLight.x + uLight.y + uLight.z) / 3.0)); // the foam and the dashes give back less light than the water's own share once the day is gone
   float t = uTime;
   vec2 W = uWind;
   vec2 X = vec2(-W.y, W.x);
@@ -243,9 +270,18 @@ void main () {
   // foam: the width breathes on a swell that rolls along the shore; broken by a noise along it
   float swell = 0.5 + 0.5 * sin(TAU * (t / ${S.foam.period.toFixed(2)} + dot(a, vec2(1.0, 0.8)) * ${S.foam.wave.toFixed(4)}));
   float width = ${S.foam.lo.toFixed(2)} + ${(S.foam.hi - S.foam.lo).toFixed(2)} * swell;
-  float nf = vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1);
-  float broken = nf > ${S.foam.cut.toFixed(2)} - 0.1 * (swell - 0.5) ? 1.0 : 0.0;
-  float foam = (dS <= width ? 1.0 : (dS <= width + 1.0 ? ${S.foam.lace.toFixed(2)} : 0.0)) * broken;
+  // a coarse noise places the patches and a fine one tears them; the edges are soft and cut into three tones, so a patch is not a block
+  // past the foam's reach it is 0 whatever the noises say, so they are worked out only within it
+  float foam = 0.0;
+  if (dS < width + 1.0) {
+    float nf = 0.6 * vnoise(a * 0.42 + vec2(0.0, t * 0.11) + 5.1) + 0.4 * vnoise(a * 0.95 + vec2(31.0, t * 0.17));
+    foam = (1.0 - smoothstep(width - 0.2, width + 1.0, dS)) * smoothstep(${S.foam.cut.toFixed(2)} - 0.08, ${S.foam.cut.toFixed(2)} + 0.08, nf + 0.1 * (swell - 0.5));
+    foam = floor(foam * 3.0 + 0.5) / 3.0;
+  }
+  float strength = uRamp > 0.5 ? texture2D(uBody, uvA).g : 1.0;
+  float open = smoothstep(${S.small[0].toFixed(2)}, ${S.small[1].toFixed(2)}, strength); // on a narrow bank the foam reads as crumbs
+  float flow = smoothstep(${S.flow[0].toFixed(3)}, ${S.flow[1].toFixed(3)}, strength);
+  foam *= open;
   float wetS = (dS > width && dS <= width + ${S.wet.width.toFixed(1)}) ? 1.0 : 0.0;
   float wetT = 1.0 - smoothstep(${(S.wet.thing - 1).toFixed(1)}, ${(S.wet.thing + 1.5).toFixed(1)}, dT); // round 16: the wet band round a thing fades over 2.5 art px instead of ending on a step
   // patches: slow broad noise cut into steps, carried by the gust; the deeper part takes a little light off, the shallower part gives a little back
@@ -263,7 +299,8 @@ void main () {
   float perpA = pnL.x * LsL.y - pnL.y * LsL.x;
   float laneD = 1.0 - smoothstep(10.0, 16.0, abs(perpA) * uSize.y / uArt);
   // the painting's brightness here as the seam band leaves it (waterseam.ts): the light water drawn down to the dark tone is judged, for its floor and its depth, as the dark water it now is
-  float toneY = dot(texture2D(uTone, utc).rgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 tone0 = texture2D(uTone, utc).rgb;
+  float toneY = dot(tone0, vec3(0.2126, 0.7152, 0.0722));
   float litD = texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0;
   float markK = mix(1.0, max(max(laneD, 1.0 - smoothstep(4.0, 8.0, dA)), 0.2 * smoothstep(0.30, 0.40, litD)), uMarks); // round 14: open bright water keeps a fifth of the marks, the lane and the edges all of them
   vec2 dq = vec2(a.x - W.x * t * ${S.dash.speed.toFixed(2)}, a.y);
@@ -273,7 +310,7 @@ void main () {
   float doff = floor(hash(vec2(dcx, dq.y) + 17.3) * (${S.dash.cell.toFixed(1)} - dlen + 1.0));
   float dpos = dq.x - dcx * ${S.dash.cell.toFixed(1)};
   float dlife = sin(TAU * (t / ${S.dash.period.toFixed(1)} + hash(vec2(dcx, dq.y) + 5.5)));
-  float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid;
+  float dash = (dh < ${S.dash.prob.toFixed(3)} * laneK * markK && dpos >= doff && dpos < doff + dlen && dlife > 0.2 ? 1.0 : 0.0) * sMid * flow;
   float shade = texture2D(uShade, uvCell).a; // the quad's own copy of the shadows (a unit's, or the whole land's)
   float dim = 1.0 - 0.8 * uFade / 0.45 * shade;
   float rip = ripple(a, t, W) * uDark * sMid * (1.0 - smoothstep(0.30, 0.40, litD)); // round 14: only on water darker than about L* 35
@@ -320,13 +357,23 @@ ${DARK}
   vec3 glint = vec3(mean3) + (uSun - vec3(mean3)) * mix(0.25, 0.9, uMarks);
   // a dash is lighter than the water it lies on by about the same share on dark water as on bright: what it adds follows the painting's brightness here (on the dark bone-moor water the flat add read as snow)
   float keep = clamp(0.15 + 1.4 * texture2D(uBase, uvA).r * toneY * (uLight.x + uLight.y + uLight.z) / 3.0, 0.0, 1.0);
-  vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * foam) * dim;
+  vec3 pf0 = texture2D(uPlate, uvCell).rgb;
+  foam *= smoothstep(${S.foam.clear[0].toFixed(2)}, ${S.foam.clear[1].toFixed(2)}, pf0.b - pf0.r);
+  vec3 add = uLight * (${S.streak.lightAdd.toFixed(3)} * lightS + (${S.dash.add.toFixed(3)} * hour * dash + ${S.patch.lift.toFixed(3)} * liftP) * keep + ${S.foam.add.toFixed(3)} * hour * foam) * dim;
   // the lane's dashes take the hour's sun colour by half (a dash on the sun's road is the sun's light)
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.5 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uLane;
   add += uLight * (uSun / max(mean3, 0.001) - 1.0) * 0.9 * ${S.dash.add.toFixed(3)} * dash * keep * dim * uMarks; // darkmarks: the dash is the sun's colour
-  if (rip > 0.0) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
+  vec3 own0 = pf0 * tone0; // the water's own colour, as the seam band leaves it
+  if (rip > 0.0) add += own0 * uLight * (pow(1.0 + rip / lcR, 3.0 / 2.2) - 1.0) * dim; // lighter ripples: the water's own colour, brighter by rip L*
   // order v11: the shallows are the lightest part of a body: the bank's own distance (not what stands in the water, round 16's ring) lifts the water's own colour by lift L* x the body's strength, fading out over the first liftTo art px
-  if (uRamp > 0.5) add += texture2D(uPlate, uvCell).rgb * texture2D(uTone, utc).rgb * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + texture2D(uBody, uvA).g) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim;
+  if (uRamp > 0.5 && uNightK > 0.0) {
+    // the night's shore (STILL.shore): the day's lift would leave the shallows as dark as the deep; the band takes the night's own blue and the painted wave a little light. Through dusk the one turns into the other
+    float pl = dot(pf0, vec3(0.2126, 0.7152, 0.0722));
+    float up = ${S.shore.lift.toFixed(1)} * (0.5 + strength) * (1.0 - smoothstep(0.0, ${S.shore.to.toFixed(1)}, dS)) * smoothstep(${S.shore.clear[0].toFixed(2)}, ${S.shore.clear[1].toFixed(2)}, pf0.b - pf0.r);
+    up += mix(${Math.min(S.shore.edge, S.shore.line).toFixed(1)}, ${S.shore.line.toFixed(1)}, soft) * smoothstep(${S.shore.luma[0].toFixed(2)}, ${S.shore.luma[1].toFixed(2)}, pl) * (1.0 - smoothstep(${S.shore.lineTo[0].toFixed(1)}, ${S.shore.lineTo[1].toFixed(1)}, dS)) * step(2.0, dT);
+    float day = ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) * soft;
+    add += mix(own0, vec3(${S.shore.tint.map((v) => v.toFixed(2)).join(', ')}) * pl, ${S.shore.mix.toFixed(2)} * uNightK) * uLight * (pow(1.0 + mix(day, up, uNightK) / lcR, 3.0 / 2.2) - 1.0) * dim;
+  } else if (uRamp > 0.5) add += own0 * uLight * (pow(1.0 + ${S.depth.lift.toFixed(2)} * (0.5 + strength) * (1.0 - smoothstep(1.0, ${S.depth.liftTo.toFixed(1)}, dS)) / lcR, 3.0 / 2.2) - 1.0) * dim * soft;
   // the cut's own dark outline (see OUTLINE_LIFT): a pixel of the painting darker than the outline's luma is lifted to the water round it, as the band leaves that water. The darks can only take light off, so the lift is an addend, lit as the ripples are
   {
     vec3 p0 = texture2D(uPlate, utc).rgb;
@@ -357,6 +404,7 @@ ${DARK}
   }
   add += fire * (0.35 + 1.6 * uSparkle) * (0.4 + 0.9 * road) * 0.5 * glint * dim * sMid;
   add += uSun * uWarm * road * 0.03 * dim * sMid;
+  if (uDash > 0.0) { // no sun, no sweep: every term below is times uDash
   // One short dash to a cell, drifting as it fades. Its phase follows the camera relative to the cell's centre, with y counted down from the top of the plate.
   vec2 dashSize = vec2(30.0, 16.0);
   vec2 dc = floor(a / dashSize);
@@ -374,7 +422,8 @@ ${DARK}
   vec2 into = vec2(texture2D(uField, uvA + vec2(near.x, 0.0)).r - texture2D(uField, uvA - vec2(near.x, 0.0)).r, texture2D(uField, uvA + vec2(0.0, near.y)).r - texture2D(uField, uvA - vec2(0.0, near.y)).r);
   float faces = smoothstep(0.0, 0.5, -dot(normalize(into + 1e-5), normalize(vec2(uL.x, -uL.y))));
   add += foam * faces * uDash * dim * room * 0.25 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
-  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  add += streak * step(hash(dc * 1.9 + turn), 0.48) * sin(3.14159 * life) * uDash * dim * sMid * flow * room * 0.7 * glint / max(max(glint.x, glint.y), max(glint.z, 0.001));
+  }
   gl_FragColor = vec4(add, 1.0);
 }`;
 }
@@ -387,7 +436,7 @@ export interface StillScene {
   width: number;
   height: number;
   /** the land's own factor on the depth ramp (scene.json water.slope), absent = 1 */
-  water?: { slope?: number; smooth?: readonly [number, number, number, number] };
+  water?: { slope?: number };
   objects: readonly { kind: string; river: boolean; x0: number; y0: number; w: number; h: number; sx: number; sy: number }[];
   sheet: { w: number; h: number };
 }
@@ -413,10 +462,13 @@ export function sheetAlphaOf(scene: Pick<StillScene, 'objects' | 'sheet'>, sheet
   };
 }
 
-export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf: PieceAlpha, art: number, plate?: Uint8ClampedArray): WaterField {
+export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf: PieceAlpha, art: number, plate?: Uint8ClampedArray, shore = true): WaterField {
   const mask = new Uint8Array(scene.width * scene.height);
   for (let i = 0; i < mask.length; i++) mask[i] = bedRgba[i * 4 + 1]! >= 128 ? 1 : 0;
-  if (plate) addMissedWater(mask, plate, scene.width, scene.height); // a flat patch of painted water the bed left out (waterseam.ts)
+  if (plate) {
+    addMissedWater(mask, plate, scene.width, scene.height); // a flat patch of painted water the bed left out (waterseam.ts)
+    if (shore) growToShore(mask, plate, scene.width, scene.height); // and the shallows up to the painted shore
+  }
   fillEdge(mask, scene.width, scene.height, BED_EDGE);
   const things: Footprint[] = [];
   scene.objects.forEach((o, k) => {
@@ -427,12 +479,6 @@ export function stillFieldOf(scene: StillScene, bedRgba: Uint8ClampedArray, alph
     things.push({ x0: o.x0, y0: o.y0, w: o.w, h: o.h, opaque });
   });
   return waterFieldOf(mask, scene.width, scene.height, art, things);
-}
-
-/** The box of scene.json water.smooth as the shader reads it (uSmooth): scene px, the rows counted from the bottom as the quad's texture coordinate runs; all zero (nowhere) when the land has none. The shader compares it with the cell centre in the same space (the scene px plus the grid offset), the space the box was measured in. */
-export function smoothBoxOf(scene: Pick<StillScene, 'height' | 'water'>): [number, number, number, number] {
-  const box = scene.water?.smooth;
-  return box ? [box[0], scene.height - box[3], box[2], scene.height - box[1]] : [0, 0, 0, 0];
 }
 
 /** What the still water's passes read, baked once from the whole land (the mount at build, or a streamed land's exporter): the field, the painting's brightness, the depth ramp, and the seam band's tone. */
@@ -460,12 +506,21 @@ export function stillBake(scene: StillScene, bedRgba: Uint8ClampedArray, alphaOf
   const baseRgba = baseLumaPixels(plate, scene.width, scene.height, art, field.w, field.h);
   const rampRgba = rampPixels(field, scene.water?.slope ?? 1);
   // the seam band (waterseam.ts): the multiplier is white where no two painted tones meet on a hard cut, so a land without one draws as before
-  const toned = seamPixels(plate, scene.width, scene.height, art, field.water, field.w, field.h);
+  // looked for in the bed's own water: against the pale shallows of the painted shore the whole bank reads as a cut
+  const own = stillFieldOf(scene, bedRgba, alphaOf, art, plate, false).water;
+  const toned = seamPixels(plate, scene.width, scene.height, art, own, field.w, field.h);
   const tone = toned.seam ? toneAtScene(toned.rgba, toned.fixed, field.w, plate, scene.width, scene.height, art, STILL.grid) : undefined;
+  if (tone) fadeTone(tone, field.water, field.w, art, scene.width, scene.height);
   return { field, any, fieldRgba, baseRgba, rampRgba, seam: toned.seam, tone };
 }
 
 const mulHold = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[0]! * b[0]!, a[1]! * b[1]!, a[2]! * b[2]!];
+
+/** How much of the night's shore shows (STILL.shore): 0 by day, 1 where the ground light's mean is under the night's `from`, in steps of 1/64. */
+export function nightOf(light: readonly [number, number, number]): number {
+  const t = Math.min(1, Math.max(0, ((light[0] + light[1] + light[2]) / 3 - STILL.night.from) / (STILL.night.to - STILL.night.from)));
+  return Math.round((1 - t * t * (3 - 2 * t)) * 64) / 64;
+}
 
 /** What the passes read of the hour: the flat ground light, the sun, its direction, and the glint's and warm road's strengths (the table's `spec` and the sun's warmth). */
 export function stillLightOf(l: GroundLight & { waterTwilight?: [number, number, number]; spec: number; L3: readonly number[]; wind?: { x: number; y: number } }): { light: [number, number, number]; hold: [number, number, number]; sun: [number, number, number]; dir: [number, number]; wind: [number, number]; sparkle: number; warm: number; noon: number; lane: number } {

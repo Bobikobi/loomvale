@@ -36,7 +36,7 @@ import {
 } from './hunt';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
-import { breathLeft, fallHarm, jumpRule } from './jump';
+import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
@@ -184,8 +184,8 @@ export type Action =
   /** `gait` is how the step was taken (default walk: an old save or client without it reads walk) */
   | { t: 'move'; at: Tile; gait?: Gait }
   /**
-   * jump to `at`, one tile ahead in a straight line or two across a gap of water (DECISIONS.md, 2026-11-22): up at most one level,
-   * down from any height, a little breath, never in the first minute. A fall of two levels or more hurts by its height, four kill (G33).
+   * jump to `at`: from standing one tile ahead or two across a gap of water, from a walk or a run up to two tiles any way (`flightRule`): up at most one level,
+   * down from any height, a little breath, from the first second on. A fall of two levels or more hurts by its height, four kill (G33).
    */
   | { t: 'jump'; at: Tile };
 
@@ -253,7 +253,7 @@ export type GameEvent =
   | { e: 'unpack'; pack: number; index?: number; items: { item: string; qty: number }[] }
   /** a predator noticed the player and a hunt began: once, at the step that starts it; `id` is the predator prop */
   | { e: 'seen'; id: string }
-  /** a hunt ended because the player reached a safe place (G30), not at dawn, in a fall or at a walk-out (G49); `bitten` when it bit at least once */
+  /** a hunt was outrun: the player reached a safe place (G30) or left a den's reach (G34); not an end at dawn, in a fall or at a walk-out (G49). `bitten` when it bit at least once */
   | { e: 'safe'; id: string; bitten: boolean }
   | { e: 'bell'; expedition: string; n: number }
   | { e: 'walked_out'; expedition: string }
@@ -1943,8 +1943,8 @@ function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'
 
 /** G56: travel and action tiles must be reachable by a four-way walk inside the elapsed-time square. */
 /**
- * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `jumpRule`'s, the landing must be a tile a foot can
- * stand on, the first minute after waking is refused, and a jump costs breath. The world acts at the landing as it
+ * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `flightRule`'s, the landing must be a tile a foot can
+ * stand on, and a jump costs breath. The world acts at the landing as it
  * does at the end of a walk (`arrive`), and then the fall: a drop of two levels or more takes health by its height, and
  * one that takes the last of it is a death where the body landed (G33).
  */
@@ -1958,8 +1958,7 @@ function jump(ctx: Ctx, at: Tile): void {
     return;
   }
   if (p.fight != null) refuse('Not during a fight.');
-  if (tick < b.params.jump.first_minute_ms) refuse('You have only just woken. Your legs are not ready to jump.');
-  const hop = jumpRule(b)(p.at, at);
+  const hop = flightRule(b, (x, y) => walkableFor(b, true)(x, y, p))(p.at, at);
   if (!hop.ok) refuse(hop.why);
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
@@ -1982,7 +1981,7 @@ function jump(ctx: Ctx, at: Tile): void {
     fallIfDown(ctx);
     return;
   }
-  if (arrive(ctx, at)) return;
+  if (arrive(ctx, at, jumpGait(from, at, hop.across))) return;
   p.busyUntil = tick + b.params.jump.air_ms;
   if (harm > 0) {
     hurt(ctx, harm, 'fall');
@@ -2034,7 +2033,10 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   } else {
     p.outing ??= { gained: {}, solved: [], visited: [] };
     // past an expedition's last bell the mist walks the player out: nothing wakes under this tile (G49)
-    if (ctx.walkOut === undefined) strike(ctx, before, at, gait);
+    if (ctx.walkOut === undefined) {
+      leaveDen(ctx);
+      strike(ctx, before, at, gait);
+    }
   }
   // a tile that took the last of the health is not entered: the fall below wakes the player elsewhere
   if (!ctx.hurt || p.hp > 0) enterPlaces(ctx, at);
@@ -2140,17 +2142,34 @@ function enterPlaces(ctx: Ctx, at: Tile): void {
 
 /**
  * The player stands somewhere safe (G30): the outing is over, and a hunt ends here. A hunt outrun
- * gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
+ * (here, or out of a den's reach) gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
  * (G32): what was lost before the hunt, or to anything but its bites, stays food's to give back, so
  * stepping in and out of a predator's reach heals nothing. A hunt that ended before (at dawn, in a
  * fall, at a walk-out, or with its predator gone) is over already: nothing is told and nothing given.
  */
 function reachSafety(ctx: Ctx): void {
+  closeOuting(ctx);
+  endHunt(ctx);
+}
+
+/**
+ * A predator with no round keeps its den and is never drawn running, so it hunts only inside its reach: a step out ends
+ * the hunt as an outrun one ends. The ground out there is as wild as before, so the outing goes on (G33).
+ */
+function leaveDen(ctx: Ctx): void {
+  const { b, s } = ctx;
+  const chase = s.player.chase;
+  if (chase === null) return;
+  const h = hazardsOf(b).find((x) => x.id === chase.hazard);
+  if (h && !h.round && distanceTo(s.player.at, h.rect) > h.reach) endHunt(ctx);
+}
+
+/** The hunt under way is outrun: it gives back what its bites took, once, and is told. */
+function endHunt(ctx: Ctx): void {
   const { b, s } = ctx;
   const p = s.player;
   const chase = p.chase;
   p.chase = null;
-  closeOuting(ctx);
   if (chase === null) return;
   const cap = hpCap(b, s);
   const floor = mulDiv(cap, b.params.hazard.predator.refill_bp, 10_000);

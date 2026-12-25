@@ -28,9 +28,9 @@ import { type BoxCard, BoxGl, cardOf } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
-import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
-import { type Standing, FACE_SHARE } from './standing';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
+import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
+import { type Standing, FACE_SHARE, WATER } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
 export const POOL_ART = 4;
@@ -216,6 +216,10 @@ interface CasterTex {
   covered?: Uint8Array;
   /** the place whose covers the raster's mask has taken out already (a steady piece reads its shade share from the covered body, as the fill does) */
   coveredAt?: string;
+  /** a steady piece: the light over it when its texels were filled (pool-casters.ts pieceLevel) */
+  level?: { mean: number; peak: number };
+  /** how much the held texture is turned as a whole in this drawing (turnOf): 1, as it was filled */
+  turn?: number;
 }
 
 /** One caster's contact shade (pool-casters.ts contactShade) as a texture: grey, the share of the lift each texel keeps; `shown` the body's place and the light's turn it was made for. */
@@ -331,6 +335,14 @@ const LUT_MAX = Math.max(FACE_SHARE[2], CASTER_LIGHT.high, CASTER_LIGHT.built.hi
 const LUT_N = Math.ceil(255 * LUT_MAX) + 1;
 /** The steady pieces (PoolCaster.steady) lit again in one frame at most: a safety net for nightfall or a land coming into view, not a pace (a flame's flicker lights none of them). */
 const STEADY_FILLS = 2;
+/** A steady piece that waited this many drawings takes its turn before the ones whose light changed most: one whose shade or cover moved while its light did not waits no longer */
+const STEADY_WAIT = 20;
+/** Under this much light (pieceLevel, 0 to about 1) a held texture is too dark to be turned: it says nothing about how the piece looks lit */
+const DARK_LEVEL = 0.004;
+/** What a waiting piece's texture is turned by: the light over it now against the light it was filled for, at most twice as bright (one stamp more) and never so far that its brightest part passes a light's core. */
+const turnOf = (now: { mean: number }, then: { mean: number; peak: number } | undefined): number => (then === undefined || then.mean < DARK_LEVEL ? 1 : Math.min(now.mean / then.mean, 2, Math.max(1, 1 / then.peak)));
+/** A grey tint of `v`, 0 to 1. */
+const grey = (v: number): number => Math.round(255 * v) * 0x010101;
 /** The steady pieces whose covers alone moved that take their mask back here in one drawing: the others keep the light they have and are first in the next. A piece that throws a shade had its mask back before (the shades' pass) and is not counted. */
 const COVER_LOOKS = 4;
 /** The lift each texel byte gives a pixel through the map's passes (pool-casters.ts liftTable). */
@@ -388,6 +400,8 @@ interface Box extends BoxTexels {
   share?: Uint8Array;
   shareKey?: string;
   clean?: Uint32Array;
+  /** filled from a land whose still water was not read yet: where the box's middle lay on that land, art px (soak) */
+  dry?: readonly [number, number];
 }
 
 /** What `prepare` may spend of one frame, in ms: a quarter of a 60 Hz frame. */
@@ -405,7 +419,7 @@ export class PaintedPool {
   /** each steady piece's shade key (the shades' own keys) as the last frame saw it */
   private readonly shadeSeen = new Map<number, string>();
   private readonly steadyWas = new Map<number, { place: string; light: string; shade: string }>();
-  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
+  readonly counters = { glDraw: 0, boxCard: 0, patchCard: 0, cardBytes: 0, cardTiles: 0, redraw: 0, crop: 0, tint: 0, resize: 0, rasterLaid: 0, frames: 0, fill: 0, casters: 0, casterKept: 0, casterMs: 0, covered: 0, steadyFill: 0, steadyWait: 0, steadyTurned: 0, steadyDark: 0, coverLook: 0, whyNew: 0, whyPlace: 0, whyLight: 0, whyShade: 0, whyOther: 0, placeFrame: 0, placeBounds: 0, placeCovers: 0, placeCoversHer: 0, placeCoversBlade: 0, keepMs: 0, keepCalls: 0, keepSaved: 0, keepChecked: 0, keepWrong: 0, contactFill: 0, contactMs: 0, herFill: 0, herCast: 0, herCastHer: 0, herReuse: 0, shapeChecked: 0, shapeWrong: 0, coverSkip: 0, liveCoverSkip: 0, liveCoverChecked: 0, liveCoverWrong: 0, liveCoverTried: 0, liveCoverMs: 0, coverChecked: 0, coverWrong: 0, rdCasters: 0, rdHer: 0, rdOrigin: 0, rdLightAt: 0, rdLightGain: 0, rdGrade: 0, rdSuns: 0, rdRest: 0, rdNone: 0, contactSaved: 0, lutMade: 0, lutKept: 0, lutChecked: 0, lutWrong: 0, reachSaved: 0, reachChecked: 0, reachWrong: 0, contactChecked: 0, contactWrong: 0, rasterSaved: 0, rasterChecked: 0, rasterWrong: 0, boxChecked: 0, boxWrong: 0, shadeMs: 0, boxMs: 0, fillSteadyMs: 0, fillBodyMs: 0, layMs: 0, renderMs: 0, gpuFill: 0, gpuMs: 0 };
   /** the last frame's lights as they were drawn: kind, radius, strength, flame level (for the flicker bar) */
   readonly lastLights: { kind: PaintedLightKind; radius: number; strength: number; level: number; x: number; y: number; held?: boolean; hand?: Hand }[] = [];
   /** a measure's lever: no facing (a pixel of a piece takes the step's level as the ground does) */
@@ -648,11 +662,11 @@ export class PaintedPool {
   }
 
   /** Fills a box with one light's pool: the step's colour per texel, a piece of the land's standing mask taking it by its facing (pool-box.ts; `oldBox` the whole loop). */
-  private fill(b: Box, R: number, lut: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false): void {
+  private fill(b: Box, R: number, lut: Uint8Array, water: Uint8Array, standing: PoolWorld['standing'], artX: number, artY: number, brief = false): void {
     const size = this.size;
     const [ux, uy] = towardOf(size);
     const c = size / 2;
-    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), lut, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
+    const p: BoxInputs = { size, stamp: stampOf(size, R, brief), lut, water, ux, uy, st: standing?.data, x0: artX - c, y0: artY - c, shade: SHADE };
     if (b.card) {
       // given up in this very drawing: the next one starts over on the processor (freshCard)
       if (this.boxGlOff || !this.boxGl) return;
@@ -738,7 +752,7 @@ export class PaintedPool {
   }
 
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
-  private layBox(k: number, l: PoolLight, R: number, gain: readonly number[], own: readonly { key: string; sh: HerShade }[], standing: PoolWorld['standing'], landOx: number, landOy: number): Box {
+  private layBox(k: number, l: PoolLight, R: number, gain: readonly number[], base: readonly number[], noon: readonly number[] | undefined, own: readonly { key: string; sh: HerShade }[], standing: PoolWorld['standing'], landOx: number, landOy: number): Box {
     const b = this.boxFor(k);
     const artX = Math.round((l.x - landOx) * ART);
     const artY = Math.round((l.y - landOy) * ART);
@@ -758,9 +772,34 @@ export class PaintedPool {
     const shown = `${l.kind},${R},${gain.map((g) => Math.round(g * 255)).join('.')},${standing ? `${artX},${artY}` : 0};${shareKey}`;
     if (shown !== b.shown) {
       b.shown = shown;
-      this.fill(b, R, lutOf(gain), standing, artX, artY, l.brief);
+      // still water's table follows the light's gain and the ground's light, which the gain is made of: it is worked out at a fill and asks for none of its own
+      this.fill(b, R, lutOf(gain), lutOf(waterGain(gain, base, noonBound(l.kind) ? noon : undefined)), standing, artX, artY, l.brief);
+      b.dry = standing && !standing.data.water ? [artX, artY] : undefined;
     }
     return b;
+  }
+
+  /**
+   * Whether box `k` was filled before the land's still water was read and lies over it: it is then filled again at its next laying, or a steady lamp by the water would keep the ground's
+   * colours on it. A box with no water under it is asked once and left as it is.
+   */
+  private soak(k: number, standing: PoolWorld['standing']): boolean {
+    const b = this.boxes[k];
+    if (!b?.dry || !standing?.data.water) return false;
+    const st = standing.data;
+    const [x, y] = b.dry;
+    const c = this.size / 2;
+    b.dry = undefined;
+    const xa = Math.max(0, x - c);
+    const xb = Math.min(st.w, x + c);
+    for (let r = Math.max(0, y - c); r < Math.min(st.h, y + c); r++) {
+      const at = r * st.w;
+      if (xb > xa && st.mask.subarray(at + xa, at + xb).includes(WATER)) {
+        b.shown = '';
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -809,7 +848,8 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
       const gain = poolGain(world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? world.noon : undefined);
-      this.layBox(k, l, rows[k]!.radius, gain, shades.filter((e) => e.li === k), standing, landOx, landOy);
+      this.soak(k, standing);
+      this.layBox(k, l, rows[k]!.radius, gain, world.base, world.noon, shades.filter((e) => e.li === k), standing, landOx, landOy);
       if (spent()) return false;
     }
     return true;
@@ -885,7 +925,10 @@ export class PaintedPool {
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
     const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
-    if (key === this.drawn) {
+    // the water was read after a steady light's box was filled: one such box a frame is filled again, though nothing else asks for a drawing
+    let soaked = false;
+    if (faceOn) for (let k = 0; k < lights.length && !soaked; k++) soaked = this.soak(k, world.standing);
+    if (key === this.drawn && !soaked) {
       // a frame with nothing to draw makes the box a moment's light will take (`prepare` did, unless the page began at night or more lights came)
       if (!brief && !this.boxes[lights.length]) this.boxFor(lights.length);
       return;
@@ -944,7 +987,7 @@ export class PaintedPool {
     this.counters.shadeMs += tA - t0;
     for (let k = 0; k < lights.length; k++) {
       // the pieces' shadows in this light, laid into it as it is filled: from the steady lights, so a flame's step fills the box again but composes no shadow (the manager, 13.12)
-      this.layBox(k, lights[k]!, radii[k]!, gains[k]!, shades.filter((e) => e.li === k && e.of !== her), faceOn ? world.standing : undefined, landOx, landOy).at = at[k]!;
+      this.layBox(k, lights[k]!, radii[k]!, gains[k]!, world.base, world.noon, shades.filter((e) => e.li === k && e.of !== her), faceOn ? world.standing : undefined, landOx, landOy).at = at[k]!;
     }
     this.counters.boxMs += performance.now() - tA;
     // black only where the passes will read the map (their crop below), an art px round it to spare: outside it an earlier drawing's light may stay, and nothing reads it
@@ -1004,14 +1047,30 @@ export class PaintedPool {
       let coverLooks = COVER_LOOKS;
       const owed = this.steadyOwed;
       this.steadyOwed = new Map();
-      // the turns go to the pieces that waited: those with no light first, then the longest wait (in the list's own order the same few take every turn while all of them change)
+      // each steady piece's box, and the light over it now from the lights' steady level, so a flame's step turns none of them
+      const boxes = casters.map((cs): SteadyBounds | undefined => {
+        if (!cs.steady || !steady) return undefined;
+        const v = cs.view;
+        const x0 = Math.floor((v.bx - landOx) * ART);
+        const y0 = Math.floor((v.by - landOy) * ART);
+        return { x0, x1: x0 + Math.ceil(v.bw * ART) + 1, y0, y1: y0 + Math.ceil(v.bh * ART) + 1, foot: Math.round((v.footY - landOy) * ART), rows: cs.maps.rows };
+      });
+      const most = steady ? steady.gains.map((g) => Math.max(...g)) : [];
+      const levels = boxes.map((b, c) => (b ? pieceLevel(b, casters[c]!.view.lying === true, steady!.all, most) : undefined));
+      // the turns: first the pieces with no light, then those that waited STEADY_WAIT drawings, the longest first, then those whose light changed most since they were lit. In the list's own order the
+      // same few took every turn, and by the wait alone each of a wood's trees held its old light for a quarter of a second and then jumped (25.12)
       const order = casters.map((_, c) => c);
-      if (owed.size) {
-        const rank = (c: number): number => {
-          const o = casters[c]!.steady ? owed.get(slots[c]!) : undefined;
-          return o ? o.waited + (o.dark ? 1e9 : 0) : 0;
-        };
-        const ranks = order.map(rank);
+      if (steady) {
+        const ranks = order.map((c): number => {
+          if (!boxes[c]) return 0;
+          const o = owed.get(slots[c]!);
+          const had = this.casterTex[slots[c]!];
+          // no light of its own to stand with: its slot is empty, or holds a piece that has left
+          if (!had?.raster || had.place === undefined || keyHead(had.place) !== keyHead(casterKeys[c]!) || o?.dark) return 1e9 + (o?.waited ?? 0);
+          if (o && o.waited >= STEADY_WAIT) return 1e6 + o.waited;
+          // under one light the wait decides, so pieces whose covers alone change each get their turn
+          return (had.level ? Math.abs(levels[c]!.mean - had.level.mean) : 0) + (o?.waited ?? 0) * 1e-6;
+        });
         order.sort((a, b) => ranks[b]! - ranks[a]! || a - b);
       }
       const laid: { c: number; cs: PoolCaster; ct: CasterTex }[] = [];
@@ -1020,6 +1079,7 @@ export class PaintedPool {
       for (const c of order) {
         const cs = casters[c]!;
         let ct: CasterTex | undefined;
+        let turn = 1;
         // the shades its feet stand in (read from where it stands, as rasterCaster lays it), and their part of its key; never its own
         const v = cs.view;
         const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART) + 1, foot: Math.round((v.footY - landOy) * ART), sole: v.sole };
@@ -1040,7 +1100,7 @@ export class PaintedPool {
             this.rasterFor(slots[c]!, cs, casterKeys[c]!, landOx, landOy);
           }
           // lit under the lights that can reach it only (steadyKeyFor): a torch moving through the wood does not light every piece of it again each step
-          const lightKey = steadyKeyFor(steady, { x0: at.x, x1: at.x + at.w, y0: Math.floor((v.by - landOy) * ART), y1: Math.floor((v.by - landOy) * ART) + Math.ceil(v.bh * ART) + 1, foot: at.foot, rows: cs.maps.rows }, cs.view.lying);
+          const lightKey = steadyKeyFor(steady, boxes[c]!, cs.view.lying);
           // the shades it stands in take its texture only through the share each light keeps per texel (bodyKeep), so a shade that moves without changing that share lights it no more than a
           // still one: the key holds the share's own hash once the piece's raster is laid for this place (until then, the shades' own keys, which can only light it again too often)
           // the body the fill will light: its covers taken out (a cover that moves without taking another pixel changes nothing the fill reads)
@@ -1100,6 +1160,9 @@ export class PaintedPool {
             // a proof's count: it has no light, or that of other lamps (not only an older cover or shade)
             if (!lit || this.steadyWas.get(slots[c]!)?.light !== lightKey) this.counters.steadyDark++;
             ct = lit;
+            // its light goes on with the player's: the texture it has, turned as a whole by the light over it now against the light it was filled for, so its turn brings no jump
+            // (not a piece whose parts stand on rows of their own, nor one with a flame or lit glass: one number does not hold for all of it)
+            if (lit && !cs.maps.rows && !cs.maps.glow && !cs.maps.glass) turn = turnOf(levels[c]!, lit.level);
           } else {
             if (!fresh) {
               steadyLeft--;
@@ -1125,6 +1188,7 @@ export class PaintedPool {
             }
             const tf = performance.now();
             ct = this.fillCaster(slots[c]!, cs, casterKeys[c]!, sKey, steady.all, steadyLuts!, world.bodyTop ?? world.base, top, landOx, landOy, on, baseKey);
+            if (ct) ct.level = levels[c];
             this.counters.fillSteadyMs += performance.now() - tf;
           }
         } else {
@@ -1179,10 +1243,11 @@ export class PaintedPool {
           }
         }
         if (!ct) continue;
+        ct.turn = turn;
         laid.push({ c, cs, ct });
       }
       // stamped back to front, as the list came
-      if (owed.size) laid.sort((a, b) => a.c - b.c);
+      if (steady) laid.sort((a, b) => a.c - b.c);
       const bodies = laid.map((e) => e.ct);
       // the shadows over the boxes, before every contact and body: a body in front keeps its own light. Hers only while her body is lit by the pool
       const mine = laid.find((e) => e.c === her);
@@ -1212,7 +1277,14 @@ export class PaintedPool {
       // and before the bodies, so whatever stands before it is still lit over it
       for (const r of rooms) if (!laid.some((e) => e.cs.by === r.of)) cut(r);
       for (const ct of bodies) {
-        map.stamp(ct.key, undefined, (ct.raster!.x + (landOx - ox) * ART) * up, (ct.raster!.y + (landOy - oy) * ART) * up, { scale: up, originX: 0, originY: 0 });
+        const x = (ct.raster!.x + (landOx - ox) * ART) * up;
+        const y = (ct.raster!.y + (landOy - oy) * ART) * up;
+        const dim = grey(Math.min(1, ct.turn ?? 1));
+        const more = grey(Math.max(0, (ct.turn ?? 1) - 1));
+        map.stamp(ct.key, undefined, x, y, { scale: up, originX: 0, originY: 0, ...(dim === 0xffffff ? {} : { tint: dim }) });
+        // brighter than it was filled: the same texels once more over themselves, before any nearer body is laid
+        if (more) map.stamp(ct.key, undefined, x, y, { scale: up, originX: 0, originY: 0, tint: more, blendMode: Phaser.BlendModes.ADD });
+        if (dim !== 0xffffff || more) this.counters.steadyTurned++;
         if (!rooms.length) continue;
         const by = laid.find((e) => e.ct === ct)?.cs.by;
         for (const r of rooms) if (by === r.of) cut(r);

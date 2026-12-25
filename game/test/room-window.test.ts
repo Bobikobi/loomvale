@@ -81,10 +81,16 @@ describe("a room's window is live", () => {
 
   test('the room\'s night darkens the panes once: what the shade will take is given back, never over the day', () => {
     const o = valley(23);
-    const bare = rgb(windowLook(o).glass);
+    const bare = rgb(windowLook(o, [1, 1, 1]).glass);
     const under = rgb(windowLook(o, [0.4, 0.4, 0.52]).glass);
     for (let c = 0; c < 3; c++) expect(under[c]! * [0.4, 0.4, 0.52][c]!).toBeCloseTo(bare[c]!, -1);
     expect(windowLook(valley(12), [0.4, 0.4, 0.52]).glass).toBe(windowLook(valley(12)).glass);
+  });
+
+  test('by a room lit at night the view is colder and dimmer than outside; a room that lays no night leaves it as it is', () => {
+    const [warm, cold] = [undefined, [1, 1, 1] as const].map((shade) => rgb(windowLook(valley(23), shade).glass));
+    expect(cold![0] / cold![2]).toBeLessThan(warm![0] / warm![2]);
+    expect(windowLook(valley(13), [1, 1, 1]).glass).toBe(windowLook(valley(13)).glass);
   });
 
   test('a streak never leaves its pane', () => {

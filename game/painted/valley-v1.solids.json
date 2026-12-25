@@ -1,0 +1,243 @@
+{
+ "format": 1,
+ "scene": "valley-v1",
+ "why": "Every solid-looking thing with nothing of its own to stop a body: painted into the ground picture (ground) or a cut piece with no foot (pieces). Each names its line in valley-v1.blocks.json or the reason it has none. A changed ground picture or piece has to be looked over again: painted-solids.test.ts.",
+ "groundRead": {
+  "tiles/ground-0-0.webp": "322d26ac6085",
+  "tiles/ground-0-1.webp": "ee477f12c7e0",
+  "tiles/ground-1-0.webp": "b1735cc194ce",
+  "tiles/ground-1-1.webp": "48f43e601c16"
+ },
+ "ground": [
+  {
+   "at": [1890, 546],
+   "line": "water-3"
+  },
+  {
+   "at": [400, 915],
+   "line": "reeds-river"
+  },
+  {
+   "at": [1900, 1250],
+   "line": "well-ring"
+  },
+  {
+   "at": [1980, 1290],
+   "line": "well-barrel"
+  },
+  {
+   "at": [1942, 1228],
+   "line": "well-fence"
+  },
+  {
+   "at": [60, 1285],
+   "line": "branch-meadow-nw"
+  },
+  {
+   "at": [107, 1244],
+   "line": "branch-ruin-west"
+  },
+  {
+   "at": [155, 1241],
+   "line": "branch-ruin-east"
+  },
+  {
+   "at": [130, 1573],
+   "line": "branch-reeds"
+  },
+  {
+   "at": [124, 1664],
+   "line": "branch-south"
+  },
+  {
+   "at": [620, 1654],
+   "line": "branch-lake"
+  },
+  {
+   "at": [39, 1450],
+   "line": "log-west"
+  },
+  {
+   "at": [19, 1394],
+   "line": "trunk-west"
+  },
+  {
+   "at": [616, 1570],
+   "line": "planks-shore"
+  },
+  {
+   "at": [2068, 653],
+   "line": "post-hut"
+  },
+  {
+   "at": [2211, 1527],
+   "line": "terr-low"
+  },
+  {
+   "at": [2245, 1480],
+   "line": "terr-mid"
+  },
+  {
+   "at": [2195, 960],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [2230, 940],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [2260, 900],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [2284, 880],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [2215, 1400],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [2178, 1470],
+   "reason": "a row of stones one course high: stepped over"
+  },
+  {
+   "at": [1314, 1537],
+   "reason": "low rubble: stepped over"
+  },
+  {
+   "at": [1386, 1578],
+   "reason": "low rubble: stepped over"
+  },
+  {
+   "at": [1542, 1599],
+   "reason": "low rubble: stepped over"
+  },
+  {
+   "at": [1335, 1418],
+   "reason": "flat slabs of the south ruin's floor: walked on"
+  },
+  {
+   "at": [1489, 1672],
+   "reason": "low rubble: stepped over"
+  },
+  {
+   "at": [75, 1240],
+   "reason": "the lakeside ruin's low front stones: stepped over"
+  },
+  {
+   "at": [1360, 735],
+   "line": "ruin-ring"
+  }
+ ],
+ "pieces": {
+  "65": {
+   "hash": "1282a8ce61b9",
+   "reason": "an empty cut: bare heather"
+  },
+  "69": {
+   "hash": "76423574f4dc",
+   "reason": "an empty cut: bare paving"
+  },
+  "89": {
+   "hash": "c1424c18f53a",
+   "reason": "an empty cut: bare grass"
+  },
+  "100": {
+   "hash": "89005ef206a7",
+   "reason": "the stones and the wall round it keep her off: no sole reaches its foot"
+  },
+  "126": {
+   "hash": "3d0f0355f263",
+   "reason": "the river bridge's east end: its deck is walked"
+  },
+  "129": {
+   "hash": "14e809d876cb",
+   "reason": "the river bridge's stone on the bank: its parapet's line stops her at the water"
+  },
+  "130": {
+   "hash": "cbdba9f58425",
+   "reason": "a plant: she walks through it"
+  },
+  "133": {
+   "hash": "304c68072d4b",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
+  "135": {
+   "hash": "c922dd07d15d",
+   "reason": "a plant: she walks through it"
+  },
+  "138": {
+   "hash": "7fee438cc2a3",
+   "reason": "a plant: she walks through it"
+  },
+  "146": {
+   "hash": "de197331a9b3",
+   "reason": "a plant: she walks through it"
+  },
+  "168": {
+   "hash": "8b44f5b185f7",
+   "reason": "a plant: she walks through it"
+  },
+  "215": {
+   "hash": "e10ce596eb80",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
+  "218": {
+   "hash": "3570431a75db",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
+  "227": {
+   "hash": "4485316644fb",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
+  "240": {
+   "hash": "fb2f02aae101",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
+  "254": {
+   "hash": "d1a29cf3d4a5",
+   "reason": "a plant: she walks through it"
+  },
+  "317": {
+   "hash": "8826adf732bc",
+   "reason": "the ring of low stones where the camp lights its fire: stepped over"
+  },
+  "318": {
+   "hash": "5adb797c9af5",
+   "reason": "the ring of low stones where the camp lights its fire: stepped over"
+  },
+  "401": {
+   "hash": "aa4924da2c16",
+   "reason": "a plant: she walks through it"
+  },
+  "429": {
+   "hash": "c17c029c9f08",
+   "reason": "a plant: she walks through it"
+  },
+  "505": {
+   "hash": "ce6a502bd3d6",
+   "reason": "two low loose stones under a bush: stepped over, like the slabs round them"
+  },
+  "569": {
+   "hash": "1c453672fefc",
+   "reason": "a plant: she walks through it"
+  },
+  "570": {
+   "hash": "0dd395507a18",
+   "reason": "its wall and its fallen beams have their lines; the rest is an edging one stone high, stepped over"
+  },
+  "596": {
+   "hash": "457fcbefd7af",
+   "reason": "a plant: she walks through it"
+  },
+  "602": {
+   "hash": "edc515be5578",
+   "reason": "a plant: she walks through it"
+  },
+  "620": {
+   "hash": "af6a9f77d0ff",
+   "reason": "a plant: she walks through it"
+  }
+ }
+}

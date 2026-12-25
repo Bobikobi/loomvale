@@ -44,6 +44,9 @@ export interface WindowLook {
 
 type Rgb = readonly [number, number, number];
 
+/** What a room's own light leaves of the view at night, by channel: a small cold blue beside the warm room, a little dimmer than the land outside is. */
+const PANE_COLD: Rgb = [0.8, 0.92, 1.06];
+
 /** The most streaks a window holds. */
 export const DROPS = 8;
 /** The most of the view the mist hides: the shape of the land stays. */
@@ -89,11 +92,12 @@ export function sunPatch(rows: readonly LightRow[], o: Outside): number {
  * The window now. `shade` is what the room's night leaves of the wall around the window (room-shade.ts), per channel: the shade lies over the panes too, so they are given back what it will
  * take, and the night outside is dark once and not twice.
  */
-export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly LightRow[] = lightRowsOf({ id: '' })): WindowLook {
+export function windowLook(o: Outside, shade?: Rgb, rows: readonly LightRow[] = lightRowsOf({ id: '' })): WindowLook {
   const noon = landTone(rows, PAINTED_AT, 1);
   const now = landTone(rows, o.minute, o.light, o.gloom);
-  const back = shade.map((s) => 1 / Math.max(0.05, 1 + (s - 1) * o.night));
-  const light = now.map((v, c) => v / noon[c]!);
+  // a room that lays no night of its own leaves the view as it is outside
+  const back = now.map((_, c) => shade ? 1 / Math.max(0.05, 1 + (shade[c]! - 1) * o.night) : 1);
+  const light = now.map((v, c) => (v / noon[c]!) * (shade ? 1 + (PANE_COLD[c]! - 1) * o.night : 1));
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));
   return {
     glass: tint([1, 1, 1]),
