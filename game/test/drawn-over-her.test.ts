@@ -316,7 +316,7 @@ test('a jump that leaves and lands on one side of a thing never goes behind it o
   const ids = [...PAST.map(([id]) => id), ...kitThings(bundle).map((t) => t.id)];
   const [off, now] = [jumps(ids, -Infinity), jumps(ids, SOLE_DRAWN, IN_AIR)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
-  console.log(`RIG ${new Set(ids).size} things`);
+  console.log(`RIG ${new Set(ids).size} things`); { const st = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0); if (st.ok) { const ds = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state: st.state } as never, []) as readonly (Disc & { front?: number })[]; console.log('RIG no row: ' + kitThings(bundle).filter((t) => !ds.some((d) => d.front !== undefined && d.x - ART_PX > t.x0 - 8 && d.x - ART_PX < t.x0 + t.w + 8 && Math.abs(d.front - ART_PX - t.row(0, 0)) < 2)).map((t) => t.id).join(' | ')); } }
   for (const [n, r] of [['off', off], ['now', now]] as const) for (const k of ['back', 'twice'] as const) { const by = new Map<string, number>(); for (const l of r[k]) by.set(l.split(':')[0]!, (by.get(l.split(':')[0]!) ?? 0) + 1); console.log(`RIG ${n} ${k} ${r[k].length} ${JSON.stringify([...by])}`); }
   console.log('RIGL ' + [...now.back, ...now.twice].slice(0, 40).join('\nRIGL '));
   expect(now.flights).toBeGreaterThan(1000);
