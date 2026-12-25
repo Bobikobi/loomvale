@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { type PxRect, cameraView, canWrite, cellRoutePays, fitView, markWater, partOf, texelColOf, texelRowOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
+import { type PxRect, cameraView, canWrite, cellRoutePays, fitView, partOf, reachOf, targetSizeOf, unionView, unitRects, visiblePart } from '../src/water-rects';
 import { fitFrame } from '../src/peek';
-import { WATER } from '../src/standing';
 import { STILL, STILL_CELL, STILL_FS } from '../src/waterstill';
 
 /** The valley's baked still-water field (tiles/still-field.png of painted-store-1, sha256 in the fixture), as run lengths of dry then wet texels a row: 620 x 448 texels of 4 scene px. */
@@ -225,42 +224,5 @@ describe('the route by the camera', () => {
     expect(cellRoutePays([12, peek(390, 844, 3)], CELL)).toBe(false); // portrait at 3: about 0.8 px a cell
     expect(cellRoutePays([12, peek(1366, 768, 1)], CELL)).toBe(false); // a laptop at 1366 x 768
     expect(cellRoutePays([12, peek(1920, 1080, 1)], CELL)).toBe(true);
-  });
-});
-
-describe('the water written into the standing mask (markWater)', () => {
-  const [SCENE_W, SCENE_H] = [2483, 1792];
-  const run = (mask: Uint8Array): Uint8Array => {
-    for (const _ of markWater(reach, mask, WATER)) void _;
-    return mask;
-  };
-  it('marks each pixel whose own texel is water, and nothing else, on the real valley', () => {
-    const mask = run(new Uint8Array(SCENE_W * SCENE_H));
-    const col = Array.from({ length: SCENE_W }, (_, x) => texelColOf(reach, x));
-    let wrong = 0;
-    let wet = 0;
-    for (let y = 0; y < SCENE_H; y++) {
-      const row = texelRowOf(reach, y) * fix.w;
-      for (let x = 0; x < SCENE_W; x++) {
-        const want = alpha[row + col[x]!]! >= 128 ? WATER : 0;
-        if (want) wet++;
-        if (mask[y * SCENE_W + x] !== want) wrong++;
-      }
-    }
-    expect(wrong).toBe(0);
-    expect(wet).toBeGreaterThan(300_000);
-  });
-  it('leaves a piece and a pane over the water as they are, and a piece that went gives its water back', () => {
-    const pieces = new Uint8Array(SCENE_W * SCENE_H);
-    const open = run(pieces.slice());
-    const at = open.indexOf(WATER, SCENE_W * 700);
-    pieces[at] = 1;
-    pieces[at + 1] = 2;
-    const stood = run(pieces.slice());
-    expect([stood[at], stood[at + 1]]).toEqual([1, 2]);
-    // the next field starts from the pieces that are left
-    pieces[at] = pieces[at + 1] = 0;
-    const again = run(pieces.slice());
-    expect(again.every((v, i) => v === open[i])).toBe(true);
   });
 });

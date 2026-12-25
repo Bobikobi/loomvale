@@ -17,7 +17,7 @@
  */
 import { ATTRIBUTES, attrAt, characterLevel, nodeCost, skillPoints, slotsOpen, treeNode, type Bundle } from '@game/kernel';
 import { app } from '../app';
-import { shownOf, type GameSession } from '../session-surface';
+import type { GameSession } from '../session-surface';
 import { ATTRIBUTE_MAX, attributeName } from '../text';
 import { TREE_GAP, TRUNK_RADIUS, layoutTree, type Box, type PlacedNode, type TreeLayout } from '../treelayout';
 import { COMBAT_SPOKES } from '../treeplanned';
@@ -87,7 +87,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const s = app.session;
   const b = app.bundle;
   if (!s) return h('p', { class: 'kit-hint' }, 'No character yet.');
-  const st = shownOf(s);
+  const st = s.state;
   const race = st.player.race;
   const tree = layoutFor(memo, b, race);
   const learned = new Set(st.player.nodes ?? []);

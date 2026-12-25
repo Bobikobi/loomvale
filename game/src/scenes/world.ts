@@ -54,8 +54,6 @@ import {
   type WorkKind,
   type Tile as KernelTile,
   carriedKind,
-  flightRule,
-  isGap,
   throwKind,
   lyingAt,
   settled,
@@ -123,7 +121,7 @@ import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
-import { shownOf, type GameSession } from '../session-surface';
+import type { GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
@@ -178,13 +176,11 @@ import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
-import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
+import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
-import { type Hands, type KeptButton, KeptPress } from '../kept-press';
-import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
@@ -850,7 +846,6 @@ export class WorldScene extends Phaser.Scene {
   private packs: PackLayer | undefined;
   private busyFrom = 0;
   private busyMs = 0;
-  private readonly stepAway = new StepAway();
   private busyBlows: number | undefined;
   /** the line, float and fish shapes of fishing, drawn in code */
   private fishing?: FishingView;
@@ -984,21 +979,11 @@ export class WorldScene extends Phaser.Scene {
   /**
    * The jump in the air (DECISIONS 2026-11-22). STAND-IN until the drawn jump clip comes from the anim lane (ANIMATION.md
    * section 2, "the jump row"): the figure holds its standing frame and rises on an arc while its feet, and so the cast
-   * shadow, travel the ground from the takeoff to the landing (`from` and `to`, art px; `tile` is the landing's). `gone` is how much of `ms`
-   * it has flown, by the walk's own frame time. `runs`: it left from a walk or a run, so she lands where the arc ends and walks on (flight.ts).
+   * shadow, travel the ground from the takeoff tile to the landing tile. `start` and `ms` are the scene clock's.
    */
-  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean } | null = null;
-  /** the `busyUntil` of her last jump: past the landing it holds her next act and not her feet */
-  private hopBusy = -1;
-  /** the speed that jump left with, art px a ms; 0 from standing */
-  private hopSpeed = 0;
-  /** how fast her body went over the ground in the last walked frame, art px a ms on each axis: a jump keeps it */
-  private paceX = 0;
-  private paceY = 0;
+  private hop: { from: [number, number]; to: [number, number]; start: number; ms: number; peak: number; harm: number } | null = null;
   /** a jump asked of the kernel and not answered yet (a server answers later): the hop's wait stands from now */
   private hopAsked = false;
-  /** the last act, jump or throw pressed while her hands were busy (kept-press.ts) */
-  private readonly kept = new KeptPress();
   /** a fall that the hop in the air holds back until it lands: where the body fell, and where it wakes */
   private fellAfterHop: { from: [number, number]; to: [number, number]; pack?: number } | null = null;
   /** how high the drawing rides above the body, in art pixels: the hop's arc (the shadow keeps the ground) */
@@ -1104,7 +1089,7 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth(), app.painted.propFeet()) : undefined;
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth()) : undefined;
     yield;
     this.buildNpcs();
     this.buildWalker();
@@ -1217,15 +1202,10 @@ export class WorldScene extends Phaser.Scene {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
       if (this.packTap(pointer.x, pointer.y)) return;
       const tile = this.pointerTile(pointer);
-      if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
+      if (tile) this.throwMousePress(tile);
     });
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!(pointer.event instanceof MouseEvent)) return;
-      if (this.kept.waits) {
-        const to = this.pointerTile(pointer);
-        if (to) this.kept.aim('mouse', to);
-      }
-      if (this.charge?.source !== 'mouse') return;
+      if (!(pointer.event instanceof MouseEvent) || this.charge?.source !== 'mouse') return;
       const tile = this.pointerTile(pointer);
       if (tile) this.throwAimTo(tile);
     });
@@ -1233,7 +1213,6 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer.event instanceof MouseEvent) {
         if (!pointer.leftButtonReleased()) return;
-        this.kept.release('mouse', this.time.now);
         if (this.charge?.source === 'mouse') {
           this.releaseCharge('mouse');
           return;
@@ -2127,7 +2106,7 @@ export class WorldScene extends Phaser.Scene {
    * lit. It is not a map prop, so nothing builds it at bind time; refreshFires() calls this first.
    */
   private ensureOwnFire(s: GameSession): Fire | undefined {
-    const own = shownOf(s).player.own;
+    const own = s.state.player.own;
     let f = this.fires.get(OWN_FIRE);
     if (own === null) {
       f?.spr.setVisible(false);
@@ -2202,7 +2181,7 @@ export class WorldScene extends Phaser.Scene {
   /** the fires fireCasts lit, so it takes back only its own lighting */
   private readonly firesLit = new WeakSet<Phaser.GameObjects.GameObject>();
 
-  /** Flames only while the fire burns, and one still being laid does not (`shownOf`); in a burn's last minutes the embers dim and slow. */
+  /** Flames only while the kernel says the fire burns; in a burn's last minutes the embers dim and slow. */
   private refreshFires(s: GameSession): void {
     this.ensureOwnFire(s);
     const over = this.fireNightDepth();
@@ -2226,7 +2205,7 @@ export class WorldScene extends Phaser.Scene {
       spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
     for (const [id, f] of this.fires) {
-      const stage = fireStage(this.b, shownOf(s), id, s.tick);
+      const stage = fireStage(this.b, s.state, id, s.tick);
       const l = STAGE_LOOK[stage];
       const full = stage === 'full' || stage === 'steady';
       // by day the kit's own flame shows while the wood is full; at night the shade would hide it, so the drawn tongue
@@ -2265,7 +2244,7 @@ export class WorldScene extends Phaser.Scene {
         if (l.tint === undefined) t.clearTint();
         else t.setTint(l.tint);
       }
-      this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && shownOf(s).player.own === null);
+      this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && s.state.player.own === null);
       f.flame.setDepth(night && !(paintedTongue && app.painted) ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // with the light layer on, the fire's pool lights its ring; the old soft disc would light it twice
@@ -2299,9 +2278,9 @@ export class WorldScene extends Phaser.Scene {
         fireAnswer(f.answer, 'out', 0, 0, 0, 0);
         f.answerAt = f.fedAt = -Infinity;
       } else if (f.fedAt !== -Infinity) {
-        const burn = fireOf(shownOf(s), id);
+        const burn = fireOf(s.state, id);
         // A kindle can replace a fed fire before the busy action delivers its event.
-        if (burn && burn.until - burn.lit === logMsOf(this.b, shownOf(s), id)) f.answerAt = f.fedAt = -Infinity;
+        if (burn && burn.until - burn.lit === logMsOf(this.b, s.state, id)) f.answerAt = f.fedAt = -Infinity;
       }
       f.stage = stage;
     }
@@ -2309,7 +2288,7 @@ export class WorldScene extends Phaser.Scene {
     // a person the night pool lights as a body (townCasters) takes the fire's warmth from it and no tint of their own, as she does on a painted land (review of #1311)
     let pooled: Set<object> | undefined;
     for (const n of this.fireSide) {
-      const lit = this.night > 0 && n.img.visible && n.img.x === n.cut.x && n.img.y === n.cut.y && fireBurns(shownOf(s), n.fire, s.tick);
+      const lit = this.night > 0 && n.img.visible && n.img.x === n.cut.x && n.img.y === n.cut.y && fireBurns(s.state, n.fire, s.tick);
       if (n.cut.visible === lit) continue;
       n.cut.setVisible(lit);
       if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
@@ -3502,7 +3481,6 @@ export class WorldScene extends Phaser.Scene {
       this.outside();
     }
     this.session = session;
-    this.kept.drop();
     // another valley's clock: whoever has a house is put where this one has them
     this.homesMinute = -1;
     this.homesTick = undefined;
@@ -3657,6 +3635,11 @@ export class WorldScene extends Phaser.Scene {
     // a hazard on that tile may fell her: the fall has the body from there, as after a walked step
     if (!this.falling) this.placePlayer(to[0], to[1]);
     return true;
+  }
+
+  /** Whether the middle of a tile, where a hop sets her down, is no place to stand on the painted land: inside a closed foot line or on a line's own feet. */
+  private tileInBlock(x: number, y: number): boolean {
+    return app.painted?.inBlock(x * ART_PX + ART_PX / 2, y * ART_PX + ART_PX / 2) ?? false;
   }
 
   private placePlayer(x: number, y: number): void {
@@ -4190,7 +4173,7 @@ export class WorldScene extends Phaser.Scene {
   refresh(): void {
     const s = this.session;
     if (!s) return;
-    const p = shownOf(s).player;
+    const p = s.state.player;
     for (const [id, art] of this.restoreArt) {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
@@ -4232,7 +4215,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
     this.stoneLayer().refresh(s.state, s.tick);
-    (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(shownOf(s), s.tick);
+    (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
     (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, this.noCast)).refresh(s.state);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
@@ -4250,7 +4233,7 @@ export class WorldScene extends Phaser.Scene {
    * itself. Rebuilt only when the targets change; off with the rest of the motion group.
    */
   private refreshGlints(s: GameSession): void {
-    const targets = questTargets(this.b, shownOf(s), s.tick, (id) => this.homes.find((h) => h.id === id && h.inside)?.door);
+    const targets = questTargets(this.b, s.state, s.tick, (id) => this.homes.find((h) => h.id === id && h.inside)?.door);
     const key = JSON.stringify(targets);
     if (key === this.glintKey) return;
     this.glintKey = key;
@@ -4477,12 +4460,12 @@ export class WorldScene extends Phaser.Scene {
       // a thrown stone that has been out its time goes home with no step to say so
       this.stones?.refresh(s.state, s.tick);
       // a carcass the spoiling has made smaller goes with no step to say so
-      this.carcasses?.refresh(shownOf(s), s.tick);
+      this.carcasses?.refresh(s.state, s.tick);
       // a pack whose game day is over goes the same way
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
-      this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
+      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : rainAnswer(this.rainNow), wind, this.room !== undefined, nature);
       this.showSignatures(s);
@@ -4503,9 +4486,8 @@ export class WorldScene extends Phaser.Scene {
       const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
       this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha);
     }
-    this.stepEndsWork(s);
-    this.walk(s, this.hopFrame(s, real));
-    if (this.kept.waits) this.playKept(s, real);
+    this.hopFrame(s);
+    this.walk(s, real);
     // she stands already, and the walk draws her no more: the jog's lift runs out by itself
     if (this.bobEnds.running && !this.falling) this.standOnFeet();
     this.releaseStones(this.time.now);
@@ -5054,67 +5036,7 @@ export class WorldScene extends Phaser.Scene {
   private canControl(s: GameSession): boolean {
     // while an action waits for the server the player has no control: nothing is sent twice
     // and none in the dark of a waking: she would walk blind, and a door's fade would be cut by the waking's
-    return !s.busy && this.canSteer(s);
-  }
-
-  /** As `canControl`, for her feet alone: what is left of a jump's own time once she has landed does not hold them. */
-  private canStep(s: GameSession): boolean {
-    return (!s.busy || s.state.player.busyUntil === this.hopBusy) && this.canSteer(s);
-  }
-
-  private canSteer(s: GameSession): boolean {
-    return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.waiting && !app.ui.blocking && !this.peek.active;
-  }
-
-  /** What holds her hands now (kept-press.ts): what ends by itself is `busy`, what takes the control from her is `away`. */
-  private hands(s: GameSession): Hands {
-    if (this.canControl(s) && !this.hop && !this.hopAsked && !this.auto && !this.falling) return 'free';
-    const away = this.room !== undefined || this.falling || this.entering || this.wakeHeld !== undefined || s.paused || app.ui.blocking || this.peek.active || s.tick < (s.state.player.asleepUntil ?? 0);
-    return away ? 'away' : 'busy';
-  }
-
-  /** A press of act, jump or throw that comes while her hands are busy is kept for a moment; true when it was, and the press is done with. */
-  keepPress(button: KeptButton, tile?: KernelTile): boolean {
-    const s = this.session;
-    if (!s || this.hands(s) !== 'busy') return false;
-    this.kept.keep(button, this.time.now, app.controls.vector(), tile);
-    return true;
-  }
-
-  /** The mouse's throw, kept as the buttons are; not a click that could throw nothing (on a pack, on her own tile, with no stone), which would take a waiting press's place. */
-  private keepMousePress(pointer: Phaser.Input.Pointer, tile: KernelTile): boolean {
-    const s = this.session;
-    if (!s || this.hands(s) !== 'busy' || (tile[0] === s.pos[0] && tile[1] === s.pos[1]) || throwKind(this.b, s.state) === undefined) return false;
-    const at = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-    if (this.packs?.tap(at.x / T, at.y / T, s.tick, s.pos)) return false;
-    return this.keepPress('mouse', tile);
-  }
-
-  /** The kept press, played once her hands are free. After the walk's frame, so a jump pressed in the air leaves at the pace she lands with. */
-  private playKept(s: GameSession, ms: number): void {
-    const p = this.kept.frame(ms, LONGEST_FRAME_MS, this.time.now, this.hands(s), app.controls.vector());
-    if (!p) return;
-    if (p.button === 'a') return this.interact();
-    // a direction held since then is the way she means, though her turn has not had its frames yet
-    const [x, y] = app.controls.vector();
-    if (x !== 0 || y !== 0) {
-      s.facing = facingFor([x, y], s.facing);
-      this.look = facing8For([x, y], this.look);
-    }
-    if (p.button === 'jump') {
-      // pressed in the air of a run's jump, it goes on at that jump's speed, the way held now: the landing frame has no pace of its own
-      const length = Math.hypot(x, y);
-      const on = length > 0 && this.hopSpeed > 0 && s.state.player.busyUntil === this.hopBusy;
-      return this.jump(on ? [(x / length) * this.hopSpeed, (y / length) * this.hopSpeed] : undefined);
-    }
-    if (p.button === 'b') {
-      this.throwPress();
-      if (p.tile) this.throwDragTo(p.tile);
-    } else if (p.tile) this.throwMousePress([p.tile[0], p.tile[1]]);
-    // let go before her hands were free: the throw leaves now, at the power its own hold reached
-    if (p.heldMs === undefined || !this.charge) return;
-    this.charge.start = this.time.now - p.heldMs;
-    this.releaseCharge(this.charge.source);
+    return this.wakeHeld === undefined && !this.entering && !this.room && !s.paused && !s.busy && !s.waiting && !app.ui.blocking && !this.peek.active;
   }
 
   /**
@@ -5135,7 +5057,7 @@ export class WorldScene extends Phaser.Scene {
     const was = this.body.moving;
     // the way the body walks this frame in the standard walk: the last way pushed while it has speed (the frame or two a stop takes), nothing at rest
     let drive: readonly [number, number] | undefined;
-    const control = this.canStep(s);
+    const control = this.canControl(s);
     // both hands hold a stone: no running (the kernel refuses it), the load slows the walk itself
     const carrying = carriedKind(this.b, s.state) !== undefined;
     let input: [number, number];
@@ -5206,11 +5128,6 @@ export class WorldScene extends Phaser.Scene {
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
     const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
-    // the crumb of a frame a landing may leave says nothing of her pace
-    if (delta >= 1) {
-      this.paceX = (this.body.x - x) / delta;
-      this.paceY = (this.body.y - y) / delta;
-    }
     sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
@@ -5316,13 +5233,13 @@ export class WorldScene extends Phaser.Scene {
     const at = m.at;
     const groundAt = (x: number, y: number): BurstTexture | undefined => groundBits(this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag);
     // a tile's spot is its feet line, where a body standing in it stands (`drawBody`): the ground's bits rise beside the feet, not off the thighs
-    const onTile = (t: readonly [number, number], off: readonly [number, number] = [0, 0]) => ({ x: (t[0] + off[0] + 0.5) * T, y: (t[1] + off[1] + 1) * T, ground: groundAt(t[0], t[1]) });
+    const onTile = (t: readonly [number, number]) => ({ x: (t[0] + 0.5) * T, y: (t[1] + 1) * T, ground: groundAt(t[0], t[1]) });
     let spot: { x: number; y: number; ground?: BurstTexture; row?: number; body?: Phaser.GameObjects.Sprite } | undefined;
-    const lay = at.on === 'carcass' ? this.carcasses?.justGone(shownOf(s)) : undefined;
+    const lay = at.on === 'carcass' ? this.carcasses?.justGone(s.state) : undefined;
     // she stands beside it, and before it from the south: her body does not hide its answer
     if (lay) spot = { ...lay, row: Math.max(lay.y, this.player.y) };
     else if (at.on === 'player' || at.on === 'carcass') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
-    else if (at.on === 'tile') spot = (m.id === 'fish-catch' ? this.paintedFish(at.tile[0], at.tile[1]) : undefined) ?? onTile(at.tile, at.off);
+    else if (at.on === 'tile') spot = (m.id === 'fish-catch' ? this.paintedFish(at.tile[0], at.tile[1]) : undefined) ?? onTile(at.tile);
     else if (at.on === 'fire') {
       const f = this.fires.get(at.id);
       if (f) spot = { x: f.spr.x, y: f.spr.y };
@@ -5372,10 +5289,10 @@ export class WorldScene extends Phaser.Scene {
    * Where a jump or a thrown stone comes down: the pack's dust on dry ground (path, bank, town, ruin), the old puff on the rest
    * (leaves on a meadow), and the old puff on dry ground too when the sheet did not load.
    */
-  private dustAt(x: number, y: number, off: readonly [number, number] = [0, 0]): void {
+  private dustAt(x: number, y: number): void {
     const tag = this.b.map.legend[this.b.map.ground[y]?.[x] ?? '']?.tag;
     if (landingDust(tag) && this.effects.has('landing-dust')) {
-      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x + off[0], y + off[1]] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
+      const spr = this.effects.playSpawn({ id: 'landing-dust', tile: [x, y] }, this.time.now, DEPTH.puff, app.painted ? LAY_PAINTED : LAY);
       if (app.painted) litInPainted(spr);
     } else this.puffAt(x, y);
   }
@@ -5433,7 +5350,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The campfire, the stream, the ruins and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
-    const scape = soundscape(this.b, shownOf(s), s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
+    const scape = soundscape(this.b, s.state, s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
@@ -5694,7 +5611,7 @@ export class WorldScene extends Phaser.Scene {
   private drawMist(s: GameSession, delta: number): Clear[] {
     const first = !this.mistReady;
     this.mistReady = true;
-    const clears = mistClears(this.b, shownOf(s)).map((c) => {
+    const clears = mistClears(this.b, s.state).map((c) => {
       const at = c.y * 65536 + c.x;
       // a place mended while the scene runs opens from nothing; one already in the save (a reload) is drawn open
       const r = mistRadius(this.mistShown.get(at) ?? (first || c.rate === undefined ? c.r : 0), c.r, delta, c.rate);
@@ -5791,7 +5708,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private placeSmoke(s: GameSession, clears: Clear[], time: number): void {
     // the smoke is the bridge's pay: it shows once the first mend is in the save
-    const chimney = !app.painted && shownOf(s).player.restored.length > 0 ? nearestChimney(this.chimneys, { x: s.pos[0] * T, y: s.pos[1] * T }) : undefined;
+    const chimney = !app.painted && s.state.player.restored.length > 0 ? nearestChimney(this.chimneys, { x: s.pos[0] * T, y: s.pos[1] * T }) : undefined;
     if (!chimney) {
       this.smokeMark.forEach((img) => img.setVisible(false));
       return;
@@ -6101,28 +6018,9 @@ export class WorldScene extends Phaser.Scene {
 
   private startBusy(verb: string, ms: number, tick: number): void {
     this.busyFrom = tick;
-    this.stepAway.begin(verb, app.controls.vector());
     // Lifting, setting down and throwing have their own motions.
     this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
-  }
-
-  /** A direction pressed ends a craft, a build, a fire's laying, a mend or a dressing in this same frame, and all that was put in comes back; gathering ends in `workTick`. */
-  private stepEndsWork(s: GameSession): void {
-    if (!s.busy || this.auto) return;
-    const free = !this.falling && !this.entering && !this.room && !s.paused && !app.ui.blocking;
-    // with an account the server has made the step already and nothing comes back: she stays at it
-    if (this.stepAway.asks(app.controls.vector(), free)) this.dropHandwork(s);
-  }
-
-  /** The craft, build, fire, mend or dressing under way is taken back whole. */
-  private dropHandwork(s: GameSession): void {
-    if (!this.stepAway.on) return;
-    this.stepAway.on = false;
-    if (!s.cancelWork()) return;
-    this.busyMs = 0;
-    this.busyBlows = undefined;
-    this.faceFrame();
   }
 
   private drawBusy(s: GameSession): void {
@@ -6660,7 +6558,7 @@ export class WorldScene extends Phaser.Scene {
       if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share });
     }
     for (const [id, spr] of this.campArt) {
-      if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !shownOf(s).player.camp.includes(id)) continue;
+      if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
       out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: hours });
     }
     return out;
@@ -7238,7 +7136,7 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
-    const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
+    const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
     this.lantern?.setVisible(lit);
     // a painted land's night is the table's own darkness: the pool lifts what is inside it and does not darken what is outside
     this.dark.setVisible(lit && !painted);
@@ -7454,7 +7352,7 @@ export class WorldScene extends Phaser.Scene {
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
 
-  /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
+  /** Drops the work under way, if any, before a panel reads the state. */
   dropWork(): void {
     const s = this.session;
     if (s && this.auto) this.stopWork(s, this.auto);
@@ -7750,61 +7648,20 @@ export class WorldScene extends Phaser.Scene {
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */
   private hopLeft(): number {
-    if (this.hop) return Math.max(0, this.hop.ms - this.hop.gone);
+    if (this.hop) return Math.max(0, this.hop.start + this.hop.ms - this.time.now);
     return this.hopAsked ? this.b.params.jump.air_ms : 0;
   }
 
-  /** What a place to land on is judged by: the walk's own rule of a step, the drawn foot lines and the round feet. */
-  private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
-    return {
-      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y),
-      walk: (x, y, from) => this.canWalk(s, x, y, from),
-      shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
-      discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
-    };
-  }
-
   /**
-   * The flight of a jump pressed on the move (flight.ts): the way and the speed of her last walked frame. Where that way has nothing to land on (a stream
-   * met on the slant) the way she faces is tried at the same speed.
+   * The jump key and the phone's jump button (DECISIONS 2026-11-22, the jump and the fall): one hop ahead the way the
+   * player faces, or two across a gap of water. The landing is `jumpTarget`'s, the kernel answers by its own rule (breath,
+   * the first minute, a face too high) and the refusal is told in its words. The hop's look is a code STAND-IN (`hop`).
    */
-  private flight(s: GameSession): Flight | undefined {
-    const speed = Math.hypot(this.paceX, this.paceY);
-    const air = this.b.params.jump.air_ms;
-    // the first frames of a step, or a slide along a face: too slow to carry her anywhere
-    if (speed * air < ART_PX / 4) return undefined;
-    const p = s.state.player;
-    const under = (x: number, y: number) => this.walkGround(x, y, p);
-    const ground: FlightGround = {
-      ...this.landingGround(s),
-      rule: flightRule(this.b, under),
-      land: (x, y) => canEnter(this.b, this.walkable, this.nodeAt, s, x, y, [x, y], this.kitFeet !== undefined),
-    };
-    const from = [this.body.x, this.body.y] as const;
-    const way = [this.paceX / speed, this.paceY / speed] as const;
-    const facing = DIRS[s.facing];
-    const flight = planFlight(ground, from, way, speed, air);
-    return flight || way[0] * facing[0] + way[1] * facing[1] > 0.999 ? flight : planFlight(ground, from, facing, speed, air);
-  }
-
-  /**
-   * The jump key and the phone's jump button (DECISIONS 2026-11-22, the jump and the fall): from standing one hop ahead of her body the way the
-   * player faces, or two across a gap of water (`jumpTarget`, `hopLanding`); from a walk or a run a flight at her own speed (`flight`). The kernel answers by its own
-   * rule (breath, a face too high) and the refusal is told in its words. The hop's look is a code STAND-IN (`hop`).
-   */
-  jump(pace?: readonly [number, number]): void {
+  jump(): void {
     const s = this.session;
     if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s)) return;
-    if (pace) [this.paceX, this.paceY] = pace;
-    const runs = pace !== undefined || this.body.moving;
-    const flight = runs ? this.flight(s) : undefined;
-    // with no flight in it, the hop of a standing jump, from where her body is
-    const start = [this.body.x, this.body.y] as const;
-    const speed = Math.hypot(this.paceX, this.paceY);
-    const to = flight?.tile ?? jumpTarget(this.b, this.walkable, this.nodeAt, s);
-    // from standing she comes down straight ahead of her body, where that is free ground
-    const place = flight?.to ?? (to && hopLanding(this.landingGround(s), start, DIRS[s.facing], to));
-    if (!to || !place) {
+    const to = jumpTarget(this.b, this.walkable, this.nodeAt, s, (x, y) => this.tileInBlock(x, y));
+    if (!to) {
       app.ui.toast('There is nothing to land on there.', 'info');
       return;
     }
@@ -7826,17 +7683,10 @@ export class WorldScene extends Phaser.Scene {
       }
       sound.sfx('step');
       // the figure's own jump clip, stretched over the time in the air; without one it holds its standing frame. A longer way over a gap rises a little higher
-      const air = this.b.params.jump.air_ms;
-      const off = flight?.from ?? start;
-      const down = place;
-      // a hop off a run keeps her speed too: a short way takes less time
-      const ms = flight?.ms ?? (runs ? Math.min(air, Math.hypot(down[0] - off[0], down[1] - off[1]) / speed) : air);
-      if (!this.playClip('jump', ms, true)) this.faceFrame();
-      this.hopBusy = s.state.player.busyUntil;
-      this.hopSpeed = runs ? speed : 0;
-      this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };
+      if (!this.playClip('jump', this.b.params.jump.air_ms, true)) this.faceFrame();
+      this.hop = { from, to: [to[0], to[1]], start: this.time.now, ms: this.b.params.jump.air_ms, peak: lands.across ? 26 : 18, harm: lands.harm };
       // the feet leave the ground: a little of it kicked back where they stood
-      this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from, off: offMiddle(off, from) } });
+      this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from } });
     });
   }
 
@@ -8021,25 +7871,17 @@ export class WorldScene extends Phaser.Scene {
 
   /** The phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved (eight ways). */
   throwDrag(dx: number, dy: number): void {
-    if (Math.hypot(dx, dy) < 16) return;
-    const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-    const way = [Math.round(Math.cos(eighth)) * THROW_AIM_TILES, Math.round(Math.sin(eighth)) * THROW_AIM_TILES] as const;
-    this.kept.aim('b', way);
-    this.throwDragTo(way);
-  }
-
-  /** Aims the charge under way `way` tiles from her, where that is on the map. */
-  private throwDragTo(way: readonly [number, number]): void {
+    if (!this.charge || Math.hypot(dx, dy) < 16) return;
     const s = this.session;
-    if (!s || !this.charge) return;
-    const aim: KernelTile = [s.pos[0] + way[0], s.pos[1] + way[1]];
+    if (!s) return;
+    const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+    const aim: KernelTile = [s.pos[0] + Math.round(Math.cos(eighth)) * THROW_AIM_TILES, s.pos[1] + Math.round(Math.sin(eighth)) * THROW_AIM_TILES];
     if (aim[0] < 0 || aim[1] < 0 || aim[0] >= this.b.map.width || aim[1] >= this.b.map.height) return;
     this.throwAimTo(aim);
   }
 
   /** B released: the throw leaves at the power reached. */
   throwRelease(): void {
-    this.kept.release('b', this.time.now);
     this.releaseCharge('key');
   }
 
@@ -8055,9 +7897,7 @@ export class WorldScene extends Phaser.Scene {
   /** A throw held on the mouse and let go over the page's own windows, or off the page, leaves as one let go on the canvas does. */
   private listenOutside(): void {
     this.input.on('pointerupoutside', (pointer: Phaser.Input.Pointer) => {
-      if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonReleased()) return;
-      this.kept.release('mouse', this.time.now);
-      this.releaseCharge('mouse');
+      if (pointer.event instanceof MouseEvent && pointer.leftButtonReleased()) this.releaseCharge('mouse');
     });
   }
 
@@ -8156,48 +7996,35 @@ export class WorldScene extends Phaser.Scene {
     this.effects.ring((tile[0] + 0.5) * T, (tile[1] + 0.6) * T, this.time.now);
   }
 
-  /**
-   * One frame of the hop's stand-in: the feet go along the line, the drawing rides the arc, and on landing the body stands where the arc ends. Answers the
-   * time of the frame that is left for the walk: all of it with no hop, none in the air, and past a landing the rest, so she walks on in the same frame.
-   */
-  private hopFrame(s: GameSession, delta: number): number {
+  /** One frame of the hop's stand-in: the feet go from tile to tile, the drawing rides the arc, and on landing the body stands on the tile. */
+  private hopFrame(s: GameSession): void {
     const hop = this.hop;
-    if (!hop) return delta;
-    hop.gone += delta;
-    const k = Math.min(1, hop.gone / hop.ms);
-    [this.body.x, this.body.y] = flightAt(hop, hop.gone);
+    if (!hop) return;
+    const k = Math.min(1, (this.time.now - hop.start) / hop.ms);
+    this.body.x = (hop.from[0] + (hop.to[0] - hop.from[0]) * k) * ART_PX + ART_PX / 2;
+    this.body.y = (hop.from[1] + (hop.to[1] - hop.from[1]) * k) * ART_PX + ART_PX / 2;
     this.body.moving = false;
     this.lift = hop.peak * 4 * k * (1 - k);
     this.drawBody();
-    if (k < 1) return 0;
+    if (k < 1) return;
     this.hop = null;
     this.lift = 0;
     const fell = this.fellAfterHop;
     this.fellAfterHop = null;
     if (fell) {
       this.fallDown(fell.from, fell.to, fell.pack);
-      return 0;
+      return;
     }
-    s.pos = [hop.tile[0], hop.tile[1]];
-    this.body.place(hop.tile);
-    [this.body.x, this.body.y] = hop.to;
-    // the ground answers under her soles, where the arc ended
-    const off = offMiddle(hop.to, hop.tile);
-    if (RICH.motion) this.dustAt(hop.tile[0], hop.tile[1], off);
+    s.pos = [hop.to[0], hop.to[1]];
+    this.body.place(hop.to);
+    if (RICH.motion) this.dustAt(hop.to[0], hop.to[1]);
     // a landing that hurt (a fall of two levels or more) throws more of the ground out under the dust
-    if (hop.harm > 0) this.playMoment({ id: 'hard-landing', at: { on: 'tile', tile: hop.tile, off } });
+    if (hop.harm > 0) this.playMoment({ id: 'hard-landing', at: { on: 'tile', tile: hop.to } });
     this.arrive(s);
     this.drawBody();
-    // a hand still on the keys walks on from the landing: no landing clip to cut short
-    const [px, py] = hop.runs ? app.controls.vector() : [0, 0];
-    if ((px !== 0 || py !== 0) && this.canStep(s)) return hop.gone - hop.ms;
-    // with no key held she stands where the arc ends: the run's speed does not slide her on, and the landing's clip plays
-    this.ramp.reset();
-    this.turnPace.reset();
     this.faceFrame();
     // the landing's own clip, once (a hard one for a landing that hurt); a walk or a new action ends it
     if (!(hop.harm > 0 && this.playClip('land_hard'))) this.playClip('land');
-    return hop.gone - hop.ms;
   }
 
   /** The A button: act on what the player faces, stands on, or stands next to. */

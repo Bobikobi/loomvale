@@ -2,7 +2,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { app } from '../src/app';
-import { KeptPress } from '../src/kept-press';
 import { WorldScene } from '../src/scenes/world';
 import type { UI } from '../src/ui/ui';
 
@@ -18,7 +17,6 @@ vi.mock('phaser', () => {
 });
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/walking', async (original) => ({ ...await original<typeof import('../src/walking')>(), jumpTarget: () => [5, 6] }));
-vi.mock('../src/flight', async (original) => ({ ...await original<typeof import('../src/flight')>(), hopLanding: () => [352, 416] }));
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -30,7 +28,7 @@ it('a jump whose asking already ended in a fall wakes the player in town, and do
   const woke = vi.fn();
   const die = { url: '', w: 32, h: 32, frames: 2, density: 1, clip: { race: 'core/human', view: 'front', verb: 'die', anchor: [16, 32], frame_ms: 100 } };
   const world = bare<{ jump(): void; fallDown(from: number[], to: number[]): void }>({
-    canControl: () => true, body: { moving: false }, placePlayer() {}, figure: { stop() {} }, auto: null, falling: false, hop: null, hopAsked: false, fellAfterHop: null,
+    canControl: () => true, placePlayer() {}, figure: { stop() {} }, auto: null, falling: false, hop: null, hopAsked: false, fellAfterHop: null,
     b: { sprites: { 'test/kit:chars/die_front': die } }, textures: { exists: () => true }, figureIsClipFigure: () => true, showPlayer() {},
     tweens: { addCounter: (t: { onComplete(): void }) => t.onComplete() }, time: { now: 0, delayedCall: (_ms: number, run: () => void) => run() }, wakeInTown: woke,
   });
@@ -53,7 +51,7 @@ it('a throw charged with the mouse leaves when the button rises off the canvas, 
   const thrown = vi.fn();
   const world = bare<{ build(): unknown; listenOutside?(): void; charge?: unknown }>({
     input: { on: (name: string, fn: (p: unknown) => void) => { heard[name] = fn; } },
-    b: { params: { stones: { throw_min_power: 300, throw_charge_ms: 600, throw_hold_ms: 1000 } } }, time: { now: 0 }, throwNow: thrown, kept: new KeptPress(),
+    b: { params: { stones: { throw_min_power: 300, throw_charge_ms: 600, throw_hold_ms: 1000 } } }, time: { now: 0 }, throwNow: thrown,
   });
   world.listenOutside?.();
   const up = (event: Event) => heard.pointerupoutside?.({ event, leftButtonReleased: () => true });

@@ -2,8 +2,8 @@
  * Proves the jump and the fall on a phone on its side (DECISIONS 2026-11-22, #826), 844 by 390 CSS px, in a real browser:
  *
  * - the Jump button stands on the right of the screen, round, 48 px or more, clear of every other button and of the HUD;
- * - in the first minute after waking a tap on it jumps, as at any other time;
- * - a tap jumps up one ledge (the painted valley is all one level, so the higher tile is raised in the page): the player stands on it and the
+ * - in the first minute after waking a tap on it is refused in the kernel's words and the player stays where they stood;
+ * - after it, a tap jumps up one ledge (the painted valley is all one level, so the higher tile is raised in the page): the player stands on it and the
  *   drawing rode an arc above the ground (the code STAND-IN hop: the figure lifts, its feet and shadow keep the ground);
  * - a drop of two levels (one digit of the height layer raised in the page) lands, costs a fifth
  *   of the health cap and says so in the hurt cue's words;
@@ -127,13 +127,15 @@ async function main(): Promise<void> {
     await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 30_000);
     await start(page);
 
-    // the first seconds after waking: the jump is hers at once
+    // the first minute: refused in the kernel's words, nothing moves
     await page.eval(place(LOW, 'right'));
     const early = await page.eval<number>(`window.__game.session.tick`);
     if (early >= 60_000) throw new Error(`the first-minute check ran late: the clock is at ${early} ms`);
     await page.tap('.tbtn.jump');
-    await page.waitFor(`${where}[0] === ${HIGH[0]} && !window.__game.world.hop`, 'a jump in the first minute', 5000);
-    console.log(`jump: a jump ${early} ms after waking lands`);
+    await page.waitFor(`${toasts}.includes('only just woken')`, 'the first-minute refusal', 5000);
+    const still = await page.eval<number[]>(where);
+    if (still[0] !== LOW[0] || still[1] !== LOW[1]) throw new Error(`a refused jump moved the player to ${still.join(',')}`);
+    console.log('jump: the first minute refuses the jump and the player stays');
 
     // the button: round, a thumb's size, on the right, clear of every button and the HUD
     const seen = await page.eval<{ buttons: (Box & { name: string })[]; hud: (Box & { name: string })[] }>(LAYOUT);
@@ -147,8 +149,9 @@ async function main(): Promise<void> {
     }
     console.log(`jump: the button is ${Math.round(jump.w)} px at ${Math.round(jump.x)},${Math.round(jump.y)}, clear of ${seen.buttons.length - 1} buttons and ${seen.hud.length} HUD parts`);
 
-    // up one ledge, and the drawing rides an arc
+    // past the minute: up one ledge, and the drawing rides an arc
     await page.eval(raise(HIGH, 1));
+    await page.waitFor(`window.__game.session.tick >= 60000`, 'the first minute to pass', 60_000);
     // two tiles short of the ledge, then walked to it with the arrow key: the walk's own report of the position is what the jump leaves from
     await page.eval(place([LOW[0] - 2, LOW[1]], 'down'));
     await page.key('ArrowRight', 'keyDown');

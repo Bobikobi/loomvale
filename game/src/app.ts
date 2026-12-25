@@ -25,8 +25,6 @@ export interface WorldView {
   interact(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;
-  /** act, jump or throw pressed while the player's hands are busy: kept for a moment and played when they are free (kept-press.ts); true when it was kept */
-  keepPress?(button: 'a' | 'jump' | 'b'): boolean;
   /** B held: the charged throw begins (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   throwPress?(): void;
   /** B released: the charged throw leaves at the power reached */

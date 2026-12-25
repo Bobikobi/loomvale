@@ -16,7 +16,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { STEP_MS } from '../src/config';
-import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
 import { walkableCell } from '../src/painted-link';
@@ -47,22 +46,9 @@ function moves(x: number, y: number, dir: readonly [number, number], open: Open,
   return total / (30 * paceOf(step));
 }
 
-/** A new body that takes over the outline already made of its land: the game makes it once, and these legs make over a thousand bodies. */
-const outlines = new Map<readonly Disc[], unknown>();
-function walkerOn(land: readonly Disc[]): Walker {
-  const w = new Walker() as unknown as { outline: unknown; learn(discs: readonly Disc[]): void };
-  if (land.length < 100) return w as unknown as Walker;
-  if (outlines.has(land)) w.outline = outlines.get(land);
-  else {
-    w.learn(land);
-    outlines.set(land, w.outline);
-  }
-  return w as unknown as Walker;
-}
-
 /** Hold `dir` for `seconds`; the spot where she ended if she was stopped for the last 0.3 s. */
 function leg(start: readonly [number, number], dir: readonly [number, number], open: Open, discs: readonly Disc[], seconds: number, step: number = LIGHT_STEP_MS): { stopped: boolean; held: boolean; x: number; y: number; walked: number } {
-  const walker = walkerOn(discs);
+  const walker = new Walker();
   walker.x = start[0];
   walker.y = start[1];
   let run = 0;
@@ -132,9 +118,7 @@ describe("a held direction across the painted valley's trunks", () => {
   const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
   const ORIGIN = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
   const open: Open = (x, y) => walkableCell(scene.cells[y - ORIGIN]?.[x - ORIGIN]);
-  // the drawn foot lines too: fences, walls, the bridge's parapets and the water's edge
-  const blocks = JSON.parse(readFileSync(join(LAND, '..', '..', '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
-  const discs = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], ORIGIN, ORIGIN);
+  const discs = trunkDiscsOf(scene.feet, ORIGIN, ORIGIN);
   /** A fixed seed: the same starts on every machine, the first ones the same however many are asked for. */
   const startsOf = (count: number): [number, number][] => {
     let seed = 20261216;
@@ -194,5 +178,5 @@ describe("a held direction across the painted valley's trunks", () => {
     console.info(`walk snags (INFO): ${stops.length} stops in ${starts.length * DIRECTIONS.length * STEPS.length} legs, ${(walked / ART_PX).toFixed(0)} tiles walked; ${round.length} at a round foot (${((round.length / (walked / ART_PX)) * 100).toFixed(2)} per 100 tiles), ${stopsOnFaces} at a face or a wall; caught at one foot ${lone.length}, in a wide gap ${wide.length}`);
     expect(lone.map((s) => `${s.dir} (${s.x.toFixed(0)}, ${s.y.toFixed(0)})`)).toEqual([]);
     expect(wide.map((s) => `${s.dir} (${s.x.toFixed(0)}, ${s.y.toFixed(0)})`)).toEqual([]);
-  }, 120_000);
+  });
 });

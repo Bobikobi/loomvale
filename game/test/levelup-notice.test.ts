@@ -1,4 +1,4 @@
-import { type Action, type Bundle } from '@game/kernel';
+import { type Bundle } from '@game/kernel';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
@@ -206,7 +206,7 @@ it('the HUD shows a unit\'s level and its things once the work lands, and never 
   expect(hud()[1]).not.toBe(before[1]);
 });
 
-it('the logs of a fire stay in the bag until it stands, for a step away takes them back; what no step takes back, a thrown stone, is gone at once', async () => {
+it('what no step away takes back shows at once: the logs of a fire are gone from the bag as it is built', async () => {
   const { session } = await setup();
   const p = session.state.player;
   p.bag['core/log'] = 2;
@@ -216,12 +216,6 @@ it('the logs of a fire stay in the bag until it stands, for a step away takes th
   session.pos = [...action.at];
   expect(session.act(action).ok).toBe(true);
   expect(session.busy).toBe(true);
-  expect(session.shown.player.bag['core/log']).toBe(2);
-  session.state.player.busyUntil = session.tick;
-  expect(session.shown.player.bag['core/log'] ?? 0).toBe(0);
-  session.state.player.bag['core/stone'] = 1;
-  expect(session.act({ t: 'throw', at: [...action.at], aim: [action.at[0], action.at[1] - 3], kind: 'core/stone' } as Action).ok).toBe(true);
-  expect(session.busy).toBe(true);
   expect(session.shown).toBe(session.state);
-  expect(session.shown.player.bag['core/stone'] ?? 0).toBe(0);
+  expect(session.shown.player.bag['core/log'] ?? 0).toBe(0);
 });

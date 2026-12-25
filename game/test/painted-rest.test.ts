@@ -2,7 +2,6 @@ import type { Bundle } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BobEnds } from '../src/feel';
 import { app } from '../src/app';
-import { KeptPress } from '../src/kept-press';
 import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
 import { RICH } from '../src/config';
 import type { Dir } from '../src/input';
@@ -107,16 +106,14 @@ function harness({ omitAltSide = false } = {}) {
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
-    'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
+    'hopFrame', 'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
+    'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'update' | 'playerFrame'> & {
     faceFrame(): void;
     playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
-    kept: new KeptPress(),
-    hopFrame: (_s: unknown, ms: number) => ms,
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),

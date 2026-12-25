@@ -214,6 +214,7 @@ export function flattenParams(p: ParamsBody): Params {
       noise_run: p.gait.noise_run.value,
     },
     jump: {
+      first_minute_ms: p.jump.first_minute_ms.value,
       up_levels: p.jump.up_levels.value,
       breath_cost: p.jump.breath_cost.value,
       breath_refill_per_s: p.jump.breath_refill_per_s.value,

@@ -201,7 +201,7 @@ describe('flame contact', () => {
 
   test('the last point can be lost as a jump out is asked for: a fall, and no jump', () => {
     const b = world();
-    const s = onFlame(b, kindled(b));
+    const s = onFlame(b, kindled(b, b.params.jump.first_minute_ms));
     s.player.hp = 1000;
     const { events } = apply(b, s, { t: 'jump', at: RING }, s.tick + 500);
     expect(events.map((e) => e.e)).toContain('fall');
@@ -210,7 +210,7 @@ describe('flame contact', () => {
 
   test('jumping out settles departure once', () => {
     const b = world();
-    const s = onFlame(b, kindled(b));
+    const s = onFlame(b, kindled(b, b.params.jump.first_minute_ms));
     const result = apply(b, s, { t: 'jump', at: RING }, s.tick + 500);
     expect(result.state.player.at).toEqual(RING);
     expect(result.state.player.hp).toBe(s.player.hp - share(b, s, 500));

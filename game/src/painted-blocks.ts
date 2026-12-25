@@ -11,7 +11,7 @@ export interface BlockLine {
   id: string;
   /** what it is: a fence, a wall face, a heap; the jump over a low line reads `height` later */
   kind: string;
-  /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50); 0 for the water's edge, which hides nobody */
+  /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50) */
   height: number;
   /** the polyline of the foot, in scene px */
   pts: [number, number][];
@@ -76,14 +76,14 @@ type Feet = readonly (readonly [number, number, number])[];
  */
 export function landDiscs(x0: number, y0: number) {
   const made = new WeakMap<object, readonly Disc[]>();
-  const of = (source: object, feet: () => Feet, flat = false): readonly Disc[] => {
+  const of = (source: object, feet: () => Feet): readonly Disc[] => {
     let discs = made.get(source);
-    if (!discs) made.set(source, (discs = flat ? trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, flat: true as const })) : trunkDiscsOf(feet(), x0, y0)));
+    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0)));
     return discs;
   };
   return (file: BlocksFile | undefined, ...trunks: (readonly [source: object, feet: () => Feet])[]): Disc[] => [
     ...trunks.flatMap(([source, feet]) => of(source, feet)),
-    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line), line.height === 0)) : []),
+    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line))) : []),
   ];
 }
 

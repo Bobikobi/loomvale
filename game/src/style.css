@@ -337,11 +337,6 @@ body {
   overflow-y: auto;
 }
 
-/* the words over a game that cannot go on (ui/notice.ts): over the game's own windows and lines */
-.title-screen.notice {
-  z-index: 45;
-}
-
 .title-box {
   max-width: 440px;
   width: 100%;

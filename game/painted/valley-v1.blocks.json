@@ -14,23 +14,8 @@
       "id": "well-fence",
       "kind": "fence",
       "height": 17,
-      "why": "The L of rail fence round the well's north and east sides (scene x1852-1991, y1190-1294), open on the west and south. The line lies 12 px above the posts' ground: her soles are drawn 12 px under the feet that stop, so from inside they stay behind the rail and from the road they stay before it.",
-      "pts": [[1854, 1217], [1877, 1205], [1901, 1190], [1991, 1244], [1968, 1258], [1944, 1270], [1922, 1282]]
-    },
-    {
-      "id": "well-ring",
-      "kind": "well",
-      "height": 24,
-      "closed": true,
-      "why": "The well's stone ring inside its fence, painted into the ground (scene x1881-1918, front edge y1262). The line lies 12 px above the ring's ground, as the fence's. She walked straight through it.",
-      "pts": [[1887, 1240], [1893, 1236], [1906, 1236], [1912, 1240], [1906, 1242], [1893, 1242]]
-    },
-    {
-      "id": "well-barrel",
-      "kind": "barrel",
-      "height": 28,
-      "why": "The barrel at the fence's outer corner (scene x1969-1992, foot y1298), painted into the ground. The line lies 12 px above its ground.",
-      "pts": [[1972, 1275], [1989, 1275]]
+      "why": "The L of rail fence round the well's north and east sides (scene x1854-1991, y1199-1291), open on the west and south where the well stands. Post bases A to J; the well itself is a piece.",
+      "pts": [[1854, 1230], [1877, 1215], [1901, 1199], [1921, 1204], [1971, 1239], [1991, 1255], [1968, 1262], [1944, 1278], [1922, 1291]]
     },
     {
       "id": "hut-rail",
@@ -598,22 +583,20 @@
       "pts": [[2260, 567], [2275, 579], [2295, 592], [2310, 600], [2320, 606], [2336, 608], [2340, 615], [2362, 617], [2377, 624], [2392, 637], [2405, 647], [2432, 647], [2455, 644], [2482, 642]]
     },
     {
-      "id": "ruin-ring",
+      "id": "ruin-ring-north-w",
       "kind": "ruin wall",
       "height": 14,
       "r": 5,
-      "closed": true,
-      "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
-      "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
+      "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
+      "pts": [[1318, 713], [1327, 692], [1337, 683]]
     },
     {
-      "id": "ruin-ring-pocket",
-      "kind": "shut ground",
-      "height": 2,
-      "closed": true,
-      "until": "core/arch-way",
-      "why": "The tile between the ring's north wall and the choked arch (map 22,10) leads nowhere while the arch is shut: a game saved there is set down outside. It opens with the arch way beside it.",
-      "pts": [[1354, 616], [1398, 616], [1398, 664], [1354, 664]]
+      "id": "ruin-ring-north-e",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 5,
+      "why": "The high stones of the ring round the column, north arc in two pieces (this one runs x1318-1337 and the other x1397-1408) with the arch bowl standing in the gap between them (x1337-1397): both ends of the arc stay shut, the south front is open as the way in to the lantern bowl and out for the night wolf.",
+      "pts": [[1397, 682], [1405, 693], [1408, 707]]
     },
     {
       "id": "yard-fence",
@@ -652,268 +635,6 @@
       "height": 28,
       "why": "The south ruin's north wall east of the stair (scene x1541-1664, y1348-1403), from the ring rock-506 along the wall's base and round the two leaning blocks to the shut cell 26,21.",
       "pts": [[1541, 1380], [1642, 1385], [1652, 1400], [1664, 1402]]
-    },
-    {
-      "id": "branch-meadow-nw",
-      "kind": "branch",
-      "height": 12,
-      "why": "Dead branch in the north-west heather, painted into the ground (scene x37-83, y1267-1300).",
-      "pts": [[43, 1260], [76, 1286]]
-    },
-    {
-      "id": "branch-ruin-west",
-      "kind": "log",
-      "height": 12,
-      "why": "Fallen timber at the south-west corner of the lakeside ruin, painted into the ground (scene x89-124, y1232-1257).",
-      "pts": [[95, 1240], [119, 1225]]
-    },
-    {
-      "id": "branch-ruin-east",
-      "kind": "log",
-      "height": 12,
-      "why": "Fallen timber at the south-east corner of the lakeside ruin, painted into the ground (scene x139-171, y1229-1251).",
-      "pts": [[143, 1222], [167, 1236]]
-    },
-    {
-      "id": "branch-reeds",
-      "kind": "branch",
-      "height": 12,
-      "why": "Forked dead branch west of the reeds, painted into the ground (scene x92-154, y1558-1592).",
-      "pts": [[98, 1571], [146, 1550], [124, 1560], [150, 1563]]
-    },
-    {
-      "id": "branch-south",
-      "kind": "branch",
-      "height": 12,
-      "why": "Forked dead branch north of the south wood, painted into the ground (scene x91-154, y1640-1687).",
-      "pts": [[102, 1668], [146, 1633], [124, 1650], [150, 1651], [124, 1650], [96, 1661]]
-    },
-    {
-      "id": "branch-lake",
-      "kind": "branch",
-      "height": 14,
-      "why": "Forked dead branch south of the lake's east shore, painted into the ground (scene x596-646, y1629-1674).",
-      "pts": [[611, 1657], [643, 1619], [624, 1642], [600, 1648]]
-    },
-    {
-      "id": "log-west",
-      "kind": "log",
-      "height": 16,
-      "why": "Lying log at the west edge, painted into the ground (scene x22-53, y1427-1468).",
-      "pts": [[29, 1424], [49, 1453]]
-    },
-    {
-      "id": "trunk-west",
-      "kind": "log",
-      "height": 22,
-      "why": "The dead trunk's end at the west edge, painted into the ground (scene x0-44, y1371-1417).",
-      "pts": [[2, 1370], [22, 1380], [33, 1396]]
-    },
-    {
-      "id": "planks-shore",
-      "kind": "planks",
-      "height": 14,
-      "why": "The heap of planks on the lake's east shore, painted into the ground (scene x575-640, y1541-1580).",
-      "pts": [[598, 1551], [634, 1565]]
-    },
-    {
-      "id": "post-hut",
-      "kind": "post",
-      "height": 55,
-      "why": "The lantern post east of the hut, painted into the ground (scene x2060-2077, foot y657).",
-      "pts": [[2064, 641], [2071, 641]]
-    },
-    {
-      "id": "terr-low",
-      "kind": "terrace wall",
-      "height": 28,
-      "why": "The lowest terrace wall's faced corner (scene x2175-2252, y1495-1552), painted into the ground; its one-course run to the north is stepped over.",
-      "pts": [[2179, 1494], [2198, 1513], [2216, 1526], [2250, 1526]]
-    },
-    {
-      "id": "reeds-river",
-      "kind": "water's edge",
-      "height": 2,
-      "why": "The reeds on the river's north bank (scene x303-487, y885-931) stand in water painted into the ground, which the still water's field leaves out: the line follows the drawn bank, and comes back through the reeds so no pocket is left in them.",
-      "pts": [[306, 929], [314, 925], [324, 920], [334, 911], [345, 901], [358, 898], [400, 898], [440, 898], [476, 899], [488, 895], [502, 884], [494, 908], [480, 918], [440, 918], [400, 918], [350, 918], [326, 924]]
-    },
-    {
-      "id": "terr-mid",
-      "kind": "terrace wall",
-      "height": 28,
-      "why": "The middle terrace wall's faced corner (scene x2211-2278, y1447-1500), painted into the ground; its one-course run to the north is stepped over.",
-      "pts": [[2216, 1451], [2236, 1470], [2252, 1476], [2277, 1476]]
-    },
-    {
-      "id": "stall-91",
-      "kind": "stall",
-      "height": 44,
-      "why": "The open stall by the square, piece 91 (scene x890-990, y185-248): its posts and counter; from behind she comes up to the counter.",
-      "closed": true,
-      "pts": [[898, 212], [985, 212], [985, 225], [898, 225]]
-    },
-    {
-      "id": "house-85",
-      "kind": "house",
-      "height": 60,
-      "closed": true,
-      "why": "The small stone house by the square, piece 85 (scene x809-891, y144-227): the walls' own ground; behind the roof she passes.",
-      "pts": [[826, 186], [875, 186], [875, 204], [826, 204]]
-    },
-    {
-      "id": "post-94",
-      "kind": "post",
-      "height": 60,
-      "why": "Street lamp, piece 94 (scene x1523-1541, foot y251).",
-      "pts": [[1528, 229], [1536, 229]]
-    },
-    {
-      "id": "ruin-col-1654",
-      "kind": "pillar",
-      "height": 60,
-      "why": "The standing column, piece 206 (scene x1644-1664, foot y648).",
-      "pts": [[1649, 626], [1659, 626]]
-    },
-    {
-      "id": "rock-145",
-      "kind": "rock",
-      "height": 24,
-      "why": "The boulders in the meadow, piece 145 (scene x636-676, y513-557).",
-      "pts": [[646, 516], [666, 532], [648, 532], [646, 516]]
-    },
-    {
-      "id": "rock-235",
-      "kind": "rock",
-      "height": 30,
-      "why": "The boulder on the lake's bank, piece 235 (scene x1931-1961, y694-733).",
-      "pts": [[1938, 713], [1955, 713]]
-    },
-    {
-      "id": "rock-90",
-      "kind": "rock",
-      "height": 22,
-      "why": "The stone at the square's edge, piece 90 (scene x1163-1189, y225-247).",
-      "pts": [[1169, 230], [1184, 230]]
-    },
-    {
-      "id": "rock-583",
-      "kind": "rock",
-      "height": 16,
-      "why": "Field stone, piece 583 (scene x2141-2162, y1601-1619).",
-      "pts": [[2147, 1600], [2158, 1600]]
-    },
-    {
-      "id": "rock-578",
-      "kind": "rock",
-      "height": 16,
-      "why": "Field stone, piece 578 (scene x2098-2121, y1585-1601).",
-      "pts": [[2104, 1583], [2117, 1583]]
-    },
-    {
-      "id": "log-335",
-      "kind": "log",
-      "height": 20,
-      "why": "Lying log, piece 335 (scene x818-883, y888-929).",
-      "pts": [[828, 886], [874, 910]]
-    },
-    {
-      "id": "log-140",
-      "kind": "log",
-      "height": 12,
-      "why": "Lying log, piece 140 (scene x1080-1137, y508-523).",
-      "pts": [[1086, 505], [1132, 505]]
-    },
-    {
-      "id": "log-143",
-      "kind": "log",
-      "height": 20,
-      "why": "Lying log, piece 143 (scene x769-837, y523-547).",
-      "pts": [[776, 527], [832, 520]]
-    },
-    {
-      "id": "rock-582-back",
-      "kind": "rock",
-      "height": 20,
-      "why": "The upper stones of the heap, piece 582 (scene x1208-1251, y1580-1618).",
-      "pts": [[1216, 1594], [1238, 1588]]
-    },
-    {
-      "id": "wood-116",
-      "kind": "stump",
-      "height": 12,
-      "why": "Broken wood on the bare earth, piece 116 (scene x2389-2411, y332-349).",
-      "pts": [[2396, 331], [2406, 331]]
-    },
-    {
-      "id": "rock-134",
-      "kind": "rock",
-      "height": 18,
-      "why": "Stones set in the bare earth, piece 134 (scene x2411-2436, y461-488).",
-      "pts": [[2418, 468], [2431, 468]]
-    },
-    {
-      "id": "rock-238",
-      "kind": "rock",
-      "height": 16,
-      "why": "Upright stone by the terraces, piece 238 (scene x2323-2342, y733-752).",
-      "pts": [[2328, 734], [2338, 734]]
-    },
-    {
-      "id": "root-443",
-      "kind": "stump",
-      "height": 12,
-      "why": "Dead wood at an oak's foot, piece 443 (scene x1373-1391, y1231-1248).",
-      "pts": [[1378, 1230], [1388, 1230]]
-    },
-    {
-      "id": "bridge-south",
-      "kind": "parapet",
-      "height": 24,
-      "why": "The river bridge's south parapet along the water, with its arch below (scene x405-590, y382-440), filled in short steps. The wings on the banks are left open: their ends lean and rise slowly, so a walk towards the bridge from a waking place slides up onto the deck.",
-      "pts": [[399, 411], [465, 382], [530, 382], [594, 410], [578, 440], [560, 420], [530, 412], [510, 402], [480, 399], [450, 403], [430, 418], [417, 440], [399, 411], [418, 406], [421, 426], [434, 402], [450, 392], [480, 390], [510, 391], [540, 398], [566, 402], [577, 408], [574, 424], [560, 408]]
-    },
-    {
-      "id": "bridge-north",
-      "kind": "parapet",
-      "height": 24,
-      "why": "The river bridge's north parapet along the water (scene x424-534, y324-336). Its wings on the banks are left open, as the south one's.",
-      "pts": [[424, 324], [534, 324], [532, 336], [426, 336]]
-    },
-    {
-      "id": "water-1",
-      "kind": "water",
-      "height": 0,
-      "closed": true,
-      "r": 8,
-      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
-      "pts": [[448, 412], [504, 412], [508, 420], [524, 424], [524, 436], [536, 444], [524, 464], [528, 464], [528, 480], [532, 480], [536, 504], [540, 504], [536, 508], [536, 536], [540, 536], [544, 552], [564, 568], [572, 588], [580, 596], [588, 596], [616, 628], [636, 628], [636, 624], [652, 628], [648, 692], [644, 692], [648, 696], [644, 780], [648, 780], [648, 792], [656, 800], [660, 820], [668, 824], [664, 844], [668, 844], [668, 912], [672, 912], [664, 932], [660, 932], [660, 940], [656, 940], [656, 964], [664, 972], [668, 992], [692, 1008], [692, 1016], [684, 1008], [672, 1016], [676, 1072], [672, 1072], [668, 1096], [676, 1104], [688, 1100], [696, 1124], [688, 1128], [688, 1136], [676, 1132], [676, 1136], [668, 1136], [668, 1140], [660, 1140], [652, 1148], [640, 1148], [628, 1160], [628, 1172], [624, 1172], [620, 1188], [596, 1208], [596, 1216], [584, 1228], [588, 1252], [584, 1252], [584, 1272], [576, 1280], [580, 1300], [584, 1300], [584, 1316], [588, 1316], [588, 1352], [576, 1360], [576, 1372], [580, 1372], [576, 1436], [584, 1444], [584, 1464], [580, 1464], [580, 1476], [568, 1488], [568, 1512], [572, 1512], [576, 1540], [568, 1544], [568, 1536], [556, 1524], [540, 1536], [544, 1540], [544, 1556], [568, 1580], [576, 1580], [576, 1584], [564, 1584], [552, 1564], [544, 1564], [544, 1568], [536, 1568], [528, 1576], [532, 1596], [540, 1604], [556, 1604], [552, 1632], [540, 1636], [540, 1640], [528, 1636], [524, 1628], [512, 1624], [512, 1608], [500, 1600], [488, 1612], [472, 1608], [464, 1616], [468, 1628], [460, 1632], [464, 1636], [460, 1644], [468, 1648], [468, 1664], [460, 1672], [448, 1660], [436, 1668], [436, 1660], [420, 1644], [408, 1656], [400, 1656], [400, 1652], [396, 1656], [392, 1652], [388, 1656], [360, 1652], [336, 1628], [336, 1612], [340, 1612], [340, 1596], [344, 1596], [344, 1584], [340, 1584], [340, 1572], [336, 1572], [336, 1548], [332, 1548], [332, 1540], [320, 1528], [312, 1528], [312, 1520], [292, 1500], [276, 1496], [276, 1488], [272, 1488], [272, 1480], [264, 1472], [252, 1472], [252, 1468], [240, 1468], [240, 1472], [212, 1468], [200, 1456], [200, 1444], [196, 1444], [200, 1412], [212, 1400], [212, 1372], [220, 1368], [220, 1356], [212, 1348], [216, 1324], [220, 1324], [220, 1316], [228, 1308], [236, 1308], [248, 1296], [252, 1280], [272, 1260], [288, 1208], [260, 1180], [232, 1180], [232, 1176], [212, 1176], [204, 1184], [160, 1180], [140, 1160], [108, 1152], [104, 1136], [100, 1136], [100, 1120], [104, 1120], [104, 1096], [128, 1072], [140, 1072], [140, 1068], [168, 1072], [168, 1068], [176, 1068], [192, 1052], [192, 1044], [216, 1020], [224, 1020], [232, 1012], [236, 988], [248, 984], [248, 980], [256, 980], [256, 984], [280, 980], [304, 956], [304, 948], [312, 944], [312, 932], [324, 932], [332, 924], [340, 936], [348, 936], [348, 932], [364, 936], [372, 928], [368, 908], [376, 908], [380, 920], [388, 928], [396, 928], [400, 936], [404, 932], [412, 936], [428, 916], [436, 924], [444, 924], [444, 928], [460, 928], [468, 920], [468, 908], [488, 908], [508, 888], [508, 880], [516, 872], [524, 872], [532, 860], [540, 860], [548, 852], [548, 844], [552, 844], [552, 820], [536, 804], [544, 804], [556, 792], [556, 784], [568, 772], [568, 756], [572, 752], [560, 740], [552, 740], [548, 728], [584, 700], [584, 688], [580, 688], [580, 652], [584, 648], [572, 636], [564, 636], [560, 644], [548, 644], [548, 636], [536, 624], [528, 624], [520, 612], [500, 612], [496, 620], [488, 620], [472, 636], [472, 644], [452, 648], [452, 652], [420, 644], [420, 640], [416, 644], [412, 640], [396, 640], [388, 632], [388, 620], [384, 620], [384, 596], [388, 596], [396, 576], [392, 576], [392, 568], [384, 564], [380, 552], [408, 528], [416, 504], [428, 492], [432, 460], [436, 456], [424, 444], [424, 428], [432, 420], [444, 420]]
-    },
-    {
-      "id": "water-2",
-      "kind": "water",
-      "height": 0,
-      "closed": true,
-      "r": 8,
-      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
-      "pts": [[496, 0], [600, 0], [604, 4], [604, 28], [600, 28], [600, 40], [592, 48], [592, 64], [600, 72], [600, 92], [596, 92], [592, 108], [596, 108], [596, 128], [604, 132], [604, 156], [596, 164], [596, 176], [588, 184], [584, 204], [576, 208], [576, 216], [568, 224], [568, 252], [556, 260], [552, 284], [544, 288], [536, 312], [528, 312], [428, 312], [428, 272], [424, 272], [428, 268], [428, 244], [444, 232], [444, 224], [452, 216], [452, 188], [464, 180], [468, 164], [480, 160], [496, 144], [500, 116], [504, 116], [500, 112], [500, 96], [496, 96], [492, 76], [488, 76], [492, 48], [504, 36], [504, 12], [500, 12]]
-    },
-    {
-      "id": "water-3",
-      "kind": "water",
-      "height": 0,
-      "closed": true,
-      "r": 8,
-      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
-      "pts": [[1880, 540], [1892, 544], [1896, 576], [1892, 576], [1888, 592], [1864, 612], [1860, 628], [1888, 656], [1896, 656], [1900, 668], [1904, 668], [1904, 696], [1892, 700], [1876, 716], [1876, 724], [1868, 728], [1868, 748], [1876, 752], [1876, 764], [1884, 768], [1884, 780], [1888, 780], [1884, 824], [1892, 832], [1888, 836], [1880, 828], [1880, 820], [1876, 820], [1876, 784], [1864, 772], [1848, 768], [1848, 760], [1840, 756], [1836, 732], [1832, 732], [1832, 692], [1836, 692], [1840, 668], [1844, 668], [1840, 640], [1836, 640], [1836, 612], [1840, 612], [1840, 604], [1852, 592], [1860, 560]]
-    },
-    {
-      "id": "water-4",
-      "kind": "water",
-      "height": 0,
-      "closed": true,
-      "r": 8,
-      "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
-      "pts": [[616, 1300], [628, 1304], [624, 1312], [636, 1324], [640, 1320], [656, 1324], [652, 1332], [668, 1348], [668, 1364], [664, 1364], [668, 1368], [664, 1372], [668, 1384], [644, 1404], [640, 1436], [632, 1452], [620, 1452], [624, 1448], [624, 1440], [620, 1440], [620, 1432], [624, 1432], [620, 1404], [624, 1404], [628, 1368], [620, 1364], [620, 1348], [616, 1348], [616, 1336], [624, 1332], [620, 1328], [624, 1316], [612, 1308]]
     }
   ]
 }

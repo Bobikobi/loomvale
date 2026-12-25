@@ -211,11 +211,11 @@ export function feetBelowAnchor(bottom: number, anchorRow: number): number {
 /**
  * The disc row (the disc's own y, in the discs' units) of the trunk a body stands against from the north, or Infinity. The walk stops the box at the disc while the
  * drawn feet hang under the box, past the foot painted `reach` under the disc: by the feet alone she would be drawn over the whole tree she is behind. `halfW` is the
- * box's half width; a body `reach` or more north of the disc has its feet above the foot already. The water's edge (`flat`) hides nobody.
+ * box's half width; a body `reach` or more north of the disc has its feet above the foot already.
  */
-export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number; flat?: true }[], halfW: number, reach: number): number {
+export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number }[], halfW: number, reach: number): number {
   let row = Infinity;
-  for (const d of discs) if (!d.flat && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
+  for (const d of discs) if (y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
   return row;
 }
 
