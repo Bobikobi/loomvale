@@ -64,6 +64,8 @@ Known
 - There is still a pause when you enter the game.
 - The town at night still runs heavy on some machines.
 - At one spot by an oak near 19.7,19.8 the leaves cover the player's face.
+- Close beside some trunks the player is drawn behind the tree though they stand in front of it.
+- A wolf's first bite can land while the wolf still looks a step away.
 
 What creators notice
 - The README alone now walks a newcomer through adding one item (#1834).
