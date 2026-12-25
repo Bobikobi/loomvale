@@ -221,6 +221,12 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
 }
 
 /**
+ * What the order asks for more in the air, art px. A flight passes where no body stands: over a foot, close by a post whose lamp or board reaches wider than its foot. So a thing
+ * counts from `aside` further to the side, and soles on its row (`soles`) are past it, as the figure wins a tie of rows on the ground (prop-depth.ts).
+ */
+export const IN_AIR = { aside: 16, soles: 1 } as const;
+
+/**
  * The row (art px, the lowest one) that the things with a named row (`front`) a body stands before sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
  * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
  * She stands before one with her soles past its row; before a kit piece (it has a `sill`) also from the moment she is south of its circle.
