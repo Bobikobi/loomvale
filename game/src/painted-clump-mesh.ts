@@ -137,7 +137,6 @@ export interface SpriteLike {
 export class BushMesh {
   private want: boolean;
   private reach = false;
-  private seeing = false;
   /** whether the camera bit on the sprite is ours (set by us, so only we give it back) */
   private held = false;
 
@@ -148,6 +147,8 @@ export class BushMesh {
     readonly geometry: MeshGeometry,
     private readonly w: number,
     private readonly h: number,
+    /** whether the mask is on the sprite already: a bush's mesh comes in with the wind, some time after the sprite, and she may stand behind it by then (a mesh drawn over an open window hides it) */
+    private seeing: boolean,
   ) {
     this.want = spr.visible;
     this.apply();
