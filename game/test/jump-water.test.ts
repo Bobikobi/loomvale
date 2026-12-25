@@ -6,12 +6,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { type FlightGround, planFlight } from '../src/flight';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
-import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, segmentFree, trunkDiscsOf } from '../src/walking';
+import type { Facing } from '../src/session-surface';
+import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, segmentFree, trunkDiscsOf } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -37,45 +38,96 @@ const stands = (x: number, y: number) => tiles(x, y, state.player);
 const s = { pos: [0, 0] as [number, number], tick: 0, state };
 const walk: Open = (x, y, from) => canEnter(base, feet, new Map(), s, x, y, from, true);
 const rule = flightRule(base, under);
-const speed = ART_PX / gaitStepMs(base, state, 'run');
 const air = base.params.jump.air_ms;
-/** how far she must be able to walk on from the far bank, some way */
+const PACES = { walk: ART_PX / gaitStepMs(base, state, 'walk'), run: ART_PX / gaitStepMs(base, state, 'run') };
+/** how far she must be able to walk on from a landing, some way */
 const ROOM = 40;
+const mid = (t: number): number => (t + 0.5) * ART_PX;
+const tileOf = (at: number): number => Math.floor(at / ART_PX);
+/** the edge taken for a wall, as a flight took it before: the same feet with no mark */
+const walled: Disc[] = land.map((d) => ({ ...d, flat: undefined }));
 
-interface Bank { bank: string; tried: number; over: number; stuck: number }
+/** The feet of a list near a tile, each tile's picked once. */
+const nearOf = (all: readonly Disc[]) => {
+  const about = new Map<number, Disc[]>();
+  return (x: number, y: number): Disc[] => {
+    const key = tileOf(y) * 1000 + tileOf(x);
+    let found = about.get(key);
+    if (!found) about.set(key, (found = all.filter((d) => Math.abs(d.x - mid(tileOf(x))) < 5 * ART_PX && Math.abs(d.y - mid(tileOf(y))) < 5 * ART_PX)));
+    return found;
+  };
+};
+const near = nearOf(land);
+const nearWalled = nearOf(walled);
+const groundOf = (discs: readonly Disc[]): FlightGround => ({ rule, air: (tx, ty) => under(tx, ty) || isGap(base, tx, ty), walk, land: stands, shut: inBlock, discs });
+const free = (x: number, y: number): boolean => stands(tileOf(x), tileOf(y)) && boxFree(x, y, walk, near(x, y)) && !inBlock(x, y);
+const walksOn = ([x, y]: readonly [number, number]): boolean => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([wx, wy]) => segmentFree([x, y], [x + wx * ROOM, y + wy * ROOM], walk, near(x, y)));
 
-/** Every bank of a stream one tile wide, with the running presses from its near tile, those that land beyond the water, and those that leave her nowhere to walk. */
-function banks(discs: readonly Disc[]): Bank[] {
-  const found: Bank[] = [];
-  for (let y = 1; y < base.map.height - 1; y++) for (let x = 1; x < base.map.width - 1; x++) {
-    if (!stands(x, y)) continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      if (!isGap(base, x + dx, y + dy) || !stands(x + 2 * dx, y + 2 * dy) || !rule([x, y], [x + 2 * dx, y + 2 * dy]).ok) continue;
-      const near = discs.filter((d) => Math.abs(d.x - (x + 0.5) * ART_PX) < 5 * ART_PX && Math.abs(d.y - (y + 0.5) * ART_PX) < 5 * ART_PX);
-      const ground: FlightGround = { rule, air: (tx, ty) => under(tx, ty) || isGap(base, tx, ty), walk, land: stands, shut: inBlock, discs: near };
-      const bank: Bank = { bank: `${x},${y} by ${dx},${dy}`, tried: 0, over: 0, stuck: 0 };
+/** Every bank of a stream one tile wide: the tile she leaves from and the way over. */
+const BANKS: readonly (readonly [x: number, y: number, facing: Facing, dx: number, dy: number])[] = Array.from({ length: base.map.height }, (_, y) => y).flatMap((y) => Array.from({ length: base.map.width }, (__, x) => x).flatMap((x) =>
+  ([['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]] as const)
+    .filter(([, dx, dy]) => stands(x, y) && isGap(base, x + dx, y + dy) && stands(x + 2 * dx, y + 2 * dy) && rule([x, y], [x + 2 * dx, y + 2 * dy]).ok)
+    .map(([facing, dx, dy]) => [x, y, facing, dx, dy] as const)));
+
+test('there are five streams one tile wide, each with two banks', () => {
+  expect(BANKS.length).toBe(10);
+});
+
+describe.each(['walk', 'run'] as const)('a jump from a %s', (gait) => {
+  test.each(BANKS)('clears the stream from %i,%i to the %s, and she can walk on from where she lands', (x, y, _, dx, dy) => {
+    const over = (at: (x: number, y: number) => Disc[]): (readonly [number, number])[] => {
+      const found: (readonly [number, number])[] = [];
       for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
         const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
-        if (!boxFree(from[0], from[1], walk, near) || inBlock(from[0], from[1])) continue;
-        bank.tried++;
-        const f = planFlight(ground, from, [dx, dy], speed, air);
-        if (!f || (f.tile[0] - x) * dx + (f.tile[1] - y) * dy < 2) continue;
-        bank.over++;
-        const on = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([wx, wy]) => segmentFree(f.to, [f.to[0] + wx! * ROOM, f.to[1] + wy! * ROOM], walk, near));
-        if (!on) bank.stuck++;
+        if (!free(...from)) continue;
+        const f = planFlight(groundOf(at(...from)), from, [dx, dy], PACES[gait], air);
+        if (f && (f.tile[0] - x) * dx + (f.tile[1] - y) * dy >= 2) found.push(f.to);
       }
-      found.push(bank);
+      return found;
+    };
+    const now = over(near);
+    expect(now.length, `presses that clear it; with the edge a wall ${over(nearWalled).length}`).toBeGreaterThan(0);
+    expect(now.filter((to) => !walksOn(to))).toEqual([]);
+  });
+});
+
+test.each(BANKS)('a jump from standing clears the stream from %i,%i to the %s: the far tile is aimed at and its middle is clear', (x, y, facing, dx, dy) => {
+  expect(jumpTarget(base, tiles, new Map(), { pos: [x, y], tick: 0, state, facing })).toEqual([x + 2 * dx, y + 2 * dy]);
+  expect(inBlock(mid(x + 2 * dx), mid(y + 2 * dy))).toBe(false);
+});
+
+test('over the whole valley, eight ways at both paces: what the edge no longer stops lands clear of the water and of every line, crosses no fence, wall, post or trunk, and leaves her room to walk', () => {
+  const diag = Math.SQRT1_2;
+  let presses = 0;
+  const changed: string[] = [];
+  const wet: string[] = [];
+  const through: string[] = [];
+  const stuck: string[] = [];
+  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
+    if (!free(x, y)) continue;
+    const by = near(x, y);
+    // with no water's edge about, nothing can have changed
+    if (!by.some((d) => d.flat)) continue;
+    for (const gait of ['walk', 'run'] as const) for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
+      presses++;
+      const now = planFlight(groundOf(by), [x, y], way, PACES[gait], air);
+      const was = planFlight(groundOf(nearWalled(x, y)), [x, y], way, PACES[gait], air);
+      if (now?.to.join() === was?.to.join()) continue;
+      const said = `${x},${y} ${gait} by ${way.map((v) => v.toFixed(1)).join()}: ${was?.to.map(Math.round).join() ?? 'nowhere'} -> ${now?.to.map(Math.round).join() ?? 'nowhere'}`;
+      changed.push(said);
+      if (!now) continue;
+      if (!free(...now.to)) wet.push(said);
+      if (!walksOn(now.to)) stuck.push(said);
+      const far = Math.hypot(now.to[0] - x, now.to[1] - y);
+      const met = by.some((d) => {
+        if (d.flat || d.lean !== undefined) return false;
+        const t = Math.max(0, Math.min(far, (d.x - x) * way[0] + (d.y - y) * way[1]));
+        return Math.hypot(x + way[0] * t - d.x, y + way[1] * t - d.y) < d.r + FOOT_RADIUS - 1e-3;
+      });
+      if (met) through.push(said);
     }
   }
-  return found;
-}
-
-test('every stream one tile wide is cleared at a run from both banks, and she can walk on from where she lands', () => {
-  const now = banks(land);
-  // the edge as a wall, as a flight took it before: some banks could not be left at all
-  const walled = banks(land.map(({ flat: _, ...d }) => d));
-  const told = now.map((b, i) => `${b.bank}: ${b.tried} tried, ${walled[i]!.over} over before, ${b.over} now, ${b.stuck} stuck`);
-  expect(now.filter((b) => b.over === 0 || b.stuck > 0).map((b) => b.bank), told.join('\n')).toEqual([]);
-  expect(now.length).toBe(10);
-  expect(walled.filter((b) => b.over === 0).length, told.join('\n')).toBe(-1);
-});
+  const told = `${changed.length} of ${presses} presses near the water changed\n${changed.join('\n')}`;
+  expect({ wet, through, stuck }, told).toEqual({ wet: [], through: [], stuck: [] });
+  expect(changed.length).toBeGreaterThan(0);
+}, 120_000);
