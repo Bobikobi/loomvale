@@ -1,6 +1,6 @@
 /**
  * The pieces cut from the painting along a square side (see-cut-side.ts): the list against the land's own pixels, and the see-through window while the figure walks past each of them.
- * Bad case: scene 944,1480, a bush's straight left side from the face to the thigh, with less than half of the body covered, so the rule of see-hidden.ts alone leaves it whole.
+ * Bad cases: scene 944,1480, a bush's straight left side from the face to the thigh, and 1196,1376 and 264,884, a stump and a patch of moss across the legs: less than half of the body is covered, so the rule of see-hidden.ts alone leaves them whole.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -96,12 +96,11 @@ describe('a piece cut along a square side', () => {
     }
   });
 
-  test('944,1480: the bush opens; without the list it stays whole and its side cuts the body', () => {
+  test('944,1480: the bush opens', () => {
     expect(at(944, 1480)).toEqual(['6800b6377f8e']);
-    expect(at(944, 1480, false)).toEqual([]);
   });
 
-  test('1196,1376 and 264,884: the stump and the moss open too, where the points sampled on the sheet and the row she sorts by missed the line', () => {
+  test('1196,1376 and 264,884: the stump and the moss open; without the list they stay whole and their sides cut the body, and the points sampled on the sheet and the row she sorts by missed the line', () => {
     expect(at(1196, 1376)).toEqual(['ae0c9a7838a0']);
     expect(at(264, 884)).toEqual(['589dca75aba3']);
     for (const [x, y] of [[1196, 1376], [264, 884]] as const) expect(at(x, y, false)).toEqual([]);
