@@ -36,6 +36,8 @@ try {
   await page.eval(`(window.__painted.setMinuteFirstDay(${minute}), 1)`);
   await step(5);
   await page.eval(TWEEN_PIN);
+  // the grass sways by the frame's time, which moves on from shot to shot in one page: its wave is asked at one moment
+  await page.eval('(() => { const t = window.__painted.blades.threads, was = t.uniforms.bind(t); t.uniforms = (f) => was({ ...f, time: 60000 }); return 1; })()');
   if (part === 'night') await page.eval('(window.__game.world.lightLantern(), 1)');
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
   for (const y of half === '1' ? [3, 9] : half === '2' ? [14, 20] : [25])
