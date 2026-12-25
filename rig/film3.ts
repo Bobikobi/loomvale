@@ -51,6 +51,7 @@ try {
   const key = (type: 'keydown' | 'keyup', code: string, shift: boolean): Promise<unknown> => p.eval(`(window.dispatchEvent(new KeyboardEvent('${type}',{code:'${code}',key:'${code}',shiftKey:${shift},bubbles:true})),1)`);
   const read = (): Promise<{ x: number; y: number; hop: boolean; pos: [number, number]; said: string; view: number[]; draw: Record<string, unknown> }> => p.eval(`(()=>{const w=__game.world,c=w.cameras.main,v=c.worldView,q=w.player;return {x:w.body.x,y:w.body.y,hop:!!w.hop,pos:[...__game.session.pos],said:[...document.querySelectorAll('.toast')].map(e=>e.textContent).join('|'),view:[(q.x-v.x)*c.zoom,(q.y-v.y)*c.zoom],draw:{tex:q.texture.key,frame:String(q.frame.name),flip:q.flipX,x:q.x,dw:q.displayWidth,ox:q.originX,bpx:w.body.x,bpy:w.body.y}}})()`);
   await p.eval(`(()=>{const q=__game.session.state.player;q.attrs.might=5;for(const [id,i] of Object.entries(__game.bundle.items))if(i.tool)q.bag[id]=1;return 1})()`);
+  const used: string[] = [];
   for (const s of wanted) {
     const dir = `${OUT}/${s.id}`;
     mkdirSync(dir, { recursive: true });
@@ -58,8 +59,9 @@ try {
     // a thing of this kind with three free tiles before it on her side
     const spot = await p.eval<{ x: number; y: number; id: string } | null>(`(()=>{const w=__game.world,q=__game.session,b=__game.bundle,d={right:[1,0],left:[-1,0],down:[0,1],up:[0,-1]}['${s.way}'];
       const list='${s.src}'==='stone'||'${s.src}'==='small'?b.map.stones.spots.filter(p=>p.kind===('${s.src}'==='stone'?'core/large-stone':'core/stone')).map(p=>[p.kind,p.x,p.y]):Object.entries(b.instances).filter(([k,i])=>'${s.src}'.split('|').includes(i.source)).map(([k,i])=>[k,i.x,i.y]);
-      for(const [id,x,y] of list){let ok=true;for(let n=1;n<=4;n++)if(!w.canWalk(q,x-d[0]*n,y-d[1]*n))ok=false;if(ok)return {id,x,y};}return null})()`);
+      for(const [id,x,y] of list){let ok=!${JSON.stringify(used)}.includes(x+','+y);for(let n=1;n<=4;n++)if(!w.canWalk(q,x-d[0]*n,y-d[1]*n))ok=false;if(ok)return {id,x,y};}return null})()`);
     if (!spot) { console.log(s.id, 'NO SPOT'); rmSync(dir, { recursive: true }); continue; }
+    if (s.src !== 'stone') used.push(`${spot.x},${spot.y}`);
     const d = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[s.way] as [number, number];
     const at: [number, number] = [spot.x - d[0] * 4, spot.y - d[1] * 4];
     await p.eval(`(()=>{const q=__game.session.state.player;if(q.stones)q.stones.carry=undefined;return 1})()`);
@@ -88,9 +90,12 @@ try {
     writeFileSync(`${OUT}/rows.json`, JSON.stringify({ build, query, scenes: rows }));
     writeFileSync(`${OUT}/steps.json`, JSON.stringify({ build, rows: steps }));
     console.log(s.id, spot.id, 'pressed', pressed, (log.slice(pressed ?? 0, (pressed ?? 0) + 3) as unknown[][]).map((l) => l[4]).join(' '), 'said', [...new Set((log as unknown[][]).map((l) => l[7]))].join('/'));
-    await step(400);
-    await key('keydown', 'KeyX', false); await key('keyup', 'KeyX', false);
-    await step(60);
+    // the clip is out; a large stone is set down again, and a step the other way ends the work
+    await step(120);
+    if (s.src === 'stone' && pressed !== undefined) { await key('keydown', 'KeyE', false); await key('keyup', 'KeyE', false); await step(120); }
+    const back = { right: 'left', left: 'right', up: 'down', down: 'up' }[s.way] as Way;
+    await key('keydown', CODE[back], false); await step(10); await key('keyup', CODE[back], false);
+    await step(300);
   }
   p.close();
 } catch (e) {
