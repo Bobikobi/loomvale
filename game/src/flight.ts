@@ -1,7 +1,8 @@
 /**
  * A jump from a walk or a run (JUMP_FALL section 1): she leaves from where her body is, keeps the speed and the way of her last frame, and lands where the
  * arc ends. This plans the landing before the kernel is asked; the scene then lays her body along the line. A landing obeys the same map as a step: the
- * tiles, the drawn foot lines and the round feet. Nothing here runs in a frame, only at the press. A jump from standing is `jumpTarget`'s (walking.ts).
+ * tiles, the drawn foot lines and the round feet. Nothing here runs in a frame, only at the press. A jump from standing
+ * aims at the tile `jumpTarget` names (walking.ts) and `hopLanding` finds her place on it.
  */
 import { type Tile, type flightRule } from '@game/kernel';
 
@@ -33,12 +34,12 @@ export interface Flight {
 
 /** The step (art px) between two landings looked at along the line. */
 const LOOK = 4;
-/** The shortest flight taken when something stands in the way, as a share of the whole: under it a jump is a twitch, and there is nothing to land on. */
+/** The shortest flight or hop taken when something stands in the way, as a share of the whole: under it a jump is a twitch, and there is nothing to land on. */
 const SHORTEST = 0.5;
 /** The longest flight over a drawn line (a fence's feet, a log), art px: a tile and the foot's width, as a jump from standing crosses it. */
 const OVER_LINE = ART_PX + 2 * FOOT_RADIUS;
-/** The longest flight over water one tile wide, art px: two tiles and the foot's width, a little more than her run covers in the air. */
-const OVER_WATER = 2 * ART_PX + 2 * FOOT_RADIUS;
+/** The longest flight over water one tile wide, art px: two tiles and a half, from the near tile's far edge to the far tile's middle. */
+const OVER_WATER = 2.5 * ART_PX;
 
 const tileOf = (p: Point): Tile => [Math.floor(p[0] / ART_PX), Math.floor(p[1] / ART_PX)];
 
@@ -74,6 +75,8 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   const stops = near.filter((d) => d.lean === undefined);
   const sky: Open = (x, y) => (x === start[0] && y === start[1]) || g.air(x, y);
   const open = lineFrom(from, way, sky, stops);
+  // over water the water's drawn edge is flown over as the water is
+  const overWater = lineFrom(from, way, sky, stops.filter((d) => !d.flat));
   const overIt = lineFrom(from, way, sky, []);
   // the line crosses a handful of tiles: each is asked once
   const hops = new Map<string, ReturnType<FlightGround['rule']> | undefined>();
@@ -86,7 +89,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
     const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
     const tile = tileOf(to);
     const hop = hopTo(tile);
-    if (!hop?.ok || !(overLine ? overIt : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
+    if (!hop?.ok || !(overLine ? overIt : hop.across ? overWater : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
     // over the water she is as quick as she must be to reach the far bank in the same time; short of the whole flight the time is cut and never the speed
     return { flight: { from, to, tile, ms: Math.min(air, far / speed) }, across: hop.across };
   };
@@ -103,6 +106,43 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
     }
   }
   return undefined;
+}
+
+/**
+ * Where a jump from standing sets her down on `tile`, the one the key aims at: straight ahead of her body, a tile on (two over water), or the nearest free place
+ * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
+ * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
+ * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
+ * itself, whatever stands on the way there; undefined when that lies on something drawn.
+ */
+export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
+  const start = tileOf(from);
+  const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
+  const whole = tiles * ART_PX;
+  const most = tiles > 1 ? OVER_WATER : OVER_LINE;
+  const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < 2 * OVER_WATER && Math.abs(d.y - from[1]) < 2 * OVER_WATER);
+  const middle: Point = [(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX];
+  const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
+  // a small plant's foot is leaned past, as on a walk
+  const stops = near.filter((d) => d.lean === undefined);
+  // two tiles are a hop over water: the row she crosses (her body's width may touch two of its tiles) and the water's drawn edge are flown over
+  const between = tiles > 1 ? (x: number, y: number): boolean => (way[0] !== 0 ? x === start[0] + way[0] : y === start[1] + way[1]) : undefined;
+  const over: Open = (x, y, at) => (between?.(x, y) && g.air(x, y)) || g.walk(x, y, at);
+  const ahead = lineFrom(from, way, over, between ? stops.filter((d) => !d.flat) : stops);
+  const on = (at: Point): boolean => {
+    if (!clear) return false;
+    const [dx, dy] = [clear[0] - at[0], clear[1] - at[1]];
+    const far = Math.hypot(dx, dy);
+    return far === 0 || lineFrom(at, [dx / far, dy / far], g.walk, stops)(far);
+  };
+  for (let off = 0; off <= whole * (1 - SHORTEST); off += LOOK) {
+    for (const far of off === 0 ? [whole] : [whole - off, whole + off]) {
+      const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
+      const [x, y] = tileOf(to);
+      if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && (ahead(far) || on(to))) return to;
+    }
+  }
+  return clear;
 }
 
 /** How far `at` (art px) lies from the middle of `tile`, in tiles. */

@@ -184,7 +184,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
-import { type Flight, type FlightGround, flightAt, offMiddle, planFlight } from '../flight';
+import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
 import { GroundChunks } from '../groundchunks';
@@ -3657,11 +3657,6 @@ export class WorldScene extends Phaser.Scene {
     // a hazard on that tile may fell her: the fall has the body from there, as after a walked step
     if (!this.falling) this.placePlayer(to[0], to[1]);
     return true;
-  }
-
-  /** Whether the middle of a tile, where a hop sets her down, is no place to stand on the painted land: inside a closed foot line or on a line's own feet. */
-  private tileInBlock(x: number, y: number): boolean {
-    return app.painted?.inBlock(x * ART_PX + ART_PX / 2, y * ART_PX + ART_PX / 2) ?? false;
   }
 
   private placePlayer(x: number, y: number): void {
@@ -7759,6 +7754,16 @@ export class WorldScene extends Phaser.Scene {
     return this.hopAsked ? this.b.params.jump.air_ms : 0;
   }
 
+  /** What a place to land on is judged by: the walk's own rule of a step, the drawn foot lines and the round feet. */
+  private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
+    return {
+      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y),
+      walk: (x, y, from) => this.canWalk(s, x, y, from),
+      shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
+      discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
+    };
+  }
+
   /**
    * The flight of a jump pressed on the move (flight.ts): the way and the speed of her last walked frame. Where that way has nothing to land on (a stream
    * met on the slant) the way she faces is tried at the same speed.
@@ -7771,12 +7776,9 @@ export class WorldScene extends Phaser.Scene {
     const p = s.state.player;
     const under = (x: number, y: number) => this.walkGround(x, y, p);
     const ground: FlightGround = {
+      ...this.landingGround(s),
       rule: flightRule(this.b, under),
-      air: (x, y) => under(x, y) || isGap(this.b, x, y),
-      walk: (x, y, from) => this.canWalk(s, x, y, from),
       land: (x, y) => canEnter(this.b, this.walkable, this.nodeAt, s, x, y, [x, y], this.kitFeet !== undefined),
-      shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
-      discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
     };
     const from = [this.body.x, this.body.y] as const;
     const way = [this.paceX / speed, this.paceY / speed] as const;
@@ -7786,8 +7788,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * The jump key and the phone's jump button (DECISIONS 2026-11-22, the jump and the fall): from standing one hop ahead the way the
-   * player faces, or two across a gap of water (`jumpTarget`); from a walk or a run a flight at her own speed (`flight`). The kernel answers by its own
+   * The jump key and the phone's jump button (DECISIONS 2026-11-22, the jump and the fall): from standing one hop ahead of her body the way the
+   * player faces, or two across a gap of water (`jumpTarget`, `hopLanding`); from a walk or a run a flight at her own speed (`flight`). The kernel answers by its own
    * rule (breath, a face too high) and the refusal is told in its words. The hop's look is a code STAND-IN (`hop`).
    */
   jump(pace?: readonly [number, number]): void {
@@ -7799,8 +7801,10 @@ export class WorldScene extends Phaser.Scene {
     // with no flight in it, the hop of a standing jump, from where her body is
     const start = [this.body.x, this.body.y] as const;
     const speed = Math.hypot(this.paceX, this.paceY);
-    const to = flight?.tile ?? jumpTarget(this.b, this.walkable, this.nodeAt, s, (x, y) => this.tileInBlock(x, y));
-    if (!to) {
+    const to = flight?.tile ?? jumpTarget(this.b, this.walkable, this.nodeAt, s);
+    // from standing she comes down straight ahead of her body, where that is free ground
+    const place = flight?.to ?? (to && hopLanding(this.landingGround(s), start, DIRS[s.facing], to));
+    if (!to || !place) {
       app.ui.toast('There is nothing to land on there.', 'info');
       return;
     }
@@ -7823,9 +7827,8 @@ export class WorldScene extends Phaser.Scene {
       sound.sfx('step');
       // the figure's own jump clip, stretched over the time in the air; without one it holds its standing frame. A longer way over a gap rises a little higher
       const air = this.b.params.jump.air_ms;
-      const mid = (t: readonly [number, number]) => [t[0] * ART_PX + ART_PX / 2, t[1] * ART_PX + ART_PX / 2] as const;
-      const off = flight?.from ?? (runs ? start : mid(from));
-      const down = flight?.to ?? mid(to);
+      const off = flight?.from ?? start;
+      const down = place;
       // a hop off a run keeps her speed too: a short way takes less time
       const ms = flight?.ms ?? (runs ? Math.min(air, Math.hypot(down[0] - off[0], down[1] - off[1]) / speed) : air);
       if (!this.playClip('jump', ms, true)) this.faceFrame();
