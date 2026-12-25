@@ -7497,7 +7497,7 @@ export class WorldScene extends Phaser.Scene {
     // the end comes first: a level-up window opening as the unit ends must not undo it
     if (elapsed >= w.ms) return void this.nextUnit(s, w);
     const dir = app.controls.direction();
-    if (s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing))) return this.stopWork(s, w);
+    if (s.paused || app.ui.blocking) return this.stopWork(s, w);   // PROBE: a step no longer stops the work
     if (w.kind === 'fish') {
       if (w.ms - elapsed <= FISH_REEL_MS) {
         if (!w.bitten) {
@@ -7522,7 +7522,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private async nextUnit(s: GameSession, w: Auto): Promise<void> {
     const dir = app.controls.direction();
-    const leaving = s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing));
+    const leaving = s.paused || app.ui.blocking || (dir === null && false);
     // a unit that ended with the thing out needs no answer; the fish comes up either way
     if (w.kind === 'fish' && !leaving && this.ready(s, w.node)) {
       sound.sfx('plop', { gain: 0.8 });
