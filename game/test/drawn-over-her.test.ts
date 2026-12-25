@@ -42,13 +42,15 @@ const LOW = 26;
 const POSTS = ['core/arch-bowl-west', 'core/arch-bowl-east'];
 const GREEN = /oak|pine|tree|bush|flower|reed|grass|fern|birch|willow|shrub|plant/;
 
-/** The things a neighbour's pull draws over her today, most of them at one to four places: a foot's width in a corner between two things. */
+/** The things a neighbour's pull draws over her today, most of them at one to four places: a foot's width in a corner between two things. A painted thing is named by its picture's id (painted-pieces.ts), which stays when the land is cut again. */
 const KNOWN: readonly string[] = [
-  'core/town-sign-board', '627 rock', '191 bush', '176 rock', '620 terrace', '283 bush', '225 bush', '629 pine', '633 pine', '440 oak', '145 rock', '94 rock', '646 oak',
-  '500 rock', '490 bush', '548 bush', '623 bush', '314 ruin', '451 bush', '271 bush', '603 rock', '261 bush', '482 bush', '570 ruin', '464 bush', '194 pine', '139 rock',
-  '85 house', '478 rock', 'core/stag', '637 pine', '626 oak', '636 bush', '242 ruin', '288 oak', '518 bush', '468 bush', '472 bush', '301 bush', '588 oak',
-  'core/base-kit:props/grass_tall 10,26', '531 oak', '41 bush', '328 rock', '93 rock', '601 rock', '343 bush', '370 bush', '425 bush', '625 bush', '430 rock',
-  '517 pine', '274 bush',
+  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b28877bf0d1e rock', 'af6a9f77d0ff terrace', '5e3810db742d bush', 'b496c80983de bush',
+  'ae7e7be4c14e pine', '8c44c9e53b4e pine', '01836339b7d7 oak', '2a86a1abd523 rock', '21d514131160 rock', '088a28a0ac6b oak', 'e01231185d22 rock', 'fe96e6834095 bush',
+  '0a3f1871f1e6 bush', '609ca31b4558 bush', '64f30154408a ruin', 'c094cf6226f7 bush', '631bc3545271 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush', '1171afa2c011 bush',
+  '0dd395507a18 ruin', '3a5eb4f95d48 bush', 'e4d645d38815 pine', '5c9c54b21726 rock', '6a15227aab4d house', '04bfb7f4c92f rock', 'core/stag', '5e6387693c21 pine',
+  '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', '37395a1d9281 oak', 'b6ce350b6188 bush', '811750fa0c6a bush', '9d9d67f64a48 bush', 'd90244f13228 bush',
+  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '8156151fc07c rock', '99d16a821ea1 rock',
+  '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
 ];
 /** the places in all, of about 166,700 */
 const PLACES = 165;
@@ -108,7 +110,7 @@ async function paintedThings(): Promise<Thing[]> {
     const rows = stand && groundMap(stand, o.fy - o.y0, o.w, o.h);
     const low = !stand && o.h < LOW;
     return [{
-      id: `${i} ${o.kind}`, x0: o.x0, y0: o.y0, w: o.w, h: o.h, foot: o.fy,
+      id: `${id} ${o.kind}`, x0: o.x0, y0: o.y0, w: o.w, h: o.h, foot: o.fy,
       footAt: (px) => {
         const at = !rows && !GREEN.test(o.kind) && line ? footRowAt(line, px) : undefined;
         return at === undefined ? undefined : o.y0 + at;
