@@ -1119,12 +1119,12 @@ export function steadyCoverKey(key: string): string {
 }
 
 /**
- * The frame a leaning piece of the wind sheet stands on at rest, from its cover's key: the sheet's texture and the frame's name; undefined for any other cover. A steady piece reads its covers so,
+ * The frame a leaning piece of the wind sheet stands on at rest, from its cover's key: the sheet's texture, the frame's name and the piece's number; undefined for any other cover. A steady piece reads its covers so,
  * for a tree's light lies where the tree stands at rest: a pixel given up to the lean was in no tree's light, and showed the ground's as a bright line along the cut between two crowns.
  */
-export function restFrameOf(key: string): { texture: string; frame: string } | undefined {
+export function restFrameOf(key: string): { texture: string; frame: string; piece: number } | undefined {
   const m = /^(painted:wind@[^#]*)#(\d+):-?\d+#/.exec(key);
-  return m ? { texture: m[1]!, frame: `${m[2]}:0` } : undefined;
+  return m ? { texture: m[1]!, frame: `${m[2]}:0`, piece: Number(m[2]) } : undefined;
 }
 
 /**

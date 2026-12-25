@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { app } from '../src/app';
 import { PaintedPool } from '../src/painted-pool';
 import { leanCopy } from '../src/painted-wind';
 import { WorldScene } from '../src/scenes/world';
@@ -120,6 +121,20 @@ describe('the edge of a painted piece by night', () => {
       return { lean, bareOut };
     });
     expect(lines).toEqual([-1, 0, 1].map((lean) => ({ lean, bareOut: 0 })));
+  });
+
+  it('a plant of the ground cover, which the night lays no light on, is read as it leans', () => {
+    const sum = (): string => (coversAt(1)[0] as unknown as { alpha: Uint8Array }).alpha.join('');
+    const atRest = sum();
+    const had = app.painted;
+    try {
+      app.painted = { pieceIsGroundCover: (i: number) => i === 380 } as unknown as typeof app.painted;
+      expect(sum()).not.toBe(atRest);
+      app.painted = { pieceIsGroundCover: () => false } as unknown as typeof app.painted;
+      expect(sum()).toBe(atRest);
+    } finally {
+      app.painted = had;
+    }
   });
 
   it('what is built keeps the ground\'s light on its rim', () => {

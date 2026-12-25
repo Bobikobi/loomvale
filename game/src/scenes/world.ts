@@ -6860,12 +6860,13 @@ export class WorldScene extends Phaser.Scene {
     return out;
   }
 
-  /** The alpha of a leaning piece's own frame at rest, the size of every lean's (restFrameOf); nothing for a cover that stands on no wind sheet. */
+  /** The alpha of a leaning piece's own frame at rest, the size of every lean's (restFrameOf); nothing for a cover that stands on no wind sheet, nor for a plant of the ground cover: the night's light lays none on it, so there is no light at rest to meet. */
   private restAlpha(c: CasterCover & { key: string }): Pick<CasterCover, 'alpha'> | undefined {
     const at = restFrameOf(c.key);
-    const sheet = at && this.textures.get(at.texture);
-    if (!sheet?.has(at!.frame)) return undefined;
-    const a = this.frameAlpha?.of(sheet.get(at!.frame));
+    if (!at || app.painted?.pieceIsGroundCover(at.piece)) return undefined;
+    const sheet = this.textures.get(at.texture);
+    if (!sheet?.has(at.frame)) return undefined;
+    const a = this.frameAlpha?.of(sheet.get(at.frame));
     return a && a.w === c.aw && a.h === c.ah ? { alpha: a.alpha } : undefined;
   }
 
