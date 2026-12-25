@@ -1206,12 +1206,10 @@ export class World3D implements WorldView {
     this.held.add(nodeId);
   }
 
-  /** Drops the work under way, if any, before a panel reads the state. */
+  /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
   dropWork(): void {
     const s = this.session;
-    if (!s) return;
-    if (this.auto) this.stopWork(s, this.auto);
-    else this.dropHandwork(s);
+    if (s && this.auto) this.stopWork(s, this.auto);
   }
 
   /** The craft, build, fire, mend or dressing under way is taken back whole. */

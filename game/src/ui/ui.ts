@@ -28,7 +28,7 @@ import type { Button } from '../input';
 import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
-import type { GameSession } from '../session-surface';
+import { shownOf, type GameSession } from '../session-surface';
 import {
   activeQuests,
   visibleSteps,
@@ -513,7 +513,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -735,7 +735,7 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
