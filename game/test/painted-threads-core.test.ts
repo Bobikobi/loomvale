@@ -400,11 +400,11 @@ describe('what stands in the grass', () => {
 });
 
 describe('a copy of a kit picture', () => {
-  // the names are read from the lines that make them, so a new kind of copy cannot be left out of the grass's list
+  // the names are read from the lines that make them, so a new kind of copy that puts a word before a picture's key fails here until COPIED has it
   const src = join(dirname(fileURLToPath(import.meta.url)), '../src');
   const made = readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((f) => f.endsWith('.ts'))
-    .flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/`([a-z]+)(\$\{\w+\})?:\$\{(?:key|plain|family|ref)\}`/g)].map((m) => `${m[1]}${m[2] ? '3' : ''}:`));
+    .flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/`([a-z]+)(\$\{\w+\})?:\$\{[^}`]*\b(?:key|plain|family|ref|sprite|tk)\b[^}`]*\}`/g)].map((m) => `${m[1]}${m[2] ? '3' : ''}:`));
 
   it('stands and lies in the grass as the picture itself does, on paving too', () => {
     expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:']));
