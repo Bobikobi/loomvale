@@ -7835,7 +7835,11 @@ export class WorldScene extends Phaser.Scene {
       const ms = flight?.ms ?? (runs ? Math.min(air, Math.hypot(down[0] - off[0], down[1] - off[1]) / speed) : air);
       // she is in the air now: a body that still counts as walking would have its walk drawn in place of the jump's clip (`drawClip`)
       this.body.moving = false;
-      if (!this.playClip('jump', ms, true)) this.faceFrame();
+      // the clip is drawn on the race's own figure with empty hands: with a large stone over the head, or in another look, she keeps her own standing frame
+      if (this.holdsLarge() || !this.figureIsClipFigure(s)) {
+        this.figure.stop();
+        this.faceFrame();
+      } else if (!this.playClip('jump', ms, true)) this.faceFrame();
       this.hopBusy = s.state.player.busyUntil;
       this.hopSpeed = runs ? speed : 0;
       this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };

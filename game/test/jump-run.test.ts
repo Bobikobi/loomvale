@@ -82,7 +82,7 @@ function rig(b: Bundle, at: readonly [number, number], facing: 'up' | 'down' | '
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: 0 },
     room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, auto: null, kept: new KeptPress(), fellAfterHop: null, lift: 0, lockedTold: '', look: facing,
-    puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, walkFrame: nothing, playClip: () => false, fallDown: nothing,
+    puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, walkFrame: nothing, playClip: () => false, fallDown: nothing, figureIsClipFigure: () => true, figure: new ClipPlayer(),
   }) as unknown as Rig & { time: { now: number }; hopFrame(s: unknown, ms: number): number | undefined; walk(s: unknown, ms: number): void; kept: KeptPress; playKept(s: unknown, ms: number): void };
   world.frame = () => {
     world.time.now += FRAME;
@@ -198,6 +198,23 @@ describe('a jump on the move', () => {
     expect(airborne).toBeGreaterThan(15);
     // down again with the way still held, the walk draws her at once
     if (gait !== 'stand') expect(frame()).toBe('walking');
+  });
+
+  test.each([['a large stone over her head', true, true], ['another look or a whole set of clothes', false, false]] as const)('with %s she keeps her own frame in the air, from a run and from standing', async (_what, stone, own) => {
+    for (const way of [[1, 0], [0, 0]] as const) {
+      const world = rig(land(OPEN), [12 * ART_PX + 32, 12 * ART_PX + 32], 'right');
+      const clips: string[] = [];
+      let stands = 0;
+      Object.assign(world, { holdsLarge: () => stone, figureIsClipFigure: () => own, playClip: (verb: string) => { clips.push(verb); return true; }, faceFrame: () => { stands++; } });
+      hold(way, 'run');
+      for (let i = 0; i < 30; i++) world.frame();
+      stands = 0;
+      world.jump();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(world.hop, 'she is in the air').toBeTruthy();
+      expect({ clips, stands }).toEqual({ clips: [], stands: 1 });
+    }
   });
 
   test('on a walk a line of drawn feet is flown over within a hop only, never with the water behind it', () => {
