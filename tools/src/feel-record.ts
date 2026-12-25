@@ -221,8 +221,7 @@ export const ROWS_OF = `let scratch = null;
     let r;
     try { r = scanOne(p); } catch (e) {
       (R.rowFault = R.rowFault || []).push(key + ': ' + e);
-      // a sheet the game dropped before the leg ended can be read by neither: that pose has no rows, the others keep theirs
-      try { r = scanOld(p); } catch (e2) { R.rowFault.push(key + ' (no rows): ' + e2); r = [null, null]; }
+      r = scanOld(p);
     }
     R.rows[key] = r[0]; R.bots[key] = r[1];
   };
@@ -268,13 +267,15 @@ export const RECORDER = `(() => {
   let made;
   const heights = () => {
     if (made && made.head.length === at.key.length) return made;
-    const head = [], figH = [];
+    const head = [], figH = [], none = {};
     let stand;
     for (let i = 0; i < at.key.length; i++) {
-      const key = at.key[i], p = seen[key], sy = at.sy[i], z = at.zoom[i], top = rowOf(p, key);
-      // her standing height as THIS build draws her, in art px: the opaque rows of her side-view idle frame (the view the walk is in, and the same one in every scene: the front and the back sheets stand 2 px apart) at the sprite's own scale, read once; null until she has stood in the side view, and for good when she never does
-      if (stand === undefined && /_idle_(left|right)$/.test(p.texture.key)) { const bot = botOf(p, key); stand = top !== null && bot >= top && sy > 0 ? (bot - top + 1) * sy * ${ART_PX} / ${T} : null; }
-      head.push(top === null ? null : (at.foot[i] + top * sy - at.scroll[i]) * z);
+      const key = at.key[i], p = seen[key], sy = at.sy[i], z = at.zoom[i], bot = botOf(p, key), read = bot >= 0, top = rowOf(p, key);
+      // a sheet the game dropped before the leg ended reads empty (getPixelAlpha answers null for a key that is gone): that pose has no head, the others keep theirs
+      if (!read && !none[key]) { none[key] = true; (R.rowFault = R.rowFault || []).push(key + ' (no rows)'); }
+      // her standing height as THIS build draws her, in art px: the opaque rows of her side-view idle frame (the view the walk is in, and the same one in every scene: the front and the back sheets stand 2 px apart) at the sprite's own scale, read once; null until she has stood in the side view in a picture that could be read, and for good when she never does
+      if (stand === undefined && read && sy > 0 && /_idle_(left|right)$/.test(p.texture.key)) stand = (bot - top + 1) * sy * ${ART_PX} / ${T};
+      head.push(!read ? null : (at.foot[i] + top * sy - at.scroll[i]) * z);
       figH.push(typeof stand === 'number' ? stand * ${T} / ${ART_PX} * z : null);
     }
     return made = { head, figH, stand };
@@ -669,7 +670,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
         console.log(`[${label}] B6 clocks could not be read (the table is left out): ${(err as Error).message}`);
       }
     }
-    // the batch read of her rows threw and the slow per-pixel scan answered: the heights are right, the frames of that scan are not (it stalls the page)
+    // the batch read of her rows threw and the slow per-pixel scan answered: it ran after the leg, so the frames' times stand; a pose marked '(no rows)' has no head in the log
     if (cap.rowFault?.length) console.log(`[${label}] WARNING the rows read fell back to the per-pixel scan, or found no rows: ${cap.rowFault.slice(0, 2).join('; ')}`);
     const unit = await page.eval<UnitRead>('({ budget: window.__budget || null, log: window.__unitlog || null, cost: window.__cost || null })');
     console.log(`[${label}] ${unitLine(unit)}`);

@@ -164,8 +164,9 @@ function runPoses(poses: string[], opts: { drop?: string } = {}) {
   const queue: ((now: number) => void)[] = [];
   const reads: { key: string; after: number }[] = [];
   let ran = 0;
+  // a texture the game has dropped answers null for every pixel, as Phaser's own getPixelAlpha does
   // a sheet per pose: opaque from its own head row down to its own sole row
-  const rows: Record<string, [number, number]> = { human_walk_left: [3, 17], human_idle_left: [2, 18], human_run_left: [5, 16] };
+  const rows: Record<string, [number, number]> = { human_walk_left: [3, 17], human_idle_left: [2, 18], human_run_left: [5, 16], human_idle_right: [2, 18] };
   const gone = new Set<string>();
   const sheets = Object.fromEntries(Object.entries(rows).map(([key, [top, bot]]) => [key, { key, top, bot }]));
   let drawn: { key: string; top: number; bot: number } | undefined;
@@ -182,7 +183,7 @@ function runPoses(poses: string[], opts: { drop?: string } = {}) {
   };
   const player = { texture: { key: '' }, frame: {} as object, scaleY: 0.5, y: 0, originY: 1, displayHeight: 10 };
   const cam = { zoom: 2, scrollY: 0 };
-  const g = { game: {}, session: { facing: 'left' }, world: { body: { x: 1, y: 2 }, player, cameras: { main: cam }, textures: { getPixelAlpha: () => { throw new Error('the texture is gone'); } } } };
+  const g = { game: {}, session: { facing: 'left' }, world: { body: { x: 1, y: 2 }, player, cameras: { main: cam }, textures: { getPixelAlpha: () => null } } };
   const ctx: Record<string, unknown> = { __game: g, document: { createElement: () => ({ getContext: () => c2d }) }, performance: { now: () => 0 }, requestAnimationFrame: (cb: (now: number) => void) => queue.push(cb), addEventListener: () => undefined };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -226,6 +227,9 @@ describe('her sheets are read after the leg, never in a walking frame', () => {
     expect(feel.head!.map((h) => h === null)).toEqual([false, false, false, true, false, false]);
     expect(feel.stand).toBeGreaterThan(0);
     expect(feel.rowFault!.some((f) => f.includes('human_run_left') && f.includes('(no rows)'))).toBe(true);
+    // a first idle that cannot be read leaves her height to the next one that can
+    const later = runPoses(['human_idle_left', 'human_walk_left', 'human_idle_right'], { drop: 'human_idle_left' }).feel;
+    expect([later.figH!.slice(0, 2), later.figH![2]! > 0]).toEqual([[null, null], true]);
     const log = buildLog({ ...feel, t0: 0 }, { load_avg: 1, screen_h_px: 1080 });
     expect(log.frames.map((f) => f.head_top_px === undefined)).toEqual([false, false, false, true, false, false]);
   });
