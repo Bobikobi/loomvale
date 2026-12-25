@@ -329,7 +329,8 @@ export async function main(argv: readonly string[]): Promise<number> {
           renderer = await page.eval<string>(RENDERER);
           if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new Error(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
           if (!(await page.eval<boolean>('!!(window.__painted && window.__painted.stream)'))) throw new Error('this build has no painted land: it was built with the pixel ground');
-          await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
+// PROBE: the HUD stays in the still
+//          await page.eval(`(() => { document.getElementById('ui').style.visibility = 'hidden'; return 1; })()`);
           await page.eval('(window.__zoom = window.__game.world.cameras.main.zoom, 1)');
           for (const [i, s] of group.entries()) {
             let got: Awaited<ReturnType<typeof take>>;
