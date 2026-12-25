@@ -274,6 +274,7 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   await page.eval(`(${BEATS_AT_START}, ${STOP})`);
   try {
     const facts = await page.eval<Facts>(FACTS);
+    console.log('CUT ' + s.name + ' ' + (await page.eval<string>('JSON.stringify(globalThis.__cut)')));
     const why = notTaken(s, facts) ?? ((await page.eval<boolean>(ZOOM_LOST)) ? `the zoom is ${facts.zoom}` : undefined) ?? (await page.eval<string | null>(VIEW_AWAY)) ?? undefined;
     if (why) {
       // a scene on a solid thing's tile may be taken while the page is held and refused with `moving`: the way out is the scene's

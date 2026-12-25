@@ -6723,6 +6723,10 @@ export class PaintedMount {
             this.hidden.mark(q);
           }
         }
+        {
+          const g = globalThis as unknown as { __cut?: Record<string, unknown> };
+          (g.__cut ??= {})[`${o?.i}`] = { listed: !!(o && this.cutSides.get(o.i)), n, now: this.hidden.now, dep: [s.depth, p.depth], vis: s.visible, box: [box.left, box.right, box.top, box.bottom].map((v) => v * ART), left: left * ART, top: top * ART, ow, oh, dw: s.displayWidth * ART, dh: s.displayHeight * ART, pts: pts.length, k: this.seeMasks.get(s)?.k, sort: this.seeMasks.get(s)?.sort, foot: foot * ART, py: p.y * ART, cap: this.world.sortCap, fk, kind: o?.kind };
+        }
         // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
         const cut = o && this.cutSides.get(o.i);
         // a leaning piece's frame is wider than its art by the lean on each side: the line stands at the art's edge
