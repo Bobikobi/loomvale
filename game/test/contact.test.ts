@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, behindTrunk, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
+import { CONTACT_AIM_L, FIGURE_ART_H, PAINTED_SCREEN_PX_PER_ART_PX, aimAlpha, beforePiece, behindTrunk, easeAlpha, feetBelowAnchor, feetOffset, lstar, paintedCameraZoom, phoneArtPx, phoneCameraZoom } from '../src/contact.js';
 
 const AIM = { aim: 10.5, skip: 8, max: 0.75, cover: 0.7 };
 // painted.ts CONTACT.aim is CONTACT_AIM_L (one name; the source line is checked below)
@@ -104,11 +104,29 @@ describe('the phone camera (zoom=auto)', () => {
 
 test('behindTrunk names the disc a body stands against from the north, and none from beside, south or far north', () => {
   const discs = [{ x: 100, y: 200, r: 9 }, { x: 108, y: 195, r: 9 }];
-  expect(behindTrunk(100, 183, discs, 14, 32)).toBe(195);
-  expect(behindTrunk(80, 190, discs, 14, 32)).toBe(200);
-  expect(behindTrunk(70, 183, discs, 14, 32)).toBe(Infinity);
-  expect(behindTrunk(100, 217, discs, 14, 32)).toBe(Infinity);
-  expect(behindTrunk(100, 160, discs, 14, 32)).toBe(Infinity);
+  expect(behindTrunk(100, 183, discs, 14, 32, 44)).toBe(195);
+  expect(behindTrunk(80, 190, discs, 14, 32, 44)).toBe(200);
+  expect(behindTrunk(70, 183, discs, 14, 32, 44)).toBe(Infinity);
+  expect(behindTrunk(100, 217, discs, 14, 32, 44)).toBe(Infinity);
+  expect(behindTrunk(100, 160, discs, 14, 32, 44)).toBe(Infinity);
+});
+
+test('beside a foot with her soles past the thing\'s row she is before it, and another thing\'s foot does not put her behind it', () => {
+  // the thing sorts by row 222; a neighbour's foot stands south of her
+  const [thing, neighbour] = [{ x: 100, y: 180, r: 4, front: 222 }, { x: 130, y: 195, r: 4 }];
+  const [soles, reach] = [44, 32];
+  // soles on row 222: not past it, she is behind
+  expect(behindTrunk(115, 178, [thing], 14, reach, soles)).toBe(180);
+  expect(beforePiece(115, 178, [thing], 14, reach, soles)).toBe(-Infinity);
+  // one px on
+  expect(behindTrunk(115, 179, [thing], 14, reach, soles)).toBe(Infinity);
+  expect(beforePiece(115, 179, [thing], 14, reach, soles)).toBe(222);
+  // in the air her soles count for nothing: the order is the feet's alone
+  expect(behindTrunk(115, 179, [thing], 14, reach, -Infinity)).toBe(180);
+  expect(beforePiece(115, 185, [thing], 14, reach, -Infinity)).toBe(-Infinity);
+  // the neighbour still puts her behind itself
+  expect(behindTrunk(115, 179, [thing, neighbour], 14, reach, soles)).toBe(195);
+  expect(beforePiece(115, 179, [thing, neighbour], 14, reach, soles)).toBe(222);
 });
 
 describe('her contact patch against the elder (DECISIONS 2026-12-19)', () => {

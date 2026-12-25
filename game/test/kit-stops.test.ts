@@ -159,7 +159,7 @@ describe('a kit piece stops her at its drawn foot', () => {
     const all = kitFeetOf(whole, read, {}, FOOTED)(s, trunks);
     const under = pieces.flatMap((p) => [-3, 0, 3].flatMap((off) => {
       const { x, y } = meet(kitFeetOf(p.b, read, {}, FOOTED)(s), (p.left + p.right) / 2 + off, p.bottom + 90, [0, -1]);
-      const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN));
+      const cap = Math.max(y + FOOT_DRAWN, behindTrunk(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN) + FOOT_DRAWN - 4, beforePiece(x, y, all, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN));
       return Math.min(y + SOLE_DRAWN, cap) + 1 > (p.y + p.h) * ART_PX ? [] : [p.at];
     }));
     expect(under).toEqual([]);
