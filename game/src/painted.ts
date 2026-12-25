@@ -25,9 +25,10 @@ import type { FigureWindow } from './figure-mask';
 import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
+import { type CutSide, cutSidesOf, cutWindow, drawnBody } from './see-cut-side';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
-import { type WindowSort, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from './see-waist';
+import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
 import { PREVIEW_QUERY, baseOf, presenceOf, zoomOf } from './painted-presence';
 import { type GroundCircleLook, circleDepth, circleKey, circleOf, insideCircle } from './ground-circle';
@@ -91,7 +92,7 @@ import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seat
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare } from './air';
-import { stormLit, stormTop } from './storm-light';
+import { stormLit, stormMist, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
 import { type Rests, cutLip, hearthAlpha, hearthSpot, lostRests, parseRests, restOf, paintsProp, ringFireSpot, sunkPieces } from './painted-rests';
@@ -400,7 +401,7 @@ const PART_FIG_HALF = 2;
  * straight ramp `edge` art px wide to nothing (0.95 over 8.5 px is 11.2 percent per art px; a 4 px edge would step 24 percent, which S2 refuses).
  * The mask is a filter of the object's own sprite, only while it covers the figure, centred on the figure's middle so a walking figure carries it.
  * History: a round of radius 46 with a flat middle of 23 art px (11.11 19:40) showed as a pale oval of rock twice the figure's width at high rock 10-2. */
-const SEE_LOCAL = { fade: 0.95, figW: 15, figH: 52, grow: 1, edge: 8.5, perMs: 1 / 150 } as const;
+const SEE_LOCAL = { fade: 0.95, figW: 15, figH: 52, grow: 1, edge: 8.5, ms: 150 } as const;
 /**
  * The figure's own drawn height (rows of its idle sheet, the median over the frames) that SEE_LOCAL's figW x figH, the halo's shape and the cover
  * points were tuned at: the slim sheet re-drawn to the game's height (the stand-in scenes at 0.55 draw 52). A scene's sheet can be drawn at another
@@ -1167,7 +1168,7 @@ export class PaintedMount {
   /** how far open the see-through window is in each of her front windows (by mass piece), and the capsule's pixels read once from its texture */
   private seeFront = new Map<number, number>();
   /** the pieces the land calls "rock" that are no stone, by scene number (see-waist.ts notStoneOf) */
-  private notStone: ReadonlySet<number> = new Set();
+  private notStone: ReadonlyMap<number, string> = new Map();
   private seeCaps = new Map<WindowSort, { key: string; data: Uint8ClampedArray; w: number; h: number }>();
   lowPieces = 0;
   /** the depth pass's counters: windows made and frames run (a rig reads them) */
@@ -1212,7 +1213,7 @@ export class PaintedMount {
   /** the standing frames seen by the warm, to pace it */
   private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number }>();
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
@@ -1315,6 +1316,8 @@ export class PaintedMount {
   private heights?: Heights;
   /** which picture each object is (painted-pieces.ts) and the lights those pictures draw (painted-emitters.ts), read beside the scene: the land's lamp list is derived from the two */
   private pictureIds?: Pieces;
+  /** the pieces cut from the painting along a square side, by scene number (see-cut-side.ts) */
+  private cutSides: ReadonlyMap<number, readonly CutSide[]> = new Map();
   private emitters?: Emitters;
   /** the doors and windows those pictures draw (painted-openings.ts), read beside them: the land's reflective glass panes come from here */
   private openings?: Openings;
@@ -2376,7 +2379,7 @@ export class PaintedMount {
     const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
     const crown = of(id!);
     const under = of(cut.under);
-    return crown && under && cutCrown(crown, under, cut.x1);
+    return crown && under && cutCrown(crown, under, cut);
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
@@ -2539,6 +2542,7 @@ export class PaintedMount {
   /** The land's pieces, emitters and openings files, once read; a land without the pieces file has no painted lamp or pane and every piece stands, and one without the others, none of theirs. */
   setEmitters(pieces: unknown, emitters: unknown, openings?: unknown): void {
     this.pictureIds = parsePieces(pieces, this.scene.id);
+    this.cutSides = cutSidesOf(this.pictureIds);
     this.emitters = parseEmitters(emitters, this.scene.id);
     this.chimneyRising = undefined;
     this.openings = parseOpenings(openings, this.scene.id);
@@ -3558,11 +3562,14 @@ export class PaintedMount {
           this.depthCounters.cuts++;
         }
         cut.spr.setDepth(p.depth + 0.9);
-        const k = this.stepSeeFront(o, row, sx, foot, p.flipX ? -1 : 1, fl);
-        const cap = k > 0 ? this.seeCapsule(windowSort(o.kind, this.notStone.has(o.i))) : undefined;
+        const sort = windowSort(o.kind, this.notStone.get(o.i));
+        const eased = this.stepSeeFront(o, sort, row, sx, foot, p.flipX ? -1 : 1, fl);
+        // behind leaves the slower easing moves in tenths, so the window is cut and uploaded no more often than the quicker one
+        const k = sort === 'leaves' ? Math.round(eased * 10) / 10 : eased;
+        const cap = k > 0 ? this.seeCapsule(sort) : undefined;
         const [cx, cy] = [(sx - ox) * ART, (foot - oy) * ART - (SEE_LOCAL.figH * this.figScale(p)) / 2];
         if (this.herStill && cut.made > 0) { used.add(o.i); continue; }
-        cut.show({ x: bx, y: by, w: bw, h: bh }, FRONT_BOX.slack, row, fl, cap ? (x, y) => this.capsuleAt(cap, x - cx, y - cy) * this.seeFade * k : undefined, cap ? `a${k.toFixed(3)}@${Math.floor(cx)},${Math.floor(cy)}` : `a${k.toFixed(3)}`);
+        cut.show({ x: bx, y: by, w: bw, h: bh }, FRONT_BOX.slack, row, fl, cap ? (x, y) => this.capsuleAt(cap, x - cx, y - cy) * this.fadeOf(sort) * k : undefined, cap ? `a${k.toFixed(3)}@${Math.floor(cx)},${Math.floor(cy)}` : `a${k.toFixed(3)}`);
         used.add(o.i);
       }
     }
@@ -3581,7 +3588,7 @@ export class PaintedMount {
    * See-through for the mass over her (the pieces thin through their own sprites, stepSeeThrough): when at least `SEE_THROUGH.cover` of the points sampled on her body lie under mass that is in front of her,
    * the window's mask is thinned round her middle by the same capsule, easing in and out as the pieces' masks do. Returns how far open it is (0 to 1).
    */
-  private stepSeeFront(o: PaintedObject, row: number, sx: number, foot: number, flip: number, fl: FootLine): number {
+  private stepSeeFront(o: PaintedObject, sort: WindowSort, row: number, sx: number, foot: number, flip: number, fl: FootLine): number {
     let want = 0;
     if (this.seeThrough && this.hasAlpha()) {
       const [ox, oy] = this.origin;
@@ -3599,7 +3606,7 @@ export class PaintedMount {
       }
       if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
     }
-    const step = this.lastDelta * SEE_LOCAL.perMs;
+    const step = this.lastDelta / windowMs(sort, SEE_LOCAL.ms);
     const now = this.seeFront.get(o.i) ?? 0;
     const k = want > now ? Math.min(want, now + step) : Math.max(want, now - step);
     this.seeFront.set(o.i, k);
@@ -4089,7 +4096,7 @@ export class PaintedMount {
       // the mesh takes the sprite's place in the display list, so a depth tie against a piece beside it breaks as it did
       w.children.moveTo(mesh, w.children.getIndex(l.spr));
       // Phaser 4.2.1's Mesh2D has `tint` at runtime (Mesh2D.js:225) but not in its .d.ts
-      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h);
+      const m = new BushMesh(mesh as unknown as MeshLike, l.spr, cam.id, g, bush.w, bush.h, this.seeMasks.has(l.spr));
       m.setDepth(l.spr.depth);
       m.setAlpha(l.spr.alpha);
       m.setTint(l.spr.tintTopLeft);
@@ -5401,7 +5408,7 @@ export class PaintedMount {
     this.fogRgb = fogColour(l);
     this.fogLight = { flat: groundLightOf(l).flat };
     this.fogSky = fogSkyOf(this.fogRgb);
-    this.mist?.light(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), mistDayAt(this.rows, minute, this.hold.has('twohours')));
+    this.mist?.light(stormMist(mistTonesAt(this.rows, minute, this.hold.has('twohours'), graded), this.storm), mistDayAt(this.rows, minute, this.hold.has('twohours')));
     this.mist?.readLevers();
     this.fogBurn = this.hold.has('noburn') ? 0 : burnOf(l.elev);
     const lit = !this.hold.has('oldfog');
@@ -6323,6 +6330,11 @@ export class PaintedMount {
     return Math.min(p.y + feetBelow(p), this.world.sortCap ?? Infinity);
   }
 
+  /** The row the see-through window has its middle on, half her height over the row she sorts by; for a piece cut along a square side (`drawn`) over her drawn sole, which a trunk beside her does not lift. */
+  private windowMiddle(p: Phaser.GameObjects.Sprite, drawn = false): number {
+    return (drawn ? p.y + feetBelow(p) : this.sortFoot(p)) - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART;
+  }
+
   /** Where the figure's drawn sole is, in world units: the middle of the frame across, the sole's row down. */
   private soleOf(p: Phaser.GameObjects.Sprite): [number, number] {
     return [p.x + (0.5 - p.originX) * p.displayWidth, worldRow(p, p.frame.cutHeight, this.soleRow(p))];
@@ -6653,7 +6665,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. Ten pieces with a square cut side open also when that side crosses her (see-cut-side.ts). One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
@@ -6690,10 +6702,12 @@ export class PaintedMount {
     const pts: [number, number][] = this.figPts.map(([dx, dy]) => [sx + (dx * flip) / ART, foot - dy / ART]);
     // the middle of the body, where the mask is deepest
     const mx = sx;
-    const my = foot - (SEE_LOCAL.figH * fk) / 2 / ART;
-    const step = delta * SEE_LOCAL.perMs;
+    const my = this.windowMiddle(p, false);
     // the box her sampled points lie in: a piece whose frame it cannot reach skips the per-point test (see-box.ts: the same answer, 0 points)
     const box = pointBox(pts);
+    // for the pieces cut along a square side: her body as drawn, from her drawn sole, which a trunk beside her does not lift as it does `foot` (see-cut-side.ts)
+    const body = drawnBody(sx, p.y + feetBelow(p), fk, ART);
+    const myDrawn = this.windowMiddle(p, true);
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < sprites.length + woods.length; k++) {
@@ -6705,7 +6719,8 @@ export class PaintedMount {
       const oh = o ? o.h : this.woods!.sizeOf(s)[1];
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
-      const touches = boxReaches(box, left, top, ow, oh, ART);
+      const cut = o && this.cutSides.get(o.i);
+      const touches = boxReaches(box, left, top, ow, oh, ART) || (!!cut && boxReaches(body, left, top, ow, oh, ART));
       if (touches && s.visible && s.alpha > 0 && s.depth > p.depth) {
         let n = 0;
         for (let q = 0; q < pts.length; q++) {
@@ -6719,14 +6734,19 @@ export class PaintedMount {
             this.hidden.mark(q);
           }
         }
-        if (n >= SEE_THROUGH.cover && this.hidden.now) want = 1;
+        // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
+        // a leaning piece's frame is wider than its art by the lean on each side: the line stands at the art's edge
+        if ((n >= SEE_THROUGH.cover && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), body, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
         if (want === 0) continue;
-        m = this.addSeeMask(s, windowSort(o?.kind, o !== undefined && this.notStone.has(o.i)));
+        // a piece cut along a square side keeps the window over the whole body: one ending at the waist would leave the straight side cutting the legs
+        m = this.addSeeMask(s, o && this.cutSides.has(o.i) ? 'body' : windowSort(o?.kind, o === undefined ? undefined : this.notStone.get(o.i)));
         if (!m) continue;
+        m.drawn = !!cut;
       }
+      const step = delta / windowMs(m.sort, SEE_LOCAL.ms);
       m.k = want > m.k ? Math.min(want, m.k + step) : Math.max(want, m.k - step);
       this.seeAmount = Math.max(this.seeAmount, m.k);
       if (m.k <= 0 && want === 0) {
@@ -6735,19 +6755,20 @@ export class PaintedMount {
       }
       // the figure's middle in the sprite's own frame, in art pixels (the mask is drawn in the frame's pixels; the frame is the sprite unflipped)
       let lx = (mx - left) * ART;
-      const ly = (my - top) * ART;
+      // a listed piece's window lies on her as drawn, down to her soles
+      const ly = ((m.drawn ? myDrawn : my) - top) * ART;
       // scene sprites are never mirrored in this file (flipX is the figure's and the animal's), so this line has not been exercised
       if (s.flipX) lx = s.displayWidth * ART - lx;
-      this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
+      this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.fadeOf(m.sort) * m.k);
     }
-    this.stepSeeStand(step, pts, mx, my);
+    this.stepSeeStand(delta, pts, mx, my);
   }
 
   /**
    * See-through for a piece drawn row by row (painted-stand-draw.ts): its own sprite lies under her, so what hides her is its rectangles in front of her. When enough of
    * her lies under their pixels, those the soft round reaches are thinned by it, easing in and out as the whole pieces do; the sprite behind them sinks out of the way (see()).
    */
-  private stepSeeStand(step: number, pts: readonly (readonly [number, number])[], mx: number, my: number): void {
+  private stepSeeStand(delta: number, pts: readonly (readonly [number, number])[], mx: number, my: number): void {
     const stand = this.stand;
     if (!stand) return;
     const p = this.world.player;
@@ -6757,12 +6778,14 @@ export class PaintedMount {
     for (const { o, spr, imgs } of stand.shown()) {
       const want = spr.visible && spr.alpha > 0 && p.visible && stand.covered(o.i, land, p.depth, this.hidden) >= SEE_THROUGH.cover && this.hidden.now ? 1 : 0;
       const had = this.standSee.get(o.i) ?? 0;
+      if (had === 0 && want === 0) continue;
+      const sort = windowSort(spr.getData('kind') as string | undefined, this.notStone.get(o.i));
+      const step = delta / windowMs(sort, SEE_LOCAL.ms);
       const k = want > had ? Math.min(want, had + step) : Math.max(want, had - step);
       if (had === 0 && k === 0) continue;
       this.standSee.set(o.i, k);
       this.seeAmount = Math.max(this.seeAmount, k);
       // only the rectangles the window thins carry a mask (a filter each); one that ends at the waist stops above the sole, and a piece with none of them in it stays its own sprite
-      const sort = windowSort(spr.getData('kind') as string | undefined, this.notStone.has(o.i));
       const low = my + windowReach(sort, SEE_LOCAL.figH * (this.figK || 1), dims.h / 2) / ART;
       const thinned = (im: Phaser.GameObjects.Image): boolean => k > 0 && im.depth > p.depth && im.y < low && im.y + im.displayHeight > my - dims.h / 2 / ART
         && Math.abs(im.x + im.displayWidth / 2 - mx) * ART < (im.width + dims.w) / 2;
@@ -6777,9 +6800,14 @@ export class PaintedMount {
         m ??= this.addSeeMask(im, sort);
         if (!m) continue;
         m.k = k;
-        this.seeMaskAt(m, (mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY, this.seeFade * k);
+        this.seeMaskAt(m, (mx - im.x) * ART + m.padX, (my - im.y) * ART + m.padY, this.fadeOf(sort) * k);
       }
     }
+  }
+
+  /** The share of a thing its window takes where it is deepest: one number a sort (see-waist.ts), the picture itself stays whole in the middle. */
+  private fadeOf(sort: WindowSort): number {
+    return windowFade(sort, this.seeFade);
   }
 
   private seeKey(sort: WindowSort): string {
@@ -6828,7 +6856,7 @@ export class PaintedMount {
     const d = src.width;
     const row = src.getContext('2d')!.getImageData(0, Math.floor(src.height / 2), d, 1).data;
     const out: number[] = [];
-    for (let x = Math.floor(d / 2); x < d; x++) out.push(((row[x * 4 + 3] ?? 0) / 255) * this.seeFade);
+    for (let x = Math.floor(d / 2); x < d; x++) out.push(((row[x * 4 + 3] ?? 0) / 255) * this.fadeOf('body'));
     return out;
   }
 
@@ -6844,12 +6872,12 @@ export class PaintedMount {
     const p = this.world.player;
     const [ox, oy] = this.origin;
     const i = openCell(bx, this.soleOf(p)[0], ox, cap.w, ART);
-    const j = openCell(by, this.sortFoot(p) - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART, oy, cap.h, ART);
+    const j = openCell(by, this.windowMiddle(p, m.drawn), oy, cap.h, ART);
     return { key: `${m.sort}${i},${j}`, at: () => ({ x: ox + i / ART, y: oy + j / ART, w: cap.w, h: cap.h, data: cap.data }) };
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; padX: number; padY: number; x: number; y: number; a: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
     if (!this.seeTexture(sort)) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it
@@ -7124,13 +7152,13 @@ export class PaintedMount {
   /** The see-through window in what stands before her, while it takes more than half of the piece somewhere: she shows through it there. */
   windowIn(o: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): FigureWindow | undefined {
     const m = this.seeMasks.get(o);
-    const take = m ? m.k * this.seeFade : 0;
-    // behind stone the window ends at the waist: her legs are covered there
-    const cap = m && take > 0.5 ? this.seeCapsule(m.sort) : undefined;
+    const take = m ? m.k * this.fadeOf(m.sort) : 0;
+    // behind stone and leaves the window ends at the waist: her legs are covered there. Half open, as the night's light reads it (openingIn)
+    const cap = m && m.k > OPEN_FROM ? this.seeCapsule(m.sort) : undefined;
     if (!cap) return undefined;
     const p = this.world.player;
     // the middle stepSeeThrough lays the window round
-    return { data: cap.data, w: cap.w, h: cap.h, x: this.soleOf(p)[0], y: this.sortFoot(p) - (SEE_LOCAL.figH * this.figScale(p)) / 2 / ART, art: ART, take };
+    return { data: cap.data, w: cap.w, h: cap.h, x: this.soleOf(p)[0], y: this.windowMiddle(p, m!.drawn), art: ART, take };
   }
 
   private dropSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image): void {

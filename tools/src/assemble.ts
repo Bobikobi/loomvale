@@ -37,6 +37,7 @@ import { emissiveFileOf } from './kit/emissive';
 import { normalFileOf, normalsCover } from './kit/normals';
 import { toRepoPath, type Issue, type Loaded } from './load';
 import { findableItems, startFinds } from './play';
+import { largeStoneProblems } from './stone-place';
 
 export interface Assembled {
   bundle: Bundle | undefined;
@@ -1112,6 +1113,7 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
   });
   const movedStones = new Set<string>();
   (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
+  for (const p of largeStoneProblems(b)) issues.push({ file, where: p.where, message: p.message, level: 'warning' });
   // the tiles a slot names for its nodes or dig spots: open ground of its own, one for each
   const shut = staticSolid(m);
   m.slots.forEach((slot, n) => {

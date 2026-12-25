@@ -9,6 +9,7 @@ import type { SettingsApplier } from '../settings-apply';
 import {
   TEXT_SIZES, type ButtonSize, type FrameCap, type Quality, type Settings, type StickSide, type TextSize,
 } from '../settings';
+import { MUSIC_ON } from '../audio/music-on';
 import { SOURCE_LABEL, type MusicSource } from '../audio/source';
 import { button, h } from './dom';
 
@@ -99,10 +100,10 @@ export function settingsBody(
         ? [h('h3', null, 'Sound'), row('Sound', null, h('div', { class: 'set-sound-controls' }, toggle('Sound', !sound.muted, (on) => {
           sound.setMuted(!on);
           draw();
-        }), volumeSlider(sound))), row('Music', null, segmented('Music', SOURCES, sound.source, (source) => {
+        }), volumeSlider(sound))), ...(MUSIC_ON ? [row('Music', null, segmented('Music', SOURCES, sound.source, (source) => {
           sound.setSource(source);
           draw();
-        }))]
+        }))] : [])]
         : []),
       ...(showControls ? [
         h('h3', null, 'Controls'),

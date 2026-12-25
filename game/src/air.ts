@@ -173,6 +173,11 @@ function keyed(key: (day: SkyDay, card: AirCard, i: number) => number, today: Sk
   return a + (b - a) * ramp(x, i * span, (i + 1) * span);
 }
 
+/** The day's own wind at a tick counted from its start, as `airAt` reads it before any front: 0 still, 1 the valley's gust as drawn. The wind's sound asks it. */
+export function calmWindAt(card: AirCard, today: SkyDay, tomorrow: SkyDay, at: number, dayLengthMs: number): number {
+  return keyed(windKey, today, tomorrow, card, Math.max(0, Math.min(dayLengthMs - 1, at)), dayLengthMs);
+}
+
 /** How far the haze has built by the end of a day: none after rain, half after one dry day, whole after two. */
 const hazeBy = (day: SkyDay, before: SkyDay): number => (day.word === 'rain' ? 0 : before.word === 'rain' ? 0.5 : 1);
 

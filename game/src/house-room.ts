@@ -4,7 +4,8 @@
  * room-house.ts holds the walk map and what each piece offers; scenes/room.ts walks the player and lays the night over it.
  */
 import type * as Phaser from 'phaser';
-import type { RoomBox, RoomLight } from './room-shade';
+import { type RoomBox, type RoomGlow, type RoomLight, type Share, doorPool, roomGlow, stairsPool, windowPool } from './room-shade';
+import { CELL, type House } from './room-house';
 import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
 
 type Rect = readonly [x: number, y: number, w: number, h: number];
@@ -23,6 +24,27 @@ export interface RoomObject {
   from: string;
 }
 
+/** How far from a flame the full light holds by night and how far it reaches, in room units; `at` (art pixels) where it falls beside the flame and not on it. */
+export interface FlameLight {
+  at?: Spot;
+  heart: number;
+  reach: number;
+}
+
+/** A glow of a flame, `r` room units wide: how strongly it brightens what stands by it, and its colour where it is not the flames' own yellow. */
+export interface FlameGlow {
+  at?: Spot;
+  r: number;
+  strength: number;
+  of?: Share;
+}
+
+/** What a flame of the sheet lights by night; what is not written is the kind's own (`FLAMES`). */
+interface Flame {
+  light?: FlameLight;
+  glow?: FlameGlow[];
+}
+
 export interface RoomSheet {
   format: 1;
   id: string;
@@ -38,10 +60,12 @@ export interface RoomSheet {
   window: { on: string; at: Spot; panes: Pane[]; glass: Rect; veil: Rect; drop: Rect };
   /** the shaft of sun in the room's air, from the window down to its patch: one still picture, added, and one mote of the dust that hangs in it. Both show as far as the sun comes in */
   shaft?: { frame: Rect; at: Spot; mote: Rect; beam: Beam };
-  lantern?: { on: string; at: Spot; lit: Rect };
-  candles: { on: string; stand: string; at: Spot; frame: Rect }[];
-  /** `light`: how far from it the full light holds by night and how far it reaches, in room units; an open hearth's when it is not written */
-  fire: { on: string; at: Spot; frames: Rect[]; always: true; light?: { heart: number; reach: number } };
+  /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
+  lantern?: Flame & { on: string; stand?: string; at: Spot; lit: Rect };
+  candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
+  fire: Flame & { on: string; at: Spot; frames: Rect[]; always: true };
+  /** where its pictures come from; a row's `from` names one */
+  sources: Readonly<Record<string, string>>;
   objects: RoomObject[];
 }
 
@@ -64,16 +88,48 @@ export function pictureBox(d: Pick<RoomSheet, 'px' | 'size' | 'inside'>): RoomBo
 /** A place in the picture, in room units. */
 const unit = (d: Pick<RoomSheet, 'px' | 'inside'>, x: number, y: number): { x: number; y: number } => ({ x: (x - d.inside[0]) / d.px, y: (y - d.inside[1]) / d.px });
 
-/** The lights of the house by night: its fire, far the strongest, the lantern on its peg where there is one, and a candle's own small circle. The first is the fire. */
-export function houseLights(d: RoomSheet): RoomLight[] {
+/** What the sheet leaves unwritten: an open hearth's, a lantern's and a candle's own light and glow, in room units. */
+const FLAMES = {
+  fire: { light: { heart: 12, reach: 68 }, glow: [{ r: 50, strength: 0.86 }] },
+  lantern: { light: { heart: 5, reach: 46 }, glow: [{ r: 14, strength: 0.5 }] },
+  candle: { light: { heart: 3, reach: 24 }, glow: [{ r: 14, strength: 0.4 }] },
+} satisfies Record<string, { light: FlameLight; glow: FlameGlow[] }>;
+
+/** Every flame of the house, the fire first: its middle in the picture, and what it lights. */
+function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly FlameGlow[] }[] {
   const [fx, fy] = d.fire.at;
   const [, , fw, fh] = d.fire.frames[0]!;
   const lamp = d.lantern;
+  const flame = (kind: keyof typeof FLAMES, at: Spot, own: Flame) => ({ at, light: own.light ?? FLAMES[kind].light, glow: own.glow ?? FLAMES[kind].glow });
   return [
-    { ...unit(d, fx + fw / 2, fy + fh / 2), heart: 14, reach: 104, ...d.fire.light },
-    ...(lamp ? [{ ...unit(d, lamp.at[0] + lamp.lit[2] / 2, lamp.at[1] + lamp.lit[3] * 0.6), heart: 6, reach: 60 }] : []),
-    ...d.candles.map((c) => ({ ...unit(d, c.at[0] + c.frame[2] / 2, c.at[1] + 2), heart: 2, reach: 18 })),
+    flame('fire', [fx + fw / 2, fy + fh / 2], d.fire),
+    ...(lamp ? [flame('lantern', [lamp.at[0] + lamp.lit[2] / 2, lamp.at[1] + lamp.lit[3] * 0.6], lamp)] : []),
+    ...d.candles.map((c) => flame('candle', [c.at[0] + c.frame[2] / 2, c.at[1] + 2], c)),
   ];
+}
+
+/** Each flame's own circle of light, the fire first. */
+export const flameLights = (d: RoomSheet): RoomLight[] => flamesOf(d).map(({ at, light }) => ({ ...unit(d, ...(light.at ?? at)), heart: light.heart, reach: light.reach }));
+
+/** The lights of the house by night, the fire first: each flame's own circle, the window's small cold pool, and the ways out (the door, and the stairs where there are any), found at once in the dark. */
+export function houseLights(d: RoomSheet, h: House): RoomLight[] {
+  const w = d.window;
+  const pane = unit(d, w.at[0] + w.glass[2] / 2, w.at[1] + w.glass[3] / 2);
+  const stairs = h.pieces.find((p) => p.act === 'stairs')?.box;
+  return [
+    ...flameLights(d),
+    windowPool(pane.x, pane.y),
+    doorPool((h.door + 0.5) * CELL, h.rows * CELL + 1.5),
+    ...(stairs ? [stairsPool(stairs[0] + stairs[2] / 2, stairs[1] + stairs[3] * 0.7)] : []),
+  ];
+}
+
+/** The glows of the house's flames, for the one picture that brightens what stands by them (room-shade.ts `roomGlowPicture`). */
+export function houseGlows(d: RoomSheet): RoomGlow[] {
+  return flamesOf(d).flatMap(({ at, glow }) => glow.map((g) => {
+    const p = unit(d, ...(g.at ?? at));
+    return roomGlow(p.x, p.y, g.r, g.strength, g.of);
+  }));
 }
 
 export class HouseRoom {
@@ -113,7 +169,6 @@ export class HouseRoom {
     // made once with the room and hidden while it is dry: moving them makes nothing
     for (let i = 0; i < DROPS; i++) this.drops.push(this.put('drop', d.window.at, DEPTH.drop).setAlpha(0.6).setVisible(false));
     this.rain(900, DROPS);
-    if (d.lantern) this.lit = this.put('lit', d.lantern.at, DEPTH.lantern).setVisible(false);
     const foot = new Map<string, number>();
     for (const s of d.stand) {
       frame(s.id, s.frame);
@@ -126,6 +181,7 @@ export class HouseRoom {
       this.shaft = this.put('shaft', d.shaft.at, AIR_DEPTH.shaft).setBlendMode(this.add).setVisible(false);
       for (let i = 0; i < MOTES; i++) this.dust.push(this.put('mote', d.shaft.at, AIR_DEPTH.dust).setBlendMode(this.add).setVisible(false));
     }
+    if (d.lantern) this.lit = this.put('lit', d.lantern.at, d.lantern.stand ? foot.get(d.lantern.stand)! + 0.01 : DEPTH.lantern).setVisible(false);
     this.fire = this.put('fire0', d.fire.at, (foot.get(d.fire.on) ?? DEPTH.lantern) + 0.01);
     d.candles.forEach((c, i) => this.flames.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01)));
   }

@@ -2,7 +2,10 @@ import type Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
 import { DESK, LAMP } from '../src/room-home';
-import { GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, CELLAR_LIGHT, WINDOW_GLASS, glowCrop, nightBox, roomShade, shadeAt, sunLean, windowLight } from '../src/room-shade';
+import {
+  CELLAR_LIGHT, GLOW_DEPTH, SHADE_DEPTH, SHADE_FAR, STOVE_LIGHT, WINDOW_GLASS, doorPool, glowBox, glowUnder, nightBox, roomGlow, roomGlowPicture, roomShade, shadeAt, shadeUnder, stairsPool, sunLean, windowLight,
+  windowPool,
+} from '../src/room-shade';
 
 const lamp = { x: LAMP.x, y: LAMP.flame, heart: LAMP.heart, reach: LAMP.reach };
 /** the room up to its beams' outer edge (scenes/room.ts: 7 x 9 tiles of 16, a wall of 4 whose last unit is ink) */
@@ -12,11 +15,11 @@ const lightness = ([r, g, b]: readonly number[]) => 0.299 * 158 * r! + 0.587 * 1
 const noon = lightness([1, 1, 1]);
 
 describe('a room at night', () => {
-  test.each([['the shop, its stove', STOVE_LIGHT, [16, 72]], ["Maru's room, the lantern", lamp, [48, DESK.bottom - 6]]] as const)('%s: dark away from the light, never black, bright beside it', (_name, light, beside) => {
+  test.each([['the shop, its stove', STOVE_LIGHT, [48, 72]], ["Maru's room, the lantern", lamp, [48, DESK.bottom - 6]]] as const)('%s: dark away from the light, never black, bright beside it', (_name, light, beside) => {
     for (const [x, y] of [[8, 136], [104, 136], [56, 140]] as const) {
       const share = lightness(shadeAt(light, x, y)) / noon;
-      expect(share).toBeLessThan(0.6);
-      expect(share).toBeGreaterThan(0.38);
+      expect(share).toBeLessThan(0.3);
+      expect(share).toBeGreaterThan(0.22);
     }
     expect(lightness(shadeAt(light, beside[0], beside[1])) / noon).toBeGreaterThan(0.6);
     expect(shadeAt(light, light.x, light.y)[0]).toBeCloseTo(1, 5);
@@ -38,23 +41,48 @@ describe('a room at night', () => {
     expect(GLOW_DEPTH).toBeLessThan(5001);
   });
 
-  test('outside the beams the night changes nothing: the shade and the lamp both end at their outer edge', () => {
+  test('the window is a small cold blue, and the ways out are found in the dark without being lamps', () => {
+    const [r, g, b] = shadeAt(windowPool(20, 20), 20, 20);
+    expect(b).toBeGreaterThan(1.5 * g);
+    expect(g).toBeGreaterThan(r);
+    // small: nothing of it a tile away
+    expect(shadeAt(windowPool(20, 20), 36, 20)).toEqual([...SHADE_FAR]);
+    for (const way of [doorPool(56, 140), stairsPool(56, 140)]) {
+      const share = lightness(shadeAt(way, 56, 140)) / lightness(SHADE_FAR);
+      expect(share).toBeGreaterThan(1.4);
+      expect(lightness(shadeAt(way, 56, 140)) / noon).toBeLessThan(0.5);
+    }
+    // beside a flame they take nothing from its light
+    expect(shadeUnder([lamp, doorPool(lamp.x, lamp.y)], lamp.x, lamp.y)).toEqual(shadeAt(lamp, lamp.x, lamp.y));
+  });
+
+  test('the glows of all the flames are one picture, the strongest at each place, no larger than their light and never past the beams', () => {
+    const glows = [roomGlow(lamp.x, lamp.y, 36, 0.8), roomGlow(60, 30, 10, 0.4)];
+    expect(glowUnder(glows, lamp.x, lamp.y)).toEqual([...glows[0]!.add]);
+    expect(glowUnder(glows, 60, 30)[0]).toBeCloseTo(Math.max(glowUnder([glows[0]!], 60, 30)[0], glows[1]!.add[0]), 9);
+    expect(glowUnder(glows, 60, 90)).toEqual([0, 0, 0]);
+    // the lamp hangs high: its light is cut at the top beam and whole on the other sides
+    expect(glowBox(glows, BOX)).toEqual({ x: 12, y: -3, w: 72, h: 49 });
+    let data = new Uint8ClampedArray();
+    const canvas = (w: number, h: number) => ({ getContext: () => ({ createImageData: () => ({ data: (data = new Uint8ClampedArray(w * h * 4)) }), putImageData() {} }), refresh() {}, setFilter() {} });
+    const scene = { textures: { exists: () => false, createCanvas: (_k: string, w: number, h: number) => canvas(w, h) } } as unknown as Phaser.Scene;
+    expect(roomGlowPicture(scene, 'room-glow:home', glows, { x: 40, y: 0, w: 16, h: 16 })).toBe('room-glow:home');
+    // colour times alpha is what it adds
+    const i = (9 * 16 + 8) * 4;
+    const want = glowUnder(glows, 48.5, 9.5);
+    for (let c = 0; c < 3; c++) expect((data[i + c]! / 255) * (data[i + 3]! / 255)).toBeCloseTo(want[c]!, 2);
+  });
+
+  test('outside the beams the night changes nothing', () => {
     expect(BOX).toEqual({ x: -3, y: -3, w: 118, h: 150 });
-    const span = 72;
-    const part = glowCrop(lamp, span, 144, BOX);
-    // back to room units: the lamp hangs high, so its light is cut at the top beam and whole on the other sides
-    expect(lamp.y - span / 2 + part.y / 2).toBeCloseTo(-3, 6);
-    expect([part.x, part.w]).toEqual([0, 144]);
-    expect(part.y + part.h).toBeCloseTo(144, 6);
-    expect(glowCrop(STOVE_LIGHT, 40, 80, BOX)).toEqual({ x: 0, y: 0, w: 80, h: 80 });
   });
 
   test("the cellar's light comes down its stairs: full at their foot, the bed still readable, the far wall darkest, nothing black", () => {
     const at = (x: number, y: number) => shadeAt(CELLAR_LIGHT, x, y)[0]!;
     expect(at(56, 140)).toBeGreaterThan(0.95);
-    expect(at(48, 56)).toBeGreaterThan(0.55);
+    expect(at(48, 56)).toBeGreaterThan(0.4);
     expect(at(48, 56)).toBeGreaterThan(at(56, 12));
-    expect(at(0, 0)).toBeGreaterThanOrEqual(0.4);
+    expect(at(0, 0)).toBeGreaterThanOrEqual(SHADE_FAR[0]);
   });
 
   test('ten visits make one picture a room, the size of the room and not of the screen', () => {

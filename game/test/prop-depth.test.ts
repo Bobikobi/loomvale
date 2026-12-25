@@ -7,7 +7,7 @@ import { loadBundle } from '../../tools/test/helpers/world.js';
 import { app } from '../src/app';
 import { variantBase } from '../src/cast';
 import { TUFTS, plantLook } from '../src/plantlook';
-import { LIES_FLAT, figureDepth, propDepth } from '../src/prop-depth';
+import { LIES_FLAT, airRow, figureDepth, propDepth } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
 import { SignBoards } from '../src/sign-boards';
 
@@ -106,4 +106,17 @@ test('a picked node and every stage of its way back stand, so they sort by their
   expect(cases.length).toBeGreaterThan(20);
   expect([...depths].filter(([, d]) => d !== FOOT)).toEqual([]);
   expect(depths.size).toBe(cases.length);
+});
+
+test('the row of a jumping figure goes from the take-off to the landing and never back, whatever the ground under it answers on the way', () => {
+  const flight = (from: number, ground: readonly number[], to: number): number[] => {
+    let row = from;
+    return ground.map((now) => (row = airRow(row, now, to)));
+  };
+  // northward, a foot beside the way lifts the ground's answer and lets go again
+  expect(flight(100, [98, 104, 94, 99, 90, 70, 88], 80)).toEqual([98, 98, 94, 94, 90, 80, 80]);
+  // southward
+  expect(flight(80, [82, 60, 90, 84, 120], 100)).toEqual([82, 82, 90, 90, 100]);
+  // one row at both ends: it stays
+  expect(flight(90, [120, 40, 95], 90)).toEqual([90, 90, 90]);
 });

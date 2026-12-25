@@ -5,7 +5,7 @@
  "size": [378, 382],
  "inside": [13, 16],
  "record": "pell-shop-full",
- "sources": {"approved": "the approved picture of the shop (24.12.2026)"},
+ "sources": {"approved": "the approved picture of the shop (24.12.2026)", "maru-house": "the hand lantern of the maru-house sheet, its lit glass warmer"},
  "room": [1, 1, 378, 382],
  "daylight": {"frame": [381, 1, 68, 217], "at": [35, 63]},
  "stand": [
@@ -18,17 +18,20 @@
   {"id": "grain_sack", "at": [46, 165], "frame": [908, 1, 29, 34], "foot": 193},
   {"id": "sleeping_cat", "at": [242, 191], "frame": [938, 1, 30, 19], "foot": 268.12},
   {"id": "counter_basket", "at": [215, 186], "frame": [969, 1, 27, 20], "foot": 268.08},
-  {"id": "scales", "at": [113, 186], "frame": [381, 219, 30, 24], "foot": 268.04}
+  {"id": "scales", "at": [113, 186], "frame": [381, 219, 30, 24], "foot": 268.04},
+  {"id": "counter_lantern", "at": [146, 174], "frame": [700, 219, 12, 29], "foot": 268.06}
  ],
  "window": {"on": "shop_window", "at": [38, 64], "panes": [[0, 0, 14, 14], [18, 0, 14, 14], [0, 18, 14, 13], [18, 18, 14, 13]], "glass": [412, 219, 32, 31], "veil": [445, 219, 32, 31], "drop": [478, 219, 1, 5]},
  "shaft": {"frame": [450, 1, 65, 179], "at": [35, 96], "mote": [480, 219, 3, 3], "beam": {"x0": 38, "x1": 70, "y0": 95, "y1": 276, "lean": 0.16}},
+ "lantern": {"on": "counter_lantern", "stand": "counter_lantern", "at": [146, 174], "lit": [713, 219, 12, 29], "light": {"at": [156, 182], "heart": 14, "reach": 44}, "glow": [{"at": [160, 172], "r": 46, "strength": 0.74}, {"at": [152, 194], "r": 6, "strength": 1.1, "of": [1, 0.65, 0.27]}]},
  "candles": [],
  "fire": {
   "on": "iron_stove",
   "at": [128, 143],
   "frames": [[484, 219, 17, 9], [502, 219, 17, 9], [520, 219, 17, 9], [538, 219, 17, 9], [556, 219, 17, 9], [574, 219, 17, 9], [592, 219, 17, 9], [610, 219, 17, 9], [628, 219, 17, 9], [646, 219, 17, 9], [664, 219, 17, 9], [682, 219, 17, 9]],
   "always": true,
-  "light": {"heart": 0, "reach": 92},
+  "light": {"heart": 6, "reach": 60},
+  "glow": [{"r": 44, "strength": 0.8}],
   "note": "the stove burns day and night"
  },
  "objects": [
@@ -74,6 +77,7 @@
   {"id": "sleeping_cat", "name": "Sleeping cat", "at": [242, 191], "frame": [938, 1, 30, 19], "foot": [15, 19], "fixed": false, "on": "counter", "from": "approved"},
   {"id": "counter_basket", "name": "Basket on the counter", "at": [215, 186], "frame": [969, 1, 27, 20], "foot": [13, 20], "fixed": false, "on": "counter", "from": "approved"},
   {"id": "scales", "name": "Scales", "at": [113, 186], "frame": [381, 219, 30, 24], "foot": [15, 24], "fixed": false, "on": "counter", "from": "approved"},
+  {"id": "counter_lantern", "name": "Lantern on the counter", "at": [146, 174], "frame": [700, 219, 12, 29], "foot": [5, 29], "fixed": false, "on": "counter", "from": "maru-house"},
   {"id": "wood_axe", "name": "Wood axe", "at": [344, 207], "frame": [764, 31, 20, 64], "foot": [10, 64], "fixed": true, "on": "staffs", "from": "approved"},
   {"id": "crook_staff", "name": "Crook staff", "at": [329, 177], "frame": [749, 1, 34, 70], "foot": [17, 70], "fixed": true, "on": "staffs", "from": "approved"},
   {"id": "tilted_basket", "name": "Tilted basket", "at": [313, 297], "frame": [791, 1, 36, 27], "foot": [18, 27], "fixed": true, "on": "front_baskets", "from": "approved"},
