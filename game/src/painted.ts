@@ -25,7 +25,7 @@ import type { FigureWindow } from './figure-mask';
 import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
-import { type CutSide, cutSideCrosses, cutSidesOf } from './see-cut-side';
+import { type CutSide, cutSidesOf, cutWindow } from './see-cut-side';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
 import { type WindowSort, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from './see-waist';
@@ -6657,7 +6657,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. Ten pieces with a square cut side open also when that side crosses her (see-cut-side.ts). One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
@@ -6725,8 +6725,9 @@ export class PaintedMount {
         }
         // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
         const cut = o && this.cutSides.get(o.i);
-        if (n >= SEE_THROUGH.cover && (this.hidden.now || (cut && cutSideCrosses(cut, box, left, top, ow, ART)))) want = 1;
-        else if (cut && this.seeMasks.has(s)) want = 1;
+        // a leaning piece's frame is wider than its art by the lean on each side: the line stands at the art's edge
+        const covered = n >= SEE_THROUGH.cover;
+        if ((covered && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), covered, box, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
