@@ -63,7 +63,7 @@ function fill(built: boolean, covers: Record<number, unknown[]> = {}): { x: numb
 const LEAN = 2;
 
 /** What the game lists before the back tree while the front one stands on the wind sheet's frame `lean`: the scene's own coversOf and steadyCovers over the two trees' sprites. */
-function coversAt(lean: number): { key: string }[] {
+function coversAt(lean: number, groundCover = false): { key: string }[] {
   const [back, front] = [TREES.find((t) => t.piece === 366)!, TREES.find((t) => t.piece === 380)!];
   const [w, h] = [front.w + 2 * LEAN, front.h];
   const rest = Uint8ClampedArray.from({ length: front.w * h * 4 }, (_, i) => (solid(front, front.x + (Math.floor(i / 4) % front.w), front.y + Math.floor(i / 4 / front.w)) ? 255 : 0));
@@ -82,7 +82,14 @@ function coversAt(lean: number): { key: string }[] {
     coverCounts: {}, frameAlpha: { of: (f: { seen: unknown }) => f.seen }, time: { now: 0 }, textures: { get: () => texture },
   }) as unknown as { coversOf(p: object, pb: object): { key: string }[]; steadyCovers(c: { key: string }[]): { key: string }[] };
   const [x, y] = [(back.x - OX) / 4, (back.y - OY) / 4];
-  return scene.steadyCovers(scene.coversOf(body, { x, y, right: x + back.w / 4, bottom: y + back.h / 4 }));
+  const covers = scene.coversOf(body, { x, y, right: x + back.w / 4, bottom: y + back.h / 4 });
+  const had = app.painted;
+  app.painted = { pieceIsGroundCover: () => groundCover } as unknown as typeof app.painted;
+  try {
+    return scene.steadyCovers(covers);
+  } finally {
+    app.painted = had;
+  }
 }
 
 /** The texels of a body the pool left to the ground's light: all, and those beside the other tree (the cut between them). */
@@ -124,17 +131,9 @@ describe('the edge of a painted piece by night', () => {
   });
 
   it('a plant of the ground cover, which the night lays no light on, is read as it leans', () => {
-    const sum = (): string => (coversAt(1)[0] as unknown as { alpha: Uint8Array }).alpha.join('');
-    const atRest = sum();
-    const had = app.painted;
-    try {
-      app.painted = { pieceIsGroundCover: (i: number) => i === 380 } as unknown as typeof app.painted;
-      expect(sum()).not.toBe(atRest);
-      app.painted = { pieceIsGroundCover: () => false } as unknown as typeof app.painted;
-      expect(sum()).toBe(atRest);
-    } finally {
-      app.painted = had;
-    }
+    const alpha = (lean: number, groundCover: boolean): string => (coversAt(lean, groundCover)[0] as unknown as { alpha: Uint8Array }).alpha.join('');
+    expect(alpha(1, false)).toBe(alpha(0, false));
+    expect(alpha(1, true)).not.toBe(alpha(0, true));
   });
 
   it('what is built keeps the ground\'s light on its rim', () => {
