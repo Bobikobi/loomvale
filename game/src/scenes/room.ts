@@ -39,7 +39,7 @@ import { figureBox, type Box } from '../signature';
 import { DIRS, type Dir } from '../input';
 import type { GameSession } from '../session-surface';
 import { poseFrame, standingFrame, strideFrame } from '../work';
-import { shareTint, skinShare } from '../room-skin';
+import { SKIN_RED, shareTint, skinRed, skinShare } from '../room-skin';
 import { gainBlend } from '../painted-pool';
 import { RING, type RingAt, TargetRings } from '../target-ring';
 import type { WorldScene } from './world';
@@ -70,6 +70,10 @@ const GLOW_ADDED = 0.42;
 const HOME_WINDOW = windowPool(13.4, 23);
 /** The darkness a room's lamp is lit from. */
 const LAMP_LIT = 0.3;
+/** Where someone stood, and how dark it was, when their share of the fire's light was last worked out. */
+interface Held { x: number; y: number; dark: number }
+/** What a person's skin is held under white in: the room's lights and glows, and where the player and the character stood last. */
+interface Burns { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean; held: readonly [Held, Held] }
 /** How often a room's window looks outside, ms. */
 const LOOK_MS = 250;
 const INK = 0x1b1a2e;
@@ -184,7 +188,7 @@ export class RoomScene extends Phaser.Scene {
   /** the most of `glow` at full night */
   private glowMost = GLOW_GAIN;
   /** the lights and the glow a person's skin is held under white in (room-skin.ts); none: the room has no glow */
-  private burns: { lights: readonly RoomLight[]; glows: readonly RoomGlow[]; adds: boolean } | undefined;
+  private burns: Burns | undefined;
   /** the night over the whole room (room-shade.ts) */
   private shade: Phaser.GameObjects.Image | undefined;
   private motes: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
@@ -561,7 +565,7 @@ export class RoomScene extends Phaser.Scene {
     if (!soft) return;
     const gain = gainBlend(this);
     this.glowMost = gain === undefined ? GLOW_ADDED : GLOW_GAIN;
-    this.burns = { lights, glows, adds: gain === undefined };
+    this.burns = { lights, glows, adds: gain === undefined, held: [{ x: NaN, y: NaN, dark: NaN }, { x: NaN, y: NaN, dark: NaN }] };
     this.glow = this.add.image(part.x, part.y, soft).setOrigin(0).setBlendMode(gain ?? Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setVisible(false);
   }
 
@@ -628,13 +632,25 @@ export class RoomScene extends Phaser.Scene {
   private holdSkin(): void {
     const by = this.burns;
     if (!by) return;
+    this.holdOne(by, 0, this.player);
+    if (this.host) this.holdOne(by, 1, this.host);
+  }
+
+  /** One of them, worked out again only when they moved or the night did: a room where all stand still makes nothing new. */
+  private holdOne(by: Burns, who: 0 | 1, spr: Phaser.GameObjects.Sprite): void {
     const dark = this.world.darkness;
+    const was = by.held[who];
+    if (was.x === spr.x && was.y === spr.y && was.dark === dark) return;
+    was.x = spr.x;
+    was.y = spr.y;
+    was.dark = dark;
+    // in a room of kit pieces the player's soles stand above the sprite's foot, and the keeper is as tall as a human there
+    const tall = who === 0 ? this.tall : this.house ? BODY : PLAYER_ROOM_ART_H / 4;
+    const soles = who === 0 && !this.house ? spr.y - SOLE_UP : spr.y;
     const night = { dark, glow: dark > LAMP_LIT ? this.glowMost * dark : 0, adds: by.adds };
-    for (const [spr, tall] of [[this.player, this.tall], [this.host, BODY]] as const) {
-      if (!spr) continue;
-      const tint = shareTint(skinShare({ x: spr.x - tall / 4, y: spr.y - tall, w: tall / 2, h: tall }, by.lights, by.glows, night));
-      if (spr.tintTopLeft !== tint) spr.setTint(tint);
-    }
+    const red = who === 0 ? skinRed(app.session?.state.player.race ?? 'core/human') : SKIN_RED;
+    const tint = shareTint(skinShare({ x: spr.x - tall / 4, y: soles - tall, w: tall / 2, h: tall }, by.lights, by.glows, night, red));
+    if (spr.tintTopLeft !== tint) spr.setTint(tint);
   }
 
   // ------------------------------------------------------------ the player

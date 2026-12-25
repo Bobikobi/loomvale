@@ -6,8 +6,12 @@ import { type RoomBox, type RoomGlow, type RoomLight, glowUnder, shadeUnder } fr
  * the top of the light with their own colour and the drawing of their muscles.
  */
 
-/** The brightest red the skin of our people is drawn in, of 1 (the player's 237, Pell's 238 of 255); red is the first channel to reach white. */
+/** The brightest red the skin of the people of the rooms and of a human player is drawn in, of 1 (the player's 237, Pell's 238 of 255); red is the first channel to reach white. */
 export const SKIN_RED = 238 / 255;
+/** And the brightest of any race's: an elf's face and chest (the skeleton's bones 245). */
+export const FAIR_RED = 246 / 255;
+/** What a player of this race is held by. */
+export const skinRed = (race: string): number => (race === 'core/human' ? SKIN_RED : FAIR_RED);
 /** The brightest the light may make it: a few steps under white, for the rounding on the way to the screen. */
 export const SKIN_CAP = 250 / 255;
 
@@ -26,9 +30,9 @@ export interface RoomNight {
 
 /**
  * The share of their own colour a person is drawn in: 1 wherever their skin stays under white. Read where the light on their body is strongest, so no part of them passes it, and at the top
- * of the flicker, so the fire still moves on them.
+ * of the flicker, so the fire still moves on them. `red` is how bright their skin is drawn.
  */
-export function skinShare(body: RoomBox, lights: readonly RoomLight[], glows: readonly RoomGlow[], night: RoomNight): number {
+export function skinShare(body: RoomBox, lights: readonly RoomLight[], glows: readonly RoomGlow[], night: RoomNight, red = SKIN_RED): number {
   // by day, and in a room whose flames are out, there is nothing to hold
   if (night.glow <= 0) return 1;
   let shade = 0;
@@ -38,7 +42,7 @@ export function skinShare(body: RoomBox, lights: readonly RoomLight[], glows: re
   for (const g of glows) glow = Math.max(glow, glowUnder(glows, ...nearest(body, g))[0]);
   glow *= night.glow;
   if (glow <= 0) return 1;
-  const share = night.adds ? (SKIN_CAP - glow) / (SKIN_RED * kept) : SKIN_CAP / (SKIN_RED * kept * (1 + glow));
+  const share = night.adds ? (SKIN_CAP - glow) / (red * kept) : SKIN_CAP / (red * kept * (1 + glow));
   return Math.min(1, Math.max(0, share));
 }
 

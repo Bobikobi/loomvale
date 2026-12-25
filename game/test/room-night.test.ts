@@ -89,7 +89,7 @@ test("everyone in a room is held under white by its fire at night, and drawn in 
   const world = { darkness: 1 };
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
     world, player: near, host: keeper, zoom: 1, glowMost: 0.55, house: {}, b: { sprites: {} },
-    burns: { lights: [{ x: 115, y: 52, heart: 14, reach: 104 }], glows: [{ x: 115, y: 52, r: 36, add: [0.4, 0.34, 0.14] }], adds: false },
+    burns: { lights: [{ x: 115, y: 52, heart: 14, reach: 104 }], glows: [{ x: 115, y: 52, r: 36, add: [0.4, 0.34, 0.14] }], adds: false, held: [{ x: NaN, y: NaN, dark: NaN }, { x: NaN, y: NaN, dark: NaN }] },
   }) as unknown as { holdSkin(): void };
   Object.defineProperty(room, 'tall', { value: 24 });
   room.holdSkin();
@@ -97,6 +97,12 @@ test("everyone in a room is held under white by its fire at night, and drawn in 
   // one that stands is not written again
   room.holdSkin();
   expect([near.sets, keeper.sets]).toEqual([1, 1]);
+  // and one that walks away is lit again
+  const by = near.tintTopLeft;
+  near.x = 40;
+  room.holdSkin();
+  expect(near.tintTopLeft).toBeGreaterThan(by);
+  expect(keeper.sets).toBe(1);
   world.darkness = 0;
   room.holdSkin();
   expect([near.tintTopLeft, keeper.tintTopLeft]).toEqual([0xffffff, 0xffffff]);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { type RoomGlow, type RoomLight, SHADE_NEAR, glowUnder, roomGlow, shadeUnder } from '../src/room-shade';
-import { SKIN_CAP, SKIN_RED, shareTint, skinShare } from '../src/room-skin';
+import { FAIR_RED, SKIN_CAP, SKIN_RED, shareTint, skinRed, skinShare } from '../src/room-skin';
 
 /** Maru's fire as the room draws it (house-room.ts) */
 const FIRE = { x: 112, y: 54 };
@@ -31,6 +31,13 @@ describe("a person's skin by a room's fire", () => {
     for (let x = 6; x <= 114; x += 4) {
       for (let y = 40; y <= 88; y += 4) expect(shown(x, y, skinShare(body(x, y), lights, glows, NIGHT))).toBeLessThanOrEqual(SKIN_CAP + 1e-9);
     }
+  });
+
+  test("an elf's skin is drawn brighter, and is held under white by its own measure", () => {
+    expect([skinRed('core/human'), skinRed('core/elf'), skinRed('core/skeleton')]).toEqual([SKIN_RED, FAIR_RED, FAIR_RED]);
+    // by the human's share it would burn
+    expect(shown(104, 64, skinShare(body(104, 64), lights, glows, NIGHT), FAIR_RED)).toBeGreaterThan(1);
+    for (let x = 6; x <= 114; x += 4) expect(shown(x, 64, skinShare(body(x, 64), lights, glows, NIGHT, FAIR_RED), FAIR_RED)).toBeLessThanOrEqual(SKIN_CAP + 1e-9);
   });
 
   test('beside the fire they are still as bright as the light allows, and away from it nothing is taken', () => {
