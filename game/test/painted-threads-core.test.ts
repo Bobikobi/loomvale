@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setDeep } from '../src/grass-trial';
 import { tooth } from '../src/painted-blades-core';
@@ -393,6 +396,25 @@ describe('what stands in the grass', () => {
       expect(STANDING.test(key), key).toBe(true);
     for (const key of ['painted:ground@0,0', 'painted:wall-shade@0,0', 'painted:crown-shade', 'painted:cloud-shade', 'painted:fog-wall', 'cast-standing', 'core/base-kit:props/grass_tall', 'core/base-kit:props/fog_bank', 'core/base-kit:creatures/roe_idle_left', 'painted:threads'])
       expect(STANDING.test(key), key).toBe(false);
+  });
+});
+
+describe('a copy of a kit picture', () => {
+  // the names are read from the lines that make them, so a new kind of copy cannot be left out of the grass's list
+  const src = join(dirname(fileURLToPath(import.meta.url)), '../src');
+  const made = readdirSync(src, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.ts'))
+    .flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/`([a-z]+)(\$\{\w+\})?:\$\{(?:key|plain|family|ref)\}`/g)].map((m) => `${m[1]}${m[2] ? '3' : ''}:`));
+
+  it('stands and lies in the grass as the picture itself does, on paving too', () => {
+    expect(new Set(made)).toEqual(new Set(['stone:', 'bark3:', 'cut3:']));
+    for (const one of ['', ...made])
+      for (const two of ['', ...made]) {
+        const key = `${one}${two}core/base-kit:props/tree_oak`;
+        expect(STANDING.test(key), key).toBe(true);
+        expect(LIES.test(key), key).toBe(true);
+        expect(STANDING.test(`${one}${two}core/base-kit:props/grass_tall`), `${one}${two} grass`).toBe(false);
+      }
   });
 });
 
