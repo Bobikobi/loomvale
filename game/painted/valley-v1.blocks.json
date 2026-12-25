@@ -792,13 +792,6 @@
       "pts": [[1114, 360], [1141, 360]]
     },
     {
-      "id": "log-123",
-      "kind": "log",
-      "height": 17,
-      "why": "The short log by the meadow road, piece 123 (scene x819-858, y350-367).",
-      "pts": [[825, 350], [852, 350]]
-    },
-    {
       "id": "boulder-moor-wall",
       "kind": "rock",
       "height": 26,

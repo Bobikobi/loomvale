@@ -213,6 +213,8 @@ describe('a jump from standing comes down on free ground', () => {
     expect(from.size).toBeGreaterThan(750);
     expect(refusedBefore).toBeGreaterThan(800);
     // what is left lies past something drawn, on a tile whose middle is drawn on too: 217 on 25.12, 86 of them because the free ground lies nearer than half a hop
+    // eighteen tiles that hold one small thing opened on 25.12 (2026-12-25-empty-ground-is-open.md): each press refused since then goes from or to one of them
+    console.log(`refused ${refused.length}: ${JSON.stringify(refused)}`);
     expect(refused.length).toBeLessThanOrEqual(217);
   }, 120_000);
 
@@ -290,6 +292,52 @@ describe('a jump on the run obeys the same map as a step', () => {
     // measured 0.557 over the whole valley, its woods with it
     expect(whole / made).toBeGreaterThan(0.5);
   });
+});
+
+describe('the threshold of the night ruins is not reached while the arch is shut', () => {
+  test('neither its two tiles nor the heap over them are stood on, stepped on, landed on or flown over, from any place round them', () => {
+    const slot = base.map.slots.find((q) => q.id === 'core/night-threshold')!;
+    const way = base.map.slots.find((q) => q.id === 'core/arch-way')!;
+    const on = ([x, y]: Tile, r: { x: number; y: number; w: number; h: number }): boolean => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    const feet = makeWalkable(base, true);
+    const tiles: Tile[] = [];
+    for (let y = slot.y; y < slot.y + slot.h; y++) for (let x = slot.x; x < slot.x + slot.w; x++) tiles.push([x, y]);
+    expect(tiles.length).toBe(2);
+    for (const [x, y] of tiles) {
+      expect([walkable(x, y, state.player), feet(x, y, state.player)], `${x},${y} shut`).toEqual([false, false]);
+      expect(feet(x, y, { ...state.player, restored: ['core/arch-way'] }), `${x},${y} once the arch is open`).toBe(true);
+    }
+    const walk = walkRule();
+    const under = (x: number, y: number) => feet(x, y, state.player);
+    const ground: FlightGround = { rule: flightRule(base, under), air: (x, y) => under(x, y) || isGap(base, x, y), walk, land: (x, y) => stands(x, y), shut: inBlock, discs: land };
+    const air = base.params.jump.air_ms;
+    const diag = Math.SQRT1_2;
+    const ways = [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const;
+    let north = 0;
+    let south = 0;
+    let flown = 0;
+    for (let y = (way.y - 4) * ART_PX + 4; y < (way.y + way.h + 4) * ART_PX; y += 16) for (let x = (way.x - 4) * ART_PX + 4; x < (way.x + way.w + 4) * ART_PX; x += 16) {
+      const at = tileOf(x, y);
+      if (!boxFree(x, y, walk, near(x, y)) || inBlock(x, y)) continue;
+      expect(on(at, slot), `${x},${y} stands on it`).toBe(false);
+      if (at[1] < slot.y) north++;
+      else south++;
+      for (const w of FACING) {
+        const to = lands(walk, x, y, w);
+        if (to) expect(on(tileOf(...to), slot), `${x},${y} hops ${w[0]}`).toBe(false);
+      }
+      for (const gait of ['walk', 'run'] as const) for (const w of ways) {
+        const f = planFlight(ground, [x, y], w, ART_PX / gaitStepMs(base, state, gait), air);
+        if (!f) continue;
+        flown++;
+        const far = Math.hypot(f.to[0] - x, f.to[1] - y);
+        for (let d = 0; d <= far; d += 4) if (on(tileOf(x + w[0] * d, y + w[1] * d), slot)) throw new Error(`${x},${y} by ${w} at a ${gait} flies over it`);
+        expect(on(f.tile, slot), `${x},${y} by ${w} at a ${gait}`).toBe(false);
+      }
+    }
+    expect(Math.min(north, south)).toBeGreaterThan(50);
+    expect(flown).toBeGreaterThan(1000);
+  }, 120_000);
 });
 
 describe('a tile the session hands back is left for the nearest clear one her own walk reaches', () => {
