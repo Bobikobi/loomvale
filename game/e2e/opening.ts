@@ -1176,7 +1176,11 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     for (const d of away) {
       const here = (await me.state()).pos;
       const open = await page.eval<boolean>(`__game.world.canWalk(__game.session, ${here[0] + VEC[d][0]}, ${here[1] + VEC[d][1]})`);
-      if (open && (await me.step(d, true))) {
+      // work that a step does not stop holds the body, so the step itself times out: say what is wrong, not where the walk stuck
+      const moved = open && (await me.step(d, true).catch(async (e: Error) => {
+        throw (await page.eval<boolean>('__e2e.working()')) ? new Error('the work went on after a step away', { cause: e }) : e;
+      }));
+      if (moved) {
         left = true;
         break;
       }
