@@ -135,6 +135,15 @@ export const distTo = (u: StreamUnitMeta, p: readonly [number, number]): number 
   return Math.hypot(dx, dy);
 };
 const inside = (u: StreamUnitMeta, p: readonly [number, number]): boolean => p[0] >= u.x && p[0] < u.x + u.w && p[1] >= u.y && p[1] < u.y + u.h;
+
+/**
+ * Takes the next unit to read out of a queue: the one the player stands in when it waits there, else the first. Until a unit's pieces are read, the see-through window counts none of them as
+ * covering the player (painted.ts alphaAt), and the four units of the valley take some 8 s after a waking.
+ */
+export function takeOwnFirst(queue: StreamUnitMeta[], p: readonly [number, number]): StreamUnitMeta | undefined {
+  const own = queue.findIndex((u) => inside(u, p));
+  return queue.splice(Math.max(0, own), 1)[0];
+}
 /** how far a point lies inside a unit, from its nearest edge (negative outside) */
 const depthIn = (u: StreamUnitMeta, p: readonly [number, number]): number => Math.min(p[0] - u.x, u.x + u.w - p[0], p[1] - u.y, u.y + u.h - p[1]);
 

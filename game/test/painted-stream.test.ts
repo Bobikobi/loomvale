@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { PaintedStream, RETRY_MS, STREAM, decodeLayer, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
+import { PaintedStream, RETRY_MS, STREAM, decodeLayer, layerKey, takeOwnFirst, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
 
 /** a land of `cols` x `rows` units of 1280 x 896 (20 x 14 cells), six layers each of the unit's size */
 function land(cols: number, rows: number, uw = 1280, uh = 896): StreamUnitMeta[] {
@@ -336,5 +336,22 @@ describe('the painted stream (V5b)', () => {
     }
     expect(r.s.evictions.some((e) => e.unit === '0,0')).toBe(true);
     expect(r.dropped).toContainEqual([ground, true]);
+  });
+});
+
+describe('the unit the player stands in is read first', () => {
+  const units = land(2, 2);
+  const names = (q: readonly (StreamUnitMeta | undefined)[]): string[] => q.map((u) => (u ? `${u.ux},${u.uy}` : 'none'));
+
+  test('third in the queue it comes out first, the others keep their order, none is lost or read twice', () => {
+    const queue = [...units];
+    const out = [0, 1, 2, 3, 4].map(() => takeOwnFirst(queue, [100, 1000]));
+    expect(names(out)).toEqual(['0,1', '0,0', '1,0', '1,1', 'none']);
+    expect(queue).toEqual([]);
+  });
+
+  test('when it does not wait, or she stands on no unit, the first is taken as before', () => {
+    const queue = [units[1]!, units[3]!];
+    expect(names([takeOwnFirst(queue, [100, 1000]), takeOwnFirst(queue, [-50, -50])])).toEqual(['1,0', '1,1']);
   });
 });

@@ -110,7 +110,7 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
-import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { PaintedStream, STREAM, decodeLayer, layerKey, takeOwnFirst, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
@@ -4521,7 +4521,8 @@ export class PaintedMount {
   private readUnitAlpha(): boolean {
     if (!this.settled()) return false;
     if (!this.alphaJob) {
-      const unit = this.alphaQueue.shift();
+      const p = this.world.player;
+      const unit = takeOwnFirst(this.alphaQueue, [(p.x - this.origin[0]) * ART, (p.y - this.origin[1]) * ART]);
       if (!unit) return false;
       this.alphaJob = this.alphaSlices(unit);
       this.alphaUnit = unit;
