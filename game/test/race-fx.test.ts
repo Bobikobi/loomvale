@@ -185,17 +185,28 @@ describe('the skeleton smoke', () => {
     });
   });
 
-  test('up and down the screen its trails end under the body, no wider apart than its trunk, and as dark as sideways', () => {
+  test('up and down the screen its trails end under the body, no wider apart than its trunk, a quarter lighter than sideways', () => {
     for (const vy of [1, -1]) {
       const f = new SmokeFlight(SMOKE);
       const at = go(f, 120, 0, vy);
       go(f, 120, 0, vy, at, () => {
         for (const [first, last] of ends(f)) {
           expect(Math.abs(f.x[last]! * 4), `${vy}`).toBeLessThan(5);
-          expect(f.shade[first]!, `${vy}`).toBeGreaterThan(TRAILS.dark[0] * 0.8);
+          expect(f.shade[first]!, `${vy}`).toBeLessThanOrEqual(TRAILS.dark[0] * TRAILS.upright);
+          expect(f.shade[first]!, `${vy}`).toBeGreaterThan(TRAILS.dark[0] * 0.6);
         }
       });
     }
+  });
+
+  test('coming down the screen its trails begin under the breastbone', () => {
+    const highest = (vy: number): number => {
+      const f = new SmokeFlight(SMOKE);
+      go(f, 120, 0, vy);
+      return Math.max(...ends(f).map(([first]) => up(f, first)));
+    };
+    expect(highest(1)).toBeLessThan(Math.max(...TRAILS.toward!) + 0.05);
+    expect(highest(-1)).toBeGreaterThan(highest(1) + 0.05);
   });
 
   test('draws its trails behind a body that goes, joined to it link by link, each fainter and narrower than the last', () => {

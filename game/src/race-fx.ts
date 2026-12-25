@@ -47,6 +47,8 @@ export function elfShare(own: number, level: number, wasOut = false): number {
 export interface TrailRules {
   /** where each begins, as a share of the body's height above its soles */
   at: readonly number[];
+  /** the same for a body that comes down the screen: lower, so its breastbone stays clear; as `at` when left out */
+  toward?: readonly number[];
   links: number;
   /** ms of the body's move each is long, one a height (three alike read as a claw), */
   lag: readonly number[];
@@ -149,7 +151,7 @@ export const SMOKE: AirRules = {
   draw: 140,
   close: 0.7,
   // four between the ribs, from the collar down, and one from the pelvis
-  trail: { at: [0.72, 0.66, 0.55, 0.5, 0.41], links: 5, gaps: true, lag: [68, 124, 84, 108, 60], tall: 0.3, droop: 5, lean: 2, hang: 5, gather: 0.8, rest: 0.8, root: 4, across: [2.6, 1.4], dark: [0.68, 0], upright: 1, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
+  trail: { at: [0.72, 0.66, 0.55, 0.5, 0.41], toward: [0.54, 0.51, 0.48, 0.45, 0.42], links: 5, gaps: true, lag: [68, 124, 84, 108, 60], tall: 0.3, droop: 5, lean: 2, hang: 5, gather: 0.8, rest: 0.8, root: 4, across: [2.6, 1.4], dark: [0.68, 0], upright: 0.75, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
 };
 
 /** The elf's halo is the light itself, glowing a little (the owner, 24.12): brightest at her body and falling off evenly, moving slowly and always, with no puff to be seen; nothing of it by day. */
@@ -458,13 +460,14 @@ export class SmokeFlight {
 
   private stepTrails(T: TrailRules, now: number, points: BirthPoints, ox: number, oy: number, sx: number, sy: number, art: number, follow: number, aside: number, pace: number): void {
     const rows = points.rows.length - 1;
+    const at = T.toward && this.vy * 1000 > GOING / 2 && aside < 0.5 ? T.toward : T.at;
     for (let j = 0; j < T.at.length; j++) {
       // behind a body that goes sideways; on its two sides in turn when it goes up or down the screen
       const side = aside > 0.5 ? -Math.sign(this.vx) : j % 2 ? 1 : -1;
-      let row = Math.min(rows - 1, Math.floor(rows * (1 - T.at[j]!)));
+      let row = Math.min(rows - 1, Math.floor(rows * (1 - at[j]!)));
       if (T.gaps) {
         // the row of gaps nearest its height on the body
-        const want = points.soles! - T.at[j]! * (points.soles! - points.top! + 1);
+        const want = points.soles! - at[j]! * (points.soles! - points.top! + 1);
         row = 0;
         while (row < rows - 1 && Math.abs(points.ys[points.rows[row + 1]!]! - want) <= Math.abs(points.ys[points.rows[row]!]! - want)) row++;
       }
@@ -502,7 +505,7 @@ export class SmokeFlight {
           // twice its own stretch, so that two links lie over every point and no gap shows
           this.long[i] = run * 2 + this.wide[i]! * 0.5;
           this.turn[i] = Math.atan2(y - fromY, x - fromX);
-          this.shade[i] = (T.dark[0] + (T.dark[1] - T.dark[0]) * mid) * Math.min(1, (flat * art) / T.root) * live * (1 - (1 - T.upright) * (1 - aside));
+          this.shade[i] = (T.dark[0] + (T.dark[1] - T.dark[0]) * mid) * Math.min(1, (flat * art) / T.root) * live * (1 - (1 - T.upright) * (1 - aside) * pace);
         }
         fromX = x;
         fromY = y;
