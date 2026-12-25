@@ -129,9 +129,10 @@ describe('a jump from standing comes down on free ground', () => {
     expect(blocked.length).toBeGreaterThan(INSIDE.length);
   });
 
+  // the first row was 1310,712 into tile 21,11: that ground is the strip `ruin-post-nook` shuts now (#2078), and 32,13 is as narrow (landings on 7 rows of 2 px, there 8)
   // the places the walk's lane and the play lead met it: the middle of the tile ahead lies on a wall's, a ring's, a log's or a heap's drawn feet
   test.each([
-    [1310, 712, 'right', 21, 11],
+    [2016, 888, 'right', 32, 13],
     [1696, 608, 'up', 26, 8],
     [1376, 800, 'up', 21, 11],
     [992, 800, 'down', 15, 13],
