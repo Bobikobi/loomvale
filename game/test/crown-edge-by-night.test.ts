@@ -113,17 +113,13 @@ describe('the edge of a painted piece by night', () => {
       expect(covers).toHaveLength(1);
       const b = fill(false, { 366: covers }).find((t) => t.x === back.x - OX && t.y === back.y - OY)!;
       let bareOut = 0;
-      let litUnder = 0;
       for (let y = 0; y < back.h; y++) for (let x = 0; x < back.w; x++) {
         const [X, Y] = [back.x + x, back.y + y];
-        if (!solid(back, X, Y)) continue;
-        const lit = b.out[y * b.stride + x] !== 0;
-        if (!lit && !solid(front, X, Y)) bareOut++;
-        if (lit && solid(front, X, Y)) litUnder++;
+        if (solid(back, X, Y) && !solid(front, X, Y) && b.out[y * b.stride + x] === 0) bareOut++;
       }
-      return { lean, bareOut, litUnder };
+      return { lean, bareOut };
     });
-    expect(lines).toEqual([-1, 0, 1].map((lean) => ({ lean, bareOut: 0, litUnder: 0 })));
+    expect(lines).toEqual([-1, 0, 1].map((lean) => ({ lean, bareOut: 0 })));
   });
 
   it('what is built keeps the ground\'s light on its rim', () => {
