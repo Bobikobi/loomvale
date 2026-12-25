@@ -339,6 +339,22 @@ describe('a jump from standing comes down on free ground', () => {
       expect(unseen(found).length).toBeLessThanOrEqual(5);
     });
 
+    test('RIG: the five with the tile aimed at one level lower', () => {
+      const kept = [base, walkable] as const;
+      const five = unseen(found);
+      for (const [tx, ty] of [[24, 22], [36, 9], [38, 10]] as const) {
+        const levels = base.map.levels!.map((row, j) => (j === ty ? row.slice(0, tx) + String(Number(row[tx]) - 1) + row.slice(tx + 1) : row));
+        const count = () => unseen(refusalsOf(today, [tx - 2, ty - 2, tx + 3, ty + 3])).filter((r) => r.aimed.join() === `${tx},${ty}`).map((r) => r.press);
+        const was = count();
+        base = { ...base, map: { ...base.map, levels } }; walkable = makeWalkable(base);
+        const now = count();
+        // the control: the walk's level rule alone lifted for the way, the rest of the land as it is
+        [base, walkable] = kept;
+        console.log(`RIG tile ${tx},${ty} level ${base.map.levels![ty]![tx]}: refused ${JSON.stringify(was)}, a level lower ${JSON.stringify(now)}; levels round it ${[-1, 0, 1].map((k) => base.map.levels![ty + k]!.slice(tx - 1, tx + 2)).join('/')}`);
+      }
+      expect(five.length).toBe(5);
+    }, 120_000);
+
     test('a line that refuses a jump lies at the drawing of its own piece, or is named as painted into the ground', () => {
       expect(found.length).toBeGreaterThan(100);
       expect(undrawn(blocks, found), 'lay the line on its thing; one that has no piece is looked at and named in valley-v1.solids.json').toEqual([]);
