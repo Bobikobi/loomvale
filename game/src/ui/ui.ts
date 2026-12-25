@@ -713,7 +713,7 @@ export class UI {
 
   /**
    * Dark outside a safe place lights the torch, once a night (G31): the player left safety after dark, or dark came while
-   * they were out. No box opens, so the walk goes on: the clock, the countdown and the torch are the warning. The torch is
+   * they were out. No box opens, so the walk goes on: the countdown before dark, the clock and the torch are the warning. The torch is
    * a sign that the night began, not a shield.
    */
   private lightAtNight(s: GameSession): void {

@@ -542,7 +542,7 @@ async function run(page: Page, url: string): Promise<void> {
   // a build during a chase is refused and keeps the logs; a chase that reaches the ring ends there.
   // Stepping out of the fire's light after dark lights the torch and opens no box (G31).
   await me.place(OUTSIDE);
-  await page.waitFor('__game.world.lanternFor !== undefined', 'the torch lit outside the fire', 5000);
+  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit outside the fire', 5000);
   if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened out of the fire light');
   await page.eval('__tend.chase(true)');
   const chaseLogs = await me.logs();
@@ -598,7 +598,10 @@ async function run(page: Page, url: string): Promise<void> {
   await page.waitFor('__tend.look() && __tend.look().burning', 'the reloaded fire to burn', 5000);
 
   await me.setHour(22);
+  // only the fire's own box may stand here: dark opens none (G31)
   await sleep(600);
+  const boxed = await page.eval<string>(`document.querySelector('.dialog')?.textContent ?? ''`);
+  if (boxed && !boxed.includes(WARNING)) throw new Error(`a box opened when dark came: ${boxed}`);
   await me.clearPlainDialog();
   await page.waitFor(`__tend.stage() === 'out'`, 'the unfed fire to go out', 5000);
   await page.waitFor(`__tend.tracker().includes('it went out, tonight is lost')`, 'the journal to tell the night lost', 5000);

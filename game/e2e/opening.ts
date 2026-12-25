@@ -1571,7 +1571,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       // dark comes at 20:00; the player waits for it at the arch, and the wait counts (criterion 8)
       await page.waitFor('__e2e.hour() >= 20 || __e2e.hour() < 5', 'dark at 20:00', 300_000);
       // dark finds the player outside a safe place: the torch is lit and no box opens (G31)
-      await page.waitFor('__game.world.lanternFor !== undefined', 'the torch lit at dark', 5000);
+      await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
       if (await page.eval<boolean>('!!__e2e.dialog()')) throw new Error('a box opened when dark came');
       const lit = { x: mouth.x + Math.floor(mouth.w / 2), y: mouth.y + mouth.h - 1 };
       await page.waitFor(`__e2e.glint(${lit.x}, ${lit.y})`, 'the arch to show its way at night', 5000);

@@ -276,7 +276,7 @@ async function run(page: Page, url: string): Promise<void> {
   if (!(await page.eval<boolean>('__stealth.cover(10, 27)'))) throw new Error('the deep reeds at 10,27 are not cover');
   await page.eval('__stealth.setHour(21)');
   // dark out in the wild lights the torch and opens no box (ui.ts lightAtNight, G31)
-  await page.waitFor('__game.world.lanternFor !== undefined', 'the torch lit at dark', 5000);
+  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
   if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened when dark came');
   await page.waitFor(`(() => { const p = __stealth.predator(); return !!p && !!p.heading && (p.heading[0] !== 0 || p.heading[1] !== 0); })()`, 'the wolf on its round', 30_000);
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the wolf began a chase on the approach');

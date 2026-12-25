@@ -362,8 +362,8 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   outside a safe area (in the first levels, with a banner too). Entering the
   mist, the mist arriving, leaving a safe area after dark, or dark arriving
   outside one lights the player's torch, once per night, and opens no box:
-  the clock, the countdown and the torch are the warning (the owner,
-  2026-12-25). A burning camp warns before its fire goes out.
+  the countdown before dark, the clock and the torch are the warning (the
+  owner, 2026-12-25). A burning camp warns before its fire goes out.
   The torch is the sign that the night has begun, not a shield: its light
   keeps nothing off, and only a safe place does (G30, G34). Real eyes catch
   its light, which tells a real wolf from one the mist shows. The player
