@@ -178,7 +178,3 @@ test('a jump from standing by the side of her tile crosses a stream whose far mi
   // a wall in that row is no water
   expect(hopLanding({ ...ground, air: (_: number, y: number) => y !== 1 }, [96, 20], [0, 1], [1, 2])).toBeUndefined();
 });
-
-test('PROBE standing now', () => {
-  expect(BANKS.map(([x, y, facing, dx, dy]) => { let n = 0; for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) { const f = [x * ART_PX + ox, y * ART_PX + oy] as const; if (!free(...f)) continue; const to = hops(...f, [facing, dx, dy] as (typeof FACING)[number]); if (to && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2) n++; } return `${x},${y} ${n}`; }).join(' | ')).toBe('');
-});
