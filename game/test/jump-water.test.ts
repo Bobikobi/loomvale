@@ -172,7 +172,6 @@ test('over the whole valley, eight ways at both paces: what the edge no longer s
 }, 120_000);
 
 test('PROBE why a place does not clear', async () => {
-  const oldFlight = (await import('../src/zz-old-flight')) as unknown as { planFlight: typeof planFlight };
   const old = JSON.parse(readFileSync(join(HERE, 'zz-old-blocks.json'), 'utf8')) as BlocksFile;
   const oldFeet = trunkDiscsOf(blockFeet(old), O, O);
   const oldRings = closedRings(old);
@@ -189,8 +188,8 @@ test('PROBE why a place does not clear', async () => {
       const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
       const across = (to?: readonly [number, number]): boolean => to !== undefined && (tileOf(to[0]) - x) * dx + (tileOf(to[1]) - y) * dy >= 2;
       const stood = boxFree(from[0], from[1], walk, oldNear(...from)) && !oldIn(...from);
-      const g: FlightGround = { ...groundOf(oldNear(...from)), shut: oldIn };
-      const was = { stand: stood && !oldIn(mid(x + 2 * dx), mid(y + 2 * dy)), walk: stood && across(oldFlight.planFlight(g, from, [dx, dy], PACES.walk, air)?.to), run: stood && across(oldFlight.planFlight(g, from, [dx, dy], PACES.run, air)?.to) };
+      const cleared = stood && !oldIn(mid(x + 2 * dx), mid(y + 2 * dy)); // every jump went to the tile's middle then
+      const was = { stand: cleared, walk: cleared, run: cleared };
       const is = free(...from);
       const does = { stand: is && across(hops(...from, [facing, dx, dy] as (typeof FACING)[number])), walk: is && across(planFlight(groundOf(near(...from)), from, [dx, dy], PACES.walk, air)?.to), run: is && across(planFlight(groundOf(near(...from)), from, [dx, dy], PACES.run, air)?.to) };
       if (is) now.free++;
