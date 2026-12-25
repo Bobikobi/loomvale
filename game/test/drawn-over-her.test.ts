@@ -60,7 +60,7 @@ const KNOWN: readonly string[] = [
   '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush', '89d80a75b9ce oak',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 145;
+const PLACES = 147;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
