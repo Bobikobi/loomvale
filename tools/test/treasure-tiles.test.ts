@@ -26,7 +26,7 @@ function said(tiles: [number, number][], change: (slot: (id: string) => Slot) =>
 }
 
 describe('the tiles a slot names', () => {
-  const good: [number, number][] = [[26, 14], [25, 14], [24, 13], [27, 17], [27, 14], [28, 14]];
+  const good: [number, number][] = [[23, 14], [25, 14], [24, 13], [27, 17], [27, 14], [28, 14]];
 
   it('are where its spots stand, in their order', () => {
     const b = runCheck().assembled.bundle!;
