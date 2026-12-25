@@ -2379,7 +2379,7 @@ export class PaintedMount {
     const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
     const crown = of(id!);
     const under = of(cut.under);
-    return crown && under && cutCrown(crown, under, cut.x1);
+    return crown && under && cutCrown(crown, under, cut);
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
