@@ -33,6 +33,9 @@ describe("the maps of whoever is not her are read in their turn", () => {
         }),
       }),
     });
+    vi.stubGlobal('ImageData', class {
+      constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {}
+    });
     vi.stubGlobal('Image', class {
       width = W / 2;
       height = H / 2;
