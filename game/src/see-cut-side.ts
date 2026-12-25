@@ -24,8 +24,8 @@ export const CUT_SIDES: Readonly<Record<string, readonly CutSide[]>> = {
   '3efb90a5a6ff': [['left', 1, 20]],    // a strip of grass
 };
 
-/** art px: her body as drawn (half its width at the shoulders, its height over the soles); the line counts once it is more than `in` inside it, over `rows` of its rows or more */
-export const CUT = { half: 10, tall: 52, in: 1, rows: 12 } as const;
+/** art px: her body as drawn (half its width with the arms, its height over the soles); the line counts once it is more than `in` inside it, over `rows` of its rows or more */
+export const CUT = { half: 11, tall: 52, in: 1, rows: 12 } as const;
 
 /**
  * The box of her body as she is drawn, in world units: `x` her middle, `sole` her DRAWN sole, `k` her size over the reference figure's, `art` px to the unit. Neither the row she sorts by nor the points sampled
