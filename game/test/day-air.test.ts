@@ -135,11 +135,15 @@ describe('the air over the player', () => {
     const day = new DayAir(b);
     const D = b.params.day_length_ms;
     let windy = 0;
-    for (let d = 0; d < 200; d++) if (day.read(under('clear', COAST, d * D + D / 2), 'clear').windStrength > 0.9) windy++;
+    for (let d = 0; d < 200; d++) {
+      day.read(under('clear', COAST, d * D + D / 2), 'clear');
+      if (day.windStrength > 0.9) windy++;
+    }
     // some days of a clear sky are windy and most are not
     expect(windy).toBeGreaterThan(5);
     expect(windy).toBeLessThan(100);
-    expect(day.read(under('rain', COAST), 'rain', null, 1).windStrength).toBe(airCard(b.map.cards!.find((c) => c.id === b.map.card)!)['wind.storm']);
+    day.read(under('rain', COAST), 'rain', null, 1);
+    expect(day.windStrength).toBe(airCard(b.map.cards!.find((c) => c.id === b.map.card)!)['wind.storm']);
   });
 
   test('a held sky and a held cloud win over the day\'s own', () => {
