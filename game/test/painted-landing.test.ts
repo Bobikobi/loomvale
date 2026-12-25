@@ -1,20 +1,19 @@
 /**
  * Nothing but her own walk decides which side of a drawn foot line she stands on (DECISIONS 2026-12-23). The kernel knows tiles, never the lines, and whatever sets her down
- * without a walk sets her on the middle of a tile: a hop's landing, and a tile the session hands back after a dropped line. So the jump key refuses a tile whose middle lies
- * in a block, and a tile handed back is left for the nearest clear one (`World.stepOutOfBlocks`, the step a save takes). A knock-back and a dodge are the kernel's
+ * without a walk is held to the lines: a hop comes down on free ground of the tile it aims at (`hopLanding`), its middle asked only when her own line has none, and a tile handed back is left for the nearest clear one (`World.stepOutOfBlocks`, the step a save takes). A knock-back and a dodge are the kernel's
  * (`fight.ts`), and today they move nobody: the valley fight runs on a copy of her state whose tile is taken from the game every pulse (`fight-on.ts`, `mirror`).
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
-import { type FlightGround, planFlight } from '../src/flight';
+import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon } from '../src/painted-blocks';
 import type { Facing, GameSession } from '../src/session-surface';
-import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, nearestClearTile, stepOutTile, trunkDiscsOf } from '../src/walking';
+import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, nearestClearTile, segmentFree, stepOutTile, trunkDiscsOf } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -26,11 +25,24 @@ const rings = closedRings(blocks);
 const lineFeet = trunkDiscsOf(blockFeet(blocks), O, O);
 const land: Disc[] = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O);
 const mid = (t: number): number => t * ART_PX + ART_PX / 2;
+/** The feet of a list within a jump of a body point: each tile's are picked once. */
+const nearOf = (all: readonly Disc[]) => {
+  const about = new Map<number, Disc[]>();
+  return (x: number, y: number): Disc[] => {
+    const [tx, ty] = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+    const key = ty * 1000 + tx;
+    let found = about.get(key);
+    if (!found) about.set(key, (found = all.filter((d) => Math.abs(d.x - mid(tx)) < 4 * ART_PX && Math.abs(d.y - mid(ty)) < 4 * ART_PX)));
+    return found;
+  };
+};
+const near = nearOf(land);
+const lineNear = nearOf(lineFeet);
 /** her drawn feet, in scene px, for a body point in the world's art px */
 const feetOf = (bx: number, by: number): [number, number] => [bx - O * ART_PX, by + FOOT_DRAWN - O * ART_PX];
 /** painted.ts `inBlock`: a body point whose drawn feet stand inside a closed line, or whose foot lies over a line's own feet */
 const inBlock = (bx: number, by: number): boolean =>
-  rings.some((ring) => insidePolygon(...feetOf(bx, by), ring)) || lineFeet.some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
+  rings.some((ring) => insidePolygon(...feetOf(bx, by), ring)) || lineNear(bx, by).some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
 /** what the scene hands the jump key: the middle of a tile is in a block */
 const shut = (x: number, y: number): boolean => inBlock(mid(x), mid(y));
 /** the closed line a tile's middle lies inside, by its id */
@@ -68,17 +80,26 @@ beforeAll(() => {
   for (let y = 0; y < base.map.height; y++) for (let x = 0; x < base.map.width; x++) if (stands(x, y) && shut(x, y)) blocked.push([x, y]);
 });
 
-/** What the key asks with the player on `at` facing `facing`: as `develop` asked it, and with the scene's test of the landing. */
-const aim = (at: Tile, facing: Facing, landing?: (x: number, y: number) => boolean): Tile | undefined => {
+/** The tile the key aims at with the player on `at` facing `facing`. */
+const aim = (at: Tile, facing: Facing): Tile | undefined => {
   const s: Pick<GameSession, 'pos' | 'tick' | 'state' | 'facing'> = { pos: [at[0], at[1]], tick: 0, state, facing };
-  return jumpTarget(base, walkable, new Map(), s, landing);
+  return jumpTarget(base, walkable, new Map(), s);
 };
-/** Every hop that lands on `to`: from a tile she can stand on, one tile away or two (the rule itself says whether the tile between is a gap). */
-const hopsTo = (to: Tile): { from: Tile; facing: Facing }[] =>
-  FACING.flatMap(([facing, dx, dy]) => [1, 2].map((len): { from: Tile; facing: Facing } => ({ from: [to[0] - dx * len, to[1] - dy * len], facing })))
-    .filter(({ from, facing }) => stands(from[0], from[1]) && aim(from, facing)?.join() === to.join());
+/** The walk's own rule of a step, as the scene lands her by it. */
+const walkRule = (): Open => {
+  const feet = makeWalkable(base, true);
+  const s = { pos: [0, 0] as [number, number], tick: 0, state };
+  return (x, y, from) => canEnter(base, feet, new Map(), s, x, y, from, true);
+};
+const tileOf = (x: number, y: number): Tile => [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+/** Where a jump from standing sets her body down (world.ts `jump`): `hopLanding` on the painted valley's lines and trunks. */
+const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACING)[number]): readonly [number, number] | undefined => {
+  const to = aim(tileOf(x, y), facing);
+  if (!to) return undefined;
+  return hopLanding({ walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+};
 
-describe('a hop never sets her down in a drawn foot line', () => {
+describe('a jump from standing comes down on free ground', () => {
   test('the tiles she can stand on whose middle lies inside a closed line are these seven', () => {
     const inside = blocked.flatMap(([x, y]) => { const line = ringOf(x, y); return line === undefined ? [] : [[x, y, line] as const]; });
     expect(inside.sort((a, b) => a[0] - b[0])).toEqual(INSIDE);
@@ -86,37 +107,98 @@ describe('a hop never sets her down in a drawn foot line', () => {
     expect(blocked.length).toBeGreaterThan(INSIDE.length);
   });
 
-  test.each(INSIDE)('%i,%i, inside %s: the key aimed there, and now finds nothing to land on', (x, y) => {
-    const hops = hopsTo([x, y]);
-    // without the landing's test the key aims at the tile from a tile beside it: that hop set her down inside the line
-    expect(hops.length).toBeGreaterThan(0);
-    for (const { from, facing } of hops) expect(aim(from, facing, shut), `from ${from} facing ${facing}`).toBeUndefined();
+  // the places the walk's lane and the play lead met it: the middle of the tile ahead lies on a wall's, a ring's, a log's or a heap's drawn feet
+  test.each([
+    [1310, 712, 'right', 21, 11],
+    [1696, 608, 'up', 26, 8],
+    [1376, 800, 'up', 21, 11],
+    [992, 800, 'down', 15, 13],
+    [1504, 736, 'down', 23, 12],
+  ] as const)('from %i,%i facing %s she lands on %i,%i, straight ahead', (x, y, facing, tx, ty) => {
+    const way = FACING.find(([f]) => f === facing)!;
+    expect(shut(tx, ty), 'its middle is on a line').toBe(true);
+    const to = lands(walkRule(), x, y, way)!;
+    expect(to, 'she is not refused').toBeDefined();
+    expect(tileOf(...to)).toEqual([tx, ty]);
+    expect(way[1] ? to[1] - y : to[0] - x, 'on her own line').toBe(0);
   });
 
-  test('no hop from any tile she can stand on aims at a tile whose middle is in a block', () => {
-    let aimed = 0;
-    for (const to of blocked) {
-      for (const { from, facing } of hopsTo(to)) {
-        aimed++;
-        expect(aim(from, facing, shut), `from ${from} facing ${facing}`).toBeUndefined();
+  test('from every free place, four ways: never into a line, never to ground cut off that the hop to the middle did not reach, and free ground ahead is refused only past something drawn', () => {
+    const walk = walkRule();
+    const free = (x: number, y: number) => boxFree(x, y, walk, near(x, y)) && !inBlock(x, y);
+    // the ground her walk joins together, in points 8 art px apart: two places in one piece can be walked between
+    const GRID = 8;
+    const wide = (base.map.width * ART_PX) / GRID;
+    const high = (base.map.height * ART_PX) / GRID;
+    const piece = new Int32Array(wide * high).fill(-1);
+    for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) if (free(i * GRID, j * GRID)) piece[j * wide + i] = 0;
+    let pieces = 0;
+    for (let seed = 0; seed < piece.length; seed++) {
+      if (piece[seed] !== 0) continue;
+      const queue = [seed];
+      piece[seed] = ++pieces;
+      while (queue.length) {
+        const k = queue.pop()!;
+        for (const next of [k - 1, k + 1, k - wide, k + wide]) if (piece[next] === 0) { piece[next] = pieces; queue.push(next); }
       }
     }
-    // the hops the key took before the landing's test: the check is not empty
-    expect(aimed).toBeGreaterThan(INSIDE.length);
-  });
+    /** the pieces a body at this place can step into */
+    const piecesAt = (x: number, y: number): Set<number> => {
+      const found = new Set<number>();
+      for (const i of [Math.floor(x / GRID), Math.ceil(x / GRID)]) for (const j of [Math.floor(y / GRID), Math.ceil(y / GRID)]) if (piece[j * wide + i]! > 0) found.add(piece[j * wide + i]!);
+      return found;
+    };
+    const joined = (a: readonly [number, number], b: readonly [number, number]): boolean => {
+      const have = piecesAt(...a);
+      return [...piecesAt(...b)].some((p) => have.has(p));
+    };
+    let places = 0;
+    let refusedBefore = 0;
+    const from = new Set<string>();
+    const refused: string[] = [];
+    const into: string[] = [];
+    const cutOff: string[] = [];
+    let cutOffBefore = 0;
+    for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
+      const at = tileOf(x, y);
+      if (!stands(at[0], at[1]) || !free(x, y)) continue;
+      places++;
+      for (const way of FACING) {
+        const to = lands(walk, x, y, way);
+        const aimed = aim(at, way[0]);
+        const before = aimed && !shut(aimed[0], aimed[1]) ? ([mid(aimed[0]), mid(aimed[1])] as const) : undefined;
+        const press = `${x},${y} ${way[0]}`;
+        if (to && inBlock(to[0], to[1])) into.push(press);
+        if (before && !joined([x, y], before)) cutOffBefore++;
+        // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall, water or a post
+        const same = to && before && to[0] === before[0] && to[1] === before[1];
+        if (to && !same && !segmentFree([x, y], to, walk, near(x, y)) && !(before && (segmentFree(to, before, walk, near(x, y)) || joined(before, to)))) cutOff.push(`${press} -> ${to.join()}`);
+        const ahead = [x + way[1] * ART_PX, y + way[2] * ART_PX] as const;
+        if (!stands(...tileOf(...ahead)) || !free(...ahead)) continue;
+        if (!before) { refusedBefore++; from.add(`${x},${y}`); }
+        if (!to) refused.push(press);
+      }
+    }
+    if (process.env.HOP_COUNT) writeFileSync(process.env.HOP_COUNT, JSON.stringify({ places, refusedBefore, from: from.size, cutOffBefore, cutOff, refused }, null, 1));
+    expect(into).toEqual([]);
+    expect(cutOff).toEqual([]);
+    // the case is still there to be judged: 928 presses from 836 of 10149 places on 25.12
+    expect(refusedBefore).toBeGreaterThan(800);
+    // what is left lies past something drawn, on a tile whose middle is drawn on too: 131 on 25.12
+    expect(refused.length).toBeLessThanOrEqual(140);
+  }, 120_000);
 
-  test('a landing on clear ground beside a line is still hers, over the line or not', () => {
-    let kept = 0;
-    for (let y = 0; y < base.map.height; y++) for (let x = 0; x < base.map.width; x++) {
-      if (!stands(x, y) || shut(x, y)) continue;
-      for (const [facing] of FACING) {
-        const to = aim([x, y], facing);
-        if (!to || shut(to[0], to[1])) continue;
-        kept++;
-        expect(aim([x, y], facing, shut)).toEqual(to);
+  test('a wall, a tree or deep water ahead is refused as before', () => {
+    const walk = walkRule();
+    let none = 0;
+    for (let y = 1; y < base.map.height - 1; y++) for (let x = 1; x < base.map.width - 1; x++) {
+      if (!stands(x, y)) continue;
+      for (const way of FACING) if (aim([x, y], way[0]) === undefined) {
+        none++;
+        expect(lands(walk, mid(x), mid(y), way)).toBeUndefined();
       }
     }
-    expect(kept).toBeGreaterThan(100);
+    expect(none).toBeGreaterThan(50);
   });
 });
 

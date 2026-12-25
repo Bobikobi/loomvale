@@ -1,7 +1,8 @@
 /**
  * A jump from a walk or a run (JUMP_FALL section 1): she leaves from where her body is, keeps the speed and the way of her last frame, and lands where the
  * arc ends. This plans the landing before the kernel is asked; the scene then lays her body along the line. A landing obeys the same map as a step: the
- * tiles, the drawn foot lines and the round feet. Nothing here runs in a frame, only at the press. A jump from standing is `jumpTarget`'s (walking.ts).
+ * tiles, the drawn foot lines and the round feet. Nothing here runs in a frame, only at the press. A jump from standing
+ * aims at the tile `jumpTarget` names (walking.ts) and `hopLanding` finds her place on it.
  */
 import { type Tile, type flightRule } from '@game/kernel';
 
@@ -103,6 +104,37 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
     }
   }
   return undefined;
+}
+
+/**
+ * Where a jump from standing sets her down on `tile`, the one the key aims at: straight ahead of her body, a tile on (two over water), or the nearest free place
+ * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here, or on
+ * from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor beyond a line that the hop to the middle does not cross. With no
+ * such place the clear middle itself; undefined when that lies on something drawn.
+ */
+export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
+  const start = tileOf(from);
+  const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
+  const whole = tiles * ART_PX;
+  const most = tiles > 1 ? OVER_WATER : OVER_LINE;
+  const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < 2 * OVER_WATER && Math.abs(d.y - from[1]) < 2 * OVER_WATER);
+  const middle: Point = [(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX];
+  const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
+  const ahead = lineFrom(from, way, g.walk, near);
+  const on = (at: Point): boolean => {
+    if (!clear) return false;
+    const [dx, dy] = [clear[0] - at[0], clear[1] - at[1]];
+    const far = Math.hypot(dx, dy);
+    return far === 0 || lineFrom(at, [dx / far, dy / far], g.walk, near)(far);
+  };
+  for (let off = 0; off < ART_PX; off += LOOK) {
+    for (const far of off === 0 ? [whole] : [whole - off, whole + off]) {
+      const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
+      const [x, y] = tileOf(to);
+      if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && (ahead(far) || on(to))) return to;
+    }
+  }
+  return clear;
 }
 
 /** How far `at` (art px) lies from the middle of `tile`, in tiles. */

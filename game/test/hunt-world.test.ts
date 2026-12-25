@@ -18,6 +18,7 @@ vi.mock('phaser', () => {
 });
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 vi.mock('../src/walking', async (original) => ({ ...await original<typeof import('../src/walking')>(), jumpTarget: () => [5, 6] }));
+vi.mock('../src/flight', async (original) => ({ ...await original<typeof import('../src/flight')>(), hopLanding: () => [352, 416] }));
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
