@@ -98,6 +98,8 @@ export const UNSAVED = 'This browser could not save the game. What you do now ma
 const HEALTH_HOLD_MS = 3000;
 const TRACKER_HOLD_MS = 6000;
 const TRACKER_FADE_MS = 250;
+/** how often the task line's time is counted while it is up */
+const TRACKER_TICK_MS = 100;
 
 /** The HUD's live elements, built once; renderHud() patches their values. */
 interface HudParts {
@@ -802,18 +804,27 @@ export class UI {
     this.tracker.classList.remove('fading');
     toggle?.setAttribute('aria-expanded', 'true');
     const fade = (): void => {
-      // a box or a panel on top holds the line: its 6 s run while the player can see it
-      if (this.blocking) {
-        this.trackerTimer = window.setTimeout(fade, 500);
-        return;
-      }
       this.tracker.classList.add('fading');
       this.trackerTimer = window.setTimeout(() => {
         this.tracker.hidden = true;
         toggle?.setAttribute('aria-expanded', 'false');
       }, TRACKER_FADE_MS);
     };
-    this.trackerTimer = window.setTimeout(fade, TRACKER_HOLD_MS);
+    // only the time in which the player can see the line counts: a box or a panel, the upright phone's card, the valley
+    // coming back over a lost picture or a page in the background holds the count, and it goes on after
+    let left = TRACKER_HOLD_MS;
+    let last = performance.now();
+    const count = (): void => {
+      // the time that went by, since a busy page fires a tick late; a long stall painted nothing, so it counts for little
+      const now = performance.now();
+      const went = Math.min(now - last, TRACKER_TICK_MS * 5);
+      last = now;
+      // `boxed`, not `blocking`: aboard the boat nothing stands over the line
+      if (!this.boxed && !this.turned && !this.covered && !document.hidden) left -= went;
+      if (left > 0) this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
+      else fade();
+    };
+    this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
   }
 
   /**
