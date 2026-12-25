@@ -1098,7 +1098,7 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth()) : undefined;
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth(), app.painted.footed()) : undefined;
     yield;
     this.buildNpcs();
     this.buildWalker();

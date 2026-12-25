@@ -7,19 +7,20 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, expect, test } from 'vitest';
-import { type Bundle, makeWalkable, newState, step } from '@game/kernel';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { type Bundle, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { beforePiece, behindTrunk } from '../src/contact';
+import { type FlightGround, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
 import { groundMap, parseStands } from '../src/painted-stand';
 import type { StreamUnitMeta } from '../src/painted-stream';
-import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, SOLE_DRAWN, boxFree, trunkDiscsOf } from '../src/walking';
+import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, FOOT_RADIUS, SOLE_DRAWN, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAND = join(GAME, 'public', 'painted', 'valley-v1');
@@ -163,12 +164,12 @@ beforeAll(async () => {
 }, 60_000);
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at. */
-function pulled(b: Bundle, only?: readonly string[]): { places: number; finds: Find[] } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED): { places: number; finds: Find[] } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
   const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
-  const discs = kitFeetOf(b, readFoot(b))({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1)) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1)) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -213,13 +214,14 @@ function pulled(b: Bundle, only?: readonly string[]): { places: number; finds: F
   return { places, finds };
 }
 
-const withPosts = (solid: boolean): Bundle => ({ ...bundle, map: { ...bundle.map, props: bundle.map.props.map((p) => (POSTS.includes(p.id ?? '') ? { ...p, solid } : p)) } });
+/** the props the painted land gives a foot although the map keeps their tile open */
+const FOOTED = side<{ feet: string[] }>('rests').feet;
 
 test('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
   const now = pulled(bundle, POSTS).finds;
   expect(now.filter((f) => !f.own), 'drawn over her by a neighbour’s foot').toEqual([]);
   expect(now.filter((f) => f.under > BESIDE), 'held behind the post by its own foot further than beside it').toEqual([]);
-  expect(pulled(withPosts(false), POSTS).finds.filter((f) => !f.own).length).toBeGreaterThan(1);
+  expect(pulled(bundle, POSTS, []).finds.filter((f) => !f.own).length).toBeGreaterThan(1);
 }, 120_000);
 
 test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
@@ -232,3 +234,62 @@ test('a neighbour’s foot draws no thing over her but the ones known, and at no
   expect(fresh, 'look at each: a foot of its own, or a name on the list').toEqual([]);
   expect(others.length).toBeLessThanOrEqual(PLACES);
 }, 120_000);
+
+describe('the posts stop a body and leave the way through the arch open', () => {
+  const setUp = (footed: readonly string[]) => {
+    const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+    if (!start.ok) throw new Error(start.error);
+    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1));
+    return { state: start.state, discs: discs.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 400 && d.y < 1100) };
+  };
+
+  test('from 20,11 the jump key lands on 21,11, clear of the post, and the tile map goes from 20,11 to 23,11 in 5 steps at most', () => {
+    const { state, discs } = setUp(FOOTED);
+    const tile = makeWalkable(bundle);
+    expect(jumpTarget(bundle, tile, new Map(), { pos: [20, 11], tick: 0, state, facing: 'right' })).toEqual([21, 11]);
+    expect(boxFree(21.5 * ART_PX, 11.5 * ART_PX, (x, y) => tile(x, y, state.player), discs)).toBe(true);
+    const steps = new Map([['20,11', 0]]);
+    for (const at of steps.keys()) {
+      const [x, y] = at.split(',').map(Number) as [number, number];
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) if (!steps.has(`${nx},${ny}`) && tile(nx, ny, state.player)) steps.set(`${nx},${ny}`, steps.get(at)! + 1);
+    }
+    expect(steps.get('23,11')).toBeLessThanOrEqual(5);
+  });
+
+  test('a jump from a walk or a run loses no landing but those that end on a post or fly through one', () => {
+    const [before, now] = [setUp([]), setUp(FOOTED)];
+    const posts = now.discs.filter((d) => !before.discs.some((o) => o.x === d.x && o.y === d.y && o.r === d.r));
+    expect(posts.length).toBeGreaterThan(1);
+    const { state } = now;
+    const feet = makeWalkable(bundle, true);
+    const tile = makeWalkable(bundle);
+    const under = (x: number, y: number) => feet(x, y, state.player);
+    const s = { pos: [20, 11] as [number, number], tick: 0, state };
+    const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
+    const ground = (discs: readonly Disc[]): FlightGround => ({ rule: flightRule(bundle, under), air: (x, y) => under(x, y) || isGap(bundle, x, y), walk, land: (x, y) => tile(x, y, state.player), shut: () => false, discs });
+    const odd: string[] = [];
+    for (const gait of ['walk', 'run'] as const) {
+      let [had, has, lost] = [0, 0, 0];
+      for (let x = 1180; x <= 1560; x += 10) for (let y = 706; y <= 830; y += 6) {
+        if (!boxFree(x, y, walk, now.discs)) continue;
+        for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
+          const way = [dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy)] as const;
+          const [a, b] = [before, now].map((l) => planFlight(ground(l.discs), [x, y], way, ART_PX / gaitStepMs(bundle, state, gait), bundle.params.jump.air_ms));
+          if (a) had++;
+          if (b) has++;
+          if (!a || b) continue;
+          lost++;
+          const far = Math.hypot(a.to[0] - x, a.to[1] - y);
+          const atPost = posts.some((d) => {
+            const t = Math.max(0, Math.min(far, (d.x - x) * way[0] + (d.y - y) * way[1]));
+            return Math.hypot(x + way[0] * t - d.x, y + way[1] * t - d.y) < d.r + FOOT_RADIUS;
+          });
+          if (!atPost) odd.push(`${gait} ${x},${y} by ${dx},${dy} landed ${a.to.map(Math.round)}`);
+        }
+      }
+      console.log(`landings at a ${gait}: ${had} without the posts' feet, ${has} with them, ${lost} lost`);
+      expect(had).toBeGreaterThan(300);
+    }
+    expect(odd).toEqual([]);
+  });
+});
