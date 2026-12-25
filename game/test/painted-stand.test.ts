@@ -118,7 +118,7 @@ describe("the valley's stand file", () => {
   test('every cut crown and the piece under it are on the land, and no stand reading is lost to one', () => {
     const stands = parseStands(raw, 'valley-v1')!;
     const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
-    expect(Object.keys(CUT_CROWNS)).toHaveLength(7);
+    expect(Object.keys(CUT_CROWNS)).toHaveLength(8);
     for (const [id, { under }] of Object.entries(CUT_CROWNS)) {
       expect(known.has(id)).toBe(true);
       expect(known.has(under)).toBe(true);

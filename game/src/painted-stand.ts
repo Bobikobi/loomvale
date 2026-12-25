@@ -163,6 +163,7 @@ export const CUT_CROWNS: Readonly<Record<string, { under: string; box?: StandPar
   '57f4efa84749': { under: 'b4e84ab37e17' },
   d2087fd41516: { under: 'b4e84ab37e17' },
   '111af98acc4f': { under: 'b4e84ab37e17' },
+  ea3be4bff697: { under: '6fb7f0480a9d', box: [118, 0, 154, 36] },
 };
 
 /** The night light's reading of a cut crown `o` (land px): its whole picture, or the `box` the crown lies in, on the foot row of the piece `under` it. */
