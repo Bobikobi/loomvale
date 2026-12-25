@@ -5782,7 +5782,7 @@ export class WorldScene extends Phaser.Scene {
     const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_ART_PX / 2) / ART_PX } : at;
     // the twinkle is slow and small: a sign, not an alarm. By day it keeps over 0.75, or the star reads as one more daisy; in the dark it dips to 0.4
     const low = 0.75 - 0.35 * this.night;
-    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
+    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? low + 0 * time : 1);
   }
 
   /**
