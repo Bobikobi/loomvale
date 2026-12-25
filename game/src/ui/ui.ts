@@ -813,9 +813,14 @@ export class UI {
     // only the time in which the player can see the line counts: a box or a panel, the upright phone's card, the valley
     // coming back over a lost picture or a page in the background holds the count, and it goes on after
     let left = TRACKER_HOLD_MS;
+    let last = performance.now();
     const count = (): void => {
+      // the time that went by, since a busy page fires a tick late; a long stall painted nothing, so it counts for little
+      const now = performance.now();
+      const went = Math.min(now - last, TRACKER_TICK_MS * 5);
+      last = now;
       // `boxed`, not `blocking`: aboard the boat nothing stands over the line
-      if (!this.boxed && !this.turned && !this.covered && !document.hidden) left -= TRACKER_TICK_MS;
+      if (!this.boxed && !this.turned && !this.covered && !document.hidden) left -= went;
       if (left > 0) this.trackerTimer = window.setTimeout(count, TRACKER_TICK_MS);
       else fade();
     };
