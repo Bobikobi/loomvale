@@ -150,12 +150,13 @@ export const LIT_FROM_FOOT: ReadonlySet<string> = new Set(['a7d128923c96', '92e5
 
 /**
  * Crowns the painting's cut parted from the tree under them, each with the piece it was cut from: the piece ends on a level row in mid leaf and the next one goes on. Lit from its own last row,
- * the upper half took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). It is lit from the foot row of the piece under it (cutCrown). `x1`: the
- * crown's last column where its picture holds another tree beside it. The night's light only: how they sway and whom they cover stays as drawn.
+ * the upper half took the light of a tree a body's length nearer than the lower half (392 over 424 at the lake, tile 12,18). It is lit from the foot row of the piece under it (cutCrown). `box`
+ * (piece px, inclusive): where the crown lies in a picture that holds another tree too. Tree 385 holds the left half of the small tree 340 in its top right corner, 128 art px over its own foot: by a
+ * torch the half was dark along an upright line down the small crown's middle. Its box ends on the dark row between that crown and the leaves under it. The night's light only: how they sway and whom they cover stays as drawn.
  * Pine 279 is cut so too and is not here: the piece under it goes on 59 px below the trunk as grass, and that row lit the pine far brighter than its neighbours.
  */
-export const CUT_CROWNS: Readonly<Record<string, { under: string; x1?: number }>> = {
-  a31e8ce5b926: { under: '9d08d6b4f419', x1: 68 },
+export const CUT_CROWNS: Readonly<Record<string, { under: string; box?: StandPart['box'] }>> = {
+  a31e8ce5b926: { under: '9d08d6b4f419', box: [0, 0, 68, 56] },
   ecf026458109: { under: 'e4e2bb74bb36' },
   ebb4d5f89638: { under: 'e4d645d38815' },
   c117f81e669f: { under: '9829937b6fe5' },
@@ -164,9 +165,9 @@ export const CUT_CROWNS: Readonly<Record<string, { under: string; x1?: number }>
   '111af98acc4f': { under: 'b4e84ab37e17' },
 };
 
-/** The night light's reading of a cut crown `o` (land px): its whole picture, or its columns up to `x1`, on the foot row of the piece `under` it. */
-export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: number }, x1 = o.w - 1): PieceStand {
-  return { parts: [{ box: [0, 0, x1, o.h - 1], ground: under.fy - o.y0 }] };
+/** The night light's reading of a cut crown `o` (land px): its whole picture, or the `box` the crown lies in, on the foot row of the piece `under` it. */
+export function cutCrown(o: { y0: number; w: number; h: number }, under: { fy: number }, box: StandPart['box'] = [0, 0, o.w - 1, o.h - 1]): PieceStand {
+  return { parts: [{ box, ground: under.fy - o.y0 }] };
 }
 
 /** The reading the night's light takes for piece `id`: none for a piece the file does not name, or one of LIT_FROM_FOOT. */
