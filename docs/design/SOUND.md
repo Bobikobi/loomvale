@@ -137,7 +137,7 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 **By a burning fire** (24.12, `game/src/fireside.ts`, both doors). On safe ground within 6 tiles of a fire that burns, the night's music plays at 0.3 of its level, no whisper comes, no eyes open within those 6 tiles, and a wolf that only keeps its post has no prowl layer and does not silence the crickets. A hunt, a strike at the wolf, a step off the safe ground or the fire's end gives it all back: the prowl and the silence within about a second, the music in about 1.5.
 
-**A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.ogg`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
+**A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
 ### 1.5 The moments that had none (22.12)
 

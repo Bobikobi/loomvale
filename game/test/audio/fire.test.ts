@@ -1,4 +1,6 @@
 /** A burning fire is one recording: asked for late, looped with random snaps over it, and nothing left running once it is quiet; and the rain's hiss on it. */
+import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { FIRE_BED, FIRE_FILE, FIRE_POPS, FIRE_TOP, FIRE_WAIT, FireFile, FireSound, nextPop, POP_GAP } from '../../src/audio/fire';
@@ -137,12 +139,16 @@ function fireOn(answer: () => Promise<{ ok: boolean; status: number; arrayBuffer
   return { context, bus, fetcher, file, fire };
 }
 
+/** A fire heard for this long, a look a second. */
+function listenFor({ context, fire }: Pick<ReturnType<typeof fireOn>, 'context' | 'fire'>, seconds: number, level = 0.5) {
+  fire.set(level);
+  for (let s = 0; s < seconds; s += 1) { context.currentTime += 1; fire.set(level); }
+}
+
 /** A fire whose recording has come. */
 async function burning() {
   const all = fireOn();
-  all.fire.set(0.5);
-  all.context.currentTime += FIRE_WAIT;
-  all.fire.set(0.5);
+  listenFor(all, FIRE_WAIT);
   await settled();
   return all;
 }
@@ -158,11 +164,12 @@ describe('a fire', () => {
     context.currentTime += 100;
     fire.set(0);
     expect(fetcher).not.toHaveBeenCalled();
-    fire.set(0.4);
-    context.currentTime += FIRE_WAIT - 0.1;
-    fire.set(0.4);
+    // brushed past, and another fire met later: the wait is that fire's own
+    listenFor({ context, fire }, 1);
+    context.currentTime += FIRE_WAIT;
+    listenFor({ context, fire }, FIRE_WAIT - 1);
     expect(fetcher).not.toHaveBeenCalled();
-    context.currentTime += 0.2;
+    context.currentTime += 1;
     fire.set(0.4);
     fire.set(0.4);
     await settled();
@@ -173,16 +180,12 @@ describe('a fire', () => {
 
   test('is silent while the file will not come, and asks again a minute later', async () => {
     const { context, fetcher, fire } = fireOn(() => Promise.resolve({ ok: false, status: 404, arrayBuffer: () => Promise.reject(new Error('none')) }));
-    fire.set(1);
-    context.currentTime += FIRE_WAIT;
-    fire.set(1);
+    listenFor({ context, fire }, FIRE_WAIT);
     await settled();
-    context.currentTime += 50;
-    fire.set(1);
+    listenFor({ context, fire }, 50);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(context.sources).toHaveLength(0);
-    context.currentTime += 11;
-    fire.set(1);
+    listenFor({ context, fire }, 11);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -237,6 +240,24 @@ describe('a fire', () => {
     }
     expect(FIRE_POPS.length).toBeGreaterThanOrEqual(8);
     for (const [from] of FIRE_POPS) expect(from).toBeGreaterThan(FIRE_BED.to);
+  });
+
+  test('it rises slowly though it is set again every moment, and then follows its level closely', async () => {
+    const { context, fire } = await burning();
+    fire.set(0.5);
+    const slow = context.gains[0]!.gain.targets.at(-1)!.constant;
+    context.currentTime += 0.05;
+    fire.set(0.6);
+    expect(context.gains[0]!.gain.targets.at(-1)!.constant).toBe(slow);
+    context.currentTime += 5;
+    fire.set(0.7);
+    expect(context.gains[0]!.gain.targets.at(-1)!.constant).toBeLessThan(slow / 2);
+  });
+
+  test('its file is there, under 600 KB, with its licence line', () => {
+    const home = fileURLToPath(new URL('../../public/', import.meta.url));
+    expect(statSync(home + FIRE_FILE).size).toBeLessThan(600_000);
+    expect(readFileSync(`${home}sounds/LICENSE.txt`, 'utf8')).toContain(FIRE_FILE.replace('sounds/', ''));
   });
 
   test('out of hearing it fades, and leaves no timer, no source and no node', async () => {

@@ -170,6 +170,9 @@ let rainRequest = 0;
 let windRequest = 0;
 let windStrengthRequest: number | undefined;
 let shelterRequest = false;
+/** which of the two fires is the one heard, and how much louder the other must be to take its place */
+let fireAtCamp = false;
+const FIRE_SWAP = 1.35;
 let crackleRequest = { level: 0, pan: 0 };
 let hissRequest = { level: 0, pan: 0 };
 let hearthRequest: { level: number; pan: number; cutoff?: number } = { level: 0, pan: 0 };
@@ -444,9 +447,12 @@ function bed(id: BedId, level: number, pan = 0): void {
   else graph.beds.set(id, bedRequests[id].level, pan);
 }
 
-/** The camp's built fire and the nearest burning one are the same recording, often the same fire: the louder is heard, so they never add up. */
+/** The camp's built fire and the nearest burning one are the same recording, often the same fire: one is heard, the louder, so they never add up. */
 function setFire(audio: AudioGraph): void {
-  const { level, pan } = crackleRequest.level >= bedRequests.fire.level ? crackleRequest : bedRequests.fire;
+  // the crackle flickers with its flame: of two fires about as near, the one heard stays until the other is clearly louder, so the sound does not jump from side to side
+  const [heard, other] = fireAtCamp ? [bedRequests.fire, crackleRequest] : [crackleRequest, bedRequests.fire];
+  if (other.level > heard.level * FIRE_SWAP) fireAtCamp = !fireAtCamp;
+  const { level, pan } = fireAtCamp ? bedRequests.fire : crackleRequest;
   audio.fire.set(level, pan);
 }
 
