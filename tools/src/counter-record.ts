@@ -51,6 +51,20 @@ export const WARM_STEPS = 30;
 export const UNTIL_STEPS = 400;
 
 const RENDERER = `(() => { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'no webgl'; })()`;
+/** scratch: a step's uploads by size and code line, kept for the steps with more than 60 */
+const NAMES = `(() => {
+  const w = window.__game.world, gl = window.__game.game.renderer.gl; Error.stackTraceLimit = 30;
+  let now = [], n = 0; window.__big = [];
+  for (const fn of ['texImage2D', 'texSubImage2D']) { const was = gl[fn]; gl[fn] = function (...a) {
+    const s = a[a.length - 1], o = fn === 'texImage2D' ? 3 : 4, long = a.length >= 9;
+    now.push([fn, long ? a[o] : s && s.width, long ? a[o + 1] : s && s.height, s && s.constructor ? s.constructor.name : 'none', new Error().stack.split('\\n').slice(2).map((l) => l.trim().replace(/^at /, '').replace(/https?:[^)]*\\/assets\\//, '')).join(' < ')]);
+    return was.apply(this, a); }; }
+  const was = window.__step;
+  window.__step = function (...a) { now = []; const m0 = window.__painted.minuteNow(); const r = was.apply(this, a); n++;
+    if (now.length > 60) { const by = {}; for (const [fn, x, y, k, at] of now) { const key = fn + ' ' + x + 'x' + y + ' ' + k + ' | ' + at.slice(0, 900); by[key] = (by[key] || 0) + 1; }
+      window.__big.push({ step: n, minute: [m0, window.__painted.minuteNow()], uploads: now.length, top: Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 8) }); }
+    return r; };
+  return 1; })()`;
 const READ = '(() => { window.__feel.stop = true; const f = window.__feel; return { t: f.t, x: f.x, y: f.y, pose: f.pose, view: f.view, head: f.head, figH: f.figH, stand: f.stand, inputs: f.inputs, draws: f.draws, counts: f.counts, heap: f.heap, t0: f.t0 }; })()';
 
 const step = (page: Pick<Page, 'eval'>, n = 1): Promise<unknown> => page.eval(`(() => { for (let i = 0; i < ${n}; i++) window.__step(${STEP_MS}); return 1; })()`);
@@ -180,7 +194,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
     const page = await browser.newPage(o.viewport ?? DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
     const loaded = Date.now();
-    await wake(page, local.url, 'core/west-bank', `${query}&hold=${MOVING_HOLDS.join(',')}`);
+    await wake(page, local.url, 'core/west-bank', query);
     const renderer = await page.eval<string>(RENDERER);
     if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe|no webgl/i.test(renderer)) throw new FeelRunError(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
     console.log(`[${label}] page loaded in ${((Date.now() - loaded) / 1000).toFixed(0)} s, ${renderer}`);
@@ -226,8 +240,15 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       phases.push(`census ${await page.eval<string>(CENSUS)}`);
       await holdsPlace('before its frames');
       if (!(await page.eval<boolean>(GROUND_IN))) throw new SceneFault(`the scene ${scene.name} did not take: the land in its view is not all loaded (${await page.eval<string>(GROUND_OUT)})`);
+      await page.eval(NAMES);
       await page.eval(RECORDER);
-      await step(page, o.frames + 2);
+      for (let i = 0; i < o.frames + 2; i += 5) {
+        await step(page, 5);
+        await sleep(30);
+        const said = await page.eval<string>(`(() => { const s = window.__big.splice(0); return s.length ? JSON.stringify(s) : ''; })()`);
+        if (said) for (const b of JSON.parse(said) as unknown[]) console.log('BIG ' + JSON.stringify(b));
+        if (i % 50 === 0) console.log(`AT step ${i} minute ${await page.eval<number>('window.__painted.minuteNow()')} ${((Date.now() - began) / 1000).toFixed(0)} s`);
+      }
       const cap = await page.eval<Capture>(READ);
       await holdsPlace('after its frames');
       const log = buildLog(cap, { load_avg: 0, screen_h_px: (o.viewport ?? DESKTOP_1080).height, scene: scene.name });
