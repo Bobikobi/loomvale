@@ -10,13 +10,17 @@ const [dist, out] = process.argv.slice(2) as [string, string];
 mkdirSync(out, { recursive: true });
 // body place in the world's art px, the side he looks to, and the oak he fells
 const PLACES: [string, number, number, string, string?][] = [
-  ['small-oak', 1644, 992, 'down'],
-  ['fell-neighbour', 1192, 1172, 'right', 'core/oak-trees#14'],
-  ['fell-own', 128, 856, 'left', 'core/oak-trees#3'],
-  ['fell-usual', 1184, 992, 'right', 'core/oak-trees#1'],
+  ['fell-19-15', 1212, 980, 'right', 'core/oak-trees#1'],
+  ['fell-1-13', 128, 856, 'left', 'core/oak-trees#3'],
+  ['fell-by-pine', 152, 836, 'left', 'core/oak-trees#3'],
+  ['fell-19-18', 1192, 1172, 'right', 'core/oak-trees#14'],
   ['common-oak', 1536, 1120, 'down'],
   ['pine', 324, 868, 'down'],
+  ['small-oak', 1644, 992, 'down'],
 ];
+const HOURS = [['noon', 720], ['torch', 1350]] as const;
+let bad = 0;
+let want: [number, number] = [0, 0];
 const local = await serve(resolve(dist));
 const browser = await Browser.launch();
 try {
@@ -39,15 +43,22 @@ try {
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
   const shot = async (name: string): Promise<void> => {
     const f = await page.eval<{ x: number; y: number }>(`(() => { const w = window.__game.world, s = w.player, v = w.cameras.main.worldView, z = innerWidth / v.width; return { x: (s.x - v.x) * z, y: (s.y - v.y) * z }; })()`);
+    const seen = await page.eval<{ visible: boolean; body: number[]; errors: number }>(`(() => { const w = window.__game.world; return { visible: w.player.visible && w.player.alpha > 0.5, body: [w.body.x, w.body.y] }; })()`);
+    if (!seen.visible || Math.abs(seen.body[0]! - want[0]) > 1 || Math.abs(seen.body[1]! - want[1]) > 1 || f.x < 0 || f.x > 1920 || f.y < 0 || f.y > 1080 || page.errors.length) {
+      console.log('NOT THERE', name, JSON.stringify({ ...seen, f, want }), page.errors.slice(0, 3));
+      bad++;
+      page.errors.length = 0;
+    }
     const clip = { x: Math.max(0, Math.min(1280, Math.round(f.x - 320))), y: Math.max(0, Math.min(440, Math.round(f.y - 420))), width: 640, height: 640, scale: 1 };
     const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip });
     writeFileSync(join(out, `${name}.png`), Buffer.from(r.data, 'base64'));
     console.log('STILL', name, JSON.stringify(await page.eval(`(() => { const g = window.__game, w = g.world; return { pos: g.session.pos, body: [w.body.x, w.body.y], depth: w.player.depth, see: window.__painted.seeAmount, clip: w.figure.active, working: w.working, lit: w.lanternFor !== undefined }; })()`)));
   };
-  for (const [hour, minute] of [['noon', 720], ['torch', 1350]] as const) for (const [name, bx, by, facing, node] of PLACES) {
+  for (const [hour, minute] of HOURS) for (const [name, bx, by, facing, node] of PLACES) {
     const at = `${bx / 64 - 0.5}, ${by / 64 - 0.5}`;
     const tile = `${Math.floor(bx / 64)}, ${Math.floor(by / 64)}`;
     const put = `(() => { const g = window.__game, s = g.session; s.pos = [${tile}]; s.state.player.at = [${tile}]; s.facing = '${facing}'; s.state.player.bag['core/axe'] = 1; g.world.dropWork(); g.world.placePlayer(${at}); g.world.faceFrame(); window.__painted.setMinute(${minute}); return 1; })()`;
+    want = [bx, by];
     await page.eval(put);
     await step(6, 100);
     if (hour === 'torch') await page.eval(`(window.__game.world.lightLantern(), 1)`);
@@ -61,7 +72,7 @@ try {
     await step(12, 50);
     await shot(`${hour}-${name}`);
     if (node) {
-      const said = await page.eval<string>(`(async () => { const g = window.__game, w = g.world; const r = await g.session.act({ t: 'gather', node: '${node}', at: g.session.pos }).then((q) => q.ok ? 'taken' : q.error, (e) => String(e)); if (r !== 'taken') return r; w.auto = null; w.faceNode(g.session, '${node}'); w.playClip('fell', 60000, false, 'core/axe'); return 'swings ' + w.figure.active; })()`).catch((e: unknown) => `threw ${String(e)}`);
+      const said = await page.eval<string>(`(async () => { const g = window.__game, w = g.world; await w.startWork('${node}'); return 'working ' + w.working + ' clip ' + w.figure.active; })()`).catch((e: unknown) => `threw ${String(e)}`);
       console.log('FELL', hour, name, said);
       for (const ms of [300, 600, 900]) {
         await step(6, 50);
@@ -74,4 +85,4 @@ try {
   await browser.close().catch(() => undefined);
   local.server.close();
 }
-console.log('ORDER-STILLS DONE');
+console.log(bad ? `ORDER-STILLS ${bad} without him` : 'ORDER-STILLS DONE');
