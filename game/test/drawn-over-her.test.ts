@@ -15,6 +15,8 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { beforePiece, behindTrunk } from '../src/contact';
 import { type FlightGround, planFlight } from '../src/flight';
+import { drawingAt } from '../src/nodedrawing';
+import { mirroredAt } from '../src/plantlook';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
@@ -126,7 +128,11 @@ async function paintedThings(): Promise<Thing[]> {
 }
 
 function kitThings(b: Bundle): Thing[] {
-  return b.map.props.filter((p) => !p.hazard && !/crossing_mark|campfire|berries_fallen/.test(p.sprite)).flatMap((p): Thing[] => {
+  const nodes = Object.entries(b.instances).flatMap(([id, i]) => {
+    const res = i.kind === 'resource' ? b.resources[i.source] : undefined;
+    return res ? [{ id: `node ${id}`, sprite: drawingAt(b, id)!, x: i.x, y: i.y, w: 1, h: 1, hazard: undefined, flip: mirroredAt(res.sprite.split('/').pop()!, i.x, i.y) }] : [];
+  });
+  return [...b.map.props.map((p) => ({ ...p, flip: mirroredAt(p.sprite.split('/').pop()!, p.x, p.y) })), ...nodes].filter((p) => !p.hazard && !/crossing_mark|campfire|berries_fallen/.test(p.sprite)).flatMap((p): Thing[] => {
     const f = frameOf(b, p.sprite);
     const foot = readFoot(b)(p.sprite);
     if (!foot) return [];
@@ -135,7 +141,7 @@ function kitThings(b: Bundle): Thing[] {
     return [{
       id: p.id ?? `${p.sprite} ${p.x},${p.y}`, x0: Math.round((p.x + (p.w ?? 1) / 2 - 1) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true,
       footAt: () => undefined,
-      solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + Math.floor(px / f.scale)) * 4 + 3]! >= 128,
+      solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + (p.flip ? f.w - 1 - Math.floor(px / f.scale) : Math.floor(px / f.scale))) * 4 + 3]! >= 128,
       row: () => bottom,
     }];
   });
@@ -164,7 +170,7 @@ beforeAll(async () => {
 }, 60_000);
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at. */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, mode: 'old' | 'data' | 'rule' = 'rule'): { places: number; finds: Find[]; rows: Map<string, number>; over(x: number, soles: number, row: number): { id: string; n: number; foot: number }[]; tags: Map<string, string> } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, mode: 'old' | 'data' | 'rule' = 'rule'): { places: number; finds: Find[]; rows: Map<string, number>; over(x: number, soles: number, row: number, under?: true): { id: string; n: number; foot: number }[]; tags: Map<string, string> } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
@@ -216,10 +222,10 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
       finds.push({ id: t.id, at: [x, soles], under: soles - t.foot, own, covered } as Find);
     }
   }
-  const over = (x: number, soles: number, row: number) => beside(x, soles).flatMap((t) => {
+  const over = (x: number, soles: number, row: number, under?: true) => beside(x, soles).flatMap((t) => {
     if (t.line && t.foot + 1 > row - 2.6 && inFrontOfLine(t.line, Math.max(0, x - t.x0 - 16), Math.min(t.w, x - t.x0 + 16), Math.floor(row - 1 - t.y0))) return [];
     let n = 0;
-    for (let px = Math.max(0, x - HALF - t.x0); px <= Math.min(t.w - 1, x + HALF - t.x0); px++) for (let py = Math.max(0, soles - TALL - t.y0); py < Math.min(t.h, soles - t.y0); py++) if (t.row(px, py) > row && t.solid(px, py)) n++;
+    for (let px = Math.max(0, x - HALF - t.x0); px <= Math.min(t.w - 1, x + HALF - t.x0); px++) for (let py = Math.max(0, soles - TALL - t.y0); py < Math.min(t.h, soles - t.y0); py++) if ((under ? t.row(px, py) >= 0 && t.row(px, py) <= row : t.row(px, py) > row) && t.solid(px, py)) n++;
     return n < COVERED ? [] : [{ id: t.id, n, foot: t.foot }];
   });
   return { places, finds, rows, over, tags };
@@ -339,6 +345,19 @@ test('rig count', () => {
     for (const id of changed) by.set(id, (by.get(id) ?? 0) + 1);
     out.push(`RIG changed ${n}: ${changed.length} thing-places, row moved with no picture change at ${rowsOnly}; odd ${odd.length}: ${JSON.stringify(odd.slice(0, 30))}`, `RIG changed ${n} by thing: ${JSON.stringify([...by].sort((a, b) => b[1] - a[1]))}`);
   }
+  // the owner's rule of 13.11: never drawn over a tree whose trunk stands south of her soles
+  const tree = new Set(painted.filter((t) => /oak|pine|tree/.test(t.id)).map((t) => t.id));
+  for (const [n, r] of [['was', was], ['data', data], ['now', now]] as const) {
+    let places = 0;
+    const by = new Map<string, number>();
+    for (const [at, row] of r.rows) {
+      const [x, soles] = at.split(',').map(Number) as [number, number];
+      const bad = r.over(x, soles, row, true).filter((t) => (tree.has(t.id) || /oak|pine|dead_tree|-trees/.test(t.id)) && t.foot > soles);
+      if (bad.length) places++;
+      for (const t of bad) by.set(t.id, (by.get(t.id) ?? 0) + 1);
+    }
+    out.push(`RIG over a tree ${n}: ${places} places ${JSON.stringify([...by])}`);
+  }
   // places right today, to be looked at: behind a trunk, between two things, at a wall
   const pick = (tag: string, want: RegExp) => [...was.tags].filter(([, t]) => t === tag).map(([at]) => at).filter((at) => { const [x, y] = at.split(',').map(Number) as [number, number]; return was.over(x, y, was.rows.get(at)!).some((t) => want.test(t.id) && t.foot >= y - ON_ROW && t.n > 150); });
   for (const [n, tag, want] of [['trunk', 'behind', /oak|pine|tree/], ['tree and rock', 'both', /oak|pine|tree/], ['rock', 'both', /rock/], ['wall', 'behind', /ruin|house|terrace/]] as const) {
@@ -346,4 +365,4 @@ test('rig count', () => {
     out.push(`RIG right ${n}: ${all.length} ${JSON.stringify(all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 8)) === 0).slice(0, 9).map((at) => { const [x, y] = at.split(',').map(Number) as [number, number]; return [at, was.over(x, y, was.rows.get(at)!).map((t) => `${t.id}:${t.foot}:${t.n}`)]; }))}`);
   }
   console.log(out.join('\n'));
-}, 300_000);
+}, 900_000);
