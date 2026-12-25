@@ -607,6 +607,13 @@
       "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
     },
     {
+      "id": "ruin-post-nook",
+      "kind": "shut ground",
+      "height": 2,
+      "why": "The strip of grass behind the west stone post of the ruins' arch, between the road's edge, the post and the ring's stones: it leads nowhere, and whoever held east along the road slid into it and stood. Its edge runs slantwise from the road to the post, so a held key goes on round the ring to the court.",
+      "pts": [[1256, 668], [1300, 684], [1322, 682]]
+    },
+    {
       "id": "ruin-ring-pocket",
       "kind": "shut ground",
       "height": 2,
