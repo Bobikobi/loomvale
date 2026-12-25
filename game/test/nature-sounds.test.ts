@@ -191,21 +191,24 @@ describe('lightning', () => {
   ])('either reduced-motion preference removes the flash while the shared strike still arrives', (reduced) => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number, charge = THUNDER_CHARGE) =>
-      clock.update(1318, strike.atMs + delta, charge, now, false, reduced, true);
+      clock.update(1318, strike.atMs + delta, charge, now, false, reduced);
     expect(flashAt(strike, strike.atMs + 12, false, reduced)).toBe(0);
     frame(-1, 0);
-    frame(0, 1);
-    expect(frame(12, 13).lift).toBe(0);
+    expect(frame(0, 1).struck).toEqual(strike);
+    expect(frame(12, 13)).toEqual({ lift: 0 });
     const delay = strike.soundAtMs - strike.atMs;
-    expect(frame(12, delay).thunder).toBeUndefined();
-    expect(frame(12, delay + 1, 0).thunder).toEqual(strike);
-    expect(frame(12, delay + 2, 0).thunder).toBeUndefined();
+    frame(12, delay);
+    expect(clock.rolls).toBe(0);
+    frame(12, delay + 1, 0);
+    expect(clock.rolls).toBe(1);
+    frame(12, delay + 2, 0);
+    expect(clock.rolls).toBe(1);
   });
 
   test('clock resets cannot fit a second strike inside the same flash window', () => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number) =>
-      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false, false).lift;
+      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false).lift;
     frame(-1, 0);
     frame(0, 1);
     expect(frame(12, 13)).toBeGreaterThan(0);
@@ -213,22 +216,6 @@ describe('lightning', () => {
     frame(-1, 14);
     frame(0, 15);
     expect(frame(12, 27)).toBe(0);
-  });
-
-  test('silencing pending thunder leaves its flash independent of audio', () => {
-    const clock = new LightningClock();
-    const frame = (delta: number, now: number) =>
-      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false, true);
-    frame(-1, 0);
-    frame(0, 1);
-    clock.silence();
-    expect(frame(12, 13).lift).toBeGreaterThan(0);
-    expect(clock.rolls).toBe(0);
-    expect(frame(12, 2 + strike.soundAtMs - strike.atMs).thunder).toBeUndefined();
-    // the thunder came all the same: whoever stands outside answers it once
-    expect(clock.rolls).toBe(1);
-    frame(12, 3 + strike.soundAtMs - strike.atMs);
-    expect(clock.rolls).toBe(1);
   });
 });
 

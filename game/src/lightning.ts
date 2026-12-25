@@ -62,7 +62,6 @@ interface ActiveStrike {
   strokes: Stroke[];
   started: number;
   flash: boolean;
-  thunder: boolean;
 }
 
 /** The game clock picks the strike. The same real-time timeline drives its strokes and sound. */
@@ -84,11 +83,8 @@ export class LightningClock {
     this.upcoming = this.active = undefined;
   }
 
-  silence(): void {
-    if (this.active) this.active.thunder = false;
-  }
-
-  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean, audible: boolean) {
+  /** This frame's light, and the strike that falls in it: its sound is laid ahead from here (audio/thunder.ts), to arrive when `rolls` grows. */
+  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean): { lift: number; struck?: ThunderStrike } {
     const previous = this.tick;
     const continuous = this.seed === seed && previous !== undefined && tick >= previous && tick - previous <= MAX_CONTINUOUS_STEP_MS;
     if (!continuous) this.reset();
@@ -96,12 +92,14 @@ export class LightningClock {
     this.tick = tick;
     this.upcoming ??= nextThunderStrike(seed, charge, continuous ? previous : tick);
     const next = this.upcoming;
+    let struck: ThunderStrike | undefined;
     if (next && next.atMs <= tick) {
       this.upcoming = nextThunderStrike(seed, charge, tick);
       if (charge >= THUNDER_CHARGE) {
         const strokes = lightningStrokes(next);
         const flash = !reducedMotion && now >= this.flashAfter;
-        this.active = { strike: next, strokes, started: now, flash, thunder: audible };
+        this.active = { strike: next, strokes, started: now, flash };
+        struck = next;
         const last = strokes.at(-1)!;
         if (flash) this.flashAfter = now + last.offsetMs + last.durationMs + FLASH_WINDOW_MS;
       }
@@ -109,14 +107,13 @@ export class LightningClock {
     const active = this.active;
     if (!active) return { lift: 0 };
     if (reducedMotion) active.flash = false;
-    if (!audible) active.thunder = false;
     const { strike, strokes, started } = active;
     const strikeTime = strike.atMs + (now - started);
     if (strikeTime >= strike.soundAtMs) {
       this.rolls++;
       this.active = undefined;
-      return { lift: 0, thunder: active.thunder ? strike : undefined };
+      return { lift: 0, struck };
     }
-    return { lift: active.flash ? flashAt(strike, strikeTime, sheltered, false, strokes) : 0 };
+    return { lift: active.flash ? flashAt(strike, strikeTime, sheltered, false, strokes) : 0, struck };
   }
 }

@@ -474,8 +474,8 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, thunder } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, audible !== undefined);
-  audible?.updateThunder(thunder, sheltered);
+  const { lift, struck } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  audible?.updateThunder(struck, sheltered);
   if (charge >= THUNDER_CHARGE) audible?.stormNear();
   return lift;
 }
@@ -517,7 +517,6 @@ function ambience(kind: AmbienceKind | null): void {
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
-  if (muted) lightning.silence();
   writeSoundPreference(storage(), { muted, volume });
   syncMusic();
   if (muted) graph?.nature.reset();

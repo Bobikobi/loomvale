@@ -122,6 +122,7 @@ export class NaturePlayer {
 
   reset(): void {
     this.thunderSheltered = undefined;
+    this.thunderTakes.drop();
     this.glide(this.thunder.gain, 0);
     if (!this.active) return;
     this.active = false;
@@ -163,13 +164,14 @@ export class NaturePlayer {
     this.loop('leaves', leafLevel(wind, frame.grove.distance, sheltered), frame.grove.pan);
   }
 
+  /** The walls between the thunder and the player, and the strike that flashes in this frame. */
   updateThunder(strike: ThunderStrike | undefined, sheltered: boolean): void {
     if (sheltered !== this.thunderSheltered) {
       this.thunderSheltered = sheltered;
       this.glide(this.thunder.gain, sheltered ? INDOOR_THUNDER : 1);
       this.glide(this.thunderWalls.frequency, sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2);
     }
-    if (strike) this.thunderTakes.play(strike);
+    if (strike) this.thunderTakes.strike(strike);
   }
 
   /** A storm is charged: its thunder's files are asked for before the first strike. */
