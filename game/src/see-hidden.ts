@@ -27,6 +27,11 @@ export class HiddenBody {
     this.marks[k] = 1;
   }
 
+  /** Whether point `k` is marked this frame already. */
+  marked(k: number): boolean {
+    return this.marks[k] === 1;
+  }
+
   /** Reads the frame's marks against her points ([across, height over her soles]), and clears them for the next frame. */
   settle(points: readonly (readonly [number, number])[]): void {
     let top = 0;
