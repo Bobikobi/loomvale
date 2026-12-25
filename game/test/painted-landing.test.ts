@@ -132,6 +132,9 @@ describe('a jump from standing comes down on free ground', () => {
   // the places the walk's lane and the play lead met it: the middle of the tile ahead lies on a wall's, a ring's, a log's or a heap's drawn feet
   test.each([
     [1310, 712, 'right', 21, 11],
+    [1310, 720, 'right', 21, 11],
+    [1310, 724, 'right', 21, 11],
+    [1310, 728, 'right', 21, 11],
     [1696, 608, 'up', 26, 8],
     [1376, 800, 'up', 21, 11],
     [992, 800, 'down', 15, 13],
@@ -143,6 +146,17 @@ describe('a jump from standing comes down on free ground', () => {
     expect(to, 'she is not refused').toBeDefined();
     expect(tileOf(...to)).toEqual([tx, ty]);
     expect(way[1] ? to[1] - y : to[0] - x, 'on her own line').toBe(0);
+  });
+
+  test('RIG strips', () => {
+    const walk = walkRule();
+    const free = (x: number, y: number) => boxFree(x, y, walk, near(x, y)) && !inBlock(x, y);
+    for (let y = 680; y <= 760; y += 4) console.log(`RIG row ${y} ` + [1290, 1300, 1310, 1320, 1330].map((x) => { const to = lands(walk, x, y, FACING[0]!); return `${x}:${free(x, y) ? 'free' : '-'}>${to ? to.join() : 'no'}`; }).join('  '));
+    for (const [w, way] of FACING.entries()) if (w < 2) for (const [tx, ty] of blocked) {
+      const hits: number[] = [];
+      for (let y = ty * ART_PX; y < (ty + 1) * ART_PX; y += 2) { const x = mid(tx) - way[1] * ART_PX; const to = free(x, y) ? lands(walk, x, y, way) : undefined; if (to && tileOf(...to)[0] === tx) hits.push(y); }
+      if (hits.length) console.log(`RIG strip ${way[0]} ${tx},${ty} from x ${mid(tx) - way[1] * ART_PX}: ${hits[0]}..${hits.at(-1)} (${hits.length})`);
+    }
   });
 
   test('from every free place, four ways: never into a line, never to ground cut off that the hop to the middle did not reach, and free ground ahead is refused only past something drawn', () => {
@@ -205,6 +219,7 @@ describe('a jump from standing comes down on free ground', () => {
         if (!to) refused.push(press);
       }
     }
+    console.log(`RIG places ${places} refused ${refused.length} into ${into.length} cutOff ${cutOff.length} from ${from.size} refusedBefore ${refusedBefore}; near: ${refused.filter((p) => { const [x, y] = p.split(' ')[0]!.split(',').map(Number); return x! > 1240 && x! < 1500 && y! > 620 && y! < 860; }).join(' | ')}; cut ${cutOff.join(' | ')}`);
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
     // the case is still there to be judged: 925 presses from 833 of 10149 places on 25.12
