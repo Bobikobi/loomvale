@@ -123,6 +123,10 @@ export class NormalMaps {
   private waiting: string[] = [];
   private readonly coming = new Set<string>();
   private readonly reading = new Map<string, Generator<void>>();
+  /** the sheets asked for by `ask` that are not read yet; the order they are read in (`nearest`), and the one whose read has begun */
+  private readonly unread = new Set<string>();
+  private order: readonly string[] = [];
+  private current: string | undefined;
   /** a map was given to the card since the last `pump` */
   private gave = false;
 
@@ -157,9 +161,13 @@ export class NormalMaps {
     // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
     const gave = this.gave;
     this.gave = false;
-    const next = this.reading.entries().next().value;
-    if (!next || gave) return;
-    const [key, steps] = next;
+    if (gave || this.reading.size === 0) return;
+    // the read that has begun, then what she is about to show (`ahead`), then the nearest, then whatever came first
+    const waits = (k: string | undefined): k is string => k !== undefined && this.reading.has(k);
+    const key = [this.current].find(waits) ?? [...this.wanted].find(waits) ?? this.order.find(waits) ?? this.reading.keys().next().value;
+    if (key === undefined) return;
+    const steps = this.reading.get(key)!;
+    this.current = key;
     const t0 = performance.now();
     do {
       if (!steps.next().done) continue;
@@ -169,30 +177,37 @@ export class NormalMaps {
     } while (performance.now() - t0 < budgetMs);
   }
 
+  /** The sheet under `key`; a copy of it shown under a key of its own is noted, so it is given the sheet's map too. */
+  private sheetOf(key: string): string {
+    const sheet = sheetKeyOf(key);
+    if (sheet === key) return key;
+    let set = this.copies.get(sheet);
+    if (!set) this.copies.set(sheet, (set = new Set()));
+    if (!set.has(key)) {
+      set.add(key);
+      // a copy made after the map came takes it at once
+      const img = this.img.get(sheet);
+      if (img && this.textures.exists(key)) this.textures.get(key).setDataSource(img);
+    }
+    return sheet;
+  }
+
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
   of(key: string): SheetMaps | undefined {
-    const sheet = sheetKeyOf(key);
-    if (sheet !== key) {
-      let set = this.copies.get(sheet);
-      if (!set) this.copies.set(sheet, (set = new Set()));
-      if (!set.has(key)) {
-        set.add(key);
-        // a copy made after the map came takes it at once
-        const img = this.img.get(sheet);
-        if (img && this.textures.exists(key)) this.textures.get(key).setDataSource(img);
-      }
-      key = sheet;
-    }
+    key = this.sheetOf(key);
     const r = this.ready.get(key);
     if (r) return r;
     // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read the moment it lands
     const steps = this.reading.get(key);
     if (steps) {
       this.reading.delete(key);
+      this.unread.delete(key);
       while (!steps.next().done);
       return this.ready.get(key);
     }
     this.coming.delete(key);
+    // asked for by `ask` and on its way: read the moment it lands from now on
+    this.unread.delete(key);
     if (this.asked.has(key)) return undefined;
     this.asked.add(key);
     this.waiting = this.waiting.filter((k) => k !== key);
@@ -205,6 +220,38 @@ export class NormalMaps {
     }
     this.bring(key, (img, mask) => this.adopt(key, img, mask));
     return undefined;
+  }
+
+  /**
+   * The same for whoever is not her (an animal, a piece of the kit, a town person): the map is asked for the first time, and read in its turn by `pump`, never whole in the frame it
+   * lands in. Until then they are drawn as without a map. An animal's map cost about 40 ms in one go, and a valley's worth land in the first seconds.
+   */
+  ask(key: string): SheetMaps | undefined {
+    const sheet = this.sheetOf(key);
+    const r = this.ready.get(sheet);
+    if (r || this.asked.has(sheet)) return r;
+    // a map made in the page is not fetched: it is made as it always was
+    if (offered.has(sheet)) return this.of(sheet);
+    this.asked.add(sheet);
+    this.waiting = this.waiting.filter((k) => k !== sheet);
+    if (!this.sprites[sheet]?.normal) return undefined;
+    this.unread.add(sheet);
+    this.bring(sheet, (img, mask) => {
+      // she came to show it meanwhile: it is needed now
+      if (this.unread.has(sheet)) this.reading.set(sheet, this.adoptSteps(sheet, img, mask));
+      else this.adopt(sheet, img, mask);
+    });
+    return undefined;
+  }
+
+  /** Whether a sheet asked for by `ask` waits to be read: only then is the order of `nearest` worth making. */
+  waits(): boolean {
+    return this.unread.size > 0;
+  }
+
+  /** The order the waiting sheets are read in. */
+  nearest(keys: readonly string[]): void {
+    this.order = keys.map(sheetKeyOf);
   }
 
   /** Fetches the pictures of a sheet's map and hands them to `landed` once all are here. */
@@ -226,6 +273,7 @@ export class NormalMaps {
         failed = true;
         this.coming.delete(key);
         this.wanted.delete(key);
+        this.unread.delete(key);
       };
       i.src = url;
     }
@@ -281,6 +329,7 @@ export class NormalMaps {
   private *adoptSteps(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): Generator<void> {
     yield* this.readSteps(key, img, mask);
     this.wanted.delete(key);
+    this.unread.delete(key);
   }
 
   private *readSteps(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): Generator<void> {

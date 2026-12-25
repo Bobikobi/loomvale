@@ -6697,11 +6697,17 @@ export class WorldScene extends Phaser.Scene {
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
-    for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
-    for (const o of this.kitCasters()) n.of(o.texture.key);
+    const animals = this.wild?.sprites() ?? [];
+    for (const a of animals) n.ask(a.texture.key);
+    for (const o of this.kitCasters()) n.ask(o.texture.key);
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
-    for (const p of this.people) n.of(p.texture.key);
+    for (const p of this.people) n.ask(p.texture.key);
     const hers = n.of(this.player.texture.key);
+    // the maps that landed together are read one after another, whoever stands nearest to her first
+    if (n.waits()) {
+      const far = (o: { x: number; y: number }): number => (o.x - this.player.x) ** 2 + (o.y - this.player.y) ** 2;
+      n.nearest([...animals, ...this.people, ...this.kitCasters()].sort((a, b) => far(a) - far(b)).map((o) => o.texture.key));
+    }
     n.pump(MAPS_PUMP_MS);
     return hers;
   }
@@ -6793,7 +6799,7 @@ export class WorldScene extends Phaser.Scene {
     for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
-      const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
+      const maps = trees.has(spr) ? woods!.maps : spr === this.player ? n.of(spr.texture.key) : n.ask(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
