@@ -223,7 +223,7 @@ function ensureGraph(): AudioGraph {
   analyser.fftSize = 2048;
   master.connect(compressor).connect(audio.destination);
   compressor.connect(analyser);
-  // what sounds outside comes through one pair of walls while the player is in a house
+  // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
   graph = {
     master,

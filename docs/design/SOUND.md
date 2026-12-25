@@ -157,7 +157,7 @@ A volume slider stands beside the Sound switch, in the settings and in the phone
 The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 
 - **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain, its hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26).
-- **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new file that starts a sound turns the test red until its sounds are in the list.
+- **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new effect, step, call, jingle, thunder or place bed is measured by itself, and a new file that starts a sound turns the test red; a new kind of sound inside a file already there is added to the list by hand.
 
 | Mark | When | Where the bar comes from |
 |---|---|---|

@@ -156,6 +156,11 @@ test('it fails on what the owner heard: the river, the rain, the wind, the hum o
 /** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts). */
 const MAKERS = ['ambience.ts', 'beds.ts', 'crackle.ts', 'nature-player.ts', 'pieces-player.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'voices.ts'];
 
+test('every place bed is in the list above', async () => {
+  const { BED_IDS } = await import('../../src/audio/beds');
+  expect([...BED_IDS]).toEqual(['fire', 'stream', 'prowl']);
+});
+
 test('a sound made in a new file is not missed: it comes into the list above first', () => {
   const root = fileURLToPath(new URL('../../src/', import.meta.url));
   const makers = (readdirSync(root, { recursive: true }) as string[])

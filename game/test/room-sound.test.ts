@@ -32,7 +32,9 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   const fire = flameLights(d)[0]!;
   const spots = [...houseReach(house)].map(soles).sort((a, b) => Math.hypot(a[0] - fire.x, a[1] - fire.y) - Math.hypot(b[0] - fire.x, b[1] - fire.y));
 
-  test.runIf(FIRE_VOICE[d.fire.on])('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
+  // a stove is silent until a fire has a sound of its own; every other fire has a voice
+  test.skipIf(d.fire.on === 'iron_stove')('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
+    expect(FIRE_VOICE[d.fire.on]).toBeDefined();
     let last = 2;
     for (const [x, y] of spots) {
       const heard = hearthHeard(d, x, y)!;
