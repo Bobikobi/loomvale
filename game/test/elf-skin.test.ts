@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { readPng } from '../../tools/src/pngcache';
-import { SKIN_FLAG, isElfSheet, skinSteps } from '../src/elf-skin';
+import { SKIN_FLAG, isElfSheet, notSkin, skinSteps } from '../src/elf-skin';
 import { coloursOf } from '../src/sheet-colours';
 
 const COLOURS: Record<string, readonly [number, number, number]> = { g: [237, 168, 58], s: [246, 160, 127], t: [158, 107, 60], c: [143, 148, 168], i: [27, 26, 46] };
@@ -48,6 +48,43 @@ describe('the bare skin of an elf sheet', () => {
   });
   test('is read on an elf sheet alone', () => {
     expect(['core/chars/elf_idle_front', 'elf_left', 'core/chars/human_idle_front', 'core/props/shelf_top'].map(isElfSheet)).toEqual([true, true, false, false]);
+  });
+  /** The marks of a real sheet's first frames, and its picture. */
+  function sheet(name: string): { skin: Uint8Array; data: Uint8Array | Uint8ClampedArray | Buffer; aw: number; ah: number } {
+    const { width: aw, height: ah, data } = readPng(new URL(`../../content/kit/core/chars/${name}.png`, import.meta.url).pathname);
+    const alpha = Uint8Array.from({ length: aw * ah }, (_, k) => data[k * 4 + 3]!);
+    const it = skinSteps(coloursOf(data, aw * ah)!, alpha, aw, ah, 128, 128, notSkin(`core/base-kit:chars/${name}`));
+    let r = it.next();
+    while (!r.done) r = it.next();
+    return { skin: r.value, data, aw, ah };
+  }
+  test("leaves the shovel dark on the digging sheets, and the legs' skin lit", () => {
+    for (const name of ['elf_dig_left', 'elf_dig_front', 'elf_dig_back']) {
+      const { skin, data } = sheet(name);
+      let wood = 0;
+      let lit = 0;
+      for (let k = 0; k < skin.length; k++) {
+        if (!skin[k]) continue;
+        lit++;
+        if (data[k * 4] === 0x9e && data[k * 4 + 1] === 0x6b && data[k * 4 + 2] === 0x3c) wood++;
+      }
+      expect(wood).toBe(0);
+      expect(lit / (skin.length / 128 ** 2)).toBeGreaterThan(200);
+    }
+  });
+  test("leaves the reed-walker's straw hat dark, and the skin under it lit", () => {
+    for (const name of ['elf_reed-walker_down', 'elf_reed-walker_left']) {
+      const { skin, data, aw } = sheet(name);
+      let top = 0;
+      while (!Array.from({ length: 128 }, (_, x) => data[(top * aw + x) * 4 + 3]!).some((a) => a > 127)) top++;
+      const lit = (from: number, to: number): number => {
+        let n = 0;
+        for (let y = from; y < to; y++) for (let x = 0; x < 128; x++) if (skin[y * aw + x]) n++;
+        return n;
+      };
+      expect(lit(top, top + 13)).toBe(0);
+      expect(lit(top + 15, 128)).toBeGreaterThan(200);
+    }
   });
   test('leaves the front sheet its hair and its cloth, and takes its legs and its face', () => {
     const png = readPng(new URL('../../content/kit/core/chars/elf_idle_front.png', import.meta.url).pathname);

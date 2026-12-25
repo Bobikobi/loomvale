@@ -1770,6 +1770,8 @@ export class PaintedPool {
         this.rimmed(cs) ? 'rim' : '',
         cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
+        cs.glow ? 'glow' : '',
+        cs.skin && cs.maps.skin ? 'skin' : '',
         ownAt >= 0 ? 'glass' : '',
         keep ? 'keep' : '',
         grade ? 'grade' : '',

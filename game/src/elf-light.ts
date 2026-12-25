@@ -21,3 +21,7 @@ export function elfWhole(level: number, wasOut = false): number {
   const step = Math.round(ELF_STEPS * (1 - Math.max(0, Math.min(1, level / ELF_OUT))));
   return step <= 0 || (wasOut && step < 2) ? 0 : step / ELF_STEPS;
 }
+/** How far the body shines with it, 0 to 1 in the same steps: as far as the night has come (`night`, 0 to 1), so nothing shines while the sun is still up. */
+export function elfShine(whole: number, night: number): number {
+  return Math.round(ELF_STEPS * whole * Math.max(0, Math.min(1, night))) / ELF_STEPS;
+}

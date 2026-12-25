@@ -79,7 +79,7 @@ import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
-import { ELF_LIGHT, ELF_SKIN, elfWhole } from '../elf-light';
+import { ELF_LIGHT, ELF_SKIN, elfShine, elfWhole } from '../elf-light';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
 import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
@@ -7320,11 +7320,13 @@ export class WorldScene extends Phaser.Scene {
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
       lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn(), this.stormLamps));
       // the elf's own light, where a held one's would lie: never beside one, and out inside a stronger one, a lamp or a fire
+      // by day there is none, so the pools are still made ready before dusk (`preparePools`), and the body shines as far as the night has come
       this.elfGlow = 0;
-      if (elf && !lights.some((l) => l.held)) {
-        this.elfGlow = elfWhole(poolLevelAt(this.player.x, this.player.y, lights, this.night, POOL_ART), this.elfOut);
-        this.elfOut = this.elfGlow === 0;
-        if (this.elfGlow > 0) lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'elf', seed: 0, share: ELF_LIGHT * this.elfGlow });
+      if (elf && this.night > 0 && q.get('held') !== 'none' && !lights.some((l) => l.held)) {
+        const whole = elfWhole(poolLevelAt(this.player.x, this.player.y, lights, this.night, POOL_ART), this.elfOut);
+        this.elfOut = whole === 0;
+        this.elfGlow = elfShine(whole, this.night);
+        if (whole > 0) lights.push({ ...heldLight(false, s.facing, ...painted.standingSole(this.player), gr, s.state.player.race), kind: 'elf', seed: 0, share: ELF_LIGHT * whole });
       }
       const given = poolLightsUnder(painted.hold, lights);
       // a new level's light, after every other: `testmoment=level` holds one at her feet for a still

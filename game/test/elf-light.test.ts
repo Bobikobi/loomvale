@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { ELF_LIGHT, ELF_OUT, ELF_STEPS, elfWhole } from '../src/elf-light';
+import { ELF_LIGHT, ELF_OUT, ELF_STEPS, elfShine, elfWhole } from '../src/elf-light';
 import { SKIN_FLAG } from '../src/elf-skin';
 import { FLAME_LEVELS, PAINTED_LIGHTS, lampOf, lightDepth, lightNow } from '../src/light';
 import { NormalMaps } from '../src/normal-maps';
@@ -20,6 +20,9 @@ describe("the elf's own light", () => {
   test('is nothing by day and its own share at night', () => {
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT }, 0)).toBe(0);
     expect(lightDepth({ kind: 'elf', held: true, share: ELF_LIGHT }, 1)).toBeCloseTo(ELF_LIGHT, 9);
+  });
+  test('the body shines as far as the night has come, and not at all while the sun is up', () => {
+    expect([elfShine(1, 0), elfShine(1, 0.5), elfShine(1, 1), elfShine(0.5, 0.5), elfShine(0, 1)]).toEqual([0, 0.5, 1, 0.25, 0]);
   });
   test('goes out as another light comes up, in few steps, and never comes and goes on one spot', () => {
     expect([0, ELF_OUT / 2, ELF_OUT, 1, 1.4].map((l) => elfWhole(l))).toEqual([1, 0.5, 0, 0, 0]);
@@ -65,6 +68,12 @@ describe("an elf's sheet in the page", () => {
     expect(frames).toBeLessThan(10);
     expect(n.of('core/base-kit:chars/elf_idle_front')).toBe(maps);
     expect(maps.skin!.every((v) => v === SKIN_FLAG)).toBe(true);
+  });
+  test('is read for skin when the player turns out to be an elf after it came', () => {
+    const n = shown('core/base-kit:chars/elf_idle_front', 2, false, 0.1);
+    n.skins = true;
+    for (let i = 0; i < 20; i++) n.pump(2);
+    expect(n.of('core/base-kit:chars/elf_idle_front')!.skin).toBeDefined();
   });
   test('is not read for skin while the player is no elf, nor is any other sheet', () => {
     for (const [key, skins] of [['core/base-kit:chars/elf_idle_front', false], ['core/base-kit:chars/human_idle_front', true]] as const) {

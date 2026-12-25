@@ -23,20 +23,35 @@ const LOCK_SKIN = 0.3;
 /** the share of hair round a tan pixel, and round any skin's, that makes it the hair's */
 const IN_HAIR = 0.2;
 const DEEP_IN_HAIR = 0.75;
+/** the deep tan a shovel is drawn in: on such a sheet it is the tool's, and the skin's few shades in it take the light as before */
+const WOOD = 0x9e6b3c;
+/** the rows of the reed-walker's hat, crown and brim */
+const HAT_ROWS = 14;
 
 /** Whether the sheet under this key is an elf's. */
 export function isElfSheet(key: string): boolean {
   return /(?:^|\/)elf_/.test(key);
 }
 
+/** What a sheet draws in the skin's own colours that is no skin: a wooden tool in the hands, and how many rows from the figure's top a hat takes. */
+export interface NotSkin {
+  wood?: boolean;
+  hat?: number;
+}
+
+/** The shovel is drawn into the digging sheets, in the skin's deep tan; the reed-walker's straw hat in its light one. Every other tool is a picture of its own. */
+export function notSkin(key: string): NotSkin {
+  return /(?:^|\/)elf_dig_/.test(key) ? { wood: true } : /(?:^|\/)elf_reed-walker_/.test(key) ? { hat: HAT_ROWS } : {};
+}
+
 /** The marks of an `aw` x `ah` sheet of frames `fw` x `fh`: SKIN_FLAG where a pixel is skin, else 0. Yields after each frame, so a caller can spread it (normal-maps.ts). */
-export function* skinSteps(colours: SheetColours, alpha: Uint8Array, aw: number, ah: number, fw: number, fh: number): Generator<void, Uint8Array> {
+export function* skinSteps(colours: SheetColours, alpha: Uint8Array, aw: number, ah: number, fw: number, fh: number, not: NotSkin = {}): Generator<void, Uint8Array> {
   const { idx, pal } = colours;
   // 1 rose skin, 3 tan skin, 2 gold, by palette index
   const kind = new Uint8Array(pal.length / 3);
   for (let c = 0; c < kind.length; c++) {
     const rgb = (pal[c * 3]! << 16) | (pal[c * 3 + 1]! << 8) | pal[c * 3 + 2]!;
-    kind[c] = TAN.includes(rgb) ? 3 : SKIN.includes(rgb) ? 1 : GOLD.includes(rgb) ? 2 : 0;
+    kind[c] = not.wood && rgb === WOOD ? 0 : TAN.includes(rgb) ? 3 : SKIN.includes(rgb) ? 1 : GOLD.includes(rgb) ? 2 : 0;
   }
   const out = new Uint8Array(aw * ah);
   // the frame's kinds with a clear border, so no neighbour is asked for its place
@@ -79,6 +94,7 @@ export function* skinSteps(colours: SheetColours, alpha: Uint8Array, aw: number,
             } else if (y + b <= low && hairsLight(k, piece, hair, at, W)) out[(fy + y) * aw + fx + x] = 0;
           }
       }
+      if (not.hat) for (let y = y0; y < Math.min(y0 + not.hat, y1); y++) out.fill(0, (fy + y) * aw + fx, (fy + y) * aw + fx + fw);
       yield;
     }
   return out;
