@@ -241,6 +241,8 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       await holdsPlace('before its frames');
       if (!(await page.eval<boolean>(GROUND_IN))) throw new SceneFault(`the scene ${scene.name} did not take: the land in its view is not all loaded (${await page.eval<string>(GROUND_OUT)})`);
       await page.eval(NAMES);
+      // scratch: the day's clock runs on, as in play
+      console.log('TICK ' + (await page.eval<string>(`(() => { const P = window.__painted, g = window.__game; P.hold.delete('clock'); P.frozenTick = undefined; return JSON.stringify([g.session.tick, g.bundle.params.day_length_ms]); })()`)));
       await page.eval(RECORDER);
       for (let i = 0; i < o.frames + 2; i += 5) {
         await step(page, 5);
