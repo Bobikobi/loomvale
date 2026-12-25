@@ -2920,7 +2920,7 @@ const Prop = (max: number) =>
         Type.Object(
           {
             kind: Type.Union(HAZARD_KINDS.map((k) => Type.Literal(k)), {
-              description: 'A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.',
+              description: 'A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.',
             }),
             window: Type.Array(Type.Union(HAZARD_WINDOWS.map((k) => Type.Literal(k))), {
               minItems: 1,
