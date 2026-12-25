@@ -118,6 +118,8 @@ try {
         (seen[s.id] ??= []).push([i, +(n / box.ink).toFixed(3)]);
       }
     }
+    // a scene that ends with its keys down lets go of them: held on, she walks through the next scene's start
+    if (s.gait && s.upAt === undefined) { await key('keyup', CODE[s.turn ? s.turn[1] : s.way], run); await key('keyup', 'ShiftLeft', false); }
     rows[s.id] = { seen: seen[s.id], at: s.at, way: s.way, gait: s.gait ?? 'stand', pressed, log };
     writeFileSync(`${OUT}/rows.json`, JSON.stringify({ build, query, scenes: rows }));
     writeFileSync(`${OUT}/steps.json`, JSON.stringify({ build, rows: steps }));
