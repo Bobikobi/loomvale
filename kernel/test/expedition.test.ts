@@ -39,8 +39,8 @@ const LAST = BELLS[3]!;
 const INSIDE: [number, number] = [8, 8];
 const REWARD_ITEM = 'core/stone';
 const OPENED = 'core/arch-way';
-/** A predator of the shipped valley: a hunt it begins bites by the clock. */
-const WOLF = 'core/ruins-wolf';
+/** A predator of the shipped valley that runs after her (a den one's hunt ends a step out of its reach): a hunt it begins bites by the clock. */
+const WOLF = 'core/bank-wolf';
 
 let base: Bundle;
 
