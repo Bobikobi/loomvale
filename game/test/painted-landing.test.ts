@@ -3,7 +3,7 @@
  * without a walk is held to the lines: a hop comes down on free ground of the tile it aims at (`hopLanding`), its middle asked only when her own line has none, and a tile handed back is left for the nearest clear one (`World.stepOutOfBlocks`, the step a save takes). A knock-back and a dodge are the kernel's
  * (`fight.ts`), and today they move nobody: the valley fight runs on a copy of her state whose tile is taken from the game every pulse (`fight-on.ts`, `mirror`).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -179,13 +179,12 @@ describe('a jump from standing comes down on free ground', () => {
         if (!to) refused.push(press);
       }
     }
-    if (process.env.HOP_COUNT) writeFileSync(process.env.HOP_COUNT, JSON.stringify({ places, refusedBefore, from: from.size, cutOffBefore, cutOff, refused }, null, 1));
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
     // the case is still there to be judged: 928 presses from 836 of 10149 places on 25.12
     expect(refusedBefore).toBeGreaterThan(800);
     // what is left lies past something drawn, on a tile whose middle is drawn on too: 131 on 25.12
-    expect(refused.length).toBeLessThanOrEqual(140);
+    expect(refused.length).toBeLessThanOrEqual(131);
   }, 120_000);
 
   test('a wall, a tree or deep water ahead is refused as before', () => {
