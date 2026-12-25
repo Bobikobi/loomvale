@@ -1049,6 +1049,7 @@ export class WorldScene extends Phaser.Scene {
     // ground, the props and the other figures but never the player or what the player holds
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
       if (this.built) this.cutPlayer();
+      this.raceSmoke?.stand();
     });
     const syncTwins = (): void => {
       if (!this.built) return;
