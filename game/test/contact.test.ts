@@ -121,7 +121,7 @@ test('beside a foot with her soles past the thing\'s row she is before it, and a
   // one px on
   expect(behindTrunk(115, 179, [thing], 14, reach, soles)).toBe(Infinity);
   expect(beforePiece(115, 179, [thing], 14, reach, soles)).toBe(222);
-  // with the rule off the order is the feet's alone
+  // with soles that count for nothing the order is the feet's alone
   expect(behindTrunk(115, 179, [thing], 14, reach, -Infinity)).toBe(180);
   expect(beforePiece(115, 185, [thing], 14, reach, -Infinity)).toBe(-Infinity);
   // the neighbour still puts her behind itself

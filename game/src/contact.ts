@@ -221,23 +221,13 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
 }
 
 /**
- * How much further (art px) to every side a thing whose row her soles are past counts in `beforePiece` for a body in the air. A flight passes where no body stands: over a foot, or close by a post whose lamp or board reaches
- * wider than its foot, and there another foot would draw her behind it for a few frames.
- */
-export const IN_AIR = 24;
-
-/**
  * The row (art px, the lowest one) that the things with a named row (`front`) a body stands before sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
  * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
- * She stands before one with her soles past its row, `wide` further out too (IN_AIR); before a kit piece (it has a `sill`) also from the moment she is south of its circle.
+ * She stands before one with her soles past its row; before a kit piece (it has a `sill`) also from the moment she is south of its circle.
  */
-export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; sill?: Sill }[], halfW: number, reach: number, soles: number, wide = 0): number {
+export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; sill?: Sill }[], halfW: number, reach: number, soles: number): number {
   let row = -Infinity;
-  for (const d of discs) {
-    if (d.front === undefined) continue;
-    const more = y + soles > d.front ? wide : 0;
-    if (Math.abs(y - d.y) < reach + more && Math.abs(x - d.x) < halfW + d.r + more && (y + soles > d.front || (d.sill && y > d.y))) row = Math.max(row, d.front);
-  }
+  for (const d of discs) if (d.front !== undefined && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r && (y + soles > d.front || (d.sill && y > d.y))) row = Math.max(row, d.front);
   return row;
 }
 

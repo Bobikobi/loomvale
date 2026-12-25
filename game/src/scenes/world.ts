@@ -196,7 +196,7 @@ import { wordRow } from '../figure-cell';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
-import { IN_AIR, FIGURE_ART_H, beforePiece, behindTrunk, footRow } from '../contact';
+import { FIGURE_ART_H, beforePiece, behindTrunk, footRow } from '../contact';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
@@ -987,7 +987,7 @@ export class WorldScene extends Phaser.Scene {
    * shadow, travel the ground from the takeoff to the landing (`from` and `to`, art px; `tile` is the landing's). `gone` is how much of `ms`
    * it has flown, by the walk's own frame time. `runs`: it left from a walk or a run, so she lands where the arc ends and walks on (flight.ts).
    */
-  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean } | null = null;
+  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean; caps?: readonly [from: number, to: number]; row?: number } | null = null;
   /** the `busyUntil` of her last jump: past the landing it holds her next act and not her feet */
   private hopBusy = -1;
   /** the speed that jump left with, art px a ms; 0 from standing */
@@ -3685,17 +3685,34 @@ export class WorldScene extends Phaser.Scene {
    * Not rounded: a whole world unit is four art px, and a fence that near her feet is told apart.
    */
   private sortPlayer(): void {
-    const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
     // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
-    // in the air too, by the ground under her: a flight that stays on one side of a thing keeps its order, one that crosses its row changes it there
-    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
-    // and before a thing she stands south of, also with another thing's foot beside her
-    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN, this.hop ? IN_AIR : 0);
-    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
+    const y = this.feetRow(this.body.y);
+    this.sortCap = this.capRow(this.body.x, this.body.y, discs);
+    const hop = this.hop;
+    if (hop) {
+      // in the air the row goes from the take-off's to the landing's and never back (prop-depth.ts airRow)
+      const feet = feetBelow(this.player);
+      hop.caps ??= [this.capRow(hop.from[0], hop.from[1], discs), this.capRow(hop.to[0], hop.to[1], discs)];
+      const from = hop.row ?? Math.min(this.feetRow(hop.from[1]) + feet, hop.caps[0]);
+      hop.row = airRow(from, Math.min(y + feet, this.sortCap), Math.min(this.feetRow(hop.to[1]) + feet, hop.caps[1]));
+      this.sortCap = hop.row;
+    }
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
     const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
     this.footCut = row === undefined ? undefined : row * (T / ART_PX);
+  }
+
+  /** The scene's row of a body standing at `y` (art px): its place, not its soles. */
+  private feetRow(y: number): number {
+    return Math.round(y) * (T / ART_PX) + T / 2;
+  }
+
+  /** The scene's row that a body standing at (x, y), art px, may not sort past: a trunk's foot south of it, and still before a thing it stands south of, also with another thing's foot beside it. */
+  private capRow(x: number, y: number, discs: ReturnType<NonNullable<WorldScene['kitFeet']>>): number {
+    const trunk = behindTrunk(x, y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
+    const piece = beforePiece(x, y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
+    return Math.max(this.feetRow(y), (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
   }
 
   /**
