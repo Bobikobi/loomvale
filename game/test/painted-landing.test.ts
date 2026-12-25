@@ -158,7 +158,6 @@ describe('a jump from standing comes down on free ground', () => {
     const refused: string[] = [];
     const into: string[] = [];
     const cutOff: string[] = [];
-    let cutOffBefore = 0;
     for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
       const at = tileOf(x, y);
       if (!stands(at[0], at[1]) || !free(x, y)) continue;
@@ -169,7 +168,6 @@ describe('a jump from standing comes down on free ground', () => {
         const before = aimed && !shut(aimed[0], aimed[1]) ? ([mid(aimed[0]), mid(aimed[1])] as const) : undefined;
         const press = `${x},${y} ${way[0]}`;
         if (to && inBlock(to[0], to[1])) into.push(press);
-        if (before && !joined([x, y], before)) cutOffBefore++;
         // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall, water or a post
         const same = to && before && to[0] === before[0] && to[1] === before[1];
         if (to && !same && !segmentFree([x, y], to, walk, near(x, y)) && !(before && (segmentFree(to, before, walk, near(x, y)) || joined(before, to)))) cutOff.push(`${press} -> ${to.join()}`);
@@ -182,10 +180,40 @@ describe('a jump from standing comes down on free ground', () => {
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
     // the case is still there to be judged: 928 presses from 836 of 10149 places on 25.12
+    expect(places).toBeGreaterThan(9000);
+    expect(from.size).toBeGreaterThan(750);
     expect(refusedBefore).toBeGreaterThan(800);
     // what is left lies past something drawn, on a tile whose middle is drawn on too: 131 on 25.12
     expect(refused.length).toBeLessThanOrEqual(131);
   }, 120_000);
+
+  describe('on bare ground with one thing on it', () => {
+    const flat: Open = () => true;
+    const foot = (x: number, y: number, r: number, lean?: number): Disc => ({ x, y, r, ...(lean === undefined ? {} : { lean }) });
+    const from = [90, 96] as const;
+
+    test('the far half of the hop shut: no twitch of a few px, the clear middle takes her, and with that drawn on she is refused', () => {
+      // she stands 3 px short of the tile's edge; only its first 20 px are free
+      const near = [125, 96] as const;
+      const past = (x: number) => x > 148;
+      expect(hopLanding({ walk: flat, shut: past, discs: [] }, near, [1, 0], [2, 1])).toBeUndefined();
+      const but = (x: number, y: number) => past(x) && !(x === 160 && y === 96);
+      expect(hopLanding({ walk: flat, shut: but, discs: [] }, near, [1, 0], [2, 1])).toEqual([160, 96]);
+    });
+
+    test('a small plant between her and the free ground is no wall, a trunk is', () => {
+      const shutMiddle = (x: number, y: number) => x === 160 && y === 96;
+      const plant = foot(118, 96, 4, 118);
+      expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [plant] }, from, [1, 0], [2, 1])).toEqual([154, 96]);
+      expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [foot(118, 96, 4)] }, from, [1, 0], [2, 1])).toBeUndefined();
+    });
+
+    test('over one tile of water she lands on the free ground of a bank whose middle is drawn on', () => {
+      const water: Open = (x) => x !== 2;
+      const shutMiddle = (x: number, y: number) => x === 224 && y === 96;
+      expect(hopLanding({ walk: water, shut: shutMiddle, discs: [] }, [96 + 8, 96], [1, 0], [3, 1])).toEqual([232, 96]);
+    });
+  });
 
   test('a wall, a tree or deep water ahead is refused as before', () => {
     const walk = walkRule();

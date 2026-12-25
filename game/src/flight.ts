@@ -34,7 +34,7 @@ export interface Flight {
 
 /** The step (art px) between two landings looked at along the line. */
 const LOOK = 4;
-/** The shortest flight taken when something stands in the way, as a share of the whole: under it a jump is a twitch, and there is nothing to land on. */
+/** The shortest flight or hop taken when something stands in the way, as a share of the whole: under it a jump is a twitch, and there is nothing to land on. */
 const SHORTEST = 0.5;
 /** The longest flight over a drawn line (a fence's feet, a log), art px: a tile and the foot's width, as a jump from standing crosses it. */
 const OVER_LINE = ART_PX + 2 * FOOT_RADIUS;
@@ -110,7 +110,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * Where a jump from standing sets her down on `tile`, the one the key aims at: straight ahead of her body, a tile on (two over water), or the nearest free place
  * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here, or on
  * from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor beyond a line that the hop to the middle does not cross. With no
- * such place the clear middle itself; undefined when that lies on something drawn.
+ * such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle itself; undefined when that lies on something drawn.
  */
 export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
@@ -120,14 +120,17 @@ export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, fro
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < 2 * OVER_WATER && Math.abs(d.y - from[1]) < 2 * OVER_WATER);
   const middle: Point = [(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX];
   const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
-  const ahead = lineFrom(from, way, g.walk, near);
+  // a small plant's foot is leaned past, as on a walk; the water she flies over is no wall to the line, its drawn edges are
+  const stops = near.filter((d) => d.lean === undefined);
+  const over: Open = (x, y, at) => (tiles > 1 && x === start[0] + way[0] && y === start[1] + way[1]) || g.walk(x, y, at);
+  const ahead = lineFrom(from, way, over, stops);
   const on = (at: Point): boolean => {
     if (!clear) return false;
     const [dx, dy] = [clear[0] - at[0], clear[1] - at[1]];
     const far = Math.hypot(dx, dy);
-    return far === 0 || lineFrom(at, [dx / far, dy / far], g.walk, near)(far);
+    return far === 0 || lineFrom(at, [dx / far, dy / far], g.walk, stops)(far);
   };
-  for (let off = 0; off < ART_PX; off += LOOK) {
+  for (let off = 0; off <= whole * (1 - SHORTEST); off += LOOK) {
     for (const far of off === 0 ? [whole] : [whole - off, whole + off]) {
       const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
       const [x, y] = tileOf(to);
