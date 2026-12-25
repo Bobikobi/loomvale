@@ -24,11 +24,10 @@ const read = (ref: string): Foot | undefined => {
   for (let y = 0; y < info.h; y++) data.set(png.data.subarray(y * png.width * 4, (y * png.width + info.w) * 4), y * info.w * 4);
   return footOf(data, info.w, info.h, 4 / info.density!);
 };
-const L = (pts: [number, number][]): BlockLine => ({ id: 'cand', kind: 'shut ground', height: 2, until: 'core/arch-way', why: '', pts }) as BlockLine;
+const L = (pts: [number, number][]): BlockLine => ({ id: 'cand', kind: 'shut ground', height: 2, why: '', pts }) as BlockLine;
 const CANDS: [string, BlockLine[]][] = [
   ['none', []],
-  ['A', [L([[1246, 666], [1300, 690]])]], ['B', [L([[1230, 662], [1306, 700]])]], ['C', [L([[1256, 668], [1300, 684]])]], ['D', [L([[1240, 664], [1306, 694]])]],
-  ['E', [L([[1246, 666], [1306, 698], [1318, 706]])]], ['F', [L([[1210, 660], [1306, 698], [1322, 708]])]], ['G', [L([[1190, 660], [1310, 706]])]],
+  ['H', [L([[1256, 668], [1300, 684], [1322, 682]])]], ['I', [L([[1256, 668], [1300, 684], [1325, 684]])]], ['J', [L([[1246, 666], [1300, 688], [1325, 684]])]], ['K', [L([[1256, 668], [1296, 682], [1308, 690], [1325, 684]])]],
 ];
 test('rig', () => {
   const st = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0); if (!st.ok) throw new Error(st.error);
@@ -44,6 +43,8 @@ test('rig', () => {
       return { near, outline: w.outline };
     });
     if (!restored.length) out.push(`NOOK post discs ${JSON.stringify(lands[0]!.near.filter((d) => d.front !== undefined && d.x > 1330 && d.x < 1480 && d.y > 690 && d.y < 760).map((d) => [d.x, d.y, d.r].map((v) => +v.toFixed(1))))}`);
+    const cells = lands.map((l) => { const seen = new Set<string>(['1180,720']); const q: [number, number][] = [[1180, 720]]; for (let h = 0; h < q.length; h++) { const [x, y] = q[h]!; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as const) { const k = `${x + dx},${y + dy}`; if (seen.has(k) || x + dx < 1090 || x + dx > 1800 || y + dy < 450 || y + dy > 1050 || !boxFree(x + dx, y + dy, open, l.near)) continue; seen.add(k); q.push([x + dx, y + dy]); } } let shutIn = 0; const at: string[] = []; for (let x = 1290; x <= 1420; x += 2) for (let y = 690; y <= 760; y += 2) if (!seen.has(`${x},${y}`) && boxFree(x, y, open, l.near)) { shutIn++; if (at.length < 4) at.push(`${x},${y}`); } return { seen, shutIn, at }; });
+    cells.forEach((c, k) => { const gone = [...cells[0]!.seen].filter((q) => !c.seen.has(q)).map((q) => q.split(',').map(Number) as [number, number]); out.push(`NOOK arch ${restored.length ? 'open' : 'shut'} cells ${CANDS[k]![0]}: ${c.seen.size}, gone ${gone.length} x ${Math.min(...gone.map((g) => g[0]))}-${Math.max(...gone.map((g) => g[0]))} y ${Math.min(...gone.map((g) => g[1]))}-${Math.max(...gone.map((g) => g[1]))}; free but shut in ${c.shutIn} ${c.at.join(' ')}`); });
     const go = (l: (typeof lands)[number], x: number, y: number, d: readonly [number, number], ms: number) => { const w = new Walker(); (w as never as { outline: unknown }).outline = l.outline; w.x = x; w.y = y; for (let f = 0; f < 240; f++) w.frame(d, 1000 / 60, ms, open, l.near); return [Math.round(w.x), Math.round(w.y)] as const; };
     for (const ms of [364, 182]) for (const [name, d, sx, sy, pass] of [
       ['in E', [1, 0], [1180, 1392], [706, 745], (e) => e[0] > 1450], ['in SE', [1, 1], [1180, 1392], [706, 740], (e) => e[1] > 790], ['in NE', [1, -1], [1180, 1392], [706, 800], (e) => e[0] > 1450],
