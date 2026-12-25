@@ -11,6 +11,7 @@ import {
   AUTO_SETTINGS, autoCapLabel, autoQualityLabel, clearSettings, motionReduced, phoneAsksReducedMotion, resolve, richOf, writeSettings,
   type Effective, type Settings, type SettingsStorage,
 } from './settings';
+import type { WalkPace } from './walkfeel';
 
 /** The page's root, as far as settings touch it. */
 export interface Root {
@@ -33,6 +34,8 @@ export interface Host {
   root: Root;
   /** the page named its ?rich= groups: the preset does not override them */
   richFromUrl: boolean;
+  /** hands the walk's pace to the controls; absent on a page that offers no choice of it (the 3D door) */
+  walk?: (pace: WalkPace) => void;
 }
 
 export class SettingsApplier {
@@ -40,6 +43,11 @@ export class SettingsApplier {
 
   get settings(): Settings {
     return this.host.perf.settings;
+  }
+
+  /** Whether this page offers the walk's pace. */
+  get offersWalk(): boolean {
+    return this.host.walk !== undefined;
   }
 
   /** Changes some fields: kept, then applied at once. */
@@ -65,7 +73,7 @@ export class SettingsApplier {
   }
 
   private take(next: Settings, keep: boolean): Settings {
-    const { perf, game, applyGraphics, storage, root, richFromUrl } = this.host;
+    const { perf, game, applyGraphics, storage, root, richFromUrl, walk } = this.host;
     perf.settings = next;
     if (keep) writeSettings(storage, next);
     if (game) applyCap(game, perf);
@@ -75,6 +83,7 @@ export class SettingsApplier {
     }
     if (!richFromUrl) Object.assign(RICH, richOf(perf.effective.quality, motionReduced(next, phoneAsksReducedMotion())));
     applyDisplay(root, next);
+    walk?.(next.walkPace);
     return next;
   }
 }

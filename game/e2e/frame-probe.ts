@@ -45,9 +45,9 @@ export async function serve(dist: string): Promise<{ server: Server; url: string
   });
 }
 
-/** From the title to a woken character in a pocket (the seed draws it), the name cut, every box tapped away. */
+/** From the title to a woken character in a pocket (the seed draws it), the name cut, every box tapped away. At the brisk pace, so every measure walks the ground its base walked; `extraQuery` may name another (`&pace=calm`), the first one named counts. */
 export async function wake(page: Page, url: string, pocket: WakePocket = 'core/west-bank', extraQuery = '', race = 'Human'): Promise<void> {
-  await page.goto(`${url}?debug${seedQuery(pocket)}${extraQuery}`);
+  await page.goto(`${url}?debug${seedQuery(pocket)}${extraQuery}&pace=brisk`);
   await page.waitFor(`!!document.querySelector('.title-screen button')`, 'the title screen', 60_000);
   await page.tap('.title-screen button', 'New game');
   const choice = await page.waitFor<string>(

@@ -15,6 +15,7 @@ import { Session } from './session';
 import { paintedOff, paintedQuery } from './trial';
 import { hasWebGL } from './ui/notice';
 import { UI } from './ui/ui';
+import { walkPaceOf } from './walkfeel';
 import './style.css';
 
 // the boot's steps as marks a measure reads (game/e2e/stream.ts): where a phone's first minute goes
@@ -45,6 +46,7 @@ async function mountTrial(): Promise<void> {
 }
 const perf = startPerf(query, settingsStorage());
 applyDisplay(document.documentElement, perf.settings);
+app.controls.setWalkPace(walkPaceOf(query, perf.settings.walkPace));
 /** The title and, behind it, the game. */
 function start(): void {
   // the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow

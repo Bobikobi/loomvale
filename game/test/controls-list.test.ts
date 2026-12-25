@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { KEY_BUTTON, KEY_DIR, WALK_TOGGLE_KEY, type Button } from '../src/input';
-import { CONTROLS } from '../src/ui/controls-list';
+import { CONTROLS, controlsFor } from '../src/ui/controls-list';
 
 const SRC = fileURLToPath(new URL('../src', import.meta.url));
 
@@ -36,5 +36,15 @@ describe('the Controls page', () => {
     expect([...codes], 'the read finds the keys outside the tables').toEqual(expect.arrayContaining(['KeyP', 'Escape', 'ShiftLeft']));
     const all = CONTROLS.map(([, keys]) => keys).join('\n');
     expect([...codes].filter((c) => !says(all, written(c)))).toEqual([]);
+  });
+
+  test('in the calm way it says what goes faster, and names the same keys; a page with no choice of pace keeps the list', () => {
+    const calm = controlsFor('calm');
+    expect(calm.map(([k]) => k)).toEqual(CONTROLS.map(([k]) => ({ 'Slow walk': 'Go faster', Run: 'Brisk walk' })[k] ?? k));
+    const of = (name: string) => calm.find(([k]) => k === name)![1];
+    expect(says(of('Go faster'), 'Shift')).toBe(true);
+    expect(says(of('Brisk walk'), WALK_TOGGLE_KEY)).toBe(true);
+    expect(controlsFor('brisk')).toBe(CONTROLS);
+    expect(controlsFor(undefined)).toBe(CONTROLS);
   });
 });

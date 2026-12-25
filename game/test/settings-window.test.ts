@@ -323,6 +323,19 @@ describe('the Controls section', () => {
     expect(selected?.className.split(' ')).toContain('on');
     expect(selected?.attributes['aria-checked']).toBe('true');
   });
+
+  it('offers the walk where the page has a choice of it, with no touch controls too, and hands it to the controls at once', () => {
+    miniDom();
+    const t = setup();
+    const walk = vi.fn();
+    (t.apply as unknown as { host: { walk?: unknown } }).host.walk = walk;
+    const body = settingsBody(t.apply, undefined, undefined, false) as unknown as MiniElement;
+    expect(elements(body).map((el) => el.textContent)).not.toContain('Stick side');
+    expect(t.apply.settings.walkPace).toBe('calm');
+    elements(body).find((el) => el.tagName === 'button' && el.textContent === 'Brisk')!.click();
+    expect(walk).toHaveBeenCalledWith('brisk');
+    expect(t.apply.settings.walkPace).toBe('brisk');
+  });
 });
 
 describe('the window keeps the floor at every text size (G29)', () => {

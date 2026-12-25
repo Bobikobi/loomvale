@@ -177,7 +177,7 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, hasCalmWalk, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -807,7 +807,7 @@ export class WorldScene extends Phaser.Scene {
   /** the room door that is open now (painted-doors.ts): from the push into it until she has come out and stepped off the doorstep */
   private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
   /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
-  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number } | undefined;
+  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number; gait?: Gait } | undefined;
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -3515,6 +3515,7 @@ export class WorldScene extends Phaser.Scene {
     }
     // her own standing and walking sheets first, then every other clip
     if (app.painted) this.askSheets(figureSheets(this.b, session.state, window.location.search));
+    app.controls.setCalmDrawn(hasCalmWalk(this.b.sprites as ClipSprites, session.state.player.race));
     this.loadClips(session.state.player.race);
     // and the light maps of the sheets she stands and walks on, a few steps a frame from now (`askNormals`)
     if (app.painted) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).ahead(litSheets(this.b, session.state, window.location.search));
@@ -8306,7 +8307,8 @@ export class WorldScene extends Phaser.Scene {
     const w = this.doorWalk!;
     if (w.total === undefined) {
       w.total = Math.abs(w.x - this.body.x) + Math.abs(w.y - this.body.y);
-      const walk = (w.total * gaitStepMs(this.b, s.state, 'walk')) / ART_PX;
+      w.gait = app.controls.easyGait();
+      const walk = (w.total * gaitStepMs(this.b, s.state, w.gait)) / ART_PX;
       w.rate = w.total / Math.max(walk, OPEN_MS + DOOR_BEAT_MS);
     }
     let reach = ((w.rate ?? 0) * delta);
@@ -8341,7 +8343,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.body.walked += (w.rate ?? 0) * delta;
     this.body.moving = true;
-    this.gaitNow = 'walk';
+    this.gaitNow = w.gait ?? 'walk';
     this.drawBody();
     this.walkFrame();
   }

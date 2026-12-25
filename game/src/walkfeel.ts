@@ -19,6 +19,19 @@ export function walkMode(query: string): WalkMode {
 }
 
 /**
+ * How she goes with nothing asked but a direction (the owner, 25.12: the walk is what she does by herself). `calm`: the slow walk, and Shift or the stick pushed fully is the normal pace.
+ * `brisk`: the normal pace, and Shift or the stick pushed fully is the run. A setting, and `?pace=calm|brisk` for one page.
+ */
+export type WalkPace = 'calm' | 'brisk';
+export const WALK_PACES: readonly WalkPace[] = ['calm', 'brisk'];
+
+/** The pace of a page: the one its address names, else the player's setting. */
+export function walkPaceOf(query: string, chosen: WalkPace): WalkPace {
+  const named = new URLSearchParams(query).get('pace');
+  return WALK_PACES.find((p) => p === named) ?? chosen;
+}
+
+/**
  * The stick's length (0 to 1, `stickFrom`) at which the walk becomes a run, and the length it drops back to a walk at: a
  * little lower, so a thumb resting on the boundary does not chatter between the two. On the phone's ring of 101 px (0.26 of
  * a 390 px screen) the stick reads from 12 px to 40 px of push: a run from 35 px up, a walk back below 32 px.
@@ -52,12 +65,14 @@ export interface Ask {
 /**
  * The gait and the share of its pace for a stick `length` pushed (0 to 1), `running` being whether the last frame ran (the
  * hysteresis). Sneak scales with the push, Shift asks for a full run, and the first band scales up to a full slow walk.
+ * `fast` is what the full push and Shift give: the run, or in the calm way (`WalkPace`) a gentler gait, and then the slow walk fills the whole band under it.
  */
-export function stickGait(length: number, running: boolean, sneaking: boolean, shift = false): { gait: Gait; share: number } {
+export function stickGait(length: number, running: boolean, sneaking: boolean, shift = false, fast: Gait = 'run', calm = false): { gait: Gait; share: number } {
   const l = Math.max(0, Math.min(1, length));
   if (sneaking) return { gait: 'sneak', share: l };
-  if (shift) return { gait: 'run', share: 1 };
-  if (running ? l >= RUN_LEAVE : l >= RUN_ENTER) return { gait: 'run', share: 1 };
+  if (shift) return { gait: fast, share: 1 };
+  if (running ? l >= RUN_LEAVE : l >= RUN_ENTER) return { gait: fast, share: 1 };
+  if (calm) return { gait: 'slow_walk', share: Math.min(1, l / WALK_ENTER) };
   if (l < WALK_ENTER) return { gait: 'slow_walk', share: l / WALK_ENTER };
   return { gait: 'walk', share: 1 };
 }

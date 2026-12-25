@@ -299,6 +299,11 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   return { ...found, frame: runFrame(walked, cycle, found.frames) };
 }
 
+/** Whether a race has its calm walk drawn from every side. One that has none would go the slow pace on its jog. */
+export function hasCalmWalk(sprites: ClipSprites, race: string): boolean {
+  return (['left', 'down', 'up'] as const).every((dir) => clipFor(sprites, 'slow_walk', race, dir) !== undefined);
+}
+
 /** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
 export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
   const verbs = new Set<string>(Object.values(GAIT_VERB));

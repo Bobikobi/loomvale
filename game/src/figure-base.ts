@@ -2,7 +2,7 @@
  * The painted figure rests on the idle of its effective look, or on the race's base body B (DECISIONS 2026-11-28).
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
-import type { Bundle, PublicState } from '@game/kernel';
+import type { Bundle, Gait, PublicState } from '@game/kernel';
 import { type ClipSprites, clipFor, gaitPose, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { poseSheet, wornSetSheet } from './walking';
@@ -74,7 +74,8 @@ const FACINGS: readonly Dir[] = ['down', 'left', 'right', 'up'];
  */
 export function figureSheets(bundle: Bundle, state: PublicState, search: string): string[] {
   const keys = FACINGS.map((dir) => restSheet(bundle, state, dir, search, (key) => key in bundle.sprites)?.key);
-  if (isBaseFigure(bundle, state, search)) keys.push(...FACINGS.map((dir) => clipFor(bundle.sprites as ClipSprites, 'jog', state.player.race, dir)?.key));
+  // both walks: the calm one she sets off in, where the race has it, and the normal pace
+  if (isBaseFigure(bundle, state, search)) for (const verb of ['slow_walk', 'jog'] as const) keys.push(...FACINGS.map((dir) => clipFor(bundle.sprites as ClipSprites, verb, state.player.race, dir)?.key));
   return [...new Set(keys.filter((key) => key !== undefined))];
 }
 
@@ -94,10 +95,10 @@ export function litSheets(bundle: Bundle, state: PublicState, search: string): s
 
 /** The figure as it shows in a room, by the valley's own rule: the look's idle standing, the race's walk at the distance walked. Undefined where only a walk sheet can show (a set or a look with no such sheet, or one not here). */
 export function roomFigure(
-  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean, at: { moving: boolean; walked: number; now: number },
+  bundle: Bundle, state: PublicState, facing: Dir, search: string, available: (key: string) => boolean, at: { moving: boolean; walked: number; now: number; gait?: Gait },
 ): { key: string; frame: number; flip: boolean } | undefined {
   if (at.moving) {
-    const walk = isBaseFigure(bundle, state, search) ? gaitPose(bundle.sprites as ClipSprites, 'walk', state.player.race, facing, at.walked) : undefined;
+    const walk = isBaseFigure(bundle, state, search) ? gaitPose(bundle.sprites as ClipSprites, at.gait ?? 'walk', state.player.race, facing, at.walked) : undefined;
     return walk && available(walk.key) ? { key: walk.key, frame: walk.frame, flip: walk.flip } : undefined;
   }
   const rest = restSheet(bundle, state, facing, search, available);
