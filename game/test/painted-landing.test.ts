@@ -188,6 +188,7 @@ describe('a jump from standing comes down on free ground', () => {
     const refused: string[] = [];
     const into: string[] = [];
     const cutOff: string[] = [];
+    const all: string[] = [];
     for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
       const at = tileOf(x, y);
       if (!stands(at[0], at[1]) || !free(x, y)) continue;
@@ -197,6 +198,7 @@ describe('a jump from standing comes down on free ground', () => {
         const aimed = aim(at, way[0]);
         const before = aimed && !shut(aimed[0], aimed[1]) ? ([mid(aimed[0]), mid(aimed[1])] as const) : undefined;
         const press = `${x},${y} ${way[0]}`;
+        all.push(`${press} ${to?.join() ?? '-'}`);
         if (to && inBlock(to[0], to[1])) into.push(press);
         // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall or a post; over water or between levels, the jump back takes her home
         const same = to && before && to[0] === before[0] && to[1] === before[1];
@@ -207,6 +209,8 @@ describe('a jump from standing comes down on free ground', () => {
         if (!to) refused.push(press);
       }
     }
+    console.log(`REF ${JSON.stringify(refused)}`);
+    for (let i = 0; i < all.length; i += 400) console.log(`ALL ${JSON.stringify(all.slice(i, i + 400))}`);
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
     // the case is still there to be judged: 925 presses from 833 of 10149 places on 25.12
