@@ -200,14 +200,14 @@ test('the wind bed is silent under a passing gust, and on a calm or ordinary day
 
 test('a house takes the wind down and dulls it at once, though the gust stands still, and gives it back outside', async () => {
   const { sound, windOut, windBand } = await startAudio();
-  sound.weather(0, 0.8, false);
+  sound.weather(0, 1, false);
   const open = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
-  sound.weather(0, 0.8, true);
+  sound.weather(0, 1, true);
   const inside = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
   expect(inside.gain).toBeGreaterThan(0);
   expect(inside.gain).toBeLessThan(open.gain * 0.6);
   expect(inside.band).toBeLessThan(open.band / 1.5);
-  sound.weather(0, 0.8, false);
+  sound.weather(0, 1, false);
   expect(windOut.gain.targets.at(-1)!.value).toBe(open.gain);
   expect(windBand.frequency.targets.at(-1)!.value).toBe(open.band);
 });
