@@ -3,10 +3,10 @@
  "scene": "valley-v1",
  "why": "Every solid-looking thing with nothing of its own to stop a body: painted into the ground picture (ground) or a cut piece with no foot (pieces). Each names its line in valley-v1.blocks.json or the reason it has none. A changed ground picture or piece has to be looked over again: painted-solids.test.ts.",
  "groundRead": {
-  "tiles/ground-0-0.webp": "322d26ac6085",
-  "tiles/ground-0-1.webp": "ee477f12c7e0",
-  "tiles/ground-1-0.webp": "b1735cc194ce",
-  "tiles/ground-1-1.webp": "48f43e601c16"
+  "tiles/ground-0-0.webp": "d3c3dd4b9e3b",
+  "tiles/ground-0-1.webp": "c90d93f9cf06",
+  "tiles/ground-1-0.webp": "770186e888e5",
+  "tiles/ground-1-1.webp": "e935324c013f"
  },
  "ground": [
   {
@@ -116,6 +116,10 @@
   {
    "at": [1360, 735],
    "line": "ruin-ring"
+  },
+  {
+   "at": [768, 225],
+   "reason": "a low ledge, the way from the meadow into the town: stepped over"
   },
   {
    "at": [870, 1497],
