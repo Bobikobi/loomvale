@@ -240,23 +240,23 @@
     },
     {
       "path": "tiles/still-field.png",
-      "bytes": 18806,
-      "sha256": "c01737a1c2759366d53e8e34f0f099b54b5fa4555801c268a5631430de7943c8"
+      "bytes": 67306,
+      "sha256": "7e4f58c821daf94b131897a53d0bed997c1fab52a56aabed6a7085718d7fe39c"
     },
     {
       "path": "tiles/still-ramp.png",
-      "bytes": 15550,
-      "sha256": "f3ad70d6252f37ac246b87b6772eb91909858b9f46ae998e23f2156ec105c647"
+      "bytes": 23531,
+      "sha256": "99675682a4bd2685729a7edfc448db2317a2df6ab5b452c6710ff15f262602f4"
     },
     {
       "path": "tiles/still-tone-0-0.png",
-      "bytes": 96094,
-      "sha256": "aaefad7ba2099b78710ef349993a00a3448594b8441d4c670694e9e57840584f"
+      "bytes": 74610,
+      "sha256": "cf44c9e2501af81949fe282d4b5a54dbc7eb185bd9ddc2f8edc234e2f629508a"
     },
     {
       "path": "tiles/still-tone-0-1.png",
-      "bytes": 132090,
-      "sha256": "0a65360b3ea976f3c024d5ef127fa756e46476b10238dbf57ed3e5056429b66b"
+      "bytes": 111099,
+      "sha256": "a6146280909f203d07b6098947fdad9d6f1cabd4ddc67d486bc13059e19e5b04"
     },
     {
       "path": "tiles/still-tone-1-0.png",
