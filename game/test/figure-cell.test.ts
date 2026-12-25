@@ -15,6 +15,7 @@ vi.mock('../src/kitart', async (load) => ({ ...(await load<object>()), standingR
 import { readPng } from '../../tools/src/pngcache';
 import { SOLE_BELOW_BOTTOM, bottomRow, standSole, topRow } from '../src/contact';
 import { glowRow, wordRow } from '../src/figure-cell';
+import { TORCH_PREFIX } from '../src/held-torch';
 import { PaintedMount } from '../src/painted';
 import { clipLay, standingBodyOf } from '../src/room-native';
 import { whole } from '../src/torch-compose';
