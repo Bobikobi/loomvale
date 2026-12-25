@@ -223,11 +223,11 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
 /**
  * The row (art px, the lowest one) that the things with a named row (`front`) a body stands before sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
  * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
- * She stands before one when she is south of its circle, or beside it with her soles past its row.
+ * She stands before one with her soles past its row; before a kit piece (it has a `sill`) also from the moment she is south of its circle.
  */
-export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number }[], halfW: number, reach: number, soles: number): number {
+export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; sill?: Sill }[], halfW: number, reach: number, soles: number): number {
   let row = -Infinity;
-  for (const d of discs) if (d.front !== undefined && (y > d.y || y + soles > d.front) && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.max(row, d.front);
+  for (const d of discs) if (d.front !== undefined && (y + soles > d.front || (d.sill && y > d.y)) && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.max(row, d.front);
   return row;
 }
 
