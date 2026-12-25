@@ -73,6 +73,9 @@ const trunks = trunkDiscsOf([...(painted('valley-v1.woods.json').trees as { x: n
 /** Shut by a wall, the water, a drop or the next piece; all of them were so when a piece still stopped her 26 art px too far down. */
 const SHUT_BEHIND = [
   'core/founder at 19,6',
+  // the ruin's round of stones stands against both posts
+  'core/arch-bowl-west at 21,11',
+  'core/arch-bowl-east at 22,11',
   'core/base-kit:props/dead_tree at 1,21',
   'core/base-kit:props/rubble at 3,22',
   'ceosisrael/glade-figs#0 at 1,11',
