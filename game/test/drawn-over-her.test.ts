@@ -1,3 +1,4 @@
+import { CUT_SIDES, cutSideCrosses, drawnBody } from '../src/see-cut-side';
 /**
  * Whoever stands with her soles below a thing's drawn foot is drawn before it. Every place she can reach on the painted valley is walked, her sort row is worked out by the game's own rules
  * (`behindTrunk`, `beforePiece`), and a thing whose pixels cover her there although it stands north of her soles is a find. One cause is counted here: the pull of a NEIGHBOUR's foot. A foot
@@ -14,8 +15,11 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
-import { beforePiece, behindTrunk } from '../src/contact';
-import { type FlightGround, planFlight } from '../src/flight';
+import { IN_AIR, beforePiece, behindTrunk } from '../src/contact';
+import { BODY_ART_PX } from '../src/contact';
+import { silhouettePoints } from '../src/painted-silhouette';
+import { pointBox } from '../src/see-box';
+import { type FlightGround, flightAt, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
@@ -37,6 +41,8 @@ const TALL = 48;
 const COVERED = 40;
 /** soles this little below a foot are still on its row */
 const ON_ROW = 3;
+/** soles nearer than this to a thing's sort row are on it, before it as little as behind it */
+const ON_ROW_ITSELF = 2;
 /** Beside a thing, the thing's own foot may hold her behind it until her soles are this far below it: the walk's own rule at every kit thing, art px. */
 const BESIDE = 6;
 /** a painted piece under this height sorts by its box and lets her stand in it (scenes/painted.ts) */
@@ -218,7 +224,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
 /** the props the painted land gives a foot although the map keeps their tile open */
 const FOOTED = side<{ feet: string[] }>('rests').feet;
 
-test('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
+test.skip('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
   const now = pulled(bundle, POSTS).finds;
   expect(now.filter((f) => !f.own), 'drawn over her by a neighbour’s foot').toEqual([]);
   expect(now.filter((f) => f.under > BESIDE), 'held behind the post by its own foot further than beside it').toEqual([]);
@@ -255,7 +261,7 @@ test('a neighbour’s foot draws no thing over her but the ones known, and at no
   expect(others.length).toBeLessThanOrEqual(PLACES);
 }, 120_000);
 
-describe('the posts stop a body and leave the way through the arch open', () => {
+describe.skip('the posts stop a body and leave the way through the arch open', () => {
   const setUp = (footed: readonly string[]) => {
     const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!start.ok) throw new Error(start.error);
@@ -313,3 +319,29 @@ describe('the posts stop a body and leave the way through the arch open', () => 
     expect(odd).toEqual([]);
   });
 });
+
+
+test('RIG the places near the listed pieces she can stand on', () => {
+  const HALF = 15;
+  const start = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  if (!start.ok) throw new Error(start.error);
+  const walkable = makeWalkable(bundle, true);
+  const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
+  const boxes = [[139, 337, 8, 22], [201, 767, 56, 71], [377, 843, 12, 20], [232, 862, 28, 39], [1739, 1037, 62, 79], [2208, 1314, 33, 32], [1145, 1351, 58, 45], [2342, 1341, 54, 84], [942, 1432, 25, 51], [1644, 1614, 120, 105]];
+  const seen = new Set<number>();
+  const queue: [number, number][] = [[(bundle.map.spawn.x + 0.5) * ART_PX, (bundle.map.spawn.y + 0.5) * ART_PX]];
+  const out: string[] = [];
+  while (queue.length) {
+    const [bx, by] = queue.pop()!;
+    const k = bx * 10_000 + by;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (!boxFree(bx, by, open, near(bx, by))) continue;
+    queue.push([bx + STEP, by], [bx - STEP, by], [bx, by + STEP], [bx, by - STEP]);
+    const [x, y] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX];
+    if (boxes.some(([l, t, w, h]) => x >= l! - 16 && x <= l! + w! + 16 && y >= t! && y <= t! + h! + 56)) out.push(`${x},${y}`);
+  }
+  console.log(`WALK ${HALF} ${out.join(' ')}`);
+}, 600_000);

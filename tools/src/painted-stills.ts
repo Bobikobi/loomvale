@@ -234,6 +234,68 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
   return Number(litSoFar.split(' ')[0] || 0);
 }
 
+/** RIG: every place on a 4 px grid where a listed piece's box meets her body, asked of the running game. */
+const RIG_BOXES: [string, number, number, number, number][] = [
+  ['3efb90a5a6ff', 139, 337, 8, 22], ['88b4373c7400', 201, 767, 56, 71], ['479bcab0c1ef', 377, 843, 12, 20], ['589dca75aba3', 232, 862, 28, 39], ['bafd128a87b2', 1739, 1037, 62, 79],
+  ['5b1019c5bcea', 2208, 1314, 33, 32], ['ae0c9a7838a0', 1145, 1351, 58, 45], ['743b9bd96d4a', 2342, 1341, 54, 84], ['6800b6377f8e', 942, 1432, 25, 51], ['692a7ed257e8', 1644, 1614, 120, 105],
+];
+const RIG_ASK = `window.__ask = (box, from, to, cx, cy) => {
+  const m = window.__painted, w = window.__game.world, p = w.player, A = 4, off = 64;
+  const [id, x0, y0, bw, bh] = box;
+  const k = m.spriteObj.findIndex((o) => Math.abs(o.x0 - x0) < 2 && Math.abs(o.y0 - y0) < 2 && o.w === bw && o.h === bh);
+  if (k < 0) return 'no such piece';
+  const s = m.sprites[k], o = m.spriteObj[k];
+  const list = [];
+  for (let y = Math.ceil(y0 / 4) * 4; y <= y0 + bh + 52; y += 4) for (let x = Math.ceil((x0 - 12) / 4) * 4; x <= x0 + bw + 12; x += 4) if (cx === undefined || (x === cx && y === cy)) list.push([x, y]);
+  const img = p.frame.source.image, f = p.frame, c = document.createElement('canvas');
+  c.width = f.cutWidth; c.height = f.cutHeight;
+  const g = c.getContext('2d'); g.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+  const fa = g.getImageData(0, 0, c.width, c.height).data;
+  const fig = (X, Y) => { const u = Math.floor(((X / A - p.x) / p.displayWidth + p.originX) * c.width), v = Math.floor(((Y / A - p.y) / p.displayHeight + p.originY) * c.height); return u >= 0 && v >= 0 && u < c.width && v < c.height && fa[(v * c.width + u) * 4 + 3] > 127; };
+  const clear = () => { for (const q of [...m.seeMasks.keys()]) m.dropSeeMask(q); if (m.hidden) m.hidden.now = false; };
+  const step = () => { m.stepSeats(); m.standStep(); m.stepLow(); m.stepSeeThrough(1000); m.stepFront(); if (m.hidden) m.hidden.settle(m.figPts); };
+  const was = [w.body.x, w.body.y], rows = [];
+  for (const [x, y] of list.slice(from, to)) {
+    w.body.x = x + off; w.body.y = y + 20; w.drawBody();
+    const ks = [], hid = [];
+    for (const mode of [0, 1, 2]) {
+      globalThis.__mode = mode; clear();
+      for (let i = 0; i < 4; i++) step();
+      const q = m.seeMasks.get(s);
+      ks.push(q ? +q.k.toFixed(2) : 0); hid.push(m.hidden && m.hidden.now ? 1 : 0);
+    }
+    const L = (s.x - s.displayWidth * s.originX + (s.displayWidth - o.w / A) / 2) * A, T = (s.y - s.displayHeight * s.originY) * A;
+    let l = 0, r = 0;
+    for (let j = 0; j < o.h; j++) {
+      if (m.alphaAt(o, j, 0) > 0 && fig(L + 0.5, T + j + 0.5) && fig(L - 0.5, T + j + 0.5)) l++;
+      if (m.alphaAt(o, j, o.w - 1) > 0 && fig(L + o.w - 0.5, T + j + 0.5) && fig(L + o.w + 0.5, T + j + 0.5)) r++;
+    }
+    const over = s.visible && s.alpha > 0 && s.depth > p.depth ? 1 : 0;
+    const row = [x, y, over, Math.max(l, r), ks[0], ks[1], ks[2], hid[0]];
+    if (cx !== undefined) row.push({ i: o.i, id: m.pictureIds && m.pictureIds.pieces[o.i], cut: !!(m.cutSides && m.cutSides.get(o.i)), vis: s.visible, alpha: s.alpha, d: [s.depth, p.depth], L, T, dw: s.displayWidth * A, w: o.w, h: o.h, px: p.x * A, py: p.y * A, foot: m.sortFoot(p) * A, cap: w.sortCap, fk: m.figScale(p), pts: m.figPts.length, mesh: !!(m.meshes && m.meshes.get(s)), stand: [...m.stand.shown()].some((n) => n.o.i === o.i), sees: m.standSee.get(o.i), low: m.lowList && m.lowList.length, frame: p.frame.name, tex: p.texture.key,
+      others: m.sprites.map((q, n) => [q, m.spriteObj[n]]).filter(([q, n]) => q.visible && q.depth > p.depth && (n.x0 < x + 12 && n.x0 + n.w > x - 12 && n.y0 < y && n.y0 + n.h > y - 52)).map(([, n]) => [n.i, n.x0, n.y0, n.w, n.h, n.kind]) });
+    rows.push(row);
+  }
+  globalThis.__mode = 0; clear();
+  w.body.x = was[0]; w.body.y = was[1]; w.drawBody();
+  return JSON.stringify({ total: list.length, rows });
+}, 1`;
+async function rigAsk(page: Page, s: Still): Promise<void> {
+  await page.eval(RIG_ASK);
+  const X = s.body![0] * 64 - 64, Y = s.body![1] * 64 - 20;
+  for (const b of RIG_BOXES) {
+    if (Math.abs(b[1] + b[3] / 2 - X) > 250 || Math.abs(b[2] + b[4] / 2 - Y) > 130) continue;
+    if (X >= b[1] - 12 && X <= b[1] + b[3] + 12) console.log(`ASK1 ${b[0]} ${await page.eval<string>(`window.__ask(${JSON.stringify(b)}, 0, 1, ${X}, ${Y})`)}`);
+    for (let at = 0, total = 1; at < total; at += 40) {
+      const got = await page.eval<string>(`window.__ask(${JSON.stringify(b)}, ${at}, ${at + 40})`);
+      if (!got.startsWith('{')) { console.log(`ASK ${b[0]} ${got}`); break; }
+      const { total: all, rows } = JSON.parse(got) as { total: number; rows: unknown[] };
+      total = all;
+      console.log(`ASK ${b[0]} ${all} ${JSON.stringify(rows)}`);
+    }
+  }
+}
+
 async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }> {
   const before = page.errors.length;
   const strange = await page.eval<string | null>(`${JSON.stringify(s.camp)}.find((id) => !window.__game.bundle.camps[id]) ?? null`);
@@ -280,8 +342,9 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
       const stuck = why.startsWith('she stands at') && (await page.eval<boolean>(solidOn(s.at)));
       throw new NotTaken(`${s.name} did not take: ${why}${stuck ? `, a prop stands on ${s.at.join(',')}: stand one tile off` : ''}`);
     }
-    return { png: await shot(page), facts };
+    { const png = await shot(page); return { png, facts }; }
   } finally {
+    try { await rigAsk(page, s); } catch (e) { console.log(`ASK failed ${String(e).slice(0, 600)}`); }
     await page.eval(GO);
   }
 }

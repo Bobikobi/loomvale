@@ -6734,14 +6734,15 @@ export class PaintedMount {
         }
         // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
         // a leaning piece's frame is wider than its art by the lean on each side: the line stands at the art's edge
-        if ((n >= SEE_THROUGH.cover && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), body, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
+        const rm = (globalThis as unknown as { __mode?: number }).__mode ?? 0;   // RIG: 0 the head, 1 the live game's rule for the listed, 2 develop
+        if ((n >= SEE_THROUGH.cover && (this.hidden.now || (rm === 1 && !!cut))) || (rm === 0 && cut && cutWindow(cut, this.seeMasks.has(s), body, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
         if (want === 0) continue;
         m = this.addSeeMask(s, windowSort(o?.kind, o !== undefined && this.notStone.has(o.i)));
         if (!m) continue;
-        m.drawn = !!cut;
+        m.drawn = !!cut && !(globalThis as unknown as { __mode?: number }).__mode;
       }
       m.k = want > m.k ? Math.min(want, m.k + step) : Math.max(want, m.k - step);
       this.seeAmount = Math.max(this.seeAmount, m.k);
