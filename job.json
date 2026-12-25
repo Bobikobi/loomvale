@@ -1,0 +1,13 @@
+{
+  "id": "feat-finer-line-20261225T230039-a594",
+  "kind": "test",
+  "ref": "feat/finer-line",
+  "sha": "221dc5a17f952226aa3c0a4a69e52a93afe5076a",
+  "steps": [
+    "typecheck",
+    "build",
+    "test"
+  ],
+  "files": [],
+  "stage": "handover"
+}
