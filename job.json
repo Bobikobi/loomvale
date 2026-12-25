@@ -1,0 +1,113 @@
+{
+  "id": "feat-race-halo-20261225T230220-40e9",
+  "kind": "stills",
+  "ref": "feat/race-halo",
+  "sha": "5f525943bdf8f227d93ecefad48b01c8c6b8f15f",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "human-person-today",
+        "at": [
+          15,
+          4
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=today",
+          "walker=wenna"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "human-person-fine",
+        "at": [
+          15,
+          4
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=1",
+          "walker=wenna"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "human-person-thin",
+        "at": [
+          15,
+          4
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=0.5",
+          "walker=wenna"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "human-person-none",
+        "at": [
+          15,
+          4
+        ],
+        "hour": "12:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "switches": [
+          "fineline=none",
+          "walker=wenna"
+        ],
+        "hold": [],
+        "moving": false
+      }
+    ]
+  }
+}
