@@ -249,6 +249,7 @@ test('a neighbour’s foot draws no thing over her but the ones known, and at no
   const count = new Map<string, number>();
   for (const f of others) count.set(f.id, (count.get(f.id) ?? 0) + 1);
   const fresh = [...count].filter(([id]) => !KNOWN.includes(id)).map(([id, n]) => `${id}: ${n} places, one at ${others.find((f) => f.id === id)!.at}`);
+  console.log('RUIN ' + JSON.stringify(others.filter((f) => !KNOWN.includes(f.id)).map((f) => f.at)));
   expect(fresh, 'look at each: a foot of its own, or a name on the list').toEqual([]);
   console.log(`${others.length} places at ${count.size} things`);
   expect(KNOWN.filter((id) => !count.has(id)), 'mended: take the name off the list').toEqual([]);
