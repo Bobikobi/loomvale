@@ -29,7 +29,7 @@ import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import { toolsLying } from '../mist';
-import type { GameSession } from '../session-surface';
+import { shownOf, type GameSession } from '../session-surface';
 import {
   activeQuests,
   visibleSteps,
@@ -72,6 +72,7 @@ import {
   openOpeningReview,
   openSearch,
 } from './panels';
+import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
 import { sound, UI_CUE_GAIN } from '../audio';
@@ -176,6 +177,8 @@ export class UI {
   private turned = false;
   /** the line over a view whose picture was lost (`coverView`) */
   private covered: HTMLElement | undefined;
+  /** words that end the page stand over it (`putNotice`): no button reaches anything under them */
+  private ended = false;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -246,7 +249,7 @@ export class UI {
     return this.layers.length > 0 || this.titleOpen;
   }
 
-  /** Opens a panel that reads the state: work under way is taken back first, so it never shows what will not stay. */
+  /** Opens a panel. A unit gathered or dug is taken back first; a craft, a build, a fire's laying, a mend or a dressing waits under it, so a panel reads `shownOf`, never the raw state: it must not show what a step can still take back. */
   private panel(open: () => void): void {
     app.world?.dropWork();
     open();
@@ -367,7 +370,7 @@ export class UI {
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
-    if (this.covered) return true;
+    if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -388,6 +391,8 @@ export class UI {
       if (b === 'a') void this.sail();
       return true;
     }
+    // pressed a moment before the hands are free: the world keeps it and plays it then
+    if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
     else if (b === 'jump') app.world?.jump?.();
     // B held charges a throw (DECISIONS 2026-11-22): released, the stone leaves at the power reached; with none in hand it says so
@@ -442,6 +447,32 @@ export class UI {
     this.failed = true;
     el.classList.add('failed');
     el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
+  }
+
+  /** The browser gives no WebGL (notice.ts): the title's frame says so, and neither New game nor Continue is offered. */
+  noGraphics(): void {
+    this.loadingEl?.remove();
+    this.loadingEl = undefined;
+    this.titleShown = true;
+    this.titleOpen = true;
+    this.root.querySelector('.title-screen')?.remove();
+    document.body.classList.add('at-title');
+    this.putNotice(NO_GRAPHICS, 'Try again');
+  }
+
+  /** The valley's frame threw and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
+  valleyBroke(): void {
+    this.putNotice(app.session?.unsaved ? VALLEY_BROKE_UNSAVED : VALLEY_BROKE, 'Reload');
+  }
+
+  private putNotice(words: string, label: string): void {
+    this.ended = true;
+    app.session?.pause();
+    // whatever was open stays under the words and takes no click, key or focus
+    for (const under of this.root.children) (under as HTMLElement).inert = true;
+    const el = notice(words, label, () => location.reload());
+    this.root.append(el);
+    el.querySelector('button')?.focus();
   }
 
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
@@ -514,7 +545,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -736,7 +767,7 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;

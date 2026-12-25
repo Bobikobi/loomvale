@@ -125,12 +125,12 @@ describe("a sunk piece's ground lip (L16)", () => {
     for (const piece of [...named, ...rests.hearth!.pieces]) expect(known.has(piece), piece).toBe(true);
     // the reader drops nothing of the file as it stands
     const raw = read<Rests>('game/painted/valley-v1.rests.json');
-    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, round: raw.round, hearth: raw.hearth, stands: raw.stands });
+    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, round: raw.round, hearth: raw.hearth, stands: raw.stands, feet: raw.feet });
   });
 
   test('a bad entry is left out on its own and the rest of the file is read; another format or land is not the file', () => {
-    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } };
-    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } });
+    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] }, feet: ['core/y', 7] };
+    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] }, feet: ['core/y'] });
     expect(parseRests(ok, 'other')).toBeUndefined();
     expect(parseRests({ ...ok, format: 2 }, 's')).toBeUndefined();
     expect(parseRests(null, 's')).toBeUndefined();
