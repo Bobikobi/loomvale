@@ -14,7 +14,8 @@ const { server, url } = await serve(resolve(dist!));
 const browser = await Browser.launch();
 let LEGS: [string, number][] = [];
 // flat pebbled court, no loose stone: the first start whose whole loop is walked at full speed with nothing over the body
-const STARTS: [number, number, number, number][] = [[23, 25, 1100, 800], [24, 25, 1100, 800], [23, 25, 1000, 600], [24, 25, 1000, 600], [23, 24, 1000, 600], [24, 24, 900, 600]];
+// out and back on one line twice, not round a square: 24-27,23 is shut to a walker, and each line needs to be open once only
+const STARTS: [number, number, number, number][] = [[1100, 800], [900, 700], [800, 600]].flatMap(([h, v]) => [[23, 25], [24, 25], [23, 24], [24, 24], [23, 26], [24, 26], [22, 25], [25, 25]].map(([x, y]) => [x!, y!, h!, v!] as [number, number, number, number]));
 const FPS = 30;
 type S = { t: number; key: string; frame: string; x: number; y: number; f: string; cx: number; cy: number; bx: number; by: number; out: number; n: number; sx: number; sy: number; nf: number };
 try {
@@ -45,8 +46,10 @@ try {
     await page.eval(`(() => { __game.world.game.loop.wake(); return 1; })()`);
     return why;
   };
-  for (const [x, y, h, v] of STARTS) { LEGS = [['ArrowRight', h], ['ArrowUp', v], ['ArrowLeft', h], ['ArrowDown', v], ['-', 1600]]; const why = await probe(x, y); console.log('probe', x, y, h, v, why || 'clean'); if (!why) { start = [x, y]; break; } }
+  for (const [x, y, h, v] of STARTS) { LEGS = [['ArrowRight', h], ['ArrowLeft', h], ['ArrowUp', v], ['ArrowDown', v], ['-', 1600]]; const why = await probe(x, y); console.log('probe', x, y, h, v, why || 'clean'); if (!why) { start = [x, y]; break; } }
   if (!start) throw new Error('no open route');
+  // PROBE: the route only, with one picture of its start
+  if (process.env.PROBE) { await page.screenshot(join(dir, 'start.png')); console.log('PROBE-DONE', start.join()); await browser.close(); server.close(); process.exit(0); }
   [ax, ay] = start as [number, number]; console.log('start', ax, ay);
   for (const fx of fxs.split(',').map(Number)) {
     await page.eval(`(() => { const g = __game, w = g.world, s = g.session; s.state.player.race = 'core/skeleton'; s.pos = [${ax}, ${ay}]; s.state.player.at = [${ax}, ${ay}]; s.facing = 'down'; w.bind(s); w.placePlayer?.(${ax}, ${ay}); w.raceSmoke?.destroy(); w.raceSmoke = undefined; w.raceFx = 2; ${fx === 9 ? `w.syncSmoke = () => {}; __painted.edgeLine = undefined; __painted.edgeFine = false;` : ''} w.lightLantern(); return 1; })()`);
