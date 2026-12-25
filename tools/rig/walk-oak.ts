@@ -27,10 +27,10 @@ try {
   await closeBoxes(page);
   await page.eval(`(document.getElementById('ui').style.visibility = 'hidden', 1)`);
   // the first reads of a frame's alpha, by step: calls that find nothing kept
-  await page.eval(`(() => { const w = window.__game.world, A = w.frameAlpha; if (!A) throw new Error('no frameAlpha'); window.__reads = []; window.__miss = 0; const of = A.of.bind(A);
-    A.of = (f) => { if (!A.seen.has(f.texture.key + '#' + f.name)) window.__miss++; return of(f); }; return 1; })()`);
+  await page.eval(`(() => { const w = window.__game.world, A = w.frameAlpha; if (!A) throw new Error('no frameAlpha'); window.__reads = []; window.__restReads = []; window.__miss = 0; window.__restMiss = 0; let inRest = false; const ra = w.restAlpha.bind(w); w.restAlpha = (c) => { inRest = true; try { return ra(c); } finally { inRest = false; } }; const of = A.of.bind(A);
+    A.of = (f) => { if (!A.seen.has(f.texture.key + '#' + f.name)) { window.__miss++; if (inRest) window.__restMiss++; } return of(f); }; return 1; })()`);
   await page.eval(STEPPED_CLOCK);
-  await page.eval(`(() => { const step = window.__step; window.__step = (d) => { window.__miss = 0; const r = step(d); window.__reads.push(window.__miss); return r; }; return 1; })()`);
+  await page.eval(`(() => { const step = window.__step; window.__step = (d) => { window.__miss = 0; window.__restMiss = 0; const r = step(d); window.__reads.push(window.__miss); window.__restReads.push(window.__restMiss); return r; }; return 1; })()`);
   const dt = 1000 / 60;
   for (let i = 0; i < 60; i++) await page.eval(`window.__step(${dt})`);
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
@@ -66,6 +66,7 @@ try {
   writeFileSync(join(OUT, 'row.json'), JSON.stringify(rows, null, 1));
   console.log(rows.map((r) => `${r.frame}:${r.see.toFixed(2)}@${r.pos.map((v) => v.toFixed(1)).join(',')}`).join(' '), 'lit', rows.at(-1)!.lit);
   console.log('READS', JSON.stringify(await page.eval(`window.__reads`)));
+  console.log('RESTREADS', JSON.stringify(await page.eval(`window.__restReads`)));
   if (page.errors.length) console.log('page errors', page.errors.slice(0, 5));
 } finally {
   await browser.close().catch(() => {});
