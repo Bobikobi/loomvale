@@ -726,18 +726,22 @@ interface Args {
 export function parseArgs(argv: readonly string[]): Args | string {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const a: Args = { out: join(root, '.scratch', 'feel', 'feel-log.json'), dist: join(root, 'game', 'dist'), runs: 1, scene: DEFAULT_SCENE, clouds: false, entry: false };
+  let named = false;
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = argv[i + 1];
     if (k === '--out' && v) a.out = resolve(argv[++i]!);
     else if (k === '--dist' && v) a.dist = resolve(argv[++i]!);
     else if (k === '--runs' && v && Number.isInteger(Number(v)) && Number(v) >= 1) a.runs = Number(argv[++i]);
-    else if (k === '--scene' && v && (SCENE_NAMES as readonly string[]).includes(v)) a.scene = argv[++i]!;
+    else if (k === '--scene' && v && (SCENE_NAMES as readonly string[]).includes(v)) {
+      a.scene = argv[++i]!;
+      named = true;
+    }
     else if (k === '--clouds') a.clouds = true;
     else if (k === '--entry') a.entry = true;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry)`;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry))`;
   }
-  if (a.entry && (a.clouds || a.scene !== DEFAULT_SCENE)) return 'bad use: --entry records the first seconds of a game, which have no --scene and no --clouds';
+  if (a.entry && (a.clouds || named)) return 'bad use: --entry records the first seconds of a game, which have no --scene and no --clouds';
   return a;
 }
 
@@ -757,11 +761,11 @@ export async function main(argv: readonly string[]): Promise<number> {
   for (let n = 1; n <= a.runs; n++) {
     try {
       if (a.entry) {
-        for (const log of await recordEntry({ dist: a.dist, label: `entry #${n}` })) {
+        await recordEntry({ dist: a.dist, label: `entry #${n}` }, (log) => {
           const file = a.out.replace(/(\.json)?$/, `-${log.kind}${a.runs === 1 ? '' : `-${n}`}.json`);
           writeFileSync(file, JSON.stringify(log));
           console.log(`[entry #${n}] -> ${file}`);
-        }
+        });
         continue;
       }
       const log = await recordFeel({ dist: a.dist, label: `feel #${n}`, scene: a.scene, anyLoad: true, clouds: a.clouds });

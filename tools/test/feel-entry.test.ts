@@ -46,7 +46,7 @@ describe('the entry report', () => {
     if (typeof r === 'string') throw new Error(r);
     const stop = r.stops.at(-1)!;
     expect(stop).toMatchObject({ uploads: 2, upload_mb: 6, upload_ms: 170, again: 1, reads: 1, read_ms: 60 });
-    expect(stop.scripts[0]).toBe('IMG.onload onload (phaser.js) 170 ms');
+    expect(stop.scripts[0]).toEqual({ name: 'IMG.onload onload (phaser.js)', ms: 170 });
     expect(r.after_press.uploads).toBe(3);
   });
 
@@ -68,6 +68,8 @@ describe('the entry report', () => {
     if (typeof r === 'string') throw new Error(r);
     const busy = entryLines(r, 5).join('\n');
     expect(busy).toContain('withheld');
+    expect(busy).toContain('play stop: 2 uploads 6.0 MB (1 of a picture that had gone up before), 1 readbacks 3.0 MB; IMG.onload onload (phaser.js); FrameRequestCallback step (phaser.js)');
+    expect(busy).not.toMatch(/\d ms/);
     expect(busy).toContain('3 uploads 8.0 MB (1 of a picture that had gone up before), 1 readbacks 3.0 MB;');
     expect(entryLines(r, 1).join('\n')).toContain('play 1.00 s stood 400 ms');
   });
@@ -98,5 +100,6 @@ describe('feel:record --entry', () => {
     expect(parseArgs([])).toMatchObject({ entry: false });
     expect(parseArgs(['--entry', '--clouds'])).toContain('bad use');
     expect(parseArgs(['--entry', '--scene', 'town-night'])).toContain('bad use');
+    expect(parseArgs(['--entry', '--scene', 'town-noon'])).toContain('bad use');
   });
 });

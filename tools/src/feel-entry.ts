@@ -17,7 +17,7 @@ import { resolve } from 'node:path';
 import { Browser, sleep, type Page } from '../../game/e2e/cdp';
 import { closeBoxes, serve } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
-import { carveIn, seedQuery } from '../../game/e2e/wakes';
+import { seedQuery } from '../../game/e2e/wakes';
 import { msProof, pct, powerSource, withheld } from './feel-counters';
 import { SKY_QUERY } from './feel-scenes';
 
@@ -76,7 +76,7 @@ export interface Stop extends Held {
   ms: number;
   /** before the press, in the wait after it, or once she can move */
   phase: 'title' | 'waking' | 'play';
-  scripts: string[];
+  scripts: { name: string; ms: number }[];
 }
 
 export interface EntryReport {
@@ -118,13 +118,13 @@ export function heldIn(calls: readonly EntryCall[], from: number, to: number): H
 }
 
 /** The scripts of the long frames that overlap a stretch, the longest first. */
-function scriptsIn(long: readonly LongFrame[], from: number, to: number): string[] {
+function scriptsIn(long: readonly LongFrame[], from: number, to: number): Stop['scripts'] {
   return long
     .filter((f) => f.at < to && f.at + f.ms > from)
     .flatMap((f) => f.scripts)
     .sort((a, b) => b.ms - a.ms)
     .slice(0, 3)
-    .map((s) => `${s.by || '?'}${s.fn ? ` ${s.fn}` : ''}${s.file ? ` (${s.file})` : ''} ${s.ms.toFixed(0)} ms`);
+    .map((s) => ({ name: `${s.by || '?'}${s.fn ? ` ${s.fn}` : ''}${s.file ? ` (${s.file})` : ''}`, ms: s.ms }));
 }
 
 /** The report of a capture, or why it is none. */
@@ -175,14 +175,19 @@ const heldText = (h: Held, ms: boolean): string => {
 /** The report in lines. Above the proof load its milliseconds are withheld and the counts stay. */
 export function entryLines(r: EntryReport, loadAvg: number): string[] {
   const all = `from the press to the end: ${heldText(r.after_press, msProof(loadAvg))}; ${r.sheets.n} of the figures' sheets came in`;
-  if (!msProof(loadAvg)) return [withheld(loadAvg), all];
+  const proof = msProof(loadAvg);
+  const stops = r.stops.filter((x) => x.phase !== 'title').map((x) => {
+    const scripts = x.scripts.map((y) => (proof ? `${y.name} ${y.ms.toFixed(0)} ms` : y.name));
+    return `  ${x.phase}${proof ? ` ${(x.at / 1000).toFixed(2)} s stood ${x.ms.toFixed(0)} ms` : ' stop'}: ${heldText(x, proof)}${scripts.length ? `; ${scripts.join('; ')}` : ''}`;
+  });
+  if (!proof) return [withheld(loadAvg), all, ...stops];
   const s = (v: number | null): string => (v === null ? '-' : `${(v / 1000).toFixed(2)} s`);
   return [
     `world built ${s(r.built)}, pressed ${s(r.pressed)}, waking ${s(r.wake)}, light ${s(r.light)}, first step ${s(r.stepped)}, last sheet in ${s(r.sheets.last)}`,
     `from the press to ${EARLY_MS / 1000} s after the light the longest picture stood ${r.longest_early.toFixed(0)} ms`,
     `once she can move: ${r.play.over_50} pictures over ${STOP_MS} ms, longest ${r.play.longest.toFixed(0)} ms, p50 ${r.play.p50.toFixed(1)}, p99 ${r.play.p99.toFixed(1)}`,
     all,
-    ...r.stops.filter((x) => x.phase !== 'title').map((x) => `  ${x.phase} ${s(x.at)} stood ${x.ms.toFixed(0)} ms: ${heldText(x, true)}${x.scripts.length ? `; ${x.scripts.join('; ')}` : ''}`),
+    ...stops,
   ];
 }
 
@@ -274,9 +279,8 @@ export interface EntryLog {
   meta: Record<string, unknown>;
 }
 
-/** One run: a cold browser, a new game, then Continue on its save. */
-export async function recordEntry(o: { dist: string; label: string }): Promise<EntryLog[]> {
-  const load = Number(loadavg()[0]!.toFixed(2));
+/** One run: a cold browser, a new game, then Continue on its save. Each log is handed to `keep` as its entry ends, so a fault in the second leaves the first. */
+export async function recordEntry(o: { dist: string; label: string }, keep: (log: EntryLog) => void): Promise<void> {
   const power = powerSource();
   const local = await serve(resolve(o.dist));
   let browser: Browser | undefined;
@@ -285,8 +289,8 @@ export async function recordEntry(o: { dist: string; label: string }): Promise<E
     const page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: ENTRY_RECORDER });
     const url = `${local.url}?debug${seedQuery('core/west-bank')}${SKY_QUERY}`;
-    const logs: EntryLog[] = [];
     for (const kind of ENTRY_KINDS) {
+      const before = loadavg()[0]!;
       await open(page, url);
       if (kind === 'new') {
         await page.tap('.title-screen button', 'New game');
@@ -294,19 +298,20 @@ export async function recordEntry(o: { dist: string; label: string }): Promise<E
         await page.tap('.title-screen button', 'Wake up');
       } else await page.tap('.title-screen button', 'Continue');
       await page.waitFor('!!window.__game && !!window.__game.session && window.__game.session.started', 'the character to wake', 120_000, false);
-      if (kind === 'new') await page.eval(carveIn('Tess'));
       await closeBoxes(page);
       await toAndFro(page);
       const renderer = await page.eval<string>(`(() => { const gl = window.__game.game.renderer.gl; const e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`);
-      if (process.env.E2E_GPU === '1' && /swiftshader|llvmpipe/i.test(renderer)) throw new EntryFault(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
+      const software = /swiftshader|llvmpipe|no webgl/i.test(renderer);
+      if (process.env.E2E_GPU === '1' && software) throw new EntryFault(`E2E_GPU=1 asked for a real GPU and the renderer is ${renderer}`);
       const capture = await page.eval<EntryCapture>(ENTRY_READ);
       const report = entryReport(capture);
       if (typeof report === 'string') throw new EntryFault(`${kind}: ${report}`);
       if (report.stepped === null) throw new EntryFault(`${kind}: she never moved, so the log is of a standing valley`);
-      logs.push({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(local.url.length), recorded_at: new Date().toISOString() } });
-      console.log([`[${o.label}] ${kind} (${renderer}, power ${power})`, ...entryLines(report, load)].join('\n  '));
+      // a machine that got busy during the entry proves no milliseconds either
+      const load = Number(Math.max(before, loadavg()[0]!).toFixed(2));
+      keep({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(local.url.length), recorded_at: new Date().toISOString() } });
+      console.log([`[${o.label}] ${kind} (${renderer}, power ${power})`, ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
     }
-    return logs;
   } finally {
     if (browser) await browser.close();
     await new Promise<void>((ok) => local.server.close(() => ok()));
