@@ -72,6 +72,7 @@ import {
   openOpeningReview,
   openSearch,
 } from './panels';
+import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
 import { sound, UI_CUE_GAIN } from '../audio';
@@ -176,6 +177,8 @@ export class UI {
   private turned = false;
   /** the line over a view whose picture was lost (`coverView`) */
   private covered: HTMLElement | undefined;
+  /** words that end the page stand over it (`putNotice`): no button reaches anything under them */
+  private ended = false;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
@@ -367,7 +370,7 @@ export class UI {
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
-    if (this.covered) return true;
+    if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -442,6 +445,32 @@ export class UI {
     this.failed = true;
     el.classList.add('failed');
     el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
+  }
+
+  /** The browser gives no WebGL (notice.ts): the title's frame says so, and neither New game nor Continue is offered. */
+  noGraphics(): void {
+    this.loadingEl?.remove();
+    this.loadingEl = undefined;
+    this.titleShown = true;
+    this.titleOpen = true;
+    this.root.querySelector('.title-screen')?.remove();
+    document.body.classList.add('at-title');
+    this.putNotice(NO_GRAPHICS, 'Try again');
+  }
+
+  /** The valley's frame threw and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
+  valleyBroke(): void {
+    this.putNotice(app.session?.unsaved ? VALLEY_BROKE_UNSAVED : VALLEY_BROKE, 'Reload');
+  }
+
+  private putNotice(words: string, label: string): void {
+    this.ended = true;
+    app.session?.pause();
+    // whatever was open stays under the words and takes no click, key or focus
+    for (const under of this.root.children) (under as HTMLElement).inert = true;
+    const el = notice(words, label, () => location.reload());
+    this.root.append(el);
+    el.querySelector('button')?.focus();
   }
 
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
