@@ -123,7 +123,7 @@ import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
-import type { GameSession } from '../session-surface';
+import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
@@ -178,7 +178,7 @@ import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
-import { STRIDE, POSES, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
+import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
@@ -850,6 +850,7 @@ export class WorldScene extends Phaser.Scene {
   private packs: PackLayer | undefined;
   private busyFrom = 0;
   private busyMs = 0;
+  private readonly stepAway = new StepAway();
   private busyBlows: number | undefined;
   /** the line, float and fish shapes of fishing, drawn in code */
   private fishing?: FishingView;
@@ -2126,7 +2127,7 @@ export class WorldScene extends Phaser.Scene {
    * lit. It is not a map prop, so nothing builds it at bind time; refreshFires() calls this first.
    */
   private ensureOwnFire(s: GameSession): Fire | undefined {
-    const own = s.state.player.own;
+    const own = shownOf(s).player.own;
     let f = this.fires.get(OWN_FIRE);
     if (own === null) {
       f?.spr.setVisible(false);
@@ -2201,7 +2202,7 @@ export class WorldScene extends Phaser.Scene {
   /** the fires fireCasts lit, so it takes back only its own lighting */
   private readonly firesLit = new WeakSet<Phaser.GameObjects.GameObject>();
 
-  /** Flames only while the kernel says the fire burns; in a burn's last minutes the embers dim and slow. */
+  /** Flames only while the fire burns, and one still being laid does not (`shownOf`); in a burn's last minutes the embers dim and slow. */
   private refreshFires(s: GameSession): void {
     this.ensureOwnFire(s);
     const over = this.fireNightDepth();
@@ -2225,7 +2226,7 @@ export class WorldScene extends Phaser.Scene {
       spr.setDepth(built && nightOver && !casts ? over + 0.8 : spr.y);
     }
     for (const [id, f] of this.fires) {
-      const stage = fireStage(this.b, s.state, id, s.tick);
+      const stage = fireStage(this.b, shownOf(s), id, s.tick);
       const l = STAGE_LOOK[stage];
       const full = stage === 'full' || stage === 'steady';
       // by day the kit's own flame shows while the wood is full; at night the shade would hide it, so the drawn tongue
@@ -2264,7 +2265,7 @@ export class WorldScene extends Phaser.Scene {
         if (l.tint === undefined) t.clearTint();
         else t.setTint(l.tint);
       }
-      this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && s.state.player.own === null);
+      this.campfireFlame(f, pvOn, stage, night, id === OWN_FIRE && shownOf(s).player.own === null);
       f.flame.setDepth(night && !(paintedTongue && app.painted) ? over + 1 : f.baseDepth + 0.01);
       f.sparks?.setDepth(night ? over + 0.9 : f.baseDepth + 0.02);
       // with the light layer on, the fire's pool lights its ring; the old soft disc would light it twice
@@ -2298,9 +2299,9 @@ export class WorldScene extends Phaser.Scene {
         fireAnswer(f.answer, 'out', 0, 0, 0, 0);
         f.answerAt = f.fedAt = -Infinity;
       } else if (f.fedAt !== -Infinity) {
-        const burn = fireOf(s.state, id);
+        const burn = fireOf(shownOf(s), id);
         // A kindle can replace a fed fire before the busy action delivers its event.
-        if (burn && burn.until - burn.lit === logMsOf(this.b, s.state, id)) f.answerAt = f.fedAt = -Infinity;
+        if (burn && burn.until - burn.lit === logMsOf(this.b, shownOf(s), id)) f.answerAt = f.fedAt = -Infinity;
       }
       f.stage = stage;
     }
@@ -2308,7 +2309,7 @@ export class WorldScene extends Phaser.Scene {
     // a person the night pool lights as a body (townCasters) takes the fire's warmth from it and no tint of their own, as she does on a painted land (review of #1311)
     let pooled: Set<object> | undefined;
     for (const n of this.fireSide) {
-      const lit = this.night > 0 && n.img.visible && n.img.x === n.cut.x && n.img.y === n.cut.y && fireBurns(s.state, n.fire, s.tick);
+      const lit = this.night > 0 && n.img.visible && n.img.x === n.cut.x && n.img.y === n.cut.y && fireBurns(shownOf(s), n.fire, s.tick);
       if (n.cut.visible === lit) continue;
       n.cut.setVisible(lit);
       if (lit && !(pooled ??= new Set<object>(this.townCasters())).has(n.img)) n.img.setTint(LIGHT.tint);
@@ -4194,7 +4195,7 @@ export class WorldScene extends Phaser.Scene {
   refresh(): void {
     const s = this.session;
     if (!s) return;
-    const p = s.state.player;
+    const p = shownOf(s).player;
     for (const [id, art] of this.restoreArt) {
       const r = this.b.restores[id]!;
       const done = p.restored.includes(id);
@@ -4236,7 +4237,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshFires(s);
     (this.piles ??= new Piles(this, this.b, DEPTH.dig, DIG_SPOT_SPRITE)).refresh(s.state);
     this.stoneLayer().refresh(s.state, s.tick);
-    (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(s.state, s.tick);
+    (this.carcasses ??= new CarcassLayer(this, this.b)).refresh(shownOf(s), s.tick);
     (this.snares ??= new SnareLayer(this, DEPTH.flat + 0.2, this.noCast)).refresh(s.state);
     (this.packs ??= new PackLayer(this, this.b)).refresh(s.state, s.tick, this.fellAfterHop?.pack);
     if (RICH.motion) this.refreshGlints(s);
@@ -4254,7 +4255,7 @@ export class WorldScene extends Phaser.Scene {
    * itself. Rebuilt only when the targets change; off with the rest of the motion group.
    */
   private refreshGlints(s: GameSession): void {
-    const targets = questTargets(this.b, s.state, s.tick, (id) => this.homes.find((h) => h.id === id && h.inside)?.door);
+    const targets = questTargets(this.b, shownOf(s), s.tick, (id) => this.homes.find((h) => h.id === id && h.inside)?.door);
     const key = JSON.stringify(targets);
     if (key === this.glintKey) return;
     this.glintKey = key;
@@ -4481,12 +4482,12 @@ export class WorldScene extends Phaser.Scene {
       // a thrown stone that has been out its time goes home with no step to say so
       this.stones?.refresh(s.state, s.tick);
       // a carcass the spoiling has made smaller goes with no step to say so
-      this.carcasses?.refresh(s.state, s.tick);
+      this.carcasses?.refresh(shownOf(s), s.tick);
       // a pack whose game day is over goes the same way
       this.packs?.refresh(s.state, s.tick, this.fellAfterHop?.pack);
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
-      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
+      this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : rainAnswer(this.rainNow), wind, this.room !== undefined, nature);
       this.showSignatures(s);
@@ -4507,6 +4508,7 @@ export class WorldScene extends Phaser.Scene {
       const lift = (channel: number) => Math.round(channel + (255 - channel) * white);
       this.shade.setFillStyle(Phaser.Display.Color.GetColor(lift(0x17), lift(0x2a), lift(0x52)), alpha);
     }
+    this.stepEndsWork(s);
     this.walk(s, this.hopFrame(s, real));
     if (this.kept.waits) this.playKept(s, real);
     // she stands already, and the walk draws her no more: the jog's lift runs out by itself
@@ -5321,7 +5323,7 @@ export class WorldScene extends Phaser.Scene {
     // a tile's spot is its feet line, where a body standing in it stands (`drawBody`): the ground's bits rise beside the feet, not off the thighs
     const onTile = (t: readonly [number, number], off: readonly [number, number] = [0, 0]) => ({ x: (t[0] + off[0] + 0.5) * T, y: (t[1] + off[1] + 1) * T, ground: groundAt(t[0], t[1]) });
     let spot: { x: number; y: number; ground?: BurstTexture; row?: number; body?: Phaser.GameObjects.Sprite } | undefined;
-    const lay = at.on === 'carcass' ? this.carcasses?.justGone(s.state) : undefined;
+    const lay = at.on === 'carcass' ? this.carcasses?.justGone(shownOf(s)) : undefined;
     // she stands beside it, and before it from the south: her body does not hide its answer
     if (lay) spot = { ...lay, row: Math.max(lay.y, this.player.y) };
     else if (at.on === 'player' || at.on === 'carcass') spot = { x: this.player.x, y: this.player.y, ground: groundAt(s.pos[0], s.pos[1]), body: this.player };
@@ -5436,7 +5438,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The campfire, the stream, the ruins and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
-    const scape = soundscape(this.b, s.state, s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
+    const scape = soundscape(this.b, shownOf(s), s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
     for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
@@ -5697,7 +5699,7 @@ export class WorldScene extends Phaser.Scene {
   private drawMist(s: GameSession, delta: number): Clear[] {
     const first = !this.mistReady;
     this.mistReady = true;
-    const clears = mistClears(this.b, s.state).map((c) => {
+    const clears = mistClears(this.b, shownOf(s)).map((c) => {
       const at = c.y * 65536 + c.x;
       // a place mended while the scene runs opens from nothing; one already in the save (a reload) is drawn open
       const r = mistRadius(this.mistShown.get(at) ?? (first || c.rate === undefined ? c.r : 0), c.r, delta, c.rate);
@@ -5794,7 +5796,7 @@ export class WorldScene extends Phaser.Scene {
    */
   private placeSmoke(s: GameSession, clears: Clear[], time: number): void {
     // the smoke is the bridge's pay: it shows once the first mend is in the save
-    const chimney = !app.painted && s.state.player.restored.length > 0 ? nearestChimney(this.chimneys, { x: s.pos[0] * T, y: s.pos[1] * T }) : undefined;
+    const chimney = !app.painted && shownOf(s).player.restored.length > 0 ? nearestChimney(this.chimneys, { x: s.pos[0] * T, y: s.pos[1] * T }) : undefined;
     if (!chimney) {
       this.smokeMark.forEach((img) => img.setVisible(false));
       return;
@@ -6104,9 +6106,28 @@ export class WorldScene extends Phaser.Scene {
 
   private startBusy(verb: string, ms: number, tick: number): void {
     this.busyFrom = tick;
+    this.stepAway.begin(verb, app.controls.vector());
     // Lifting, setting down and throwing have their own motions.
     this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
+  }
+
+  /** A direction pressed ends a craft, a build, a fire's laying, a mend or a dressing in this same frame, and all that was put in comes back; gathering ends in `workTick`. */
+  private stepEndsWork(s: GameSession): void {
+    if (!s.busy || this.auto) return;
+    const free = !this.falling && !this.entering && !this.room && !s.paused && !app.ui.blocking;
+    // with an account the server has made the step already and nothing comes back: she stays at it
+    if (this.stepAway.asks(app.controls.vector(), free)) this.dropHandwork(s);
+  }
+
+  /** The craft, build, fire, mend or dressing under way is taken back whole. */
+  private dropHandwork(s: GameSession): void {
+    if (!this.stepAway.on) return;
+    this.stepAway.on = false;
+    if (!s.cancelWork()) return;
+    this.busyMs = 0;
+    this.busyBlows = undefined;
+    this.faceFrame();
   }
 
   private drawBusy(s: GameSession): void {
@@ -6644,7 +6665,7 @@ export class WorldScene extends Phaser.Scene {
       if (share > 0) out.push({ x: f.spr.x, y: f.spr.y - (f.own?.look.rise ?? FIRE_RISE).light, kind: 'fire', seed: seed++, share });
     }
     for (const [id, spr] of this.campArt) {
-      if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !s.state.player.camp.includes(id)) continue;
+      if (hours <= 0 || this.b.camps[id]?.slot !== 'fire' || !shownOf(s).player.camp.includes(id)) continue;
       out.push({ x: spr.x, y: spr.y - FIRE_RISE.light, kind: 'fire', seed: seed++, share: hours });
     }
     return out;
@@ -7222,7 +7243,7 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
-    const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
+    const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
     this.lantern?.setVisible(lit);
     // a painted land's night is the table's own darkness: the pool lifts what is inside it and does not darken what is outside
     this.dark.setVisible(lit && !painted);
@@ -7438,7 +7459,7 @@ export class WorldScene extends Phaser.Scene {
     this.fishing?.phase(w.node, 'cast', this.time.now);
   }
 
-  /** Drops the work under way, if any, before a panel reads the state. */
+  /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
   dropWork(): void {
     const s = this.session;
     if (s && this.auto) this.stopWork(s, this.auto);

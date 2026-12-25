@@ -108,7 +108,7 @@ function harness({ omitAltSide = false } = {}) {
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
     'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
-    'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
+    'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'update' | 'playerFrame'> & {

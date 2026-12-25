@@ -29,7 +29,7 @@ import { watchLine } from '../line-watch';
 import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
 import { toolsLying } from '../mist';
-import type { GameSession } from '../session-surface';
+import { shownOf, type GameSession } from '../session-surface';
 import {
   activeQuests,
   visibleSteps,
@@ -249,7 +249,7 @@ export class UI {
     return this.layers.length > 0 || this.titleOpen;
   }
 
-  /** Opens a panel that reads the state: work under way is taken back first, so it never shows what will not stay. */
+  /** Opens a panel. A unit gathered or dug is taken back first; a craft, a build, a fire's laying, a mend or a dressing waits under it, so a panel reads `shownOf`, never the raw state: it must not show what a step can still take back. */
   private panel(open: () => void): void {
     app.world?.dropWork();
     open();
@@ -545,7 +545,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -767,7 +767,7 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const st = s.shown ?? s.state;
+    const st = shownOf(s);
     const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;

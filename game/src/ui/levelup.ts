@@ -5,6 +5,7 @@
 import { type Attribute, characterLevel, professionLevel, skillPoints } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
+import { shownOf } from '../session-surface';
 import { ATTRIBUTE_MAX, attributeEffects } from '../text';
 import { banner } from './feedback';
 import { button, h } from './dom';
@@ -15,7 +16,7 @@ export function openLevelUp(ui: UI, profession?: string): Promise<void> {
   return new Promise((resolve) => {
     const s = app.session;
     const b = app.bundle;
-    if (!s || skillPoints(b, s.state) <= 0) return resolve();
+    if (!s || skillPoints(b, shownOf(s)) <= 0) return resolve();
     const body = h('div', { class: 'levelup-body' });
     const box = h('div', { class: 'panel levelup ui-window', role: 'dialog', 'aria-label': 'Level up' }, h('i', { class: 'burst' }), body);
     const el = h('div', { class: 'layer panel-layer levelup-layer' }, box);
@@ -29,7 +30,7 @@ export function openLevelUp(ui: UI, profession?: string): Promise<void> {
     };
 
     const render = (justSpent?: string) => {
-      const st = s.state;
+      const st = shownOf(s);
       const points = skillPoints(b, st);
       const prof = profession ? b.professions[profession] : undefined;
       const rows = attributeEffects(b, st).map((fx) => {
@@ -76,7 +77,7 @@ export function openLevelUp(ui: UI, profession?: string): Promise<void> {
       }
       banner(ui.root, '+1', 'point');
       render(attr);
-      if (skillPoints(b, s.state) <= 0) window.setTimeout(close, 1100);
+      if (skillPoints(b, shownOf(s)) <= 0) window.setTimeout(close, 1100);
     };
 
     const layer: Layer = {
