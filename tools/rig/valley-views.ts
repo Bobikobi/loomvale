@@ -1,4 +1,4 @@
-// valley-views.ts <dist> <outdir> noon|night   a rig, not for landing: the whole valley in 20 still views at a stepped clock, so two builds can be held against each other pixel by pixel.
+// valley-views.ts <dist> <outdir> noon|night   a rig, not for landing: the whole valley in 20 still views at a stepped clock, each taken four times in one page: mended, with the renamed logs unknown to the grass as on develop, mended, unknown.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Browser, sleep } from '../../game/e2e/cdp';
@@ -32,7 +32,7 @@ try {
     }
   };
   // what walks, flies or burns by chance is left out of the camera, so only what stands is held against the other build
-  const still = `(() => { const w = window.__game.world, cam = w.cameras.main; for (const c of w.children.list) { const k = c.texture ? c.texture['key'] : ''; if (c !== w.player && (/creatures\\/|chars\\/|^fx-/.test(k) || c.type === 'ParticleEmitter')) cam.ignore(c); } return 1; })()`;
+  const still = `(() => { const w = window.__game.world, cam = w.cameras.main; for (const c of w.children.list) { const k = c.texture ? c.texture['key'] : ''; if (c === w.player || (/creatures\\/|chars\\/|^fx-/.test(k) || c.type === 'ParticleEmitter')) cam.ignore(c); } return 1; })()`;
   await page.eval(`(window.__painted.setMinute(${minute}), 1)`);
   await step(5);
   await page.eval(TWEEN_PIN);
@@ -42,18 +42,24 @@ try {
     for (const x of [5, 15, 25, 35]) {
       const at = `${x}, ${y}`;
       await page.eval(`(() => { const g = window.__game; g.session.pos = [${at}]; g.session.state.player.at = [${at}]; g.world.placePlayer(${at}); window.__painted.setMinute(${minute}); return 1; })()`);
-      await step(4);
-      for (let k = 0; k < 40 && (await page.eval<number>(BUSY)) > 0; k++) await sleep(500);
-      await step(16);
-      await closeBoxes(page);
-      await page.eval(still);
-      await step(1);
-      const v = await page.eval<object>(`(() => { const w = window.__game.world, v = w.cameras.main.worldView, bl = window.__painted.blades; return { view: [v.x, v.y, v.width, v.height], her: [w.player.x, w.player.y], busy: ${BUSY}, logs: w.children.list.filter((c) => c.texture && /log_(fallen|mossy)$/.test(c.texture['key'])).map((c) => ({ pic: c.texture['key'], box: [c.x - c.displayWidth / 2, c.y - c.displayHeight, c.displayWidth, c.displayHeight], seat: bl.seats.has(c), feet: bl.logFeet.has(c) })) }; })()`);
-      info.push({ at: [x, y], ...v });
-      const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-      writeFileSync(join(out, `${part}-${x}-${y}.png`), Buffer.from(r.data, 'base64'));
-      writeFileSync(join(out, `${part}.json`), JSON.stringify(info, null, 1));
-      console.log(`${part} ${at} ${JSON.stringify(v).slice(0, 120)}`);
+      for (const [n, known] of [['m1', true], ['d1', false], ['m2', true], ['d2', false]] as const) {
+        // the grass's own question 'does it lie' answers no for a log under a copied name: develop's reading; the hour is moved and put back, so the shadows are drawn again each time
+        await page.eval(`(() => { const bl = window.__painted.blades; delete bl.lying; if (!${known}) { const was = bl.lying.bind(bl); bl.lying = (a) => !/^(stone:|bark|cut)/.test(a.texture['key']) && was(a); for (const [a, im] of [...bl.seats]) if (!bl.lying(a)) { im.destroy(); bl.seats.delete(a); } for (const a of [...bl.logFeet.keys()]) if (!bl.lying(a)) bl.logFeet.delete(a); } window.__painted.setMinute(${minute + 20}); return 1; })()`);
+        await step(4);
+        await page.eval(`(window.__painted.setMinute(${minute}), 1)`);
+        await step(4);
+        for (let k = 0; k < 40 && (await page.eval<number>(BUSY)) > 0; k++) await sleep(500);
+        await step(18);
+        await closeBoxes(page);
+        await page.eval(still);
+        await step(1);
+        const v = await page.eval<object>(`(() => { const w = window.__game.world, v = w.cameras.main.worldView, bl = window.__painted.blades; return { view: [v.x, v.y, v.width, v.height], busy: ${BUSY}, logs: w.children.list.filter((c) => c.texture && /log_(fallen|mossy)$/.test(c.texture['key'])).map((c) => ({ pic: c.texture['key'], box: [c.x - c.displayWidth / 2, c.y - c.displayHeight, c.displayWidth, c.displayHeight], seat: bl.seats.has(c), feet: bl.logFeet.has(c) })) }; })()`);
+        info.push({ at: [x, y], n, ...v });
+        const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(join(out, `${part}-${x}-${y}-${n}.png`), Buffer.from(r.data, 'base64'));
+        writeFileSync(join(out, `${part}.json`), JSON.stringify(info, null, 1));
+      }
+      console.log(`${part} ${at}`);
     }
   console.log('VALLEY-VIEWS DONE');
 } finally {
