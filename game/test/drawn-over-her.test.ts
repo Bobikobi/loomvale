@@ -164,13 +164,15 @@ beforeAll(async () => {
 }, 60_000);
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at. */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, old = false): { places: number; finds: Find[] } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, mode: 'old' | 'data' | 'rule' = 'rule'): { places: number; finds: Find[]; rows: Map<string, number>; over(x: number, soles: number, row: number): { id: string; n: number; foot: number }[]; tags: Map<string, string> } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
   const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, old ? trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1) : landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
-  const deep = old ? -Infinity : SOLE_DRAWN;
+  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, mode === 'old' ? trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1) : landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const deep = mode === 'rule' ? SOLE_DRAWN : -Infinity;
+  const rows = new Map<string, number>();
+  const tags = new Map<string, string>();
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -190,6 +192,8 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
     // the scene lies one tile up and left of the world
     const [x, soles, feet] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX, by + FOOT_DRAWN - ART_PX];
     const cap = Math.max(feet, behindTrunk(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, deep) + FOOT_DRAWN - ART_PX - 4, beforePiece(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, deep) - ART_PX);
+    rows.set(`${x},${soles}`, Math.min(soles, cap) + 1);
+    if (behindTrunk(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, deep) < Infinity) tags.set(`${x},${soles}`, beforePiece(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, deep) > -Infinity ? 'both' : 'behind');
     if (soles <= cap) continue;
     const row = cap + 1;
     const pulls = around.filter((d) => by < d.y && d.y - by < FOOT_DRAWN && Math.abs(bx - d.x) < BODY_BOX.w / 2 + d.r);
@@ -212,7 +216,13 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
       finds.push({ id: t.id, at: [x, soles], under: soles - t.foot, own, covered } as Find);
     }
   }
-  return { places, finds };
+  const over = (x: number, soles: number, row: number) => beside(x, soles).flatMap((t) => {
+    if (t.line && t.foot + 1 > row - 2.6 && inFrontOfLine(t.line, Math.max(0, x - t.x0 - 16), Math.min(t.w, x - t.x0 + 16), Math.floor(row - 1 - t.y0))) return [];
+    let n = 0;
+    for (let px = Math.max(0, x - HALF - t.x0); px <= Math.min(t.w - 1, x + HALF - t.x0); px++) for (let py = Math.max(0, soles - TALL - t.y0); py < Math.min(t.h, soles - t.y0); py++) if (t.row(px, py) > row && t.solid(px, py)) n++;
+    return n < COVERED ? [] : [{ id: t.id, n, foot: t.foot }];
+  });
+  return { places, finds, rows, over, tags };
 }
 
 /** the props the painted land gives a foot although the map keeps their tile open */
@@ -296,11 +306,11 @@ describe('the posts stop a body and leave the way through the arch open', () => 
 });
 
 test('rig count', () => {
-  const [was, now] = [pulled(bundle, undefined, FOOTED, true), pulled(bundle)];
+  const [was, data, now] = [pulled(bundle, undefined, FOOTED, 'old'), pulled(bundle, undefined, FOOTED, 'data'), pulled(bundle)];
   const key = (f: Find) => `${f.id} ${f.at}`;
   const had = new Set(was.finds.map(key));
   const out: string[] = [];
-  for (const [n, r] of [['was', was], ['now', now]] as const) {
+  for (const [n, r] of [['was', was], ['data', data], ['now', now]] as const) {
     out.push(`RIG ${n}: places ${r.places}, neighbour ${r.finds.filter((f) => !f.own).length}, own ${r.finds.filter((f) => f.own).length}`);
     for (const id of ['6a15227aab4d house', '93', '94', 'core/town-lantern', 'core/stag', 'core/ember-camp', 'core/town-sign-board', 'core/town-sign']) {
       const f = r.finds.filter((q) => q.id === id || (/^9/.test(id) && q.id.endsWith(' rock') && Math.abs(q.at[0] - (id === '93' ? 1341 : 1533)) < 32 && q.at[1] > 240 && q.at[1] < 290));
@@ -308,5 +318,32 @@ test('rig count', () => {
     }
   }
   out.push(`RIG fresh finds: ${JSON.stringify(now.finds.filter((f) => !had.has(key(f))))}`);
+  for (const [n, r] of [['data', data], ['now', now]] as const) {
+    const changed: string[] = [];
+    const odd: string[] = [];
+    let rowsOnly = 0;
+    for (const [at, row] of r.rows) {
+      const before = was.rows.get(at)!;
+      if (before === row) continue;
+      const [x, soles] = at.split(',').map(Number) as [number, number];
+      const [a, b] = [was.over(x, soles, before), r.over(x, soles, row)];
+      const gone = a.filter((t) => !b.some((q) => q.id === t.id));
+      const come = b.filter((t) => !a.some((q) => q.id === t.id));
+      if (!gone.length && !come.length) { rowsOnly++; continue; }
+      changed.push(...gone.map((t) => t.id));
+      // a thing whose foot is at or below her soles no longer covers her, or one comes over her: wrong
+      for (const t of gone) if (t.foot >= soles - ON_ROW) odd.push(`${t.id} foot ${t.foot} at ${at} no longer covers her (${t.n})`);
+      for (const t of come) odd.push(`${t.id} foot ${t.foot} at ${at} covers her now (${t.n})`);
+    }
+    const by = new Map<string, number>();
+    for (const id of changed) by.set(id, (by.get(id) ?? 0) + 1);
+    out.push(`RIG changed ${n}: ${changed.length} thing-places, row moved with no picture change at ${rowsOnly}; odd ${odd.length}: ${JSON.stringify(odd.slice(0, 30))}`, `RIG changed ${n} by thing: ${JSON.stringify([...by].sort((a, b) => b[1] - a[1]))}`);
+  }
+  // places right today, to be looked at: behind a trunk, between two things, at a wall
+  const pick = (tag: string, want: RegExp) => [...was.tags].filter(([, t]) => t === tag).map(([at]) => at).filter((at) => { const [x, y] = at.split(',').map(Number) as [number, number]; return was.over(x, y, was.rows.get(at)!).some((t) => want.test(t.id) && t.foot >= y - ON_ROW && t.n > 150); });
+  for (const [n, tag, want] of [['trunk', 'behind', /oak|pine|tree/], ['tree and rock', 'both', /oak|pine|tree/], ['rock', 'both', /rock/], ['wall', 'behind', /ruin|house|terrace/]] as const) {
+    const all = pick(tag, want);
+    out.push(`RIG right ${n}: ${all.length} ${JSON.stringify(all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 8)) === 0).slice(0, 9).map((at) => { const [x, y] = at.split(',').map(Number) as [number, number]; return [at, was.over(x, y, was.rows.get(at)!).map((t) => `${t.id}:${t.foot}:${t.n}`)]; }))}`);
+  }
   console.log(out.join('\n'));
 }, 300_000);
