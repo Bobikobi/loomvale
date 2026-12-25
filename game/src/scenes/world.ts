@@ -4113,8 +4113,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** The frame of the clip under way, drawn last in the frame so it wins over the stance, the blink and the work pose; a clip over puts the stance back. */
   private drawClip(now: number): void {
-    // a body that walks is no longer in the clip: the walk draws it
-    if (this.body.moving && this.figure.active) this.figure.stop();
+    // a body that walks is no longer in the clip: the walk draws it. An action that holds her feet keeps its clip: pressed on the move, her body still counts as walking until the next frame's walk
+    if (this.body.moving && this.figure.active && !this.feetHeld()) this.figure.stop();
     // a turn on the spot is the player's answer too: the bite's clip gives way to it
     if (this.bitten && (this.figure.current !== this.bitten.found || this.session?.facing !== this.bitten.facing)) {
       const turned = this.figure.current === this.bitten.found;
@@ -5078,6 +5078,12 @@ export class WorldScene extends Phaser.Scene {
   /** As `canControl`, for her feet alone: what is left of a jump's own time once she has landed does not hold them. */
   private canStep(s: GameSession): boolean {
     return (!s.busy || s.state.player.busyUntil === this.hopBusy) && this.canSteer(s);
+  }
+
+  /** Whether an action holds her where she stands: she is busy, and not only with what is left of a jump she has landed from. */
+  private feetHeld(): boolean {
+    const s = this.session;
+    return s !== undefined && s.busy && s.state.player.busyUntil !== this.hopBusy;
   }
 
   private canSteer(s: GameSession): boolean {
