@@ -185,6 +185,7 @@ test('the run trial (`?run=1.5`): her slower run clears every bank too, and how 
   const told = Object.entries(RUNS).map(([name, speed]) => {
     const shares: number[] = [];
     const banks = new Set<string>();
+    /** the banks a jump clears at no more than her own run */
     const unaided = new Set<string>();
     for (const [x, y, , dx, dy] of BANKS) for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
       const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
@@ -196,8 +197,11 @@ test('the run trial (`?run=1.5`): her slower run clears every bank too, and how 
       banks.add(`${x},${y}`);
       if (share < 1.001) unaided.add(`${x},${y}`);
     }
-    shares.sort((a, b) => a - b);
-    return { name, banks: banks.size, unaided: [...unaided].join(' '), presses: shares.length, atHerRun: shares.filter((v) => v < 1.001).length, over110: shares.filter((v) => v > 1.1).length, over125: shares.filter((v) => v > 1.25).length, middle: shares[shares.length >> 1]!, most: shares.at(-1)! };
+    return { name, banks: banks.size, unaided: unaided.size, presses: shares.length, quicker: shares.filter((v) => v > 1.1).length, most: Number(Math.max(...shares).toFixed(2)) };
   });
-  expect(told).toEqual([]);
+  // the far bank is reached in the same 400 ms by going quicker in the air: at the trial's run two presses of three do, and three banks cannot be crossed without it
+  expect(told).toEqual([
+    { name: 'today', banks: 10, unaided: 10, presses: 215, quicker: 1, most: 1.11 },
+    { name: 'trial', banks: 10, unaided: 7, presses: 217, quicker: 140, most: 1.49 },
+  ]);
 });
