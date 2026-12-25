@@ -38,5 +38,5 @@ export function propDepth(name: string, solid: boolean, bottom: number, flat: nu
  * there before they reach the edge, and the tree was drawn over her. Every other one keeps its tile's edge, as a prop does.
  */
 export function resourceRow(solid: boolean, bottom: number, below: number): number {
-  return solid ? bottom - below : bottom;
+  return solid && below < 0 ? bottom - below : bottom;
 }
