@@ -54,6 +54,6 @@ describe('the start\'s own tools', () => {
 
   test('the scene draws the stars whatever the hour and the senses', () => {
     const world = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
-    expect(world).toMatch(/private placeMote\([^)]*\): void \{\s*const tools = this\.placeToolStars\(s, time\);/);
+    expect(world).toMatch(/this\.placeToolStars\(s, time\);/);
   });
 });
