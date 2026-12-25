@@ -6,7 +6,7 @@ import { closeBoxes, serve, wake } from '../../game/e2e/frame-probe';
 import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { BUSY, FROZEN_CLOCK, SEEDED_RANDOM, TWEEN_PIN } from '../src/pixel-compare';
 
-const [dist, out, part] = process.argv.slice(2) as [string, string, string];
+const [dist, out, part, half] = process.argv.slice(2) as [string, string, string, string];
 const minute = part === 'night' ? 1350 : 720;
 mkdirSync(out, { recursive: true });
 process.env.E2E_NO_MAIN = '1';
@@ -17,7 +17,7 @@ const info: unknown[] = [];
 try {
   const page = await browser.newPage(DESKTOP_1080);
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: SEEDED_RANDOM });
-  await wake(page, local.url, 'core/west-bank', `&sky=clear&cloud=0${part === 'night' ? '&held=torch' : ''}&hold=wind,water,fog,cloud,nomist`);
+  await wake(page, local.url, 'core/west-bank', `&sky=clear&cloud=0${part === 'night' ? '&held=torch' : ''}&hold=wind,water,fog,cloud,nomist,clock`);
   await page.eval(opening);
   await closeBoxes(page);
   for (let k = 0; k < 120; k++) {
@@ -33,27 +33,28 @@ try {
   };
   // what walks, flies or burns by chance is left out of the camera, so only what stands is held against the other build
   const still = `(() => { const w = window.__game.world, cam = w.cameras.main; for (const c of w.children.list) { const k = c.texture ? c.texture['key'] : ''; if (c === w.player || (/creatures\\/|chars\\/|^fx-/.test(k) || c.type === 'ParticleEmitter')) cam.ignore(c); } return 1; })()`;
-  await page.eval(`(window.__painted.setMinute(${minute}), 1)`);
+  await page.eval(`(window.__painted.setMinuteFirstDay(${minute}), 1)`);
   await step(5);
   await page.eval(TWEEN_PIN);
   if (part === 'night') await page.eval('(window.__game.world.lightLantern(), 1)');
   const raw = page as unknown as { send<T>(m: string, p?: object): Promise<T> };
-  for (const y of [3, 9, 14, 20, 25])
+  for (const y of half === '1' ? [3, 9] : half === '2' ? [14, 20] : [25])
     for (const x of [5, 15, 25, 35]) {
       const at = `${x}, ${y}`;
-      await page.eval(`(() => { const g = window.__game; g.session.pos = [${at}]; g.session.state.player.at = [${at}]; g.world.placePlayer(${at}); window.__painted.setMinute(${minute}); return 1; })()`);
+      await page.eval(`(() => { const g = window.__game; g.session.pos = [${at}]; g.session.state.player.at = [${at}]; g.world.placePlayer(${at}); return 1; })()`);
+      await step(8);
+      for (let k = 0; k < 40 && (await page.eval<number>(BUSY)) > 0; k++) await sleep(500);
+      await step(14);
       for (const [n, known] of [['m1', true], ['d1', false], ['m2', true], ['d2', false]] as const) {
-        // the grass's own question 'does it lie' answers no for a log under a copied name: develop's reading; the hour is moved and put back, so the shadows are drawn again each time
-        await page.eval(`(() => { const bl = window.__painted.blades; delete bl.lying; if (!${known}) { const was = bl.lying.bind(bl); bl.lying = (a) => !/^(stone:|bark|cut)/.test(a.texture['key']) && was(a); for (const [a, im] of [...bl.seats]) if (!bl.lying(a)) { im.destroy(); bl.seats.delete(a); } for (const a of [...bl.logFeet.keys()]) if (!bl.lying(a)) bl.logFeet.delete(a); } window.__painted.setMinute(${minute + 20}); return 1; })()`);
-        await step(4);
-        await page.eval(`(window.__painted.setMinute(${minute}), 1)`);
-        await step(4);
+        // the grass's own question 'does it lie' answers no for a log under a copied name: develop's reading; the hour stands (hold=clock), for each move of it would go on to the next day and its other shadows
+        await page.eval(`(() => { const bl = window.__painted.blades; delete bl.lying; if (!${known}) { const was = bl.lying.bind(bl); bl.lying = (a) => !/^(stone:|bark|cut)/.test(a.texture['key']) && was(a); for (const [a, im] of [...bl.seats]) if (!bl.lying(a)) { im.destroy(); bl.seats.delete(a); } for (const a of [...bl.logFeet.keys()]) if (!bl.lying(a)) bl.logFeet.delete(a); } return 1; })()`);
+        await step(3);
         for (let k = 0; k < 40 && (await page.eval<number>(BUSY)) > 0; k++) await sleep(500);
-        await step(18);
+        await step(8);
         await closeBoxes(page);
         await page.eval(still);
         await step(1);
-        const v = await page.eval<object>(`(() => { const w = window.__game.world, v = w.cameras.main.worldView, bl = window.__painted.blades; return { view: [v.x, v.y, v.width, v.height], busy: ${BUSY}, logs: w.children.list.filter((c) => c.texture && /log_(fallen|mossy)$/.test(c.texture['key'])).map((c) => ({ pic: c.texture['key'], box: [c.x - c.displayWidth / 2, c.y - c.displayHeight, c.displayWidth, c.displayHeight], seat: bl.seats.has(c), feet: bl.logFeet.has(c) })) }; })()`);
+        const v = await page.eval<object>(`(() => { const w = window.__game.world, v = w.cameras.main.worldView, bl = window.__painted.blades; return { tick: window.__game.session.tick, view: [v.x, v.y, v.width, v.height], busy: ${BUSY}, logs: w.children.list.filter((c) => c.texture && /log_(fallen|mossy)$/.test(c.texture['key'])).map((c) => ({ pic: c.texture['key'], box: [c.x - c.displayWidth / 2, c.y - c.displayHeight, c.displayWidth, c.displayHeight], seat: bl.seats.has(c), feet: bl.logFeet.has(c) })) }; })()`);
         info.push({ at: [x, y], n, ...v });
         const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
         writeFileSync(join(out, `${part}-${x}-${y}-${n}.png`), Buffer.from(r.data, 'base64'));
