@@ -76,6 +76,12 @@ describe('the fight’s ring', () => {
     fight.frame(pub, night);
     world.drawRings({ state: pub, tick: night });
     expect(rings.at).toEqual([{ x: 100, y: 79, wide: RING.creature }]);
+    // in its leap the body rides 5 over the ground and the ring stays down
+    const wolf = (world as unknown as { hazards: { spr: { y: number }; art?: { lift: number; sunk: number } }[] }).hazards[0]!;
+    wolf.spr.y = 75;
+    wolf.art = { lift: 5, sunk: 0 };
+    world.drawRings({ state: pub, tick: night });
+    expect(rings.at).toEqual([{ x: 100, y: 79, wide: RING.creature }]);
     world.drawRings({ state: pub, tick: night + 1_999 });
     expect(rings.at).toHaveLength(1);
     world.drawRings({ state: pub, tick: night + 2_000 });

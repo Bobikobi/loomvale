@@ -131,8 +131,8 @@ function within(o: Phaser.GameObjects.Image, at: { x: number; y: number }, reach
   return !(left > at.x + reach || left + o.displayWidth < at.x - reach || top > at.y + reach || top + o.displayHeight < at.y - reach);
 }
 
-/** A plant on the scene: its box, and the picture whose own pixels cut the faint line. */
-type Plant = Cover & { of: Phaser.GameObjects.Image };
+/** A plant on the scene: its box, the picture whose own pixels cut the faint line, and the texture it showed when it was read. */
+type Plant = Cover & { of: Phaser.GameObjects.Image; key: string };
 
 /**
  * One object of the scene as a cover of the ring, if it is one. A painted piece drawn row by row (painted-stand-draw.ts) is listed once, by its own sprite at its foot's
@@ -142,7 +142,7 @@ export function plantOf(o: Phaser.GameObjects.Image): Plant | undefined {
   const key = o.texture?.key;
   if (!key || !o.visible || o.alpha < 0.05 || !PLANT.test(familyOf(app.bundle, key)) || o.displayHeight <= KNEE || o.data?.get('rectOf')) return undefined;
   const b = o.getBounds();
-  return { x: b.x, y: b.y, width: b.width, height: b.height, depth: (o.data?.get('footDepth') as number | undefined) ?? o.depth, of: o };
+  return { x: b.x, y: b.y, width: b.width, height: b.height, depth: (o.data?.get('footDepth') as number | undefined) ?? o.depth, of: o, key };
 }
 
 /** A ring lying on the ground this frame. */
@@ -490,6 +490,8 @@ export class TargetRings {
   private covers: Plant[] = [];
   /** where, when and over which pieces of the land the plants were last looked up */
   private looked: { x: number; y: number; at: number; pieces: number } | undefined;
+  /** the camera's zoom at the last `prepare` */
+  private seenZoom = 0;
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -500,7 +502,11 @@ export class TargetRings {
   private tall(at: { x: number; y: number }, now: number): Plant[] {
     const pieces = app.painted?.piecesVersion ?? 0;
     const last = this.looked;
-    if (last && Math.hypot(at.x - last.x, at.y - last.y) < RING.scanAway && (pieces === last.pieces || now - last.at < RING.scanMs)) return this.covers;
+    if (last && Math.hypot(at.x - last.x, at.y - last.y) < RING.scanAway && (pieces === last.pieces || now - last.at < RING.scanMs)) {
+      // a felled tree keeps its sprite and shows a stump: what changed its picture is read again, on its own
+      if (this.covers.some((p) => p.of.texture?.key !== p.key)) this.covers = this.covers.flatMap((p) => (p.of.texture?.key === p.key ? p : (plantOf(p.of) ?? [])));
+      return this.covers;
+    }
     this.looked = { x: at.x, y: at.y, at: now, pieces };
     this.covers = [];
     for (const o of this.scene.children.list as Phaser.GameObjects.Image[]) {
@@ -511,9 +517,14 @@ export class TargetRings {
     return this.covers;
   }
 
-  /** The first ring's pictures, made before a fight needs them. */
+  /** The first ring's pictures, made before a fight needs them; not while the zoom is gliding, when each frame would have its own size. */
   prepare(wide: number, lift: number): void {
-    (this.rings[0] ??= new Ring(this.scene, `${this.scene.scene.key}-0`, 1)).prepare(wide, this.scene.cameras.main.zoom, lift);
+    const { zoom } = this.scene.cameras.main;
+    if (zoom !== this.seenZoom) {
+      this.seenZoom = zoom;
+      return;
+    }
+    (this.rings[0] ??= new Ring(this.scene, `${this.scene.scene.key}-0`, 1)).prepare(wide, zoom, lift);
   }
 
   /** `lift` is the day's share (`liftAt`); a room is lit its own way and keeps the night's drawing. */

@@ -930,6 +930,8 @@ export class WorldScene extends Phaser.Scene {
       held?: boolean;
       sidePose?: boolean;
       sunk?: number;
+      /** how high over its ground point the leap draws the body now, world units */
+      lift?: number;
       winding?: boolean;
       /** the front snap under way, which has no sheet (`snapAt`) */
       snap?: { start: number; stop: number; contact?: boolean };
@@ -6502,6 +6504,7 @@ export class WorldScene extends Phaser.Scene {
     const at4 = (v: number) => Math.round(v * 4) / 4;
     const low = sinking(art, now, RICH.motion);
     art.sunk = low ? SINK_PX * baseOf(h.spr) : 0;
+    art.lift = lift;
     h.spr.setPosition(at4(creatureX(x, found, baseOf(h.spr))), y - lift + art.sunk);
     // the rows that would go under the ground are cut, so the paws stay on their line; a wind-up that stands still holds one frame
     if (low) h.spr.setCrop(0, 0, found.w, found.anchor[1] + 1 - SINK_PX);
@@ -7774,7 +7777,8 @@ export class WorldScene extends Phaser.Scene {
       if (this.fightOn?.on && this.hazards.some((h) => h.kind === 'predator' && h.rule && h.spr.visible && view.contains(h.spr.x, h.spr.y) && windowOpen(this.b, h.rule, s.tick))) this.rings.prepare(RING.creature, liftAt(this.night));
       return;
     }
-    this.rings.show([{ x: wolf.spr.x, y: wolf.spr.y - 1 - (wolf.art?.sunk ?? 0), wide: RING.creature }], this.time.now, RICH.motion, liftAt(this.night));
+    // on the ground under it: a leap lifts the body and a sink lowers the picture, and neither moves the ground
+    this.rings.show([{ x: wolf.spr.x, y: wolf.spr.y - 1 - (wolf.art?.sunk ?? 0) + (wolf.art?.lift ?? 0), wide: RING.creature }], this.time.now, RICH.motion, liftAt(this.night));
   }
 
   /** Milliseconds until the hop in the air lands: the whole hop while a jump is asked and not answered, 0 on the ground. */

@@ -195,6 +195,9 @@ describe('the rings on a scene', () => {
   it('keeps no picture of a size or a lift it no longer draws, and makes its first pictures ahead', () => {
     const calls: Record<string, number> = {};
     const rings = new TargetRings(bareScene([], calls) as never);
+    // the first frame at a zoom makes nothing: the zoom may be gliding
+    rings.prepare(RING.creature, 0);
+    expect(calls.made).toBeUndefined();
     rings.prepare(RING.creature, 0);
     const made = calls.made;
     rings.fight = true;
@@ -202,6 +205,18 @@ describe('the rings on a scene', () => {
     expect(calls.made).toBe(made);
     rings.show([{ x: 0, y: 100, wide: RING.creature }], 16, false, 1);
     expect(calls.removed).toBe(3);
+    vi.unstubAllGlobals();
+  });
+
+  it('reads again a plant that changed its picture: a felled tree covers no more', () => {
+    const tree = reedAt(0);
+    const rings = new TargetRings(bareScene([tree]) as never);
+    rings.fight = true;
+    rings.show([{ x: 0, y: 100, wide: RING.wide }], 0, false);
+    tree.texture = { key: 'props/stump' };
+    rings.show([{ x: 1, y: 100, wide: RING.wide }], 16, false);
+    rings.show([{ x: 2, y: 100, wide: RING.wide }], 32, false);
+    expect(tree.getBounds).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });
 
