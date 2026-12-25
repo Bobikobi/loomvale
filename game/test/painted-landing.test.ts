@@ -214,6 +214,37 @@ describe('a jump from standing comes down on free ground', () => {
         if (!to) refused.push(press);
       }
     }
+    {
+      const main = sizes.indexOf(Math.max(...sizes));
+      type P = readonly [number, number];
+      const key = (q: P) => q.join();
+      const home = (q: P) => piecesAt(...q).has(main);
+      const starts: P[] = [[2320, 584], [2324, 584], [2324, 616], [2344, 632], [2448, 680], [2448, 696], [2456, 696], [2472, 696], [2456, 688], [2472, 692]];
+      const seen = new Map<string, P>(starts.map((q) => [key(q), q]));
+      const back = new Map<string, string[]>();
+      const todo = [...starts];
+      const taken = new Set<number>();
+      while (todo.length) {
+        const q = todo.pop()!;
+        if (home(q)) continue;
+        const next: P[] = [];
+        for (const f of FACING) { const l = lands(walk, q[0], q[1], f); if (l) next.push(l); }
+        for (const n of piecesAt(...q)) if (!taken.has(n)) { taken.add(n); for (let k = 0; k < piece.length; k++) if (piece[k] === n) next.push([(k % wide) * GRID, Math.floor(k / wide) * GRID]); }
+        for (const l of next) { (back.get(key(l)) ?? back.set(key(l), []).get(key(l))!).push(key(q)); if (!seen.has(key(l))) { seen.set(key(l), l); todo.push(l); } }
+      }
+      // a way out of one point of a piece is a way out of the whole piece: its points are joined by a walk
+      const out = new Set<string>([...seen].filter(([, q]) => home(q)).map(([k]) => k));
+      const queue = [...out];
+      const freed = new Set<number>();
+      while (queue.length) {
+        const k = queue.pop()!;
+        for (const n of piecesAt(...seen.get(k)!)) if (!freed.has(n)) { freed.add(n); for (const [o, q] of seen) if (!out.has(o) && piecesAt(...q).has(n)) { out.add(o); queue.push(o); } }
+        for (const o of back.get(k) ?? []) if (!out.has(o)) { out.add(o); queue.push(o); }
+      }
+      const stuck = [...seen].filter(([k]) => !out.has(k));
+      console.log(`CHAIN seen ${seen.size} home ${[...seen.values()].filter(home).length} pieces ${[...taken].map((n) => sizes[n]).join('/')} stuck ${stuck.length}: ${stuck.slice(0, 40).map(([k]) => k).join(' ')}`);
+      for (const [k, q] of seen) if (!piecesAt(...q).size) console.log(`TINY ${k} free ${free(...q)} out ${out.has(k)} from ${(back.get(k) ?? []).slice(0, 4).join(' ')} on ${FACING.map((f) => `${f[0]}:${lands(walk, q[0], q[1], f)?.join() ?? '-'}`).join(' ')}`);
+    }
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
     // the case is still there to be judged: 925 presses from 833 of 10149 places on 25.12
