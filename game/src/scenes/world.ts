@@ -6583,7 +6583,7 @@ export class WorldScene extends Phaser.Scene {
     return { at: predatorAt(this.b, rule, t), heading: headingOf(this.b, rule, t), seesPlayer: sees(this.b, rule, t, at ?? s.pos) };
   }
 
-  /** Light the lantern for this night (G31): the UI calls it with the warning box. */
+  /** Light the lantern for this night (G31): the UI calls it once a night, when dark finds the player outside a safe place. */
   lightLantern(): void {
     const s = this.session;
     if (!s) return;

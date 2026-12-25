@@ -179,8 +179,8 @@ export class UI {
   private covered: HTMLElement | undefined;
   /** words that end the page stand over it (`putNotice`): no button reaches anything under them */
   private ended = false;
-  /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
-  private warnedNight: number | undefined;
+  /** the night (its end tick) the torch was lit for, so it is lit once per night */
+  private litNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
   private warnedFires = new Set<string>();
   /** the pace at the last look, so turning heavy is said once */
@@ -493,8 +493,8 @@ export class UI {
     if (this.covered) session.pause();
     if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
-    // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
-    this.warnedNight = undefined;
+    // a new session is a new walk: the night's torch is lit again (the world's bind clears its lantern)
+    this.litNight = undefined;
     this.healthSeen = undefined;
     this.healthUntil = 0;
     this.trackerKey = '';
@@ -578,7 +578,7 @@ export class UI {
       setClass(p.dark, dark.soon ? 'chip dark soon' : 'chip dark');
       setText(p.darkText, dark.text);
     }
-    this.warnAtNight(s);
+    this.lightAtNight(s);
     this.warnFireLow(s);
     this.tellMorning();
     this.renderSea(s);
@@ -712,19 +712,15 @@ export class UI {
   }
 
   /**
-   * Dark outside a safe place lights the lantern and opens one warning box,
-   * once a night (G31): the player left safety after dark, or dark came while
-   * they were out. The lantern is a sign that the night began, not a shield.
+   * Dark outside a safe place lights the torch, once a night (G31): the player left safety after dark, or dark came while
+   * they were out. No box opens, so the walk goes on: the clock, the countdown and the torch are the warning. The torch is
+   * a sign that the night began, not a shield.
    */
-  private warnAtNight(s: GameSession): void {
+  private lightAtNight(s: GameSession): void {
     const night = lanternNight(app.bundle, s.state, s.pos, s.tick);
-    if (night === undefined || night === this.warnedNight || this.blocking || s.paused) return;
-    this.warnedNight = night;
+    if (night === undefined || night === this.litNight || s.state.player.aboard || s.paused) return;
+    this.litNight = night;
     app.world?.lightLantern();
-    void say(this, null, [
-      'Dark. Your lantern is lit - but its light keeps nothing away.',
-      'Out here the night hunts. The town and a burning camp are safe; go back to one, or keep your eyes open.',
-    ]);
   }
 
   /**

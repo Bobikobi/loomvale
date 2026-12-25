@@ -148,7 +148,7 @@ describe('the night (G31)', () => {
     expect(nightCountdown(calm(), newState(calm(), 1), out, 0)).toBeUndefined();
   });
 
-  test('the lantern warning belongs to one night, outside a safe place', () => {
+  test('the torch belongs to one night, outside a safe place', () => {
     const b = hunted();
     const s = newState(b, 1);
     const out: [number, number] = [b.map.spawn.x, b.map.spawn.y];
