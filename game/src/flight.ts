@@ -120,10 +120,9 @@ export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, fro
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < 2 * OVER_WATER && Math.abs(d.y - from[1]) < 2 * OVER_WATER);
   const middle: Point = [(tile[0] + 0.5) * ART_PX, (tile[1] + 0.5) * ART_PX];
   const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
-  // a small plant's foot is leaned past, as on a walk; the water she flies over is no wall to the line, its drawn edges are
+  // a small plant's foot is leaned past, as on a walk
   const stops = near.filter((d) => d.lean === undefined);
-  const over: Open = (x, y, at) => (tiles > 1 && x === start[0] + way[0] && y === start[1] + way[1]) || g.walk(x, y, at);
-  const ahead = lineFrom(from, way, over, stops);
+  const ahead = lineFrom(from, way, g.walk, stops);
   const on = (at: Point): boolean => {
     if (!clear) return false;
     const [dx, dy] = [clear[0] - at[0], clear[1] - at[1]];

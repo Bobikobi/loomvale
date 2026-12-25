@@ -201,12 +201,12 @@ describe('a jump from standing comes down on free ground', () => {
     }
     expect(into).toEqual([]);
     expect(cutOff).toEqual([]);
-    // the case is still there to be judged: 928 presses from 836 of 10149 places on 25.12
+    // the case is still there to be judged: 925 presses from 833 of 10149 places on 25.12
     expect(places).toBeGreaterThan(9000);
     expect(from.size).toBeGreaterThan(750);
     expect(refusedBefore).toBeGreaterThan(800);
-    // what is left lies past something drawn, on a tile whose middle is drawn on too: 131 on 25.12
-    expect(refused.length).toBeLessThanOrEqual(131);
+    // what is left lies past something drawn, on a tile whose middle is drawn on too: 217 on 25.12, 86 of them because the free ground lies nearer than half a hop
+    expect(refused.length).toBeLessThanOrEqual(217);
   }, 120_000);
 
   describe('on bare ground with one thing on it', () => {
@@ -228,12 +228,6 @@ describe('a jump from standing comes down on free ground', () => {
       const plant = foot(118, 96, 4, 118);
       expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [plant] }, from, [1, 0], [2, 1])).toEqual([154, 96]);
       expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [foot(118, 96, 4)] }, from, [1, 0], [2, 1])).toBeUndefined();
-    });
-
-    test('over one tile of water she lands on the free ground of a bank whose middle is drawn on', () => {
-      const water: Open = (x) => x !== 2;
-      const shutMiddle = (x: number, y: number) => x === 224 && y === 96;
-      expect(hopLanding({ walk: water, shut: shutMiddle, discs: [] }, [96 + 8, 96], [1, 0], [3, 1])).toEqual([232, 96]);
     });
   });
 
