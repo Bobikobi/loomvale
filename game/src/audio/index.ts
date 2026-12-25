@@ -18,6 +18,7 @@ import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
 import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
 import { PiecePlayer } from './pieces-player';
+import { MUSIC_ON } from './music-on';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
 import type { SoundStorage } from './storage';
@@ -104,8 +105,8 @@ export interface SoundApi {
   nightBell(): void;
   /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
-  /** Sets local rain, wind and, during play, the land and hour for nature sounds. */
-  weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void;
+  /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
+  weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
   /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. */
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
@@ -167,6 +168,7 @@ const bedRequests: Record<BedId, { level: number; pan: number }> = {
 };
 let rainRequest = 0;
 let windRequest = 0;
+let windStrengthRequest: number | undefined;
 let shelterRequest = false;
 let crackleRequest = { level: 0, pan: 0 };
 let hissRequest = { level: 0, pan: 0 };
@@ -269,7 +271,7 @@ function installVisibility(): void {
 function syncMusic(): void {
   if (globalThis.document?.hidden) return;
   const source: MusicSource = filesAllowed ? musicSource : 'synth';
-  const song = isMuted ? null : requestedSong;
+  const song = !MUSIC_ON || isMuted ? null : requestedSong;
   if (!graph || (appliedSong === song && appliedSource === source)) return;
   appliedSong = song;
   appliedSource = source;
@@ -290,7 +292,7 @@ function syncRequests(): void {
     appliedAmbience = requestedAmbience;
   }
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
-  audio.beds.setWeather(rainRequest, windRequest, shelterRequest);
+  audio.beds.setWeather(rainRequest, windRequest, shelterRequest, windStrengthRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
   audio.hiss.set(hissRequest.level, hissRequest.pan);
   audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
@@ -439,13 +441,14 @@ function bed(id: BedId, level: number, pan = 0): void {
   if (graph && context?.state === 'running') graph.beds.set(id, bedRequests[id].level, pan);
 }
 
-function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame): void {
+function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
   if (!nature) lightning.reset();
   rainRequest = Math.max(0, Math.min(1, rain));
   windRequest = Math.max(0, Math.min(1, wind));
   shelterRequest = sheltered;
+  windStrengthRequest = windStrength;
   if (graph && context?.state === 'running') {
-    graph.beds.setWeather(rainRequest, windRequest, sheltered);
+    graph.beds.setWeather(rainRequest, windRequest, sheltered, windStrength);
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
     graph.ambiencePlayer.hush(graph.nature.wolfNear);

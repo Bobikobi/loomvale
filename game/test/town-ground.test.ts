@@ -1,6 +1,6 @@
 /**
  * The town is one piece of ground: a tile that only the town's own tiles lead to is town too. Otherwise a step onto a patch of
- * grass in the square leaves safe ground (G30), and at night the light comes on and the warning opens in the middle of the town (G31).
+ * grass in the square leaves safe ground (G30), and at night the torch is lit in the middle of the town (G31).
  */
 import { type Bundle, type Tile, isTownTile, newState, stepRuleFor, walkableFor } from '@game/kernel';
 import { beforeAll, expect, test } from 'vitest';

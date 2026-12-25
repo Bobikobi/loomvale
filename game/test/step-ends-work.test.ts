@@ -394,7 +394,7 @@ test('a jump pressed during a craft and a direction 100 ms later: she is free, t
     if (action.t === 'jump') jumps.push(action);
     return act(action);
   };
-  const world = Object.assign(r.world, { kept: new KeptPress(), playClip: () => false }) as unknown as {
+  const world = Object.assign(r.world, { kept: new KeptPress(), playClip: () => false, figureIsClipFigure: () => true }) as unknown as {
     hop: unknown; keepPress(x: 'jump'): boolean; jump(): void; stepEndsWork(s: Session): void; hopFrame(s: Session, ms: number): number; walk(s: Session, ms: number): void; playKept(s: Session, ms: number): void; time: { now: number };
   };
   // the update's own order
