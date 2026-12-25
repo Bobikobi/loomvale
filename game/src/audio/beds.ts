@@ -4,10 +4,12 @@
 import { noiseBuffer, wavePeriodic } from './synth';
 
 export type BedId = 'fire' | 'stream' | 'dread' | 'prowl';
-export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
+/** The beds made here; the fire's is a recording, played by the valley's one fire voice (fire.ts). */
+export type MadeBed = Exclude<BedId, 'fire'>;
+export const BED_IDS: readonly MadeBed[] = ['stream', 'dread', 'prowl'];
 
 /** The loudest each bed gets at level 1, under the ambience bus. */
-const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.45, dread: 0.8, prowl: 0.9 };
+const TOP: Record<MadeBed, number> = { stream: 0.45, dread: 0.8, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
 /** the glide of a rain level fed every frame (painted rain's live intensity): about one frame, so the sound starts and stops with the drops */
@@ -73,8 +75,8 @@ export interface BedLevel {
 }
 
 export class BedPlayer {
-  private readonly gains = new Map<BedId, GainNode>();
-  private readonly pans = new Map<BedId, StereoPannerNode>();
+  private readonly gains = new Map<MadeBed, GainNode>();
+  private readonly pans = new Map<MadeBed, StereoPannerNode>();
   private readonly rainGain: AudioParam;
   private readonly rainCutoff: AudioParam;
   private readonly dripGain: AudioParam;
@@ -85,9 +87,8 @@ export class BedPlayer {
   private windBed = { gain: 0, band: 260 };
   private sheltered = false;
   private nextDrip = 0;
-  private pops: ReturnType<typeof setTimeout> | null = null;
   private prowls: ReturnType<typeof setTimeout> | null = null;
-  private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
+  private level: Record<MadeBed, number> = { stream: 0, dread: 0, prowl: 0 };
 
   /** `place`: where the beds of the place itself go (through a house's walls); the rain and the wind know their own way through a roof. */
   constructor(
@@ -103,7 +104,6 @@ export class BedPlayer {
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }
-    this.buildFire(this.gains.get('fire')!);
     this.buildStream(this.gains.get('stream')!);
     this.buildDread(this.gains.get('dread')!);
     this.buildProwl(this.gains.get('prowl')!);
@@ -140,11 +140,10 @@ export class BedPlayer {
     this.windGain = wind.gain;
     this.windBand = windBand.frequency;
 
-    this.schedulePop();
     this.scheduleProwl();
   }
 
-  set(id: BedId, level: number, pan = 0): void {
+  set(id: MadeBed, level: number, pan = 0): void {
     const clamped = Math.max(0, Math.min(1, level));
     this.level[id] = clamped;
     const now = this.context.currentTime;
@@ -152,7 +151,7 @@ export class BedPlayer {
     this.pans.get(id)!.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.25);
   }
 
-  levels(): Record<BedId, number> {
+  levels(): Record<MadeBed, number> {
     return { ...this.level };
   }
 
@@ -211,38 +210,6 @@ export class BedPlayer {
     source.loop = true;
     source.start(this.context.currentTime);
     return source;
-  }
-
-  /** A low hush under the pops, which `schedulePop` throws in at random. */
-  private buildFire(out: AudioNode): void {
-    const filter = this.context.createBiquadFilter();
-    const hush = this.context.createGain();
-    filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    hush.gain.value = 0.22;
-    this.noise().connect(filter).connect(hush).connect(out);
-  }
-
-  private schedulePop(): void {
-    const next = (): void => {
-      this.pops = setTimeout(next, 40 + Math.random() * 220);
-      if (this.context.state !== 'running' || this.level.fire < 0.02) return;
-      const at = this.context.currentTime + 0.01;
-      const length = 0.012 + Math.random() * 0.03;
-      const filter = this.context.createBiquadFilter();
-      const envelope = this.context.createGain();
-      const source = this.context.createBufferSource();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1_400 + Math.random() * 3_200;
-      filter.Q.value = 1.2;
-      envelope.gain.setValueAtTime(0.25 + Math.random() * 0.55, at);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
-      source.buffer = noiseBuffer(this.context);
-      source.connect(filter).connect(envelope).connect(this.gains.get('fire')!);
-      source.start(at, Math.random() * 0.8);
-      source.stop(at + length);
-    };
-    next();
   }
 
   private buildStream(out: AudioNode): void {
@@ -342,8 +309,6 @@ export class BedPlayer {
   }
 
   dispose(): void {
-    if (this.pops) clearTimeout(this.pops);
-    this.pops = null;
     if (this.prowls) clearTimeout(this.prowls);
     this.prowls = null;
   }

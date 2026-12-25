@@ -2,7 +2,8 @@
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
-import { Crackle, hissBuffers } from './crackle';
+import { FireFile, FireSound } from './fire';
+import { hissBuffers, RainHiss } from './rain-hiss';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -72,9 +73,10 @@ interface AudioGraph {
   pieces: PiecePlayer;
   ambiencePlayer: AmbiencePlayer;
   beds: BedPlayer;
-  crackle: Crackle;
-  hiss: Crackle;
-  hearth: Crackle;
+  /** the valley's one fire: the nearest burning one or the camp's, the louder of the two */
+  fire: FireSound;
+  hiss: RainHiss;
+  hearth: FireSound;
   walls: Walls;
   nature: NaturePlayer;
   analyser: AnalyserNode;
@@ -225,6 +227,7 @@ function ensureGraph(): AudioGraph {
   compressor.connect(analyser);
   // what sounds outside comes through one pair of walls while the player is in a house
   const walls = new Walls(audio, ambience);
+  const fireFile = new FireFile(audio);
   graph = {
     master,
     music,
@@ -234,9 +237,9 @@ function ensureGraph(): AudioGraph {
     pieces: new PiecePlayer(audio, player.input),
     ambiencePlayer: new AmbiencePlayer(audio, walls.input),
     beds: new BedPlayer(audio, ambience, walls.input),
-    crackle: new Crackle(audio, walls.input),
-    hiss: new Crackle(audio, walls.input, hissBuffers, 0.5),
-    hearth: new Crackle(audio, ambience),
+    fire: new FireSound(audio, walls.input, fireFile),
+    hiss: new RainHiss(audio, walls.input, hissBuffers, 0.5),
+    hearth: new FireSound(audio, ambience, fireFile),
     walls,
     nature: new NaturePlayer(audio, ambience),
     analyser,
@@ -291,7 +294,7 @@ function syncRequests(): void {
   }
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
   audio.beds.setWeather(rainRequest, windRequest, shelterRequest, windStrengthRequest);
-  audio.crackle.set(crackleRequest.level, crackleRequest.pan);
+  setFire(audio);
   audio.hiss.set(hissRequest.level, hissRequest.pan);
   audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
   audio.walls.set(shelterRequest);
@@ -436,7 +439,15 @@ function boards(contacts: readonly { contact: number; level: number }[], body: S
 function bed(id: BedId, level: number, pan = 0): void {
   loadPreference();
   bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan };
-  if (graph && context?.state === 'running') graph.beds.set(id, bedRequests[id].level, pan);
+  if (!graph || context?.state !== 'running') return;
+  if (id === 'fire') setFire(graph);
+  else graph.beds.set(id, bedRequests[id].level, pan);
+}
+
+/** The camp's built fire and the nearest burning one are the same recording, often the same fire: the louder is heard, so they never add up. */
+function setFire(audio: AudioGraph): void {
+  const { level, pan } = crackleRequest.level >= bedRequests.fire.level ? crackleRequest : bedRequests.fire;
+  audio.fire.set(level, pan);
 }
 
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
@@ -485,7 +496,7 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
 function crackle(level: number, pan = 0): void {
   loadPreference();
   crackleRequest = { level: Math.max(0, Math.min(1, level)), pan };
-  if (graph && context?.state === 'running') graph.crackle.set(crackleRequest.level, pan);
+  if (graph && context?.state === 'running') setFire(graph);
 }
 
 function hiss(level: number, pan = 0): void {

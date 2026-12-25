@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { INDOOR_CUTOFF, INDOOR_SHARE, windBedOf } from '../../src/audio/beds';
+import { FIRE_WAIT } from '../../src/audio/fire';
 
 class FakeNode {
   readonly outputs: FakeNode[] = [];
@@ -114,6 +115,16 @@ async function startAudio(rainLevel = 0, windLevel = 0) {
   const rainOut = rainCutoff.outputs[0] as FakeGain;
   const windOut = windBand.outputs[0] as FakeGain;
   return { sound, context, rain, wind, rainCutoff, drip, windBand, rainOut, windOut };
+}
+
+/** The fire's recording comes: a fire was heard for its wait, and the file answers. */
+async function fireComes(context: FakeContext, heard: () => void) {
+  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
+  Object.assign(context, { decodeAudioData: () => Promise.resolve({ duration: 40 }) });
+  heard();
+  context.currentTime += FIRE_WAIT;
+  heard();
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
 }
 
 afterEach(() => {
@@ -340,12 +351,13 @@ test("a house's walls stand between the player and every sound of the place outs
   const { sound, context, rainOut } = await startAudio();
   const bus = rainOut.outputs[0] as FakeGain;
   // what the place's own beds play into
-  const beds = context.panners.slice(0, 4);
+  const beds = context.panners.slice(0, 3);
   sound.ambience('night');
   const night = context.gains.find((g) => g.gain.linearRampToValueAtTime.mock.calls.some(([v]) => v === 1))!;
+  await fireComes(context, () => sound.crackle(0.8));
   sound.crackle(0.8);
   sound.hiss(0.3);
-  const fires = context.panners.slice(4);
+  const fires = context.panners.slice(3);
   expect(fires).toHaveLength(2);
   const walls = beds[0]!.outputs[0] as FakeGain;
   for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([walls]);
@@ -368,10 +380,25 @@ test("a house's walls stand between the player and every sound of the place outs
   expect(tone.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
 });
 
+test('of the camp fire and a burning one near it the louder is heard, as one voice', async () => {
+  const { sound, context } = await startAudio();
+  await fireComes(context, () => sound.bed('fire', 0.4, -0.5));
+  const before = context.sources.length;
+  sound.bed('fire', 0.4, -0.5);
+  sound.crackle(0.9, 0.3);
+  expect(context.sources).toHaveLength(before + 1);
+  expect(context.panners.at(-1)!.pan.targets.at(-1)!.value).toBeCloseTo(0.3);
+  sound.crackle(0);
+  expect(context.panners.at(-1)!.pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
+  sound.bed('fire', 0);
+  expect(context.gains.at(-1)!.gain.targets.at(-1)!.value).toBe(0);
+});
+
 test("the room's own fire comes through no wall: an open hearth is bright, one behind iron has no highs", async () => {
   const { sound, context, rainOut } = await startAudio();
   const bus = rainOut.outputs[0] as FakeGain;
   sound.weather(0, 0, true);
+  await fireComes(context, () => sound.hearth(0.6, 0.2));
   sound.hearth(0.6, 0.2);
   expect(context.panners.at(-1)!.outputs).toEqual([bus]);
   const open = context.gains.at(-1)!;
