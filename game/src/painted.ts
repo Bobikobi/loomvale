@@ -6229,6 +6229,30 @@ export class PaintedMount {
       this.edgeRgb = this.groundUnder(fx, fy);
     }
     this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb));
+    this.stepLined();
+  }
+
+  /** the trial's things on the ground that wear the figures' line (lain.ts `b`; none otherwise), and the eight copies of each */
+  readonly lined: Phaser.GameObjects.Image[] = [];
+  private readonly linedEdge = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image[]>();
+
+  /** The line of those things: the figure's own rule, one pixel of the thing's drawing wide (a screen pixel at the game's zoom). */
+  private stepLined(): void {
+    for (const o of this.lined) {
+      if (!o.scene || !o.visible || o.alpha < 0.02) {
+        for (const c of this.linedEdge.get(o) ?? []) c.setVisible(false);
+        continue;
+      }
+      let copies = this.linedEdge.get(o);
+      if (!copies) {
+        copies = Array.from({ length: 8 }, () => this.world.add.image(o.x, o.y, o.texture.key).setTintMode(Phaser.TintModes.FILL));
+        this.linedEdge.set(o, copies);
+      }
+      const rgb = this.groundUnder(Math.round(o.x * ART - this.x0 * 64), Math.round(o.y * ART - this.y0 * 64));
+      this.layEdge(o, copies, this.edgeNow(rgb), Math.abs(o.scaleY) * ART);
+      // over its contact shade, under itself
+      for (const c of copies) c.setDepth(o.depth - 0.05).setAlpha(o.alpha);
+    }
   }
 
   /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
@@ -6236,12 +6260,12 @@ export class PaintedMount {
     return edgeTint(ground, this.groundLight(), nightAt(Math.floor(this.minuteNow())));
   }
 
-  /** The eight copies of `p` one art pixel out, in one tint (the figure's edge, and the town people's). */
-  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number): void {
+  /** The eight copies of `p` one art pixel (or a `share` of one) out, in one tint (the figure's edge, and the town people's). */
+  private layEdge(p: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, copies: readonly (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[], tint: number, share = 1): void {
     copies.forEach((e, i) => {
       const [ox, oy] = EDGE_OFFS[i]!;
       if (e.texture.key !== p.texture.key || e.frame.name !== p.frame.name) e.setTexture(p.texture.key, p.frame.name);
-      e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox, p.y + oy);
+      e.setOrigin(p.originX, p.originY).setScale(p.scaleX, p.scaleY).setFlipX(p.flipX).setPosition(p.x + ox * share, p.y + oy * share);
       e.setDepth(p.depth - 0.5).setVisible(p.visible).setTint(tint);
     });
   }

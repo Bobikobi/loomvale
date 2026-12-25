@@ -111,7 +111,7 @@ export function drawingAt(b: Nodes, id: string): string | undefined {
 }
 
 /** What a painted land puts before a ref when it makes a copy of the picture (painted-bark.ts, painted-cuts.ts, painted.ts `stoneSkin`). */
-export const COPIED = '(?:stone:|bark\\d+:|cut\\d+:)*';
+export const COPIED = '(?:stone:|bark\\d+:|cut\\d+:|lain:)*';
 const COPY = new RegExp(`^${COPIED}`);
 
 /**

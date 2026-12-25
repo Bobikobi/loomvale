@@ -865,14 +865,16 @@ export class PaintedThreads {
     const art = this.art;
     const ox = this.x;
     const oy = this.y;
-    const end = low && m ? footRow(m, win) : Infinity;
+    // a thing that presses the grass round it (lain.ts, art px) has no foot band, and no thread within that reach of it
+    const press = (low && (a.data?.get('pressed') as number | undefined)) || 0;
+    const end = low && m && !press ? footRow(m, win) : Infinity;
     const hits: Static['hits'] = !m
       ? () => true
       : (x0, y0, x1, y1) => {
-          for (let ay = y0; ay < y1; ay++) {
+          for (let ay = y0 - press; ay < y1 + press; ay++) {
             const j = Math.floor((oy + (ay + 0.5) / art - top) / sy);
             if (j < win.y || j >= Math.min(m.h, win.y + win.height, end)) continue;
-            for (let ax = x0; ax < x1; ax++) {
+            for (let ax = x0 - press; ax < x1 + press; ax++) {
               let i = Math.floor((ox + (ax + 0.5) / art - left) / sx);
               if (i < win.x || i >= Math.min(m.w, win.x + win.width)) continue;
               if (flip) i = m.w - 1 - i;

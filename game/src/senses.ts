@@ -7,6 +7,7 @@
  */
 import * as Phaser from 'phaser';
 import { kitImage, layOnGround } from './kitart';
+import { layLain } from './lain';
 import { FIND_LIES, MOTE_ART_PX, moteInk } from './mist';
 
 /** The colours of the chosen stills: a warm gold glow, near-white glints. */
@@ -69,9 +70,11 @@ export class SensesFind {
   ) {
     makeTextures(scene);
     const y = bottom - 8;
-    this.glow = scene.add.image(x, y, 'senses-glow').setDepth(depth).setAlpha(0);
-    this.find = layOnGround(kitImage(scene, x, y, sprite)).setAngle(FIND_LIES.tilt).setDepth(depth + 0.1).setAlpha(0);
-    this.find.setCrop(0, 0, this.find.width, Math.round(this.find.height * FIND_LIES.shown));
+    // the trial's look (lain.ts, off by default): the contact shade takes the glow's place
+    const lain = layLain(scene, x, y, sprite, depth);
+    this.glow = lain?.shade ?? scene.add.image(x, y, 'senses-glow').setDepth(depth).setAlpha(0);
+    this.find = lain?.find ?? layOnGround(kitImage(scene, x, y, sprite)).setAngle(FIND_LIES.tilt).setDepth(depth + 0.1).setAlpha(0);
+    if (!lain) this.find.setCrop(0, 0, this.find.width, Math.round(this.find.height * FIND_LIES.shown));
     this.glints = Array.from({ length: GLINTS }, () => scene.add.image(x, y, 'senses-glint').setDepth(depth + 0.2).setAlpha(0));
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.update, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, this.update, this));

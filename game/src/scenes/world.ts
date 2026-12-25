@@ -73,7 +73,8 @@ import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
-import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
+import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
+import { lainOf } from '../lain';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -635,6 +636,8 @@ export class WorldScene extends Phaser.Scene {
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the explorer's mote of light: leads through the mist to a find picked up by hand */
   private mote: Phaser.GameObjects.Image | undefined;
+  /** the trial of things that stand out by themselves (lain.ts): no star is shown */
+  private readonly noStars = lainOf(window.location.search) !== undefined;
   /** the stars over the start's own tools while they lie on the ground, by spot */
   private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
@@ -2426,6 +2429,11 @@ export class WorldScene extends Phaser.Scene {
       const restAt = this.signBoards.restAt.get(obj);
       if (restAt) caster.restAt = restAt;
       if (walks.has(obj)) this.wolfCast.set(obj, caster);
+    }
+    // the trial's tools (lain.ts): what lies on the ground as an object casts by the hour's light
+    for (const img of this.digs.values()) {
+      const rest = img.getData('lain') as Rest | undefined;
+      if (rest) this.cast.add(img, 'standing', 'drawn', false, rest);
     }
     const her = this.cast.add(this.player, 'standing', 'moving', wearsBodyLight(true, !!app.painted));
     // on a painted land, by night, every standing light whose pool reaches her casts her shadow away from it (her-shadow.ts); the one she holds casts none
@@ -5805,7 +5813,7 @@ export class WorldScene extends Phaser.Scene {
     const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_ART_PX / 2) / ART_PX } : at;
     // the twinkle is slow and small: a sign, not an alarm. By day it keeps over 0.75, or the star reads as one more daisy; in the dark it dips to 0.4
     const low = 0.75 - 0.35 * this.night;
-    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
+    star.setPosition(want.x * T, want.y * T).setVisible(!this.noStars).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
   }
 
   /**
