@@ -67,7 +67,7 @@ describe("the valley's own pieces and trees: the grid gives a point what the wal
   const asked = (x: number, y: number): number[] => grid.at(x, y).filter((k) => holds(k, x, y));
 
   test('all of them are there, and one is wider than a square', () => {
-    expect(objects.length).toBe(653);
+    expect(objects.length).toBe(660);
     expect(grid.size).toBe(objects.length + trees.length);
     expect(Math.max(...own.map(([l, , r]) => r - l))).toBeGreaterThan(64);
   });
@@ -98,6 +98,6 @@ describe("the valley's own pieces and trees: the grid gives a point what the wal
     const most = counts[counts.length - 1]!;
     expect(counts[Math.floor(counts.length / 2)]!.n).toBe(3);
     // the thicket by the west edge, tiles 2 to 3 by 10 to 11
-    expect({ n: most.n, tile: [most.x / T, most.y / T] }).toEqual({ n: 26, tile: [2, 10] });
+    expect({ n: most.n, tile: [most.x / T, most.y / T] }).toEqual({ n: 27, tile: [2, 10] });
   });
 });

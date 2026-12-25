@@ -118,7 +118,7 @@ describe("the valley's stand file", () => {
   test('every cut crown and the piece under it are on the land, and no stand reading is lost to one', () => {
     const stands = parseStands(raw, 'valley-v1')!;
     const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
-    expect(Object.keys(CUT_CROWNS)).toHaveLength(7);
+    expect(Object.keys(CUT_CROWNS)).toHaveLength(8);
     for (const [id, { under }] of Object.entries(CUT_CROWNS)) {
       expect(known.has(id)).toBe(true);
       expect(known.has(under)).toBe(true);
@@ -129,7 +129,7 @@ describe("the valley's stand file", () => {
   test('a cut crown is lit from the foot row of the piece under it, but for another tree beside it in its picture', () => {
     // 392 over 424, as they lie on the land: its foot row 61, the tree's 1196
     const o = { y0: 1043, w: 101, h: 62 };
-    const lit = lightRows(cutCrown(o, { fy: 1196 }, 68), 61, o.w, o.h)!;
+    const lit = lightRows(cutCrown(o, { fy: 1196 }, CUT_CROWNS['a31e8ce5b926']), 61, o.w, o.h)!;
     const last = [...lit.d.subarray(o.w * (o.h - 1))];
     expect(last.map((d) => 1043 + 61 + d)).toEqual(last.map((_, x) => (x > 68 ? 1104 : 1196)));
     // with no column named the whole picture is the crown

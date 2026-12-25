@@ -1,4 +1,0 @@
-## 2026-12-23 ✅ The clear morning has a light of its own at 06:30: soft and cool, no orange (the owner's pick of three)
-
-The 06:30 and 07:30 rows held the strong orange matrix the owner refused for the evening on 30.11. Three were shown of one square and one lake: today's row, the sunset's soft row, and a morning of its own; he took the third. 06:30 is that row, 07:30 stands halfway between it and 08:30, and nothing but the two rows' `grade` changes. 06:30 keeps the bars of the sunset (sums, no negative term, gamma, contrast); 07:30 leaves them on its way to the day's row. Neither carries a water band: from 05:30 to 08:30 no water is greener than it was painted (`game/test/grade.test.ts`), and the largest step of a sample colour in a minute falls from 1.26 to .55 of 255. The figure's skin keeps its own colour at dawn, as by day.
-**Retry when:** the light or the fog of 06:30 changes. Model: Claude Opus 5.6.

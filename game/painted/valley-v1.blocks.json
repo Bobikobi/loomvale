@@ -764,17 +764,17 @@
       "id": "house-85",
       "kind": "house",
       "height": 60,
-      "front": 227,
+      "front": 229,
       "closed": true,
-      "why": "The small stone house by the square, piece 85 (scene x809-891, y144-227): the walls' own ground; behind the roof she passes.",
+      "why": "The small stone house by the square, piece 85 (scene x808-893, y144-229): the walls' own ground; behind the roof she passes.",
       "pts": [[826, 186], [875, 186], [875, 204], [826, 204]]
     },
     {
       "id": "post-94",
       "kind": "post",
       "height": 60,
-      "front": 251,
-      "why": "Street lamp, piece 94 (scene x1523-1541, foot y251).",
+      "front": 252,
+      "why": "Street lamp, piece 94 (scene x1523-1541, foot y252).",
       "pts": [[1528, 229], [1536, 229]]
     },
     {

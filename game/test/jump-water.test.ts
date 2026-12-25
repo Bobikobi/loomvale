@@ -92,10 +92,12 @@ const BANKS: readonly (readonly [x: number, y: number, facing: Facing, dx: numbe
     .filter(([, dx, dy]) => stands(x, y) && isGap(base, x + dx, y + dy) && stands(x + 2 * dx, y + 2 * dy) && rule([x, y], [x + 2 * dx, y + 2 * dy]).ok)
     .map(([facing, dx, dy]) => [x, y, facing, dx, dy] as const)));
 
-/** Of the 64 places of each bank's tile (8 art px apart) that are free to stand on, how many clear the stream: from standing, at a walk, at a run. No fewer may. */
+/** Of the 64 places of each bank's tile (8 art px apart) that are free to stand on, how many clear the stream: from standing, at a walk, at a run. No fewer may.
+ * 11,21 and 11,23: the pieces cut whole left the stream's east shore drawn whole, so its water reaches 4 to 8 art px wider there and fewer places are free ground; every free place of 11,21 still clears it
+ * from standing. Played both ways (25.12.2026). */
 const CLEAR: Record<string, readonly [stand: number, walk: number, run: number]> = {
   '7,4': [27, 26, 26], '7,6': [21, 21, 21], '9,11': [30, 30, 30], '11,11': [40, 28, 27], '2,17': [24, 24, 24],
-  '2,19': [33, 33, 33], '11,21': [24, 18, 18], '10,22': [17, 9, 9], '12,22': [15, 15, 14], '11,23': [14, 13, 13],
+  '2,19': [33, 33, 33], '11,21': [21, 15, 15], '10,22': [17, 9, 9], '12,22': [15, 15, 14], '11,23': [12, 11, 11],
 };
 
 test('there are five streams one tile wide, each with two banks', () => {
