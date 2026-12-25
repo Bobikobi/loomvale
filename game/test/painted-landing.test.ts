@@ -185,6 +185,23 @@ describe('a jump from standing comes down on free ground', () => {
     let refusedBefore = 0;
     const from = new Set<string>();
     const refused: string[] = [];
+    const why: unknown[] = [];
+    const named: { id: string; d: Disc }[] = [
+      ...blocks.lines.flatMap((l) => trunkDiscsOf(blockFeet({ ...blocks, lines: [l] }), O, O).map((d) => ({ id: `line:${l.id}:${l.kind}`, d }))),
+      ...trunkDiscsOf(scene.feet, O, O).map((d, i) => ({ id: `foot:${i}`, d })),
+      ...posts.map((d, i) => ({ id: `post:${i}`, d })),
+    ];
+    const over = (px: number, py: number) => [...new Set(named.filter(({ d }) => Math.hypot(px - d.x, py - d.y) < d.r + FOOT_RADIUS).map((n) => n.id))];
+    const reason = (p: readonly [number, number], way: (typeof FACING)[number], aimed: Tile | undefined, ahead: readonly [number, number]) => {
+      const path: { far: number; by: string[]; tiles: string[] }[] = [];
+      for (let far = 4; far <= ART_PX; far += 4) {
+        const q = [p[0] + way[1] * far, p[1] + way[2] * far] as const;
+        const by = over(...q), r = closed.filter((_, i) => insidePolygon(...feetOf(...q), rings[i]!)).map((l) => `ring:${l.id}`), t = boxFree(q[0], q[1], walk, []) ? [] : [`tile:${tileOf(...q)}`];
+        if (by.length || r.length || t.length) path.push({ far, by: [...by, ...r], tiles: t });
+      }
+      const m = aimed && ([mid(aimed[0]), mid(aimed[1])] as const);
+      return { p, dir: way[0], aimed: aimed ?? null, ahead, on: tileOf(...ahead), mid: m ? [...over(...m), ...(ringOf(aimed[0], aimed[1]) ? [`ring:${ringOf(aimed[0], aimed[1])}`] : [])] : [], path };
+    };
     const into: string[] = [];
     const cutOff: string[] = [];
     for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
@@ -204,6 +221,7 @@ describe('a jump from standing comes down on free ground', () => {
         if (!stands(...tileOf(...ahead)) || !free(...ahead)) continue;
         if (!before) { refusedBefore++; from.add(`${x},${y}`); }
         if (!to) refused.push(press);
+        if (!to) why.push(reason([x, y], way, aimed, ahead));
       }
     }
     expect(into).toEqual([]);
@@ -213,6 +231,7 @@ describe('a jump from standing comes down on free ground', () => {
     expect(from.size).toBeGreaterThan(750);
     expect(refusedBefore).toBeGreaterThan(800);
     // what is left lies past something drawn, on a tile whose middle is drawn on too: 217 on 25.12, 86 of them because the free ground lies nearer than half a hop
+    for (const w of why) console.log(`WHY ${JSON.stringify(w)}`);
     expect(refused.length).toBeLessThanOrEqual(217);
   }, 120_000);
 
