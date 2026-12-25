@@ -173,6 +173,12 @@ function shownTones(rows: readonly LightRow[], minute: number, graded: readonly 
 /** A trial, off without its word: `mistnight=0.08` in the page's address is the brightest a bank shows once it is dark, in the place of MIST.night.most. */
 const trialMost = ((v) => (v > 0 && v <= 1 ? v : undefined))(typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('mistnight')));
 
+/**
+ * A trial, off without its word: `mistfall=0.29` leaves that share of the mist's two tones at 4.6 tiles from her, all of them within 1.5, and an even fall between. Two multiplications in the
+ * mist's own program: no pass, no read, no uniform, nothing on the CPU.
+ */
+const trialFall = ((v) => (v > 0 && v < 1 ? v : undefined))(typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('mistfall')));
+
 /** The tones worked out from the hour's own light. */
 function workedTones(rows: readonly LightRow[], minute: number, twohours: boolean, graded: readonly LightRow[]): ReturnType<typeof mistTones> {
   const light = fogColour(litAt(rows, minute, twohours));
@@ -314,5 +320,5 @@ void main () {
   ${kept ? KEPT_READ : ''}
   ${MIST.sheets.map((l, i) => sheet(l, kept ? `float raw = field.${'xyz'[i]};` : rawOf(l, wind, texels))).join('\n  ')}
   if (uShow > 0.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }
-  gl_FragColor = vec4(clamp(uShade * (a - t) + uLight * t, 0.0, a), a);
+  gl_FragColor = vec4(clamp((uShade * (a - t) + uLight * t)${trialFall === undefined ? '' : ` * mix(1.0, ${n(trialFall)}, smoothstep(1.5, 4.6, away(p)))`}, 0.0, a), a);
 }`;
