@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { EDGE_DIRS, EDGE_PX, edgeTint, packTint } from '../src/painted-sun-edge.js';
+import { EDGE_DIRS, edgeTint, edgeWidth, packTint } from '../src/painted-sun-edge.js';
 
 type Rgb = [number, number, number];
 const unpack = (t: number): Rgb => [(t >> 16) & 0xff, (t >> 8) & 0xff, t & 0xff];
@@ -33,10 +33,21 @@ describe('the edge by day', () => {
 });
 
 describe('the width of the edge', () => {
-  test("is counted in the figure's own pixels, thinner than the land's art pixel, and the same on all eight sides", () => {
-    // the land's art pixel is 5/3 of a pixel of the figure's drawing
-    expect(EDGE_PX).toBeGreaterThanOrEqual(0);
-    expect(EDGE_PX).toBeLessThan(5 / 3);
+  test('is whole screen px at every zoom, in step with the view, and never drops out', () => {
+    for (const px of [1, 2, 3])
+      for (const zoom of [2, 3, 4, 6, 8, 9, 12, 16, 24]) {
+        const wide = edgeWidth(zoom, px) * zoom;
+        expect(wide, `${px} px at zoom ${zoom}`).toBeCloseTo(Math.max(1, Math.round((px * zoom) / 12)), 9);
+        expect(wide).toBeGreaterThanOrEqual(1);
+      }
+    expect([1, 2, 3].map((px) => edgeWidth(12, px) * 12)).toEqual([1, 2, 3]);
+    // three was the land's own art pixel, a quarter of a world unit
+    expect(edgeWidth(12, 3)).toBe(0.25);
+  });
+  test('0 is no line', () => {
+    expect(edgeWidth(12, 0)).toBe(0);
+  });
+  test('stands on all eight sides, each one whole width out', () => {
     expect(new Set(EDGE_DIRS.map(String)).size).toBe(8);
     for (const [x, y] of EDGE_DIRS) expect(Math.max(Math.abs(x), Math.abs(y))).toBe(1);
   });

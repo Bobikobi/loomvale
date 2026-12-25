@@ -1,13 +1,19 @@
 /**
- * The figure's edge (painted.ts `layEdge`: eight flat copies of the frame, `EDGE_PX` out): a line in the ground's own colour, darker than it, by day and by night.
+ * The figure's edge (painted.ts `layEdge`: eight flat copies of the frame, `EDGE_PX` out): a line darker than the ground, in its own colour, by day and by night.
  *
  * Pure. Until 2026-12-22 a ground darker than 0.3 in lightness took a pale rim by day in place of the dark line (public #1028 F4 gave that rim the sun's colour on its sun side).
  * Along one walk the ground crosses that value, so the line jumped to white for a few steps under a crown and back. The line follows the ground without a switch now.
  */
 
-/** The line's width in pixels of the figure's own drawing (1 is about 2 screen px at 1920 x 1080; until 2026-12-26 it was one art pixel of the land, 3 screen px). 0: no line. */
-export const EDGE_PX: number = 1;
-/** The line's share of the ground's own colour (0.25 until 2026-12-26: near black, and it read as coarse). */
+/** The line's width in screen px of the 1920 x 1080 view, the same for every figure whatever its sheet's scale (one art pixel of the land is 3). 0: no line. */
+export const EDGE_PX: number = 2;
+/** The camera's zoom in that view, screen px a world unit. */
+const VIEW_ZOOM = 12;
+/** The line's width in world units under a camera's zoom: whole screen px, so opposite sides are alike, and never under one, so no side of it drops out on a small screen. */
+export function edgeWidth(zoom: number, px = EDGE_PX): number {
+  return px > 0 && zoom > 0 ? Math.max(1, Math.round((px * zoom) / VIEW_ZOOM)) / zoom : 0;
+}
+/** The line's share of the ground's own colour. */
 const LINE = 0.5;
 
 /** The eight ways a copy stands off the figure, in widths of the line. */
