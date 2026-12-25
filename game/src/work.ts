@@ -54,7 +54,7 @@ export const STEP_ENDS: ReadonlySet<string> = new Set(['gather', 'dig', 'craft',
 /** A stick already pushed counts on another axis from here: a thumb that wobbles has pressed nothing new. */
 const PUSH = 0.38;
 
-/** Whether a direction pressed since the work began ends it: one held from before counts only once it is let go or changed. Both doors ask it every frame. */
+/** Whether a direction pressed since the work began ends it: one held from before counts only once it is let go or changed. The scene asks it every frame. */
 export class StepAway {
   private held: readonly [number, number] = [0, 0];
   /** the last thing that kept her busy is work, and may be taken back while it lasts */

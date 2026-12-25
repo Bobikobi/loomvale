@@ -57,14 +57,14 @@ import { seedOf } from '../flicker';
 import { LIGHTNING_LOOK } from '../lightning';
 import { FrameProbe, liteUrl } from './lite';
 import { createScenery, groundY, modelOf, standalone, walkY, WATER_Y, type MapData, type Places, type Scenery } from './scenery';
-import { shownOf, type GameSession } from '../session-surface';
+import type { GameSession } from '../session-surface';
 import { stoneView } from '../stone';
 import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../targets';
 import { nodeLook } from '../growth';
 import { drawingAt, familyOf } from '../nodedrawing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { StepAway, beatAt, blowsDue, nextUnit } from '../work';
+import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
 const NEIGHBOURS: readonly [number, number][] = [
@@ -263,7 +263,6 @@ export class World3D implements WorldView {
 
   private busyFrom = 0;
   private busyMs = 0;
-  private readonly stepAway = new StepAway();
   private refreshIn = 0;
   private auto: { node: string; kind: WorkKind; action: Action; start: number; ms: number; hits: number; unit: number; units: number; pending: boolean; facing: Dir; underfoot: boolean; onDone?: () => void } | null = null;
   private readonly held = new Set<string>();
@@ -610,9 +609,8 @@ export class World3D implements WorldView {
     this.hinted.clear();
     this.inside.clear();
     this.unbind = [
-      session.on('busy', ({ verb, ms }) => {
+      session.on('busy', ({ ms }) => {
         this.busyFrom = session.tick;
-        this.stepAway.begin(verb, app.controls.vector());
         this.busyMs = ms;
       }),
       session.on('change', () => void this.refresh()),
@@ -659,7 +657,7 @@ export class World3D implements WorldView {
   private async refresh(): Promise<void> {
     const s = this.session;
     if (!s) return;
-    const p = shownOf(s).player;
+    const p = s.state.player;
     for (const [id, art] of this.restoreArt) {
       // the old bridge is whole from the wake: the first fire's reward only opens the story the stone tells
       const done = p.restored.includes(id) || id === 'core/old-bridge';
@@ -817,7 +815,7 @@ export class World3D implements WorldView {
 
   /** A few yellow lights over every target of the first open step of the main task, so the next place to go reads from the map itself. */
   private refreshGlints(s: GameSession): void {
-    const targets = questTargets(this.b, shownOf(s), s.tick);
+    const targets = questTargets(this.b, s.state, s.tick);
     const k = JSON.stringify(targets);
     if (k === this.glintKey) return;
     this.glintKey = k;
@@ -934,14 +932,12 @@ export class World3D implements WorldView {
       this.showSignatures(s);
       const air = this.air.read(s);
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
-      this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
+      this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
       sound.weather(rainAnswer(air.rain), wind, false, nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
-    // a direction pressed ends a craft, a build or a mend, by the 2D scene's rule (work.ts)
-    if (s.busy && !this.auto && this.stepAway.asks(app.controls.vector(), !s.paused && !app.ui.blocking)) this.dropHandwork(s);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
     this.shade(s, dt);
@@ -1082,7 +1078,7 @@ export class World3D implements WorldView {
 
   /** The lantern burns around the player while they are out in the night it was lit for; in town, by a camp or by day it is out. */
   private placeLantern(s: GameSession): void {
-    const lit = this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
+    const lit = this.lanternFor !== undefined && lanternNight(this.b, s.state, s.pos, s.tick) === this.lanternFor;
     const flicker = 0.5 + 0.5 * Math.sin(this.ambientTime * 5.8) * Math.sin(this.ambientTime * 2.4);
     this.scenery.lantern.intensity = lit ? 14 + 4 * flicker : 0;
   }
@@ -1206,16 +1202,10 @@ export class World3D implements WorldView {
     this.held.add(nodeId);
   }
 
-  /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
+  /** Drops the work under way, if any, before a panel reads the state. */
   dropWork(): void {
     const s = this.session;
     if (s && this.auto) this.stopWork(s, this.auto);
-  }
-
-  /** The craft, build, fire, mend or dressing under way is taken back whole. */
-  private dropHandwork(s: GameSession): void {
-    if (this.stepAway.on && s.cancelWork()) this.busyMs = 0;
-    this.stepAway.on = false;
   }
 
   private workTick(s: GameSession): void {

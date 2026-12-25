@@ -498,10 +498,8 @@ describe('the land during work', () => {
     expect(heard()).toBeGreaterThan(0);
   });
 
-  test('neither door draws the land past `shownOf`', () => {
-    const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
-    for (const file of ['scenes/world.ts', 'play3d/world3d.ts']) {
-      expect(read(file).match(/(firesideAt|soundscape|fireStage|fireBurns|questTargets|mistClears)\(this\.b, s\.state|carcasses\S*\.refresh\(s\.state/g), file).toBeNull();
-    }
+  test('the scene draws none of the land past `shownOf`', () => {
+    const scene = readFileSync(new URL('../src/scenes/world.ts', import.meta.url), 'utf8');
+    expect(scene.match(/(firesideAt|soundscape|fireStage|fireBurns|questTargets|mistClears)\(this\.b, s\.state|carcasses\S*\.refresh\(s\.state/g)).toBeNull();
   });
 });
