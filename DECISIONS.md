@@ -9303,3 +9303,22 @@ At the places where whoever stands in front of a thing is drawn before it, a jum
 - **Tried first:** the box alone, ending on one row at land y 942. The upright edge went and a level one came in its place, just as hard (the walk's pictures, seat 27's no). So a box that ends in mid leaf needs a fade under it.
 - **Not done:** taking #2043 out (the yellow and the flashing come back). In 69 pairs of trees that share a cut of 15 art px or more the feet are 40 or more apart; three more of them have an upright run of 15 or longer (591/599, 435/454, 528/554) and wait for a look of their own.
 - **Retry when:** the painting is cut again with these trees whole: then the table goes. Model: Claude Opus 5.6.
+
+## 2026-12-25 ✅ Whoever idles from a sheet casts from its first frame, so an idle lays no new paint of the shadows
+- **What was wrong:** the town's people play sheets of their own since #1751, eight frames a second, and were listed in the cast layer as `drawn`: cast from the frame they show. Every idle frame changed one shadow of the layer, and the layer is one canvas over the whole view, so all the standing shadows were painted and uploaded again.
+- **The rule:** everyone in the scene's `people` casts as a thing on a beat does (`rest`), from the first frame of the sheet they show. A turn or an action of their own is another sheet and lays one paint. While they walk they cast through their own image, as before, and are back on `rest` at their place.
+- **What it costs:** a person's shadow no longer follows the small movement of the idle.
+- **Test:** `game/test/idle-lays-no-shadow.test.ts`: two people, one of them of no known name, idle two seconds on the real cast layer; its `version` counts the paints. Also after a walk home and back.
+- **Found by:** a CPU profile of the played phone opening, standing in the town: `CastLayer.paint` held 59% of the main thread. The played proof before and after is still to come (open).
+- **Retry when:** a person needs a shadow that moves with them where they stand: give them their own image (`moving`), never the layer. **Model:** Claude Opus 5.6. **Link:** #1751, #1980.
+
+## 2026-12-25 ✅ The see-through window asks whether she is hidden where she is drawn, and a kit tree over her counts
+
+- **What was seen:** at 337c5ee1c a man who stands still by the oak at 1,13, the small oak at 25.69,15.5 and at 18,18 is covered by leaves and the window stays shut; on v0.1.22 it opened there (two covered points were enough).
+- **Cause (proven, read in the running game):** the 0.55 of see-hidden.ts was asked of points hung from the row she SORTS by. Beside a trunk that row is lifted, so the points lay 11 to 15 art px over her. Head / body marked against covered as drawn: 1,13 0 / 0.40 against 0.81 / 0.89; small oak 0.24 / 0.51 against 0.94 / 0.54; 18,18 0 / 0.49 against 0.72 / 0.92. And a kit oak over her marked nothing (at 1,13 it hides her head).
+- **Mend:** `game/src/see-marks.ts`: the points hang from her drawn soles, and the kit's standing plants mark her. They keep all their leaves. The share stays 0.55, the window's shape, place and time are untouched.
+- **Result:** open at the three places at rest, and at 1,13 and 18,18 in the axe's swing; shut as before at 6,12 (a crown over the legs) and open as before behind a house and a rock. By calculation over 166,645 places: open at 21,577 before and 22,556 after; 1016 open now and did not, 37 the other way.
+- **Not the cause:** the window that leaves a third of the leaves (#2092): without it the value is 0 at 1,13 and the small oak too.
+- **Left open:** a fellable oak itself is never thinned (19,15: it covers the head).
+- **Retry when:** somebody hidden behind leaves is again not found, or the window opens for a few leaves at a shoulder.
+- Model: Opus 5.6. Public #1204.
