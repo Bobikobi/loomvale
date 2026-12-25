@@ -79,7 +79,7 @@ describe('the lake by day', () => {
     expect(STILL_FS.indexOf(text)).toBeGreaterThan(STILL_FS.indexOf('wChain *= sMid * flow'));
     expect(STILL_FS.indexOf(text)).toBeLessThan(STILL_FS.indexOf('add += uLight * (wCol * wCover'));
     expect(lightOf(780).noon).toBeGreaterThan(DAY.low.gone);
-    // the held colour is the picked hour's own, so the tint there is 1 to the last bit
+    // the held colour is the picked hour's own, so the tint there is exactly 1
     const at13 = hueSat(applyGrade(dayMiddle(DAY, lightOf(780).noon).map((x, i) => x * lightOf(780).light[i]!) as [number, number, number], gradeAt(rows, 780)));
     expect.soft(at13[0]).toBeCloseTo(DAY.hue.high[0], 1);
     expect.soft(at13[1]).toBeCloseTo(DAY.hue.high[1], 2);

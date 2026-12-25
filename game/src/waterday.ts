@@ -53,7 +53,7 @@ export const DAY: DayNumbers = {
   gather: { lo: 0.04, hi: 1, cut: 0.65 },
   chain: { cell: [34, 22], share: 1, len: 8, slope: 0.45, life: 5, k: 1.6, bright: 3 },
   shore: { reach: 22, every: 10, speed: 2, gap: 37, stands: 0.55, stray: 5, bank: 0.6, k: 0.9, foam: 1.2 },
-  hue: { high: [179.7, 0.64], dusk: { sat: 0.55, turn: 18, most: 12 }, dawn: { sat: 0.66, turn: 45, most: 18 } },
+  hue: { high: [179.515, 0.64], dusk: { sat: 0.55, turn: 18, most: 12 }, dawn: { sat: 0.66, turn: 45, most: 18 } },
   low: { gone: 0.6, red: 0.44 },
 };
 
@@ -187,14 +187,19 @@ export function hueSat(c: readonly number[]): V2 {
   return [(h + 360) % 360, span / top];
 }
 
+/** How far the sun is low: 1 where burnOf's high sun is 0, none from `low.gone` (the same curve the shader takes in dayHue). */
+const lowSun = (D: DayNumbers, noon: number): number => {
+  const t = Math.min(1, Math.max(0, noon / D.low.gone));
+  return 1 - t * t * (3 - 2 * t);
+};
+
 /** The lake's middle colour before its light: half way down the ramp to the deep, with half of the second hue. `noon` is burnOf's high sun. */
 export function dayMiddle(D: DayNumbers, noon: number): Rgb {
   const { ramp, tint, low } = D;
   const c = [0, 1, 2].map((i) => (ramp.mid[i]! + ramp.deep[i]!) / 2);
   const k = lumaOf(c) / lumaOf(tint.rgb);
   const m = c.map((x, i) => x + (tint.rgb[i]! * k - x) * tint.k * 0.5) as Rgb;
-  const t = Math.min(1, Math.max(0, noon / low.gone));
-  m[0] += (Math.min(m[0], low.red * m[1]) - m[0]) * (1 - t * t * (3 - 2 * t));
+  m[0] += (Math.min(m[0], low.red * m[1]) - m[0]) * lowSun(D, noon);
   return m;
 }
 
@@ -203,7 +208,8 @@ export function dayTarget(D: DayNumbers, light: readonly number[], noon: number,
   const { high, dusk, dawn } = D.hue;
   const low = east ? dawn : dusk;
   const mean = (light[0]! + light[1]! + light[2]!) / 3;
-  return [high[0] + Math.min(low.most, Math.max(0, 1 - mean) * low.turn) * (1 - noon), high[1] + (low.sat - high[1]) * (1 - noon)];
+  const k = lowSun(D, noon);
+  return [high[0] + Math.min(low.most, Math.max(0, 1 - mean) * low.turn) * k, high[1] + (low.sat - high[1]) * k];
 }
 
 /**
