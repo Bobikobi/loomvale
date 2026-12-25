@@ -9,7 +9,6 @@ import { variantBase } from './cast';
 /** The figure wins a tie by a quarter of a world unit (one art px): a part whose foot row is her feet's row lies under her, one a row further forward covers her. */
 export const FEET_TIE = 0.25;
 
-/** The figure's depth: her row and how far her drawn feet reach below it, held under `cap` against a trunk before her. World units. */
 /**
  * The row a jumping figure sorts by, frame by frame: it goes from the row of the take-off (`was`, then the answer of the frame before) to the row of the landing (`to`) and never back, so a thing keeps its
  * order through a jump that has it on one side at both ends, and changes it once in a jump that does not, where the ground under her (`now`) passes the thing's row.
@@ -18,6 +17,7 @@ export function airRow(was: number, now: number, to: number): number {
   return to >= was ? Math.max(was, Math.min(now, to)) : Math.min(was, Math.max(now, to));
 }
 
+/** The figure's depth: her row and how far her drawn feet reach below it, held under `cap` against a trunk before her. World units. */
 export function figureDepth(y: number, feetBelow: number, cap: number): number {
   return Math.min(y + feetBelow, cap) + FEET_TIE;
 }

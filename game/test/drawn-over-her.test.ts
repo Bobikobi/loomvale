@@ -317,7 +317,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   }
   return out;
 }
-test('a jump that leaves and lands on one side of a thing never goes behind it on the way, and one across its row changes once', () => {
+test('the row held between the take-off and the landing mends what the feet alone changed back and forth beside the lamps, the house, the sign, the fire and the statue', () => {
   const ids = [...PAST.map(([id]) => id), 'core/stag'];
   const [off, now] = [jumps(ids, false), jumps(ids, true)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
