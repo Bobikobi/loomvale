@@ -14,8 +14,8 @@ const { server, url } = await serve(resolve(dist!));
 const browser = await Browser.launch();
 let LEGS: [string, number][] = [];
 // flat pebbled court, no loose stone: the first start whose whole loop is walked at full speed with nothing over the body
-// out and back on one line twice, not round a square: 24-27,23 is shut to a walker, and each line needs to be open once only
-const STARTS: [number, number, number, number][] = [[1100, 800], [900, 700], [800, 600]].flatMap(([h, v]) => [[23, 25], [24, 25], [23, 24], [24, 24], [23, 26], [24, 26], [22, 25], [25, 25]].map(([x, y]) => [x!, y!, h!, v!] as [number, number, number, number]));
+// out and back on two lines, on the flat pebbles of rows 24 and 23: row 25 leads over fallen slabs
+const STARTS: [number, number, number, number][] = [[1000, 700], [1000, 600], [800, 600]].flatMap(([h, v]) => [[23, 24], [24, 24], [23, 23], [24, 23]].map(([x, y]) => [x!, y!, h!, v!] as [number, number, number, number]));
 const FPS = 30;
 type S = { t: number; key: string; frame: string; x: number; y: number; f: string; cx: number; cy: number; bx: number; by: number; out: number; n: number; sx: number; sy: number; nf: number };
 try {
@@ -57,7 +57,8 @@ try {
     const frames = join(dir, `frames-${fx}`);
     rmSync(frames, { recursive: true, force: true });
     mkdirSync(frames, { recursive: true });
-    await page.eval(`(() => { const l = __game.world.game.loop; l.sleep(); l.smoothStep = false; window.__t = l.lastTime; return 1; })()`);
+    // the pose is locked to the distance walked: both takes set off from none, so they walk in step
+    await page.eval(`(() => { const w = __game.world, l = w.game.loop; l.sleep(); l.smoothStep = false; window.__t = l.lastTime; w.body.walked = 0; w.poseShift = 0; w.stopPlan = undefined; return 1; })()`);
     const walk: S[] = [];
     let n = 0;
     const step = async (count: number) => {
