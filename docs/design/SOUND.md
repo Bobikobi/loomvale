@@ -300,6 +300,8 @@ So B answers the length, the states and the switching, but not the sound of real
 
 ### 5.4 What ships
 
+**25.12: the music is switched off** (the owner: it does not suit the game). `MUSIC_ON` in `game/src/audio/music-on.ts` holds every piece back, fetches no file and hides the switch in Settings; what follows is what plays when it is on. The jingles still ring.
+
 - **The files.** `game/public/music/`, 2,418,101 bytes in five Ogg Vorbis files: `routine.ogg` 1,299,841, `night.ogg` 324,692, `hunting.ogg` 267,759, `combat.ogg` 291,800, `near-death.ogg` 234,009. The licence is `LICENSE.txt` beside them; the credit is in CREDITS.md and the game's Credits window.
 - **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player, or the player's own strike at it), the player's own hunt (the game has no such state: it never comes), night off the town's cobbles, else the routine. A change is taken after the signals have asked for it for 1 s (the first state of a session at once), crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.
 - **Before the wake** the synth plays the routine (after the first tap, as browsers require) and no music file is asked for. When the session starts the sampled file takes over; each other file is asked for the first time its state comes. The routine streams; the loops are decoded whole.

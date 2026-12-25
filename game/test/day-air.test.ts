@@ -131,6 +131,21 @@ describe('the air over the player', () => {
     expect(day.fogLook).toBe(1);
   });
 
+  test('the day\'s wind: windy days and storms pass what the wind\'s sound asks for, the others do not', () => {
+    const day = new DayAir(b);
+    const D = b.params.day_length_ms;
+    let windy = 0;
+    for (let d = 0; d < 200; d++) {
+      day.read(under('clear', COAST, d * D + D / 2), 'clear');
+      if (day.windStrength > 0.9) windy++;
+    }
+    // some days of a clear sky are windy and most are not
+    expect(windy).toBeGreaterThan(5);
+    expect(windy).toBeLessThan(100);
+    day.read(under('rain', COAST), 'rain', null, 1);
+    expect(day.windStrength).toBe(airCard(b.map.cards!.find((c) => c.id === b.map.card)!)['wind.storm']);
+  });
+
   test('a held sky and a held cloud win over the day\'s own', () => {
     const day = new DayAir(b);
     expect(day.read(under('clear'), 'rain', 0)).toMatchObject({ cloud: 0, light: OVERCAST });

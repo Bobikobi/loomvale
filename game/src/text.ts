@@ -476,9 +476,9 @@ export function nightCountdown(b: Bundle, s: PublicState, at: readonly [number, 
 }
 
 /**
- * Which night the lantern warning belongs to (G31): the tick that night ends,
+ * Which night the torch is lit for (G31): the tick that night ends,
  * while it is dark and the player stands outside a safe place in a world that
- * has hazards; undefined otherwise. The warning opens once for each value.
+ * has hazards; undefined otherwise. The torch is lit once for each value.
  */
 export function lanternNight(b: Bundle, s: PublicState, at: readonly [number, number], tick: number): number | undefined {
   if (hazardsOf(b).length === 0 || !isNight(b, tick) || isSafe(b, s, [at[0], at[1]])) return undefined;
