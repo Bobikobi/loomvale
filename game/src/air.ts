@@ -134,7 +134,7 @@ const SLICES = 12;
 
 /**
  * The rain of a day as the ground takes it (wet-core.ts): each spell in even pieces of one strength, in ms from the day's start, 1 being the approved rain. Between two spells and after the
- * last nothing falls. The spells of a day do not overlap (air.test.ts).
+ * last nothing falls. The spells of a day do not overlap (day-air.test.ts).
  */
 export function fallsOf(day: SkyDay, card: AirCard, dayLengthMs: number): { from: number; to: number; strength: number }[] {
   const hour = dayLengthMs / 24;
