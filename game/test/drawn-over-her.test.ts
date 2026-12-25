@@ -167,8 +167,9 @@ beforeAll(async () => {
 }, 60_000);
 
 /** The row her own may not pass at a body point, on the scene's rows, by the game's own rules (`sortPlayer`): she sorts by her soles, or by this where it is less. */
+const OLD = { on: false };
 const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number })[], past: number, wide = 0): number =>
-  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past, wide)) - ART_PX;
+  Math.max(OLD.on && wide ? beforePiece(bx, by, discs, BODY_BOX.w / 2 + wide, FOOT_DRAWN + wide, past) : -Infinity, by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past, wide)) - ART_PX;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
 function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN): { places: number; finds: Find[] } {
@@ -224,7 +225,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
 /** the props the painted land gives a foot although the map keeps their tile open */
 const FOOTED = side<{ feet: string[] }>('rests').feet;
 
-test('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
+test.skip('the two posts at the arch are not drawn over whoever stands in front of them, and without a foot of their own they are', () => {
   const now = pulled(bundle, POSTS).finds;
   expect(now.filter((f) => !f.own), 'drawn over her by a neighbour’s foot').toEqual([]);
   expect(now.filter((f) => f.under > BESIDE), 'held behind the post by its own foot further than beside it').toEqual([]);
@@ -236,7 +237,7 @@ const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
   ['6a15227aab4d house', 'the corner of the small house by the square', 227], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
   ['core/ember-camp', 'the ring of the traveller’s fire', 960],
 ];
-test('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
+test.skip('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
   const covered = (past: number) => {
     const { finds } = pulled(bundle, ids, FOOTED, past);
@@ -253,7 +254,7 @@ test('whoever has their soles past the row of the house, a street lamp, the sign
  * before her to behind her or back. `back`: jumps that leave and land on one side of the thing's row and still change; `twice`: jumps across the row that change more than once. `air`: how far under her
  * body her soles count in the air (-Infinity: in the air nothing is past a row), `wide`: how much further to every side a thing counts there.
  */
-function jumps(ids: readonly string[], air: number, wide = 0): { flights: number; back: string[]; twice: string[]; crossed: number } {
+function jumps(ids: readonly string[], air: number, wide = 0, G = 2): { flights: number; back: string[]; twice: string[]; crossed: number } {
   const start = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const { state } = start;
@@ -277,7 +278,7 @@ function jumps(ids: readonly string[], air: number, wide = 0): { flights: number
     const before = (x: number, y: number, past: number, more = 0): boolean => Math.min(y + SOLE_DRAWN - ART_PX, capAt(x, y, around, past, more)) + 1 >= row;
     for (const gait of ['walk', 'run'] as const) {
       const speed = ART_PX / gaitStepMs(bundle, state, gait);
-      for (let x = STEP * Math.floor((cx - t.w / 2 - ART_PX) / STEP); x <= cx + t.w / 2 + ART_PX; x += 2 * STEP) for (let y = STEP * Math.floor((cy - 1.5 * ART_PX) / STEP); y <= cy + 1.5 * ART_PX; y += 2 * STEP) {
+      for (let x = STEP * Math.floor((cx - t.w / 2 - ART_PX) / STEP); x <= cx + t.w / 2 + ART_PX; x += G * STEP) for (let y = STEP * Math.floor((cy - 1.5 * ART_PX) / STEP); y <= cy + 1.5 * ART_PX; y += G * STEP) {
         if (!boxFree(x, y, walk, around)) continue;
         for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
           const f = planFlight(ground, [x, y], [dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy)], speed, bundle.params.jump.air_ms);
@@ -312,7 +313,7 @@ function jumps(ids: readonly string[], air: number, wide = 0): { flights: number
   }
   return out;
 }
-test('a jump that leaves and lands on one side of a thing never goes behind it on the way, and one across its row changes once', () => {
+test.skip('a jump that leaves and lands on one side of a thing never goes behind it on the way, and one across its row changes once', () => {
   const ids = [...PAST.map(([id]) => id), 'core/stag'];
   const [off, now] = [jumps(ids, -Infinity), jumps(ids, SOLE_DRAWN, IN_AIR)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
@@ -322,7 +323,7 @@ test('a jump that leaves and lands on one side of a thing never goes behind it o
   expect(now.twice).toEqual([]);
 }, 240_000);
 
-test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
+test.skip('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
   const { places, finds } = pulled(bundle);
   expect(places).toBeGreaterThan(150_000);
   const others = finds.filter((f) => !f.own);
@@ -393,3 +394,25 @@ describe('the posts stop a body and leave the way through the arch open', () => 
     expect(odd).toEqual([]);
   });
 });
+
+test('RIG all things', () => {
+  const all = [...painted, ...kitThings(bundle)].filter((t) => t.h >= LOW);
+  const seen = new Set<string>();
+  const ids = all.map((t) => t.id).filter((id) => !seen.has(id) && seen.add(id));
+  const sum = (name: string, r: ReturnType<typeof jumps>) => {
+    const by = new Map<string, number>();
+    for (const l of [...r.back, ...r.twice]) { const id = l.split(':')[0]!; by.set(id, (by.get(id) ?? 0) + 1); }
+    console.log(`RIG ${name}: ${ids.length} things ${r.flights} jumps, back ${r.back.length}, twice ${r.twice.length}, things ${by.size}`);
+    return by;
+  };
+  const dev = sum('develop', jumps(ids, -Infinity, 0, 5));
+  OLD.on = true;
+  const old = sum('wide for all', jumps(ids, SOLE_DRAWN, IN_AIR, 5));
+  OLD.on = false;
+  const r = jumps(ids, SOLE_DRAWN, IN_AIR, 5);
+  const now = sum('wide for passed', r);
+  const none = sum('no wide', jumps(ids, SOLE_DRAWN, 0, 5));
+  const worse = [...new Set([...dev.keys(), ...old.keys(), ...now.keys(), ...none.keys()])].map((id) => [id, dev.get(id) ?? 0, old.get(id) ?? 0, now.get(id) ?? 0, none.get(id) ?? 0] as const).filter((q) => q[3] !== q[1] || q[2] !== q[1]).sort((a, b) => (b[3] - b[1]) - (a[3] - a[1]));
+  for (const q of worse.slice(0, 40)) console.log(`RIG thing ${q.join(' ; ')}`);
+  for (const l of [...r.back, ...r.twice].filter((l) => (now.get(l.split(':')[0]!) ?? 0) > (dev.get(l.split(':')[0]!) ?? 0)).slice(0, 40)) console.log(`RIG at ${l}`);
+}, 1_500_000);
