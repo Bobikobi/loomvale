@@ -5,7 +5,7 @@
  * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
  * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
  */
-import { ART_PX, type Disc, trunkDiscsOf } from './walking';
+import { ART_PX, type Disc, FOOT_DRAWN, trunkDiscsOf } from './walking';
 
 export interface BlockLine {
   id: string;
@@ -75,20 +75,23 @@ type Feet = readonly (readonly [number, number, number])[];
 /** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge), or the row it sorts by. A piece sorts by the row under its lowest. */
 const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'front'> => ({ ...(line.height === 0 ? { flat: true as const } : {}), ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }) });
 
+/** The row a painted trunk's piece sorts by: the one under its drawn foot. Whoever has their soles past it stands before the tree, also close beside the trunk with the body north of its circle. */
+const trunkRow = (d: Disc): Pick<Disc, 'front'> => ({ front: d.y + FOOT_DRAWN + 1 });
+
 /**
  * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made
  * again, after a restore or when the woods arrive, holds the same disc for every foot that stays, which is what the walker patches its outline by (walking.ts `Outline.learn`).
  */
 export function landDiscs(x0: number, y0: number) {
   const made = new WeakMap<object, readonly Disc[]>();
-  const of = (source: object, feet: () => Feet, more: Pick<Disc, 'flat' | 'front'> = {}): readonly Disc[] => {
+  const of = (source: object, feet: () => Feet, more: (d: Disc) => Pick<Disc, 'flat' | 'front'>): readonly Disc[] => {
     let discs = made.get(source);
-    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more }))));
+    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more(d) }))));
     return discs;
   };
   return (file: BlocksFile | undefined, ...trunks: (readonly [source: object, feet: () => Feet])[]): Disc[] => [
-    ...trunks.flatMap(([source, feet]) => of(source, feet)),
-    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line), marks(line, y0))) : []),
+    ...trunks.flatMap(([source, feet]) => of(source, feet, trunkRow)),
+    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line), () => marks(line, y0))) : []),
   ];
 }
 
