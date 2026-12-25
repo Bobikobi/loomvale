@@ -34,7 +34,8 @@ test.each(Object.keys(runs))('%s: the game goes on with its things and its place
   expect(session.state.player.bag).toEqual(was.player.bag);
   expect(session.state.player.gold).toBe(was.player.gold);
   expect(session.state.player.quests).toEqual(was.player.quests);
-  // only the one who stood where Maru stands now is moved, to the next tile
-  expect(session.pos).toEqual(was.player.at.join() === '12,2' ? [12, 1] : was.player.at);
+  // only one who stood where something stands now is moved, to the next tile: Maru (12,2), a fig since 23.12 (4,12)
+  const moved: Record<string, [number, number]> = { '12,2': [12, 1], '4,12': [3, 12] };
+  expect(session.pos).toEqual(moved[was.player.at.join()] ?? was.player.at);
   expect(session.openingUpload()).toMatchObject({ seed, log });
 });
