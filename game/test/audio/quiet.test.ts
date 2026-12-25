@@ -1,6 +1,7 @@
 /** Nothing lies under the sounds (the owner, 26.12): the game's own sound code is rendered, and the samples are asked for a steady tone and, in a room at rest, for anything at all. */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { BED_IDS } from '../../src/audio/beds';
 import type { NatureFrame } from '../../src/audio/nature-schedule';
 import { decibels, loudest, Offline, steadyTones } from './offline';
 
@@ -88,10 +89,20 @@ test('a night has no steady tone under it, and its crickets are heard', async ()
   expect(loudest(heard, RATE)).toBeGreaterThan(SILENT);
 });
 
+test('the river, a fire and a wolf near lay no steady tone under the night either', async () => {
+  const { sound, hear } = await game();
+  sound.ambience('night');
+  for (const id of BED_IDS) sound.bed(id, 1);
+  sound.crackle(1);
+  sound.weather(0, 1, false, night(0), 1.2);
+  hear(3);
+  expect(steadyTones(hear(8), RATE)).toEqual([]);
+});
+
 test("a room at rest is silent, whatever lies outside its door: the crickets, the stream, a fire, a wolf's breath, a light wind", async () => {
   const { sound, hear } = await game();
   const outside = (sheltered: boolean) => {
-    for (const id of ['fire', 'stream', 'prowl'] as const) sound.bed(id, 1);
+    for (const id of BED_IDS) sound.bed(id, 1);
     sound.crackle(1);
     sound.weather(0, 1, sheltered, night(0), 0.9);
   };

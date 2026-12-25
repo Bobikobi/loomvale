@@ -349,7 +349,7 @@ class Player {
   }
 
   /** Waits (the beds follow the player every quarter second) until a bed's level meets a test, and returns all levels. */
-  async bedWhen(bed: 'fire' | 'stream' | 'dread', test: (level: number) => boolean, what: string): Promise<Record<string, number>> {
+  async bedWhen(bed: 'fire' | 'stream', test: (level: number) => boolean, what: string): Promise<Record<string, number>> {
     const end = Date.now() + 8000;
     for (;;) {
       const { beds } = await this.sound();

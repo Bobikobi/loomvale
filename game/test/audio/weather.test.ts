@@ -340,12 +340,12 @@ test('what lies steadily outside is shut out of a house: the crickets, the strea
   const { sound, context, rainOut } = await startAudio();
   const bus = rainOut.outputs[0] as FakeGain;
   // what the place's own beds play into
-  const beds = context.panners.slice(0, 4);
+  const beds = context.panners.slice(0, 3);
   sound.ambience('night');
   const night = context.gains.find((g) => g.gain.linearRampToValueAtTime.mock.calls.some(([v]) => v === 1))!;
   sound.crackle(0.8);
   sound.hiss(0.3);
-  const fires = context.panners.slice(4);
+  const fires = context.panners.slice(3);
   expect(fires).toHaveLength(2);
   const steady = beds[0]!.outputs[0] as FakeGain;
   for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([steady]);

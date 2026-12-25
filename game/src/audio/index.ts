@@ -101,7 +101,7 @@ export interface SoundApi {
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
-  /** Sets a position bed (campfire, stream, ruins) to a level 0..1 and a stereo pan -1..1. */
+  /** Sets a position bed (campfire, stream, a wolf's prowl) to a level 0..1 and a stereo pan -1..1. */
   bed(id: BedId, level: number, pan?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
@@ -161,7 +161,6 @@ const lastSounded: Partial<Record<SfxId, number>> = {};
 const bedRequests: Record<BedId, { level: number; pan: number }> = {
   fire: { level: 0, pan: 0 },
   stream: { level: 0, pan: 0 },
-  dread: { level: 0, pan: 0 },
   prowl: { level: 0, pan: 0 },
 };
 let rainRequest = 0;
@@ -561,7 +560,7 @@ function state(): SoundState {
     asked: { ...asked },
     silenced: { ...silenced },
     counts: { ...played },
-    beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, dread: bedRequests.dread.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
+    beds: { fire: bedRequests.fire.level, stream: bedRequests.stream.level, prowl: bedRequests.prowl.level, rain: rainRequest, wind: windRequest },
     crackle: crackleRequest.level,
     hiss: hissRequest.level,
     hearth: hearthRequest.level,

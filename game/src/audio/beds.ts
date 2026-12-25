@@ -1,13 +1,13 @@
 /**
  * Place and weather beds share the ambience bus. Their loops start once.
  */
-import { noiseBuffer, wavePeriodic } from './synth';
+import { noiseBuffer } from './synth';
 
-export type BedId = 'fire' | 'stream' | 'dread' | 'prowl';
-export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
+export type BedId = 'fire' | 'stream' | 'prowl';
+export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'prowl'];
 
 /** The loudest each bed gets at level 1, under the ambience bus. */
-const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.45, dread: 0.8, prowl: 0.9 };
+const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.45, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
 /** the glide of a rain level fed every frame (painted rain's live intensity): about one frame, so the sound starts and stops with the drops */
@@ -95,7 +95,7 @@ export class BedPlayer {
   private nextDrip = 0;
   private pops: ReturnType<typeof setTimeout> | null = null;
   private prowls: ReturnType<typeof setTimeout> | null = null;
-  private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
+  private level: Record<BedId, number> = { fire: 0, stream: 0, prowl: 0 };
 
   /** `place`: where the beds of the place itself go (shut out of a house); the rain and the wind know their own way through a roof. */
   constructor(
@@ -113,7 +113,6 @@ export class BedPlayer {
     }
     this.buildFire(this.gains.get('fire')!);
     this.buildStream(this.gains.get('stream')!);
-    this.buildDread(this.gains.get('dread')!);
     this.buildProwl(this.gains.get('prowl')!);
 
     const rain = context.createGain();
@@ -277,36 +276,6 @@ export class BedPlayer {
     const source = this.noise();
     source.connect(low).connect(body).connect(out);
     source.connect(bubbles).connect(sparkle).connect(out);
-  }
-
-  /** Two sub-bass pitches a hair apart beat slowly, with a breath of dark noise over them. */
-  private buildDread(out: AudioNode): void {
-    const low = this.context.createBiquadFilter();
-    const drone = this.context.createGain();
-    low.type = 'lowpass';
-    low.frequency.value = 180;
-    drone.gain.value = 0.5;
-    for (const frequency of [41.2, 43.4]) {
-      const oscillator = this.context.createOscillator();
-      oscillator.setPeriodicWave(wavePeriodic(this.context));
-      oscillator.frequency.value = frequency;
-      oscillator.connect(low);
-      oscillator.start(this.context.currentTime);
-    }
-    low.connect(drone).connect(out);
-    const breath = this.context.createBiquadFilter();
-    const air = this.context.createGain();
-    const lfo = this.context.createOscillator();
-    const amount = this.context.createGain();
-    breath.type = 'bandpass';
-    breath.frequency.value = 260;
-    breath.Q.value = 1.4;
-    air.gain.value = 0.12;
-    lfo.frequency.value = 0.13;
-    amount.gain.value = 0.1;
-    lfo.connect(amount).connect(air.gain);
-    lfo.start(this.context.currentTime);
-    this.noise().connect(breath).connect(air).connect(out);
   }
 
   /** A slow breath: dark noise through a low band, swelling and easing about every three seconds. */

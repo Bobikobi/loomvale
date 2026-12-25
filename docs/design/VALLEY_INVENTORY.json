@@ -1,13 +1,13 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "775 rows (714 with art, 61 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "774 rows (714 with art, 60 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 308,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
-    "n/a": 61
+    "n/a": 60
   },
   "by_kind": {
     "camp": {
@@ -144,7 +144,7 @@
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
-      "n/a": 46
+      "n/a": 45
     },
     "stone": {
       "16px": 0,
@@ -7297,16 +7297,6 @@
       "frames": null,
       "note": "a region card's day or night air",
       "source": "content/core/map.json",
-      "sheet": null
-    },
-    {
-      "id": "bed:dread",
-      "kind": "sound",
-      "where": "-",
-      "state": "n/a",
-      "frames": null,
-      "note": "a bed that follows the player's distance",
-      "source": "game/src/audio/beds.ts",
       "sheet": null
     },
     {
