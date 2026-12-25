@@ -293,7 +293,7 @@ describe('a jump on the run obeys the same map as a step', () => {
 });
 
 describe('the threshold of the night ruins is not reached while the arch is shut', () => {
-  test('neither its two tiles nor the heap over them are stood on, stepped on, landed on or flown over, from any place round them', () => {
+  test('its two tiles and the heap before them are shut, and from the places round them no standing jump lands on the two and no flight goes over them', () => {
     const slot = base.map.slots.find((q) => q.id === 'core/night-threshold')!;
     const way = base.map.slots.find((q) => q.id === 'core/arch-way')!;
     const on = ([x, y]: Tile, r: { x: number; y: number; w: number; h: number }): boolean => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -301,6 +301,8 @@ describe('the threshold of the night ruins is not reached while the arch is shut
     const tiles: Tile[] = [];
     for (let y = slot.y; y < slot.y + slot.h; y++) for (let x = slot.x; x < slot.x + slot.w; x++) tiles.push([x, y]);
     expect(tiles.length).toBe(2);
+    // the heap between the arch and the threshold: rows 8 and 9 of the way, which no jump may take for ground either
+    for (const y of [slot.y - 2, slot.y - 1]) for (let x = slot.x; x < slot.x + slot.w; x++) expect([walkable(x, y, state.player), feet(x, y, state.player)], `${x},${y} under the heap`).toEqual([false, false]);
     for (const [x, y] of tiles) {
       expect([walkable(x, y, state.player), feet(x, y, state.player)], `${x},${y} shut`).toEqual([false, false]);
       expect(feet(x, y, { ...state.player, restored: ['core/arch-way'] }), `${x},${y} once the arch is open`).toBe(true);
