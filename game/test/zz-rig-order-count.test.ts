@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drawingAt } from '../src/nodedrawing';
 import { mirroredAt } from '../src/plantlook';
+import { silhouettePoints } from '../src/painted-silhouette';
 import { beforeAll, expect, test } from 'vitest';
 import { type Bundle, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -230,6 +231,39 @@ test('order count', () => {
     return `body ${bx},${by} soles ${by + SOLE_DRAWN - ART_PX} free ${boxFree(bx, by, open, around)} new ${show(capNew(bx, by, around))} live ${show(capLive(bx, by, around))} discs ${JSON.stringify(around.filter((d) => Math.abs(d.x - bx) < 40 && Math.abs(d.y - by) < 40))}`;
   };
   for (const [x, y] of [[1632, 992], [1632, 998], [1632, 1004], [1632, 1010], [1648, 992], [1652, 992], [1608, 992], [1632, 976], [1632, 970]] as const) console.log('ORDER at', tell(x, y));
+  // the window's question at every place: her points hung from the row she sorts by (before) or from her drawn soles with the kit's plants counted (after)
+  const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
+  const POINTS = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, 50 / 67);
+  const TOP = Math.max(...POINTS.map((p) => p[1]));
+  const headOf = POINTS.map((p) => p[1] >= TOP * 0.7);
+  const HEADS = headOf.filter(Boolean).length;
+  console.log('WINDOW points', POINTS.length, 'head', HEADS, 'top', TOP.toFixed(2));
+  const opens = (x: number, foot: number, row: number, near: readonly Thing[], kit: boolean): [boolean, number] => {
+    const m = new Uint8Array(POINTS.length);
+    let painted = 0;
+    let most = 0;
+    for (const t of near) {
+      const node = t.id.startsWith('NODE');
+      if (t.kit && !(node && kit)) continue;
+      let n = 0;
+      for (let k = 0; k < POINTS.length; k++) {
+        const px = Math.floor(x + POINTS[k]![0] - t.x0);
+        const py = Math.floor(foot - POINTS[k]![1] - t.y0);
+        if (px < 0 || py < 0 || px >= t.w || py >= t.h || !(t.row(px, py) > row) || !t.solid(px, py)) continue;
+        m[k] = 1;
+        n++;
+      }
+      if (!t.kit) painted = Math.max(painted, n);
+      most = Math.max(most, n);
+    }
+    let [h, b] = [0, 0];
+    for (let k = 0; k < m.length; k++) if (m[k]) { b++; if (headOf[k]) h++; }
+    const share = Math.max(h / HEADS, b / m.length);
+    return [painted >= 2 && share >= 0.55, share];
+  };
+  const everything = [...painted, ...things.filter((t) => t.id.startsWith('NODE'))];
+  const over = bucket(everything, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL + 16]);
+  const win = { before: 0, after: 0, gained: [] as string[], lost: [] as string[], gainedFree: 0, lostFree: 0, byPoints: 0, byKit: 0, reach: 0, where: '' };
   const seen = new Set<number>();
   const queue: [number, number][] = [[(b.map.spawn.x + 0.5) * ART_PX, (b.map.spawn.y + 0.5) * ART_PX]];
   const by = new Map<string, { n: string[]; o: string[]; both: string[]; gone: string[]; rev: number; depth: number[] }>();
@@ -245,6 +279,23 @@ test('order count', () => {
     queue.push([bx + STEP, y], [bx - STEP, y], [bx, y + STEP], [bx, y - STEP]);
     const [x, soles] = [bx - ART_PX, y + SOLE_DRAWN - ART_PX];
     const [cn, cl] = [capNew(bx, y, around), capLive(bx, y, around)];
+    {
+      const row = Math.min(soles, cn) + 1;
+      const held = cn < soles;
+      const list = over(x, soles).filter((t) => x + 16 > t.x0 && x - 16 < t.x0 + t.w && soles > t.y0 && soles - 70 < t.y0 + t.h);
+      const plants = list.filter((t) => t.id.startsWith('NODE')).length;
+      if (plants > win.reach) [win.reach, win.where] = [plants, `${bx},${y}`];
+      const [was] = opens(x, Math.min(soles, cn), row, list, false);
+      const [now] = opens(x, soles, row, list, true);
+      if (was) win.before++;
+      if (now) win.after++;
+      if (was !== now) {
+        (now ? win.gained : win.lost).push(`${bx},${y}`);
+        if (!held) now ? win.gainedFree++ : win.lostFree++;
+        if (now && opens(x, soles, row, list, false)[0]) win.byPoints++;
+        else if (now) win.byKit++;
+      }
+    }
     for (const t of beside(x, soles)) {
       const [n, l] = [at(bx, y, cn, t), at(bx, y, cl, t)];
       if (n.over < COVERED && l.over < COVERED && n.under < COVERED) continue;
@@ -256,6 +307,11 @@ test('order count', () => {
       if (n.under >= COVERED) e.rev++;
     }
   }
+  console.log(`WINDOW open at ${win.before} of ${places} places before, ${win.after} after; opens now and did not: ${win.gained.length} (by the points alone ${win.byPoints}, with the kit's plants ${win.byKit}; at places no trunk holds her row ${win.gainedFree}); shut now and was open: ${win.lost.length} (${win.lostFree} at places no trunk holds)`);
+  console.log(`WINDOW most kit plants with a frame in reach at one place: ${win.reach} at ${win.where}; the list has ${nodeTiles.length}`);
+  const some = (l: string[]): string => l.filter((_, i) => i % Math.max(1, Math.floor(l.length / 25)) === 0).join(' ');
+  console.log('WINDOW gained', some(win.gained));
+  console.log('WINDOW lost', some(win.lost));
   const all = [...by];
   const sum = (f: (e: (typeof all)[number][1]) => number): string => `${all.reduce((s, [, e]) => s + f(e), 0)} places at ${all.filter(([, e]) => f(e) > 0).length} things`;
   console.log(`ORDER ${places} places walked; soles past the foot, drawn behind: new order ${sum((e) => e.n.length)}; old order too ${sum((e) => e.both.length)}; mended since live ${sum((e) => e.gone.length)}; soles short of the foot, drawn before: ${sum((e) => e.rev)}`);
