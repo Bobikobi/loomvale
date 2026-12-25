@@ -178,7 +178,7 @@ function fakes() {
   const b = bushOf(44, 30, 2);
   const sheet = sheetOf([b]);
   const g = meshGeometry(b, sheet.at[0]!, sheet.wide, sheet.high);
-  return { mesh, spr, g, make: () => new BushMesh(mesh, spr, 4, g, 44, 30) };
+  return { mesh, spr, g, make: (seeing = false) => new BushMesh(mesh, spr, 4, g, 44, 30, seeing) };
 }
 
 describe('the mesh follows the sprite', () => {
@@ -216,6 +216,16 @@ describe('the mesh follows the sprite', () => {
     expect(mesh.visible).toBe(true);
     expect(spr.cameraFilter & 4).toBe(4);
     expect(m.drawn).toBe(true);
+  });
+  test('a mesh that comes in while the mask is already on the sprite stays hidden until the mask goes: she stood behind the bush before its wind came', () => {
+    const { mesh, spr, make } = fakes();
+    const m = make(true);
+    m.setReach(true);
+    expect(mesh.visible).toBe(false);
+    expect(spr.cameraFilter & 4).toBe(0);
+    m.setSee(false);
+    expect(mesh.visible).toBe(true);
+    expect(spr.cameraFilter & 4).toBe(4);
   });
   test("tint, alpha and depth are the sprite's", () => {
     const { mesh, make } = fakes();
