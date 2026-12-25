@@ -5,12 +5,15 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page } from '../e2e/cdp';
-import { CROSS_TWO_POSES_PX, FreeWalk, legsFault, legsInconclusive, legsNote } from '../e2e/walk';
+import { BEFORE_PELLS_DOOR, CROSS_TWO_POSES_PX, FreeWalk, legsFault, legsInconclusive, legsNote } from '../e2e/walk';
 
 const KEY: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/** A page that draws a frame every `frameMs` and walks the held keys only on a frame, `stride` art px of it; `shut` refuses a place. */
-function slowPage(frameMs: number, start: readonly [number, number], shut: (x: number, y: number) => boolean = () => false, stride = 24) {
+/**
+ * A page that draws a frame every `frameMs` and walks the held keys only on a frame, `stride` art px of it; `shut` refuses a place, `cell` is the side
+ * of a tile there.
+ */
+function slowPage(frameMs: number, start: readonly [number, number], shut: (x: number, y: number) => boolean = () => false, stride = 24, cell = 64) {
   const t0 = Date.now();
   const held = new Set<string>();
   const pressed: string[] = [];
@@ -27,7 +30,7 @@ function slowPage(frameMs: number, start: readonly [number, number], shut: (x: n
       const ny = y + (dy / length) * stride;
       if (!shut(nx, y)) x = nx;
       if (!shut(x, ny)) y = ny;
-      done = Math.floor(x / 64) === want[0] && Math.floor(y / 64) === want[1];
+      done = Math.floor(x / cell) === want[0] && Math.floor(y / cell) === want[1];
     }
   };
   const page = {
@@ -35,7 +38,7 @@ function slowPage(frameMs: number, start: readonly [number, number], shut: (x: n
       draw();
       const until = /__walk\.until\(\[(\d+), (\d+)\]/.exec(expr);
       if (until) [want, done] = [[Number(until[1]), Number(until[2])], false];
-      if (expr === 'window.__walk.now()') return { feet: [x, y], tile: [Math.floor(x / 64), Math.floor(y / 64)], stop: false, why: {}, drawn };
+      if (expr === 'window.__walk.now()') return { feet: [x, y], tile: [Math.floor(x / cell), Math.floor(y / cell)], cell, stop: false, why: {}, drawn };
       if (expr === 'window.__walk.done()') return done;
       return undefined;
     },
@@ -48,7 +51,7 @@ function slowPage(frameMs: number, start: readonly [number, number], shut: (x: n
       }
     },
   };
-  return { page: page as unknown as Page, pressed, held: () => held.size, tile: () => [Math.floor(x / 64), Math.floor(y / 64)] };
+  return { page: page as unknown as Page, pressed, held: () => held.size, tile: () => [Math.floor(x / cell), Math.floor(y / cell)] };
 }
 
 async function walkTo(world: ReturnType<typeof slowPage>, tile: readonly [number, number]) {
@@ -76,6 +79,79 @@ describe('a held step on a slow runner', () => {
     await walkTo(world, [5, 6]);
     expect(world.pressed).toContain('ArrowLeft');
     expect(world.tile()).toEqual([5, 6]);
+  });
+
+  it('walks up from the door of a house whose tiles are half the valley\'s, and not back out of it', async () => {
+    vi.useFakeTimers();
+    // Pell's way in, 3,10, at 32 art px a tile: read at 64, the tile above lies below the feet
+    const world = slowPage(300, [3 * 32 + 16, 10 * 32 + 16], () => false, 24, 32);
+    await walkTo(world, [3, 9]);
+    expect(world.pressed).toEqual(['ArrowUp']);
+    expect(world.tile()).toEqual([3, 9]);
+  });
+});
+
+describe('the walk back to the door of Pell\'s shop on a phone', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** Pell's floor at 32 art px a cell, a thumb on the stick, and a page that answers a call on its next drawn frame: whether a walk from `from`, in the cell before the counter, to `tile` takes her out. */
+  async function walksOut(frameMs: number, from: readonly [number, number], tile: readonly [number, number]): Promise<{ out: boolean; there: boolean }> {
+    vi.useFakeTimers();
+    const C = 32;
+    let [x, y] = from;
+    let stick: [number, number] = [0, 0];
+    let want: readonly [number, number] | undefined;
+    let done = false;
+    let out = false;
+    let drawn = 0;
+    const waiting: (() => void)[] = [];
+    const at = () => [Math.floor(x / C), Math.floor(y / C)] as [number, number];
+    const frames = setInterval(() => {
+      drawn++;
+      const length = Math.hypot(...stick);
+      if (length > 0 && !out) {
+        const reach = Math.min(C, 0.176 * frameMs) / length;
+        x = Math.max(0, x + stick[0] * reach);
+        y = Math.min(11 * C - 1, Math.max(8 * C, y + stick[1] * reach));
+        // the room's own rule: on the way in with the stick down, she leaves
+        if (stick[1] > 0 && at().join() === '3,10') out = true;
+      }
+      if (want && at().join() === want.join()) {
+        want = undefined;
+        done = true;
+        stick = [0, 0];
+      }
+      for (const answer of waiting.splice(0)) answer();
+    }, frameMs);
+    const drawnNext = () => new Promise<void>((ok) => waiting.push(ok));
+    const page = {
+      async eval(expr: string) {
+        await drawnNext();
+        if (expr.includes('__walk.until(')) [want, done] = [tile, false];
+        if (expr === 'window.__walk.now()') return { feet: [x, y], tile: at(), cell: C, stop: false, why: {}, drawn };
+        if (expr === 'window.__walk.done()') return done;
+        if (expr.includes('innerHeight')) return { x: 170, y: 200 };
+        return undefined;
+      },
+      async send(_: string, { touchPoints: [p] }: { touchPoints: { x: number; y: number }[] }) {
+        await drawnNext();
+        stick = p ? [Math.round((p.x - 170) / 40), Math.round((p.y - 200) / 40)] : [0, 0];
+      },
+    } as unknown as Page;
+    const walked = new FreeWalk(page, true).holdTo(tile, 'the door').then(() => true, () => false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    clearInterval(frames);
+    return { out, there: (await walked) && !out };
+  }
+
+  it('ends on the runner two cells over the way in at any frame time; steered to the cell just over it, a push that lands late takes her out', async () => {
+    const over: string[] = [];
+    // the middle of the cell, and its near corner, where a walk up from the door lets go
+    for (const from of [[176, 272], [162, 285], [162, 262]] as const) for (let ms = 20; ms <= 400; ms += 20) {
+      if ((await walksOut(ms, from, [3, 9])).out) over.push(`${from.join()} at ${ms} ms`);
+      expect(await walksOut(ms, from, BEFORE_PELLS_DOOR), `from ${from.join()}, ${ms} ms a frame`).toEqual({ out: false, there: true });
+    }
+    expect(over.length).toBeGreaterThan(0);
   });
 });
 

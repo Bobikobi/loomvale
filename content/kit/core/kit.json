@@ -927,6 +927,19 @@
         },
         "scale": 0.33
       },
+      "props/herb_plant_hours": {
+        "file": "props/herb_plant_hours.png",
+        "w": 32,
+        "h": 32,
+        "frames": 6,
+        "density": 4,
+        "ramps": [
+          "green",
+          "moss",
+          "grey"
+        ],
+        "scale": 0.33
+      },
       "props/house_small": {
         "file": "props/house_small.png",
         "w": 192,
@@ -13299,7 +13312,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.99
+        "scale": 1.43
       },
       "chars/pell_idle_left": {
         "file": "chars/pell_idle_left.png",
@@ -13316,7 +13329,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 1
+        "scale": 1.45
       },
       "chars/pell_idle_back": {
         "file": "chars/pell_idle_back.png",
@@ -13333,7 +13346,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.97
+        "scale": 1.43
       },
       "chars/pell_walk_left": {
         "file": "chars/pell_walk_left.png",

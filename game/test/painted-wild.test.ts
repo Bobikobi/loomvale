@@ -7,12 +7,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
+import { type State, SHELTER_RAIN, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
 
+import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { DRINK_MUZZLE } from '../src/clips';
-import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { LEASH } from '../src/wild-motion';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
@@ -179,5 +181,66 @@ describe('a drinking animal\'s ring', () => {
       }
     }
     expect(wet).toBeGreaterThan(5);
+  });
+});
+
+describe('the trees the animals shelter at from the rain', () => {
+  const file = JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', 'valley-v1.shelter.json'), 'utf8'));
+  const row = { cell: [3, 4], stand: [230, 330], crown: [220, 250], foot: 315, piece: 'oak #1' };
+
+  test('a tree of the file lies where the map says, with its crown, its foot and the place before its trunk', () => {
+    const crowns = crownTiles({ format: 1, scene: 'land', from: {}, trees: [row] }, 'land', 64, 1, 2, 10);
+    expect([...crowns.keys()]).toEqual([6 * 10 + 4]);
+    const crown = crowns.get(64)!;
+    expect(crown.x).toBeCloseTo(1 + 220 / 64);
+    expect(crown.y).toBeCloseTo(2 + 250 / 64);
+    expect(crown.foot).toBeCloseTo(2 + 315 / 64);
+    // the tile's own point is (224, 320) of the land
+    expect(crown.lean![0]).toBeCloseTo(6 / 64);
+    expect(crown.lean![1]).toBeCloseTo(10 / 64);
+  });
+
+  test('a land without the file, or with another land\'s, has none', () => {
+    for (const none of [undefined, null, {}, { format: 2, scene: 'land', trees: [row] }, { format: 1, scene: 'other', trees: [row] }, { format: 1, scene: 'land' }]) expect(crownTiles(none, 'land', 64, 1, 1, 10).size).toBe(0);
+  });
+
+  test('every tree of the valley stands on an open tile of the land, and its animal less than half a tile from the tile\'s own point', () => {
+    const { width, height } = bundle.map;
+    const shut = new Set(shutTiles(scene, 1, 1, width, height));
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    expect(crowns.size).toBe(file.trees.length);
+    for (const [i, c] of crowns) {
+      expect(shut.has(i), `tile ${i % width},${Math.floor(i / width)}`).toBe(false);
+      expect(Math.hypot(...c.lean!)).toBeLessThanOrEqual(LEASH);
+      // the animal is drawn over its tree, and the leaves are over it
+      const foot = Math.floor(i / width) + 1 + c.lean![1];
+      expect(foot).toBeGreaterThan(c.foot);
+      expect(c.y).toBeLessThan(foot - 0.5);
+    }
+  });
+
+  test('the painted valley: in the rain the animals that shelter are at its drawn trees, in the grove and in the meadow', () => {
+    const { width, height } = bundle.map;
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    const tag = (i: number) => tagAt(bundle.map, i % width, Math.floor(i / width));
+    for (const [ground, least] of [['grove', 12], ['meadow', 12]] as const) expect([...crowns.keys()].filter((i) => tag(i) === ground).length, ground).toBeGreaterThan(least);
+    const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
+    if (!r.ok) throw new Error(r.error);
+    const s: State = r.state;
+    const housed = new Map<number, string>();
+    for (const at of [[20, 14], [4, 10], [31, 8]] as const) {
+      s.player.at = [at[0], at[1]];
+      const world = wildWorld(bundle, shutTiles(scene, 1, 1, width, height), undefined, [...crowns.keys()]);
+      for (let ms = 1_100_000; ms < 1_160_000; ms += bundle.params.wild.tick_ms) wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: SHELTER_RAIN }, ms);
+      for (const a of world.animals) {
+        if (!a.stepped || !a.c.cover) continue;
+        expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
+        expect(crowns.has(a.c.at[1] * width + a.c.at[0])).toBe(true);
+        housed.set(a.spot, a.kind);
+      }
+    }
+    const count = (kind: string) => [...housed.values()].filter((k) => k === kind).length;
+    // counted on 24.12: 9 of the 9 crows, 5 of the 7 deer, 10 of the 10 hares and 8 of the 10 sparrows; the other four have no drawn tree in reach or find it taken. The bounds leave room for a tree that moves
+    for (const [kind, least] of [['core/crow', 7], ['core/roe', 4], ['core/hare', 7], ['core/sparrow', 6]] as const) expect(count(kind), kind).toBeGreaterThanOrEqual(least);
   });
 });

@@ -686,6 +686,12 @@
         "max": 6,
         "step": 1
       },
+      "work_noise": {
+        "value": 6,
+        "min": 5,
+        "max": 7,
+        "step": 1
+      },
       "fire_keep_day": {
         "value": 4,
         "min": 2,
@@ -1360,12 +1366,6 @@
       }
     },
     "jump": {
-      "first_minute_ms": {
-        "value": 60000,
-        "min": 30000,
-        "max": 180000,
-        "step": 15000
-      },
       "up_levels": {
         "value": 1,
         "min": 1,

@@ -916,7 +916,7 @@
     {
      "at": "08:30",
      "minute": 510,
-     "state": "untuned",
+     "state": "untuned; light lowered and grade refitted 24.12 so the sand and the paving stay under white (decisions 2026-12-24)",
      "sunUp": true,
      "L": [
       0.294,
@@ -924,14 +924,14 @@
      ],
      "elev": 0.5173,
      "amb": [
-      0.5,
-      0.5,
-      0.66
+      0.4,
+      0.44,
+      0.627
      ],
      "sun": [
-      1.3,
-      0.92,
-      0.5
+      1.04,
+      0.8096,
+      0.475
      ],
      "sl": -0.61,
      "sq": 0.42,
@@ -952,31 +952,48 @@
        1
       ]
      },
+     "mist": {
+      "light": [
+       0.9012,
+       0.8734,
+       0.8517
+      ],
+      "shade": [
+       0.584,
+       0.6088,
+       0.5756
+      ]
+     },
+     "waterTwilight": [
+      0.995,
+      1.053,
+      1.031
+     ],
      "grade": {
       "k": 1,
       "mat": [
-       1.268,
-       -0.308,
-       0.113,
-       0.228,
-       0.977,
-       -0.06,
-       0.171,
-       -0.047,
-       0.98
+       1.122,
+       -0.141,
+       0.07,
+       0.266,
+       0.79,
+       -0.065,
+       0.203,
+       0.051,
+       0.655
       ],
-      "gamma": 1.021,
-      "contrast": 0.342,
-      "sat": 1.132,
+      "gamma": 1.355,
+      "contrast": 0.515,
+      "sat": 1.491,
       "shadow": [
-       -0.017,
-       -0.017,
-       0.006
+       -0.068,
+       -0.073,
+       -0.0
       ],
       "light": [
-       0.034,
-       -0.047,
-       -0.072
+       0.056,
+       0.091,
+       -0.013
       ],
       "pool": 0.05
      }
@@ -984,7 +1001,7 @@
     {
      "at": "09:30",
      "minute": 570,
-     "state": "untuned",
+     "state": "untuned; light lowered and grade refitted 24.12 so the sand and the paving stay under white (decisions 2026-12-24)",
      "sunUp": true,
      "L": [
       0.0776,
@@ -992,14 +1009,14 @@
      ],
      "elev": 0.654,
      "amb": [
-      0.5452,
-      0.549,
-      0.66
+      0.4318,
+      0.4783,
+      0.6207
      ],
      "sun": [
-      0.9834,
-      0.7429,
-      0.4698
+      0.7788,
+      0.6473,
+      0.4418
      ],
      "sl": -0.2972,
      "sq": 0.3748,
@@ -1021,31 +1038,48 @@
        1
       ]
      },
+     "mist": {
+      "light": [
+       0.9274,
+       0.9091,
+       0.883
+      ],
+      "shade": [
+       0.6061,
+       0.6372,
+       0.601
+      ]
+     },
+     "waterTwilight": [
+      0.948,
+      1.065,
+      1.225
+     ],
      "grade": {
       "k": 1,
       "mat": [
-       1.268,
-       -0.308,
-       0.113,
-       0.228,
-       0.977,
-       -0.06,
-       0.171,
-       -0.047,
-       0.98
+       1.122,
+       -0.141,
+       0.07,
+       0.266,
+       0.79,
+       -0.065,
+       0.203,
+       0.051,
+       0.655
       ],
-      "gamma": 1.021,
-      "contrast": 0.342,
-      "sat": 1.132,
+      "gamma": 1.355,
+      "contrast": 0.515,
+      "sat": 1.491,
       "shadow": [
-       -0.017,
-       -0.017,
-       0.006
+       -0.068,
+       -0.073,
+       -0.0
       ],
       "light": [
-       0.034,
-       -0.047,
-       -0.072
+       0.056,
+       0.091,
+       -0.013
       ],
       "pool": 0.05
      }
@@ -1053,7 +1087,7 @@
     {
      "at": "10:30",
      "minute": 630,
-     "state": "untuned",
+     "state": "untuned; light lowered and grade refitted 24.12 so the sand and the paving stay under white (decisions 2026-12-24)",
      "sunUp": true,
      "L": [
       -0.1425,
@@ -1061,14 +1095,14 @@
      ],
      "elev": 0.7621,
      "amb": [
-      0.581,
-      0.5877,
-      0.66
+      0.4602,
+      0.512,
+      0.6207
      ],
      "sun": [
-      0.733,
-      0.6028,
-      0.446
+      0.5805,
+      0.5252,
+      0.4195
      ],
      "sl": -0.0498,
      "sq": 0.339,
@@ -1090,31 +1124,48 @@
        1
       ]
      },
+     "mist": {
+      "light": [
+       0.9202,
+       0.9134,
+       0.8901
+      ],
+      "shade": [
+       0.5962,
+       0.6355,
+       0.6012
+      ]
+     },
+     "waterTwilight": [
+      0.997,
+      1.048,
+      1.178
+     ],
      "grade": {
       "k": 1,
       "mat": [
-       1.268,
-       -0.308,
-       0.113,
-       0.228,
-       0.977,
-       -0.06,
-       0.171,
-       -0.047,
-       0.98
+       1.122,
+       -0.141,
+       0.07,
+       0.266,
+       0.79,
+       -0.065,
+       0.203,
+       0.051,
+       0.655
       ],
-      "gamma": 1.021,
-      "contrast": 0.342,
-      "sat": 1.132,
+      "gamma": 1.355,
+      "contrast": 0.515,
+      "sat": 1.491,
       "shadow": [
-       -0.017,
-       -0.017,
-       0.006
+       -0.068,
+       -0.073,
+       -0.0
       ],
       "light": [
-       0.034,
-       -0.047,
-       -0.072
+       0.056,
+       0.091,
+       -0.013
       ],
       "pool": 0.05
      }
@@ -1122,7 +1173,7 @@
     {
      "at": "11:30",
      "minute": 690,
-     "state": "untuned",
+     "state": "untuned; light lowered and grade refitted 24.12 so the sand and the paving stay under white (decisions 2026-12-24)",
      "sunUp": true,
      "L": [
       -0.3557,
@@ -1130,14 +1181,14 @@
      ],
      "elev": 0.8369,
      "amb": [
-      0.6058,
-      0.6146,
-      0.66
+      0.4846,
+      0.5408,
+      0.627
      ],
      "sun": [
-      0.5597,
-      0.5058,
-      0.4295
+      0.4478,
+      0.4451,
+      0.408
      ],
      "sl": 0.1215,
      "sq": 0.3142,
@@ -1159,31 +1210,48 @@
        1
       ]
      },
+     "mist": {
+      "light": [
+       0.9008,
+       0.9047,
+       0.8865
+      ],
+      "shade": [
+       0.575,
+       0.6216,
+       0.591
+      ]
+     },
+     "waterTwilight": [
+      1.162,
+      1.025,
+      0.935
+     ],
      "grade": {
       "k": 1,
       "mat": [
-       1.268,
-       -0.308,
-       0.113,
-       0.228,
-       0.977,
-       -0.06,
-       0.171,
-       -0.047,
-       0.98
+       1.122,
+       -0.141,
+       0.07,
+       0.266,
+       0.79,
+       -0.065,
+       0.203,
+       0.051,
+       0.655
       ],
-      "gamma": 1.021,
-      "contrast": 0.342,
-      "sat": 1.132,
+      "gamma": 1.355,
+      "contrast": 0.515,
+      "sat": 1.491,
       "shadow": [
-       -0.017,
-       -0.017,
-       0.006
+       -0.068,
+       -0.073,
+       -0.0
       ],
       "light": [
-       0.034,
-       -0.047,
-       -0.072
+       0.056,
+       0.091,
+       -0.013
       ],
       "pool": 0.05
      }
@@ -1258,9 +1326,107 @@
      }
     },
     {
+     "at": "14:30",
+     "minute": 870,
+     "state": "between 13:00 and 16:00, a row of its own since 24.12 for its light and grade; light lowered and grade refitted 24.12 so the sand and the paving stay under white (decisions 2026-12-24)",
+     "sunUp": true,
+     "L": [
+      -0.81005,
+      0.48383
+     ],
+     "elev": 0.75333,
+     "amb": [
+      0.464,
+      0.5163,
+      0.627
+     ],
+     "sun": [
+      0.592,
+      0.5339,
+      0.4243
+     ],
+     "sl": 0.5276,
+     "sq": 0.34,
+     "al": 0.8,
+     "wall": 4,
+     "spec": 0.17334,
+     "fill": 0.01,
+     "shift": 0.02334,
+     "cover": 0.68334,
+     "fog": {
+      "bottom": 0.00867,
+      "top": 0.02066
+     },
+     "warm": [
+      1.03666,
+      0.99,
+      0.88333
+     ],
+     "wind": {
+      "none": [
+       0.97,
+       0.24,
+       2.8125,
+       1
+      ]
+     },
+     "mist": {
+      "light": [
+       0.8573,
+       0.8531,
+       0.8291
+      ],
+      "shade": [
+       0.5731,
+       0.5655,
+       0.5574
+      ]
+     },
+     "waterTwilight": [
+      0.844,
+      1.007,
+      1.138
+     ],
+     "grade": {
+      "k": 1,
+      "mat": [
+       1.242,
+       -0.186,
+       -0.012,
+       0.27,
+       0.95,
+       -0.239,
+       0.199,
+       -0.07,
+       0.59
+      ],
+      "gamma": 1.272,
+      "contrast": 0.509,
+      "sat": 1.266,
+      "shadow": [
+       -0.021,
+       -0.003,
+       0.05
+      ],
+      "light": [
+       -0.04,
+       0.03,
+       0.2
+      ],
+      "pool": 0.05,
+      "water": [
+       0.33333,
+       0,
+       0.75,
+       203,
+       0.5
+      ]
+     }
+    },
+    {
      "at": "16:00",
      "minute": 960,
-     "state": "the look this minute had before 23.12, held: the sunset starts after it; sl gives the cast shadow the shear it had",
+     "state": "the look this minute had before 23.12, held: the sunset starts after it; sl gives the cast shadow the shear it had; light lowered and grade refitted 24.12 so the sand and the paving stay under white (decisions 2026-12-24)",
      "sunUp": true,
      "L": [
       -0.8755,
@@ -1268,14 +1434,14 @@
      ],
      "elev": 0.62667,
      "amb": [
-      0.54,
-      0.54333,
-      0.66
+      0.432,
+      0.4781,
+      0.627
      ],
      "sun": [
-      1.02,
-      0.76333,
-      0.47333
+      0.816,
+      0.6717,
+      0.4497
      ],
      "sl": 0.8352,
      "sq": 0.38,
@@ -1302,35 +1468,134 @@
        1
       ]
      },
+     "mist": {
+      "light": [
+       0.7791,
+       0.7657,
+       0.7311
+      ],
+      "shade": [
+       0.531,
+       0.5095,
+       0.489
+      ]
+     },
+     "waterTwilight": [
+      0.802,
+      1.034,
+      1.183
+     ],
      "grade": {
       "k": 1,
       "mat": [
-       1.306,
-       -0.32067,
-       -0.09767,
-       0.24133,
-       1.14233,
-       -0.45267,
-       0.26833,
-       -0.189,
-       0.69533
+       1.158,
+       -0.059,
+       -0.135,
+       0.333,
+       0.985,
+       -0.391,
+       0.3,
+       -0.002,
+       0.358
       ],
-      "gamma": 0.98033,
-      "contrast": 0.43667,
-      "sat": 1.04667,
+      "gamma": 1.245,
+      "contrast": 0.537,
+      "sat": 1.415,
       "shadow": [
-       0.035,
-       0.069,
-       0.08067
+       0.006,
+       0.033,
+       0.083
       ],
       "light": [
-       -0.01,
-       0.003,
-       0.076
+       -0.049,
+       0.005,
+       0.2
       ],
       "pool": 0.05,
       "water": [
        0.66667,
+       0,
+       0.75,
+       203,
+       0.5
+      ]
+     }
+    },
+    {
+     "at": "17:00",
+     "minute": 1020,
+     "state": "the look this minute had before 24.12, held: the mend of 16:00 ends here",
+     "sunUp": true,
+     "L": [
+      -0.98874,
+      -0.01142
+     ],
+     "elev": 0.54222,
+     "amb": [
+      0.51333,
+      0.51444,
+      0.66
+     ],
+     "sun": [
+      1.20667,
+      0.86778,
+      0.49111
+     ],
+     "sl": 0.9784,
+     "sq": 0.40667,
+     "al": 0.88333,
+     "wall": 7.33333,
+     "spec": 0.37889,
+     "fill": 0.02667,
+     "shift": 0.06222,
+     "cover": 1.23889,
+     "fog": {
+      "bottom": 0.02311,
+      "top": 0.05511
+     },
+     "warm": [
+      1.09778,
+      0.97333,
+      0.68889
+     ],
+     "wind": {
+      "none": [
+       0.97,
+       0.24,
+       2.8125,
+       1
+      ]
+     },
+     "grade": {
+      "k": 1,
+      "own": 0.33333,
+      "mat": [
+       1.03533,
+       -0.10689,
+       0.03611,
+       0.14778,
+       1.00011,
+       -0.15089,
+       0.15678,
+       -0.04833,
+       0.85311
+      ],
+      "gamma": 1.06011,
+      "contrast": 0.34556,
+      "sat": 1.08222,
+      "shadow": [
+       0.019,
+       0.06233,
+       0.05622
+      ],
+      "light": [
+       0.02667,
+       -0.02233,
+       -0.008
+      ],
+      "pool": 0.05,
+      "water": [
+       0.22222,
        0,
        0.75,
        203,
@@ -1835,184 +2100,267 @@
     }
    ],
    "evenings": {
-    "note": "the evenings that differ from this table's own calm sunset, by name: the rows each one replaces, and only their grade. Which evening a day has is evening.ts. Set by hand 23.12 and not to be refitted; 19:30 holds the numbers of 18:30, so no other evening slides back into the calm sunset",
-    "sets": {
-     "cold": {
-      "18:30": {
+    "note": "the evenings of the year: each holds one grade from 18:30 to 19:30. Which one a day has, and how far it stands between its season's two, is evening.ts; `gap` is the empty share of the way between the even days' half and the odd days' half, by season",
+    "gap": {
+     "spring": 0.5,
+     "summer": 1,
+     "autumn": 0.33333,
+     "winter": 0.75
+    },
+    "year": {
+     "note": "eight evenings of a year, picked 24.12: the one grade each holds from 18:30 to 19:30, and the reason a player sees it. Set by hand and not to be refitted",
+     "spring-dry": {
+      "why": "a dry spring evening, a mild low sun",
+      "grade": {
        "k": 1,
        "own": 0,
        "mat": [
-        0.577,
-        0.091,
-        0.041,
-        0,
-        0.824,
-        0.12,
-        0,
-        0.054,
-        1.04
+        1.13,
+        0.05,
+        0.01,
+        0.05,
+        0.96,
+        0.02,
+        0.1,
+        0.05,
+        0.95
        ],
-       "gamma": 1.234,
-       "contrast": 0.23,
-       "sat": 0.824,
+       "gamma": 1.25,
+       "contrast": 0.05,
+       "sat": 0.86,
        "shadow": [
-        0,
-        0.036,
-        0.1
+        0.11,
+        0.05,
+        0.11
        ],
        "light": [
-        -0.001,
-        -0.029,
-        -0.03
-       ],
-       "pool": 0.08
-      },
-      "19:30": {
-       "k": 1,
-       "own": 0,
-       "mat": [
-        0.577,
-        0.091,
-        0.041,
-        0,
-        0.824,
-        0.12,
-        0,
-        0.054,
-        1.04
-       ],
-       "gamma": 1.234,
-       "contrast": 0.23,
-       "sat": 0.824,
-       "shadow": [
-        0,
-        0.036,
-        0.1
-       ],
-       "light": [
-        -0.001,
-        -0.029,
-        -0.03
+        0.04,
+        0.02,
+        0
        ],
        "pool": 0.08
       }
      },
-     "rain": {
-      "18:30": {
+     "spring-after-rain": {
+      "why": "a spring evening after rain",
+      "grade": {
        "k": 1,
        "own": 0,
        "mat": [
-        0.92,
-        0.02,
-        0.02,
-        0.02,
-        0.98,
-        0.03,
-        0.03,
-        0.03,
-        1.04
+        0.966,
+        0.051,
+        0.036,
+        0.13,
+        0.824,
+        0.05,
+        0.151,
+        0.049,
+        0.89
        ],
-       "gamma": 1.24,
-       "contrast": 0.3,
-       "sat": 1.0,
+       "gamma": 1.245,
+       "contrast": 0.004,
+       "sat": 0.823,
        "shadow": [
-        0.0,
-        0.03,
-        0.07
+        0.053,
+        -0.01,
+        0.15
        ],
        "light": [
-        0.02,
-        0.04,
-        0.05
-       ],
-       "pool": 0.08
-      },
-      "19:30": {
-       "k": 1,
-       "own": 0,
-       "mat": [
-        0.92,
-        0.02,
-        0.02,
-        0.02,
-        0.98,
-        0.03,
-        0.03,
-        0.03,
-        1.04
-       ],
-       "gamma": 1.24,
-       "contrast": 0.3,
-       "sat": 1.0,
-       "shadow": [
-        0.0,
-        0.03,
-        0.07
-       ],
-       "light": [
-        0.02,
-        0.04,
-        0.05
+        -0.072,
+        -0.016,
+        0.101
        ],
        "pool": 0.08
       }
      },
-     "haze": {
-      "18:30": {
+     "summer-dry": {
+      "why": "a dry summer evening, after a long day of sun",
+      "grade": {
        "k": 1,
        "own": 0,
        "mat": [
-        1.02,
-        0.05,
-        0.03,
-        0.04,
-        0.95,
-        0.04,
-        0.06,
-        0.04,
-        0.96
+        0.883,
+        0.049,
+        0.0,
+        0.16,
+        0.831,
+        0.039,
+        0.082,
+        0.105,
+        0.677
        ],
-       "gamma": 1.24,
-       "contrast": 0.05,
-       "sat": 0.8,
+       "gamma": 1.25,
+       "contrast": 0.292,
+       "sat": 1.097,
        "shadow": [
-        0.1,
-        0.07,
-        0.095
+        -0.054,
+        -0.062,
+        0.04
        ],
        "light": [
-        0.0,
-        0.0,
-        -0.02
+        0.081,
+        0.075,
+        0.087
        ],
        "pool": 0.08
-      },
-      "19:30": {
+      }
+     },
+     "summer-still-warm": {
+      "why": "a still, warm summer evening, haze in the air",
+      "grade": {
        "k": 1,
        "own": 0,
        "mat": [
-        1.02,
-        0.05,
-        0.03,
-        0.04,
-        0.95,
-        0.04,
+        1.0,
         0.06,
-        0.04,
-        0.96
+        0,
+        0.05,
+        0.98,
+        0,
+        0.03,
+        0.05,
+        0.9
        ],
-       "gamma": 1.24,
-       "contrast": 0.05,
-       "sat": 0.8,
+       "gamma": 1.23,
+       "contrast": 0.04,
+       "sat": 0.75,
        "shadow": [
+        0.09,
+        0.09,
+        0.065
+       ],
+       "light": [
+        -0.02,
+        0.03,
+        -0.035
+       ],
+       "pool": 0.08
+      }
+     },
+     "autumn-broken-cloud": {
+      "why": "an autumn evening, the sun under broken cloud",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        1.12,
+        0.04,
+        0,
+        0.03,
+        0.88,
+        0,
+        0.06,
+        0.02,
+        0.86
+       ],
+       "gamma": 1.2,
+       "contrast": 0.3,
+       "sat": 0.88,
+       "shadow": [
+        0.06,
+        -0.01,
+        0.04
+       ],
+       "light": [
+        0.02,
+        -0.04,
+        -0.05
+       ],
+       "pool": 0.08
+      }
+     },
+     "autumn-overcast": {
+      "why": "an overcast autumn evening",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.518,
+        0.087,
+        0.037,
+        0.029,
+        0.831,
+        0.142,
+        0.012,
+        0.085,
+        0.965
+       ],
+       "gamma": 1.25,
+       "contrast": 0.242,
+       "sat": 0.894,
+       "shadow": [
+        0.01,
+        0.021,
+        0.1
+       ],
+       "light": [
+        0.135,
+        -0.164,
+        -0.024
+       ],
+       "pool": 0.08
+      }
+     },
+     "winter-clear-cold": {
+      "why": "a clear, cold winter evening",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.74,
+        0.05,
+        0.05,
+        0.05,
+        0.74,
+        0.12,
+        0.12,
         0.1,
-        0.07,
-        0.095
+        0.88
+       ],
+       "gamma": 1.2,
+       "contrast": 0.2,
+       "sat": 0.88,
+       "shadow": [
+        0.05,
+        -0.01,
+        0.17
        ],
        "light": [
         0.0,
-        0.0,
-        -0.02
+        -0.04,
+        0.09
+       ],
+       "pool": 0.08
+      }
+     },
+     "winter-broken-cloud": {
+      "why": "a winter evening, a low red sun under cloud",
+      "grade": {
+       "k": 1,
+       "own": 0,
+       "mat": [
+        0.81,
+        0.07,
+        0.001,
+        0.012,
+        0.74,
+        0.032,
+        0.151,
+        0.032,
+        0.78
+       ],
+       "gamma": 1.212,
+       "contrast": 0.295,
+       "sat": 0.879,
+       "shadow": [
+        0.06,
+        -0.013,
+        0.06
+       ],
+       "light": [
+        -0.027,
+        0.098,
+        -0.047
        ],
        "pool": 0.08
       }

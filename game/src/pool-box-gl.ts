@@ -3,7 +3,7 @@
  * value. Every step of the rule is a look-up in a small table made here by the processor with the rule's own words, so the card rounds nothing and works out no fraction:
  *  - the pool's level per texel is the light's stamp, sent once per radius;
  *  - the way to the light per texel is one picture for all boxes;
- *  - a level's colour at each facing step (and on a window's glass) is a table of 256 x 4, sent when the light's gain changes;
+ *  - a level's colour at each facing step (and on a window's glass, and on still water) is a table of 256 x 5, sent when the light's gain changes;
  *  - what a shadow's share leaves of a colour is SHADE, sent once;
  *  - what stands in the land and where it faces is sent in tiles of 128 texels, only where a box lies, and again only when the land's field is another one. The tiles are always the newest
  *    field's: a box filled from an older one is compared with it once, and where the land under it changed it reads a picture of its own;
@@ -17,7 +17,7 @@ import type Phaser from 'phaser';
 import type { BoxInputs } from './pool-box';
 import type { HerShade } from './pool-casters';
 import type { PoolRenderer } from './pool-gl';
-import { FACE_SHARE, type Standing } from './standing';
+import { FACE_SHARE, type Standing, WATER } from './standing';
 
 /**
  * The land's tiles, texels a side, and the side of the picture that holds the ones in use: a tile's place in it is its own number, wrapped, so a box never lies on itself. The picture is 32 map
@@ -98,6 +98,7 @@ void main() {
     ivec2 g = uLandAt.xy + b;
     ivec4 l = bytes(texelFetch(uLand, g & ${LAND_SIDE - 1}, 0));
     if (l.x == 2) row = 3;
+    else if (l.x == ${WATER}) row = 4;
     else if (l.x != 0) {
       ivec4 u = bytes(texelFetch(uToward, b, 0));
       int n = 32 * (16129 + (l.y - 128) * (u.x - 128) + (l.z - 128) * (u.y - 128)) + (2 * BAYER[(g.y & 3) * 4 + (g.x & 3)] + 1) * 16129;
@@ -149,6 +150,7 @@ export function cardTexel(u: BoxUniforms, pictures: readonly CardBytes[], x: num
     const ly = gy & (LAND_SIDE - 1);
     const mask = at(land, lx, ly, 0);
     if (mask === 2) row = 3;
+    else if (mask === WATER) row = 4;
     else if (mask) {
       const turned = (at(land, lx, ly, 1) - 128) * (at(toward, bx, by, 0) - 128) + (at(land, lx, ly, 2) - 128) * (at(toward, bx, by, 1) - 128);
       const n = 32 * (16129 + turned) + (2 * BAYER[(gy & 3) * 4 + (gx & 3)]! + 1) * 16129;
@@ -161,14 +163,18 @@ export function cardTexel(u: BoxUniforms, pictures: readonly CardBytes[], x: num
   return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
 
-/** A light's colours by level and facing step (rows 0 to 2) and on a window's glass (row 3), each worked out as `boxTexel` does. */
-export function colourTable(lut: Uint8Array): Uint8Array {
-  const out = new Uint8Array(256 * 4 * 4);
-  for (let row = 0; row < 4; row++) {
+/** The rows of a light's colours: three facing steps, a window's glass, still water. */
+export const COLOUR_ROWS = 5;
+
+/** A light's colours by level and facing step (rows 0 to 2), on a window's glass (row 3) and on still water (row 4, from the water's own table), each worked out as `boxTexel` does. */
+export function colourTable(ground: Uint8Array, water: Uint8Array = ground): Uint8Array {
+  const out = new Uint8Array(256 * COLOUR_ROWS * 4);
+  for (let row = 0; row < COLOUR_ROWS; row++) {
+    const lut = row === 4 ? water : ground;
     for (let code = 0; code < 256; code++) {
       let f = code / 255;
       if (row === 3) f = 0;
-      else f *= FACE_SHARE[row]!;
+      else if (row < 3) f *= FACE_SHARE[row]!;
       const k = Math.round(f * 255) * 3;
       const o = (row * 256 + code) * 4;
       out[o] = lut[k]!;
@@ -216,6 +222,8 @@ export function sameLand(held: Standing, st: Standing, x0: number, y0: number): 
   }
   return true;
 }
+
+const sameTable = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 type Shade = HerShade & { k: number };
 
@@ -268,7 +276,9 @@ type Rows = { y0: number; y1: number };
 /** What the card holds for one box, and what the box was last filled from (her patch reads it again). */
 export interface BoxCard<T> {
   colour?: T;
+  /** the tables the colours were sent from: the ground's and still water's */
   lut?: Uint8Array;
+  water?: Uint8Array;
   share?: T;
   /** the rows of the share picture that may not be 0 */
   shareRows?: Rows;
@@ -479,14 +489,16 @@ export class BoxGl<T, Target> {
   }
 
   /** Fills a box's own target (its side the box's) from what `boxTexel` reads. `share` the pieces' shadows' shares and the rows they may lie in. False when nothing was drawn (the context is lost). */
-  fill(target: Target, c: BoxCard<T>, p: Pick<BoxInputs, 'stamp' | 'lut' | 'st' | 'x0' | 'y0'>, share?: Uint8Array, rows?: Rows): boolean {
+  fill(target: Target, c: BoxCard<T>, p: Pick<BoxInputs, 'stamp' | 'lut' | 'water' | 'st' | 'x0' | 'y0'>, share?: Uint8Array, rows?: Rows): boolean {
     if (!this.d.ready()) return false;
     this.common();
     const size = this.size;
-    if (c.colour === undefined) c.colour = this.picture(256, 4);
-    if (!c.lut || c.lut.length !== p.lut.length || c.lut.some((v, i) => v !== p.lut[i])) {
-      this.send(c.colour, 0, 0, 256, 4, colourTable(p.lut));
+    if (c.colour === undefined) c.colour = this.picture(256, COLOUR_ROWS);
+    const water = p.water ?? p.lut;
+    if (!c.lut || !c.water || !sameTable(c.lut, p.lut) || !sameTable(c.water, water)) {
+      this.send(c.colour, 0, 0, 256, COLOUR_ROWS, colourTable(p.lut, water));
       c.lut = p.lut.slice();
+      c.water = water.slice();
     }
     c.hasShare = share !== undefined;
     if (share) {

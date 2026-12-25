@@ -3,7 +3,7 @@
  * picked them on 21.10 (DECISIONS "Rain: the drops fall and land, and the wet world shines").
  */
 import { describe, expect, test } from 'vitest';
-import { newSteadyAir, steadyAir, steadyCard } from '../src/air';
+import { FULL_RAIN, newSteadyAir, rainAnswer, steadyAir, steadyCard } from '../src/air';
 import { OVERCAST } from '../src/painted-sun';
 import { CLOUD_BUCKETS, cloudBucket, cloudCover } from '../src/sky';
 import type { RegionCardDef, WeatherName } from '@game/schema';
@@ -36,14 +36,15 @@ describe('the steady air of a day', () => {
 
   test('a clear day and no sky at all leave the valley as it was, under the day\'s own cloud', () => {
     for (const [sky, own] of [['clear', card(1200, 1400)], [undefined, undefined]] as const) {
-      expect(air(sky, own)).toEqual({ cloud: CLOUD_BUCKETS[cloudBucket(cloudCover(0))], rain: 0, light: 1, mist: 0 });
+      expect(air(sky, own)).toEqual({ cloud: CLOUD_BUCKETS[cloudBucket(cloudCover(0))], rain: 0, charge: 0, gloom: 0, light: 1, mist: 0 });
       for (const fog of [0, 0.3, 1]) expect(bankFog(fog, 0, 1)).toBe(fog);
     }
   });
 
   test('rain is the whole sky\'s cloud, at the card\'s share of the decided drops', () => {
-    expect(air('rain', card(1200, 1000))).toEqual({ cloud: CLOUD_BUCKETS.at(-1), rain: 1.2, light: OVERCAST, mist: 0 });
-    expect(air('rain').rain).toBe(1);
+    expect(air('rain', card(1200, 1000))).toEqual({ cloud: CLOUD_BUCKETS.at(-1), rain: 1.2 * FULL_RAIN, charge: 1, gloom: 0, light: OVERCAST, mist: 0 });
+    expect(air('rain')).toMatchObject({ rain: FULL_RAIN, charge: 1 });
+    expect(air('rain', card(600, 1000)).charge).toBe(0);
   });
 
   test('a fog day keeps the banks all day, at the card\'s weight, and has no rain', () => {
@@ -51,6 +52,11 @@ describe('the steady air of a day', () => {
     expect(fog).toMatchObject({ rain: 0, light: OVERCAST });
     expect(bankFog(0, fog.mist, 1.3)).toBeCloseTo(FOG_DAY_FLOOR * 1.3);
     expect(bankFog(1, fog.mist, 1.3)).toBe(1);
+  });
+
+  test('what answers the rain is whole from the approved rain on, and a downpour takes nothing from it', () => {
+    expect([0, FULL_RAIN / 2, FULL_RAIN, 1].map(rainAnswer)).toEqual([0, 0.5, 1, 1]);
+    expect(rainAnswer(-1)).toBe(0);
   });
 
   test('a cloud a still holds moves the cloud alone', () => {
