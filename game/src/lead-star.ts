@@ -19,6 +19,8 @@ export const LEAD = {
   askMs: 500,
   /** places asked in one frame at the most */
   tries: 2,
+  /** a tool's star this far outside the view, tiles, was still on the screen a frame ago */
+  left: 0.25,
 } as const;
 
 /** The points of the star's picture that are asked for something under them, art px from its middle: the middle and its four arms. */
@@ -60,8 +62,12 @@ export class LeadStar {
     this.reach = LEAD.reach;
   }
 
-  /** Starts from a place already on the screen (a tool's own star, just taken), so the one star does not jump. */
-  startAt(at: { x: number; y: number }): void {
+  /**
+   * Starts from a place already on the screen (a tool's own star, just taken), so the one star does not jump. A place that
+   * has left the view since is forgotten: a glide from there would leave the screen with no star for seconds.
+   */
+  startAt(at: { x: number; y: number }, view: LeadView): void {
+    if (at.x < view.x - LEAD.left || at.x > view.right + LEAD.left || at.y < view.y - LEAD.left || at.y > view.bottom + LEAD.left) return;
     this.shown ??= { x: at.x, y: at.y };
   }
 

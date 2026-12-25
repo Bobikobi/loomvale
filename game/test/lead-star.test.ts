@@ -67,9 +67,15 @@ describe('the leading star', () => {
 
   test('starts from where a tool star stood', () => {
     const star = new LeadStar();
-    star.startAt({ x: 11.5, y: 13.5 });
+    star.startAt({ x: 11.5, y: 13.5 }, viewOf([11, 12]));
     const p = star.step(input([11, 12]));
     expect(Math.hypot(p.x - 11.5, p.y - 13.5) * ART_PX).toBeLessThanOrEqual(LEAD.glideArt + 1e-9);
+  });
+
+  test('forgets a tool star that has left the view', () => {
+    const star = new LeadStar();
+    star.startAt({ x: 2, y: 13.5 }, viewOf([11, 12]));
+    expect(away(star.step(input([11, 12])), [11, 12])).toBeCloseTo(LEAD.reach);
   });
 });
 

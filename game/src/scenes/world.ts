@@ -5780,15 +5780,16 @@ export class WorldScene extends Phaser.Scene {
       if (this.mote) this.hideStar(this.mote);
       return;
     }
-    if (this.toolSeen) this.lead.startAt(this.toolSeen);
+    const { x, y, right, bottom } = this.cameras.main.worldView;
+    const view = { x: x / T, y: y / T, right: right / T, bottom: bottom / T };
+    if (this.toolSeen) this.lead.startAt(this.toolSeen, view);
     this.toolSeen = undefined;
-    const view = this.cameras.main.worldView;
     const painted = app.painted;
     const at = this.lead.step({
       from: [this.player.x / T - 0.5, this.player.y / T - 1],
       find: [inst.x, inst.y],
       beside: this.besideStar(inst),
-      view: { x: view.x / T, y: view.y / T, right: view.right / T, bottom: view.bottom / T },
+      view,
       now: time,
       key: `${find.id}:${painted?.piecesVersion ?? 0}`,
       clear: find.clear,
