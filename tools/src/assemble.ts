@@ -1172,8 +1172,7 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
       if (c.x >= m.width || c.y >= m.height) return err(where, 'is outside the map');
       const tile = m.legend[m.ground[c.y]?.[c.x] ?? ''];
       if (!tile) return;
-      // a tree bird's anchor is any tile of the woods, as the kernel reads it (wild/valley.ts): a trunk stops a body at its own foot, so its tile need not be shut
-      const ok = kind.perch === 'water' ? tile.tag === 'water' : kind.perch === 'tree' ? tile.tag === 'grove' : !tile.solid;
+      const ok = kind.perch === 'water' ? tile.tag === 'water' : kind.perch === 'tree' ? tile.tag === 'grove' && tile.solid : !tile.solid;
       if (!ok) err(where, `a ${kind.perch} creature cannot sit on this tile`);
     });
   }

@@ -785,27 +785,6 @@
       "pts": [[1649, 626], [1659, 626]]
     },
     {
-      "id": "rock-125",
-      "kind": "rock",
-      "height": 34,
-      "why": "The three stones under the steps, piece 125 (scene x1108-1147, y343-377).",
-      "pts": [[1114, 360], [1141, 360]]
-    },
-    {
-      "id": "log-123",
-      "kind": "log",
-      "height": 17,
-      "why": "The short log by the meadow road, piece 123 (scene x819-858, y350-367).",
-      "pts": [[825, 350], [852, 350]]
-    },
-    {
-      "id": "boulder-moor-wall",
-      "kind": "rock",
-      "height": 26,
-      "why": "The boulder against the moor wall, painted into the ground (scene x2142-2168, front edge y1198).",
-      "pts": [[2149, 1181], [2163, 1181]]
-    },
-    {
       "id": "rock-145",
       "kind": "rock",
       "height": 24,

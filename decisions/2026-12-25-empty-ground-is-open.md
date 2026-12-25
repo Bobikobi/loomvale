@@ -1,9 +1,9 @@
-## 2026-12-25 ✅ Ground that looks empty is open: 22 tiles of the valley, and three more things get a line
+## 2026-12-25 ✅ Three shut tiles that look empty are open; a shut tile opens only when nothing but the walk changes
 
-- What was wrong: the map shut whole tiles where the picture shows bare ground (7) or a thing smaller than a tile (15), so a body stopped at nothing.
-- The rule: a tile is shut for what fills it (walls, houses, water, terraces). A small thing stops a body by its own line in `valley-v1.blocks.json`; new here: the three stones under the steps, the short log by the meadow road, the boulder at the moor wall.
-- **Old logs:** no gather point moved. The slots of the berry bushes and the ruins' gate name their tiles, since a new open tile in a slot deals its nodes anew. No `moved_nodes` entry is owed; ground that was open stays open.
-- Six of the tiles are crows' anchors. A tree bird's anchor is any tile of the woods, shut or open, as the kernel has always read it; the content check now says the same.
-- Evidence: before and after the bridge is mended, the ground reached grows by these 22 tiles and by no other; all 77 gather points stand where they stood.
-- Retry when: the ground is drawn anew: look at the 22 tiles again.
-- Model: Claude Opus 5.6.
+- What was wrong: the map shuts whole tiles where the picture shows bare ground or a thing smaller than a tile. 22 such tiles were found and all were tried.
+- The rule: a tile opens only when no fight, quest, gather point, creature's spot or road past the wolf changes with it. Three pass: 35,3, 19,9 and 26,12.
+- ❌ The other 19 stay shut, each for what it moved: 12,16 let a player round the camp wolf by night; 11,9 brought the old berry bush two steps nearer; 14,15 is the spot south of the campfire; 14,6 shortened two legs of the opening; 16,20, 17,18, 30,15 and 30,17 are crows' spots; tests of the whole land held the rest (the pull request names each).
+- Evidence: the ground reached grows by these three tiles and no other, before and after the bridge is mended; all 77 gather points stand where they stood; the opening's legs keep their lengths.
+- New test: with the arch shut, the threshold of the night ruins is not stood on, landed on or flown over from any place round it (`painted-landing.test.ts`).
+- Retry when: the ground is drawn anew, or the owner wants one of the 19 for its own sake.
+- Model: Claude Opus 5.6. Pull request #2089.

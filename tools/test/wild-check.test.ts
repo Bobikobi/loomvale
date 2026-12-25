@@ -253,15 +253,6 @@ describe('the line home (HUNT_FAMILIES 3.1 and 8)', () => {
     expect(has(world([kind(HARE, {}, { sight: 7 })]), `${B(HARE)}.flush`, 'within sight 7 of a bolt hole')).toBe(true);
   });
 
-  it('sets a tree bird on any tile of the woods, shut or open, and refuses it on meadow', () => {
-    const on = (symbol: string): Edit => editCore<MapFile>('map.json', (m) => {
-      const spot = m.map.creatures!.spots.find((c) => c.kind === 'core/crow')!;
-      m.map.ground = m.map.ground.map((row, y) => (y === spot.y ? row.slice(0, spot.x) + symbol + row.slice(spot.x + 1) : row));
-    });
-    const said = (symbol: string): boolean => lines(world([on(symbol)])).some((l) => l.includes('a tree creature cannot sit on this tile'));
-    expect(['T', '"', '.'].map(said)).toEqual([false, false, true]);
-  });
-
   it('refuses a den with no bolt hole on open habitat 8 to 10 tiles out', () => {
     const r = world([kind(HARE, {}, { habitat: ['interior'] })]);
     for (const i of [13, 14]) expect(has(r, `map.creatures.spots.${i}`, 'has no bolt hole: no open interior tile 8 to 10 tiles away')).toBe(true);
