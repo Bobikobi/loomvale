@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
-import { DAY, dayBody, dayCover, dayHue, type DayNumbers } from '../src/waterday';
+import { DAY, dayBody, dayCover, dayHue, dayMiddle, dayTint, hueSat, type DayNumbers } from '../src/waterday';
 import { sunAt, sunTableOf } from '../src/cast';
 import { dayLit, dayWeight } from '../src/day-light';
 import { applyGrade, gradeAt } from '../src/grade-shader';
-import { lightRowsOf, litAt } from '../src/painted-table';
+import { type GradedRow, YEAR_EVENINGS, lightRowsOf, litAt, yearEveningRowsOf } from '../src/painted-table';
 import { RIM, STILL, STILL_FS, nightOf, stillFs, stillLightOf } from '../src/waterstill';
 
 const THING = [STILL.wet.thing - 1, STILL.wet.thing + 1.5] as const;
@@ -46,7 +46,7 @@ describe('the lake by day', () => {
   });
 
   // the light as the game lays it: the row, then the day's own shade and sun (painted.ts applyLight)
-  const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' });
+  const rows = lightRowsOf({ id: 'valley-v1', hourset: 'river' }) as GradedRow[];
   const lightOf = (minute: number) => {
     const row = litAt(rows, minute);
     return stillLightOf(dayLit(row, sunAt(sunTableOf(undefined), minute), dayWeight(row.elev)));
@@ -56,55 +56,67 @@ describe('the lake by day', () => {
     return t * t * (3 - 2 * t);
   };
 
+  /** The lake's middle colour on the screen at a minute through a grade: its own tint, over the painted water that takes its place in the dark, through the grade. */
+  const seenAt = (graded: Parameters<typeof gradeAt>[0], minute: number, wisp = false): { hue: number; sat: number } => {
+    const l = lightOf(minute);
+    const grade = gradeAt(graded, minute);
+    const night = nightOf(l.light);
+    const tint = night < 1 ? dayTint(DAY, l, (c) => applyGrade(c, grade)) : [1, 1, 1];
+    // a wisp: a lighter tone with the whole of the second hue
+    const k = 1.04;
+    const pale = [DAY.tint.rgb[0] * k, DAY.tint.rgb[1] * k, DAY.tint.rgb[2] * k];
+    pale[0] = pale[0]! + (Math.min(pale[0]!, DAY.low.red * pale[1]!) - pale[0]!) * (1 - step(0, DAY.low.gone, l.noon));
+    const c = wisp ? pale : dayMiddle(DAY, l.noon);
+    const painted = [0.02, 0.24, 0.35];
+    const [hue, sat] = hueSat(applyGrade(c.map((x, i) => x * l.light[i]! * tint[i]! * (1 - night) + painted[i]! * l.light[i]! * l.hold[i]! * night) as [number, number, number], grade));
+    return { hue, sat };
+  };
+  const quarters = (from: number, to: number): number[] => Array.from({ length: (to - from) / 15 + 1 }, (_, i) => from + 15 * i);
+  const land = { id: 'valley-v1', hourset: 'river' };
+
   test('the hour turns the colour after the body and before it is lit; at the hour it was picked at nothing of that shows', () => {
     const text = dayHue(DAY);
     expect(STILL_FS.indexOf(text)).toBeGreaterThan(STILL_FS.indexOf('wChain *= sMid * flow'));
     expect(STILL_FS.indexOf(text)).toBeLessThan(STILL_FS.indexOf('add += uLight * (wCol * wCover'));
-    // the two ways are gated: the low sun's by the high sun, the hold by its own red
     expect(lightOf(780).noon).toBeGreaterThan(DAY.low.gone);
-    expect(lightOf(780).hold[0]).toBe(1);
-    expect(lightOf(900).noon).toBeGreaterThan(DAY.low.gone);
-    expect(lightOf(1050).noon).toBeLessThan(0.01);
+    expect(dayTint(DAY, lightOf(780), (c) => applyGrade(c, gradeAt(rows, 780)))).toEqual([1, 1, 1]);
   });
 
-  test('the lake turns slowly from teal toward the night and from the night to teal, one way, and is no grey veil', () => {
-    const { low } = DAY;
-    // the shader's maths for a low sun (dayHue) on the ramp's lower half, over the painted water that takes its place at dusk, through the hour's grade
-    const c = [0.18, 0.39, 0.39] as const;
-    const seen = (minute: number): { hue: number; sat: number } => {
-      const l = lightOf(minute);
-      const mean = (l.light[0] + l.light[1] + l.light[2]) / 3;
-      const warm = Math.max(l.warm - low.warm, 0);
-      const back = l.dir[0] > 0 ? low.dawn : low.dusk;
-      const blue = back[2] * Math.min(1, Math.max(0, (back[0] - mean) / (back[0] - back[1])));
-      const eve = [Math.min(c[0], (low.red - low.redWarm * warm) * c[1]), c[1], c[2] * (1 - low.blueWarm * warm * warm + blue)];
-      expect(step(0, low.gone, l.noon)).toBe(0);
-      const night = nightOf(l.light);
-      const painted = [0.02, 0.24, 0.35].map((x, i) => x * l.light[i]! * l.hold[i]!);
-      const [r, g, b] = applyGrade(eve.map((x, i) => x * mean * (1 - night) + painted[i]! * night) as [number, number, number], gradeAt(rows, minute));
-      const top = Math.max(r, g, b);
-      const span = top - Math.min(r, g, b);
-      return { hue: top === g ? 120 + (60 * (b - r)) / span : 240 + (60 * (r - g)) / span, sat: span / top };
-    };
-    const quarters = Array.from({ length: 11 }, (_, i) => seen(1050 + 15 * i));
-    for (const [i, q] of quarters.entries()) {
-      expect(q.sat).toBeGreaterThan(0.48);
-      if (i === 0) continue;
-      const turn = q.hue - quarters[i - 1]!.hue;
-      expect(turn).toBeGreaterThan(-1);
-      expect(turn).toBeLessThan(6);
+  test('from 10:00 to 17:30 the lake keeps its teal, and its wisps are no greyer than at 13:00', () => {
+    const noon = seenAt(rows, 780).sat - seenAt(rows, 780, true).sat;
+    let last = seenAt(rows, 600).hue;
+    for (const m of quarters(600, 1050)) {
+      const { hue, sat } = seenAt(rows, m);
+      expect(hue, `hue at ${m}`).toBeGreaterThan(175);
+      expect(hue, `hue at ${m}`).toBeLessThan(182);
+      expect(sat, `saturation at ${m}`).toBeGreaterThan(0.5);
+      expect(Math.abs(hue - last), `turn at ${m}`).toBeLessThan(6);
+      expect(sat - seenAt(rows, m, true).sat, `wisps at ${m}`).toBeLessThan(noon + 0.03);
+      last = hue;
     }
-    // the morning, from the hour the day's water is seen (5:45) to 7:30: the other way round
-    const dawn = Array.from({ length: 8 }, (_, i) => seen(345 + 15 * i));
+  });
+
+  test('in the morning the night leaves the lake slowly, one way', () => {
+    const dawn = quarters(345, 480).map((m) => seenAt(rows, m));
     for (const [i, q] of dawn.entries()) {
-      expect(q.sat).toBeGreaterThan(0.48);
+      expect(q.sat).toBeGreaterThan(0.5);
       if (i === 0) continue;
       const turn = dawn[i - 1]!.hue - q.hue;
       expect(turn).toBeGreaterThan(-1);
       expect(turn).toBeLessThan(6);
     }
-    expect(seen(1170).hue).toBeGreaterThan(178); // 19:30: it stood at 204, a slate blue between two teals
-    expect(seen(1170).hue).toBeLessThan(190);
+  });
+
+  test.each(YEAR_EVENINGS)('on a %s evening the lake goes one way from teal to the night, with no slate and no green on the way', (name) => {
+    const graded = yearEveningRowsOf(land, name);
+    const eve = quarters(1050, 1230).map((m) => seenAt(graded, m));
+    let most = 0;
+    for (const [i, q] of eve.entries()) {
+      expect(q.sat, `saturation at ${1050 + 15 * i}`).toBeGreaterThan(0.45);
+      expect(most - q.hue, `back at ${1050 + 15 * i}`).toBeLessThan(3);
+      if (i > 0) expect(Math.abs(q.hue - eve[i - 1]!.hue), `turn at ${1050 + 15 * i}`).toBeLessThan(6);
+      most = Math.max(most, q.hue);
+    }
   });
 
   test('brings no uniform and no texture of its own', () => {

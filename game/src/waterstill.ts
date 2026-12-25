@@ -159,6 +159,7 @@ uniform vec2 uWind;
 uniform vec3 uLight;
 uniform float uNightK;
 uniform vec3 uHold; // look.ts waterHold: the excess of the night's colour taken back off the water (1 by day)
+uniform vec3 uDay; // waterday.ts dayTint: the hour's own tint of the day's colour (1 at 13:00)
 uniform vec3 uSun;
 uniform vec2 uL;
 uniform float uSparkle;

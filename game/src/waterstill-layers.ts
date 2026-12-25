@@ -8,6 +8,8 @@ import { type WaterField } from './waterfield';
 import { type CamLook, type PxRect, type PxView, TARGET_SLACK, cameraView, cellRoutePays, fitView, partOf, targetSizeOf, visiblePart } from './water-rects';
 import { cellsDue } from './hold-rows';
 import { DEFAULT_WIND } from './wind';
+import { type GradeRow, applyGrade } from './grade-shader';
+import { DAY, dayTint } from './waterday';
 import { STILL_CELL, STILL_FS, nightOf, sheetAlphaOf, stillBake, stillLightOf, type StillScene } from './waterstill';
 
 export const FIELD_KEY = 'painted:water-field';
@@ -160,6 +162,8 @@ export class StillWater {
   private listening = false;
   private light: ReturnType<typeof stillLightOf> = { light: [1, 1, 1], hold: [1, 1, 1], sun: [1, 1, 1], dir: [-0.25, 0.3], wind: [DEFAULT_WIND.x, DEFAULT_WIND.y], sparkle: 0, warm: 0, noon: 0, lane: 0 };
   private fade = 0;
+  /** the day's colour's own tint at the hour laid last (waterday.ts dayTint) */
+  private dayTint: [number, number, number] = [1, 1, 1];
   private dashView = 0;
   /** how often the units' shadow canvases were drawn (shadeDrawn), and what each unit's picture on the card holds of it */
   private shadeDraws = 0;
@@ -266,6 +270,7 @@ export class StillWater {
         set('uLight', this.light.light);
         set('uNightK', nightOf(this.light.light));
         set('uHold', this.light.hold);
+        set('uDay', this.dayTint);
         set('uSun', this.light.sun);
         set('uL', this.light.dir);
         set('uSparkle', this.light.sparkle);
@@ -553,10 +558,11 @@ export class StillWater {
     this.dashView = sweepAxisOf(x - this.at[0], y - this.at[1]) / SWEEP.span;
   }
 
-  /** The hour: the flat ground light, the sun, the sun's road, and how much a shadow takes off the lights (`fade`, the mount's). */
-  setHour(l: Hour, fade: number): void {
+  /** The hour: the flat ground light, the sun, the sun's road, how much a shadow takes off the lights (`fade`, the mount's), and the grade the frame is seen through. */
+  setHour(l: Hour, fade: number, grade: GradeRow): void {
     this.light = stillLightOf(l);
     this.fade = fade;
+    this.dayTint = nightOf(this.light.light) < 1 ? dayTint(DAY, this.light, (c) => applyGrade(c, grade)) : [1, 1, 1];
   }
 
   setVisible(on: boolean): void {

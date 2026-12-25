@@ -91,6 +91,7 @@ import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seat
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
 import { gloomShare } from './air';
+import { type GradeRow, gradeAt } from './grade-shader';
 import { stormLit, stormTop } from './storm-light';
 import { DAY_LIGHT, dayLit, daySun, dayWeight, wallOffset } from './day-light';
 import { type Heights, type PieceHeight, heightOf, inFrontOfLine, parseHeights } from './painted-heights';
@@ -3861,7 +3862,7 @@ export class PaintedMount {
           this.still = new StillWater(this.world, x, y, this.scene, ART, () => this.waterTime, '', 2.6, () => !this.hold.has('flatwater'), () => this.hold.has('sunlane'), () => !this.hold.has('plainmarks'), () => this.hold.has('snow'), baked);
           this.still.cell = !this.hold.has('nocellwater');
           this.still.stale = this.hold.has(WATER_STALE_LEVER);
-          if (this.lit) this.still.setHour(this.lit, this.hold.has('shadow') ? 0 : this.fadeOfWater);
+          if (this.lit) this.still.setHour(this.lit, this.hold.has('shadow') ? 0 : this.fadeOfWater, this.gradeNow());
           this.stillState = 'on';
         }, () => { this.stillState = 'none'; }))
         .catch((e: unknown) => {
@@ -5328,6 +5329,11 @@ export class PaintedMount {
     this.shine.step(true, l.elev, l.sun, l.sl, strength, view);
   }
 
+  /** The grade the frame is seen through at the minute laid last: the day's own evening when the world has chosen one, else the land's rows. The storm's share is left out: it only dims. */
+  private gradeNow(): GradeRow {
+    return gradeAt(this.litGraded ?? (this.rows as readonly GradedRow[]), this.litMinute);
+  }
+
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
   private applyLight(force = false): void {
     const minute = Math.floor(this.minuteNow());
@@ -5391,7 +5397,7 @@ export class PaintedMount {
     const look = waterLook(l, noon);
     this.tintOfWater = look.tint;
     this.fadeOfWater = 0.5 * al;
-    this.still?.setHour(l, this.hold.has('shadow') ? 0 : this.fadeOfWater);
+    this.still?.setHour(l, this.hold.has('shadow') ? 0 : this.fadeOfWater, this.gradeNow());
     // the water's glitter is the sun's too: its low-sun curve times the weather's share of the sun (a cloud's local shade is the cast shadows' and the glass's, the shader takes the weather only)
     this.specOfWater = l.spec * this.sunWeather;
     this.sparkleOfWater = sparkleOf(l) * this.sunWeather;

@@ -33,12 +33,12 @@ export type DayNumbers = {
   /** the line that rolls in to the bank: how far out it starts, the lines' distance and speed, the gaps' length, how much of it stands, how far it strays, the share of the bank that has one; `foam` is the bank foam's strength */
   shore: { reach: number; every: number; speed: number; gap: number; stands: number; stray: number; bank: number; k: number; foam: number };
   /**
-   * A low sun (whole where uNoon is 0, gone where it passes `gone`: 09:30 to 16:00, so the picked 13:00 is not touched). The lake is lit by the hour's mean light, not by its colour: the red is at most `red` of the green,
-   * less `redWarm` for each step of the sun's warmth over `warm`, and the blue loses `blueWarm` of itself times the square of the same, since the hour's grade turns the water toward blue as the sun reddens. The blue comes back by a third
-   * number of `dusk` as the mean light falls from the first to the second (19:30 to 19:50: there the grade's own water band, grade-shader.ts, starts to turn the water toward green), and by that of `dawn` in the morning (the sun's screen
-   * direction, `uL.x`, is above 0 till noon), over a longer span, so the night's blue leaves the lake slowly.
+   * The colour the lake is held to through the hour's light and grade (dayTint): the hue in degrees and the saturation of its middle colour on the screen, `high` by a high sun, and by a low one `dusk` and `dawn`. A low sun's hue
+   * leaves the high one by `turn` degrees for each unit of mean light under 1, at most `most`: from teal toward the night's blue in the evening, and back from it in the morning.
    */
-  low: { gone: number; warm: number; red: number; redWarm: number; blueWarm: number; dusk: readonly [number, number, number]; dawn: readonly [number, number, number] };
+  hue: { high: V2; dusk: { sat: number; turn: number; most: number }; dawn: { sat: number; turn: number; most: number } };
+  /** by a low sun (whole where uNoon is 0, none from `gone`) the red of the pale wisps is at most `red` of their green: a warm light lifts them most, and they lay on the lake as a grey veil at 17:30 */
+  low: { gone: number; red: number };
 };
 
 export const DAY: DayNumbers = {
@@ -53,13 +53,16 @@ export const DAY: DayNumbers = {
   gather: { lo: 0.04, hi: 1, cut: 0.65 },
   chain: { cell: [34, 22], share: 1, len: 8, slope: 0.45, life: 5, k: 1.6, bright: 3 },
   shore: { reach: 22, every: 10, speed: 2, gap: 37, stands: 0.55, stray: 5, bank: 0.6, k: 0.9, foam: 1.2 },
-  low: { gone: 0.6, warm: 0.47, red: 0.44, redWarm: 0.45, blueWarm: 1.05, dusk: [0.605, 0.52, 0.38], dawn: [0.9, 0.5, 0.36] },
+  hue: { high: [179.7, 0.64], dusk: { sat: 0.55, turn: 18, most: 12 }, dawn: { sat: 0.66, turn: 55, most: 20 } },
+  low: { gone: 0.6, red: 0.44 },
 };
 
 /** a number as the shader's text: never without a point */
 const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(Number(n.toFixed(5))));
 const v = (a: readonly number[]): string => `vec${a.length}(${a.map(f).join(', ')})`;
 const LUMA = 'vec3(0.2126, 0.7152, 0.0722)';
+/** a colour this near its target (dayTint: 1 is 10 degrees of hue, or 0.1 of saturation) keeps the light as it is */
+const D_NEAR = 0.06;
 
 /**
  * How much of the painting the day's colour covers at this pixel (`wCover`, 0 at full night), for both passes. Under a whole cover nothing of the painting shows: the darks' pass ends there.
@@ -165,16 +168,91 @@ export function dayBody(D: DayNumbers, thing: V2): string {
 `;
 }
 
-/**
- * The hue of the day's colour under the hour's light, after dayBody and for the lights' pass alone. By a high sun the colour takes the painted water's own hold (`uHold`, look.ts waterHoldTwilight), gated to exactly nothing at 13:00, the hour
- * the look was picked at. By a low sun it goes its own way (`low`), so the lake is no grey veil at 17:30 and moves slowly from teal toward the night's blue until 20:30, and back from it in the morning, with no swing to slate blue and back at 19:30.
- */
+/** The day's colour as the hour's light takes it, after dayBody and for the lights' pass alone: the wisps' red by a low sun, then the hour's own tint (`uDay`, dayTint). */
 export function dayHue(D: DayNumbers): string {
-  const { low } = D;
-  return `    float wMean = (uLight.x + uLight.y + uLight.z) / 3.0;
-    float wWarm = max(uWarm - ${f(low.warm)}, 0.0);
-    vec3 wBack = uL.x > 0.0 ? ${v(low.dawn)} : ${v(low.dusk)};
-    vec3 wEve = vec3(min(wCol.r, (${f(low.red)} - ${f(low.redWarm)} * wWarm) * wCol.g), wCol.g, wCol.b * (1.0 - ${f(low.blueWarm)} * wWarm * wWarm + wBack.z * clamp((wBack.x - wMean) / (wBack.x - wBack.y), 0.0, 1.0))) * wMean / max(uLight, vec3(0.001));
-    wCol = mix(wCol * mix(vec3(1.0), uHold, smoothstep(0.0, 0.05, abs(uHold.r - 1.0))), wEve, 1.0 - smoothstep(0.0, ${f(low.gone)}, uNoon));
+  return `    wCol.r = mix(wCol.r, min(wCol.r, ${f(D.low.red)} * wCol.g), 1.0 - smoothstep(0.0, ${f(D.low.gone)}, uNoon));
+    wCol *= uDay;
 `;
+}
+
+type Rgb = [number, number, number];
+const lumaOf = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+
+/** The hue in degrees and the saturation (1 less the least channel over the most) of a colour. */
+export function hueSat(c: readonly number[]): V2 {
+  const [r, g, b] = c as Rgb;
+  const top = Math.max(r, g, b, 1e-6);
+  const span = Math.max(top - Math.min(r, g, b), 1e-6);
+  const h = top === r ? ((g - b) / span) * 60 : top === g ? 120 + (60 * (b - r)) / span : 240 + (60 * (r - g)) / span;
+  return [(h + 360) % 360, span / top];
+}
+
+/** The lake's middle colour before its light: half way down the ramp to the deep, with half of the second hue. `noon` is burnOf's high sun. */
+export function dayMiddle(D: DayNumbers, noon: number): Rgb {
+  const { ramp, tint, low } = D;
+  const c = [0, 1, 2].map((i) => (ramp.mid[i]! + ramp.deep[i]!) / 2);
+  const k = lumaOf(c) / lumaOf(tint.rgb);
+  const m = c.map((x, i) => x + (tint.rgb[i]! * k - x) * tint.k * 0.5) as Rgb;
+  const t = Math.min(1, Math.max(0, noon / low.gone));
+  m[0] += (Math.min(m[0], low.red * m[1]) - m[0]) * (1 - t * t * (3 - 2 * t));
+  return m;
+}
+
+/** What the lake's middle colour is held to at an hour: `light` the flat ground light, `noon` the high sun, `east` that the sun stands in the east. */
+export function dayTarget(D: DayNumbers, light: readonly number[], noon: number, east: boolean): V2 {
+  const { high, dusk, dawn } = D.hue;
+  const low = east ? dawn : dusk;
+  const mean = (light[0]! + light[1]! + light[2]!) / 3;
+  return [high[0] + Math.min(low.most, Math.max(0, 1 - mean) * low.turn) * (1 - noon), high[1] + (low.sat - high[1]) * (1 - noon)];
+}
+
+/**
+ * The hour's own tint of the day's colour. The light's colour and the grade of the picture change with the hour, the season and the weather, and each turned the lake its own way: a grey veil at 17:30, slate blue at 19:30, green-grey at
+ * 11:30. This looks through both (`seen`: a colour before the grade to the colour on the screen) and finds the multiplier that lays the lake's middle colour on its target, its brightness kept. At 13:00, the hour the look was picked at,
+ * the colour is on its target and the tint is exactly 1. A few dozen sums, once when the hour's light is laid.
+ */
+export function dayTint(D: DayNumbers, h: { light: readonly number[]; noon: number; dir: readonly number[] }, seen: (c: Rgb) => readonly number[]): Rgb {
+  const lit = dayMiddle(D, h.noon).map((x, i) => x * h.light[i]!) as Rgb;
+  const want = dayTarget(D, h.light, h.noon, h.dir[0]! > 0);
+  const luma = lumaOf(lit);
+  const tintOf = (r: number, b: number): Rgb => {
+    const t: Rgb = [Math.exp(r), 1, Math.exp(b)];
+    const k = luma / lumaOf(lit.map((x, i) => x * t[i]!));
+    return [t[0] * k, k, t[2] * k];
+  };
+  // how far a tint is from the target: 10 degrees of hue weigh as 0.1 of saturation
+  const off = (r: number, b: number): V2 => {
+    const t = tintOf(r, b);
+    const [hue, sat] = hueSat(seen(lit.map((x, i) => x * t[i]!) as Rgb));
+    return [((((hue - want[0] + 540) % 360) - 180) / 10), (sat - want[1]) * 10];
+  };
+  const far = (e: V2): number => Math.hypot(e[0], e[1]);
+  let r = 0;
+  let b = 0;
+  let e = off(r, b);
+  if (far(e) < D_NEAR) return [1, 1, 1];
+  // Newton's steps on two unknowns, each halved until it helps
+  for (let n = 0; n < 12 && far(e) > 0.005; n++) {
+    const d = 0.01;
+    const er = off(r + d, b);
+    const eb = off(r, b + d);
+    const [a11, a21, a12, a22] = [(er[0] - e[0]) / d, (er[1] - e[1]) / d, (eb[0] - e[0]) / d, (eb[1] - e[1]) / d];
+    const det = a11 * a22 - a12 * a21;
+    if (Math.abs(det) < 1e-6) break;
+    const dr = (a12 * e[1] - a22 * e[0]) / det;
+    const db = (a21 * e[0] - a11 * e[1]) / det;
+    let step = Math.min(1, 0.5 / Math.max(Math.abs(dr), Math.abs(db), 1e-6));
+    let better = false;
+    for (let k = 0; k < 6 && !better; k++, step /= 2) {
+      const e2 = off(r + dr * step, b + db * step);
+      if (far(e2) < far(e)) {
+        r += dr * step;
+        b += db * step;
+        e = e2;
+        better = true;
+      }
+    }
+    if (!better) break;
+  }
+  return tintOf(r, b);
 }
