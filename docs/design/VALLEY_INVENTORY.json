@@ -1,11 +1,11 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "775 rows (714 with art, 61 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "775 rows (714 with art, 61 n/a): 1 16px, 308 rich, 302 drawn clip, 103 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
     "rich": 308,
-    "drawn clip": 301,
-    "code-drawn": 104,
+    "drawn clip": 302,
+    "code-drawn": 103,
     "missing": 0,
     "n/a": 61
   },
@@ -53,8 +53,8 @@
     "figure clip": {
       "16px": 0,
       "rich": 0,
-      "drawn clip": 192,
-      "code-drawn": 48,
+      "drawn clip": 193,
+      "code-drawn": 47,
       "missing": 0,
       "n/a": 0
     },
@@ -3474,7 +3474,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 15,
+      "frames": 9,
       "note": "core/base-kit:chars/human_die_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_die_back.png"
@@ -3484,7 +3484,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 19,
+      "frames": 9,
       "note": "core/base-kit:chars/human_die_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_die_front.png"
@@ -3494,7 +3494,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 15,
+      "frames": 9,
       "note": "core/base-kit:chars/human_die_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_die_left.png"
@@ -3504,7 +3504,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 25,
+      "frames": 9,
       "note": "core/base-kit:chars/human_dig_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_dig_back.png"
@@ -3514,7 +3514,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 25,
+      "frames": 9,
       "note": "core/base-kit:chars/human_dig_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_dig_front.png"
@@ -3524,7 +3524,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 25,
+      "frames": 9,
       "note": "core/base-kit:chars/human_dig_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_dig_left.png"
@@ -3534,7 +3534,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_dodge_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_dodge_back.png"
@@ -3544,7 +3544,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_dodge_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_dodge_front.png"
@@ -3554,7 +3554,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_dodge_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_dodge_left.png"
@@ -3574,7 +3574,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 23,
+      "frames": 12,
       "note": "core/base-kit:chars/human_down_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_down_front.png"
@@ -3584,7 +3584,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 25,
+      "frames": 8,
       "note": "core/base-kit:chars/human_down_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_down_left.png"
@@ -3594,7 +3594,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_fell_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_fell_back.png"
@@ -3604,7 +3604,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_fell_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_fell_front.png"
@@ -3614,7 +3614,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_fell_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_fell_left.png"
@@ -3623,18 +3623,18 @@
       "id": "core/human:fish:back",
       "kind": "figure clip",
       "where": "-",
-      "state": "code-drawn",
-      "frames": null,
-      "note": "no sheet: the figure keeps its walk sheet or code-drawn motion",
+      "state": "drawn clip",
+      "frames": 6,
+      "note": "core/base-kit:chars/human_fish_back",
       "source": "content/core/races/human.json",
-      "sheet": null
+      "sheet": "content/kit/core/chars/human_fish_back.png"
     },
     {
       "id": "core/human:fish:front",
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_fish_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_fish_front.png"
@@ -3644,7 +3644,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 16,
+      "frames": 9,
       "note": "core/base-kit:chars/human_fish_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_fish_left.png"
@@ -3654,7 +3654,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_guard_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_guard_back.png"
@@ -3674,7 +3674,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 55,
+      "frames": 9,
       "note": "core/base-kit:chars/human_guard_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_guard_left.png"
@@ -3684,7 +3684,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_hit_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_hit_back.png"
@@ -3694,7 +3694,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_hit_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_hit_front.png"
@@ -3704,7 +3704,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_hit_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_hit_left.png"
@@ -3774,7 +3774,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 17,
+      "frames": 16,
       "note": "core/base-kit:chars/human_idle_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_idle_back.png"
@@ -3784,7 +3784,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 17,
+      "frames": 16,
       "note": "core/base-kit:chars/human_idle_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_idle_front.png"
@@ -3794,7 +3794,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 17,
+      "frames": 12,
       "note": "core/base-kit:chars/human_idle_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_idle_left.png"
@@ -3804,7 +3804,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 8,
+      "frames": 16,
       "note": "core/base-kit:chars/human_jog_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jog_back.png"
@@ -3814,7 +3814,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 8,
+      "frames": 16,
       "note": "core/base-kit:chars/human_jog_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jog_front.png"
@@ -3824,7 +3824,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 5,
+      "frames": 16,
       "note": "core/base-kit:chars/human_jog_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jog_left.png"
@@ -3834,7 +3834,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 13,
+      "frames": 9,
       "note": "core/base-kit:chars/human_jump_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jump_back.png"
@@ -3844,7 +3844,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 13,
+      "frames": 9,
       "note": "core/base-kit:chars/human_jump_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jump_front.png"
@@ -3854,7 +3854,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 12,
+      "frames": 9,
       "note": "core/base-kit:chars/human_jump_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_jump_left.png"
@@ -3864,7 +3864,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 10,
+      "frames": 9,
       "note": "core/base-kit:chars/human_land_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_land_back.png"
@@ -3874,7 +3874,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 10,
+      "frames": 9,
       "note": "core/base-kit:chars/human_land_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_land_front.png"
@@ -3884,7 +3884,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 10,
+      "frames": 9,
       "note": "core/base-kit:chars/human_land_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_land_left.png"
@@ -3894,7 +3894,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 17,
+      "frames": 9,
       "note": "core/base-kit:chars/human_land_hard_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_land_hard_back.png"
@@ -3904,7 +3904,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 14,
+      "frames": 9,
       "note": "core/base-kit:chars/human_land_hard_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_land_hard_front.png"
@@ -3914,7 +3914,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 14,
+      "frames": 9,
       "note": "core/base-kit:chars/human_land_hard_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_land_hard_left.png"
@@ -3954,7 +3954,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_pickup_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_pickup_back.png"
@@ -3974,7 +3974,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_pickup_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_pickup_left.png"
@@ -4014,7 +4014,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_quarry_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_quarry_back.png"
@@ -4024,7 +4024,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 9,
       "note": "core/base-kit:chars/human_quarry_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_quarry_front.png"
@@ -4034,7 +4034,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 12,
+      "frames": 9,
       "note": "core/base-kit:chars/human_quarry_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_quarry_left.png"
@@ -4054,7 +4054,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 8,
+      "frames": 16,
       "note": "core/base-kit:chars/human_run_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_run_front.png"
@@ -4064,7 +4064,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 8,
+      "frames": 16,
       "note": "core/base-kit:chars/human_run_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_run_left.png"
@@ -4094,7 +4094,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 4,
+      "frames": 14,
       "note": "core/base-kit:chars/human_slow_walk_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_slow_walk_left.png"
@@ -4104,7 +4104,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 6,
+      "frames": 8,
       "note": "core/base-kit:chars/human_sneak_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_sneak_back.png"
@@ -4114,7 +4114,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 12,
+      "frames": 8,
       "note": "core/base-kit:chars/human_sneak_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_sneak_front.png"
@@ -4124,7 +4124,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 6,
+      "frames": 22,
       "note": "core/base-kit:chars/human_sneak_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_sneak_left.png"
@@ -4134,7 +4134,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_strike_back",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_strike_back.png"
@@ -4144,7 +4144,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_strike_front",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_strike_front.png"
@@ -4154,7 +4154,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 45,
+      "frames": 12,
       "note": "core/base-kit:chars/human_strike_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_strike_left.png"
@@ -4224,7 +4224,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 11,
+      "frames": 17,
       "note": "core/base-kit:chars/human_up",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_up.png"
@@ -4234,7 +4234,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 11,
+      "frames": 17,
       "note": "core/base-kit:chars/human_down",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_down.png"
@@ -4244,7 +4244,7 @@
       "kind": "figure clip",
       "where": "-",
       "state": "drawn clip",
-      "frames": 11,
+      "frames": 17,
       "note": "core/base-kit:chars/human_left",
       "source": "content/core/races/human.json",
       "sheet": "content/kit/core/chars/human_left.png"

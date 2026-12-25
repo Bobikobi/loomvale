@@ -2,7 +2,7 @@
  * Which way a left sheet faces, measured. The game draws the right side as the left sheet flipped (game/src/clips.ts viewOf), so a left sheet
  * whose figure faces right makes the person move backwards both ways: the skeleton's side jog did from 07.12 to 22.12, and the elf's side dig too.
  *
- * The head (the top fifth of the body) of a clip's first cell is laid on the head of the same race's standing cell, the first of its left `hit`
+ * The head (the top fifth of the body) of a clip's first cell (the last of a knockdown and a push, `STANDS_LAST`) is laid on the head of the same race's standing cell, the first of its left `hit`
  * clip, once as drawn and once mirrored. The heads are compared by light alone, each by its own mean and spread, so another palette or shade does
  * not count, at the best of a few small shifts. The nearer of the two must be the one as drawn: ratio = distance as drawn / distance mirrored < 1.
  *
@@ -27,6 +27,8 @@ import { readPng } from './pngcache';
 const STANDING = 'hit';
 /** Clips whose head is covered. */
 const COVERED: ReadonlySet<string> = new Set(['carry']);
+/** Clips judged by their last cell, where the person stands again: a knockdown begins lying down, and a push has a hand beside the head. */
+const STANDS_LAST: ReadonlySet<string> = new Set(['down', 'push']);
 const ALPHA_MIN = 127;
 /** The share of the body's height that is the head. */
 const HEAD = 0.2;
@@ -41,9 +43,13 @@ const N = 24;
 /** What a pixel outside the figure reads as, in spreads of the head's own light. */
 const EMPTY = -2;
 
-/** The head of the sheet's first cell as N x N light values about their mean, empty pixels EMPTY; undefined for an empty cell. `half`: a crop of that many head heights each side of the crown's middle, not the head's own width. */
-export function headOf(png: PNG, w: number, h: number, share = HEAD, half?: number): Float64Array | undefined {
-  const solid = (x: number, y: number): boolean => x >= 0 && x < w && (png.data[(y * png.width + x) * 4 + 3] ?? 0) > ALPHA_MIN;
+/**
+ * The head of one cell of the sheet (`cell`, the first when not named) as N x N light values about their mean, empty pixels EMPTY; undefined for an empty cell.
+ * `half`: a crop of that many head heights each side of the crown's middle, not the head's own width.
+ */
+export function headOf(png: PNG, w: number, h: number, cell = 0, share = HEAD, half?: number): Float64Array | undefined {
+  const x0 = cell * w;
+  const solid = (x: number, y: number): boolean => x >= 0 && x < w && (png.data[(y * png.width + x0 + x) * 4 + 3] ?? 0) > ALPHA_MIN;
   let top = h, bottom = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid(x, y)) { if (y < top) top = y; bottom = y; }
   if (bottom < 0) return undefined;
@@ -60,7 +66,7 @@ export function headOf(png: PNG, w: number, h: number, share = HEAD, half?: numb
     // the cell's middle, taken from the picture's own pixel there
     const x = left + Math.floor(((i + 0.5) * cols) / N), y = top + Math.floor(((j + 0.5) * rows) / N);
     if (!solid(x, y)) continue;
-    const at = (y * png.width + x) * 4;
+    const at = (y * png.width + x0 + x) * 4;
     const v = 0.3 * png.data[at]! + 0.59 * png.data[at + 1]! + 0.11 * png.data[at + 2]!;
     light[j * N + i] = v;
     seen.push(v);
@@ -93,25 +99,25 @@ export function facingRatio(head: Float64Array, standing: Float64Array): number 
 }
 
 /** Every judged left sheet with its ratio. */
-export function facings(a: Pick<Assembled, 'kits'>): { kitId: string; name: string; file: string; ratio: number }[] {
+export function facings(a: Pick<Assembled, 'kits'>): { kitId: string; name: string; file: string; cell: number; ratio: number }[] {
   const all = Object.entries(a.kits).flatMap(([kitId, kit]) => Object.entries(kit.sprites)
     .filter(([, s]) => s.clip?.view === 'left')
-    .map(([name, s]) => ({ kitId, name, file: s.file, clip: s.clip!, head: () => {
-      try { return headOf(readPng(join(kit.dir, s.file)), s.w, s.h); } catch { return undefined; } // a missing or unreadable picture is checkKits' to report
+    .map(([name, s]) => ({ kitId, name, file: s.file, clip: s.clip!, cell: STANDS_LAST.has(s.clip!.verb) ? s.frames - 1 : 0, head: (cell: number) => {
+      try { return headOf(readPng(join(kit.dir, s.file)), s.w, s.h, cell); } catch { return undefined; } // a missing or unreadable picture is checkKits' to report
     } })));
   const standing = new Map<string, Float64Array>();
   // the core's own standing figure first: another kit's clip of the same race is judged by it, never the other way round
-  for (const s of [...all].sort((p, q) => Number(q.kitId.startsWith('core/')) - Number(p.kitId.startsWith('core/')))) if (s.clip.verb === STANDING && !standing.has(s.clip.race)) { const h = s.head(); if (h) standing.set(s.clip.race, h); }
+  for (const s of [...all].sort((p, q) => Number(q.kitId.startsWith('core/')) - Number(p.kitId.startsWith('core/')))) if (s.clip.verb === STANDING && !standing.has(s.clip.race)) { const h = s.head(0); if (h) standing.set(s.clip.race, h); }
   return all.flatMap((s) => {
     const ref = standing.get(s.clip.race);
     if (!ref || COVERED.has(s.clip.verb)) return [];
-    const head = s.head();
-    return head ? [{ kitId: s.kitId, name: s.name, file: s.file, ratio: facingRatio(head, ref) }] : [];
+    const head = s.head(s.cell);
+    return head ? [{ kitId: s.kitId, name: s.name, file: s.file, cell: s.cell, ratio: facingRatio(head, ref) }] : [];
   });
 }
 
 /** A front or back sheet's first head, as the view check reads it. */
-export const viewHeadOf = (png: PNG, w: number, h: number): Float64Array | undefined => headOf(png, w, h, VIEW_HEAD, VIEW_HALF);
+export const viewHeadOf = (png: PNG, w: number, h: number): Float64Array | undefined => headOf(png, w, h, 0, VIEW_HEAD, VIEW_HALF);
 
 export interface ViewHead { kitId: string; name: string; file: string; race: string; view: 'front' | 'back'; head: Float64Array }
 

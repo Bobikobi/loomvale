@@ -1,14 +1,14 @@
 {
  "generated_by": "pnpm art:drafts pages (tools/src/art/tags-pages.ts)",
  "totals": {
-  "cells": 497,
-  "in game": 259,
-  "draft only": 66,
-  "missing": 172,
+  "cells": 501,
+  "in game": 260,
+  "draft only": 65,
+  "missing": 176,
   "asked": 362,
   "askedMissing": 79
  },
- "tagged_drafts": 17363,
+ "tagged_drafts": 17390,
  "required": [
   {
    "gap": "B4",
@@ -342,9 +342,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 11,
+     "frames": 13,
      "file": "content/kit/core/chars/human_down.png",
-     "takes": 18,
+     "takes": 19,
      "groups": [
       "04405f78a665cf12",
       "060adc44c91911e7",
@@ -399,9 +399,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 11,
+     "frames": 17,
      "file": "content/kit/core/chars/human_up.png",
-     "takes": 17,
+     "takes": 18,
      "groups": [
       "057f01f0c9f346a0",
       "05d881b75da6cfd7",
@@ -441,9 +441,9 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 11,
+     "frames": 17,
      "file": "content/kit/core/chars/human_left.png",
-     "takes": 57,
+     "takes": 58,
      "groups": [
       "009822197fcbbe79",
       "00b9de463da7ef5a",
@@ -543,9 +543,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_strike_front.png",
-     "takes": 15,
+     "takes": 16,
      "groups": [
       "047458a31d2f6ac6",
       "0fe9487eaca02a96",
@@ -569,9 +569,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_strike_back.png",
-     "takes": 15,
+     "takes": 16,
      "groups": [
       "04b1aca957e3a2d7",
       "05ea7f0fd6e6074e",
@@ -600,7 +600,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_strike_left.png",
      "takes": 12,
      "groups": [
@@ -655,7 +655,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_guard_front.png",
-     "takes": 12,
+     "takes": 13,
      "groups": [
       "0259c4914b803173",
       "02dbb4c1b460f27b",
@@ -676,9 +676,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_guard_back.png",
-     "takes": 17,
+     "takes": 18,
      "groups": [
       "03f70200723587d4",
       "267d683e75ee7a40",
@@ -699,7 +699,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 55,
+     "frames": 9,
      "file": "content/kit/core/chars/human_guard_left.png",
      "takes": 12,
      "groups": [
@@ -732,9 +732,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_dodge_front.png",
-     "takes": 14,
+     "takes": 15,
      "groups": [
       "0ba870b0a0d1ea36",
       "0baa08225d36d4ab",
@@ -755,9 +755,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_dodge_back.png",
-     "takes": 16,
+     "takes": 17,
      "groups": [
       "02b6e8b34c0a1d3b",
       "06a63dd5d832b530",
@@ -777,7 +777,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_dodge_left.png",
      "takes": 12,
      "groups": [
@@ -813,9 +813,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_hit_front.png",
-     "takes": 11,
+     "takes": 12,
      "groups": [
       "000a2794c3c38e3c",
       "033fd10aa8bd5dcb",
@@ -858,9 +858,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_hit_back.png",
-     "takes": 12,
+     "takes": 13,
      "groups": [
       "002404ebb94e9113",
       "08ab8fd15b28d75d",
@@ -899,7 +899,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 12,
      "file": "content/kit/core/chars/human_hit_left.png",
      "takes": 13,
      "groups": [
@@ -944,7 +944,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_fell_front.png",
      "takes": 15,
      "groups": [
@@ -979,7 +979,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_fell_back.png",
      "takes": 17,
      "groups": [
@@ -1005,7 +1005,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_fell_left.png",
      "takes": 48,
      "groups": [
@@ -1415,7 +1415,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_quarry_front.png",
      "takes": 11,
      "groups": [
@@ -1437,7 +1437,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_quarry_back.png",
      "takes": 16,
      "groups": [
@@ -1461,7 +1461,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 12,
+     "frames": 9,
      "file": "content/kit/core/chars/human_quarry_left.png",
      "takes": 14,
      "groups": [
@@ -1531,7 +1531,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_fish_front.png",
      "takes": 11,
      "groups": [
@@ -1553,11 +1553,11 @@
      "body": "human",
      "verb": "fish",
      "view": "back",
-     "state": "draft only",
+     "state": "in game",
      "asked": true,
-     "frames": null,
-     "file": null,
-     "takes": 6,
+     "frames": 6,
+     "file": "content/kit/core/chars/human_fish_back.png",
+     "takes": 7,
      "groups": []
     },
     {
@@ -1566,7 +1566,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 16,
+     "frames": 9,
      "file": "content/kit/core/chars/human_fish_left.png",
      "takes": 17,
      "groups": [
@@ -1676,7 +1676,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_pickup_back.png",
      "takes": 13,
      "groups": [
@@ -1699,7 +1699,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 45,
+     "frames": 9,
      "file": "content/kit/core/chars/human_pickup_left.png",
      "takes": 8,
      "groups": [
@@ -1740,7 +1740,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 25,
+     "frames": 9,
      "file": "content/kit/core/chars/human_dig_front.png",
      "takes": 14,
      "groups": [
@@ -1781,7 +1781,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 25,
+     "frames": 9,
      "file": "content/kit/core/chars/human_dig_back.png",
      "takes": 20,
      "groups": [
@@ -1829,7 +1829,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 25,
+     "frames": 9,
      "file": "content/kit/core/chars/human_dig_left.png",
      "takes": 12,
      "groups": [
@@ -1966,7 +1966,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_throw_front.png",
-     "takes": 13,
+     "takes": 14,
      "groups": [
       "0a707d829fbbfee9",
       "134f03bc462da89b",
@@ -2066,7 +2066,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_front.png",
-     "takes": 11,
+     "takes": 12,
      "groups": [
       "0befbca28de5ce3f",
       "18109576661976e1",
@@ -2090,7 +2090,7 @@
      "asked": true,
      "frames": 9,
      "file": "content/kit/core/chars/human_push_back.png",
-     "takes": 11,
+     "takes": 12,
      "groups": [
       "01a12b6ea89298ea",
       "032dc2ac65f850a1",
@@ -2224,7 +2224,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 13,
+     "frames": 9,
      "file": "content/kit/core/chars/human_jump_front.png",
      "takes": 9,
      "groups": [
@@ -2243,7 +2243,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 13,
+     "frames": 9,
      "file": "content/kit/core/chars/human_jump_back.png",
      "takes": 11,
      "groups": [
@@ -2265,7 +2265,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 12,
+     "frames": 9,
      "file": "content/kit/core/chars/human_jump_left.png",
      "takes": 11,
      "groups": [
@@ -2302,7 +2302,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 10,
+     "frames": 9,
      "file": "content/kit/core/chars/human_land_front.png",
      "takes": 10,
      "groups": [
@@ -2323,7 +2323,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 10,
+     "frames": 9,
      "file": "content/kit/core/chars/human_land_back.png",
      "takes": 9,
      "groups": [
@@ -2344,7 +2344,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 10,
+     "frames": 9,
      "file": "content/kit/core/chars/human_land_left.png",
      "takes": 12,
      "groups": [
@@ -2374,7 +2374,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 14,
+     "frames": 9,
      "file": "content/kit/core/chars/human_land_hard_front.png",
      "takes": 10,
      "groups": [
@@ -2398,7 +2398,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 17,
+     "frames": 9,
      "file": "content/kit/core/chars/human_land_hard_back.png",
      "takes": 15,
      "groups": [
@@ -2431,7 +2431,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 14,
+     "frames": 9,
      "file": "content/kit/core/chars/human_land_hard_left.png",
      "takes": 14,
      "groups": [
@@ -2464,7 +2464,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 19,
+     "frames": 9,
      "file": "content/kit/core/chars/human_die_front.png",
      "takes": 17,
      "groups": [
@@ -2517,7 +2517,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 15,
+     "frames": 9,
      "file": "content/kit/core/chars/human_die_back.png",
      "takes": 15,
      "groups": [
@@ -2572,7 +2572,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 15,
+     "frames": 9,
      "file": "content/kit/core/chars/human_die_left.png",
      "takes": 18,
      "groups": [
@@ -2749,7 +2749,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 8,
+     "frames": 16,
      "file": "content/kit/core/chars/human_run_left.png",
      "takes": 24,
      "groups": [
@@ -2822,9 +2822,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 12,
+     "frames": 8,
      "file": "content/kit/core/chars/human_sneak_front.png",
-     "takes": 13,
+     "takes": 14,
      "groups": [
       "0b4b969459357fbd",
       "0c473a9ff5677cb3",
@@ -2856,9 +2856,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 6,
+     "frames": 8,
      "file": "content/kit/core/chars/human_sneak_back.png",
-     "takes": 10,
+     "takes": 11,
      "groups": [
       "009df1cacb3ca132",
       "01563086adc94e3d",
@@ -2896,7 +2896,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 6,
+     "frames": 22,
      "file": "content/kit/core/chars/human_sneak_left.png",
      "takes": 11,
      "groups": [
@@ -2955,9 +2955,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 17,
+     "frames": 16,
      "file": "content/kit/core/chars/human_idle_front.png",
-     "takes": 47,
+     "takes": 48,
      "groups": [
       "02536d3a64bc87db",
       "0638597c830185cb",
@@ -2992,9 +2992,9 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 17,
+     "frames": 16,
      "file": "content/kit/core/chars/human_idle_back.png",
-     "takes": 21,
+     "takes": 22,
      "groups": [
       "001b3687ffca2da6",
       "00a195e42b732522",
@@ -3040,7 +3040,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 17,
+     "frames": 12,
      "file": "content/kit/core/chars/human_idle_left.png",
      "takes": 23,
      "groups": [
@@ -3389,9 +3389,9 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 23,
+     "frames": 12,
      "file": "content/kit/core/chars/human_down_front.png",
-     "takes": 1,
+     "takes": 2,
      "groups": [
       "009da42ed3b96fb9",
       "021307620aefa860",
@@ -3431,7 +3431,7 @@
      "asked": true,
      "frames": 25,
      "file": "content/kit/core/chars/human_down_back.png",
-     "takes": 1,
+     "takes": 3,
      "groups": [
       "056e356b471ddb73",
       "0950d0bddc487a89",
@@ -3474,9 +3474,9 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 25,
+     "frames": 8,
      "file": "content/kit/core/chars/human_down_left.png",
-     "takes": 1,
+     "takes": 2,
      "groups": [
       "057acb1737ddf5e6",
       "0f7e61ae4dd4904d",
@@ -3526,7 +3526,7 @@
      "view": "front",
      "state": "in game",
      "asked": true,
-     "frames": 8,
+     "frames": 12,
      "file": "content/kit/core/chars/human_jog_front.png",
      "takes": 11,
      "groups": [
@@ -3539,7 +3539,7 @@
      "view": "back",
      "state": "in game",
      "asked": true,
-     "frames": 8,
+     "frames": 16,
      "file": "content/kit/core/chars/human_jog_back.png",
      "takes": 7,
      "groups": [
@@ -3554,7 +3554,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 5,
+     "frames": 16,
      "file": "content/kit/core/chars/human_jog_left.png",
      "takes": 7,
      "groups": [
@@ -3600,7 +3600,7 @@
      "view": "side",
      "state": "in game",
      "asked": true,
-     "frames": 4,
+     "frames": 14,
      "file": "content/kit/core/chars/human_slow_walk_left.png",
      "takes": 0,
      "groups": []
@@ -4094,6 +4094,50 @@
     {
      "body": "human",
      "verb": "thrust",
+     "view": "three-quarter",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "torch",
+     "view": "front",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "torch",
+     "view": "back",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "torch",
+     "view": "side",
+     "state": "missing",
+     "asked": false,
+     "frames": null,
+     "file": null,
+     "takes": 0,
+     "groups": []
+    },
+    {
+     "body": "human",
+     "verb": "torch",
      "view": "three-quarter",
      "state": "missing",
      "asked": false,

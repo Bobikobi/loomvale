@@ -420,6 +420,8 @@ body {
 
 .card.race > .sprite {
   align-self: end;
+  /* a body drawn small in its frame stands as tall as the others (body-rows.ts) */
+  transform: translateY(var(--body-card-y, 0%)) scale(var(--body-card, 1));
 }
 
 .card.race.on {

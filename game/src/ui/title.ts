@@ -9,6 +9,8 @@ import { attributeName, attributeText } from '../text';
 import { say } from './dialog';
 import { gameServer, offerSignup } from './signup';
 import { landscapeOnFirstStart, releaseLandscape, requestLandscape } from './orient';
+import { bodyVars } from '../body-rows';
+import { uiOriginals } from '../cast-scale-ui';
 import { raceFigure, raceRestLoop } from '../figure-base';
 import { button, h, playSprite, sprite } from './dom';
 import type { UI } from './ui';
@@ -262,12 +264,14 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
             // and what she does there: the valley's idle on the card, at the sheet's pace (still when motion is off)
             const rest = RICH.motion ? raceRestLoop(b, id, look, kitFeet, window.location.search) : undefined;
             const face = sprite(b, fig.ref, 3, fig.frame);
+            const info = uiOriginals.get(fig.ref) ?? b.sprites[fig.ref];
             if (rest) playSprite(b, face, rest, 3);
             return h(
               'button',
               {
                 class: `card race ${picked === id ? 'on' : ''}`,
                 type: 'button',
+                style: info ? bodyVars(fig.ref, info.h, 3 / info.density) : '',
                 'data-race': id,
                 onclick: () => ((picked = id), drawToggle(), drawCards()),
               },

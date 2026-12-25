@@ -48,7 +48,7 @@ export const FOOT_DIAMETER_PER_HEIGHT = 0.25;
  */
 export const KIT_ART_PX = 1;
 
-/** The adult's height in art pixels as the kit's native sheets draw it, one sheet pixel to one art pixel (the human base body's walk sheet and its clips at their fit: 96 rows of an idle clip at fit 0.698, DECISIONS 2026-11-28). */
+/** The adult's height in art pixels as the kit's native sheets draw it, one sheet pixel to one art pixel (the human's standing clip at its fit: the woman is drawn 67 rows tall at fit 1; the man before her was 96 rows at fit 0.698, DECISIONS 2026-11-28). */
 export const FIGURE_NATIVE_ART_H = 67;
 
 /**

@@ -25988,6 +25988,16 @@
                           "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                           "type": "integer"
                         },
+                        "bob": {
+                          "description": "false when a jog sheet carries its own rise and fall: the feel layer adds no bob to it, whatever the head travels on the sheet. Left out, a head that travels too little gets the code's bob.",
+                          "type": "boolean"
+                        },
+                        "sole": {
+                          "minimum": 0,
+                          "maximum": 384,
+                          "description": "The row of the frame the feet stand on, for a front or back gait whose planted foot travels up or down the picture with the ground: the figure's height on the ground and the poses a stop ends on are read from it. Left out, they are read from the drawing.",
+                          "type": "integer"
+                        },
                         "hold_ms": {
                           "minimum": 12,
                           "maximum": 32,

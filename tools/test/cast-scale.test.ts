@@ -68,6 +68,13 @@ describe('a kit picture is never reduced again on a painted land', () => {
       expect(o, ref).not.toHaveProperty('url');
     }
   });
+  test('the rows a body stands on are read from its standing sheet from the front, and from no other sheet', () => {
+    const stand = JSON.parse(readFileSync(fileURLToPath(new URL('../../game/src/generated/stand-rows.json', import.meta.url)), 'utf8')) as Record<string, [number, number]>;
+    expect(Object.keys(stand).filter((ref) => !/:chars\/(human|elf|skeleton)_idle_front(_v\d+)?$/.test(ref))).toEqual([]);
+    const of = (race: string) => stand[`core/base-kit:chars/${race}_idle_front`];
+    // the woman is drawn 67 rows tall, the elf and the skeleton 96 (shown smaller by their fit)
+    expect({ human: of('human'), elf: of('elf'), skeleton: of('skeleton') }).toEqual({ human: [54, 120], elf: [22, 117], skeleton: [22, 117] });
+  });
   test('every sprite that follows the factor is shown at it: the camera\'s ratio is carried by the density, never by a reduced sheet', () => {
     let follow = 0;
     for (const [ref, o] of Object.entries(generated)) {
@@ -163,13 +170,15 @@ describe('a find on the ground is no more than half the berry bush wide (contact
 });
 
 describe('the adult the kit draws', () => {
-  test('is the 67 FIGURE_NATIVE_ART_H says at the sheet\'s own pixels (the human idle front clip, 96 rows at fit 0.698) and the 50 FIGURE_DRAWN_ART_H says on a painted land', () => {
+  test('is the 67 FIGURE_NATIVE_ART_H says at the sheet\'s own pixels (the human idle front clip at its fit) and the 50 FIGURE_DRAWN_ART_H says on a painted land', () => {
     const png = readPng(fileURLToPath(new URL('../../content/kit/core/chars/human_idle_front.png', import.meta.url)));
+    const kit = JSON.parse(readFileSync(fileURLToPath(new URL('../../content/kit/core/kit.json', import.meta.url)), 'utf8')) as { kit: { sprites: Record<string, { clip?: { fit_permille?: number } }> } };
+    const fit = (kit.kit.sprites['chars/human_idle_front']!.clip!.fit_permille ?? 1000) / 1000;
     let lo = 128;
     let hi = -1;
     for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (png.data[(y * png.width + x) * 4 + 3]! > 0) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    expect(Math.round((hi - lo + 1) * 0.698)).toBe(FIGURE_NATIVE_ART_H);
-    expect(Math.round((hi - lo + 1) * 0.698 * BODY_ART_PX)).toBe(FIGURE_DRAWN_ART_H);
+    expect(Math.round((hi - lo + 1) * fit)).toBe(FIGURE_NATIVE_ART_H);
+    expect(Math.round((hi - lo + 1) * fit * BODY_ART_PX)).toBe(FIGURE_DRAWN_ART_H);
   });
 });
 

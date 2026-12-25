@@ -2197,6 +2197,12 @@ export const ClipBody = Type.Object(
     frame_ms: Int(1, 5000, 'How long each frame shows, in whole milliseconds: the clip\'s own speed.'),
     lead: Type.Optional(Int(1, 63, 'How many first frames play once on entering painted rest before the idle loops. Less than the sheet\'s frames. Left out, the whole sheet loops.')),
     travel_mpx: Type.Optional(Int(1, 384000, 'Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.')),
+    bob: Type.Optional(
+      Type.Boolean({
+        description: 'false when a jog sheet carries its own rise and fall: the feel layer adds no bob to it, whatever the head travels on the sheet. Left out, a head that travels too little gets the code\'s bob.',
+      }),
+    ),
+    sole: Type.Optional(Int(0, 384, 'The row of the frame the feet stand on, for a front or back gait whose planted foot travels up or down the picture with the ground: the figure\'s height on the ground and the poses a stop ends on are read from it. Left out, they are read from the drawing.')),
     hold_ms: Type.Optional(
       Int(
         12,

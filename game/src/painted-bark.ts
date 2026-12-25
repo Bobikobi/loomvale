@@ -11,7 +11,7 @@ import { familyOf } from './nodedrawing';
 import barkData from './painted-bark.json';
 import { SPREAD, barkNameOf, kindOf, readBarkSet, recolour, shiftTrunk, trunkShift, variantOf, type BarkSet, type RawBarkSet, type Recoloured } from './painted-bark-core';
 import carriedData from './painted-carried.json';
-import { carriedSheetOf, carriedTones, dressCarried, type CarriedZones } from './painted-carried-core';
+import { carriedSheetOf, carriedTones, dressSheet, type CarriedZones } from './painted-carried-core';
 
 /** The kit's picture of the large stone, the one the lift and carry clips hold. */
 const GROUND_STONE = 'core/base-kit:items/stone';
@@ -85,7 +85,7 @@ export class PaintedBark {
     const c = document.createElement('canvas');
     c.width = width;
     c.height = height;
-    const data = dressCarried(sheet.data, width, height, sprites[key]!.w, ZONES[carriedSheetOf(key)!]!, this.tones);
+    const data = dressSheet(carriedSheetOf(key)!, sheet.data, width, height, sprites[key]!.w, ZONES, this.tones);
     c.getContext('2d')!.putImageData(new ImageData(data as unknown as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
     const source = this.textures.get(key).source[0]!;
     source.image = c as unknown as HTMLImageElement;
