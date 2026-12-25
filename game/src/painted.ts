@@ -1962,7 +1962,7 @@ export class PaintedMount {
       this.woods.shadePlate(scene.objects, x, y);
     }
     if (mistOver(scene.id, this.hold)) {
-      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects);
+      this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects, (i) => { const cut = this.crownOver(i); return cut && { i: cut.under.i, x1: cut.x1 }; });
       if (this.tiles) this.mist.units(this.mistUnits(this.tiles));
       this.layMist(this.mist);
       this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
@@ -2374,12 +2374,20 @@ export class PaintedMount {
   private litStandOf(pic: number): PieceStand | undefined {
     if (this.hold.has('norows')) return undefined;
     const id = pieceOf(this.pictureIds, pic);
+    if (id === undefined || !CUT_CROWNS[id]) return litStand(this.stands, id);
+    const cut = this.crownOver(pic);
+    return cut && cutCrown(cut.crown, cut.under, cut.x1);
+  }
+
+  /** A crown the painting's cut parted from its tree (painted-stand.ts CUT_CROWNS), with the piece it was cut from; none for any other picture. The night's light and the mist both read it. */
+  private crownOver(pic: number): { crown: PaintedObject; under: PaintedObject; x1?: number } | undefined {
+    const id = pieceOf(this.pictureIds, pic);
     const cut = id === undefined ? undefined : CUT_CROWNS[id];
-    if (!cut) return litStand(this.stands, id);
+    if (!cut) return undefined;
     const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
     const crown = of(id!);
     const under = of(cut.under);
-    return crown && under && cutCrown(crown, under, cut.x1);
+    return crown && under && { crown, under, x1: cut.x1 };
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
