@@ -178,3 +178,87 @@ test('a jump from standing by the side of her tile crosses a stream whose far mi
   // a wall in that row is no water
   expect(hopLanding({ ...ground, air: (_: number, y: number) => y !== 1 }, [96, 20], [0, 1], [1, 2])).toBeUndefined();
 });
+
+test('PROBE every landing leads back to the main ground', () => {
+  const G = 8;
+  const W = Math.floor((base.map.width * ART_PX) / G);
+  const H = Math.floor((base.map.height * ART_PX) / G);
+  const px = (i: number): readonly [number, number] => [(i % W) * G + 4, Math.floor(i / W) * G + 4];
+  const ok = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) ok[i] = free(...px(i)) ? 1 : 0;
+  const comp = new Int32Array(W * H).fill(-1);
+  const members: number[][] = [];
+  for (let i = 0; i < W * H; i++) {
+    if (!ok[i] || comp[i] !== -1) continue;
+    const c = members.length;
+    const mine = [i];
+    comp[i] = c;
+    for (let k = 0; k < mine.length; k++) {
+      const p = mine[k]!;
+      for (const n of [p + 1, p - 1, p + W, p - W]) {
+        if (n < 0 || n >= W * H || !ok[n] || comp[n] !== -1 || !segmentFree(px(p), px(n), walk, near(...px(p)))) continue;
+        comp[n] = c;
+        mine.push(n);
+      }
+    }
+    members.push(mine);
+  }
+  const main = members.reduce((best, m, c) => (m.length > members[best]!.length ? c : best), 0);
+  /** the grounds a point is joined to on foot */
+  const groundsAt = (at: readonly [number, number]): number[] => {
+    const cx = Math.floor(at[0] / G);
+    const cy = Math.floor(at[1] / G);
+    const found = new Set<number>();
+    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+      const i = (cy + oy) * W + cx + ox;
+      if (ok[i] && !found.has(comp[i]!) && segmentFree(at, px(i), walk, near(...at))) found.add(comp[i]!);
+    }
+    return [...found];
+  };
+  const d = Math.SQRT1_2;
+  const jumps = (x: number, y: number): { how: string; to: readonly [number, number] }[] => {
+    const out: { how: string; to: readonly [number, number] }[] = [];
+    for (const way of FACING) { const to = hops(x, y, way); if (to) out.push({ how: `stand ${way[0]}`, to }); }
+    for (const gait of ['walk', 'run'] as const) for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [d, d], [-d, d], [d, -d], [-d, -d]] as const) {
+      const f = planFlight(groundOf(near(x, y)), [x, y], way, PACES[gait], air);
+      if (f) out.push({ how: `${gait} ${way.map((v) => v.toFixed(1)).join()}`, to: f.to });
+    }
+    return out;
+  };
+  const home = new Map<number, boolean>([[main, true]]);
+  /** from this ground, by walking and jumping, to the main one */
+  const leads = (start: number): boolean => {
+    if (home.has(start)) return home.get(start)!;
+    const seen = new Set([start]);
+    const queue = [start];
+    for (let c = queue.shift(); c !== undefined; c = queue.shift()) {
+      for (const i of members[c]!) for (const j of jumps(...px(i))) for (const g of groundsAt(j.to)) {
+        if (home.get(g)) { home.set(start, true); return true; }
+        if (!seen.has(g)) { seen.add(g); queue.push(g); }
+      }
+    }
+    home.set(start, false);
+    return false;
+  };
+  let landings = 0;
+  const off = new Map<number, number>();
+  const lost: string[] = [];
+  // from the main ground, and from every ground a jump then reaches
+  const visited = new Set([main]);
+  const todo = [main];
+  for (let c = todo.shift(); c !== undefined; c = todo.shift()) for (const i of members[c]!) {
+    const [x, y] = px(i);
+    if (c === main && ((i % W) % 2 || Math.floor(i / W) % 2)) continue;
+    for (const j of jumps(x, y)) {
+      landings++;
+      const on = groundsAt(j.to);
+      for (const g of on) if (g !== main) off.set(g, (off.get(g) ?? 0) + 1);
+      const fine = on.length ? on.some(leads) : jumps(...j.to).some((k) => groundsAt(k.to).some(leads));
+      if (!fine) lost.push(`${x},${y} ${j.how} -> ${j.to.map(Math.round).join()} (${on.map((g) => members[g]!.length).join('/') || 'a spot'})`);
+      for (const g of on) if (!visited.has(g)) { visited.add(g); todo.push(g); }
+    }
+  }
+  const small = [...off].map(([g, n]) => `${px(members[g]![0]!).join()} size ${members[g]!.length} landed ${n} leads ${leads(g)}`);
+  const banks = BANKS.map(([x, y]) => { const s = new Set<number>(); for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) { const i = ((y * ART_PX + oy - 4) / G) * W + (x * ART_PX + ox - 4) / G; if (ok[i]) s.add(members[comp[i]!]!.length); } return `${x},${y}:${[...s].join('/')}`; });
+  expect(`MAIN ${members[main]!.length} of ${ok.reduce((a, b) => a + b, 0)}, grounds ${members.length}, landings ${landings}, lost ${lost.length}\nBANKS ${banks.join(' ')}\nOFF ${small.join('\nOFF ')}\nLOST ${lost.slice(0, 60).join('\nLOST ')}`).toBe('');
+}, 900_000);
