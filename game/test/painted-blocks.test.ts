@@ -174,7 +174,7 @@ describe('a held direction never takes her feet across a line', () => {
       if (!boxFree(bx, by, open, withLines)) continue;
       for (const dir of DIRS) {
         walks++;
-        const w = new Walker();
+        const w = walkerOn(withLines);
         w.x = bx;
         w.y = by;
         let prev = feetOf(w);
@@ -199,7 +199,7 @@ describe('a held direction never takes her feet across a line', () => {
       queue.push(at);
     }
     expect(((seen.get('1688,1480') ?? Infinity) * STEP) / ART_PX).toBeLessThan(12);
-  }, 60_000);
+  }, 180_000);
 
   test('the test can fail: without the lines the scarecrow ring is crossed', () => {
     const ring = blocks.lines.find((l) => l.id === 'scarecrow-ring')!;

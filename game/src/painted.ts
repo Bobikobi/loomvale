@@ -2637,6 +2637,11 @@ export class PaintedMount {
     };
   }
 
+  /** The map's props with a foot on this land although their tile is open (painted-rests.ts `feet`). */
+  propFeet(): readonly string[] {
+    return this.rests?.feet ?? [];
+  }
+
   /** Whether the painting holds a map prop itself (the town lantern is its painted lamp): the game then draws no sprite and hangs no second light there. */
   paints(id: string | undefined): boolean {
     return this.baseMode && paintsProp(this.rests, id);
