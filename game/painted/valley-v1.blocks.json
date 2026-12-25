@@ -513,6 +513,7 @@
       "id": "post-93",
       "kind": "post",
       "height": 80,
+      "front": 251,
       "r": 4,
       "why": "Lamp post, piece 93 (scene x1341, y246): a drawn pole with no foot of its own in the piece; one disc at its base.",
       "pts": [[1340, 246], [1342, 246]]
@@ -763,6 +764,7 @@
       "id": "house-85",
       "kind": "house",
       "height": 60,
+      "front": 227,
       "closed": true,
       "why": "The small stone house by the square, piece 85 (scene x809-891, y144-227): the walls' own ground; behind the roof she passes.",
       "pts": [[826, 186], [875, 186], [875, 204], [826, 204]]
@@ -771,6 +773,7 @@
       "id": "post-94",
       "kind": "post",
       "height": 60,
+      "front": 251,
       "why": "Street lamp, piece 94 (scene x1523-1541, foot y251).",
       "pts": [[1528, 229], [1536, 229]]
     },
