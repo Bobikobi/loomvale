@@ -16,6 +16,9 @@ import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { IN_AIR, beforePiece, behindTrunk } from '../src/contact';
+import { BODY_ART_PX } from '../src/contact';
+import { silhouettePoints } from '../src/painted-silhouette';
+import { pointBox } from '../src/see-box';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
@@ -320,6 +323,19 @@ describe.skip('the posts stop a body and leave the way through the arch open', (
 /** RIG: standing places where a straight upright side of what is drawn over her crosses her. */
 test('RIG straight sides over her', () => {
   const RUN = 12;
+  // the body as the game draws and samples it: the first frame of the race's sheet at the body's factor (painted.ts figScale)
+  const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
+  const K = BODY_ART_PX;
+  const PTS = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, K);
+  let low = -1;
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) if (sheet.data[(y * sheet.width + x) * 4 + 3]! > 0) low = y;
+  const HALF = 15, TALL = 56;
+  const W0 = 2 * HALF + 3;
+  const bodyAt = Array.from({ length: W0 * TALL }, (_, q) => {
+    const sx = Math.floor(((q % W0) - HALF - 1 + 0.5) / K + 64), sy = Math.floor(low + 1 - (TALL - Math.floor(q / W0) - 0.5) / K);
+    return sx >= 0 && sx < 128 && sy >= 0 && sy < 128 && sheet.data[(sy * sheet.width + sx) * 4 + 3]! > 0;
+  });
+  const bodyPx = bodyAt.filter(Boolean).length;
   const start = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(bundle, true);
@@ -361,8 +377,8 @@ test('RIG straight sides over her', () => {
     if (!any) continue;
     overAny++;
     let body = 0;
-    for (let j = 0; j < TALL; j++) for (let i = 1; i < W - 1; i++) if (mask[j * W + i]) body++;
-    const share = body / ((W - 2) * TALL);
+    for (let j = 0; j < TALL; j++) for (let i = 1; i < W - 1; i++) if (mask[j * W + i] && bodyAt[j * W + i]) body++;
+    const share = body / bodyPx;
     // the longest upright side of the whole cover, two columns or more inside her
     let best: { run: number; t: number; col: number } | undefined;
     for (let i = 3; i < W - 3; i++) {
@@ -370,7 +386,7 @@ test('RIG straight sides over her', () => {
       let was = 0;
       for (let j = 0; j < TALL; j++) {
         const [a, b] = [mask[j * W + i - 1]!, mask[j * W + i]!];
-        const dir = a && !b ? 1 : b && !a ? 2 : 0;
+        const dir = !bodyAt[j * W + i - 1] || !bodyAt[j * W + i] ? 0 : a && !b ? 1 : b && !a ? 2 : 0;
         run = dir && dir === was ? run + 1 : dir ? 1 : 0;
         was = dir;
         if (run > (best?.run ?? 0)) best = { run, t: a || b, col: i };
@@ -383,11 +399,16 @@ test('RIG straight sides over her', () => {
       if (listed) {
         const e = ends.get(id) ?? [0, 0, 0, []];
         const edge = best.col + x - HALF - 1 === th.x0 || best.col + x - HALF - 1 === th.x0 + th.w;
-        const opens = cutSideCrosses(listed, { left: x - HALF, right: x + HALF, top: soles - TALL, bottom: soles }, th.x0, th.y0, th.w, 1);
+        const foot = row - 1;
+        const pts = PTS.map(([dx, up]): [number, number] => [x + dx, foot - up]);
+        const n = pts.filter(([px, py]) => { const [a, b] = [Math.floor(px - th.x0), Math.floor(py - th.y0)]; return a >= 0 && b >= 0 && a < th.w && b < th.h && th.solid(a, b); }).length;
+        const crosses = cutSideCrosses(listed, pointBox(pts), th.x0, th.y0, th.w, 1);
+        const opens = n >= 2 && crosses;
+        const why = `rows ${best.run} col ${best.col - HALF - 1} foot ${foot - soles} n ${n} ${crosses}`;
         e[0]++;
         if (edge) e[1]++;
         if (edge && !opens) { e[2]++; }
-        if (edge) e[3].push(`${x},${soles}${opens ? '' : ' WHOLE'}`);
+        if (edge) e[3].push(`${x},${soles}${opens ? '' : ` WHOLE (${why})`}`);
         ends.set(id, e);
       }
     }
