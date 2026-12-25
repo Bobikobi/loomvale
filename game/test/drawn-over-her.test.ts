@@ -169,13 +169,16 @@ beforeAll(async () => {
   painted = await paintedThings();
 }, 60_000);
 
+/** the lines as develop has them: none names a row */
+const unmarked = (): BlocksFile => { const f = side<BlocksFile>('blocks'); return { ...f, lines: f.lines.map(({ front: _, ...l }) => l) }; };
+
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at. */
 function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, mode: 'old' | 'data' | 'rule' = 'rule'): { places: number; finds: Find[]; rows: Map<string, number>; over(x: number, soles: number, row: number, under?: true): { id: string; n: number; foot: number }[]; tags: Map<string, string> } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
   const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, mode === 'old' ? trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1) : landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(mode === 'old' ? unmarked() : side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const deep = mode === 'rule' ? SOLE_DRAWN : -Infinity;
   const rows = new Map<string, number>();
   const tags = new Map<string, string>();
@@ -327,6 +330,7 @@ test('rig count', () => {
   for (const [n, r] of [['data', data], ['now', now]] as const) {
     const changed: string[] = [];
     const odd: string[] = [];
+    const tie: string[] = [];
     let rowsOnly = 0;
     for (const [at, row] of r.rows) {
       const before = was.rows.get(at)!;
@@ -338,12 +342,13 @@ test('rig count', () => {
       if (!gone.length && !come.length) { rowsOnly++; continue; }
       changed.push(...gone.map((t) => t.id));
       // a thing whose foot is at or below her soles no longer covers her, or one comes over her: wrong
-      for (const t of gone) if (t.foot >= soles - ON_ROW) odd.push(`${t.id} foot ${t.foot} at ${at} no longer covers her (${t.n})`);
+      for (const t of gone) if (t.foot > soles) odd.push(`${t.id} foot ${t.foot} at ${at} no longer covers her (${t.n})`);
+      for (const t of gone) if (t.foot <= soles && t.foot >= soles - ON_ROW) tie.push(`${t.id} foot ${t.foot} at ${at} (${t.n})`);
       for (const t of come) odd.push(`${t.id} foot ${t.foot} at ${at} covers her now (${t.n})`);
     }
     const by = new Map<string, number>();
     for (const id of changed) by.set(id, (by.get(id) ?? 0) + 1);
-    out.push(`RIG changed ${n}: ${changed.length} thing-places, row moved with no picture change at ${rowsOnly}; odd ${odd.length}: ${JSON.stringify(odd.slice(0, 30))}`, `RIG changed ${n} by thing: ${JSON.stringify([...by].sort((a, b) => b[1] - a[1]))}`);
+    out.push(`RIG changed ${n}: ${changed.length} thing-places, row moved with no picture change at ${rowsOnly}; odd ${odd.length}: ${JSON.stringify(odd.slice(0, 30))}; on the row itself ${tie.length}: ${JSON.stringify(tie.slice(0, 40))}`, `RIG changed ${n} by thing: ${JSON.stringify([...by].sort((a, b) => b[1] - a[1]))}`);
   }
   // the owner's rule of 13.11: never drawn over a tree whose trunk stands south of her soles
   const tree = new Set(painted.filter((t) => /oak|pine|tree/.test(t.id)).map((t) => t.id));
