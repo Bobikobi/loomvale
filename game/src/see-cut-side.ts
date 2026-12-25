@@ -24,8 +24,17 @@ export const CUT_SIDES: Readonly<Record<string, readonly CutSide[]>> = {
   '3efb90a5a6ff': [['left', 1, 20]],    // a strip of grass
 };
 
-/** art px: the line counts once it is more than `in` inside her outline, over `rows` of its rows or more */
-export const CUT = { in: 1, rows: 12 } as const;
+/** art px: her body as drawn (half its width at the shoulders, its height over the soles); the line counts once it is more than `in` inside it, over `rows` of its rows or more */
+export const CUT = { half: 10, tall: 52, in: 1, rows: 12 } as const;
+
+/**
+ * The box of her body as she is drawn, in world units: `x` her middle, `sole` her DRAWN sole, `k` her size over the reference figure's, `art` px to the unit. Neither the row she sorts by nor the points sampled
+ * on her sheet will do: beside a trunk that row lies over her soles (world.ts sortCap; 8 art px at the stump, 1196,1376), and the sheet's first frame is a step, with nearly no point on her left leg
+ * (one, at the moss, 264,884). By those two the line was missed at both places.
+ */
+export function drawnBody(x: number, sole: number, k: number, art: number): PointBox {
+  return { left: x - (CUT.half * k) / art, right: x + (CUT.half * k) / art, top: sole - (CUT.tall * k) / art, bottom: sole };
+}
 
 /** The listed pieces of a land by scene number; none for a land without a pieces file. */
 export function cutSidesOf(pieces: Pieces | undefined): ReadonlyMap<number, readonly CutSide[]> {
@@ -37,7 +46,7 @@ export function cutSidesOf(pieces: Pieces | undefined): ReadonlyMap<number, read
   return out;
 }
 
-/** Whether a straight side of a piece crosses her: `box` holds her sampled points, the piece's corner is (left, top) in the same units, `w` art px wide, `art` px to the unit. */
+/** Whether a straight side of a piece crosses her: `box` is her body as drawn, the piece's corner is (left, top) in the same units, `w` art px wide, `art` px to the unit. */
 export function cutSideCrosses(sides: readonly CutSide[], box: PointBox, left: number, top: number, w: number, art: number): boolean {
   for (const [side, first, last] of sides) {
     const x = left * art + (side === 'left' ? 0 : w);
@@ -49,8 +58,8 @@ export function cutSideCrosses(sides: readonly CutSide[], box: PointBox, left: n
 
 /**
  * Whether the window of a listed piece is wanted though she is not hidden, for a piece whose box she touches: `open` (it is open, or on its way shut) keeps it so, over the gaps between the leaves too;
- * else enough of her must be `covered` and a line must cross her. The rest as in cutSideCrosses.
+ * else a line must cross her. The piece is solid all along its line, so a line inside her covers her. The rest as in cutSideCrosses.
  */
-export function cutWindow(sides: readonly CutSide[], open: boolean, covered: boolean, box: PointBox, left: number, top: number, w: number, art: number): boolean {
-  return open || (covered && cutSideCrosses(sides, box, left, top, w, art));
+export function cutWindow(sides: readonly CutSide[], open: boolean, box: PointBox, left: number, top: number, w: number, art: number): boolean {
+  return open || cutSideCrosses(sides, box, left, top, w, art);
 }

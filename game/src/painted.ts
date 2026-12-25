@@ -25,7 +25,7 @@ import type { FigureWindow } from './figure-mask';
 import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
-import { type CutSide, cutSidesOf, cutWindow } from './see-cut-side';
+import { type CutSide, cutSidesOf, cutWindow, drawnBody } from './see-cut-side';
 import { boxReaches, pointBox } from './see-box';
 import { HiddenBody } from './see-hidden';
 import { type WindowSort, notStoneOf, rowHeight, windowLeft, windowReach, windowSort } from './see-waist';
@@ -6698,6 +6698,9 @@ export class PaintedMount {
     const step = delta * SEE_LOCAL.perMs;
     // the box her sampled points lie in: a piece whose frame it cannot reach skips the per-point test (see-box.ts: the same answer, 0 points)
     const box = pointBox(pts);
+    // for the pieces cut along a square side: her body as drawn, from her drawn sole, which a trunk beside her does not lift as it does `foot` (see-cut-side.ts)
+    const sole = p.y + feetBelow(p);
+    const body = drawnBody(sx, sole, fk, ART);
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < sprites.length + woods.length; k++) {
@@ -6709,7 +6712,8 @@ export class PaintedMount {
       const oh = o ? o.h : this.woods!.sizeOf(s)[1];
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
-      const touches = boxReaches(box, left, top, ow, oh, ART);
+      const cut = o && this.cutSides.get(o.i);
+      const touches = boxReaches(box, left, top, ow, oh, ART) || (!!cut && boxReaches(body, left, top, ow, oh, ART));
       if (touches && s.visible && s.alpha > 0 && s.depth > p.depth) {
         let n = 0;
         for (let q = 0; q < pts.length; q++) {
@@ -6724,10 +6728,8 @@ export class PaintedMount {
           }
         }
         // a piece cut from the painting along a square side opens also once that side crosses her, until she leaves it (see-cut-side.ts)
-        const cut = o && this.cutSides.get(o.i);
         // a leaning piece's frame is wider than its art by the lean on each side: the line stands at the art's edge
-        const covered = n >= SEE_THROUGH.cover;
-        if ((covered && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), covered, box, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
+        if ((n >= SEE_THROUGH.cover && this.hidden.now) || (cut && cutWindow(cut, this.seeMasks.has(s), body, left + (s.displayWidth - ow / ART) / 2, top, ow, ART))) want = 1;
       }
       let m = this.seeMasks.get(s);
       if (!m) {
@@ -6743,7 +6745,8 @@ export class PaintedMount {
       }
       // the figure's middle in the sprite's own frame, in art pixels (the mask is drawn in the frame's pixels; the frame is the sprite unflipped)
       let lx = (mx - left) * ART;
-      const ly = (my - top) * ART;
+      // a listed piece's window lies on her as drawn, down to her soles
+      const ly = ((cut ? my + sole - foot : my) - top) * ART;
       // scene sprites are never mirrored in this file (flipX is the figure's and the animal's), so this line has not been exercised
       if (s.flipX) lx = s.displayWidth * ART - lx;
       this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.seeFade * m.k);
