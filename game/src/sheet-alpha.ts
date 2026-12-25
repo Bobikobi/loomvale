@@ -74,3 +74,24 @@ export function maskOfSheet(sheet: SheetAlpha, x: number, y: number, w: number, 
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * w + i] = sheet.alpha[(y + j) * sheet.w + x + i]! > over ? 1 : 0;
   return out;
 }
+
+/**
+ * A frame's pixels for a reader that asks only their alpha (the colours are 0 where the frame is cut from the sheet's read). A read of one frame costs what a read of its whole
+ * sheet costs: 330 frames of the animals were read in the first seconds of a game, about 3 ms each. A sheet too large to be read whole is read by the frame, as before.
+ */
+export function frameRgba(source: CanvasImageSource, f: { cutX: number; cutY: number; cutWidth: number; cutHeight: number }): Uint8ClampedArray | undefined {
+  const { cutX, cutY, cutWidth: w, cutHeight: h } = f;
+  const sheet = readsWhole(source) ? sheetAlpha(source) : null;
+  if (sheet && cutX >= 0 && cutY >= 0 && cutX + w <= sheet.w && cutY + h <= sheet.h) {
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[(y * w + x) * 4 + 3] = sheet.alpha[(cutY + y) * sheet.w + cutX + x]!;
+    return out;
+  }
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return undefined;
+  x.drawImage(source, cutX, cutY, w, h, 0, 0, w, h);
+  return x.getImageData(0, 0, w, h).data;
+}
