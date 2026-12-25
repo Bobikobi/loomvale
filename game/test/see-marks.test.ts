@@ -46,7 +46,7 @@ describe('she is hidden by what is drawn over her, where she is drawn', () => {
     const drawn = Math.max(...silhouettePoints(idle.data, idle.width, { x: 0, y: 0, w: 128, h: 128 }, 1, scale).map((p) => p[1]));
     const top = Math.max(...FULL.map((p) => p[1]));
     expect([Math.round(drawn), Math.round(top)]).toEqual([49, 54]);
-    const over = crown(Math.round(drawn * 0.7), Math.round(drawn * 0.9));
+    const over = crown(Math.round(drawn * 0.7), Math.round(drawn * 0.88));
     const open = (up: number): boolean => {
       const body = new HiddenBody();
       const pts = figurePoints(FULL, 0, 0, 1, ART, up);
