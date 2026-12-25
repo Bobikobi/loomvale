@@ -35,6 +35,7 @@ describe('the clothing route', () => {
     expect(run.failed).toBeUndefined();
     const [piece, kit, set] = run.milestones.map((m) => m.at / MIN);
     expect(run.milestones.map((m) => m.what)).toHaveLength(3);
+    console.log('ROUTE', JSON.stringify(run.milestones), '\n' + formatRoute([run]));
     // CLOTHING_BALANCE 3, pinned to the tenth of a minute. Re-measured 12.12 on the bag grid (#1256): the route walks the real trips from a bare back (work stone, workbench, satchel, then the kit), so 4.9, 22.5 and 28.1 minutes passed; before the grid it was 4.9, 9.4 and 25.8: 4.9, 9.4 and 25.8 minutes passed from the morning after the opening on the painted valley V1 (the hand-drawn land, 05.12; the kit 9.3 before the roe and hare spots left their shared columns, 07.12; 4.9, 9.5 and 25.9 on the first painted valley) at the pace of the owner's pick c, 29.11 (364 ms a tile empty-handed; 4.5, 8.7 and 24.4 at the jog of 170 ms) (the pixel valley's walks were 4.4, 8.7 and 24.3; the page's re-measure of 28.11 gives both)
     // (the set passes a night: the route sets out only by day, the bank wolf walks the road after dark)
     const tenth = (ms: number) => Math.round(ms / MIN * 10) / 10;
@@ -55,6 +56,7 @@ describe('the clothing route', () => {
     const run = await playRoute(bundle, 16, 'found');
     expect(run.failed).toBeUndefined();
     expect(run.digs).toBeGreaterThan(0);
+    console.log('ROUTE16', run.digs, JSON.stringify(run.milestones), '\n' + formatRoute([run]));
     const set = run.milestones[run.milestones.length - 1]!;
     expect(set.split.dig).toBeGreaterThan(0);
     // seed 16 digs 10 times: 47.3 minutes on the bag grid (#1256; 29.1 before it) and 29.1 minutes on V1 at the pace of pick c (29.3 on the first painted valley; 28.6 at the jog of 170 ms; 28.5 before the faster return of #963) passed (39.8 before the dig rule landed: a scrap of a recipe already known is
