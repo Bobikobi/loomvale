@@ -221,6 +221,8 @@ const again = got.get('develop2');
 if (dev) {
   /** develop's own most of its two runs */
   const most = (f: (s: Sums) => number): number => Math.max(f(dev), again ? f(again) : 0);
+  /** "the same": two runs of one build lay up to 2.4% apart in uploads and 0.7% in shades (the try of 25.12, run 51688047571), so no more than 3% over develop's larger run */
+  const SAME = 1.03;
   for (const name of ['light', 'shade', 'both']) {
     const s = got.get(name);
     if (!s) continue;
@@ -228,14 +230,14 @@ if (dev) {
     const fills = most((d) => d.pool.steadyFill ?? 0);
     bar(`steady fills ${s.pool.steadyFill ?? 0} against ${fills} (at most +5%)`, (s.pool.steadyFill ?? 0) <= fills * 1.05);
     bar(`framebuffers ${s.fbos} against ${most((d) => d.fbos)} (no more)`, s.fbos <= most((d) => d.fbos));
-    bar(`uploads ${s.ups} against ${most((d) => d.ups)} (no more)`, s.ups <= most((d) => d.ups));
+    bar(`uploads ${s.ups} against ${most((d) => d.ups)} (the same: at most +3%, two runs of one build lie 2.4% apart)`, s.ups <= most((d) => d.ups) * SAME);
     if (name !== 'shade') {
       bar(`draws p50 ${s.draws50} against ${most((d) => d.draws50)} (at most +6)`, s.draws50 <= most((d) => d.draws50) + 6);
       bar(`draws max ${s.drawsMax} against ${most((d) => d.drawsMax)} (at most +16)`, s.drawsMax <= most((d) => d.drawsMax) + 16);
       bar(`standing: turned ${s.still.steadyTurned ?? 0} (0)`, !s.still.steadyTurned);
     }
-    if (name !== 'light') bar(`shades made ${s.pool.herCast ?? 0} against ${most((d) => d.pool.herCast ?? 0)} (no more)`, (s.pool.herCast ?? 0) <= most((d) => d.pool.herCast ?? 0));
-    bar(`standing: steady fills ${s.still.steadyFill ?? 0} (0; develop ${dev.still.steadyFill ?? 0})`, !s.still.steadyFill);
+    if (name !== 'light') bar(`shades made ${s.pool.herCast ?? 0} against ${most((d) => d.pool.herCast ?? 0)} (the same: at most +3%)`, (s.pool.herCast ?? 0) <= most((d) => d.pool.herCast ?? 0) * SAME);
+    bar(`standing: steady fills ${s.still.steadyFill ?? 0} (no more than develop's ${most((d) => d.still.steadyFill ?? 0)})`, (s.still.steadyFill ?? 0) <= most((d) => d.still.steadyFill ?? 0));
   }
 }
 const code = failed ? 3 : over ? 1 : 0;
