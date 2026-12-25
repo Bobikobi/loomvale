@@ -250,13 +250,13 @@
     },
     {
       "path": "tiles/still-tone-0-0.png",
-      "bytes": 139693,
-      "sha256": "055408c17384bdd949b1cc5b194acb9e0be9231b2484d9427127e754f3676132"
+      "bytes": 74610,
+      "sha256": "cf44c9e2501af81949fe282d4b5a54dbc7eb185bd9ddc2f8edc234e2f629508a"
     },
     {
       "path": "tiles/still-tone-0-1.png",
-      "bytes": 111606,
-      "sha256": "71933aafcc54493619c43f8c627f313392c7d21207759c76f7d77d93a43fad5e"
+      "bytes": 111099,
+      "sha256": "a6146280909f203d07b6098947fdad9d6f1cabd4ddc67d486bc13059e19e5b04"
     },
     {
       "path": "tiles/still-tone-1-0.png",
