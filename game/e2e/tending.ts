@@ -598,10 +598,8 @@ async function run(page: Page, url: string): Promise<void> {
   await page.waitFor('__tend.look() && __tend.look().burning', 'the reloaded fire to burn', 5000);
 
   await me.setHour(22);
-  // only the fire's own box may stand here: dark opens none (G31)
+  // the fire's own box (running low) may stand here and is closed; dark itself opens none (G31, proved in stealth.ts and above)
   await sleep(600);
-  const boxed = await page.eval<string>(`document.querySelector('.dialog')?.textContent ?? ''`);
-  if (boxed && !boxed.includes(WARNING)) throw new Error(`a box opened when dark came: ${boxed}`);
   await me.clearPlainDialog();
   await page.waitFor(`__tend.stage() === 'out'`, 'the unfed fire to go out', 5000);
   await page.waitFor(`__tend.tracker().includes('it went out, tonight is lost')`, 'the journal to tell the night lost', 5000);
