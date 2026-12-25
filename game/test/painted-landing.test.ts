@@ -165,6 +165,8 @@ describe('a jump from standing comes down on free ground', () => {
         for (const next of [k - 1, k + 1, k - wide, k + wide]) if (piece[next] === 0) { piece[next] = pieces; queue.push(next); }
       }
     }
+    const sizes: number[] = new Array<number>(pieces + 1).fill(0);
+    for (const n of piece) if (n > 0) sizes[n]!++;
     /** the pieces a body at this place can step into */
     const piecesAt = (x: number, y: number): Set<number> => {
       const found = new Set<number>();
@@ -198,6 +200,11 @@ describe('a jump from standing comes down on free ground', () => {
         const before = aimed && !shut(aimed[0], aimed[1]) ? ([mid(aimed[0]), mid(aimed[1])] as const) : undefined;
         const press = `${x},${y} ${way[0]}`;
         if (to && inBlock(to[0], to[1])) into.push(press);
+        if (to && levelAt(base.map, ...at) !== levelAt(base.map, ...tileOf(...to))) {
+          const size = (q: readonly [number, number]) => Math.max(0, ...[...piecesAt(...q)].map((n) => sizes[n]!));
+          const on = FACING.map((f) => { const l = lands(walk, to[0], to[1], f); return `${f[0]}:${l ? size(l) : '-'}`; });
+          console.log(`PKT ${press} -> ${to.join()} size ${size(to)} from ${size([x, y])} on ${on.join(' ')}`);
+        }
         // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall or a post; over water or between levels, the jump back takes her home
         const same = to && before && to[0] === before[0] && to[1] === before[1];
         if (to && !same && !segmentFree([x, y], to, walk, near(x, y)) && !(before && (segmentFree(to, before, walk, near(x, y)) || joined(before, to))) && !hopsBack([x, y], to, way)) cutOff.push(`${press} -> ${to.join()}`);
