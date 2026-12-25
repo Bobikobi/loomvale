@@ -37,6 +37,8 @@ const TALL = 48;
 const COVERED = 40;
 /** soles this little below a foot are still on its row */
 const ON_ROW = 3;
+/** soles nearer than this to a thing's sort row are on it, before it as little as behind it */
+const ON_ROW_ITSELF = 2;
 /** Beside a thing, the thing's own foot may hold her behind it until her soles are this far below it: the walk's own rule at every kit thing, art px. */
 const BESIDE = 6;
 /** a painted piece under this height sorts by its box and lets her stand in it (scenes/painted.ts) */
@@ -165,8 +167,8 @@ beforeAll(async () => {
 }, 60_000);
 
 /** The row her own may not pass at a body point, on the scene's rows, by the game's own rules (`sortPlayer`): she sorts by her soles, or by this where it is less. */
-const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number })[], past: number, aside = 0): number =>
-  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2 + aside, FOOT_DRAWN, past)) - ART_PX;
+const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number })[], past: number, wide = 0): number =>
+  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2 + wide, FOOT_DRAWN + wide, past)) - ART_PX;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
 function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN): { places: number; finds: Find[] } {
@@ -249,9 +251,9 @@ test('whoever has their soles past the row of the house, a street lamp, the sign
 /**
  * Every jump from a walk or a run (eight ways, from an 8 px grid of the free places round the things `ids`), frame by frame at 60 a second: how often a thing that touches her drawing changes from
  * before her to behind her or back. `back`: jumps that leave and land on one side of the thing's row and still change; `twice`: jumps across the row that change more than once. `air`: how far under her
- * body her soles count in the air (-Infinity: in the air nothing is past a row), `aside`: how much further to the side a thing counts there.
+ * body her soles count in the air (-Infinity: in the air nothing is past a row), `wide`: how much further to every side a thing counts there.
  */
-function jumps(ids: readonly string[], air: number, aside = 0): { flights: number; back: string[]; twice: string[]; crossed: number } {
+function jumps(ids: readonly string[], air: number, wide = 0): { flights: number; back: string[]; twice: string[]; crossed: number } {
   const start = step(bundle, newState(bundle, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const { state } = start;
@@ -272,7 +274,7 @@ function jumps(ids: readonly string[], air: number, aside = 0): { flights: numbe
       for (let px = Math.max(0, Math.ceil(x - HALF - t.x0)); px <= Math.min(t.w - 1, x + HALF - t.x0); px++) for (let py = Math.max(0, Math.ceil(soles - TALL - t.y0)); py < Math.min(t.h, soles - t.y0); py++) if (t.solid(px, py) && ++n >= COVERED) return true;
       return false;
     };
-    const before = (x: number, y: number, past: number, wide = 0): boolean => Math.min(y + SOLE_DRAWN - ART_PX, capAt(x, y, around, past, wide)) + 1 >= row;
+    const before = (x: number, y: number, past: number, more = 0): boolean => Math.min(y + SOLE_DRAWN - ART_PX, capAt(x, y, around, past, more)) + 1 >= row;
     for (const gait of ['walk', 'run'] as const) {
       const speed = ART_PX / gaitStepMs(bundle, state, gait);
       for (let x = STEP * Math.floor((cx - t.w / 2 - ART_PX) / STEP); x <= cx + t.w / 2 + ART_PX; x += 2 * STEP) for (let y = STEP * Math.floor((cy - 1.5 * ART_PX) / STEP); y <= cy + 1.5 * ART_PX; y += 2 * STEP) {
@@ -287,7 +289,7 @@ function jumps(ids: readonly string[], air: number, aside = 0): { flights: numbe
             const landed = gone >= f.ms;
             const [bx, by] = flightAt(f, gone);
             const k = Math.min(1, gone / f.ms);
-            const now = landed ? before(bx, by, SOLE_DRAWN) : before(bx, by, air, aside);
+            const now = landed ? before(bx, by, SOLE_DRAWN) : before(bx, by, air, wide);
             // the drawing rides the arc, 18 art px high at its top
             if (now !== was) {
               changes++;
@@ -296,13 +298,13 @@ function jumps(ids: readonly string[], air: number, aside = 0): { flights: numbe
             was = now;
             if (landed) break;
           }
-          if (!seen) continue;
+          // an end on the row itself lies on neither side
+          if (!seen || [y, f.to[1]].some((v) => Math.abs(v + SOLE_DRAWN - ART_PX - row) < ON_ROW_ITSELF)) continue;
           const sides = [y, f.to[1]].map((v) => v + SOLE_DRAWN - ART_PX > row - 1);
           const at = `${t.id}: ${gait} from ${x},${y} by ${dx},${dy} to ${f.to.map(Math.round)}, ${changes} changes`;
           if (sides[0] !== sides[1]) {
             out.crossed++;
-            // an end on the row itself may lie on either side
-            if (changes > 1 && [y, f.to[1]].every((v) => Math.abs(v + SOLE_DRAWN - ART_PX - row) > ON_ROW)) out.twice.push(at);
+            if (changes > 1) out.twice.push(at);
           } else if (first === was) out.back.push(at);
         }
       }
@@ -312,7 +314,7 @@ function jumps(ids: readonly string[], air: number, aside = 0): { flights: numbe
 }
 test('a jump that leaves and lands on one side of a thing never goes behind it on the way, and one across its row changes once', () => {
   const ids = [...PAST.map(([id]) => id), 'core/stag'];
-  const [off, now] = [jumps(ids, -Infinity), jumps(ids, SOLE_DRAWN + IN_AIR.soles, IN_AIR.aside)];
+  const [off, now] = [jumps(ids, -Infinity), jumps(ids, SOLE_DRAWN, IN_AIR)];
   console.log(`${now.flights} jumps; to one side and back in the air: ${off.back.length} with the rule off in the air, ${now.back.length} with it; across: ${off.crossed} and ${now.crossed}, more than one change ${off.twice.length} and ${now.twice.length}`);
   expect(now.flights).toBeGreaterThan(1000);
   expect(off.back.length).toBeGreaterThan(0);
