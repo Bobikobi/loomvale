@@ -1,0 +1,17 @@
+{
+  "id": "feat-recorded-thunder-20261225T231340-6c3a",
+  "kind": "test",
+  "ref": "feat/recorded-thunder",
+  "sha": "6095a8b3d95ad2f64bd4f6f957119a7f1e49ea43",
+  "steps": [
+    "typecheck",
+    "test"
+  ],
+  "files": [
+    "game/test/audio/thunder.test.ts",
+    "game/test/nature-sounds.test.ts",
+    "game/test/audio/weather.test.ts",
+    "game/test/day-air.test.ts"
+  ],
+  "stage": "handover"
+}
