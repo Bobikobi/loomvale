@@ -13,6 +13,7 @@ import { kitAtlasOf } from './kit-atlas';
 import { giveWayOnReturn, saveOnLeave } from './page-life';
 import { Session } from './session';
 import { paintedOff, paintedQuery } from './trial';
+import { hasWebGL } from './ui/notice';
 import { UI } from './ui/ui';
 import './style.css';
 
@@ -44,29 +45,35 @@ async function mountTrial(): Promise<void> {
 }
 const perf = startPerf(query, settingsStorage());
 applyDisplay(document.documentElement, perf.settings);
-// the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow
-// behind it (game.ts), and a start pressed before the world is ready waits on a "preparing the valley" bar (ui.ts `begin`)
-app.ui.openTitle(!paintedOff());
-// the kit's atlas sheets start behind the title, beside the engine's download (kit-atlas.ts); the boot cuts them into the sprites' own textures
-const atlas = kitAtlasOf(query);
-requestAnimationFrame(() =>
+/** The title and, behind it, the game. */
+function start(): void {
+  // the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow
+  // behind it (game.ts), and a start pressed before the world is ready waits on a "preparing the valley" bar (ui.ts `begin`)
+  app.ui.openTitle(!paintedOff());
+  // the kit's atlas sheets start behind the title, beside the engine's download (kit-atlas.ts); the boot cuts them into the sprites' own textures
+  const atlas = kitAtlasOf(query);
   requestAnimationFrame(() =>
-    setTimeout(
-      () =>
-        void loadThenStart(
-          async () => {
-            // once only: when a later file failed and the load is tried again, the land is mounted and the bundle is its own already
-            if (!app.painted) await mountTrial();
-            app.kitAtlas = await atlas;
-            const { startGame } = await import('./game');
-            return () => startGame(perf, query);
-          },
-          () => app.ui.loadFailed(),
-        ),
-      0,
+    requestAnimationFrame(() =>
+      setTimeout(
+        () =>
+          void loadThenStart(
+            async () => {
+              // once only: when a later file failed and the load is tried again, the land is mounted and the bundle is its own already
+              if (!app.painted) await mountTrial();
+              app.kitAtlas = await atlas;
+              const { startGame } = await import('./game');
+              return () => startGame(perf, query);
+            },
+            () => app.ui.loadFailed(),
+          ),
+        0,
+      ),
     ),
-  ),
-);
+  );
+}
+// no graphics engine, no game: nothing is offered and nothing of the game is loaded
+if (hasWebGL(document)) start();
+else app.ui.noGraphics();
 
 saveOnLeave(document, window, () => app.session?.save());
 giveWayOnReturn(document, () => (app.session instanceof Session ? app.session : undefined), (go) => app.ui.whenWritten(go), () => location.reload());
