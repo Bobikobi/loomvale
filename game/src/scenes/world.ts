@@ -681,7 +681,7 @@ export class WorldScene extends Phaser.Scene {
   private wheel = 0;
   private wheelGlide: Phaser.Tweens.Tween | undefined;
   private wheelAt = 0;
-  private nodes = new Map<string, Phaser.GameObjects.Sprite>();
+  readonly nodes = new Map<string, Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
