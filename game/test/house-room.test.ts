@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import type * as Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
-import { HouseRoom, type RoomSheet, houseLights, pictureBox } from '../src/house-room';
+import { HouseRoom, type RoomSheet, houseGlows, houseLights, pictureBox } from '../src/house-room';
 import { CELL, HOUSES, houseBlocked, houseStairsTop } from '../src/room-house';
-import { SHADE_DEPTH, SHADE_FAR, shadeUnder } from '../src/room-shade';
+import { SHADE_DEPTH, SHADE_FAR, glowUnder, shadeUnder } from '../src/room-shade';
 import { MOTES, type WindowLook } from '../src/room-window';
 
 const dir = join(__dirname, '..', 'painted', 'rooms');
@@ -40,7 +40,7 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
       expect(o.name.length).toBeGreaterThan(2);
       expect(o.foot).toHaveLength(2);
       expect(typeof o.fixed).toBe('boolean');
-      expect(o.from).toMatch(/^(approved|older)$/);
+      expect(Object.keys(d.sources)).toContain(o.from);
       if (o.on) expect(d.objects.some((h) => h.id === o.on)).toBe(true);
       expect(inside(o.frame, stand.get(o.id) ?? stand.get(o.on ?? '') ?? d.room), o.id).toBe(true);
     }
@@ -65,14 +65,34 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
     if (top) expect(houseBlocked(house).has(`${top[0]},${top[1]}`)).toBe(false);
   });
 
-  test('at night the light comes from the fire: the floor before it is lit, the far corner is dark and not black', () => {
-    const lights = houseLights(d);
+  test('at night the light comes from the fire: the floor before it is lit, the floor across the room from it is dark and not black', () => {
+    const lights = houseLights(d, house);
     const [fire] = lights;
     const near = shadeUnder(lights, fire!.x - 12, fire!.y + 12)[0];
-    const far = shadeUnder(lights, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 84)[0];
+    // over the stairs' head, which keeps a little light of its own
+    const far = shadeUnder(lights, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 48)[0];
     expect(near).toBeGreaterThan(0.9);
-    expect(far).toBeLessThan(0.6);
+    expect(far).toBeLessThan(0.3);
     expect(far).toBeGreaterThanOrEqual(SHADE_FAR[0]);
+  });
+
+  test('at night the way out is found: the floor inside the door, and the head of the stairs, keep half as much again as a dark corner', () => {
+    const lights = houseLights(d, house);
+    const [floor] = shadeUnder(lights, (house.door + 0.5) * CELL, house.rows * CELL - 4);
+    expect(floor).toBeGreaterThan(1.5 * SHADE_FAR[0]);
+    const stairs = house.pieces.find((p) => p.act === 'stairs')?.box;
+    if (stairs) expect(shadeUnder(lights, stairs[0] + stairs[2] / 2, stairs[1] + stairs[3] * 0.7)[0]).toBeGreaterThan(1.5 * SHADE_FAR[0]);
+  });
+
+  test('every flame has a glow of its own, and a flame far from it adds nothing there', () => {
+    const glows = houseGlows(d);
+    expect(glows.length).toBeGreaterThanOrEqual(1 + (d.lantern ? 1 : 0) + d.candles.length);
+    const [fire] = houseLights(d, house);
+    const [r, g, b] = glowUnder(glows, fire!.x, fire!.y);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+    expect(r).toBeLessThan(0.45);
+    expect(glowUnder(glows, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 84)[0]).toBeLessThan(0.02);
   });
 });
 

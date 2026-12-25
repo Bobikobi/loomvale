@@ -808,10 +808,10 @@ Taken under a painted base: the painting covers every tile, so the ground's tile
 | song:night | sound | - | n/a | a tune written as notes | game/src/audio/songs.ts |
 | song:valley | sound | - | n/a | a tune written as notes | game/src/audio/songs.ts |
 | core/large-stone@20,15 | stone | 20,15 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
-| core/large-stone@23,22 | stone | 23,22 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
+| core/large-stone@29,22 | stone | 29,22 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
+| core/large-stone@3,27 | stone | 3,27 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@3,8 | stone | 3,8 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/large-stone@38,11 | stone | 38,11 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
-| core/large-stone@7,28 | stone | 7,28 | rich | core/large-stone; core/base-kit:items/stone | content/core/map.json |
 | core/stone@11,13 | stone | 11,13 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |
 | core/stone@11,21 | stone | 11,21 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |
 | core/stone@17,11 | stone | 17,11 | rich | core/stone; core/base-kit:items/stone_small | content/core/map.json |

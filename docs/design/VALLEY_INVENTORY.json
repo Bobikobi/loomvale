@@ -7750,9 +7750,19 @@
       "sheet": "content/kit/core/items/stone.png"
     },
     {
-      "id": "core/large-stone@23,22",
+      "id": "core/large-stone@29,22",
       "kind": "stone",
-      "where": "23,22",
+      "where": "29,22",
+      "state": "rich",
+      "frames": null,
+      "note": "core/large-stone; core/base-kit:items/stone",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/items/stone.png"
+    },
+    {
+      "id": "core/large-stone@3,27",
+      "kind": "stone",
+      "where": "3,27",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
@@ -7773,16 +7783,6 @@
       "id": "core/large-stone@38,11",
       "kind": "stone",
       "where": "38,11",
-      "state": "rich",
-      "frames": null,
-      "note": "core/large-stone; core/base-kit:items/stone",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/items/stone.png"
-    },
-    {
-      "id": "core/large-stone@7,28",
-      "kind": "stone",
-      "where": "7,28",
       "state": "rich",
       "frames": null,
       "note": "core/large-stone; core/base-kit:items/stone",
