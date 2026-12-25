@@ -6349,7 +6349,7 @@ export class WorldScene extends Phaser.Scene {
     const air = this.falling ? undefined : airOf(this.session.state.player.race, this.raceFx);
     const shines = this.elfSkin > 0 && this.session.state.player.race === 'core/elf';
     app.painted.edgeLine = air === SMOKE || shines ? LINE_SOFT : undefined;
-    app.painted.edgeFine = shines;
+    app.painted.edgeFine = air === SMOKE || shines;
     if (!air && !this.smokers.length && !this.raceSmoke) return;
     const alphas = (this.frameAlpha ??= new FrameAlpha((k) => this.normals?.alphaOf(k)));
     const bodies = this.airBodies;

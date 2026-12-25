@@ -63,6 +63,10 @@ export interface TrailRules {
   across: readonly [number, number];
   /** It begins in the gaps of the body (gapPoints) and is seen over the bones, going out from there; left out, at the body's edge and behind it. */
   gaps?: boolean;
+  /** Going up or down the screen, or standing: the share of the way to the body's middle its end is drawn in, so it hangs under the pelvis and not beside a leg. */
+  gather?: number;
+  /** the share of its hang and its darkness it keeps on a body that stands; none when left out */
+  rest?: number;
   /** the darkness of a link at the body and at the end, 0 to 1 */
   dark: readonly [number, number];
   /** the share of its darkness it keeps when the body goes up or down the screen and it lies along the body */
@@ -130,10 +134,10 @@ export const SMOKE: AirRules = {
   gaps: true,
   going: 0.6,
   fall: 14,
-  out: 6,
-  across: [5, 12],
-  sway: 1.5,
-  tilt: 3,
+  out: -2,
+  across: [4, 6],
+  sway: 1,
+  tilt: 1,
   turns: 5200,
   day: 0.35,
   front: 3,
@@ -145,7 +149,7 @@ export const SMOKE: AirRules = {
   draw: 140,
   close: 0.7,
   // four between the ribs, from the collar down, and one from the pelvis
-  trail: { at: [0.72, 0.64, 0.56, 0.49, 0.41], links: 5, gaps: true, lag: [84, 112, 92, 118, 80], tall: 0.3, droop: 5, lean: 8, hang: 4, root: 4, across: [2.6, 1.1], dark: [0.62, 0.3], upright: 0.8, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
+  trail: { at: [0.72, 0.66, 0.55, 0.5, 0.41], links: 5, gaps: true, lag: [68, 124, 84, 108, 60], tall: 0.3, droop: 5, lean: 2, hang: 5, gather: 0.8, rest: 0.8, root: 4, across: [2.6, 1.4], dark: [0.68, 0], upright: 1, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
 };
 
 /** The elf's halo is the light itself, glowing a little (the owner, 24.12): brightest at her body and falling off evenly, moving slowly and always, with no puff to be seen; nothing of it by day. */
@@ -470,9 +474,11 @@ export class SmokeFlight {
       // a third of a wave apart, so they never all reach out at once
       const wave = now / T.wave + j / T.at.length;
       const breath = 1 - T.breath + T.breath * Math.sin(wave * Math.PI * 2);
-      const lx = (-this.vx * T.lag[j]! + ((side * T.lean) / art) * pace * (1 - aside)) * breath;
-      const ly = -this.vy * T.lag[j]! * T.tall * breath * (T.gaps && this.vy > 0 ? this.air.over : 1);
-      const hang = ((T.droop + (T.hang ?? 0) * (1 - aside)) / art) * pace;
+      const live = (T.rest ?? 0) + (1 - (T.rest ?? 0)) * pace;
+      const lx = (-this.vx * T.lag[j]! + ((side * T.lean) / art) * live * (1 - aside)) * breath - this.rootX[j]! * (T.gather ?? 0) * (1 - aside);
+      // out of the gaps it hangs down the body both ways: behind one that comes down the screen is over its ribs and head
+      const ly = (T.gaps ? Math.abs(this.vy) : -this.vy) * T.lag[j]! * T.tall * breath;
+      const hang = ((T.droop + (T.hang ?? 0) * (1 - aside)) / art) * live;
       const flat = Math.max(1e-6, Math.hypot(lx, ly + hang));
       const px = -(ly + hang) / flat;
       const py = lx / flat;
@@ -483,7 +489,7 @@ export class SmokeFlight {
       let fromY = 0;
       for (let k = 0; k <= T.links; k++) {
         const u = k / T.links;
-        const off = (T.bend / art) * pace * u * Math.sin((wave - u * 0.7) * Math.PI * 2);
+        const off = (T.bend / art) * live * u * Math.sin((wave - u * 0.7) * Math.PI * 2);
         const x = lx * u + px * off + inside * (1 - u);
         const y = ly * u + hang * u * u + py * off;
         if (k > 0) {
@@ -496,7 +502,7 @@ export class SmokeFlight {
           // twice its own stretch, so that two links lie over every point and no gap shows
           this.long[i] = run * 2 + this.wide[i]! * 0.5;
           this.turn[i] = Math.atan2(y - fromY, x - fromX);
-          this.shade[i] = (T.dark[0] + (T.dark[1] - T.dark[0]) * mid) * Math.min(1, (flat * art) / T.root) * pace * (1 - (1 - T.upright) * (1 - aside));
+          this.shade[i] = (T.dark[0] + (T.dark[1] - T.dark[0]) * mid) * Math.min(1, (flat * art) / T.root) * live * (1 - (1 - T.upright) * (1 - aside));
         }
         fromX = x;
         fromY = y;

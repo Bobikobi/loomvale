@@ -163,27 +163,39 @@ describe('the skeleton smoke', () => {
     expect(sunk).toBeGreaterThan(0);
   });
 
-  test('stands about as thick on one side of the body as on the other, at every moment', () => {
+  test('is never a blot beside a body that stands: every puff keeps its middle within the trunk', () => {
     const f = new SmokeFlight(SMOKE);
-    const at = go(f, 60, 0, 0);
-    go(f, 300, 0, 0, at, () => {
-      let left = 0;
-      let all = 0;
-      for (let i = 0; i < f.puffs; i++) {
-        if (inFront(SMOKE, i)) continue;
-        all += f.shade[i]!;
-        if (f.x[i]! < 0) left += f.shade[i]!;
-      }
-      expect(left / all).toBeGreaterThan(0.3);
-      expect(left / all).toBeLessThan(0.7);
+    go(f, 360, 0, 0, undefined, () => {
+      // the gaps lie 3 art px to a side of the middle at most
+      for (let i = 0; i < f.puffs; i++) if (f.shade[i]! > 0) expect(Math.abs(f.x[i]! * 4)).toBeLessThan(4.5);
     });
   });
 
-  test('has no trail on a body that stands', () => {
+  /** the first and the last link of each trail */
+  const ends = (f: SmokeFlight): [number, number][] => TRAILS.at.map((_, j) => [f.puffs + j * TRAILS.links, f.puffs + (j + 1) * TRAILS.links - 1]);
+
+  test('keeps its trails on a body that stands, thinner, and they sink from the gaps', () => {
     const f = new SmokeFlight(SMOKE);
     go(f, 120, 0, 0, undefined, () => {
-      for (const i of links(f)) expect(f.shade[i]).toBe(0);
+      for (const i of links(f)) expect(f.shade[i]!).toBeLessThanOrEqual(TRAILS.dark[0] * TRAILS.rest!);
+      for (const [first, last] of ends(f)) {
+        expect(f.shade[first]!).toBeGreaterThan(0);
+        expect(f.y[last]!).toBeGreaterThan(f.y[first]!);
+      }
     });
+  });
+
+  test('up and down the screen its trails end under the body, no wider apart than its trunk, and as dark as sideways', () => {
+    for (const vy of [1, -1]) {
+      const f = new SmokeFlight(SMOKE);
+      const at = go(f, 120, 0, vy);
+      go(f, 120, 0, vy, at, () => {
+        for (const [first, last] of ends(f)) {
+          expect(Math.abs(f.x[last]! * 4), `${vy}`).toBeLessThan(5);
+          expect(f.shade[first]!, `${vy}`).toBeGreaterThan(TRAILS.dark[0] * 0.8);
+        }
+      });
+    }
   });
 
   test('draws its trails behind a body that goes, joined to it link by link, each fainter and narrower than the last', () => {
@@ -208,7 +220,7 @@ describe('the skeleton smoke', () => {
     }
   });
 
-  test('its trails are as long at any frame rate, come and go without a jump, and are gone 0.4 s after a stop', () => {
+  test('its trails are as long at any frame rate, come and go without a jump, and hang by the body 0.4 s after a stop', () => {
     const reach: number[] = [];
     for (const fps of [30, 60, 120]) {
       const f = new SmokeFlight(SMOKE);
@@ -222,7 +234,7 @@ describe('the skeleton smoke', () => {
       at = go(f, 1.5 * fps, 1, 0, at, calm, fps);
       reach.push(Math.max(...links(f).map((i) => Math.abs(f.x[i]!))));
       go(f, 0.4 * fps, 0, 0, at, calm, fps);
-      for (const i of links(f)) expect(f.shade[i]!).toBeLessThan(0.1);
+      for (const i of links(f)) expect(Math.abs(f.x[i]!) * 4).toBeLessThan(6);
     }
     for (const r of reach) expect(r / reach[1]!).toBeCloseTo(1, 1);
   });
