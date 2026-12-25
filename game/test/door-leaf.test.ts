@@ -359,10 +359,10 @@ describe('the baked rooms', () => {
 
 // the four houses' feet in scene px (scene.json, valley-v1), as the painted land lays them
 const FOOT: Record<string, { fx: number; fy: number }> = {
-  '6d8881128304': { fx: 816, fy: 94 },
+  '6d8881128304': { fx: 816, fy: 100 },
   '6ea03173f25e': { fx: 1576, fy: 162 },
-  b57970513831: { fx: 1438, fy: 50 },
-  c5cffaa0109c: { fx: 1155, fy: 89 },
+  b57970513831: { fx: 1438, fy: 58 },
+  c5cffaa0109c: { fx: 1155, fy: 91 },
 };
 
 describe('the valley doors', () => {

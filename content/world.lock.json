@@ -40,12 +40,12 @@
     "core/a-coin-for-maru": {
       "from": "core/elder-house",
       "to": "core/lantern-foot",
-      "steps": 50
+      "steps": 52
     },
     "core/the-night-arch": {
       "from": "core/lantern-foot",
       "to": "core/arch-mouth",
-      "steps": 12
+      "steps": 14
     }
   },
   "pays": {

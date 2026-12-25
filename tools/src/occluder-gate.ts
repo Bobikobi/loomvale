@@ -103,6 +103,31 @@ export function readLand(scene: string, repo = REPO_ROOT, content = join(repo, '
   return { strips: readRects(join(dir, `${scene}.occluders.json`)), standing: readRects(join(dir, `${scene}.standing.json`)), props: (map.map ?? map).props ?? [] };
 }
 
+/**
+ * The walls picture against its strips: how many wall pixels neither a strip nor the standing list holds (`bare`), and how many lie in a strip whose foot is further south than
+ * the lowest wall pixel of their column (`south`: such a strip is drawn over a figure that stands in front of the wall). `runs` are the walls' opaque pixels as [x, y, length].
+ */
+export function wallCover(walls: { width: number; height: number; runs: readonly (readonly [number, number, number])[] }, strips: readonly Rect[], standing: readonly Rect[]): { bare: number; south: number } {
+  const { width: W, height: H, runs } = walls;
+  const foot = new Int32Array(W * H).fill(-1);
+  const lay = (rects: readonly Rect[], of: (r: Rect) => number): void => {
+    for (const r of rects) for (let y = r[1]; y < r[1] + r[3]; y++) foot.fill(of(r), y * W + r[0], y * W + r[0] + r[2]);
+  };
+  lay(standing, () => 0);
+  lay(strips, (r) => r[4]);
+  // a foot is the row under the lowest pixel
+  const low = new Int32Array(W);
+  for (const [x, y, n] of runs) for (let c = x; c < x + n; c++) low[c] = Math.max(low[c]!, y + 1);
+  let bare = 0;
+  let south = 0;
+  for (const [x, y, n] of runs) for (let c = x; c < x + n; c++) {
+    const f = foot[y * W + c]!;
+    if (f < 0) bare++;
+    else if (f > low[c]!) south++;
+  }
+  return { bare, south };
+}
+
 /** A standing list opts a painted land into the comparison. All inputs are checked-in side files and kit sprites. */
 export function checkOccluders(repo = REPO_ROOT, content = join(repo, 'content')): Issue[] {
   const dir = join(repo, 'game', 'painted');

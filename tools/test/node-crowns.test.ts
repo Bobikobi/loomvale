@@ -88,7 +88,7 @@ describe('the valley', () => {
   });
   it('lets a bush behind a tree be, as a wood looks: under half covered', () => {
     // the core's own, so a creator's node set down in a wood does not fail here
-    for (const id of ['core/lantern-foot#0', 'core/oak-trees#13']) {
+    for (const id of ['core/oak-trees#13']) {
       expect(share[id]!.pct, id).toBeGreaterThan(25);
       expect(share[id]!.pct, id).toBeLessThan(HIDDEN_PCT);
     }
@@ -110,10 +110,10 @@ describe('the valley', () => {
   it('fails the check when one is put back where a crown hid it', () => {
     expect(nodeCrownIssues(moved({ 'core/forest-mushrooms#6': [14, 19] })).map((i) => i.where)).toEqual(['node.crown:core/forest-mushrooms#6']);
   });
-  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,14 and four spots of the hall', () => {
-    const back = bundle.map.moved_nodes!.filter((m) => /slid-trowel|ruins-hall/.test(m.id)).map((m): [string, [number, number]] => [m.id, [m.x, m.y]]);
+  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,14, the coin at 29,15 and the hall\'s six', () => {
+    const back = bundle.map.moved_nodes!.filter((m) => /slid-trowel|ruins-hall|lantern-foot/.test(m.id)).map((m): [string, [number, number]] => [m.id, [m.x, m.y]]);
     expect(nodeCrownIssues(moved(Object.fromEntries(back))).map((i) => i.where.slice('node.crown:'.length)).sort()).toEqual([
-      'core/ruins-hall#0', 'core/ruins-hall#1', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',
+      'core/lantern-foot#0', 'core/ruins-hall#0', 'core/ruins-hall#1', 'core/ruins-hall#2', 'core/ruins-hall#3', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',
     ]);
   });
   it('holds the nodes a reaction makes appear, but not one whose reaction can never hold there', () => {

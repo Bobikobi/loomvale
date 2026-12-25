@@ -16,7 +16,17 @@ const scene = { width: 2483, height: 1792 };
 
 afterEach(() => vi.unstubAllGlobals());
 
+type Cut = { i: number; kind: string; x0: number; y0: number; w: number; h: number; fy: number };
+/** The cut pieces (trees aside: their box is mostly air) whose box holds a tree's trunk and whose foot row lies in front of the trunk's by `by` rows or fewer: drawn over the trunk by a hair, not because they stand before it. */
+const overByAHair = (trees: WoodsData['trees'], cuts: readonly Cut[], by = 4): string[] =>
+  trees.flatMap((t) => cuts.filter((o) => !/oak|pine/.test(o.kind) && o.fy + 1 - t.y >= 0 && o.fy + 1 - t.y <= by && o.x0 < t.x + t.r && o.x0 + o.w > t.x - t.r && o.y0 < t.y).map((o) => `${o.i} over ${t.id}`));
+
 describe('the valley\'s woods file', () => {
+  it('has no trunk under a cut piece that ends in the same row (a new cut made the stones by the beach 3 rows taller, and they lay over an oak)', () => {
+    const cuts = (JSON.parse(readFileSync(join(dir, '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as { objects: Cut[] }).objects;
+    expect(overByAHair(data.trees, cuts)).toEqual([]);
+    expect(overByAHair(data.trees.map((t) => (t.id === 'w09' ? { ...t, y: 579 } : t)), cuts)).toEqual(['153 over w09']);
+  });
   it('is a sheet of its own size with every tree\'s frame inside it and its foot inside the frame', () => {
     expect(data.format).toBe(1);
     expect(data.scene).toBe('valley-v1');

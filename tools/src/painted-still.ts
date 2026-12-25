@@ -23,7 +23,7 @@ const TEXEL = 4;
 /** texels a new piece of water looks for its neighbour's depth: as far as the water can grow */
 const REACH = Math.ceil((2 * SHALLOWS.reach + SHALLOWS.wet.reach) / TEXEL);
 /** the sha256 of a stored field that is this tool's own work: grown again it would creep further up the sand (5,513 scene px on the valley) and its tone would fade twice, so it is refused */
-export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', '7e4f58c821daf94b131897a53d0bed997c1fab52a56aabed6a7085718d7fe39c'];
+export const GROWN: readonly string[] = ['bb983a9d3d79e16b83b4aaf70adee2c29be290432a684f1692e0d6d4c9fa26e8', '7e4f58c821daf94b131897a53d0bed997c1fab52a56aabed6a7085718d7fe39c', 'dafc258946e3964eff68756fa44713dc9271d98fe6696b208a91c8cdc77ae76b'];
 export const grownAlready = (file: Uint8Array): boolean => GROWN.includes(createHash('sha256').update(file).digest('hex'));
 
 /** One picture per unit laid into the whole land, RGBA. A unit's file may be wider than the unit (the last column is padded), so a row is read at the file's own width. */

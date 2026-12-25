@@ -6670,7 +6670,7 @@ export class PaintedMount {
   /**
    * See-through: an object drawn in front of the figure (deeper than it) whose own opaque pixels cover at least `SEE_THROUGH.cover` of the
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
-   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. Ten pieces with a square cut side open also when that side crosses her (see-cut-side.ts). One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
+   * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. Five pieces with a square cut side open also when that side crosses her (see-cut-side.ts). One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
   /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {

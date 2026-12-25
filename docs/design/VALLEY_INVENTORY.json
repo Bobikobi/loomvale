@@ -1070,22 +1070,22 @@
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
     {
-      "id": "core/sparrow@30,14",
-      "kind": "creature",
-      "where": "30,14",
-      "state": "drawn clip",
-      "frames": 8,
-      "note": "spot 36, bird; core/base-kit:creatures/sparrow_walk_left",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
-    },
-    {
       "id": "core/sparrow@30,8",
       "kind": "creature",
       "where": "30,8",
       "state": "drawn clip",
       "frames": 8,
       "note": "spot 26, bird; core/base-kit:creatures/sparrow_walk_left",
+      "source": "content/core/map.json",
+      "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
+    },
+    {
+      "id": "core/sparrow@31,13",
+      "kind": "creature",
+      "where": "31,13",
+      "state": "drawn clip",
+      "frames": 8,
+      "note": "spot 36, bird; core/base-kit:creatures/sparrow_walk_left",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/creatures/sparrow_walk_left.png"
     },
@@ -2482,7 +2482,7 @@
     {
       "id": "core/lantern-foot#0",
       "kind": "dig spot",
-      "where": "29,15",
+      "where": "30,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2552,7 +2552,7 @@
     {
       "id": "core/ruins-hall#0",
       "kind": "dig spot",
-      "where": "27,16",
+      "where": "23,14",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -2572,7 +2572,7 @@
     {
       "id": "core/ruins-hall#2",
       "kind": "dig spot",
-      "where": "28,16",
+      "where": "24,13",
       "state": "rich",
       "frames": null,
       "note": "dug with trowel; core/base-kit:props/dig_spot",
@@ -6002,7 +6002,7 @@
     {
       "id": "core/forest-mushrooms#7",
       "kind": "node",
-      "where": "22,19",
+      "where": "23,19",
       "state": "rich",
       "frames": null,
       "note": "gives core/mushroom; core/base-kit:props/mushroom_patch",

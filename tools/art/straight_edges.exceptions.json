@@ -1,84 +1,134 @@
 {
  "valley-v1": {
-  "0dd395507a18": {
+  "0dc55a249c80": {
    "run": [
-    20,
-    1741,
-    1763,
-    1459
+    16,
+    1330,
+    1346,
+    740
    ],
-   "call": "the manager 14.12 21:3x: a built base, not a cut: the run lies only on the bottoms of the rubble's own stones",
-   "date": "2026-12-14"
+   "call": "a cut, not a bottom: a small stone is sliced; the small bake makes it whole on one side and takes this row out (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
   "37b386b58bac": {
    "run": [
-    13,
-    1649,
-    1662,
-    645
+    17,
+    1651,
+    1667,
+    650
    ],
-   "call": "the manager 14.12 20:0x: a built base, not a cut: the base's lit bottom ring; a ring 32 px wide has a flat bottom about 13 px long",
-   "date": "2026-12-14"
+   "call": "its own bottom: the lower face of the column's plinth (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
   "3d48bf49e914": {
    "run": [
-    12,
-    1214,
+    13,
+    1213,
     1225,
     97
    ],
-   "call": "the manager 14.12 20:0x: a built base, not a cut: the bottom step's own front edge",
-   "date": "2026-12-14"
+   "call": "its own bottom: the front edge of the hut's bottom step (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
-  "61cdf0a31e5b": {
+  "4262c50fea0f": {
    "run": [
-    17,
-    1266,
-    1285,
-    601
+    42,
+    888,
+    932,
+    1506
    ],
-   "call": "the manager 14.12 21:3x: a built base, not a cut: the lower faces of the fallen block's stones and the post feet",
-   "date": "2026-12-14"
+   "call": "its own bottom: one course of the terrace wall, ending on the next course's joint (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
+  },
+  "4a67b79f5b95": {
+   "run": [
+    63,
+    1660,
+    1727,
+    509
+   ],
+   "call": "its own bottom: the wall's lowest course, behind the flowers (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
+  },
+  "5d737cf269c2": {
+   "run": [
+    19,
+    1569,
+    1587,
+    591
+   ],
+   "call": "its own bottom: the foot of the standing post (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
+  },
+  "64f30154408a": {
+   "run": [
+    24,
+    1588,
+    1620,
+    864
+   ],
+   "call": "its own bottom: the bottoms of the rubble's own stones (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
   "66e2d0f99684": {
    "run": [
-    16,
+    20,
     1192,
-    1216,
-    523
+    1212,
+    525
    ],
-   "call": "the manager 14.12 21:4x: a built base, not a cut: the walk cells north of the run are the wall's footprint and closed in the walk map, so no figure stands where the edge would cross her",
-   "date": "2026-12-14"
+   "call": "a cut, not a bottom: a bush at the wall's foot; the plants' bake mends it and takes this row out (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
+  },
+  "80c8b0ee52b2": {
+   "run": [
+    20,
+    1883,
+    1914,
+    1261
+   ],
+   "call": "its own bottom: the well's lowest ring of stones (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
   "982acae19a37": {
    "run": [
-    19,
-    1624,
+    14,
+    1625,
     1643,
     606
    ],
-   "call": "the manager 14.12 21:4x: a built base, not a cut: the lowest brick course with its mortar line",
-   "date": "2026-12-14"
+   "call": "its own bottom: the wall's lowest course (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
   "ad015250f751": {
    "run": [
-    17,
-    1423,
+    14,
+    1426,
     1439,
     548
    ],
-   "call": "the manager 14.12 20:0x: a built base, not a cut: the plinth's own shaded lower face",
-   "date": "2026-12-14"
+   "call": "its own bottom: the lower face of the arch pillar's plinth (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
+  },
+  "c5cffaa0109c": {
+   "run": [
+    80,
+    1112,
+    1201,
+    89
+   ],
+   "call": "its own bottom: grass tufts along the house's plinth, the doorstep and the post feet (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   },
   "e7115ae5842c": {
    "run": [
     16,
-    1478,
-    1496,
-    561
+    1456,
+    1477,
+    565
    ],
-   "call": "the manager 14.12 20:2x: a built base, not a cut: the stones' own drawn bottoms meet the dirt along one row",
-   "date": "2026-12-14"
+   "call": "its own bottom: the bottoms of the rubble's own stones (ruling:2026-12-22:6456575cfb)",
+   "date": "2026-12-22"
   }
  }
 }

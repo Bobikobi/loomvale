@@ -144,8 +144,11 @@ describe('a find the map moved', () => {
     expect(spots().map((m) => [m.id, m.x, m.y])).toEqual([
       ['core/ruins-gate#2', 22, 10],
       ['core/ruins-deep#1', 27, 13],
+      ['core/lantern-foot#0', 29, 15],
       ['core/ruins-hall#0', 26, 16],
+      ['core/ruins-hall#0', 27, 16],
       ['core/ruins-hall#1', 24, 16],
+      ['core/ruins-hall#2', 28, 16],
       ['core/ruins-hall#3', 25, 15],
       ['core/ruins-hall#4', 27, 15],
       ['core/ruins-hall#5', 25, 17],

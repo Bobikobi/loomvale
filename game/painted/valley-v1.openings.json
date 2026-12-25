@@ -2,14 +2,14 @@
  "format": 1,
  "scene": "valley-v1",
  "openings": {
-  "6a15227aab4d": [{"kind":"window","box":[19,53,33,64],"step":null,"face":"s","state":"closed","pane":2},{"kind":"window","box":[47,54,60,64],"step":null,"face":"s","state":"closed","pane":3}],
-  "6d8881128304": [{"kind":"door","box":[27,60,47,91],"step":[-8,2],"face":"s","state":"closed"},{"kind":"window","box":[35,29,47,40],"step":null,"face":"s","state":"closed","pane":0}],
-  "6ea03173f25e": [{"kind":"door","box":[28,112,52,143],"step":[-15,2],"face":"s","state":"closed"},{"kind":"window","box":[49,73,59,84],"step":null,"face":"s","state":"closed","pane":7},{"kind":"window","box":[69,113,82,127],"step":null,"face":"s","state":"closed","pane":8}],
-  "90b2a96f0fb8": [{"kind":"window","box":[32,2,45,13],"step":null,"face":"s","state":"closed","pane":1}],
-  "9d202702e029": [{"kind":"door","box":[65,69,80,91],"step":[-14,-30],"face":"s","state":"open"},{"kind":"window","box":[34,71,42,82],"step":null,"face":"s","state":"closed"}],
-  "a7d128923c96": [{"kind":"door","box":[123,83,143,110],"step":[-13,-34],"face":"s","state":"open"},{"kind":"window","box":[73,81,86,93],"step":null,"face":"s","state":"closed"}],
-  "ad015250f751": [{"kind":"arch","box":[50,22,105,104],"step":[48,-38],"face":"s","state":"open"}],
-  "b57970513831": [{"kind":"door","box":[47,16,68,43],"step":[-29,2],"face":"s","state":"closed"},{"kind":"window","box":[17,12,33,23],"step":null,"face":"s","state":"closed"},{"kind":"window","box":[95,24,112,35],"step":null,"face":"s","state":"closed","pane":6}],
-  "c5cffaa0109c": [{"kind":"door","box":[21,56,41,87],"step":[-11,1],"face":"s","state":"closed"},{"kind":"window","box":[38,23,51,34],"step":null,"face":"s","state":"closed","pane":4},{"kind":"window","box":[57,55,70,67],"step":null,"face":"s","state":"closed","pane":5}]
+  "6a15227aab4d": [{"kind":"window","box":[20,53,34,64],"step":null,"face":"s","state":"closed","pane":2},{"kind":"window","box":[48,54,61,64],"step":null,"face":"s","state":"closed","pane":3}],
+  "6d8881128304": [{"kind":"door","box":[35,61,55,92],"step":[-8,-4],"face":"s","state":"closed"},{"kind":"window","box":[43,30,55,41],"step":null,"face":"s","state":"closed","pane":0}],
+  "6ea03173f25e": [{"kind":"door","box":[31,113,55,144],"step":[-15,2],"face":"s","state":"closed"},{"kind":"window","box":[52,74,62,85],"step":null,"face":"s","state":"closed","pane":7},{"kind":"window","box":[72,114,85,128],"step":null,"face":"s","state":"closed","pane":8}],
+  "90b2a96f0fb8": [{"kind":"window","box":[33,3,46,14],"step":null,"face":"s","state":"closed","pane":1}],
+  "9d202702e029": [{"kind":"door","box":[66,72,81,94],"step":[-14,-31],"face":"s","state":"open"},{"kind":"window","box":[35,74,43,85],"step":null,"face":"s","state":"closed"}],
+  "a7d128923c96": [{"kind":"door","box":[123,85,143,112],"step":[-13,-34],"face":"s","state":"open"},{"kind":"window","box":[73,83,86,95],"step":null,"face":"s","state":"closed"}],
+  "ad015250f751": [{"kind":"arch","box":[51,24,106,106],"step":[48,-38],"face":"s","state":"open"}],
+  "b57970513831": [{"kind":"door","box":[67,17,88,44],"step":[-29,-6],"face":"s","state":"closed"},{"kind":"window","box":[37,13,53,24],"step":null,"face":"s","state":"closed"},{"kind":"window","box":[115,25,132,36],"step":null,"face":"s","state":"closed","pane":6}],
+  "c5cffaa0109c": [{"kind":"door","box":[22,57,42,88],"step":[-11,-1],"face":"s","state":"closed"},{"kind":"window","box":[39,24,52,35],"step":null,"face":"s","state":"closed","pane":4},{"kind":"window","box":[58,56,71,68],"step":null,"face":"s","state":"closed","pane":5}]
  }
 }

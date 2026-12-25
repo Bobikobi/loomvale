@@ -1,6 +1,6 @@
 /**
  * The pieces cut from the painting along a square side (see-cut-side.ts): the list against the land's own pixels, and the see-through window while the figure walks past each of them.
- * Bad cases: scene 944,1480, a bush's straight left side from the face to the thigh, and 1196,1376 and 264,884, a stump and a patch of moss across the legs: less than half of the body is covered, so the rule of see-hidden.ts alone leaves them whole.
+ * Bad cases: scene 944,1480, a bush's straight left side from the face to the thigh, and 1196,1376, a stump's plants across the legs: less than half of the body is covered, so the rule of see-hidden.ts alone leaves them whole. A piece's line may lie inside its box: its picture was cut again wider, its straight side stayed.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -89,9 +89,9 @@ const at = (x: number, y: number, listed = true): string[] => [...sides.keys()].
 describe('a piece cut along a square side', () => {
   test('every line on the list is in the land, solid from its first row to its last on the edge of the piece', () => {
     expect([...sides.keys()].map((i) => pieces.pieces[String(i)]).sort()).toEqual(Object.keys(CUT_SIDES).sort());
-    for (const [i, list] of sides) for (const [side, top, bottom] of list) {
+    for (const [i, list] of sides) for (const [side, top, bottom, inset = 0] of list) {
       const o = scene.objects[i]!;
-      const x = side === 'left' ? o.x0 : o.x0 + o.w - 1;
+      const x = side === 'left' ? o.x0 + inset : o.x0 + o.w - 1 - inset;
       for (let r = top; r <= bottom; r++) expect(solid(i, x, o.y0 + r), `${pieces.pieces[String(i)]} ${side} row ${r}: cut again? take its line off the list`).toBe(true);
     }
   });
@@ -100,10 +100,9 @@ describe('a piece cut along a square side', () => {
     expect(at(944, 1480)).toEqual(['6800b6377f8e']);
   });
 
-  test('1196,1376 and 264,884: the stump and the moss open; without the list they stay whole; from the row she sorts by at the stump the line is missed', () => {
+  test('1196,1376: the stump opens; without the list it stays whole; from the row she sorts by the line is missed', () => {
     expect(at(1196, 1376)).toEqual(['ae0c9a7838a0']);
-    expect(at(264, 884)).toEqual(['589dca75aba3']);
-    for (const [x, y] of [[1196, 1376], [264, 884]] as const) expect(at(x, y, false)).toEqual([]);
+    expect(at(1196, 1376, false)).toEqual([]);
     // the bad case: eight px up, as the oak's trunk beside the stump lifts her row, fewer than 12 rows of the line are left on her
     const [i, line] = [...sides].find(([k]) => pieces.pieces[String(k)] === 'ae0c9a7838a0')!;
     const o = scene.objects[i]!;
@@ -121,6 +120,11 @@ describe('a piece cut along a square side', () => {
     expect(cutSideCrosses(line, box, 100, 55, 30, 1)).toBe(true);
     expect(cutSideCrosses(line, box, 130, 55, 30, 1)).toBe(false);
     expect(cutSideCrosses(line, box, 100, 92, 30, 1)).toBe(false);
+    // a line nine px inside the box counts where it is drawn, on either side
+    expect(cutSideCrosses([['left', 0, 40, 9]], box, 91, 55, 30, 1)).toBe(true);
+    expect(cutSideCrosses([['left', 0, 40, 9]], box, 102, 55, 30, 1)).toBe(false);
+    expect(cutSideCrosses([['right', 0, 40, 9]], box, 79, 55, 30, 1)).toBe(true);
+    expect(cutSideCrosses([['right', 0, 40]], box, 82, 55, 30, 1)).toBe(false);
     expect(cutSidesOf(undefined).size).toBe(0);
   });
 
