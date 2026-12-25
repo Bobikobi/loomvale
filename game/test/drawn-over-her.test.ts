@@ -327,6 +327,15 @@ test('the row held between the take-off and the landing mends what the feet alon
   expect(now.twice).toEqual([]);
 }, 240_000);
 
+/** Close beside a trunk her body can be north of its circle with her soles past its foot; the tree was drawn over her there, as at the small oak at tile 25,15. */
+test('beside a painted trunk whoever has their soles past its foot is drawn before the tree', () => {
+  const held = pulled(bundle).finds.filter((f) => f.own && /^[0-9a-f]{12} (oak|pine|snag|bush)$/.test(f.id));
+  const count = new Map<string, number>();
+  for (const f of held) count.set(f.id, (count.get(f.id) ?? 0) + 1);
+  console.log(`behind their own trunk with the soles past its foot: ${held.length} places at ${count.size} things; ${[...count].slice(0, 30).map(([id, n]) => `${id} ${n} ${held.find((f) => f.id === id)!.at}`).join('; ')}`);
+  expect(held.length).toBe(0);
+}, 120_000);
+
 test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
   const { places, finds } = pulled(bundle);
   expect(places).toBeGreaterThan(150_000);
