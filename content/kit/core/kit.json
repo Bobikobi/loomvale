@@ -13312,7 +13312,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.99
+        "scale": 1.43
       },
       "chars/pell_idle_left": {
         "file": "chars/pell_idle_left.png",
@@ -13329,7 +13329,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 1
+        "scale": 1.45
       },
       "chars/pell_idle_back": {
         "file": "chars/pell_idle_back.png",
@@ -13346,7 +13346,7 @@
           "pell-trousers",
           "pell-boots"
         ],
-        "scale": 0.97
+        "scale": 1.43
       },
       "chars/pell_walk_left": {
         "file": "chars/pell_walk_left.png",

@@ -10,6 +10,7 @@ import { rainAnswer, type SteadyAir } from './air';
 import { isOvercast } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
+import { stormGrade, stormLit } from './storm-light';
 
 /** What the valley has outside at this moment (scenes/world.ts `outsideNow`). */
 export interface Outside {
@@ -24,6 +25,8 @@ export interface Outside {
   fog: number;
   /** how thick the valley's own mist lies before the window, 0 to 1 */
   mist: number;
+  /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
+  gloom?: number;
 }
 
 export interface WindowLook {
@@ -54,11 +57,11 @@ const PAINTED_AT = 13 * 60;
 const TONE = 0.55;
 
 /** The colour a middle tone of the land has at a minute, under this sky, as the valley's own light and grade give it. */
-export function landTone(rows: readonly LightRow[], minute: number, light: number): Rgb {
-  const l = litAt(rows, minute);
+export function landTone(rows: readonly LightRow[], minute: number, light: number, gloom = 0): Rgb {
+  const l = stormLit(litAt(rows, minute), gloom);
   const sun = l.elev * light;
   const lit = [0, 1, 2].map((c) => Math.min(1, TONE * (l.amb[c]! + l.sun[c]! * sun))) as [number, number, number];
-  return applyGrade(lit, gradeAt(rows as readonly { minute: number; grade?: Partial<GradeRow> }[], minute));
+  return applyGrade(lit, stormGrade(gradeAt(rows as readonly { minute: number; grade?: Partial<GradeRow> }[], minute), gloom));
 }
 
 const hex = (c: readonly number[]): number => c.reduce((n, v) => n * 256 + Math.round(255 * Math.min(1, Math.max(0, v))), 0);
@@ -91,7 +94,7 @@ export function sunPatch(rows: readonly LightRow[], o: Outside): number {
  */
 export function windowLook(o: Outside, shade: Rgb = [1, 1, 1], rows: readonly LightRow[] = lightRowsOf({ id: '' })): WindowLook {
   const noon = landTone(rows, PAINTED_AT, 1);
-  const now = landTone(rows, o.minute, o.light);
+  const now = landTone(rows, o.minute, o.light, o.gloom);
   const back = shade.map((s) => 1 / Math.max(0.05, 1 + (s - 1) * o.night));
   const light = now.map((v, c) => (v / noon[c]!) * (1 + (PANE_COLD[c]! - 1) * o.night));
   const tint = (c: readonly number[]): number => hex(c.map((v, i) => v * Math.min(1, light[i]! * back[i]!)));

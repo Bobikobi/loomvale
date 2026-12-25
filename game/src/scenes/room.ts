@@ -433,7 +433,7 @@ export class RoomScene extends Phaser.Scene {
     const [x, y, w, h] = this.house?.map.host ?? [...(this.home ? HOST_TILE : KEEPER_TILE), 1, 1];
     const cell = this.grid.cell;
     const cx = (x + w / 2) * cell;
-    const bottom = (y + h) * cell;
+    const bottom = (y + h) * cell + (this.house?.map.hostDown ?? 0);
     // the patch under the player's feet, under theirs too; the room of kit pieces keeps its keepers' plain one
     if (RICH.detail && this.house) roomContact(this, BODY, INK).setPosition(cx, bottom);
     else if (RICH.detail) this.add.ellipse(cx, bottom, T * 0.8, 3, INK, 0.3).setDepth(1.5);

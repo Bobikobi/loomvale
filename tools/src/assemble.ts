@@ -214,7 +214,6 @@ export function flattenParams(p: ParamsBody): Params {
       noise_run: p.gait.noise_run.value,
     },
     jump: {
-      first_minute_ms: p.jump.first_minute_ms.value,
       up_levels: p.jump.up_levels.value,
       breath_cost: p.jump.breath_cost.value,
       breath_refill_per_s: p.jump.breath_refill_per_s.value,
@@ -304,6 +303,7 @@ export function flattenParams(p: ParamsBody): Params {
       bolt_max_tiles: p.wild.bolt_max_tiles.value,
       throw_ms: p.wild.throw_ms.value,
       strike_noise: p.wild.strike_noise.value,
+      work_noise: p.wild.work_noise.value,
       fire_keep_day: p.wild.fire_keep_day.value,
       fire_keep_night: p.wild.fire_keep_night.value,
       town_keep_day: p.wild.town_keep_day.value,

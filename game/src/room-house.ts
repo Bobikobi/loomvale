@@ -50,6 +50,8 @@ export interface House {
   outside: { piece: string; wall: Pair; chimney?: number };
   /** the cells its character takes: at home (home-hours.ts), talked to from any side, or behind the counter of a shop. They stand on the middle of the bottom edge */
   host: Rect;
+  /** units the character is drawn below their cells: the counter's edge then cuts the coat above its hem, and nobody seems to stand on the counter */
+  hostDown?: number;
   /** the character keeps a shop: always in, on a floor of their own behind the counter that nobody else walks on */
   keeper?: true;
   pieces: readonly HousePiece[];
@@ -109,6 +111,7 @@ export const HOUSES: Readonly<Record<string, House>> = {
     hearth: 'left',
     outside: { piece: 'c5cffaa0109c', wall: [4, 84] },
     host: [5, 5, 1, 1],
+    hostDown: 3,
     keeper: true,
     pieces: [
       { name: 'window', box: [2.5, 9, 16, 15.5], fixed: true },

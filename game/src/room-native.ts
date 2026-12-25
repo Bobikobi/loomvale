@@ -74,6 +74,8 @@ export function nativeStep(sprites: Readonly<Record<string, SpriteInfo>>, origin
 export const KEEPER_ROWS: Readonly<Record<string, number>> = {
   'core/base-kit:chars/trader': 96,
   'core/base-kit:chars/trader_blink': 96,
+  // a person with sheets of their own (townsfolk.ts): the stand from the front gives the size of all their sheets, which are cut in one frame. Pell in her shop
+  'core/base-kit:chars/pell_idle_front': 96,
   // Maru at home (home-hours.ts): his standing sheet from the front gives the size of all his sheets, which are cut in one frame
   'core/base-kit:chars/maru_idle_front': 65,
   'core/base-kit:chars/elder': 88,

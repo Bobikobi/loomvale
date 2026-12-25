@@ -36,7 +36,7 @@ import {
 } from './hunt';
 import { refillMs } from './refill';
 import { drawSeat, seatOf } from './wild/seat';
-import { breathLeft, fallHarm, jumpRule } from './jump';
+import { breathLeft, fallHarm, flightRule, jumpGait } from './jump';
 import { FULL_POWER, carriedKind, lendStone, lyingAt, placeLoose, removeLoose, settleStones, standingAt, stoneBook, stoodHere, throwFlight, throwKind, unloan, whyNoRoom } from './stones';
 import { drawBasisPoints, type Seed } from './rng';
 import {
@@ -184,8 +184,8 @@ export type Action =
   /** `gait` is how the step was taken (default walk: an old save or client without it reads walk) */
   | { t: 'move'; at: Tile; gait?: Gait }
   /**
-   * jump to `at`, one tile ahead in a straight line or two across a gap of water (DECISIONS.md, 2026-11-22): up at most one level,
-   * down from any height, a little breath, never in the first minute. A fall of two levels or more hurts by its height, four kill (G33).
+   * jump to `at`: from standing one tile ahead or two across a gap of water, from a walk or a run up to two tiles any way (`flightRule`): up at most one level,
+   * down from any height, a little breath, from the first second on. A fall of two levels or more hurts by its height, four kill (G33).
    */
   | { t: 'jump'; at: Tile };
 
@@ -253,7 +253,7 @@ export type GameEvent =
   | { e: 'unpack'; pack: number; index?: number; items: { item: string; qty: number }[] }
   /** a predator noticed the player and a hunt began: once, at the step that starts it; `id` is the predator prop */
   | { e: 'seen'; id: string }
-  /** a hunt ended because the player reached a safe place (G30), not at dawn, in a fall or at a walk-out (G49); `bitten` when it bit at least once */
+  /** a hunt was outrun: the player reached a safe place (G30) or left a den's reach (G34); not an end at dawn, in a fall or at a walk-out (G49). `bitten` when it bit at least once */
   | { e: 'safe'; id: string; bitten: boolean }
   | { e: 'bell'; expedition: string; n: number }
   | { e: 'walked_out'; expedition: string }
@@ -519,6 +519,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     spoilHuntStock(ctx);
     sweepPacks(ctx);
     settleStones(bundle, ctx.s.player, tick);
+    trimFinds(ctx.s.player);
     ctx.walkOut = walkOutDue(ctx);
     firesOut(ctx, state.tick);
     // the valley's day turns at its dawn, before the action: the tally of the day that ended closes, and the nodes worked out are counted
@@ -526,6 +527,7 @@ export function step(bundle: Bundle, state: State, action: Action, tick: number,
     apply(ctx, action, options);
     autoQuests(ctx);
     expeditions(ctx);
+    trimFinds(ctx.s.player);
     const p = ctx.s.player;
     if (p.race !== '' && flameAt(bundle, ctx.s, p.at, tick) !== undefined) {
       if (p.at[0] !== state.player.at[0] || p.at[1] !== state.player.at[1] || ctx.fell) { p.fireTouchRemainder = 0; delete p.fireTouchTold; }
@@ -907,8 +909,10 @@ function dig(ctx: Ctx, spotId: string, at: Tile): void {
     }
   }
   // the spot opens when any of its finds fits, so the one drawn may not: it lies at the feet, as a dressed animal's goods do
-  if (found && take(ctx, found, 1, true) < 1) layRest(ctx, found, 1);
-  else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
+  if (found && take(ctx, found, 1, true) < 1) {
+    layRest(ctx, found, 1);
+    markFinds(ctx, found, 1, d.pocket === undefined ? [] : [{ spot: spotId, item: found }]);
+  } else if (found && d.pocket !== undefined) tookOnce(ctx, spotId, found);
   if (!found) ctx.events.push({ e: 'nothing', verb: 'dig' });
   if (tool) wearTool(ctx, tool);
   node.readyAt = ctx.tick + ms + mulDiv(d.respawn_ms, wait, 1000);
@@ -1939,8 +1943,8 @@ function moveTo(ctx: Ctx, at: Tile, validateTravel: boolean, gait: Gait = 'walk'
 
 /** G56: travel and action tiles must be reachable by a four-way walk inside the elapsed-time square. */
 /**
- * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `jumpRule`'s, the landing must be a tile a foot can
- * stand on, the first minute after waking is refused, and a jump costs breath. The world acts at the landing as it
+ * A jump (DECISIONS.md, 2026-11-22). The line and the heights are `flightRule`'s, the landing must be a tile a foot can
+ * stand on, and a jump costs breath. The world acts at the landing as it
  * does at the end of a walk (`arrive`), and then the fall: a drop of two levels or more takes health by its height, and
  * one that takes the last of it is a death where the body landed (G33).
  */
@@ -1954,8 +1958,7 @@ function jump(ctx: Ctx, at: Tile): void {
     return;
   }
   if (p.fight != null) refuse('Not during a fight.');
-  if (tick < b.params.jump.first_minute_ms) refuse('You have only just woken. Your legs are not ready to jump.');
-  const hop = jumpRule(b)(p.at, at);
+  const hop = flightRule(b, (x, y) => walkableFor(b, true)(x, y, p))(p.at, at);
   if (!hop.ok) refuse(hop.why);
   if (!walkableFor(b)(at[0], at[1], p)) refuse('You cannot land there.');
   const left = breathLeft(b, s, tick);
@@ -1978,7 +1981,7 @@ function jump(ctx: Ctx, at: Tile): void {
     fallIfDown(ctx);
     return;
   }
-  if (arrive(ctx, at)) return;
+  if (arrive(ctx, at, jumpGait(from, at, hop.across))) return;
   p.busyUntil = tick + b.params.jump.air_ms;
   if (harm > 0) {
     hurt(ctx, harm, 'fall');
@@ -2030,7 +2033,10 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   } else {
     p.outing ??= { gained: {}, solved: [], visited: [] };
     // past an expedition's last bell the mist walks the player out: nothing wakes under this tile (G49)
-    if (ctx.walkOut === undefined) strike(ctx, before, at, gait);
+    if (ctx.walkOut === undefined) {
+      leaveDen(ctx);
+      strike(ctx, before, at, gait);
+    }
   }
   // a tile that took the last of the health is not entered: the fall below wakes the player elsewhere
   if (!ctx.hurt || p.hp > 0) enterPlaces(ctx, at);
@@ -2136,17 +2142,34 @@ function enterPlaces(ctx: Ctx, at: Tile): void {
 
 /**
  * The player stands somewhere safe (G30): the outing is over, and a hunt ends here. A hunt outrun
- * gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
+ * (here, or out of a den's reach) gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
  * (G32): what was lost before the hunt, or to anything but its bites, stays food's to give back, so
  * stepping in and out of a predator's reach heals nothing. A hunt that ended before (at dawn, in a
  * fall, at a walk-out, or with its predator gone) is over already: nothing is told and nothing given.
  */
 function reachSafety(ctx: Ctx): void {
+  closeOuting(ctx);
+  endHunt(ctx);
+}
+
+/**
+ * A predator with no round keeps its den and is never drawn running, so it hunts only inside its reach: a step out ends
+ * the hunt as an outrun one ends. The ground out there is as wild as before, so the outing goes on (G33).
+ */
+function leaveDen(ctx: Ctx): void {
+  const { b, s } = ctx;
+  const chase = s.player.chase;
+  if (chase === null) return;
+  const h = hazardsOf(b).find((x) => x.id === chase.hazard);
+  if (h && !h.round && distanceTo(s.player.at, h.rect) > h.reach) endHunt(ctx);
+}
+
+/** The hunt under way is outrun: it gives back what its bites took, once, and is told. */
+function endHunt(ctx: Ctx): void {
   const { b, s } = ctx;
   const p = s.player;
   const chase = p.chase;
   p.chase = null;
-  closeOuting(ctx);
   if (chase === null) return;
   const cap = hpCap(b, s);
   const floor = mulDiv(cap, b.params.hazard.predator.refill_bp, 10_000);
@@ -2537,7 +2560,11 @@ function drop(ctx: Ctx, itemId: string, qty: number): void {
     if (why) refuse(why);
   }
   const uses = usesLeaving(p, itemId, qty);
+  const gained = p.outing?.gained[itemId] ?? 0;
+  const once = p.outing?.once ?? [];
   dropItem(ctx, itemId, qty, removeItem(ctx, itemId, qty, true));
+  // the finds leave the bag first: put down they are finds still
+  markFinds(ctx, itemId, gained - (p.outing?.gained[itemId] ?? 0), once.filter((f) => !(p.outing?.once ?? []).includes(f)));
   if (uses > 0) {
     const key = groundKey(p.at);
     const pile = p.ground![key]!;
@@ -2588,6 +2615,46 @@ function layRest(ctx: Ctx, itemId: string, qty: number): void {
   dropItem(ctx, itemId, qty, until === undefined ? [] : [{ qty, until }]);
 }
 
+/** A find that lies on the ground, put down, thrown or with no room in the bag, is not home yet (G33). On safe ground there is no walk and nothing is at stake. */
+function markFinds(ctx: Ctx, itemId: string, qty: number, once: readonly OnceFind[] = [], key = groundKey(ctx.s.player.at)): void {
+  const p = ctx.s.player;
+  if (!p.outing || qty < 1) return;
+  const finds = ((p.groundFinds ??= {})[key] ??= { items: {} });
+  finds.items[itemId] = (finds.items[itemId] ?? 0) + qty;
+  if (once.length > 0) finds.once = [...(finds.once ?? []), ...once];
+}
+
+/** `kept` of the `n` that lay on a tile went into the bag. What was brought from home goes first; the finds among the rest are at stake on this walk, or home when there is none. */
+function pickFinds(ctx: Ctx, key: string, itemId: string, n: number, kept: number): void {
+  const p = ctx.s.player;
+  const finds = p.groundFinds?.[key];
+  const lay = Math.min(finds?.items[itemId] ?? 0, n);
+  const up = Math.max(0, kept - (n - lay));
+  if (!finds || up < 1) return;
+  finds.items[itemId] = lay - up;
+  if (p.outing) p.outing.gained[itemId] = (p.outing.gained[itemId] ?? 0) + up;
+  const left = onceLeft(finds.once, finds.items);
+  for (const f of finds.once ?? []) if (f.item === itemId && !left.includes(f)) tookOnce(ctx, f.spot, f.item);
+  finds.once = left;
+}
+
+/** A pile that shrank (spoiled goods, a tool used up, a stone gone home) holds no more finds than units. */
+function trimFinds(p: State['player']): void {
+  if (!p.groundFinds) return;
+  for (const [key, finds] of Object.entries(p.groundFinds)) {
+    for (const [item, qty] of Object.entries(finds.items)) {
+      const left = Math.min(qty, p.ground?.[key]?.[item] ?? 0);
+      if (left > 0) finds.items[item] = left;
+      else delete finds.items[item];
+    }
+    const once = onceLeft(finds.once, finds.items);
+    if (once.length > 0) finds.once = once;
+    else delete finds.once;
+    if (Object.keys(finds.items).length === 0) delete p.groundFinds[key];
+  }
+  if (Object.keys(p.groundFinds).length === 0) delete p.groundFinds;
+}
+
 /** Pick up a dropped thing from the tile the player stands on: as much as the places and the weight take. */
 function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   const { b, s } = ctx;
@@ -2601,6 +2668,7 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
   if (placeRoom(b, s, itemId) < 1) refuseRoom(ctx, [itemId]);
   if (weightRoom(b, s, itemId) < 1) refuse(TOO_HEAVY);
   const kept = addItem(ctx, itemId, Math.min(n, qty ?? n), false, false);
+  pickFinds(ctx, key, itemId, n, kept);
   if (b.params.liftables[itemId]?.class === 'hand') unloan(p, key, itemId, kept);
   const stock = p.huntStock?.ground[key];
   if (p.huntStock && stock) {
@@ -2730,10 +2798,14 @@ function throwLoose(ctx: Ctx, aim: Tile, requested?: string, power: number = FUL
     const why = whyNoRoom(b, s, flight.rest);
     if (why) refuse(why);
   }
+  const gained = p.outing?.gained[kind] ?? 0;
   if (b.params.liftables[kind]?.class === 'hand') removeItem(ctx, kind, 1, true);
   else delete p.stones!.carry;
   const key = flight.rest ? groundKey(flight.rest) : '';
-  if (flight.rest) placeLoose(b, p, key, kind);
+  if (flight.rest) {
+    placeLoose(b, p, key, kind);
+    markFinds(ctx, kind, gained - (p.outing?.gained[kind] ?? 0), [], key);
+  }
   lendStone(b, p, key, kind, tick);
   ctx.events.push({ e: 'stone_thrown', kind, from: flight.from, touch: flight.touch, at: flight.rest ?? null, ms: b.params.stones.throw_ms });
   busy(ctx, 'throw', b.params.stones.throw_ms);
@@ -2771,7 +2843,10 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   for (const g of goods) {
     // quiet: the drop event below says where the rest went
     const kept = take(ctx, g.item, g.qty, true);
-    if (kept < g.qty) layRest(ctx, g.item, g.qty - kept);
+    if (kept < g.qty) {
+      layRest(ctx, g.item, g.qty - kept);
+      markFinds(ctx, g.item, g.qty - kept);
+    }
   }
   p.carcasses = list.filter((x) => x.id !== carcassId);
   busy(ctx, 'dress', ms);
@@ -2867,6 +2942,9 @@ function spoilHuntStock(ctx: Ctx): void {
       const left = (pile[item] ?? 0) - qty;
       if (left > 0) pile[item] = left;
       else delete pile[item];
+      // the finds spoil first: what is left is hers before it is at stake
+      const finds = p.groundFinds?.[key]?.items;
+      if (finds?.[item]) finds[item] = Math.max(0, finds[item] - qty);
     }
     if (pile && Object.keys(pile).length === 0) delete p.ground![key];
     if (Object.keys(items).length === 0) delete stock.ground[key];
