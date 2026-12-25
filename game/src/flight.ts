@@ -38,8 +38,8 @@ const LOOK = 4;
 const SHORTEST = 0.5;
 /** The longest flight over a drawn line (a fence's feet, a log), art px: a tile and the foot's width, as a jump from standing crosses it. */
 const OVER_LINE = ART_PX + 2 * FOOT_RADIUS;
-/** The longest flight over water one tile wide, art px: two tiles and the foot's width, a little more than her run covers in the air. */
-const OVER_WATER = 2 * ART_PX + 2 * FOOT_RADIUS;
+/** The longest flight over water one tile wide, art px: two tiles and a half, from the near tile's far edge to the far tile's middle. */
+const OVER_WATER = 2.5 * ART_PX;
 
 const tileOf = (p: Point): Tile => [Math.floor(p[0] / ART_PX), Math.floor(p[1] / ART_PX)];
 
@@ -75,6 +75,8 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
   const stops = near.filter((d) => d.lean === undefined);
   const sky: Open = (x, y) => (x === start[0] && y === start[1]) || g.air(x, y);
   const open = lineFrom(from, way, sky, stops);
+  // over water the water's drawn edge is flown over as the water is
+  const overWater = lineFrom(from, way, sky, stops.filter((d) => !d.flat));
   const overIt = lineFrom(from, way, sky, []);
   // the line crosses a handful of tiles: each is asked once
   const hops = new Map<string, ReturnType<FlightGround['rule']> | undefined>();
@@ -87,7 +89,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
     const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
     const tile = tileOf(to);
     const hop = hopTo(tile);
-    if (!hop?.ok || !(overLine ? overIt : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
+    if (!hop?.ok || !(overLine ? overIt : hop.across ? overWater : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
     // over the water she is as quick as she must be to reach the far bank in the same time; short of the whole flight the time is cut and never the speed
     return { flight: { from, to, tile, ms: Math.min(air, far / speed) }, across: hop.across };
   };
@@ -108,11 +110,12 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
 
 /**
  * Where a jump from standing sets her down on `tile`, the one the key aims at: straight ahead of her body, a tile on (two over water), or the nearest free place
- * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here, or on
- * from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor beyond a line that the hop to the middle does not cross. With no
- * such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle itself; undefined when that lies on something drawn.
+ * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
+ * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
+ * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
+ * itself, whatever stands on the way there; undefined when that lies on something drawn.
  */
-export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
+export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
   const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
   const whole = tiles * ART_PX;
@@ -122,7 +125,10 @@ export function hopLanding(g: Pick<FlightGround, 'walk' | 'shut' | 'discs'>, fro
   const clear = g.shut(middle[0], middle[1]) ? undefined : middle;
   // a small plant's foot is leaned past, as on a walk
   const stops = near.filter((d) => d.lean === undefined);
-  const ahead = lineFrom(from, way, g.walk, stops);
+  // two tiles are a hop over water: the row she crosses (her body's width may touch two of its tiles) and the water's drawn edge are flown over
+  const between = tiles > 1 ? (x: number, y: number): boolean => (way[0] !== 0 ? x === start[0] + way[0] : y === start[1] + way[1]) : undefined;
+  const over: Open = (x, y, at) => (between?.(x, y) && g.air(x, y)) || g.walk(x, y, at);
+  const ahead = lineFrom(from, way, over, between ? stops.filter((d) => !d.flat) : stops);
   const on = (at: Point): boolean => {
     if (!clear) return false;
     const [dx, dy] = [clear[0] - at[0], clear[1] - at[1]];

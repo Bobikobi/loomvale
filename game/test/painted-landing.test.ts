@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
-import { type BlocksFile, blockFeet, closedRings, insidePolygon } from '../src/painted-blocks';
+import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import type { Facing, GameSession } from '../src/session-surface';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, nearestClearTile, segmentFree, stepOutTile, trunkDiscsOf } from '../src/walking';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -45,7 +45,7 @@ const postFeet = (): readonly Disc[] => {
   return kitFeetOf({ ...whole, instances: {}, camps: {}, map: { ...whole.map, props } }, read, {}, footed)({ state: begun.state, tick: 0 });
 };
 const posts = postFeet();
-const land: Disc[] = [...trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O), ...posts];
+const land: Disc[] = [...landDiscs(O, O)(blocks, [scene, () => scene.feet]), ...posts];
 const mid = (t: number): number => t * ART_PX + ART_PX / 2;
 /** The feet of a list within a jump of a body point: each tile's are picked once. */
 const nearOf = (all: readonly Disc[]) => {
@@ -118,7 +118,7 @@ const tileOf = (x: number, y: number): Tile => [Math.floor(x / ART_PX), Math.flo
 const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACING)[number]): readonly [number, number] | undefined => {
   const to = aim(tileOf(x, y), facing);
   if (!to) return undefined;
-  return hopLanding({ walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+  return hopLanding({ air: (tx, ty) => stands(tx, ty) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
 };
 
 describe('a jump from standing comes down on free ground', () => {
@@ -174,6 +174,12 @@ describe('a jump from standing comes down on free ground', () => {
       const have = piecesAt(...a);
       return [...piecesAt(...b)].some((p) => have.has(p));
     };
+    /** over water there is no walk between the banks: the jump back from the landing is the way home */
+    const hopsBack = (at: readonly [number, number], to: readonly [number, number], [facing, dx, dy]: (typeof FACING)[number]): boolean => {
+      if (Math.abs(tileOf(...to)[0] - tileOf(...at)[0]) + Math.abs(tileOf(...to)[1] - tileOf(...at)[1]) < 2) return false;
+      const home = lands(walk, to[0], to[1], FACING.find(([f, x, y]) => f !== facing && x === -dx + 0 && y === -dy + 0)!);
+      return home !== undefined && joined(at, home);
+    };
     let places = 0;
     let refusedBefore = 0;
     const from = new Set<string>();
@@ -190,9 +196,9 @@ describe('a jump from standing comes down on free ground', () => {
         const before = aimed && !shut(aimed[0], aimed[1]) ? ([mid(aimed[0]), mid(aimed[1])] as const) : undefined;
         const press = `${x},${y} ${way[0]}`;
         if (to && inBlock(to[0], to[1])) into.push(press);
-        // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall, water or a post
+        // a landing of today's, the middle, is no new one; any other lies a free walk ahead, or a walk from the middle she was set on before: not cut off, not over a wall or a post; over water, the jump back takes her home
         const same = to && before && to[0] === before[0] && to[1] === before[1];
-        if (to && !same && !segmentFree([x, y], to, walk, near(x, y)) && !(before && (segmentFree(to, before, walk, near(x, y)) || joined(before, to)))) cutOff.push(`${press} -> ${to.join()}`);
+        if (to && !same && !segmentFree([x, y], to, walk, near(x, y)) && !(before && (segmentFree(to, before, walk, near(x, y)) || joined(before, to))) && !hopsBack([x, y], to, way)) cutOff.push(`${press} -> ${to.join()}`);
         const ahead = [x + way[1] * ART_PX, y + way[2] * ART_PX] as const;
         if (!stands(...tileOf(...ahead)) || !free(...ahead)) continue;
         if (!before) { refusedBefore++; from.add(`${x},${y}`); }
@@ -218,16 +224,16 @@ describe('a jump from standing comes down on free ground', () => {
       // she stands 3 px short of the tile's edge; only its first 20 px are free
       const near = [125, 96] as const;
       const past = (x: number) => x > 148;
-      expect(hopLanding({ walk: flat, shut: past, discs: [] }, near, [1, 0], [2, 1])).toBeUndefined();
+      expect(hopLanding({ air: () => true, walk: flat, shut: past, discs: [] }, near, [1, 0], [2, 1])).toBeUndefined();
       const but = (x: number, y: number) => past(x) && !(x === 160 && y === 96);
-      expect(hopLanding({ walk: flat, shut: but, discs: [] }, near, [1, 0], [2, 1])).toEqual([160, 96]);
+      expect(hopLanding({ air: () => true, walk: flat, shut: but, discs: [] }, near, [1, 0], [2, 1])).toEqual([160, 96]);
     });
 
     test('a small plant between her and the free ground is no wall, a trunk is', () => {
       const shutMiddle = (x: number, y: number) => x === 160 && y === 96;
       const plant = foot(118, 96, 4, 118);
-      expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [plant] }, from, [1, 0], [2, 1])).toEqual([154, 96]);
-      expect(hopLanding({ walk: flat, shut: shutMiddle, discs: [foot(118, 96, 4)] }, from, [1, 0], [2, 1])).toBeUndefined();
+      expect(hopLanding({ air: () => true, walk: flat, shut: shutMiddle, discs: [plant] }, from, [1, 0], [2, 1])).toEqual([154, 96]);
+      expect(hopLanding({ air: () => true, walk: flat, shut: shutMiddle, discs: [foot(118, 96, 4)] }, from, [1, 0], [2, 1])).toBeUndefined();
     });
   });
 
@@ -271,6 +277,8 @@ describe('a jump on the run obeys the same map as a step', () => {
         expect(far / f.ms, said).toBeGreaterThanOrEqual(speed - 1e-9);
         if (f.ms === air) whole++;
         const crossed = land.some((d) => {
+          // the water's drawn edge is flown over as the water is (jump-water.test.ts)
+          if (d.flat) return false;
           const t = Math.max(0, Math.min(far, (d.x - from[0]) * way[0] + (d.y - from[1]) * way[1]));
           return Math.hypot(from[0] + way[0] * t - d.x, from[1] + way[1] * t - d.y) < d.r + FOOT_RADIUS - 1e-3;
         });
