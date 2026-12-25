@@ -53,7 +53,7 @@ export const DAY: DayNumbers = {
   gather: { lo: 0.04, hi: 1, cut: 0.65 },
   chain: { cell: [34, 22], share: 1, len: 8, slope: 0.45, life: 5, k: 1.6, bright: 3 },
   shore: { reach: 22, every: 10, speed: 2, gap: 37, stands: 0.55, stray: 5, bank: 0.6, k: 0.9, foam: 1.2 },
-  hue: { high: [179.7, 0.64], dusk: { sat: 0.55, turn: 18, most: 12 }, dawn: { sat: 0.66, turn: 55, most: 20 } },
+  hue: { high: [179.7, 0.64], dusk: { sat: 0.55, turn: 18, most: 12 }, dawn: { sat: 0.66, turn: 45, most: 18 } },
   low: { gone: 0.6, red: 0.44 },
 };
 

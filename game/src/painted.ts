@@ -5331,7 +5331,7 @@ export class PaintedMount {
 
   /** The grade the frame is seen through at the minute laid last: the day's own evening when the world has chosen one, else the land's rows. The storm's share is left out: it only dims. */
   private gradeNow(): GradeRow {
-    return gradeAt(this.litGraded ?? (this.rows as readonly GradedRow[]), this.litMinute);
+    return gradeAt(this.litGraded ?? this.rows, this.litMinute);
   }
 
   /** The sun, from the clock: the renderer's far light over the relief, the shadow's colour, and each piece's share of other pieces' shade. */
