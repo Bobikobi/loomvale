@@ -137,6 +137,8 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 **By a burning fire** (24.12, `game/src/fireside.ts`, both doors). On safe ground within 6 tiles of a fire that burns, the night's music plays at 0.3 of its level, no whisper comes, no eyes open within those 6 tiles, and a wolf that only keeps its post has no prowl layer and does not silence the crickets. A hunt, a strike at the wolf, a step off the safe ground or the fire's end gives it all back: the prowl and the silence within about a second, the music in about 1.5.
 
+**Thunder is a recording** (26.12, `game/src/audio/thunder.ts`, both doors). `THUNDER_TAKES` is the table of takes, one row a file: overhead (up to 700 m) the sky tears, near (to 1300 m) it claps and rolls, farther it only rolls. A strike draws from its own distance, never the take heard last; with too few takes it borrows the one beside it, and the distance makes it quieter and duller. The delay after the flash is the distance over the speed of sound, as before. The files are asked for when a storm is charged, and until they have come a strike is silent. Inside a house it is the same thunder through the walls.
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |
