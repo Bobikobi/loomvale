@@ -1,4 +1,4 @@
-import { CUT_SIDES, cutSideCrosses } from '../src/see-cut-side';
+import { CUT_SIDES, cutSideCrosses, drawnBody } from '../src/see-cut-side';
 /**
  * Whoever stands with her soles below a thing's drawn foot is drawn before it. Every place she can reach on the painted valley is walked, her sort row is worked out by the game's own rules
  * (`behindTrunk`, `beforePiece`), and a thing whose pixels cover her there although it stands north of her soles is a find. One cause is counted here: the pull of a NEIGHBOUR's foot. A foot
@@ -351,6 +351,7 @@ test('RIG straight sides over her', () => {
   let places = 0;
   let overAny = 0;
   const ends = new Map<string, [number, number, number, string[]]>();
+  const missed = new Map<string, number>();
   const hits: { id: string; at: [number, number]; run: number; share: number; col: number }[] = [];
   while (queue.length) {
     const [bx, by] = queue.pop()!;
@@ -402,8 +403,10 @@ test('RIG straight sides over her', () => {
         const foot = row - 1;
         const pts = PTS.map(([dx, up]): [number, number] => [x + dx, foot - up]);
         const n = pts.filter(([px, py]) => { const [a, b] = [Math.floor(px - th.x0), Math.floor(py - th.y0)]; return a >= 0 && b >= 0 && a < th.w && b < th.h && th.solid(a, b); }).length;
-        const crosses = cutSideCrosses(listed, pointBox(pts), th.x0, th.y0, th.w, 1);
-        const opens = n >= 2 && crosses;
+        const crosses = cutSideCrosses(listed, drawnBody(x, soles, 1, 1), th.x0, th.y0, th.w, 1);
+        const before = n >= 2 && cutSideCrosses(listed, pointBox(pts), th.x0, th.y0, th.w, 1);
+        const opens = crosses;
+        if (edge && !before) missed.set(id, (missed.get(id) ?? 0) + 1);
         const why = `rows ${best.run} col ${best.col - HALF - 1} foot ${foot - soles} n ${n} ${crosses}`;
         e[0]++;
         if (edge) e[1]++;
@@ -415,6 +418,7 @@ test('RIG straight sides over her', () => {
     if (best && best.run >= RUN) hits.push({ id: beside(x, soles)[best.t - 1]!.id, at: [x, soles], run: best.run, share, col: best.col });
   }
   console.log(`RIG places ${places}, something over her at ${overAny}, a straight side of ${RUN} px or more at ${hits.length}; of those under 0.55 covered ${hits.filter((h) => h.share < 0.55).length}`);
+  console.log(`RIG missed at e230b460e ${JSON.stringify([...missed])}`);
   for (const [id, e] of ends) console.log(`RIG listed ${id}: straight ${e[0]}, on the box side ${e[1]}, still whole with the mend ${e[2]} ${e[3].join(' | ')}`);
   for (const min of [12, 16, 20, 24, 30]) console.log(`RIG run >= ${min}: ${hits.filter((h) => h.run >= min).length}, not hidden ${hits.filter((h) => h.run >= min && h.share < 0.55).length}`);
   const by = new Map<string, { n: number; clear: number; run: number; at: [number, number] }>();
