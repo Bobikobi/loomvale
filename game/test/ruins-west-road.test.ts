@@ -38,10 +38,11 @@ function footIn(ref: string): Foot {
 
 const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
 if (!started.ok) throw new Error(started.error);
+const newcomer = started.state;
 
 /** The ground about the ruins' west side; `shut`: with the nook's line. */
 function ground(shut: boolean, restored: string[]) {
-  const state = { ...started.state, player: { ...started.state.player, restored } };
+  const state = { ...newcomer, player: { ...newcomer.player, restored } };
   const walkable = makeWalkable(b, true);
   const s = { tick: 0, pos: [23, 11] as [number, number], state };
   const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), s, x, y, from, true);
