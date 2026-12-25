@@ -31,9 +31,6 @@ const ROUND = 8;
 /** one texel of the still water's field, art px */
 const TEXEL = 4;
 
-/** Under the river bridge's arch: the parapet of #2048 shuts it, and then this list goes. */
-const UNDER_THE_ARCH = ['528,424', '528,428'];
-
 /** Soles, on a 4 px grid, with water colour over half the ground round them and none of the field's water there: teal, clearly more blue and green than red. */
 async function painted(): Promise<[number, number][]> {
   const { width: w, height: h } = scene;
@@ -60,7 +57,7 @@ async function painted(): Promise<[number, number][]> {
 
 test('no sole stands in water painted into the ground where the still water has none, and without the reeds’ line it does', async () => {
   const water = await painted();
-  const stands = (discs: readonly Disc[]): string[] => water.filter(([x, y]) => boxFree(x + ART_PX, y - SOLE_DRAWN + ART_PX, open, discs)).map(String).filter((at) => !UNDER_THE_ARCH.includes(at));
+  const stands = (discs: readonly Disc[]): string[] => water.filter(([x, y]) => boxFree(x + ART_PX, y - SOLE_DRAWN + ART_PX, open, discs)).map(String);
   expect(stands(land(blocks.lines)), 'look at these places: a thing of water colour, or water that needs a line').toEqual([]);
   expect(stands(land(blocks.lines.filter((l) => l.id !== 'reeds-river'))).length).toBeGreaterThan(2);
 }, 60_000);
