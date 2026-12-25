@@ -1,0 +1,86 @@
+{
+  "id": "trial-ground-things-20261225T234600-505f",
+  "kind": "stills",
+  "ref": "trial/ground-things",
+  "sha": "5374900ba42a35b1ae617fd32e7b16ff112e90bc",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "bank-noon-t",
+        "at": [
+          7,
+          8
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "bank-noon-a",
+        "at": [
+          7,
+          8
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=a"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "bank-noon-b",
+        "at": [
+          7,
+          8
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=b"
+        ],
+        "hold": [],
+        "moving": false
+      }
+    ]
+  }
+}
