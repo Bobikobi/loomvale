@@ -123,7 +123,7 @@ describe('the lake by day', () => {
     }
   });
 
-  test('brings no uniform and no texture of its own', () => {
+  test('the cover and the body declare no uniform and no texture: the one value of the hour is uDay', () => {
     const own = dayCover(DAY, RIM) + dayBody(DAY, THING);
     expect(own).not.toContain('uniform');
     expect([...own.matchAll(/texture2D\((\w+)/g)].map((m) => m[1])).toEqual(['uPlate']);
