@@ -85,6 +85,8 @@ export interface TrailRules {
 export interface LegRules {
   /** each wisp's root and its end, art px to a side of the pelvis' middle, and its length as a share of the body's height */
   wisps: readonly (readonly [number, number, number])[];
+  /** the same for a body that comes down the screen, whose legs hide more of them */
+  toward: readonly (readonly [number, number, number])[];
   links: number;
   /** art px across at the root and at the end */
   across: readonly [number, number];
@@ -171,7 +173,7 @@ export const SMOKE: AirRules = {
   // four between the ribs, from the collar down, and one from the pelvis
   trail: { at: [0.72, 0.66, 0.55, 0.5, 0.41], toward: [0.54, 0.51, 0.48, 0.45, 0.42], links: 5, gaps: true, lag: [68, 124, 84, 108, 60], tall: 0.3, droop: 5, lean: 2, hang: 5, gather: 0.8, rest: 0.8, root: 4, across: [2.6, 1.4], dark: [0.68, 0], upright: 0.75, wave: 1500, bend: 1.8, breath: 0.2, root_ms: 90 },
   // three behind the legs, from the pelvis to about the knee, of three lengths: one length read as a skirt
-  legs: { wisps: [[-3.4, -4.6, 0.33], [0.3, -0.6, 0.27], [3.2, 4.2, 0.22]], links: 5, across: [5.4, 2], dark: [1, 0.12], wave: 1300, bend: 1.8, breath: 0.15, turn: 70 },
+  legs: { wisps: [[-3.4, -4.6, 0.33], [0.3, -0.6, 0.27], [3.2, 4.2, 0.22]], toward: [[-3.8, -6, 0.36], [0.3, -0.6, 0.27], [3.7, 5.6, 0.31]], links: 5, across: [5.4, 2], dark: [1, 0.12], wave: 1300, bend: 1.8, breath: 0.15, turn: 70 },
 };
 
 /** The elf's halo is the light itself, glowing a little (the owner, 24.12): brightest at her body and falling off evenly, moving slowly and always, with no puff to be seen; nothing of it by day. */
@@ -358,6 +360,8 @@ export class SmokeFlight {
   /** the puffs behind the body, which hang between its legs when it goes up or down the screen, and how far they do so now, 0 to 1 */
   private readonly behind: Uint8Array;
   private low = 0;
+  /** and how far they hang as they do on a body that comes down the screen, 0 to 1 */
+  private coming = 0;
   /** each puff's age, 0 to 1, and where it was born, from the body's place then, world px */
   readonly age: Float32Array;
   readonly bornX: Float32Array;
@@ -446,7 +450,10 @@ export class SmokeFlight {
     if (R.trail) this.stepTrails(R.trail, now, points, ox, oy, sx, sy, art, fresh ? 1 : 1 - Math.exp(-dt / R.trail.root_ms), aside, pace);
     if (R.trail && R.legs) {
       const want = aside < 0.5 ? pace : 0;
-      this.low = fresh ? want : want + (this.low - want) * Math.exp(-dt / R.legs.turn);
+      const kept = fresh ? 0 : Math.exp(-dt / R.legs.turn);
+      this.low = want + (this.low - want) * kept;
+      const down = this.vy > 0 ? 1 : 0;
+      this.coming = down + (this.coming - down) * kept;
       this.stepLegs(R.legs, now, tall, art);
     }
   }
@@ -465,7 +472,11 @@ export class SmokeFlight {
         this.shade[i] = this.shade[i]! * (wisps ? 0 : seen);
         continue;
       }
-      const [side, end, share] = L.wisps[j]!;
+      const from = L.wisps[j]!;
+      const to = L.toward[j]!;
+      const side = from[0] + (to[0] - from[0]) * this.coming;
+      const end = from[1] + (to[1] - from[1]) * this.coming;
+      const share = from[2] + (to[2] - from[2]) * this.coming;
       const wave = now / L.wave + j * 0.37;
       const long = share * tall * (1 - L.breath + L.breath * Math.sin(wave * Math.PI * 2));
       const k = n % L.links;

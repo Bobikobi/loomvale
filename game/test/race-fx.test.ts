@@ -211,8 +211,8 @@ describe('the skeleton smoke', () => {
         expect(seen.length).toBe(SMOKE.legs!.wisps.length * SMOKE.legs!.links);
         for (const i of seen) {
           expect(up(f, i)).toBeLessThan(0.5);
-          expect(up(f, i)).toBeGreaterThan(0.05);
-          expect(Math.abs(f.x[i]! * 4)).toBeLessThan(8);
+          expect(up(f, i)).toBeGreaterThan(0.02);
+          expect(Math.abs(f.x[i]! * 4)).toBeLessThan(vy > 0 ? 9 : 8);
         }
       });
     }
