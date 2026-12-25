@@ -153,6 +153,28 @@ export function motePocket(b: Bundle, id: string): boolean {
   return set.has(id);
 }
 
+/** The spots of a wake pocket's `ground`, the tools its file lays on the ground: read from the content once a bundle, not per frame. */
+const GROUND_SPOTS = new WeakMap<Bundle, Map<string, readonly { id: string; item: string }[]>>();
+function groundSpots(b: Bundle, pocket: string): readonly { id: string; item: string }[] {
+  let byPocket = GROUND_SPOTS.get(b);
+  if (!byPocket) GROUND_SPOTS.set(b, (byPocket = new Map()));
+  let spots = byPocket.get(pocket);
+  if (!spots) {
+    const all = Object.keys(b.instances).filter((id) => byHand(b, id) && b.treasures[b.instances[id]!.source]!.pocket === pocket);
+    spots = (b.pockets[pocket]?.ground ?? []).flatMap(({ item }) => {
+      const id = all.find((spot) => b.treasures[b.instances[spot]!.source]!.finds.some((f) => f.item === item));
+      return id === undefined ? [] : [{ id, item }];
+    });
+    byPocket.set(pocket, spots);
+  }
+  return spots;
+}
+
+/** A start's own tools that still lie on the ground, not yet picked up. Each carries a star of its own by day and by dark, and the tracker names them. */
+export function toolsLying(b: Bundle, s: PublicState): readonly { id: string; item: string }[] {
+  return groundSpots(b, s.player.pocket).filter((t) => spotOpen(b, s, t.id));
+}
+
 /**
  * The find the mote leads to, or none. By day: the first find picked up by hand that lies in the mist. By dark, for a start the mote belongs to (`motePocket`),
  * also the nearest one she can see that lies clear of the mist, and of the two the nearer: without a light a find at her feet can hardly be made out.

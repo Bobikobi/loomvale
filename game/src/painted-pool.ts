@@ -26,10 +26,10 @@ import { type TexelBox, boxRound } from './light-box';
 import { PoolGl, flatTiles, poolRendererOf } from './pool-gl';
 import { type BoxCard, BoxGl, cardOf } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
-import { type HerLight, type HerSun, herSuns } from './her-shadow';
+import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue } from './light';
-import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
+import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
@@ -729,9 +729,12 @@ export class PaintedPool {
   /** The shades caster `cs` throws from the lights `pl` (pieceLights), its raster laid. */
   private pieceShades(ct: CasterTex, cs: PoolCaster, pl: readonly HerLight[], blur: number): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
+    // a plant narrower than a footprint is deep (a tiny bush) sweeps each of its rows as deep as that row is wide: laid as a block it was a dark square on the ground (#1204)
+    const wide = cs.view.bw * ART;
+    const small = wide < HER_SHADOW.depth && !cs.built;
     // its height, feet to top, in world px: how far a light's height throws it (her-shadow.ts heightLength)
-    const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART);
-    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', cs.rise ? -cs.rise : 0, cs.roots);
+    const ps = herSuns(cs.view.groundX ?? cs.view.bx + cs.view.bw / 2, cs.view.footY, pl, 1, Math.max(1, casterShadeHeight(cs.view, r.foot, r.y, r.h)) / ART, wide);
+    return this.herShadesOf(ct, ps, blur, false, cs.view.groundX === undefined ? undefined : r.foot, cs.rest === 'round', cs.rise ? -cs.rise : 0, cs.roots, small);
   }
 
   /** Light `k`'s box, filled again only when its place, reach, gain or the shades in it (`own`) changed; `standing` the land's mask when the pieces take the light by their facing. */
@@ -1019,9 +1022,12 @@ export class PaintedPool {
         let ct: CasterTex | undefined;
         // the shades its feet stand in (read from where it stands, as rasterCaster lays it), and their part of its key; never its own
         const v = cs.view;
-        const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART) + 1, foot: Math.round((v.footY - landOy) * ART) };
+        const at = { x: Math.floor((v.bx - landOx) * ART), w: Math.ceil(v.bw * ART) + 1, foot: Math.round((v.footY - landOy) * ART), sole: v.sole };
         const on = shades.filter((e) => e.of !== c && standsIn(at, e.sh));
-        const shadeKey = on.length ? `;s${on.map((e) => `${e.li}:${e.key}`).join('+')}` : '';
+        // her standing sheet can come in under the same frame: the raster kept for it takes the new soles, and the shades' part of the key names them
+        const kept = this.casterTex[slots[c]!]?.raster;
+        if (kept) kept.sole = v.sole;
+        const shadeKey = on.length ? `;s${v.sole === undefined ? '' : `${v.sole}/`}${on.map((e) => `${e.li}:${e.key}`).join('+')}` : '';
         if (cs.steady && steady) {
           const had = this.casterTex[slots[c]!];
           const baseKey = casterKey(cs.key, cs.view, undefined, ART, landOx, landOy);
@@ -1279,7 +1285,7 @@ export class PaintedPool {
   }
 
   /** Her shadows on the land's grid, one per sun that has its light's box (pool-casters.ts herShade), kept by her place and frame, the sun and the blur: a flame's step casts none again. */
-  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false, groundFoot?: number, round = false, drop = 0, oval = false): { li: number; key: string; sh: HerShade }[] {
+  private herShadesOf(ct: CasterTex, suns: readonly HerSun[], blur: number, mine = false, groundFoot?: number, round = false, drop = 0, oval = false, small = false): { li: number; key: string; sh: HerShade }[] {
     const r = ct.raster!;
     const out: { li: number; key: string; sh: HerShade }[] = [];
     // the body's mask as herShade reads it, and its hash, once for every sun of this call
@@ -1316,7 +1322,7 @@ export class PaintedPool {
             if (head !== undefined) ct.hashOf = { head, n: r.w * r.h, count: r.count, text: hash };
           }
         }
-        const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0};${blur}${round ? ';round' : ''}${oval ? ';oval' : ''}`;
+        const shape = `${hash};${r.lying ? 1 : 0};g${groundFoot === undefined ? 'u' : groundFoot - r.y};${sun.sx},${sun.sy},${sun.length},${sun.alpha},${sun.thick ?? 0},${sun.soft ? 1 : 0},${sun.up ? 1 : 0}${sun.heel ? ',heel' : ''};${blur}${round ? ';round' : ''}${oval ? ';oval' : ''}${small ? ';small' : ''}`;
         const had = this.herShapes.get(shape);
         const n = r.w * r.h;
         // the same body (its slot) in the same frame and bounds as the shape was made from has the same mask: not read again, but by the proof rig's check below
@@ -1325,12 +1331,12 @@ export class PaintedPool {
           this.counters.herReuse++;
           // a proof rig's check: made again, it must be the shadow held, texel by texel
           if (this.verifyKeep) {
-            const again = herShade(r, sun, mask, blur, groundFoot, round, oval);
+            const again = herShade(r, sun, mask, blur, groundFoot, round, oval, small);
             this.counters.shapeChecked++;
             if (!!again !== !!sh || (again && sh && (again.x !== sh.x || again.y !== sh.y || again.w !== sh.w || again.h !== sh.h || again.s.some((v, i) => v !== sh!.s[i])))) this.counters.shapeWrong++;
           }
         } else {
-          sh = herShade(r, sun, mask, blur, groundFoot, round, oval);
+          sh = herShade(r, sun, mask, blur, groundFoot, round, oval, small);
           this.counters.herCast++;
           if (mine) this.counters.herCastHer++;
           if (this.herShapes.size >= SHADES_KEPT) this.herShapes.delete(this.herShapes.keys().next().value!);
@@ -1586,8 +1592,8 @@ export class PaintedPool {
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
-    // a painted piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf), read before covers take their pixels out
-    const rim = cs.maps.full && !this.noRim ? (this.rim = rimOf(r, this.rim)) : undefined;
+    // a built piece's rim is the painting's ground the cut kept round it: it keeps the ground's light (pool-casters.ts rimOf; a plant has none, hasRim), read before covers take their pixels out
+    const rim = this.rimmed(cs) ? (this.rim = rimOf(r, this.rim)) : undefined;
     // a check counts the texels the covers take off a piece's rim: the CPU leaves the rim clear, so the GPU's own texels are the covers' less those
     const pre = gpu && rim && cs.covers?.length ? r.mask.slice(0, r.w * r.h) : undefined;
     let gone = this.coverBody(ct, r, cs, place, lightsKey, landOx, landOy, baseKey);
@@ -1602,6 +1608,11 @@ export class PaintedPool {
     ct.tex.refresh();
     if (gpu) this.gpuBodyCheck(gpu.px, r, out, ct.w, gone);
     return ct;
+  }
+
+  /** Whether caster `cs` keeps the ground's light on its rim: asked by the CPU's fill, the card's and the name of what was checked. */
+  private rimmed(cs: PoolCaster): boolean {
+    return !this.noRim && hasRim(cs.maps, cs.built);
   }
 
   /** The caster colour tables last made for each light's gain, kept while the gain is the same three numbers (a steady piece's lights hold still; a flame's do not). */
@@ -1668,7 +1679,7 @@ export class PaintedPool {
       const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
         twin: cs.lift,
         built: cs.built,
-        rim: cs.maps.full === true && !this.noRim,
+        rim: this.rimmed(cs),
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,
         flameBase: this.flame,
@@ -1678,7 +1689,7 @@ export class PaintedPool {
       this.counters.gpuFill++;
       this.counters.gpuMs += performance.now() - t0;
       const kind = [
-        cs.maps.full && !this.noRim ? 'rim' : '',
+        this.rimmed(cs) ? 'rim' : '',
         cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
         ownAt >= 0 ? 'glass' : '',

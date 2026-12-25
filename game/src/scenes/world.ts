@@ -86,7 +86,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { shutTiles } from '../painted-wild';
+import { crownTiles, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -98,7 +98,7 @@ import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
-import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteAt, moteBeside, moteFind } from '../mist';
+import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteAt, moteBeside, moteFind, toolsLying } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
@@ -164,7 +164,9 @@ import { peekOnStep, type Tile } from '../peek';
 import { MazePeek } from './peek';
 import { GradePass, installGrade } from '../painted-grade';
 import { gradeAt } from '../grade-shader';
-import { rainAnswer } from '../air';
+import { HAZE, morningHaze } from '../morning-haze';
+import { dayGloom, stormGrade, stormShare } from '../storm-light';
+import { gloomShare, rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { eveningShows } from '../evening';
 import { RealDate } from '../real-date';
@@ -632,6 +634,8 @@ export class WorldScene extends Phaser.Scene {
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the explorer's mote of light: leads through the mist to a find picked up by hand */
   private mote: Phaser.GameObjects.Image | undefined;
+  /** the stars over the start's own tools while they lie on the ground, by spot */
+  private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
   private veil!: Phaser.GameObjects.Container;
   /** the player's shape in the stencil that keeps the haze and the frame off the player, a copy of every frame */
@@ -646,7 +650,7 @@ export class WorldScene extends Phaser.Scene {
   private flies!: Emitter;
   private butterflies: Emitter | undefined;
   private leaves: Emitter | undefined;
-  /** the pack's effects (effects.ts): a spark on a hit, a starburst on a bite, dust on a landing, the camp fire's flame */
+  /** the pack's effects (effects.ts): a spark on a hit, a starburst on a critical blow, dust on a landing, the camp fire's flame */
   effects!: EffectLayer;
   private fightWords!: FightWordLayer;
   /** the small health bar under each fighting creature, with its number (#866) */
@@ -711,10 +715,16 @@ export class WorldScene extends Phaser.Scene {
   private cloudForce: number | null = null;
   /** a day's weather picked by `?debug&sky=clear|rain|fog`, for a still or a test; unset in play */
   private skyForce: WeatherName | null = null;
+  /** a dark storm held by a still, a test or a measure by `?debug&sky=rain&gloom=0..1`; a measure moves it from 0 to 1 by this field; unset in play */
+  private gloomForce: number | null = null;
   /** the rain (issue 581): its streaks, each landing's marks over the tiles it answers, the cool light, and how heavy it falls now */
   private rainDrops: Emitter | undefined;
   private rainMarks: { kind: Landing; zone: TileZone; emitter: Emitter }[] = [];
   private rainTiles = new Map<Landing, number[]>();
+  /** the share a dark storm by day lights the lamps, the windows and the fires with (storm-light.ts stormShare) */
+  private stormLamps = 0;
+  /** a dark storm is coming by day and no lamp burns for it yet: their first step is made ahead (preparePools) */
+  private stormAhead = false;
   private rainWash: Phaser.GameObjects.Rectangle | undefined;
   private rainNow = -1;
   /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
@@ -1127,12 +1137,16 @@ export class WorldScene extends Phaser.Scene {
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
-      } : undefined);
+      } : undefined,
+      app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined);
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
-      if (this.built) this.cutPlayer();
+      if (!this.built) return;
+      this.cutPlayer();
+      // every move and pose of the update is done, and the display list is not yet sorted: a flash is laid on its body again
+      this.effects.settle(this.time.now);
     });
     const syncTwins = (): void => {
       if (!this.built) return;
@@ -2170,7 +2184,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Whether a fire's light falls on the ground now (light.ts GATES.fire), from 16:30: the night's strength passes the 0.15 a fire's other pieces wait for only at 19:18. */
   private fireHour(s: GameSession): boolean {
-    return poolAt(minuteOfDay(this.b, s.tick), 'fire') > 0;
+    return poolAt(minuteOfDay(this.b, s.tick), 'fire', this.stormLamps) > 0;
   }
 
   /** the fires fireCasts lit, so it takes back only its own lighting */
@@ -2182,8 +2196,8 @@ export class WorldScene extends Phaser.Scene {
     const over = this.fireNightDepth();
     // a kit lamp's post takes the hour at night like the painted lamps and a fire's ring: its sheet is a light (`emissive`), so it stood at its drawn colours at midnight and its
     // own lamp lifted it again over its whole shaft (148,84,44 low on the shaft at 22:30 against 103,74,47 at noon; the manager's Q5, 14.12). Lit by the hour, its own light falls
-    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before. `hold=nokitpost`: the measure's before
-    const posts = this.night > 0.15 && !app.painted?.hold.has('nokitpost');
+    // off from the glass as on the painted posts and only the glass (the sheet's emissive mask) shows as drawn. By day it shows as drawn, as before, but for a dark storm (storm-light.ts): from its first step, so the pool's prepared frames hold the posts too. `hold=nokitpost`: the measure's before
+    const posts = (this.night > 0.15 || this.stormLamps > 0 || this.stormAhead) && !app.painted?.hold.has('nokitpost');
     for (const spr of this.lampPosts) this.fireCasts(spr, posts);
     // the camp's built fire stands over the pool at night as the map's fires do, unless the pool lights it by its map (fireCasts)
     const nightOver = this.night > 0.15 && over !== DEPTH.shade;
@@ -3121,6 +3135,8 @@ export class WorldScene extends Phaser.Scene {
       if (Number.isInteger(asked) && asked >= 0 && asked < CLOUD_BUCKETS.length) this.cloudForce = asked;
       const sky = new URLSearchParams(location.search).get('sky');
       if (sky === 'clear' || sky === 'rain' || sky === 'fog') this.skyForce = sky;
+      const gloom = new URLSearchParams(location.search).get('gloom');
+      if (gloom !== null && Number(gloom) >= 0 && Number(gloom) <= 1) this.gloomForce = Number(gloom);
     }
     // three by three copies of one patch: a tile sprite drew its overlapping edge twice and doubled the shade
     for (let j = 0; j < 3; j++) {
@@ -3334,6 +3350,15 @@ export class WorldScene extends Phaser.Scene {
     return this.gradeRows;
   }
 
+  /** how much of the morning haze there is now, 0 to 1: its specks (painted-air.ts) */
+  get hazeShare(): number {
+    return this.haze / HAZE.top;
+  }
+
+  /** the morning haze's strength (morning-haze.ts), and the minute and the day's word it was read for */
+  private haze = 0;
+  private hazeMinute = -1;
+  private hazeWord: WeatherName | undefined;
   /** The grade of the hour now, and where the figure stands in the frame, every frame; `hold=grade` is the engine's own colour (painted-grade.ts). */
   private stepGrade(): void {
     const g = this.grade;
@@ -3341,8 +3366,15 @@ export class WorldScene extends Phaser.Scene {
     if (!g || !m) return;
     const cam = this.cameras.main;
     const rows = (this.gradeRows ??= lightRowsOf(m.scene) as GradedRow[]);
-    const row = m.hold.has('grade') ? undefined : gradeAt(rows, Math.floor(m.minuteNow()));
+    const row = m.hold.has('grade') ? undefined : stormGrade(gradeAt(rows, Math.floor(m.minuteNow())), m.storm);
     if (!row) return g.set({ ...g.grade, k: 0 }, 0.5, 0.5, 1);
+    const minute = Math.floor(m.minuteNow());
+    if (minute !== this.hazeMinute || this.air.word !== this.hazeWord) {
+      this.hazeMinute = minute;
+      this.hazeWord = this.air.word;
+      this.haze = morningHaze(this.air.word, minute);
+    }
+    g.haze = this.room ? 0 : this.haze;
     const v = cam.worldView;
     g.set(row, (this.player.x - v.x) / v.width, 1 - (this.player.y - v.y) / v.height, cam.width / cam.height);
   }
@@ -3923,9 +3955,9 @@ export class WorldScene extends Phaser.Scene {
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
       const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
-        // the walk's pose stays on screen at least MIN_POSE_HOLD_MS (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose
+        // the walk's pose stays on screen at least its sheet's hold, MIN_POSE_HOLD_MS for a sheet that names none (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose; a slow walk holds only by a sheet that names a hold
         let frame = found.frame;
-        if (this.gaitNow === 'walk' && !this.walkOld() && walked === this.body.walked) {
+        if ((this.gaitNow === 'walk' || (this.gaitNow === 'slow_walk' && found.holdMs !== undefined)) && !this.walkOld() && walked === this.body.walked) {
           const held = holdPose(this.poseSeen, found, this.time.now);
           frame = held.frame;
           this.poseSeen = held.seen;
@@ -4424,7 +4456,11 @@ export class WorldScene extends Phaser.Scene {
     this.placeMote(s, clears, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
-    this.wild?.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false }, s.tick, this.time.now);
+    if (this.wild) {
+      // the air is read on a slower beat, after this: animals met for the first time, or after a night slept through, are where the weather of now has them, not the last one read
+      if (this.wild.behind(s.tick)) this.air.read(s, this.skyForce, this.cloudForce);
+      this.wild.update(s.state, { face: DIRS[s.facing], gait: this.gaitNow, asleep: false, rain: Math.round(this.air.now.rain * 1000) }, s.tick, this.time.now);
+    }
     this.refreshIn -= real;
     if (this.refreshIn <= 0) {
       this.refreshIn = 250;
@@ -5138,10 +5174,10 @@ export class WorldScene extends Phaser.Scene {
     else this.faceFrame();
   }
 
-  /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a bite or a critical blow. Motion only. */
+  /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a critical blow. Motion only. */
   private fightEffects(events: readonly GameEvent[]): void {
     if (!RICH.motion || !this.session) return;
-    for (const spawn of spawnsOf(events, this.session.pos)) {
+    for (const spawn of spawnsOf(events)) {
       const spr = this.effects.playSpawn(spawn, this.time.now, app.painted ? this.overBodies((spawn.tile[1] + 1) * T) : undefined, app.painted ? LAY_PAINTED : LAY);
       if (app.painted) glowsInPainted(spr);
     }
@@ -5628,29 +5664,59 @@ export class WorldScene extends Phaser.Scene {
    * beyond lies hidden, so a mote of light stands on the way to it, at the pocket's edge from where the character is,
    * and at the find once it is near: on it at the classic scale, at its top right edge on a painted land. Gone once the find is taken, or, by day, when the find stands in the clear;
    * by dark it also marks the nearest find she can see in the clear (`moteFind`), for the same start.
+   * The start's own tools have stars of their own (`placeToolStars`).
    */
   private placeMote(s: GameSession, clears: Clear[], time: number): void {
+    const tools = this.placeToolStars(s, time);
     let want: { x: number; y: number } | undefined;
     if (attrAt(this.b, s.state, 'senses') > 0) {
-      const find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id));
-      const inst = find && this.b.instances[find.id];
+      // a tool with a star of its own is not marked twice
+      const find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id) && !tools.has(id));
       // a find in the clear is one she sees: the mote stands at it, never on the way
-      if (inst) want = moteAt(s.pos, [inst.x, inst.y], find.clear ? Infinity : (clears[0]?.r ?? 5), app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : undefined);
+      if (find) want = this.starAt(s, find.id, find.clear ? Infinity : (clears[0]?.r ?? 5));
     }
     if (!want) {
       this.mote?.setVisible(false);
       return;
     }
-    if (!this.mote) {
-      makeSensesTextures(this);
-      // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
-      this.mote = app.painted
-        ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
-        : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+    this.mote ??= this.makeStar();
+    this.showStar(this.mote, want, time);
+  }
+
+  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots. */
+  private placeToolStars(s: GameSession, time: number): ReadonlySet<string> {
+    const lying = new Set(toolsLying(this.b, s.state).map((t) => t.id));
+    for (const [id, star] of this.toolStars) if (!lying.has(id)) star.setVisible(false);
+    for (const id of lying) {
+      const want = this.starAt(s, id, Infinity);
+      if (!want) continue;
+      let star = this.toolStars.get(id);
+      if (!star) this.toolStars.set(id, (star = this.makeStar()));
+      this.showStar(star, want, time);
     }
-    if (app.painted) want = { x: Math.round(want.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(want.y * ART_PX - MOTE_ART_PX / 2) / ART_PX };
-    // the twinkle is slow and small: a sign, not an alarm
-    this.mote.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? 0.7 + 0.3 * Math.sin(time / 380) : 1);
+    return lying;
+  }
+
+  /** Where the star of a find stands, in tiles: at the find, or on the way to one farther than `reach` (`moteAt`). */
+  private starAt(s: GameSession, id: string, reach: number): { x: number; y: number } | undefined {
+    const inst = this.b.instances[id];
+    if (!inst) return undefined;
+    return moteAt(s.pos, [inst.x, inst.y], reach, app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : undefined);
+  }
+
+  private makeStar(): Phaser.GameObjects.Image {
+    makeSensesTextures(this);
+    // on a painted land drawn at the art pixel, on its grid; at the classic scale the 5 x 5 glint
+    return app.painted
+      ? this.add.image(0, 0, 'senses-mote').setOrigin(0).setDepth(DEPTH.motes).setScale(T / ART_PX)
+      : this.add.image(0, 0, 'senses-glint').setDepth(DEPTH.motes).setScale(2);
+  }
+
+  private showStar(star: Phaser.GameObjects.Image, at: { x: number; y: number }, time: number): void {
+    const want = app.painted ? { x: Math.round(at.x * ART_PX - MOTE_ART_PX / 2) / ART_PX, y: Math.round(at.y * ART_PX - MOTE_ART_PX / 2) / ART_PX } : at;
+    // the twinkle is slow and small: a sign, not an alarm. By day it keeps over 0.75, or the star reads as one more daisy; in the dark it dips to 0.4
+    const low = 0.75 - 0.35 * this.night;
+    star.setPosition(want.x * T, want.y * T).setVisible(true).setAlpha(RICH.motion ? (1 + low) / 2 + ((1 - low) / 2) * Math.sin(time / 380) : 1);
   }
 
   /**
@@ -5711,13 +5777,16 @@ export class WorldScene extends Phaser.Scene {
     // the day's own sky: clear on some days, one cloud on others, heavy on a few
     const day = Math.floor(s.tick / this.b.params.day_length_ms);
     // and the region's weather over it (issue 581): under rain or fog the whole sky is cloud, drawn as one even light
-    const air = this.air.read(s, this.skyForce, this.cloudForce);
+    const air = this.air.read(s, this.skyForce, this.cloudForce, this.gloomForce);
     const sky = this.air.word;
     const k = cloudBucket(air.cloud);
     this.cloudDay = k;
     this.overcast = isOvercast(air.light);
     // the painted land takes the day's sky too: under rain or fog its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
-    app.painted?.setSky(air.light, k > 0);
+    app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night));
+    this.stormLamps = stormShare(air.gloom, this.night);
+    this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
+    if (this.light) this.light.storm = this.stormLamps;
     if (day !== this.eveningDay || sky !== this.eveningSky || k !== this.eveningCloud) this.chooseEvening(s, day, sky, k, minute);
     // the patch comes to the clouds once it is baked; until then they stay hidden rather than show another weight of sky
     if (k > 0 && this.cloudShown !== k) {
@@ -5852,13 +5921,13 @@ export class WorldScene extends Phaser.Scene {
   /** What a window looks out on now: the hour, the day's sky as `shadeFor` reads it, and the valley's mist over the ground before the house of `npcId`. A minute's step, and the rain in twentieths, so a window is not worked out anew each frame. */
   outsideNow(s: GameSession, npcId?: string): Outside {
     const minute = Math.floor(minuteOfDay(this.b, s.tick));
-    const air = this.air.read(s, this.skyForce, this.cloudForce);
+    const air = this.air.read(s, this.skyForce, this.cloudForce, this.gloomForce);
     const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     const [x, y] = door ?? s.pos;
     const { width, height } = this.b.map;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
@@ -6444,7 +6513,7 @@ export class WorldScene extends Phaser.Scene {
    * the ground whether her lantern was ever lit or not. Until 22.12 only `lightLantern` made them, and a night spent in town had none.
    */
   private makePools(hold: ReadonlySet<string>, minute: number): void {
-    if (this.pool || !poolHour(minute)) return;
+    if (this.pool || !(this.stormAhead || poolHour(minute, this.stormLamps))) return;
     const pool = (this.pool = new PaintedPool(this, DEPTH.glow));
     pool.noContact = hold.has('nocontact');
     pool.oldBox = hold.has('oldbox');
@@ -6471,15 +6540,16 @@ export class WorldScene extends Phaser.Scene {
    */
   private preparePools(pool: PaintedPool, painted: NonNullable<typeof app.painted>, minute: number): void {
     const on = GATES.lamp.on;
-    if (minute < GATES.fire.on || minute >= on || painted.hold.has('noprepare')) return;
+    const dusk = minute >= GATES.fire.on && minute < on;
+    if (!(this.stormAhead || dusk) || painted.hold.has('noprepare')) return;
     if (this.prepareIn > 0) {
       this.prepareIn--;
       return;
     }
     const view = this.cameras.main.worldView;
-    const lights = poolLightsUnder(painted.hold, [...lampLights(this.lamps, on, view), ...windowLights(this.windows, on, view), ...houseWindowLights(painted.windowLamps(), on, view, painted.houseSeed(), painted.houseDawn())]);
+    const lights = poolLightsUnder(painted.hold, [...lampLights(this.lamps, on, view), ...windowLights(this.windows, on, view), ...houseWindowLights(painted.windowLamps(), on, view, painted.houseSeed(), painted.houseDawn(), this.stormAhead ? gloomShare(0.5) : 0)]);
     if (!lights.length) return;
-    const done = pool.prepare(view, lights, { base: painted.lampsOnLight(), night: this.night, noon: painted.noonLight(), clock: 0, standing: painted.standing(), casters: this.poolCasters(lights), shadowBlur: this.cast?.multiply?.blur });
+    const done = pool.prepare(view, lights, { base: this.stormAhead ? painted.stormOnLight(minute) : painted.lampsOnLight(), night: this.night, noon: painted.lampTop(minute), clock: 0, standing: painted.standing(), casters: this.poolCasters(lights), shadowBlur: this.cast?.multiply?.blur });
     if (done) this.prepareIn = PREPARE_EVERY;
   }
 
@@ -6498,7 +6568,7 @@ export class WorldScene extends Phaser.Scene {
   private fireLights(s: GameSession): PoolLight[] {
     const out: PoolLight[] = [];
     // a burning fire lays its pool by its own hours (light.ts GATES.fire: from 16:30, whole by 18:30), not by the night's depth (lightDepth)
-    const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire');
+    const hours = poolAt(minuteOfDay(this.b, s.tick), 'fire', this.stormLamps);
     let seed = 21;
     for (const f of this.fires.values()) {
       // the pack's camp fire stands in for a full or steady fire's own sprite and hides it (campfireFlame): the light is the fire's, whichever picture shows it
@@ -6609,7 +6679,10 @@ export class WorldScene extends Phaser.Scene {
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
     const woods = app.painted?.woodsCasters();
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
-    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...this.townCasters(), ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    // the figures take a thing's shade from the ground under their soles (pool-casters.ts standsIn)
+    const people = this.townCasters();
+    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...(this.wild?.sprites() ?? []), ...people]);
+    for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
@@ -6623,8 +6696,11 @@ export class WorldScene extends Phaser.Scene {
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
       const ground = this.wild?.flightGround(p);
+      // the player's gait stands on its own ground row; every other sheet on its standing frame's
+      const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
+      const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below: this.rowsBelow(p as Phaser.GameObjects.Sprite) } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: trees.has(p) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: trees.has(p) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
@@ -7121,10 +7197,10 @@ export class WorldScene extends Phaser.Scene {
       }
       // every fire that burns lights the ground and what stands there, the lantern lit or not (a built camp is safe and puts the lantern out); so does every lamp in its hours
       lights.push(...this.fireLights(s));
-      lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
-      lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView));
+      lights.push(...lampLights(this.lamps, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, undefined, undefined, this.stormLamps));
+      lights.push(...windowLights(this.windows, minuteOfDay(this.b, s.tick), this.cameras.main.worldView, this.stormLamps));
       // a painted land's own houses: each window at its house's share of the night (light.ts houseWindowLights)
-      lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn()));
+      lights.push(...houseWindowLights(painted.windowLamps(), minuteOfDay(this.b, s.tick), this.cameras.main.worldView, painted.houseSeed(), painted.houseDawn(), this.stormLamps));
       const given = poolLightsUnder(painted.hold, lights);
       // a new level's light, after every other: `testmoment=level` holds one at her feet for a still
       const still = q.get('testmoment') === 'level' ? MOMENTS.level.parts.find((p) => p.fx === 'light') : undefined;
@@ -7147,8 +7223,8 @@ export class WorldScene extends Phaser.Scene {
       }
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
-      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick)) ? [] : this.poolCasters(given);
-      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.noonLight(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
+      this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;
     }
@@ -8270,7 +8346,9 @@ export class WorldScene extends Phaser.Scene {
         }
       } else {
         const img = this.digs.get(nodeId);
-        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : 'Pick up', run: () => app.ui.dig(nodeId), tile };
+        // one of the start's own tools says its name; any other find stays unnamed until it is in the hand
+        const own = toolsLying(b, s.state).find((t) => t.id === nodeId);
+        if (img && img.alpha > 0.2) return { label: b.treasures[inst.source]?.tool ? 'Dig here' : own ? `Pick up ${b.items[own.item]?.name ?? own.item}` : 'Pick up', run: () => app.ui.dig(nodeId), tile };
       }
     }
     for (const [id, c] of Object.entries(b.camps)) {

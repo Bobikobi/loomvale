@@ -155,6 +155,9 @@ export class LightLayer {
     return this.lit.length;
   }
 
+  /** the share a dark storm by day lights the lamps and the windows with (storm-light.ts stormShare) */
+  storm = 0;
+
   /** a measure's lever (`hold=nohourshade`, hold-levers.ts): the hour's shade is not drawn over the view */
   noShade = false;
 
@@ -195,7 +198,7 @@ export class LightLayer {
     for (const l of this.lights) {
       // in fiftieths, so the hour's slow rise redraws the layers a few times an hour, not every minute
       const breath = flicker ? l.breath : undefined;
-      const gate = l.on ? Math.round(50 * poolAt(minute, l.kind) * l.strength * (breath?.gain ?? 1)) / 50 : 0;
+      const gate = l.on ? Math.round(50 * poolAt(minute, l.kind, this.storm) * l.strength * (breath?.gain ?? 1)) / 50 : 0;
       // a lit window's glass shows with its pool, at the hour's strength
       if (l.glass) l.glass.setVisible(gate > 0).setAlpha(gate);
       if (gate <= 0) continue;
@@ -323,7 +326,7 @@ export class LightLayer {
     let gateOf = 0;
     let reach = 0;
     for (const l of this.lights) {
-      const gate = l.on ? poolAt(minute, l.kind) * l.strength : 0;
+      const gate = l.on ? poolAt(minute, l.kind, this.storm) * l.strength : 0;
       if (gate <= 0) continue;
       const r = POOL_RADIUS[l.kind][0] * TILE;
       // the pool's reach on the ground, at the camera's slant (light.ts poolGroundDistance): the feet's distance down counts 1 / SQUASH

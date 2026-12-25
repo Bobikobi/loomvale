@@ -253,7 +253,7 @@ export type GameEvent =
   | { e: 'unpack'; pack: number; index?: number; items: { item: string; qty: number }[] }
   /** a predator noticed the player and a hunt began: once, at the step that starts it; `id` is the predator prop */
   | { e: 'seen'; id: string }
-  /** a hunt ended because the player reached a safe place (G30), not at dawn, in a fall or at a walk-out (G49); `bitten` when it bit at least once */
+  /** a hunt was outrun: the player reached a safe place (G30) or left a den's reach (G34); not an end at dawn, in a fall or at a walk-out (G49). `bitten` when it bit at least once */
   | { e: 'safe'; id: string; bitten: boolean }
   | { e: 'bell'; expedition: string; n: number }
   | { e: 'walked_out'; expedition: string }
@@ -2033,7 +2033,10 @@ function arrive(ctx: Ctx, at: Tile, gait: Gait = 'walk'): boolean {
   } else {
     p.outing ??= { gained: {}, solved: [], visited: [] };
     // past an expedition's last bell the mist walks the player out: nothing wakes under this tile (G49)
-    if (ctx.walkOut === undefined) strike(ctx, before, at, gait);
+    if (ctx.walkOut === undefined) {
+      leaveDen(ctx);
+      strike(ctx, before, at, gait);
+    }
   }
   // a tile that took the last of the health is not entered: the fall below wakes the player elsewhere
   if (!ctx.hurt || p.hp > 0) enterPlaces(ctx, at);
@@ -2139,17 +2142,34 @@ function enterPlaces(ctx: Ctx, at: Tile): void {
 
 /**
  * The player stands somewhere safe (G30): the outing is over, and a hunt ends here. A hunt outrun
- * gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
+ * (here, or out of a den's reach) gives back what its bites took, up to `refill_bp` of the health cap, and never takes health away
  * (G32): what was lost before the hunt, or to anything but its bites, stays food's to give back, so
  * stepping in and out of a predator's reach heals nothing. A hunt that ended before (at dawn, in a
  * fall, at a walk-out, or with its predator gone) is over already: nothing is told and nothing given.
  */
 function reachSafety(ctx: Ctx): void {
+  closeOuting(ctx);
+  endHunt(ctx);
+}
+
+/**
+ * A predator with no round keeps its den and is never drawn running, so it hunts only inside its reach: a step out ends
+ * the hunt as an outrun one ends. The ground out there is as wild as before, so the outing goes on (G33).
+ */
+function leaveDen(ctx: Ctx): void {
+  const { b, s } = ctx;
+  const chase = s.player.chase;
+  if (chase === null) return;
+  const h = hazardsOf(b).find((x) => x.id === chase.hazard);
+  if (h && !h.round && distanceTo(s.player.at, h.rect) > h.reach) endHunt(ctx);
+}
+
+/** The hunt under way is outrun: it gives back what its bites took, once, and is told. */
+function endHunt(ctx: Ctx): void {
   const { b, s } = ctx;
   const p = s.player;
   const chase = p.chase;
   p.chase = null;
-  closeOuting(ctx);
   if (chase === null) return;
   const cap = hpCap(b, s);
   const floor = mulDiv(cap, b.params.hazard.predator.refill_bp, 10_000);

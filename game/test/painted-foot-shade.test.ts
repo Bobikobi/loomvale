@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { sunAt, sunTableOf } from '../src/cast';
 import { dayLit, dayWeight } from '../src/day-light';
 import { isMassPiece } from '../src/painted-cover';
-import { FOOT_POINTS, FootShade, Kept, SHADE_MINUTES, ShadeShare, type FootPiece } from '../src/painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, SHADE_MINUTES, ShadeShare, pointInShade, type FootPiece } from '../src/painted-foot-shade';
 import { litAt, lightRowsOf, shadeTint, shearOf } from '../src/painted-table';
 
 type Solid = (j: number, row: number, col: number) => boolean;
@@ -264,5 +264,26 @@ describe('a kept value', () => {
     expect(get(601, {}, false)).toBe(3);
     expect(get(601, table, true)).toBe(4);
     expect(get(601, table, true)).toBe(4);
+  });
+});
+
+describe('one point of the ground (the morning haze\'s specks)', () => {
+  const tree: FootPiece = { x0: 100, fx: 110, fy: 200, w: 20, h: 100 };
+  const all: Solid = () => true;
+
+  test('lies in the shade west of a tree in the morning and east of it in the afternoon, and not the other way round', () => {
+    // the shadow's far end, for a tree 100 high whose left edge is at 100
+    const [west, east] = [[27, 159], [167, 168]] as const;
+    const at = (minute: number, [x, y]: readonly [number, number]): boolean => pointInShade([tree], lightAt(minute), [false], all, x, y);
+    expect([at(7 * 60 + 30, west), at(7 * 60 + 30, east)]).toEqual([true, false]);
+    expect([at(16 * 60, west), at(16 * 60, east)]).toEqual([false, true]);
+  });
+
+  test('is in the light where the silhouette is open, off the rows of the shadow, and beside the wood\'s mass', () => {
+    const l = lightAt(10 * 60);
+    expect(pointInShade([tree], l, [false], all, 110, 195)).toBe(true);
+    expect(pointInShade([tree], l, [false], () => false, 110, 195)).toBe(false);
+    expect(pointInShade([tree], l, [false], all, 110, 260)).toBe(false);
+    expect(pointInShade([tree], l, [true], all, 110, 195)).toBe(false);
   });
 });

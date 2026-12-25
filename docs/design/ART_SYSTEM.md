@@ -35,13 +35,15 @@ One scene, one difference per still, as the sets of 18.10 were made (`frames/202
 
 ## 2. The light layer: one engine module, both doors
 
+The 3D game at `/play3d/` is locked (the owner, 2026-12-24): nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). The 3D lines below wait for that.
+
 Today `game/src/scenes/world.ts` does light by hand in five places: the dusk ramp (`shadeFor`), the warm wash rectangle, the night shade with the lantern's hole, the dapple through the leaves (`buildDapple`), and the colour filter. They become one module both doors call (`game/src/light.ts`, proposal), with the decided shadows (STYLE 4) and night (STYLE 5) inside it, so the sun, the shadows and the pools agree.
 
 - **Inputs:** the hour from the session's clock; the lights (tile, radius in tiles, colour from the fire ramp or paper, flicker); the cover rects (groves and canopies today, roofs when houses return); the day's weather once #215 lands. What each weather, season and climate does to the light is [NATURE.md](NATURE.md) sections 2 to 5.
 - **Outputs, one layer each:** the ambient tint (multiplied), the pools (cut out of the darkness), the shade under cover (multiplied over the cover rects), the cast shadows. Every number is whole art pixels, and since DECISIONS 2026-11-04 every layer may be continuous (STYLE 2), so full-frame stills at fixed hours check the build.
 - **The hour table lives in data,** not in code: a `light` block in `content/core/params.json` (proposal) with keyed hours and linear steps in whole percent between them: 05:00 a cool wash (`#7cc4ec`, 20%); 08:00 none; 16:30 a warm wash (`#eda83a`, 12%); 19:00 the dusk wash (`#e2533f`, 28%); 20:00 to 05:00 the night as decided (`#172a52`, 92%, the owner's final level in the live game). The pool's steps (2 decided, 4 if L2 is picked), the dither, the cover shade (12%, the strength of cloud shadows, cue 3) and the flicker's rate sit beside them. A pick changes the numbers, not the module.
 - **What never dims:** a signal a rule needs stays at least as visible as today: the wolf's eyes, the player's own pool, the fire's stage, the glint, the lantern post. Colour is never the only signal (G29). The module runs behind `RICH.light`; a phone that cannot hold the frame budget drops the layer like the other cosmetics (`?rich=`), and the plain valley still plays.
-- **The 3D door** reads the same hour table for its ambient light and the same light list for its point lights, as ratios (STYLE, "Both doors").
+- **The 3D door** reads the same hour table for its ambient light and the same light list for its point lights, as ratios (STYLE, "The 3D door is locked").
 - **Tests:** a state test of the table (an hour gives one tint); captures at 08:00, 12:00, 16:30, 19:00 and 22:00 against the table, with the e2e's colour checks fixed in one pass before the proving run (AGENTS.md); frame time at 1440x3120 before and after, in the pull request body.
 - **Kind and who:** mechanics inside a decided direction, so it is built now with today's numbers, by one engine session the manager assigns, in the `world.ts` window STYLE already names for the shadows, the night and cues 1 to 5. Its hook in `world.ts` is small; the module is new. Waits on: nothing. L2's pick changes params.
 
@@ -118,7 +120,7 @@ Rules for every step: its own pull request off `origin/develop`, never stacked; 
 - A 2K phone holds its frame budget with every layer on; a weaker phone falls back by `RICH` group and still plays.
 - `pnpm check` passes every kit under the ramp rule, and reports the composition and richness warnings of the valley and the first ring with counts.
 - No signal a rule needs is dimmer than today: the wolf's eyes, the player's pool, the glint, the fire's stage, measured in the e2e.
-- Both doors show the same hour, the same lights and the same shadow direction.
+- The classic game shows the hour, the lights and the shadow direction as picked (the 3D door is locked, 2026-12-24).
 
 ## Sources
 
