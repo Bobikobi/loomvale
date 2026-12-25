@@ -49,7 +49,7 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
  */
 const SLICE_PX = 8192;
 /** A picture of at most this many pixels is read in one step: each band of a small sheet costs what the whole sheet does (1 to 2 ms in the first seconds of a game, 16 bands an animal's sheet). */
-const WHOLE_PX = 262_144;
+const WHOLE_PX = 0;
 
 /** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
 export const workStage = { at: '' };

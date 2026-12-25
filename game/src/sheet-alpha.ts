@@ -81,7 +81,7 @@ export function maskOfSheet(sheet: SheetAlpha, x: number, y: number, w: number, 
  */
 export function frameRgba(source: CanvasImageSource, f: { cutX: number; cutY: number; cutWidth: number; cutHeight: number }): Uint8ClampedArray | undefined {
   const { cutX, cutY, cutWidth: w, cutHeight: h } = f;
-  const sheet = readsWhole(source) ? sheetAlpha(source) : null;
+  const sheet = null as ReturnType<typeof sheetAlpha>;
   if (sheet && cutX >= 0 && cutY >= 0 && cutX + w <= sheet.w && cutY + h <= sheet.h) {
     const out = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[(y * w + x) * 4 + 3] = sheet.alpha[(cutY + y) * sheet.w + cutX + x]!;
