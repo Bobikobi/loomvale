@@ -38,6 +38,8 @@ export function lightningStrokes(strike: ThunderStrike): Stroke[] {
   }
   for (let index = 0; index < count; index++) {
     const gap = minGap + Math.floor(draw() * (maxGap - minGap + 1));
+    // a follow-up that its own thunder would overtake is left out; only the nearest strike still flashes as its thunder comes
+    if (index > 0 && strike.leadMs === 0 && offsetMs + strokeMs >= strike.soundAtMs - strike.atMs) break;
     strokes.push({
       offsetMs,
       durationMs: Math.min(strokeMs * (look.minStrokeScale + (1 - look.minStrokeScale) * draw()), gap - 1),
