@@ -387,9 +387,9 @@ test('of the camp fire and a burning one near it the louder is heard, as one voi
   sound.bed('fire', 0.4, -0.5);
   sound.crackle(0.9, 0.3);
   expect(context.sources).toHaveLength(before + 1);
-  expect(context.panners.at(-1)!.pan.targets.at(-1)!.value).toBeCloseTo(0.3);
+  expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(0.3);
   sound.crackle(0);
-  expect(context.panners.at(-1)!.pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
+  expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
   sound.bed('fire', 0);
   expect(context.gains.at(-1)!.gain.targets.at(-1)!.value).toBe(0);
 });
