@@ -90,6 +90,22 @@ export class FootShade {
   }
 }
 
+/** Whether one point of the ground (art px) lies in a piece's shadow: FootShade's own shear for a point that belongs to no piece, on the west side too, where a shadow lies in the morning. One pass over the pieces, for something asked now and then, not each frame. */
+export function pointInShade(pieces: readonly FootPiece[], l: { sq: number; sl: number }, mass: readonly boolean[], solid: (j: number, row: number, col: number) => boolean, x: number, y: number): boolean {
+  const yy0 = Math.floor(y);
+  for (let j = 0; j < pieces.length; j++) {
+    const q = pieces[j]!;
+    if (mass[j]) continue;
+    const sh = Math.max(1, Math.trunc(q.h * l.sq));
+    const yy = yy0 - (q.fy - sh + 1 + Math.trunc(q.h * 0.03));
+    if (yy < 0 || yy >= sh) continue;
+    const run = Math.trunc(sh * l.sl * 1.9);
+    const sx = Math.floor(x - q.x0 + (run * yy) / sh - run);
+    if (sx >= 0 && sx < q.w && solid(j, Math.floor((yy * q.h) / sh), sx)) return true;
+  }
+  return false;
+}
+
 /** The game minutes a piece's shade is the mean of, the minute itself in the middle: a point that goes dark moves it by a ninth of a fifth. The day's 1,440 divide by it, so a minute's place in the ring is its rest. */
 export const SHADE_MINUTES = 9;
 const DAY = 1440;

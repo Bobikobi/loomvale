@@ -3,7 +3,8 @@
  * motion group on (`?rich=motion`):
  *
  * - a landed hit of the player plays the spark on the foe's tile, steps through its eight frames in order, and clears;
- * - a bite (the chase's `hurt` from a predator) plays the starburst on the player, steps through its eleven frames, and clears;
+ * - a critical blow of the player plays the starburst on the foe's tile, steps through its eleven frames, and clears; a bite (the chase's `hurt` from a
+ *   predator) plays no effect of the layer;
  * - a real jump up a ledge (raised in the page on the south ruins' floor) raises the landing dust where it lands (when the ground there is dry), steps through its twelve
  *   frames, and clears;
  * - a fire burning full shows the camp fire's loop in place of the kit's burning look, the loop's frame moves, and the kit's look
@@ -14,7 +15,7 @@
  * - on a painted land every kind of bit a moment throws is drawn by the painted air (painted-bursts.ts);
  * - nothing is left playing at the end, and no console error was raised by any of it.
  *
- * The events of the hit and the bite are the kernel's own shapes, told to the session the way its fight tells them (the fight itself
+ * The events of the hits and the bite are the kernel's own shapes, told to the session the way its fight tells them (the fight itself
  * is the kernel's tests'; this proves what the client draws). Every check waits on a condition, never on a fixed time.
  * The screenshots go to the out-dir (default .scratch/e2e).
  */
@@ -49,7 +50,7 @@ const HIGH: [number, number] = [21, 25];
 const HEARTH = 'own';
 const OWN_AT: [number, number] = [32, 11];
 const BY_HEARTH: [number, number] = [31, 11];
-/** A tile of open meadow for the hit and the bite, with open meadow east of it for the foe. */
+/** A tile of open meadow for the hits and the bite, with open meadow east of it for the foe. */
 const FIELD: [number, number] = [33, 12];
 
 function serve(): Promise<{ server: Server; url: string }> {
@@ -167,17 +168,23 @@ async function main(): Promise<void> {
     await page.waitFor(`${LIVE}.length === 0`, 'the spark to clear', 2000);
     console.log(`effects: a landed hit played hit-spark on ${foeTile.join(',')}: frames ${spark.frames.join(',')}, then cleared`);
 
-    // the chase's bite: the starburst on the player, eleven frames in order, then clear
-    await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
+    // the player's critical blow: the starburst on the foe's tile, eleven frames in order, then clear
+    const crit = `window.__game.session.emit('events', [{ e: 'hit', player: 'p', by: 'player', harm: 8, kind: 'critical', number: 8, at: ${JSON.stringify(foeTile)}, move: 'attack', striker: { side: 'player', id: 'p' }, struck: { side: 'foe', id: 'w' } }])`;
+    await page.eval(crit);
     const burst = await watch(page, 'crit-hit', 4000);
-    if (!burst.at) throw new Error('a bite played no starburst');
+    if (!burst.at) throw new Error('a critical blow played no starburst');
     if (!steps(burst.frames, 11, burst.drawn)) throw new Error(`the starburst did not step through its 11 frames in order: ${burst.frames.join(',')} (${burst.drawn} page frames)`);
     await page.waitFor(`${LIVE}.length === 0`, 'the starburst to clear', 2000);
-    console.log(`effects: a bite played crit-hit on the player: frames ${burst.frames.join(',')}, then cleared`);
-    await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
+    console.log(`effects: a critical blow played crit-hit on ${foeTile.join(',')}: frames ${burst.frames.join(',')}, then cleared`);
+    await page.eval(crit);
     await page.waitFor(`${LIVE}.some((e) => e.id === 'crit-hit')`, 'the starburst to show', 2000);
-    await page.screenshot(join(OUT, 'effects-1-bite.png'));
+    await page.screenshot(join(OUT, 'effects-1-critical.png'));
     await page.waitFor(`${LIVE}.length === 0`, 'the starburst to clear again', 2000);
+
+    // the chase's bite plays no effect of the layer
+    await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
+    const onBite = await page.eval<number>(`${LIVE}.length`);
+    if (onBite !== 0) throw new Error(`a bite played ${onBite} effect(s)`);
 
     // a real jump up the ledge: the dust where it lands, on dry ground
     // the first minute is the game clock's own: it is put past the minute rather than waited for

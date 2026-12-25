@@ -248,6 +248,13 @@ function fingerGone(error: unknown): void {
   console.log('walk: the stick finger was already up (another tap ended every finger)');
 }
 
+/**
+ * Where the shop's browser test stands before it leaves Pell's house: on the runner, in line with the way in and two cells above it, level with the counter's
+ * front (5, 8). Steered to the cell just over the way in, a slow runner's feet went past it on the slant, and a push down on the way in walks her out: the
+ * test then looked for the cell in the valley (CI 24 and 25.12.2026, `feet stand at 910.0,312.0`).
+ */
+export const BEFORE_PELLS_DOOR: readonly [number, number] = [3, 8];
+
 export class FreeWalk {
   /** the directions whose keys are down now */
   private held = new Set<Dir>();
