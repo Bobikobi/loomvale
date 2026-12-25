@@ -64,7 +64,7 @@ import { heightOf, huntingAt, huntingNearby, packAt, questTargets } from '../tar
 import { nodeLook } from '../growth';
 import { drawingAt, familyOf } from '../nodedrawing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { StepAway, beatAt, blowsDue, nextUnit } from '../work';
+import { beatAt, blowsDue, nextUnit } from '../work';
 import { ART_PX, StandingReports, Walker, canEnter, facedTile, facingFor, landStep } from '../walking';
 
 const NEIGHBOURS: readonly [number, number][] = [
@@ -263,7 +263,6 @@ export class World3D implements WorldView {
 
   private busyFrom = 0;
   private busyMs = 0;
-  private readonly stepAway = new StepAway();
   private refreshIn = 0;
   private auto: { node: string; kind: WorkKind; action: Action; start: number; ms: number; hits: number; unit: number; units: number; pending: boolean; facing: Dir; underfoot: boolean; onDone?: () => void } | null = null;
   private readonly held = new Set<string>();
@@ -610,9 +609,8 @@ export class World3D implements WorldView {
     this.hinted.clear();
     this.inside.clear();
     this.unbind = [
-      session.on('busy', ({ verb, ms }) => {
+      session.on('busy', ({ ms }) => {
         this.busyFrom = session.tick;
-        this.stepAway.begin(verb, app.controls.vector());
         this.busyMs = ms;
       }),
       session.on('change', () => void this.refresh()),
@@ -940,8 +938,6 @@ export class World3D implements WorldView {
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
-    // a direction pressed ends a craft, a build or a mend, by the 2D scene's rule (work.ts)
-    if (s.busy && !this.auto && this.stepAway.asks(app.controls.vector(), !s.paused && !app.ui.blocking)) this.dropHandwork(s);
     this.walk(s, delta);
     this.stillReports.frame(this.b, s, [], !this.body.moving, app.ui.blocking);
     this.shade(s, dt);
@@ -1206,16 +1202,10 @@ export class World3D implements WorldView {
     this.held.add(nodeId);
   }
 
-  /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
+  /** Drops the work under way, if any, before a panel reads the state. */
   dropWork(): void {
     const s = this.session;
     if (s && this.auto) this.stopWork(s, this.auto);
-  }
-
-  /** The craft, build, fire, mend or dressing under way is taken back whole. */
-  private dropHandwork(s: GameSession): void {
-    if (this.stepAway.on && s.cancelWork()) this.busyMs = 0;
-    this.stepAway.on = false;
   }
 
   private workTick(s: GameSession): void {
