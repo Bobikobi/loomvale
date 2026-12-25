@@ -16,9 +16,8 @@ export const VEC: Record<Dir, readonly [number, number]> = { up: [0, -1], down: 
 export const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 const ARROW: Record<Dir, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 
-/** Art pixels per tile, and the middle of one (`walking.ts` ART_PX). */
+/** Art pixels per tile of the valley (`walking.ts` ART_PX). */
 export const ART_PX = 64;
-const MIDDLE = ART_PX / 2;
 /**
  * How far the thumb is pushed from where it landed, in CSS px. The standard walk (walkfeel.ts, #641) runs at a firm push (0.8 of the stick,
  * 34.4 px on the ring of 101 px) and walks below it at the share `length / 0.8` of the walk pace; the page lets go on the frame the feet are
@@ -46,10 +45,14 @@ const DETOUR_MS = 600;
 /** What the detour reads from the page: the blockers within this reach (art px) of the feet, and the open tiles within this many tiles of them. */
 const DETOUR_REACH = 500;
 const DETOUR_TILES = 7;
+/**
+ * How far round (tiles from the feet) a walk of ONE planned step looks for a way (`holdStep`). A trunk or a post is passed within it; a drawn wall is not, and a player who meets one
+ * takes another road. The search over the whole reach took seconds and found a way of 1311 px from 26,8 to 26,9 round the ruined hall, for one tile of a road that leads elsewhere.
+ */
+const STEP_TILES = 3;
 /** The route's grid (art px), and how close (art px) to a corner the feet must come before the next leg is held. */
 const DETOUR_GRID = 4;
 const DETOUR_CLOSE = 2.5;
-
 /**
  * How much ground (art px) ONE walk must have covered, from its first moving frame drawn to its last, before one pose drawn all along says a leg never
  * lifts: the length of two poses. The longest pose of the player's walk sheets is 14.9 art px of travel (human, left: 19.75 mpx x fit 0.698 x
@@ -109,9 +112,11 @@ const IN_PAGE = `window.__walk = (() => {
   const room = () => { const r = g().world.room; return r && r.ready && !r.leaving ? r : null; };
   const bodyOf = () => (room() ?? g().world).body;
   const facing = () => (room() ?? g().session).facing;
+  // the side of a tile where the player walks, in art px: a painted house's own map is finer than the valley's (Walker's cell, room-house.ts)
+  const cellOf = () => bodyOf().cell ?? 64;
   const tileOf = () => {
-    const b = bodyOf();
-    return [Math.floor(b.x / 64), Math.floor(b.y / 64)];
+    const b = bodyOf(), c = cellOf();
+    return [Math.floor(b.x / c), Math.floor(b.y / c)];
   };
   const letGo = (touch) => {
     if (touch) g().controls.setStick(null);
@@ -120,10 +125,16 @@ const IN_PAGE = `window.__walk = (() => {
   const watch = (touch, done) => {
     const gen = (window.__walkGen = (window.__walkGen ?? 0) + 1);
     window.__walkDone = false;
+    window.__walkLetGo = null;
+    let at = performance.now();
     const look = () => {
       if (window.__walkGen !== gen) return;
+      const now = performance.now(), ms = Math.round(now - at);
+      at = now;
       if (done()) {
         window.__walkDone = true;
+        // for a walk that ends a tile off: where the feet were when the page let go, and how long that frame was
+        window.__walkLetGo = { tile: tileOf(), ms };
         letGo(touch);
         return;
       }
@@ -132,6 +143,24 @@ const IN_PAGE = `window.__walk = (() => {
     requestAnimationFrame(look);
   };
   return {
+    /** Push through a room's door: let go on the frame the room starts to leave, and note her tile and the stick there and on the first frame she stands outside. */
+    door(touch) {
+      const seen = (window.__door = {});
+      const note = (body) => ({ tile: [Math.floor(body.x / 64), Math.floor(body.y / 64)], stick: g().controls.stick && [...g().controls.stick], keys: [...g().controls.held] });
+      watch(touch, () => {
+        const r = g().world.room;
+        if (r && !r.leaving) return false;
+        seen.leaving = note((r ?? g().world).body);
+        return true;
+      });
+      const look = () => {
+        if (window.__door !== seen) return;
+        if (g().world.room) requestAnimationFrame(look);
+        else seen.outside = note(g().world.body);
+      };
+      requestAnimationFrame(look);
+    },
+    doorSeen() { return window.__door; },
     /** Let go once the feet's centre is on the tile. */
     until(tile, touch) { watch(touch, () => { const t = tileOf(); return t[0] === tile[0] && t[1] === tile[1]; }); },
     /** Let go once the feet's centre has passed (tx, ty) along the run's way (sx, sy are -1, 0 or 1): a run of a route over the trunks is a place, not a tile. */
@@ -154,6 +183,8 @@ const IN_PAGE = `window.__walk = (() => {
     /** True once the page has let go. */
     done() { return window.__walkDone === true; },
     feet() { const b = bodyOf(); return [b.x, b.y]; },
+    /** The tile under the feet, on the map of the place the player is in. */
+    tile() { return tileOf(); },
     facing() { return facing(); },
     /** Whether the walk may enter a tile, by the rule of the place the player is in. */
     open(x, y) { const r = room(); return r ? r.canWalk(x, y) : g().world.canWalk(g().session, x, y); },
@@ -171,6 +202,7 @@ const IN_PAGE = `window.__walk = (() => {
         drawn,
         turning: !!(g2.world.turnPace && g2.world.turnPace.pending !== undefined),
         tile: tileOf(),
+        cell: cellOf(),
         stop: s.paused || g2.ui.blocking || peek,
         why: {
           paused: s.pauses,
@@ -187,24 +219,21 @@ const IN_PAGE = `window.__walk = (() => {
 true`;
 
 /** The middle of a tile, in art pixels. */
-export function middleOf(tile: readonly number[]): [number, number] {
-  return [tile[0]! * ART_PX + MIDDLE, tile[1]! * ART_PX + MIDDLE];
-}
-
-/** Whether the feet's centre stands on `tile`: the tile under it is the player's tile (NEXT 22 a). */
-export function onTile(feet: readonly [number, number], tile: readonly number[]): boolean {
-  return inSpan(feet[0], tile[0]) && inSpan(feet[1], tile[1]);
+export function middleOf(tile: readonly number[], cell = ART_PX): [number, number] {
+  return [tile[0]! * cell + cell / 2, tile[1]! * cell + cell / 2];
 }
 
 /** Whether a coordinate falls inside tile `k`'s span on its axis. */
-function inSpan(v: number, k: number | undefined): boolean {
-  return k !== undefined && v >= k * ART_PX && v < (k + 1) * ART_PX;
+function inSpan(v: number, k: number | undefined, cell = ART_PX): boolean {
+  return k !== undefined && v >= k * cell && v < (k + 1) * cell;
 }
 
 /** What the page says about the walk just now. */
 interface Sample {
   feet: [number, number];
   tile: [number, number];
+  /** the side of a tile here, in art px: 64 in the valley, less on a house's own map */
+  cell: number;
   stop: boolean;
   why: Record<string, unknown>;
   drawn: number;
@@ -218,6 +247,13 @@ function fingerGone(error: unknown): void {
   if (!/Must send a TouchStart first/.test(error instanceof Error ? error.message : String(error))) throw error;
   console.log('walk: the stick finger was already up (another tap ended every finger)');
 }
+
+/**
+ * Where the shop's browser test stands before it leaves Pell's house: on the runner, in line with the way in and two cells above it, level with the counter's
+ * front (5, 8). Steered to the cell just over the way in, a slow runner's feet went past it on the slant, and a push down on the way in walks her out: the
+ * test then looked for the cell in the valley (CI 24 and 25.12.2026, `feet stand at 910.0,312.0`).
+ */
+export const BEFORE_PELLS_DOOR: readonly [number, number] = [3, 8];
 
 export class FreeWalk {
   /** the directions whose keys are down now */
@@ -244,6 +280,13 @@ export class FreeWalk {
   async feet(): Promise<[number, number]> {
     await this.install();
     return this.page.eval<[number, number]>('window.__walk.feet()');
+  }
+
+  /** Whether the feet's centre stands on `tile`: the tile under it is the player's tile (NEXT 22 a), at the size a tile has where the player is. */
+  private async standsOn(tile: readonly number[]): Promise<boolean> {
+    await this.install();
+    const at = await this.page.eval<[number, number]>('window.__walk.tile()');
+    return at[0] === tile[0] && at[1] === tile[1];
   }
 
   /** The way the player faces: the axis of the last motion. */
@@ -303,8 +346,21 @@ export class FreeWalk {
    * the body walks a diagonal as a diagonal, and the page lets go on the frame the tile is reached. A window
    * opening under the walk ends it where it stands (the word in town stops the walk), and a timeout throws.
    */
-  holdTo(tile: readonly number[], what: string, timeoutMs = 10_000): Promise<void> {
-    return timed('walk', () => (WALK_WARP > 1 ? this.page.warped(WALK_WARP, () => this.holdToTimed(tile, what, timeoutMs)) : this.holdToTimed(tile, what, timeoutMs)));
+  async holdTo(tile: readonly number[], what: string, timeoutMs = 10_000): Promise<void> {
+    await this.hold(tile, what, timeoutMs, DETOUR_TILES);
+  }
+
+  /**
+   * `holdTo` for one step of a road planned over tiles. False when something drawn shuts the step and no way round it lies near: the feet stand where it stopped them, and the
+   * planner, which sees tiles only, is to look for another road.
+   */
+  holdStep(tile: readonly number[], what: string): Promise<boolean> {
+    return this.hold(tile, what, 10_000, STEP_TILES);
+  }
+
+  private hold(tile: readonly number[], what: string, timeoutMs: number, around: number): Promise<boolean> {
+    const walk = () => this.holdToTimed(tile, what, timeoutMs, around);
+    return timed('walk', () => (WALK_WARP > 1 ? this.page.warped(WALK_WARP, walk) : walk()));
   }
 
   /**
@@ -329,10 +385,9 @@ export class FreeWalk {
     }
   }
 
-  private async holdToTimed(tile: readonly number[], what: string, timeoutMs: number): Promise<void> {
+  private async holdToTimed(tile: readonly number[], what: string, timeoutMs: number, around: number): Promise<boolean> {
     await this.install();
     await this.page.eval(`window.__walk.until([${tile[0]}, ${tile[1]}], ${this.touch})`);
-    const [tx, ty] = middleOf(tile);
     let end = Date.now() + timeoutMs;
     // where the feet last moved, and since when they stand still short of the tile
     let last: [number, number] | undefined;
@@ -347,6 +402,8 @@ export class FreeWalk {
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
         const [fx, fy] = now.feet;
+        // read on every look: a walk through a door goes on in a place with tiles of another size
+        const [tx, ty] = middleOf(tile, now.cell);
         const gap = Math.hypot(tx - fx, ty - fy);
         if (gap < nearest - 0.5) {
           nearest = gap;
@@ -354,7 +411,7 @@ export class FreeWalk {
           gainedFrame = now.drawn;
         }
         const there = now.tile[0] === tile[0] && now.tile[1] === tile[1];
-        if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return;
+        if (there && (await this.page.eval<boolean>('window.__walk.done()'))) return true;
         // a box opening under the walk ends it where it stands (the word in town stops the walk); the caller
         // sees that the tile was not reached and may close a box that opened by itself and walk again
         // a maze's peek (a step into its frame from outside) is no box: it hands the camera back by itself, so the
@@ -368,7 +425,7 @@ export class FreeWalk {
           last = undefined;
           continue;
         }
-        if (now.stop) return;
+        if (now.stop) return true;
         if (!last || Math.abs(fx - last[0]) > 0.5 || Math.abs(fy - last[1]) > 0.5) {
           last = [fx, fy];
           stillSince = Date.now();
@@ -385,8 +442,8 @@ export class FreeWalk {
         const stuck = Date.now() - stillSince > STUCK_MS && now.drawn - stillFrom >= STUCK_FRAMES;
         // an axis whose span the feet are already in needs no push: a step then walks the one axis it names,
         // and the facing it draws is that axis's own (a diagonal only when the tile is off both spans)
-        let ax = inSpan(fx, tile[0]) ? 0 : Math.sign(tx - fx);
-        let ay = inSpan(fy, tile[1]) ? 0 : Math.sign(ty - fy);
+        let ax = inSpan(fx, tile[0], now.cell) ? 0 : Math.sign(tx - fx);
+        let ay = inSpan(fy, tile[1], now.cell) ? 0 : Math.sign(ty - fy);
         if (stuck) {
           if (ax === 0 && Math.abs(tx - fx) > NUDGE) ax = Math.sign(tx - fx);
           if (ay === 0 && Math.abs(ty - fy) > NUDGE) ay = Math.sign(ty - fy);
@@ -395,7 +452,9 @@ export class FreeWalk {
         if (!there && detours < 2 && Date.now() - gainedAt > DETOUR_MS && now.drawn - gainedFrame >= STUCK_FRAMES) {
           detours++;
           gainedAt = Date.now();
-          if (await this.detour(tile, end)) {
+          const way = await this.detour(tile, end, around);
+          if (way === 'none' && around < DETOUR_TILES) return false;
+          if (way === 'walked') {
             last = undefined;
             stillSince = Date.now();
             nearest = Infinity;
@@ -416,26 +475,29 @@ export class FreeWalk {
 
   /**
    * Steer the feet to `tile` by the route the game's own `boxRoute` finds over the round blockers and closed tiles near them, a leg at a time with
-   * the held directions it returns. True when a route was found and walked (the feet may stand anywhere on it; the caller's steering goes on from
-   * there); false when the page has no such blockers (the 3D door) or no route exists.
+   * the held directions it returns. 'walked' once a route was found and walked (the feet may stand
+   * anywhere on it; the caller's steering goes on from there), 'no blockers' when the page has none to read (the 3D door), 'none' when no route
+   * exists within `around` tiles of the feet.
    */
-  private async detour(tile: readonly number[], end: number): Promise<boolean> {
+  private async detour(tile: readonly number[], end: number, around: number): Promise<'walked' | 'none' | 'no blockers'> {
+    // the search can take seconds and holds this process: a direction still held would shove the body along the wall meanwhile, off the route's start
+    await this.release();
     const seen = await this.page.eval<{ f: [number, number]; discs: { x: number; y: number; r: number }[]; open: Record<string, boolean> } | null>(`(() => {
       const g = window.__game, w = g && g.world, s = g && g.session;
-      if (!w || !s || typeof w.kitFeet !== 'function' || typeof w.canWalk !== 'function' || !w.body) return null;
+      if (!w || !s || typeof w.kitFeet !== 'function' || typeof w.canWalk !== 'function' || !w.body || w.room) return null;
       const f = [w.body.x, w.body.y], all = w.kitFeet(s, g.painted && g.painted.trunkDiscs) || [], open = {};
       const tx = Math.floor(f[0] / ${ART_PX}), ty = Math.floor(f[1] / ${ART_PX});
-      for (let y = ty - ${DETOUR_TILES}; y <= ty + ${DETOUR_TILES}; y++) for (let x = tx - ${DETOUR_TILES}; x <= tx + ${DETOUR_TILES}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
+      for (let y = ty - ${around}; y <= ty + ${around}; y++) for (let x = tx - ${around}; x <= tx + ${around}; x++) open[x + ',' + y] = !!w.canWalk(s, x, y);
       return { f, open, discs: all.filter((q) => Math.hypot(q.x - f[0], q.y - f[1]) < ${DETOUR_REACH}).map((q) => ({ x: q.x, y: q.y, r: q.r })) };
     })()`);
     if (!seen) {
       console.log('walk: no blockers to steer round on this page');
-      return false;
+      return 'no blockers';
     }
-    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] !== false, seen.discs, DETOUR_GRID);
+    const route = boxRoute(seen.f, { tile: [tile[0]!, tile[1]!] }, (x, y) => seen.open[`${x},${y}`] ?? around === DETOUR_TILES, seen.discs, DETOUR_GRID);
     if (!route || route.length === 0) {
       console.log(`walk: no route from ${seen.f.map((v) => v.toFixed(0)).join(',')} to ${tile.join(',')} over ${seen.discs.length} blockers`);
-      return false;
+      return 'none';
     }
     console.log(`walk: steering round what holds the feet at ${seen.f.map((v) => v.toFixed(0)).join(',')}: ${route.map((c) => `${c.dir.join(',')} to ${Math.round(c.x)},${Math.round(c.y)}`).join(' | ')}`);
     for (const leg of route) {
@@ -444,7 +506,7 @@ export class FreeWalk {
       let was: [number, number] | undefined;
       for (;;) {
         const now = await this.page.eval<Sample>('window.__walk.now()');
-        if (now.stop) return true;
+        if (now.stop) return 'walked';
         const [fx, fy] = now.feet;
         // the leg is walked when the feet have come to its end along its direction (a diagonal counts both axes)
         const left = ((leg.x - fx) * dx + (leg.y - fy) * dy) / (dx !== 0 && dy !== 0 ? 2 : 1);
@@ -458,7 +520,7 @@ export class FreeWalk {
       }
     }
     await this.release();
-    return true;
+    return 'walked';
   }
 
   /**
@@ -468,8 +530,8 @@ export class FreeWalk {
    */
   async turnTo(dir: Dir, tile: readonly number[], what: string): Promise<void> {
     await this.install();
-    if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
-    if ((await this.facing()) === dir && onTile(await this.feet(), tile)) return;
+    if (!(await this.standsOn(tile))) await this.holdTo(tile, `the tile facing ${what}`);
+    if ((await this.facing()) === dir && (await this.standsOn(tile))) return;
     // up to TURN_TRIES tries: a runner's slow frames can leave her still moving, or turned back by a trunk she grazed, when the facing is read (develop's red runs 49314759833, 49793964337, 49805494191:
     // the facing stayed down at 5,14, moving, speed 175.8). Each try waits until she stands, then asks the turn again; only the last one fails.
     for (let attempt = 1; ; attempt++) {
@@ -477,7 +539,7 @@ export class FreeWalk {
       // the facing arrives a step at a time and a press is finished after release: read it once it has, and once she has stopped
       await this.page.waitFor('!(window.__game.world.turnPace && window.__game.world.turnPace.pending !== undefined)', `the facing to arrive for ${what}`, 3000, false);
       const neverStopped = await this.page.waitFor('!window.__game.world.body.moving', `her to stop for ${what}`, 3000, false).then(() => false, () => true);
-      if ((await this.facing()) === dir && onTile(await this.feet(), tile)) {
+      if ((await this.facing()) === dir && (await this.standsOn(tile))) {
         // a turn that needed a second try is a slow runner or a real drop: the run stays green, but the log says so
         if (attempt > 1) console.warn(`turnTo: ${what} at ${tile.join(',')} faced ${dir} only on try ${attempt}`);
         return;
@@ -496,7 +558,7 @@ export class FreeWalk {
 
   /** One try of the turn: onto the tile if she is off it, then the push that leaves the facing as `dir` (see `turnTo`). */
   private async turnOnce(dir: Dir, tile: readonly number[], what: string): Promise<void> {
-    if (!onTile(await this.feet(), tile)) await this.holdTo(tile, `the tile facing ${what}`);
+    if (!(await this.standsOn(tile))) await this.holdTo(tile, `the tile facing ${what}`);
     const [dx, dy] = VEC[dir];
     const ahead = [tile[0]! + dx, tile[1]! + dy];
     const behind = [tile[0]! - dx, tile[1]! - dy];
@@ -521,15 +583,35 @@ export class FreeWalk {
    */
   async tapTurn(dir: Dir, what: string): Promise<void> {
     await this.install();
-    await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
-    const [x, y] = VEC[dir];
-    await this.steer(x, y);
-    try {
-      await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
-    } finally {
-      await this.release();
+    // she faces that way already (she came up to the shop's step from below): there is no turn to tap, and one pushed frame against the door walks her in
+    if (!(await this.page.eval<boolean>(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null`))) {
+      await this.page.eval(`window.__walk.tap(${JSON.stringify(dir)}, ${this.touch})`);
+      const [x, y] = VEC[dir];
+      await this.steer(x, y);
+      try {
+        await this.page.waitFor('window.__walk.done()', `the tap toward ${what}`, 3000, false);
+      } finally {
+        await this.release();
+      }
     }
     await this.page.waitFor(`window.__walk.facing() === ${JSON.stringify(dir)} && window.__walk.pending() === null && !window.__game.world.body.moving`, `the facing to arrive for ${what}`, 3000, false);
+  }
+
+  /** Down through a room's door and out: the stick is let go in the page on the frame the room starts to leave, and what was seen is printed. */
+  async leaveByDoor(what: string, timeoutMs = 5000): Promise<void> {
+    await this.install();
+    await this.page.eval(`window.__walk.door(${this.touch})`);
+    await this.steer(0, 1);
+    try {
+      // the page has let the stick go on the frame the room starts to leave; let go from outside, it can still be down when the valley
+      // takes her, and she walks one tile on (a player who holds it does too)
+      await this.page.waitFor('window.__walk.doorSeen().leaving', what, timeoutMs, false);
+      await this.release();
+      await this.page.waitFor('window.__walk.doorSeen().outside', 'the valley to come back', timeoutMs, false);
+    } finally {
+      await this.release();
+      console.log(`walk: through the door (her tile and the stick as the room started to leave, and outside): ${await this.page.eval<string>('JSON.stringify(window.__walk.doorSeen())').catch(() => 'the page could not be read')}`);
+    }
   }
 
   /**

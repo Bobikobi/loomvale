@@ -74,6 +74,9 @@ function smooth(u: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** The gain of the rain's hiss on a fire that steams by `steam` (0 to 1): brought in between 0.4 and 0.6 of steam, so a shower never switches it on with a click. */
+export const hissOf = (steam: number): number => FIRE_ANSWER_LOOK.rainHiss * steam * smooth((steam - FIRE_ANSWER_LOOK.rainHissFrom) / 0.2);
+
 /** Ease the previous reading into the next one in caller-owned storage. Wind is signed, rain is 0 to 1, and the caller supplies both times. */
 export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain: number, sinceFeed: number, elapsed: number): void {
   if (stage === 'out') {
@@ -104,6 +107,5 @@ export function fireAnswer(out: FireAnswer, stage: FireStage, wind: number, rain
   out.embers = toward(out.embers, plume ? (1 + look.feedEmbers * flare) * (1 - look.rainEmbers * wet) : 0, (1 + look.feedEmbers) * step);
   out.steam = toward(out.steam, wet * look.steam[stage], step);
   out.lightStrength = toward(out.lightStrength, (1 + look.feedLight * flare) * (1 - look.rainLight * wet), (1 + look.feedLight) * step);
-  // 0.25 x the steam, brought in between 0.4 and 0.6 of steam so a shower never switches it on with a click
-  out.hiss = look.rainHiss * out.steam * smooth((out.steam - look.rainHissFrom) / 0.2);
+  out.hiss = hissOf(out.steam);
 }

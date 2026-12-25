@@ -162,6 +162,17 @@ export function boltPath(open: Open, start: Tile, threat: Tile, reach: number): 
       if (d2([x, y], threat) >= reach * reach && open(x, y)) exits.push([x, y]);
     }
   }
+  return pathTo(open, start, exits, box);
+}
+
+/** The shortest flight from a tile a flier cannot stand on to one it can. The caller supplies the tiles it may fly over and those it may stand on. */
+export function landingPath(open: Open, lands: Open, start: Tile, reach: number): Tile[] | undefined {
+  const box = boxAround(start, reach);
+  return pathTo(open, start, ringTiles(start, 1, reach).filter(([x, y]) => lands(x, y)), box);
+}
+
+/** The way from a tile to the nearest of the exits inside the box, in reverse order for stepping. */
+function pathTo(open: Open, start: Tile, exits: readonly Tile[], box: Box): Tile[] | undefined {
   if (!exits.length) return undefined;
   const field: Field = { box, v: bfs(open, exits, box, box.w * box.h), none: -1 };
   if (valueAt(field, start[0], start[1]) === field.none) return undefined;

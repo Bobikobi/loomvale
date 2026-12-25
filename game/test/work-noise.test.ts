@@ -1,0 +1,79 @@
+/**
+ * The work of the valley scene and the animals (public #2009): a blow of the axe or the pick reaches them as a blow, the trunk as it lands and the rock as it splits reach them as a crash,
+ * and digging and picking reach them not at all. The scene's own methods run; only the display objects are stand-ins.
+ */
+import { type Bundle, resourceKind, resourceOf } from '@game/kernel';
+import { beforeAll, expect, test, vi } from 'vitest';
+import { WorldScene } from '../src/scenes/world';
+import { loadBundle } from '../../tools/test/helpers/world';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+
+let b: Bundle;
+beforeAll(() => {
+  b = loadBundle();
+});
+
+interface Tween { duration: number; onComplete?: () => void }
+interface Scene {
+  blow(w: { node: string; kind: string; facing: string }, progress: number): void;
+  breakStone(id: string): void;
+  fall(ghost: object, dir: string, id: string): void;
+}
+
+function scene(): { w: Scene; heard: unknown[][]; tweens: Tween[] } {
+  const heard: unknown[][] = [];
+  const tweens: Tween[] = [];
+  const w = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b, session: { tick: 4_000 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
+    wild: { blow: (...a: unknown[]) => heard.push(['blow', ...a]), noise: (...a: unknown[]) => heard.push(['crash', ...a]) },
+    tweens: { add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn() },
+    worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(),
+  }) as unknown as Scene;
+  return { w, heard, tweens };
+}
+
+/** The first thing of the map that is worked this way, and its tile. */
+function worked(kind: string): { id: string; tile: [number, number] } {
+  const [id, i] = Object.entries(b.instances).find(([n, o]) => o.kind === 'resource' && resourceKind(resourceOf(b, n)!) === kind)!;
+  return { id, tile: [i.x, i.y] };
+}
+
+test.each([['fell', true], ['mine', true], ['pick', false]] as const)('a blow of the kind %s is heard by the animals: %s', (kind, loud) => {
+  const { id, tile } = worked(kind);
+  const { w, heard } = scene();
+  w.blow({ node: id, kind, facing: 'left' }, 0.2);
+  expect(heard).toEqual(loud ? [['blow', tile, 4_000]] : []);
+});
+
+test('a trowel in the ground is not heard', () => {
+  const { w, heard } = scene();
+  w.blow({ node: worked('fell').id, kind: 'dig', facing: 'left' }, 0.2);
+  expect(heard).toEqual([]);
+});
+
+test.each(['left', 'up'])('a trunk felled facing %s is heard when it lands, not when it starts to go', (dir) => {
+  const { id, tile } = worked('fell');
+  const { w, heard, tweens } = scene();
+  w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
+  expect(heard).toEqual([]);
+  tweens[0]!.onComplete!();
+  expect(heard).toEqual([['crash', tile, 4_000]]);
+});
+
+test('a rock is heard as it splits', () => {
+  const { id, tile } = worked('mine');
+  const { w, heard } = scene();
+  w.breakStone(id);
+  expect(heard).toEqual([['crash', tile, 4_000]]);
+});

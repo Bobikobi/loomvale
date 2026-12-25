@@ -11,12 +11,18 @@
 export interface Standing {
   w: number;
   h: number;
-  /** 1 where a standing piece has an opaque pixel, 2 where that pixel is a window's glass (the night pool gives it no lamp light) */
+  /** 1 where a standing piece has an opaque pixel, 2 where that pixel is a window's glass (the night pool gives it no lamp light), WATER where nothing stands and the still water is drawn
+   *  (it takes a lamp's light by a colour table of its own, light.ts waterGain; it is written after the facing field is made, so it never faces anything) */
   mask: Uint8Array;
   /** the outward direction of the silhouette at the pixel, times how near to an edge it lies (0 in the middle of a stand): -127 to 127 */
   nx: Int8Array;
   ny: Int8Array;
+  /** the still water is written into the mask (WATER); a field made before the land's water was read has none yet */
+  water?: boolean;
 }
+
+/** The mask's value on still water with nothing standing over it. */
+export const WATER = 3;
 
 /** The blur's radius in art px (the facing field reaches about 2 x this deep from an edge), and the gradient that counts as a full edge. */
 export const STANDING = { blur: 5, edge: 0.04 } as const;

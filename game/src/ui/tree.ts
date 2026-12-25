@@ -17,11 +17,11 @@
  */
 import { ATTRIBUTES, attrAt, characterLevel, nodeCost, skillPoints, slotsOpen, treeNode, type Bundle } from '@game/kernel';
 import { app } from '../app';
-import type { GameSession } from '../session-surface';
-import { ATTRIBUTE_MAX } from '../text';
+import { shownOf, type GameSession } from '../session-surface';
+import { ATTRIBUTE_MAX, attributeName } from '../text';
 import { TREE_GAP, TRUNK_RADIUS, layoutTree, type Box, type PlacedNode, type TreeLayout } from '../treelayout';
 import { COMBAT_SPOKES } from '../treeplanned';
-import { HUB_AT, HUB_RADIUS, SPOKE_LENGTH, TRUNK_FADE, lookOf, nodeState, sceneFor, schoolArc, spokeAngles, type NodeState } from '../treelook';
+import { HUB_AT, HUB_RADIUS, SPOKE_LENGTH, TRUNK_FADE, iconScale, lookOf, nodeState, sceneFor, schoolArc, spokeAngles, type NodeState } from '../treelook';
 import { boxesMeet } from '../signature';
 import { button, h, sprite } from './dom';
 import { paintCentre, paintGhost, paintHub, paintLine, paintLock, paintMedallion, readColours } from './tree-paint';
@@ -87,7 +87,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const s = app.session;
   const b = app.bundle;
   if (!s) return h('p', { class: 'kit-hint' }, 'No character yet.');
-  const st = s.state;
+  const st = shownOf(s);
   const race = st.player.race;
   const tree = layoutFor(memo, b, race);
   const learned = new Set(st.player.nodes ?? []);
@@ -305,8 +305,8 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       if (ctx && col) {
         paintMedallion(ctx, col, at.x, at.y, Math.max(4, size / 2), { size: p.node.size, look: lookOf(state), tint: tintOf(p.school), touched: memo.touched === p.key, inBuild: build.includes(p.key) });
       }
-      // the item's picture inside, at the largest whole scale that fits
-      const scale = size >= 40 ? 2 : size >= 22 ? 1 : 0;
+      // the item's picture inside, at the largest scale that stays off the ring
+      const scale = iconScale(size);
       if (entry.icon !== scale) {
         entry.icon = scale;
         const item = p.node.icon ? b.items[p.node.icon] : undefined;
@@ -484,7 +484,7 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
       h('summary', null,
         points > 0 ? `Keys · ${points} to spend` : 'Keys',
         h('span', { class: 'tree-key-values' }, ATTRIBUTES.map((attr) =>
-          h('span', null, `${attr[0]!.toUpperCase() + attr.slice(1)} ${attrAt(b, st, attr)}`),
+          h('span', null, `${attributeName(b, attr)} ${attrAt(b, st, attr)}`),
         )),
       ),
       h(
@@ -496,9 +496,9 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
           return h(
             'div',
             { class: 'tree-key' },
-            h('span', { class: 'tree-key-name' }, attr[0]!.toUpperCase() + attr.slice(1)),
-            h('span', { class: 'tree-pips', role: 'img', 'aria-label': `${attr} ${value} of ${ATTRIBUTE_MAX}` }, Array.from({ length: ATTRIBUTE_MAX }, (_, i) => h('i', { class: i < value ? 'on' : '' }))),
-            points > 0 && !full ? h('button', { class: 'btn kit-btn tree-plus', type: 'button', 'aria-label': `Spend a point on ${attr}`, onclick: () => void act({ t: 'spend', attr }) }, '+') : null,
+            h('span', { class: 'tree-key-name' }, attributeName(b, attr)),
+            h('span', { class: 'tree-pips', role: 'img', 'aria-label': `${attributeName(b, attr)} ${value} of ${ATTRIBUTE_MAX}` }, Array.from({ length: ATTRIBUTE_MAX }, (_, i) => h('i', { class: i < value ? 'on' : '' }))),
+            points > 0 && !full ? h('button', { class: 'btn kit-btn tree-plus', type: 'button', 'aria-label': `Spend a point on ${attributeName(b, attr)}`, onclick: () => void act({ t: 'spend', attr }) }, '+') : null,
           );
         }),
       ),

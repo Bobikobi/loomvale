@@ -34,7 +34,7 @@
  * Only the server writes the row (no request can name an `adapt`), from the state it already holds. Everything
  * after the row is played and compared as before, token for token.
  */
-import { FLAME_TOUCH_KERNEL, GAITS, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -205,11 +205,13 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
 /**
  * The kernels a replay cannot cross: under each of them a step played before it does not play the same way after it (kernel 0.53.0: the bag's
  * cells were halved, so a bag full in the old cells took less than it takes now; kernel 0.54.0: a flame hurts on its own tile, so a stay on a lit tile
- * that cost nothing then costs health now; kernel 0.61.0: the weather is the world's, so a rain day may be a clear one). A state saved before one of them, brought to a kernel that has
+ * that cost nothing then costs health now; kernel 0.61.0: the weather is the world's, so a rain day may be a clear one;
+ * kernel 0.63.0: a find put down and picked up again is lost to a fall, where it stayed in the bag;
+ * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {

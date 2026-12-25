@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { sunAt, sunTableOf } from '../src/cast';
 import { dayLit, dayWeight } from '../src/day-light';
 import { isMassPiece } from '../src/painted-cover';
-import { FootShade, Kept, type FootPiece } from '../src/painted-foot-shade';
+import { FOOT_POINTS, FootShade, Kept, SHADE_MINUTES, ShadeShare, pointInShade, type FootPiece } from '../src/painted-foot-shade';
 import { litAt, lightRowsOf, shadeTint, shearOf } from '../src/painted-table';
 
 type Solid = (j: number, row: number, col: number) => boolean;
@@ -114,6 +114,145 @@ describe('a foot in another piece\'s shadow', () => {
   });
 });
 
+describe('several points of a foot', () => {
+  // a wall 40 wide whose shadow falls straight down over the row at 50, and a tree 60 wide whose foot stands at the wall's right end
+  const objs: FootPiece[] = [{ x0: 0, w: 40, h: 40, fx: 20, fy: 60 }, { x0: 10, w: 60, h: 30, fx: 40, fy: 50 }];
+  test('a foot half in shade is half dark, each point asked for itself', () => {
+    const shade = new FootShade(objs, FOOT_POINTS.points);
+    // the points of the tree lie at 22, 31, 40, 49 and 58: two are over the wall
+    expect(shade.at({ sq: 1, sl: 0 }, [false, false], () => true)[1]).toBe(0b00011);
+    expect(new FootShade(objs).at({ sq: 1, sl: 0 }, [false, false], () => true)[1]).toBe(0);
+  });
+
+  test('a point found in shade is not read again, nor a piece whose points all are', () => {
+    const crowd: FootPiece[] = [...Array.from({ length: 6 }, () => ({ x0: 0, w: 200, h: 40, fx: 500, fy: 60 })), objs[1]!];
+    const shade = new FootShade(crowd, FOOT_POINTS.points);
+    expect(shade.at({ sq: 1, sl: 0 }, crowd.map(() => false), () => true)[6]).toBe(0b11111);
+    expect(shade.reads).toBe(5);
+  });
+});
+
+describe('the shade of the minutes round this one', () => {
+  /** one piece whose five points are dark from minute `from` on */
+  const make = (from: number) => {
+    const asked: number[] = [];
+    const foot = new FootShade([{ x0: 0, w: 10, h: 10, fx: 5, fy: 10 }], 5);
+    const share = new ShadeShare(foot, 1, (m) => (asked.push(m), Uint8Array.of(m >= from && m < 1430 ? 31 : 0)));
+    return { share, asked };
+  };
+  const settle = (share: ShadeShare): number => {
+    let calls = 0;
+    for (; share.waiting; calls++) share.next();
+    return calls;
+  };
+
+  test('a jump of the clock shows its own minute at once and the mean when all are in, one a call', () => {
+    const { share, asked } = make(1098);
+    share.set(1100, 0);
+    expect([share.shown[0], share.waiting, asked]).toEqual([1, SHADE_MINUTES - 1, [1100]]);
+    const seen: number[] = [];
+    while (share.waiting) { share.next(); seen.push(share.shown[0]!); }
+    expect(seen).toHaveLength(8);
+    expect(seen.slice(0, 7)).toEqual(Array(7).fill(1));
+    // 1096 to 1104: seven of nine
+    expect(seen[7]).toBeCloseTo(7 / 9, 6);
+    expect(share.next()).toBe(false);
+  });
+
+  test('a new minute works out one, and the shade moves a ninth at the most; the ring holds what a fresh one would', () => {
+    const { share, asked } = make(1098);
+    share.set(1080, 0);
+    settle(share);
+    let was = share.shown[0]!;
+    for (let m = 1081; m < 1120; m++) {
+      const n = asked.length;
+      share.set(m, 0);
+      expect([asked.length - n, share.waiting]).toEqual([1, 0]);
+      expect(Math.abs(share.shown[0]! - was)).toBeLessThan(1 / 9 + 1e-6);
+      was = share.shown[0]!;
+      const fresh = make(1098).share;
+      fresh.set(m, 0);
+      settle(fresh);
+      expect(share.shown[0]).toBe(fresh.shown[0]);
+    }
+    expect(was).toBe(1);
+  });
+
+  test('over midnight no minute is lost', () => {
+    const { share, asked } = make(0);
+    share.set(1435, 0);
+    settle(share);
+    for (const m of [1436, 1437, 1438, 1439, 0, 1, 2]) {
+      const n = asked.length;
+      share.set(m, 0);
+      expect([asked.length - n, share.waiting]).toEqual([1, 0]);
+    }
+    // 1438 to 6: the first two are light, the rest dark
+    expect(share.shown[0]).toBeCloseTo(7 / 9, 6);
+  });
+
+  test('the same minute and pieces again work out nothing; other pieces void all and leave what is shown until the mean is in', () => {
+    const { share, asked } = make(1098);
+    share.set(1100, 0);
+    settle(share);
+    const n = asked.length;
+    const shown = share.shown[0];
+    share.set(1100, 0);
+    expect([asked.length, share.waiting]).toEqual([n, 0]);
+    share.set(1100, 1);
+    expect([share.waiting, share.shown[0]]).toEqual([SHADE_MINUTES, shown]);
+    expect([settle(share), share.shown[0]]).toEqual([SHADE_MINUTES, shown]);
+  });
+
+  test('pieces that arrive on the old round\'s last minute begin their own round at once', () => {
+    const { share } = make(1098);
+    share.set(1100, 0);
+    while (share.waiting > 1) share.next();
+    share.set(1100, 1);
+    expect(share.waiting).toBe(SHADE_MINUTES);
+    expect(settle(share)).toBe(SHADE_MINUTES);
+  });
+
+  test('a clock that runs over minutes, two to four a call, does not hold the shade still', () => {
+    for (const step of [2, 3, 4]) {
+      const { share, asked } = make(1098);
+      share.set(1080, 0);
+      settle(share);
+      for (let m = 1080 + step; m <= 1120; m += step) {
+        const n = asked.length;
+        share.set(m, 0);
+        expect(asked.length - n).toBe(1);
+        if (m < 1094) expect(share.shown[0]).toBe(0);
+        if (m > 1102 + step) expect(share.shown[0]).toBe(1);
+      }
+    }
+  });
+
+  test('a piece that arrives on every frame does not hold the shade back: the round under way is finished, then a new one begins', () => {
+    // piece 0 is there from the start, piece 1 is read on frame 30 of 60
+    let frame = 0;
+    const foot = new FootShade([0, 20].map((x0) => ({ x0, w: 10, h: 10, fx: x0 + 5, fy: 10 })), 5);
+    let made = 0;
+    const share = new ShadeShare(foot, 2, () => (made++, Uint8Array.of(frame > 0 ? 31 : 0, frame >= 30 ? 31 : 0)));
+    share.set(1100, 0);
+    let first = 0;
+    for (frame = 1; frame <= 60; frame++) {
+      const n = made;
+      share.set(1100, frame);
+      expect(made - n).toBeLessThanOrEqual(1);
+      if (!first && share.shown[0]! > 0.8) first = frame;
+    }
+    expect(first).toBe(8);
+    expect(share.shown[1]).toBe(1);
+    // the arrivals end: the last round is made with every piece as it stands
+    share.set(1100, 60);
+    let calls = 0;
+    while (share.waiting) if (calls++, share.next()) share.set(1100, 60);
+    expect(calls).toBeLessThanOrEqual(2 * SHADE_MINUTES);
+    expect([share.waiting, ...share.shown]).toEqual([0, 1, 1]);
+  });
+});
+
 describe('a kept value', () => {
   test('is made once for the same key, and again when any part of the key changes', () => {
     const kept = new Kept<number>();
@@ -125,5 +264,26 @@ describe('a kept value', () => {
     expect(get(601, {}, false)).toBe(3);
     expect(get(601, table, true)).toBe(4);
     expect(get(601, table, true)).toBe(4);
+  });
+});
+
+describe('one point of the ground (the morning haze\'s specks)', () => {
+  const tree: FootPiece = { x0: 100, fx: 110, fy: 200, w: 20, h: 100 };
+  const all: Solid = () => true;
+
+  test('lies in the shade west of a tree in the morning and east of it in the afternoon, and not the other way round', () => {
+    // the shadow's far end, for a tree 100 high whose left edge is at 100
+    const [west, east] = [[27, 159], [167, 168]] as const;
+    const at = (minute: number, [x, y]: readonly [number, number]): boolean => pointInShade([tree], lightAt(minute), [false], all, x, y);
+    expect([at(7 * 60 + 30, west), at(7 * 60 + 30, east)]).toEqual([true, false]);
+    expect([at(16 * 60, west), at(16 * 60, east)]).toEqual([false, true]);
+  });
+
+  test('is in the light where the silhouette is open, off the rows of the shadow, and beside the wood\'s mass', () => {
+    const l = lightAt(10 * 60);
+    expect(pointInShade([tree], l, [false], all, 110, 195)).toBe(true);
+    expect(pointInShade([tree], l, [false], () => false, 110, 195)).toBe(false);
+    expect(pointInShade([tree], l, [false], all, 110, 260)).toBe(false);
+    expect(pointInShade([tree], l, [true], all, 110, 195)).toBe(false);
   });
 });

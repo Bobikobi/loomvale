@@ -33,6 +33,8 @@ export interface Still {
   done: boolean;
   /** items she carries besides what a new game gives, one of each, by id */
   bag: string[];
+  /** she holds a large stone over her head, in both hands */
+  carry: boolean;
   /** a trial's own words in the page's address, like "racefx=2" or "nocuts" */
   switches: string[];
   hold: string[];
@@ -43,7 +45,7 @@ export interface Still {
 export const STILL_HOLDS: readonly string[] = ['wind', 'water', 'air', 'fog'];
 const SKIES = ['clear', 'rain', 'fog'];
 const LIGHTS = ['none', 'lantern', 'torch'];
-const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'switches', 'hold', 'moving'];
+const KEYS = ['name', 'at', 'body', 'hour', 'day', 'sky', 'cloud', 'light', 'fire', 'hearths', 'camp', 'restored', 'race', 'wake', 'facing', 'done', 'bag', 'carry', 'switches', 'hold', 'moving'];
 const WAKES = ['west-bank', 'north-meadow', 'slid-bank'];
 const FACINGS = ['up', 'down', 'left', 'right'];
 const RACES = ['human', 'elf', 'skeleton'];
@@ -94,6 +96,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     if (s.done !== undefined && typeof s.done !== 'boolean') throw bad('`done` is true or false');
     const bag = s.bag ?? [];
     if (!ids(bag)) throw bad('`bag` is a list of items, like "core/trowel"');
+    if (s.carry !== undefined && typeof s.carry !== 'boolean') throw bad('`carry` is true or false');
     const switches = s.switches ?? [];
     if (!Array.isArray(switches) || switches.some((w) => typeof w !== 'string' || !/^[a-z0-9]+(=[a-z0-9.-]+)?$/.test(w))) throw bad('`switches` is a list of words for the page, like "racefx=2"');
     const own = (switches as string[]).find((w) => OWN_WORDS.includes(w.split('=')[0]!));
@@ -103,7 +106,7 @@ export function readStills(list: unknown, known?: ReadonlySet<string>): Still[] 
     const unknown = known && (hold as string[]).find((h) => !known.has(h));
     if (unknown) throw bad(`no such hold= lever: ${unknown}`);
     if (s.moving !== undefined && typeof s.moving !== 'boolean') throw bad('`moving` is true or false');
-    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, switches, hold, moving: s.moving ?? false } as Still;
+    return { name: s.name, at: s.at, body: s.body, hour: s.hour, day: s.day, sky, cloud, light, fire: s.fire, hearths, camp, restored, race, wake, facing, done: s.done ?? false, bag, carry: s.carry ?? false, switches, hold, moving: s.moving ?? false } as Still;
   });
 }
 

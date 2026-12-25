@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, leafMark, reliefOf, type OpenEdges } from './normals';
+import { LEAF_MARK, NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, leafMark, reliefOf, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -106,7 +106,7 @@ export function refreshPaintedNormals(opts: { root?: string; force?: boolean } =
     type Rect = { sx: number; sy: number; w: number; h: number; kind?: string };
     const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: Rect[]; pieces?: Rect[] };
     writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees ?? data.pieces ?? [], p.key)));
-    lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}`;
+    lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}${LEAF_MARK}`;
     written++;
   }
   if (written > 0 && existsSync(dirname(normalsLockPath(root)))) {

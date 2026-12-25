@@ -267,7 +267,7 @@ export async function fetchPainted(m: Manifest, opts: { source: BlobSource; cach
 export function readManifests(dir: string): Manifest[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone)\.json$/.test(n))
+    .filter((n) => n.endsWith('.json') && !/\.(occluders|standing|footings|blocks|woods|cuts|grass|rests|pieces|emitters|openings|heights|stand|walls|crowns|ground|notstone|shelter|solids)\.json$/.test(n))
     .sort()
     .map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8')) as Manifest);
 }
@@ -313,8 +313,9 @@ export async function fetchAll(opts: { manifestDir: string; cache: string; out: 
     // and its stand readings (where a yard, the walls and the parts of some pieces meet the ground, by piece id: game/painted/<scene>.stand.json, written from the object library's index)
     // and its ground (what the ground is under each cell, for where rain lands: game/painted/<scene>.ground.json, read off the picture)
     // and its rocks that are no stone (by piece id, for the see-through window: game/painted/<scene>.notstone.json, a bridge until the land's kinds are right)
+    // and its trees the animals shelter at from the rain (game/painted/<scene>.shelter.json, written by `pnpm painted:shelter`)
     // and its walls' rectangles (where the walls pictures hold wall: game/painted/<scene>.walls.json, written by `pnpm painted:walls`)
-    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone']) {
+    for (const side of ['occluders', 'footings', 'blocks', 'woods', 'cuts', 'grass', 'rests', 'pieces', 'emitters', 'openings', 'heights', 'stand', 'walls', 'ground', 'notstone', 'shelter']) {
       const file = join(opts.manifestDir, `${m.scene}.${side}.json`);
       if (!existsSync(file)) continue;
       const old = side === 'walls' ? staleWalls(m, readFileSync(file, 'utf8')) : [];

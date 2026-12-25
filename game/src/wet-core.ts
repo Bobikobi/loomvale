@@ -6,7 +6,7 @@
  * some `spare` that has to dry off before it pales again. Start, spare and drying speed are three separate draws from the hash of its place, so the patches turn in a scattered order and
  * dry in another one. A low spot is a second tank over a small round of patches: it begins to fill when every ground under it is full, deepest patch first, and shrinks from its edge.
  *
- * Nothing is stored. The day's sky is one strength a game day (rain.ts `skyLook(...).rain`), so the state at a tick is worked out from the days before it: a reload gives the same picture.
+ * Nothing is stored. The day's sky is one strength a game day (air.ts `steadyAir(...).rain`), so the state at a tick is worked out from the days before it: a reload gives the same picture.
  * The walk back is bounded: a dry day always empties every tank (`DRY_OUT` is under the shortest day the schema allows), so only the unbroken run of rain days up to now counts, and it
  * stops once `DOSE_FULL` has fallen, past which more rain changes nothing (`walkBound`: 3 days for a card at 0.7 and a 20 minute day).
  *
@@ -70,7 +70,7 @@ export const DRY_OUT = Math.max(...Object.values(WET_KINDS).map((k) => (k.start[
 /** The rain past which more changes nothing anywhere, under the thickest cover too. */
 export const DOSE_FULL = Math.max(PUDDLE_FROM + PUDDLE_FILL, ...Object.values(WET_KINDS).map((k) => k.start[1] + k.ramp + k.spare[1])) / COVER_THROUGH;
 
-/** The rain as the game gives it: a strength for each game day of one region (`skyLook(weatherOf(...), card).rain`), 0 on a dry day and on a day nobody knows. */
+/** The rain as the game gives it: a strength for each game day of one region (air.ts `steadyAir`), 0 on a dry day and on a day nobody knows. */
 export interface RainDays {
   dayMs: number;
   strength: (day: number) => number;

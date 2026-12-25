@@ -108,6 +108,8 @@ export interface CasterView {
   cutH: number;
   flipX: boolean;
   footY: number;
+  /** a figure's (the player, a townsperson, an animal on the ground): art px from its foot row (`footY`) down to the soles it is drawn on standing (kitart.ts feetBelow), where it takes a shade from (standsIn) */
+  sole?: number;
   /** The x of a flying caster's registered ground point, at footY. */
   groundX?: number;
   /** a piece lying on the ground (a fire's ring of stones), not standing up from its feet: up the picture is further north on the ground, and a light stands over it (`shadeOf`) */
@@ -153,6 +155,8 @@ export interface CasterRaster {
   w: number;
   h: number;
   foot: number;
+  /** a figure's rows from `foot` down to its standing soles (CasterView.sole) */
+  sole?: number;
   /** the texels of the parts that cast nothing (CasterView.castless), 1 each; undefined when the whole body casts */
   noCast?: Uint8Array;
   mask: Uint8Array;
@@ -215,12 +219,13 @@ export function rasterCaster(v: CasterView, maps: SheetMaps, art: number, ox: nu
     into && into.mask.length >= size
       ? into
       : // every field named at once and in one order, so a body of parts and a whole one stay one kind of object to the loops that read them texel by texel
-        { x: 0, y: 0, w: 0, h: 0, foot: 0, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
+        { x: 0, y: 0, w: 0, h: 0, foot: 0, sole: undefined, mask: new Uint8Array(size), n: new Float32Array(size * 3), cx: 0, cy: 0, count: 0, lying: false, noCast: undefined, c: undefined, glow: undefined, glass: undefined, rows: undefined, feet: undefined, body: undefined, bodies: undefined };
   r.x = x;
   r.y = y;
   r.w = w;
   r.h = h;
   r.foot = Math.round((v.footY - oy) * art);
+  r.sole = v.sole;
   r.lying = v.lying === true;
   r.noCast = v.castless?.length ? new Uint8Array(size) : undefined;
   r.mask.fill(0, 0, size);
@@ -407,6 +412,53 @@ function smoothOf(R: number): Float32Array {
   return t;
 }
 
+/** What a texture holds of the smooth level (light.ts poolTexelValue) at every quarter art px of the distance, per radius: a texel is not bright in proportion to its level. */
+const SMOOTH_VALUE = new Map<number, Float32Array>();
+function smoothValueOf(R: number): Float32Array {
+  let t = SMOOTH_VALUE.get(R);
+  if (!t) SMOOTH_VALUE.set(R, (t = smoothOf(R).map((v) => poolTexelValue(v))));
+  return t;
+}
+
+/** Where pieceLevel reads a box, as shares of its sides (not its corners: a tree's box is empty there, and read with them its light stepped more on a walk). */
+const LEVEL_AT = [0.1, 0.3, 0.5, 0.7, 0.9] as const;
+/** The strongest light at each of pieceLevel's points, kept between calls. */
+const LEVEL_BEST = new Float64Array(LEVEL_AT.length ** 2);
+
+/**
+ * How much light the pool lays over a piece's box now, 0 to about 1: at 25 points of it what a texture holds of the strongest light there (its distance as `lightCaster` reads it, by the piece's foot row)
+ * times that light's gain (`most`: each light's largest channel); their mean, and the brightest of them. Read against the same numbers at the piece's last fill, it tells how far its held texture is from
+ * the light that falls on it now (painted-pool.ts CasterTex.level, turnOf).
+ */
+export function pieceLevel(b: SteadyBounds, lying: boolean, lights: readonly CasterLight[], most: readonly number[]): { mean: number; peak: number } {
+  const n = LEVEL_AT.length;
+  LEVEL_BEST.fill(0);
+  for (let k = 0; k < lights.length; k++) {
+    const L = lights[k]!;
+    const table = smoothValueOf(L.R);
+    const gain = most[k]!;
+    for (let i = 0; i < n; i++) {
+      const y = b.y0 + LEVEL_AT[i]! * (b.y1 - b.y0);
+      const ground = lying ? (y - L.y) / SQUASH : (b.foot - L.y) / SQUASH + (y - b.foot);
+      if (Math.abs(ground) >= L.R) continue;
+      for (let j = 0; j < n; j++) {
+        const px = b.x0 + LEVEL_AT[j]! * (b.x1 - b.x0) - L.x;
+        const q = Math.round(Math.sqrt(px * px + ground * ground) * 4);
+        if (q >= table.length) continue;
+        const v = table[q]! * gain;
+        if (v > LEVEL_BEST[i * n + j]!) LEVEL_BEST[i * n + j] = v;
+      }
+    }
+  }
+  let sum = 0;
+  let peak = 0;
+  for (let i = 0; i < LEVEL_BEST.length; i++) {
+    sum += LEVEL_BEST[i]!;
+    if (LEVEL_BEST[i]! > peak) peak = LEVEL_BEST[i]!;
+  }
+  return { mean: sum / LEVEL_BEST.length, peak };
+}
+
 /** A light made ready for one caster: where it stands in three dimensions (art px of the land), its distance to the body's centre, its smooth level's table, and the body's mean shade under it. */
 export interface ReadyLight {
   x: number;
@@ -469,7 +521,7 @@ function shadeOf(r: CasterRaster, foot: number, sx: number, sy: number, n: Float
  * The texels on a painted piece's rim, `width` rings deep: an opaque texel with a side (left, right, up or down) on a clear texel, off the raster, or on an outer ring. A painted
  * land's piece is cut from the painting with a pixel or two of what was painted round it (the ground, a halo: the valley lamps' outermost pixel is drawn twice as pale as the
  * dark outline inside it, 13.12 probe): lit as the body, that pixel took the body's light and showed as a pale line round the silhouette (the owner's ring round the valley's
- * lamps, 13.12 22:05). The pool leaves the rim the ground's light. `into` is reused when large enough.
+ * lamps, 13.12 22:05). The pool leaves a built piece's rim the ground's light (hasRim). `into` is reused when large enough.
  */
 export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Uint8Array {
   const { w, h, mask } = r;
@@ -488,6 +540,12 @@ export function rimOf(r: CasterRaster, into?: Uint8Array, width = PIECE_RIM): Ui
   }
   return rim;
 }
+
+/**
+ * Whether a piece of the painting keeps the ground's light on its rim (rimOf): what is built or lies there (`built`, a lamp, a house, a stone), never a plant. The wood's trees are cut from the painting along
+ * straight lines where two of them meet, so by a dark crown the ground's light stood on each cut as a bright line across the leaves (24.12). The one answer the CPU's fill, the card's and their check read.
+ */
+export const hasRim = (maps: { full?: boolean }, built: boolean | undefined): boolean => maps.full === true && built === true;
 
 /** How many art px of a painted piece's edge are the painting's ground the cut kept (rimOf): one all round, two in places on the valley's lamps (13.12 probe; one left a dotted line on their posts). */
 const PIECE_RIM = 2;
@@ -1222,6 +1280,9 @@ export function contactGridAll(r: CasterRaster, f: ContactFeet): ContactShade {
  * `herShade` lays one shadow on the land's art grid: her whole mask (before what stands in front of her took pixels away) cast by the light's sun (her-shadow.ts herSuns: away from
  * the light, soft, its footprint `thick`), each texel the share of that light it takes away in sixteenths (`s`, 0..SHARE_STEPS): the shadow's share, falling along its length (the
  * 12-08 fade, composeShadows). Row 0 of the shadow is her lowest row, as the cast layer lays it (cast.ts footRows). undefined for a lying body or one with no pixel.
+ * `small`: a tiny plant's rows each sweep an oval as deep as that row is wide, so its shadow follows the plant and starts at its stem.
+ * `oval` (`rooted`, or the torch in her hand): the footprint swept along the shadow is an oval as wide as each foot in a row of the body, not a block (a `round` thing follows its own outline and is left as it was). A light level with a wide thing lays every row on the same `thick` ground rows, and a tree's
+ * roots came out as a bar with square ends (#1204, the dead trees). A leafy crown's row is deeper, up to CROWN_DEEP, and whole. Only a tree on spread roots asks for it (PoolCaster.roots): under a straight front an oval let light in at the corners.
  * `blur` is the cast layer's edge blur (painted.ts edgeBlur, a Gaussian's sigma in art px): each pixel is spread by its band's share of it (FALLOFF.bands, L15), so the shadow is sharp
  * near the ground and soft away from it as every other shadow of the land; 0 lays it unblurred.
  */
@@ -1235,6 +1296,13 @@ export interface HerShade {
 
 /** A texel no height reaches, in `lowestAt` (over every height a mask can hold). */
 const NO_HEIGHT = 0x7fff;
+/** How deep a rooted tree's row lies on the ground, as a share of its width: a crown is round, so a light level with it throws an oval, not a bar with straight ends (#1204). A full circle at the camera's slant would be half (ring.ts SQUASH); this much already reads as a crown's shade and darkens less ground. */
+const CROWN_SHARE = 0.3;
+/** The deepest such row, art px. */
+const CROWN_DEEP = 28;
+/** The drawn share of a tree between the first and last pixel of its rows from which it is in leaf (the valley's oaks 0.80 to 1.00, the kit's 0.93 up); under it, bare limbs (the dead tree 0.63), which keep the shallow foot. */
+const LEAFY = 0.72;
+
 /** `herShade`'s two grids, kept between casts and grown when a shadow needs more: the lowest height that reaches each texel, and its share in sixteenths. */
 let lowestAt = new Int16Array(0);
 let shareAt = new Uint8Array(0);
@@ -1244,11 +1312,14 @@ let shareAt = new Uint8Array(0);
  * height (`fadeAlong`), and the taper at the end depends on the texel alone, so the strongest share at a texel is always its lowest height's. The heights, rows and shares are those of
  * `shadowOf` and `composeShadows` for a hard sun, to the byte: game/test/her-shade-one-pass.test.ts holds them beside that way (game/test/helpers/her-shade-spans.ts).
  */
-export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false): HerShade | undefined {
+export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' | 'lying'>, sun: Sun, mask: Uint8Array, blur = 0, groundFoot?: number, round = false, rooted = false, small = false): HerShade | undefined {
+  const oval = rooted || small || sun.heel === true;
   if (r.lying || !r.count) return undefined;
   const mw = r.w;
   let feet = -1;
   let top = -1;
+  let spans = 0;
+  let drawn = 0;
   for (let y = 0; y < r.h; y++) {
     const row = y * mw;
     let x = 0;
@@ -1256,14 +1327,22 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
     if (x === mw) continue;
     if (top < 0) top = y;
     feet = y;
+    if (!rooted) continue;
+    let last = mw - 1;
+    while (!mask[row + last]) last--;
+    spans += last - x + 1;
+    for (let g = x; g <= last; g++) if (mask[row + g]) drawn++;
   }
   if (feet < 0) return undefined;
+  const leafy = rooted && !small && !round && drawn >= LEAFY * spans;
   // her shadow meets her feet: the contact band's rows cast too (a soft sun leaves them out of the cast layer's shadows, where the pool's contact stood in for them), laid one band
   // softer below, so no sharp slab of her own lies at her feet (#1277)
   const tall = feet - top;
   const thick = Math.max(0, Math.round(sun.thick ?? 0));
-  const k0 = -(thick >> 1);
-  const k1 = k0 + Math.max(1, thick) - 1;
+  const most = leafy ? Math.max(thick, CROWN_DEEP) : thick;
+  // from her own torch the footprint ends at the soles, not half its depth before them
+  const k0 = sun.heel ? 1 - Math.max(1, most) : -(most >> 1);
+  const k1 = k0 + Math.max(1, most) - 1;
   // a round thing casts from each column's own foot, no higher than `line`, and presses a seam into the ground along it (cast.ts ROUND)
   const line = round ? feet - Math.round((tall + 1) * ROUND.base) : feet;
   const seam = round ? Math.round((tall + 1) * ROUND.seam) : 0;
@@ -1303,16 +1382,43 @@ export function herShade(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'count' |
       const dy = roundHalf(z * sun.sy);
       const row = y * mw;
       let x = 0;
+      // the part of the row this run belongs to: runs no more than twice the footprint's depth apart are one foot (a tree's roots), a table's legs are two
+      let left = 0;
+      let right = -1;
       while (x < mw) {
         while (x < mw && !mask[row + x]) x++;
         if (x === mw) break;
         const start = x;
         while (x < mw && mask[row + x]) x++;
-        for (let k = k0; k <= k1; k++) {
-          const at = (dy + k - gy0) * gw + dx - gx0;
-          low.fill(z, at + start, at + x);
+        if (!oval) {
+          for (let k = k0; k <= k1; k++) {
+            const at = (dy + k - gy0) * gw + dx - gx0;
+            low.fill(z, at + start, at + x);
+          }
+          reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
+          continue;
         }
-        reach(start + dx, x - 1 + dx, dy + k0, dy + k1);
+        if (start > right) {
+          left = start;
+          right = x - 1;
+          for (let g = x; g < mw && g - right <= 2 * thick; g++) if (mask[row + g]) right = g;
+        } else if (leafy) continue;
+        // a crown is round, so its row sweeps an oval that grows with it (no deeper than twice the row's height: a trunk and low roots keep `thick`), and its gaps are laid too: the light between
+        // two boughs of one crown is no stripe on the ground. Bare limbs keep `thick`, and every gap of theirs stays lit. A tiny plant's foot is a pixel or three under a wider crown: each of its
+        // rows is as deep as it is wide
+        const wide = right + 1 - left;
+        const deep = small ? Math.min(thick, wide) : leafy ? Math.min(most, Math.max(thick, Math.min(Math.round(wide * CROWN_SHARE), 2 * z))) : Math.max(1, thick);
+        const d0 = sun.heel && !small ? 1 - deep : -(deep >> 1);
+        for (let n = 0; n < deep; n++) {
+          if (d0 + n > k1) break;
+          const off = Math.floor((wide / 2) * (1 - Math.sqrt(1 - ((2 * n + 1 - deep) / deep) ** 2)));
+          const from = (leafy ? left + off : Math.max(start, left + off)) + dx;
+          const to = (leafy ? right + 1 - off : Math.min(x, right + 1 - off)) + dx;
+          if (from >= to) continue;
+          const at = (dy + d0 + n - gy0) * gw - gx0;
+          low.fill(z, at + from, at + to);
+          reach(from, to - 1, dy + d0 + n, dy + d0 + n);
+        }
       }
     }
   } else {
@@ -1606,11 +1712,18 @@ export function shadeGroups(shades: readonly Pick<HerShade, 'x' | 'y' | 'w' | 'h
  * so each of its texels under the shade keeps 1 - share of the light that casts it (`li`, its index in the body's lights), and every other light as it was: per texel and light the share
  * kept (`n` lights a texel, as BodyLight.levels), for casterTexel. A body whose feet lie in front of the shadow, nearer the viewer, stands between her and the viewer and keeps its own
  * light. undefined when no shade reaches the body.
+ * A figure (`r.sole` set) takes a shade by the ground about its soles alone (soleShare), the same share on its whole body: the shade lies on the ground, so its own edge drew a line across a chest (#1204).
  */
-export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 'mask'>, n: number, shades: readonly { li: number; sh: HerShade }[]): Float32Array | undefined {
+export function bodyKeep(r: Pick<CasterRaster, 'x' | 'y' | 'w' | 'h' | 'foot' | 'mask' | 'sole'>, n: number, shades: readonly { li: number; sh: HerShade }[]): Float32Array | undefined {
   let keep: Float32Array | undefined;
   for (const { li, sh: s } of shades) {
     if (li >= n || !standsIn(r, s)) continue;
+    if (r.sole !== undefined) {
+      const kept = 1 - soleShare(r, s) / SHARE_STEPS;
+      keep ??= new Float32Array(r.w * r.h * n).fill(1);
+      for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) keep[k * n + li] = Math.min(keep[k * n + li]!, kept);
+      continue;
+    }
     const i0 = Math.max(0, s.x - r.x);
     const j0 = Math.max(0, s.y - r.y);
     const i1 = Math.min(r.w, s.x + s.w - r.x);
@@ -1642,7 +1755,28 @@ export function keepKeyOf(keep: Float32Array | undefined): string {
   return `;k${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}.${keep.length}`;
 }
 
-/** Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. */
-export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot'>, s: Pick<HerShade, 'x' | 'y' | 'w' | 'h'>): boolean {
-  return r.foot >= s.y && r.foot < s.y + s.h && r.x < s.x + s.w && r.x + r.w > s.x;
+/**
+ * Whether a body's feet stand on the ground a shade lies on: its foot row among the shade's rows, its columns over the shade's. A figure (`sole`: rows from its foot row down to its standing soles) is asked at
+ * its soles, and only where the shade holds a share there: the rectangle's soft margin is no shade, and a figure's place lies over the soles it is drawn on (#1204: an oak's shade behind her lay on her chest).
+ */
+export function standsIn(r: Pick<CasterRaster, 'x' | 'w' | 'foot' | 'sole'>, s: HerShade): boolean {
+  const row = r.foot + (r.sole ?? 0);
+  const soft = r.sole === undefined ? 0 : SOLE_ROWS >> 1;
+  if (row < s.y - soft || row >= s.y + s.h + soft || r.x >= s.x + s.w || r.x + r.w <= s.x) return false;
+  return r.sole === undefined || soleShare(r, s) > 0;
+}
+
+/** The ground rows about its soles a figure's share of a shade is the mean of: a walk crosses them in some 150 ms, so its body darkens over nine or ten pictures and does not flash at a shade's hard edge */
+const SOLE_ROWS = 24;
+
+/** The share of its light a shade takes at a figure's soles, in whole sixteenths: the mean over SOLE_ROWS ground rows about them, in the middle half of the figure's columns, where the feet are. */
+function soleShare(r: Pick<CasterRaster, 'x' | 'w' | 'foot' | 'sole'>, s: HerShade): number {
+  const from = r.x + (r.w >> 2);
+  const to = Math.max(from + 1, r.x + r.w - (r.w >> 2));
+  const x0 = Math.max(from, s.x) - s.x;
+  const x1 = Math.min(to, s.x + s.w) - s.x;
+  const top = r.foot + (r.sole ?? 0) - (SOLE_ROWS >> 1) - s.y;
+  let sum = 0;
+  for (let j = Math.max(0, top); j < Math.min(s.h, top + SOLE_ROWS); j++) for (let x = x0; x < x1; x++) sum += s.s[j * s.w + x]!;
+  return Math.round(sum / ((to - from) * SOLE_ROWS));
 }

@@ -111,7 +111,7 @@ describe('a chimney row (the painted air\'s smoke, #1307)', () => {
 
   test('is read, and lists each placed house\'s top with its own ground row, in scene px', () => {
     const at = PLACED_HOUSE;
-    expect(chimneyTops(read, pieces, [at])).toEqual([[at.x0 + 14, at.y0 + 4, at.y0 + 90]]);
+    expect(chimneyTops(read, pieces, [at])).toEqual([[at.x0 + 14, at.y0 + 4, at.y0 + 90, house]]);
     expect(chimneyTops(emitters, pieces, PLACED)).toEqual([]);
     expect(chimneyTops(undefined, pieces, [at])).toEqual([]);
   });
@@ -142,7 +142,8 @@ describe('the valley\'s chimneys (objlib, the atmosphere step\'s smoke points)',
   });
 
   test('the smoke points the engine derives are the four stacks\' tops in scene px, each with its house\'s own ground row (the scene\'s foot row of the piece), byte for byte', () => {
-    expect(chimneyTops(emitters, pieces, STACKS)).toEqual([[1990, 529, 586], [127, 908, 1030], [2008, 990, 1139], [1615, 37, 162]]);
+    expect(chimneyTops(emitters, pieces, STACKS)).toEqual(
+      [[1990, 529, 586], [127, 908, 1030], [2008, 990, 1139], [1615, 37, 162]].map((top, k) => [...top, pieces.pieces[String(STACKS[k]!.i)]]));
     expect(chimneyTops(emitters, pieces, [...STACKS].reverse())).toHaveLength(4);
   });
 

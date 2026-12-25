@@ -197,7 +197,7 @@ export function feetOffset(frames: number, w: number, h: number, alphaAt: (f: nu
   return median(mids);
 }
 
-/** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (FIGURE_SOLE 94.7 on row 94) */
+/** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (94.7 on row 94) */
 export const SOLE_BELOW_BOTTOM = 0.7;
 
 /**
@@ -211,21 +211,23 @@ export function feetBelowAnchor(bottom: number, anchorRow: number): number {
 /**
  * The disc row (the disc's own y, in the discs' units) of the trunk a body stands against from the north, or Infinity. The walk stops the box at the disc while the
  * drawn feet hang under the box, past the foot painted `reach` under the disc: by the feet alone she would be drawn over the whole tree she is behind. `halfW` is the
- * box's half width; a body `reach` or more north of the disc has its feet above the foot already.
+ * box's half width; a body `reach` or more north of the disc has its feet above the foot already. The water's edge (`flat`) hides nobody, and neither does a thing whose
+ * row (`front`) her soles, `soles` under the body, are past: beside a foot she can be north of its circle with her soles before the thing.
  */
-export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number }[], halfW: number, reach: number): number {
+export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; flat?: true }[], halfW: number, reach: number, soles: number): number {
   let row = Infinity;
-  for (const d of discs) if (y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
+  for (const d of discs) if (!d.flat && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r && !(d.front !== undefined && y + soles > d.front)) row = Math.min(row, d.y);
   return row;
 }
 
 /**
- * The row (art px, the lowest one) that the kit pieces a body stands against from the south sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
+ * The row (art px, the lowest one) that the things with a named row (`front`) a body stands before sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
  * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
+ * She stands before one with her soles past its row; before a kit piece (it has a `sill`) also from the moment she is south of its circle.
  */
-export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number }[], halfW: number, reach: number): number {
+export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; sill?: Sill }[], halfW: number, reach: number, soles: number): number {
   let row = -Infinity;
-  for (const d of discs) if (d.front !== undefined && y > d.y && y - d.y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.max(row, d.front);
+  for (const d of discs) if (d.front !== undefined && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r && (y + soles > d.front || (d.sill && y > d.y))) row = Math.max(row, d.front);
   return row;
 }
 

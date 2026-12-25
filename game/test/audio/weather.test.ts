@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { INDOOR_CUTOFF } from '../../src/audio/beds';
+import { INDOOR_CUTOFF, INDOOR_SHARE } from '../../src/audio/beds';
 
 class FakeNode {
   readonly outputs: FakeNode[] = [];
@@ -45,17 +45,23 @@ class FakeContext {
   readonly sampleRate = 8_000;
   readonly destination = new FakeNode();
   readonly sources: FakeSource[] = [];
+  readonly gains: FakeGain[] = [];
+  readonly panners: FakeNode[] = [];
 
   async resume(): Promise<void> {
     this.state = 'running';
   }
 
   createGain(): FakeGain {
-    return new FakeGain();
+    const gain = new FakeGain();
+    this.gains.push(gain);
+    return gain;
   }
 
   createStereoPanner(): FakeNode {
-    return Object.assign(new FakeNode(), { pan: new FakeParam() });
+    const panner = Object.assign(new FakeNode(), { pan: new FakeParam() });
+    this.panners.push(panner);
+    return panner;
   }
 
   createBiquadFilter(): FakeFilter {
@@ -138,6 +144,19 @@ test('rain follows the visible rain level and gets quieter and duller inside', a
   expect(rainCutoff.frequency.targets.at(-1)!.value).toBe(bright);
   sound.weather(0, 0, false);
   expect(rainOut.gain.targets.at(-1)).toMatchObject({ value: 0, constant: outside.constant });
+});
+
+test('the music glides to a share of its level and back, and is asked for nothing while the share stands', async () => {
+  const made = vi.spyOn(FakeContext.prototype, 'createGain');
+  const { sound } = await startAudio();
+  const music = made.mock.results.map((r) => r.value as FakeGain).find((g) => g.gain.value === 0.45)!;
+  sound.musicLevel(1);
+  expect(music.gain.targets).toHaveLength(0);
+  sound.musicLevel(0.3);
+  sound.musicLevel(0.3);
+  expect(music.gain.targets.map((g) => g.value)).toEqual([0.45 * 0.3]);
+  sound.musicLevel(1);
+  expect(music.gain.targets.at(-1)!.value).toBe(0.45);
 });
 
 test('the wind gain and band rise with the gust and fade to calm', async () => {
@@ -294,4 +313,69 @@ test('a bed built after the feed ended starts at the day\'s level, not the last 
   const [rain] = context.sources.slice(-2) as [FakeSource, FakeSource];
   const rainOut = (rain.outputs[0]!.outputs[0] as FakeFilter).outputs[0] as FakeGain;
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(0.2 * 0.34);
+});
+
+test("a house's walls stand between the player and every sound of the place outside: the night, the stream, a prowl and a fire", async () => {
+  const { sound, context, rainOut } = await startAudio();
+  const bus = rainOut.outputs[0] as FakeGain;
+  // what the place's own beds play into
+  const beds = context.panners.slice(0, 4);
+  sound.ambience('night');
+  const night = context.gains.find((g) => g.gain.linearRampToValueAtTime.mock.calls.some(([v]) => v === 1))!;
+  sound.crackle(0.8);
+  sound.hiss(0.3);
+  const fires = context.panners.slice(4);
+  expect(fires).toHaveLength(2);
+  const walls = beds[0]!.outputs[0] as FakeGain;
+  for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([walls]);
+  const tone = walls.outputs[0] as FakeFilter;
+  expect(tone.outputs).toEqual([bus]);
+  // outside they are not there
+  expect(walls.gain.value).toBe(1);
+  expect(tone.frequency.value).toBe(context.sampleRate / 2);
+
+  sound.weather(0, 0, true);
+  expect(walls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
+  expect(INDOOR_SHARE).toBeLessThan(1);
+  expect(tone.frequency.targets.at(-1)!.value).toBe(INDOOR_CUTOFF);
+  // asked again and again while she is in, nothing is set anew
+  sound.weather(0, 0, true);
+  sound.rain(0.4, true);
+  expect(walls.gain.targets).toHaveLength(1);
+  sound.weather(0, 0, false);
+  expect(walls.gain.targets.at(-1)!.value).toBe(1);
+  expect(tone.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
+});
+
+test("the room's own fire comes through no wall: an open hearth is bright, one behind iron has no highs", async () => {
+  const { sound, context, rainOut } = await startAudio();
+  const bus = rainOut.outputs[0] as FakeGain;
+  sound.weather(0, 0, true);
+  sound.hearth(0.6, 0.2);
+  expect(context.panners.at(-1)!.outputs).toEqual([bus]);
+  const open = context.gains.at(-1)!;
+  expect(open.outputs[0]).toBe(context.panners.at(-1));
+  expect(sound.state().hearth).toBe(0.6);
+  sound.hearth(0);
+  sound.hearth(0.6, 0.2, 700);
+  const tone = context.gains.at(-1)!.outputs[0] as FakeFilter;
+  expect(tone).toBeInstanceOf(FakeFilter);
+  expect(tone.frequency.value).toBe(700);
+  expect(tone.outputs).toEqual([context.panners.at(-1)]);
+});
+
+test('steps on boards are one short voice a contact, and a softer one is the same voice, quieter', async () => {
+  const { sound, context } = await startAudio();
+  const peak = () => Math.max(...(context.sources.at(-1) as unknown as { buffer: { getChannelData(): Float32Array } }).buffer.getChannelData().map(Math.abs));
+  const before = context.sources.length;
+  sound.boards([{ contact: 5, level: 1 }], { id: 'player', race: 'core/human' });
+  expect(context.sources).toHaveLength(before + 1);
+  const loud = peak();
+  sound.boards([{ contact: 5, level: 0.5 }], { id: 'player', race: 'core/human' });
+  expect(peak()).toBeCloseTo(loud / 2);
+  sound.boards([], { id: 'player', race: 'core/human' });
+  sound.setMuted(true);
+  sound.boards([{ contact: 6, level: 1 }], { id: 'player', race: 'core/human' });
+  expect(context.sources).toHaveLength(before + 2);
+  sound.setMuted(false);
 });

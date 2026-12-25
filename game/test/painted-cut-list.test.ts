@@ -42,8 +42,9 @@ const CUT: Record<string, Fate> = {
   // drawn at the screen's or the rich pixel size, and kept by hand
   'fx-hurt-edge': kept('scenes/world.ts', 'the wound at the screen edge, a gradient at the screen resolution'),
   'fx-pvfx-campfire': kept('effect-layer.ts', 'a tended fire\'s flame loop, rich pixels (`make`)'),
+  'fx-bowl-wet': kept('effect-layer.ts', 'a stone bowl\'s flame pressed by rain (bowl-flames.ts): the same kept sprite, on another sheet'),
   'fx-pvfx-hit-spark': kept('scenes/world.ts', 'a landed hit, rich pixels'),
-  'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit and a bite, rich pixels'),
+  'fx-pvfx-crit-hit': kept('scenes/world.ts', 'a critical hit, rich pixels'),
   'fx-glow': hidden('the stepped light of a moment: a new level and a thing just made have their own smooth light (made-light.ts), a finished quest and a safe place have none on a painted land (decisions/2026-12-23-light-at-a-new-level.md), and the lantern and lamps have the pool'),
   'fx-pvfx-landing-dust': kept('scenes/world.ts', 'the dust of a landing, the wolf\'s and the player\'s, rich pixels'),
   'fx-ring-*-through*-*x*': kept('target-ring.ts', 'the target ring\'s line over plants'),
@@ -53,7 +54,8 @@ const CUT: Record<string, Fate> = {
   'fx-bang': shown('the alarm over a hunting wolf: `markOver` sets it each frame'),
   'fx-wolf-eye1': shown('the drawn wolf\'s red point: `placePredators` sets it each frame'),
   'fx-wolf-**': shown('the same point, by view and by whether the wolf sees the player'),
-  'senses-glint': shown('the explorer\'s mote: `placeMote` sets it each frame; the glints of `Senses` stay cut'),
+  'senses-glint': shown('the explorer\'s mote off a painted land; the glints of `Senses` stay cut'),
+  'senses-mote': shown('the explorer\'s mote on a painted land: `placeMote` sets it each frame'),
   // no object of the world scene's own list wears it
   'fx-pool-box': apart('a canvas the pool draws from'),
   'fx-pool-caster': apart('a canvas the pool draws from'),

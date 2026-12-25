@@ -418,6 +418,7 @@ describe("a room's way in stands where its house's door stands outside", () => {
       const front = FRONT[door.house];
       expect(front, `${id}: measure the front wall of its house, piece ${door.house}`).toBeDefined();
       const outside = ((door.box[0] + door.box[2]) / 2 - front![0]) / (front![1] - front![0]);
+      // the painted house of this character is held to its own door by room-house.test.ts; here stands the plain room it falls back to
       const col = ROOM_DOORS[look as keyof typeof ROOM_DOORS];
       expect(col, `${id}: the look "${look}" has no way in written in ROOM_DOORS`).toBeDefined();
       expect(agrees(col, outside), `${id}: the way in is at ${Math.round(inside(col) * 100)}% inside and the door at ${Math.round(outside * 100)}% outside`).toBe(true);
