@@ -12,7 +12,6 @@ import { figureSheets } from '../src/figure-base';
 import { smoothKit } from '../src/kit-smooth';
 import { castFactor, castScaled } from '../src/painted-scale';
 import { WorldScene } from '../src/scenes/world';
-import { LATE_MS } from '../src/sheet-queue';
 import { bandsLaid } from '../src/tex-bands';
 import type { SheetAsk, SheetMade } from '../src/sheet-worker';
 
@@ -35,6 +34,8 @@ const player = (race: string) => ({ player: { race, look: 0, worn: {}, restored:
 const keyOf = (url: string): string => Object.keys(sprites).find((k) => new URL(sprites[k]!.url, 'http://game/').href === url)!;
 const LINEAR = 9729;
 const NEAREST = 9728;
+/** sheet-queue.ts `LATE_MS` */
+const LATE_MS = 15_000;
 
 interface Store { key?: string; bands: number; whole: number; freed: boolean; min: number; mag: number; w: number; h: number; pixels: unknown; update(): void }
 
@@ -142,6 +143,14 @@ function page(webgl = true) {
   };
 }
 type Page = ReturnType<typeof page>;
+
+/** A wait for sheets that never come fails here; it must not hang the run. */
+function bounded(): () => void {
+  let n = 0;
+  return () => {
+    if (++n > 2000) throw new Error('the sheets never came');
+  };
+}
 
 function scene(p: Page, race: string) {
   const contacts: string[][] = [];
@@ -259,7 +268,9 @@ describe('what comes first', () => {
     w.bind();
     const own = figureSheets(b, player('core/human'), '');
     let at = 0;
+    const wait = bounded();
     while (own.some((k) => !p.made.has(k))) {
+      wait();
       while (at < p.asked.length) await p.answer(p.asked[at++]!);
       p.step();
     }
@@ -283,7 +294,9 @@ describe('what comes first', () => {
     scene(p, 'core/human').bind();
     const own = figureSheets(b, player('core/human'), '');
     let at = 0;
+    const wait = bounded();
     while (own.some((k) => !p.made.has(k))) {
+      wait();
       while (at < p.asked.length) await p.answer(p.asked[at++]!);
       p.step();
     }
@@ -351,7 +364,9 @@ describe('what waits for her sheets', () => {
     w.bind();
     const gaits = gaitSheets(sprites, 'core/human').map(([k]) => k);
     let at = 0;
+    const wait = bounded();
     while (gaits.some((k) => !p.made.has(k))) {
+      wait();
       expect(w.contacts).toEqual([]);
       while (at < p.asked.length) await p.answer(p.asked[at++]!);
       p.step();
@@ -367,7 +382,9 @@ describe('what waits for her sheets', () => {
     let at = 0;
     const half = () => p.stores.find((s) => s.key === undefined && s.bands > 0);
     // past her own sheets a frame lays one band: stop with one laid of several
+    const wait = bounded();
     while (own.some((k) => !p.made.has(k)) || !half()) {
+      wait();
       while (at < p.asked.length) await p.answer(p.asked[at++]!);
       p.step();
     }
