@@ -9,11 +9,13 @@ import { readPng } from '../../tools/src/pngcache';
 import { silhouettePoints } from '../src/painted-silhouette';
 import { pointBox } from '../src/see-box';
 import { HiddenBody } from '../src/see-hidden';
-import { figurePoints, markStanding, type Mask } from '../src/see-marks';
+import { drawnShare, figurePoints, markStanding, type Mask } from '../src/see-marks';
 
 const ART = 4;
 const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
 const POINTS = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, 1);
+/** the same as the game draws her on the painted land */
+const FULL = silhouettePoints(sheet.data, sheet.width, { x: 0, y: 0, w: 128, h: 128 }, 3, 50 / 67);
 const TOP = Math.max(...POINTS.map((p) => p[1]));
 const full = (w: number, h: number): Mask => ({ w, h, d: new Uint8Array(w * h).fill(1) });
 const picture = (left: number, top: number, w: number, h: number, frame: Mask, more: object = {}) => ({ x: left, y: top, depth: 2, visible: true, alpha: 1, flipX: false, originX: 0, originY: 0, displayWidth: w, displayHeight: h, frame, ...more });
@@ -36,6 +38,25 @@ describe('she is hidden by what is drawn over her, where she is drawn', () => {
     const face = crown(Math.round(TOP * 0.55), Math.round(TOP * 0.95));
     expect(hidden(0, face), 'from her drawn sole').toBe(true);
     expect(hidden(-15 / ART, face), 'from the row she sorts by').toBe(false);
+  });
+
+  test('idle she is drawn less tall than her points: a crown over the lower two thirds of her drawn head opens the window, by points fitted to it', () => {
+    const idle = readPng(join(CONTENT_DIR, 'kit/core/chars/human_idle_front.png'));
+    const scale = 0.698 * (50 / 67);
+    const drawn = Math.max(...silhouettePoints(idle.data, idle.width, { x: 0, y: 0, w: 128, h: 128 }, 1, scale).map((p) => p[1]));
+    const top = Math.max(...FULL.map((p) => p[1]));
+    expect([Math.round(drawn), Math.round(top)]).toEqual([49, 54]);
+    const over = crown(Math.round(drawn * 0.7), Math.round(drawn * 0.9));
+    const open = (up: number): boolean => {
+      const body = new HiddenBody();
+      const pts = figurePoints(FULL, 0, 0, 1, ART, up);
+      markStanding(body, pts, pointBox(pts), 1, [over], (m: Mask) => m);
+      body.settle(FULL);
+      return body.now;
+    };
+    expect(open(1), 'points of the walking sheet').toBe(false);
+    expect(open(drawnShare(drawn, top)), 'fitted to the drawn height').toBe(true);
+    expect([drawnShare(60, top), drawnShare(0, top), drawnShare(50, 0)], 'a load over her head, an empty frame, no points yet').toEqual([1, 1, 1]);
   });
 
   test('a kit oak over a third of her and a painted crown over another third hide her together, and neither alone', () => {
