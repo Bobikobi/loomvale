@@ -27,6 +27,7 @@ import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { type CutSide, cutSidesOf, cutWindow, drawnBody } from './see-cut-side';
 import { boxReaches, pointBox } from './see-box';
+import { figurePoints, markStanding } from './see-marks';
 import { HiddenBody } from './see-hidden';
 import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
@@ -319,6 +320,8 @@ interface WorldShape extends Phaser.Scene {
   readonly herPoolContact?: boolean;
   /** while a gait's sheet shows, and while a step's lift runs out after it: how far under her place the ground she stands on lies, world units (world.ts gaitBelow); undefined on every other sheet, absent on a scene without gaits */
   gaitBelow?(): number | undefined;
+  /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
+  readonly nodes?: ReadonlyMap<string, Phaser.GameObjects.Sprite>;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
   /** the row she is not drawn from, behind a kit piece's ragged foot (world.ts sortPlayer); absent on a scene without kit pieces */
@@ -1757,6 +1760,8 @@ export class PaintedMount {
   private figPts: [number, number][] = [];
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
   private readonly hidden = new HiddenBody();
+  /** a frame's mask, read once a frame of a sheet and kept (painted-blades.ts) */
+  private readonly readMask = (f: Phaser.Textures.Frame) => this.blades?.maskOf(f);
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
   private edge: Phaser.GameObjects.Sprite[] = [];
@@ -2379,7 +2384,7 @@ export class PaintedMount {
     const of = (piece: string): PaintedObject | undefined => this.scene.objects.find((q) => pieceOf(this.pictureIds, q.i) === piece);
     const crown = of(id!);
     const under = of(cut.under);
-    return crown && under && cutCrown(crown, under, cut.x1);
+    return crown && under && cutCrown(crown, under, cut);
   }
 
   /** the boxes of a piece's parts that cast nothing (painted-stand.ts castlessBoxes), by picture; read once, none for a leaning piece (its frame is a sheared copy) */
@@ -3563,7 +3568,7 @@ export class PaintedMount {
         }
         cut.spr.setDepth(p.depth + 0.9);
         const sort = windowSort(o.kind, this.notStone.get(o.i));
-        const eased = this.stepSeeFront(o, sort, row, sx, foot, p.flipX ? -1 : 1, fl);
+        const eased = this.stepSeeFront(o, sort, row, sx, p.y + feetBelow(p), p.flipX ? -1 : 1, fl);
         // behind leaves the slower easing moves in tenths, so the window is cut and uploaded no more often than the quicker one
         const k = sort === 'leaves' ? Math.round(eased * 10) / 10 : eased;
         const cap = k > 0 ? this.seeCapsule(sort) : undefined;
@@ -6698,14 +6703,15 @@ export class PaintedMount {
     // her body: the points sampled on her drawn silhouette (figScale reads them with the scale), from her lowest drawn row up to the head
     const fk = this.figScale(p);
     const flip = p.flipX ? -1 : 1;
-    const foot = this.sortFoot(p);
-    const pts: [number, number][] = this.figPts.map(([dx, dy]) => [sx + (dx * flip) / ART, foot - dy / ART]);
+    const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART);
     // the middle of the body, where the mask is deepest
     const mx = sx;
     const my = this.windowMiddle(p, false);
     // the box her sampled points lie in: a piece whose frame it cannot reach skips the per-point test (see-box.ts: the same answer, 0 points)
     const box = pointBox(pts);
-    // for the pieces cut along a square side: her body as drawn, from her drawn sole, which a trunk beside her does not lift as it does `foot` (see-cut-side.ts)
+    // the kit's trees and plants keep all their leaves, and what they hide of her counts (see-marks.ts)
+    if (this.world.nodes) markStanding(this.hidden, pts, box, p.depth, this.world.nodes.values(), this.readMask);
+    // for the pieces cut along a square side: her body as drawn (see-cut-side.ts)
     const body = drawnBody(sx, p.y + feetBelow(p), fk, ART);
     const myDrawn = this.windowMiddle(p, true);
     // the painting's pieces, then the woods' trees (their own alpha, their own foot as the sprite's origin)

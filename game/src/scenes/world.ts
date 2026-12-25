@@ -681,7 +681,7 @@ export class WorldScene extends Phaser.Scene {
   private wheel = 0;
   private wheelGlide: Phaser.Tweens.Tween | undefined;
   private wheelAt = 0;
-  private nodes = new Map<string, Phaser.GameObjects.Sprite>();
+  readonly nodes = new Map<string, Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
@@ -2402,8 +2402,9 @@ export class WorldScene extends Phaser.Scene {
     this.cast.smallContact = new URLSearchParams(window.location.search).get('birdcontact') === '1';
     // nothing that changes every frame is painted into a layer (cast-layer.ts): a thing that walks casts
     // through its own image, a thing on a beat (a sway, a flame, a blink) from its first frame
-    const walks = new Set<Phaser.GameObjects.GameObject>(this.hazards.map((h) => h.spr));
-    const beats = new Set<Phaser.GameObjects.GameObject>([...this.cycles.map((c) => c.spr), ...this.blinks.map((b) => b.spr), ...this.maskSway.sprites]);
+    const walks = new Set<Phaser.GameObjects.GameObject>([...this.hazards.map((h) => h.spr), ...(this.walker ? [this.walker.img] : [])]);
+    // (the town's people are on one, whoever they are: one who idles from a sheet shows another frame eight times a second)
+    const beats = new Set<Phaser.GameObjects.GameObject>([...this.cycles.map((c) => c.spr), ...this.blinks.map((b) => b.spr), ...this.maskSway.sprites, ...this.people]);
     for (const obj of this.children.list) {
       if (!(obj instanceof Phaser.GameObjects.Image) && !(obj instanceof Phaser.GameObjects.Sprite)) continue;
       if (obj === this.player || obj === this.cutout) continue;
@@ -2808,8 +2809,8 @@ export class WorldScene extends Phaser.Scene {
     else if (!shown && i >= 0) this.people.splice(i, 1);
   }
 
-  /** How a person's shadow is laid: through its own image while they walk, so the layer of the standing shadows is not painted again each frame, and in that layer where they stand. */
-  private castAs(img: Standing, mode: 'moving' | 'drawn'): void {
+  /** How a person's shadow is laid: through its own image while they walk, so the layer of the standing shadows is not painted again each frame, and in that layer where they stand, from their sheet's first frame: an idle lays no new paint. */
+  private castAs(img: Standing, mode: 'moving' | 'rest'): void {
     const caster = this.cast?.of(img);
     if (caster) caster.mode = mode;
   }
@@ -2829,7 +2830,7 @@ export class WorldScene extends Phaser.Scene {
     else this.npcAt.set(h.tile, h.id);
     if (h.alive) {
       h.alive.walking = false;
-      this.castAs(h.img, 'drawn');
+      this.castAs(h.img, 'rest');
       // their own life sets its picture again on the next frame
       h.alive.shown = { ref: '', frame: -1, flip: false };
     }
