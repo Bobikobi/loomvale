@@ -1,0 +1,245 @@
+/**
+ * A character's own house, drawn from its painting (game/painted/rooms/<sheet>.json and .png, cut from the approved picture): the room's own picture, the light of its window over it, and the
+ * pieces that stand before a person as pictures of one sheet, sorted by their feet. Every object of the room is a row of the data (`objects`), whether it is drawn apart or lies in the room's picture.
+ * room-house.ts holds the walk map and what each piece offers; scenes/room.ts walks the player and lays the night over it.
+ */
+import type * as Phaser from 'phaser';
+import { type RoomBox, type RoomGlow, type RoomLight, type Share, doorPool, roomGlow, stairsPool, windowPool } from './room-shade';
+import { CELL, type House } from './room-house';
+import { type Beam, DROPS, MOTES, type Pane, type WindowLook, dropAt, moteAt } from './room-window';
+
+type Rect = readonly [x: number, y: number, w: number, h: number];
+type Spot = readonly [x: number, y: number];
+
+/** One object of the room: `frame` is its place in the sheet (inside its host's frame when it stands on one, `on`), `at` its corner in the room's picture, both in art pixels. */
+export interface RoomObject {
+  id: string;
+  name: string;
+  at: Spot;
+  frame: Rect;
+  foot: Spot;
+  /** nothing is drawn behind it: it is never taken, moved or pushed (room-house.ts `fixed`) */
+  fixed: boolean;
+  on?: string;
+  from: string;
+}
+
+/** How far from a flame the full light holds by night and how far it reaches, in room units; `at` (art pixels) where it falls beside the flame and not on it. */
+export interface FlameLight {
+  at?: Spot;
+  heart: number;
+  reach: number;
+}
+
+/** A glow of a flame, `r` room units wide: how strongly it brightens what stands by it, and its colour where it is not the flames' own yellow. */
+export interface FlameGlow {
+  at?: Spot;
+  r: number;
+  strength: number;
+  of?: Share;
+}
+
+/** What a flame of the sheet lights by night; what is not written is the kind's own (`FLAMES`). */
+interface Flame {
+  light?: FlameLight;
+  glow?: FlameGlow[];
+}
+
+export interface RoomSheet {
+  format: 1;
+  id: string;
+  /** art pixels to a room unit */
+  px: number;
+  size: Spot;
+  /** the room's inside corner in its picture */
+  inside: Spot;
+  room: Rect;
+  daylight: { frame: Rect; at: Spot };
+  /** `flat`: it lies on the floor, under every foot */
+  stand: { id: string; at: Spot; frame: Rect; foot: number; flat?: true }[];
+  window: { on: string; at: Spot; panes: Pane[]; glass: Rect; veil: Rect; drop: Rect };
+  /** the shaft of sun in the room's air, from the window down to its patch: one still picture, added, and one mote of the dust that hangs in it. Both show as far as the sun comes in */
+  shaft?: { frame: Rect; at: Spot; mote: Rect; beam: Beam };
+  /** `stand`: the lantern is a piece of its own that stands before a person; without it, it hangs in the room's picture */
+  lantern?: Flame & { on: string; stand?: string; at: Spot; lit: Rect };
+  candles: (Flame & { on: string; stand: string; at: Spot; frame: Rect })[];
+  fire: Flame & { on: string; at: Spot; frames: Rect[]; always: true };
+  /** where its pictures come from; a row's `from` names one */
+  sources: Readonly<Record<string, string>>;
+  objects: RoomObject[];
+}
+
+/** The texture and the data of a house's sheet, by its name. */
+export const houseKey = (sheet: string): string => `house:${sheet}`;
+export const houseUrl = (sheet: string, ext: 'png' | 'json'): string => `painted/rooms/${sheet}.${ext}`;
+
+/** Under every piece: the picture, then the two added lights, then the glass. All of them lie behind whoever is in the room. */
+const DEPTH = { room: 0, flat: 0.5, day: 1, glass: 1.5, veil: 1.51, drop: 1.52, lantern: 1.6 } as const;
+/** The shaft and its dust hang in the air before everything in the room, side by side so that they are one draw, under the night (room-shade.ts SHADE_DEPTH). */
+const AIR_DEPTH = { shaft: 4000, dust: 4000.1 } as const;
+/** The fire's own pace, as the camp fire's. */
+const FIRE_MS = 75;
+
+/** The room's picture in room units, whole. */
+export function pictureBox(d: Pick<RoomSheet, 'px' | 'size' | 'inside'>): RoomBox {
+  return { x: -d.inside[0] / d.px, y: -d.inside[1] / d.px, w: d.size[0] / d.px, h: d.size[1] / d.px };
+}
+
+/** A place in the picture, in room units. */
+const unit = (d: Pick<RoomSheet, 'px' | 'inside'>, x: number, y: number): { x: number; y: number } => ({ x: (x - d.inside[0]) / d.px, y: (y - d.inside[1]) / d.px });
+
+/** What the sheet leaves unwritten: an open hearth's, a lantern's and a candle's own light and glow, in room units. */
+const FLAMES = {
+  fire: { light: { heart: 12, reach: 68 }, glow: [{ r: 50, strength: 0.86 }] },
+  lantern: { light: { heart: 5, reach: 46 }, glow: [{ r: 14, strength: 0.5 }] },
+  candle: { light: { heart: 3, reach: 24 }, glow: [{ r: 14, strength: 0.4 }] },
+} satisfies Record<string, { light: FlameLight; glow: FlameGlow[] }>;
+
+/** Every flame of the house, the fire first: its middle in the picture, and what it lights. */
+function flamesOf(d: RoomSheet): { at: Spot; light: FlameLight; glow: readonly FlameGlow[] }[] {
+  const [fx, fy] = d.fire.at;
+  const [, , fw, fh] = d.fire.frames[0]!;
+  const lamp = d.lantern;
+  const flame = (kind: keyof typeof FLAMES, at: Spot, own: Flame) => ({ at, light: own.light ?? FLAMES[kind].light, glow: own.glow ?? FLAMES[kind].glow });
+  return [
+    flame('fire', [fx + fw / 2, fy + fh / 2], d.fire),
+    ...(lamp ? [flame('lantern', [lamp.at[0] + lamp.lit[2] / 2, lamp.at[1] + lamp.lit[3] * 0.6], lamp)] : []),
+    ...d.candles.map((c) => flame('candle', [c.at[0] + c.frame[2] / 2, c.at[1] + 2], c)),
+  ];
+}
+
+/** Each flame's own circle of light, the fire first. */
+export const flameLights = (d: RoomSheet): RoomLight[] => flamesOf(d).map(({ at, light }) => ({ ...unit(d, ...(light.at ?? at)), heart: light.heart, reach: light.reach }));
+
+/** The lights of the house by night, the fire first: each flame's own circle, the window's small cold pool, and the ways out (the door, and the stairs where there are any), found at once in the dark. */
+export function houseLights(d: RoomSheet, h: House): RoomLight[] {
+  const w = d.window;
+  const pane = unit(d, w.at[0] + w.glass[2] / 2, w.at[1] + w.glass[3] / 2);
+  const stairs = h.pieces.find((p) => p.act === 'stairs')?.box;
+  return [
+    ...flameLights(d),
+    windowPool(pane.x, pane.y),
+    doorPool((h.door + 0.5) * CELL, h.rows * CELL + 1.5),
+    ...(stairs ? [stairsPool(stairs[0] + stairs[2] / 2, stairs[1] + stairs[3] * 0.7)] : []),
+  ];
+}
+
+/** The glows of the house's flames, for the one picture that brightens what stands by them (room-shade.ts `roomGlowPicture`). */
+export function houseGlows(d: RoomSheet): RoomGlow[] {
+  return flamesOf(d).flatMap(({ at, glow }) => glow.map((g) => {
+    const p = unit(d, ...(g.at ?? at));
+    return roomGlow(p.x, p.y, g.r, g.strength, g.of);
+  }));
+}
+
+export class HouseRoom {
+  private readonly day: Phaser.GameObjects.Image;
+  private readonly glass: Phaser.GameObjects.Image;
+  private readonly veil: Phaser.GameObjects.Image;
+  private readonly lit?: Phaser.GameObjects.Image;
+  private readonly shaft?: Phaser.GameObjects.Image;
+  private readonly dust: Phaser.GameObjects.Image[] = [];
+  private readonly fire: Phaser.GameObjects.Image;
+  private readonly flames: Phaser.GameObjects.Image[] = [];
+  private readonly drops: Phaser.GameObjects.Image[] = [];
+  private readonly at = { x: 0, y: 0, h: 0 };
+  private readonly mote = { x: 0, y: 0, a: 0 };
+  private shown: WindowLook | undefined;
+  private fireFrame = 0;
+  /** the time the dust was last laid at: without motion it hangs where it is */
+  private when = 0;
+
+  /** `add`: Phaser's own ADD blend mode, handed in so this file loads no Phaser. */
+  constructor(private readonly scene: Phaser.Scene, readonly data: RoomSheet, private readonly add: number) {
+    const d = data;
+    const tex = scene.textures.get(houseKey(d.id));
+    const frame = (name: string, [x, y, w, h]: Rect): void => void (tex.has(name) || tex.add(name, 0, x, y, w, h));
+    frame('room', d.room);
+    frame('day', d.daylight.frame);
+    frame('glass', d.window.glass);
+    frame('veil', d.window.veil);
+    frame('drop', d.window.drop);
+    if (d.lantern) frame('lit', d.lantern.lit);
+    d.fire.frames.forEach((f, i) => frame(`fire${i}`, f));
+    d.candles.forEach((c, i) => frame(`flame${i}`, c.frame));
+    this.put('room', [0, 0], DEPTH.room);
+    this.day = this.put('day', d.daylight.at, DEPTH.day).setBlendMode(this.add);
+    this.glass = this.put('glass', d.window.at, DEPTH.glass);
+    this.veil = this.put('veil', d.window.at, DEPTH.veil).setVisible(false);
+    // made once with the room and hidden while it is dry: moving them makes nothing
+    for (let i = 0; i < DROPS; i++) this.drops.push(this.put('drop', d.window.at, DEPTH.drop).setAlpha(0.6).setVisible(false));
+    this.rain(900, DROPS);
+    const foot = new Map<string, number>();
+    for (const s of d.stand) {
+      frame(s.id, s.frame);
+      foot.set(s.id, unit(d, 0, s.foot).y);
+      this.put(s.id, s.at, s.flat ? DEPTH.flat : foot.get(s.id)!);
+    }
+    if (d.shaft) {
+      frame('shaft', d.shaft.frame);
+      frame('mote', d.shaft.mote);
+      this.shaft = this.put('shaft', d.shaft.at, AIR_DEPTH.shaft).setBlendMode(this.add).setVisible(false);
+      for (let i = 0; i < MOTES; i++) this.dust.push(this.put('mote', d.shaft.at, AIR_DEPTH.dust).setBlendMode(this.add).setVisible(false));
+    }
+    if (d.lantern) this.lit = this.put('lit', d.lantern.at, d.lantern.stand ? foot.get(d.lantern.stand)! + 0.01 : DEPTH.lantern).setVisible(false);
+    this.fire = this.put('fire0', d.fire.at, (foot.get(d.fire.on) ?? DEPTH.lantern) + 0.01);
+    d.candles.forEach((c, i) => this.flames.push(this.put(`flame${i}`, c.at, (foot.get(c.stand) ?? DEPTH.lantern) + 0.01)));
+  }
+
+  private put(frame: string, [x, y]: Spot, depth: number): Phaser.GameObjects.Image {
+    const p = unit(this.data, x, y);
+    return this.scene.add.image(p.x, p.y, houseKey(this.data.id), frame).setOrigin(0).setScale(1 / this.data.px).setDepth(depth);
+  }
+
+  /** The window as it is outside now; nothing is set while nothing changed. */
+  window(look: WindowLook): void {
+    const was = this.shown;
+    if (was && (Object.keys(look) as (keyof WindowLook)[]).every((k) => was[k] === look[k])) return;
+    this.shown = look;
+    this.glass.setTint(look.glass);
+    this.veil.setTint(look.veilTint).setAlpha(look.veil).setVisible(look.veil > 0);
+    this.day.setAlpha(look.sun).setVisible(look.sun > 0);
+    for (let i = 0; i < this.drops.length; i++) this.drops[i]!.setTint(look.dropTint).setVisible(i < look.drops);
+    // the air's light goes with the patch's: one measure of the sun for both
+    if (!this.shaft || (was && was.sun === look.sun)) return;
+    this.shaft.setAlpha(look.sun).setVisible(look.sun > 0);
+    for (const m of this.dust) m.setVisible(look.sun > 0);
+    this.drift(this.when);
+  }
+
+  /** One frame: the lantern burns while `lantern`, the fire always, and rain runs down the panes. Without motion each holds its first picture. */
+  step(time: number, lantern: boolean, motion: boolean): void {
+    if (this.lit && this.lit.visible !== lantern) this.lit.setVisible(lantern);
+    if (!motion) return;
+    const f = Math.floor(time / FIRE_MS) % this.data.fire.frames.length;
+    if (f !== this.fireFrame) {
+      this.fireFrame = f;
+      this.fire.setFrame(`fire${f}`);
+    }
+    for (let i = 0; i < this.flames.length; i++) this.flames[i]!.setAlpha(0.88 + 0.12 * Math.sin(time / 170 + i * 2) * Math.sin(time / 430 + i));
+    this.rain(time, this.shown?.drops ?? 0);
+    this.when = time;
+    if (this.shaft?.visible) this.drift(time);
+  }
+
+  /** The dust of the shaft at a time, as bright as the sun it hangs in. */
+  private drift(time: number): void {
+    const { shaft, inside, px } = this.data;
+    const sun = this.shown?.sun ?? 0;
+    if (!shaft || sun <= 0) return;
+    for (let i = 0; i < this.dust.length; i++) {
+      moteAt(shaft.beam, i, time, this.mote);
+      this.dust[i]!.setPosition((this.mote.x - inside[0]) / px, (this.mote.y - inside[1]) / px).setAlpha(this.mote.a * sun);
+    }
+  }
+
+  private rain(time: number, wet: number): void {
+    const { window: w, inside, px } = this.data;
+    for (let i = 0; i < wet; i++) {
+      dropAt(w.panes, i, time, this.at);
+      const d = this.drops[i]!;
+      d.setPosition((w.at[0] + this.at.x - inside[0]) / px, (w.at[1] + this.at.y - inside[1]) / px);
+      d.setScale(1 / px, this.at.h / w.drop[3] / px);
+    }
+  }
+}

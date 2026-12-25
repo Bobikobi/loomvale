@@ -25,13 +25,17 @@ import {
 } from '@game/kernel';
 import { app } from '../app';
 import type { Button } from '../input';
+import { watchLine } from '../line-watch';
+import type { RemoteSession } from '../remote';
 import { fireWarning, nextLogClock, woodToFeed } from '../fires';
-import type { GameSession } from '../session-surface';
+import { toolsLying } from '../mist';
+import { shownOf, type GameSession } from '../session-surface';
 import {
   activeQuests,
   visibleSteps,
   clock,
   digRiddleOpen,
+  forgetLocks,
   gold,
   hudUnlocks,
   itemName,
@@ -41,17 +45,18 @@ import {
   readyToHandIn,
 } from '../text';
 import { type Toast, type Tone, ToastBand, eventToasts, readTime, urgent } from '../toasts';
-import { localMapState } from '../places';
+import { localMapState, stallNote } from '../places';
 import type { BuildingCard } from '../building-names';
 import { seaView } from '../sea';
 import { say, type Option } from './dialog';
 import { STONE_RESTORE, STONE_SPEAKER } from '../stone';
 import { carveName } from './carve';
+import { standAside } from './clear-figure';
 import { button, h, sprite } from './dom';
 import { miniMapSvg } from './map';
-import { feedback } from './feedback';
+import { BANNER_MS, banner, feedback } from './feedback';
 import { openLevelUp } from './levelup';
-import { FULL_BAG, HEAVY_LINE, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
+import { FULL_BAG, HEAVY_LINE, NO_ROOM, filledUp, flashFull, loadChip, loadView, paintLoad, turnedHeavy } from './load';
 import {
   openBag,
   openCraft,
@@ -67,18 +72,28 @@ import {
   openOpeningReview,
   openSearch,
 } from './panels';
+import { NO_GRAPHICS, VALLEY_BROKE, VALLEY_BROKE_UNSAVED, notice } from './notice';
 import { showTitle } from './title';
 import { mountTouch } from './touch';
+import { sound, UI_CUE_GAIN } from '../audio';
 
 export interface Layer {
   el: HTMLElement;
   menu?: HTMLElement;
+  /** what takes the presses beside the window: over the HUD and the world, under the on-screen buttons */
+  behind?: HTMLElement;
+  windowSound?: boolean;
   /** return true when the layer used the button */
   onButton?: (b: Button) => boolean;
   onClose?: () => void;
   /** a dialogue box: where it covers the toasts (a phone's low band) they wait while it is open */
   holdsToasts?: boolean;
 }
+
+/** what the bar's place says once the valley's files did not come after the last try */
+export const LOAD_FAILED = 'The valley did not load.';
+/** said once, when this browser keeps no save (private mode, or its storage is full) */
+export const UNSAVED = 'This browser could not save the game. What you do now may be lost when you close the page.';
 
 const HEALTH_HOLD_MS = 3000;
 const TRACKER_HOLD_MS = 6000;
@@ -125,7 +140,16 @@ export class UI {
   private seaEl: HTMLElement;
   private seaKey = '';
   private layers: Layer[] = [];
+  /** what waits for the last window to close, one of a kind (`whenClear`) */
+  private waiting = new Map<string, () => void>();
+  private clearTimer = 0;
+  /** what waits for the words the player is writing in a window (`whenWritten`) */
+  private afterWords: (() => void) | undefined;
+  /** the level's word now on the screen */
+  private cheer: { el: HTMLElement; text: string; up: number } | undefined;
   private loadingEl: HTMLElement | undefined;
+  /** the valley's files did not load: the bar's place says so */
+  private failed = false;
   private titleOpen = false;
   private titleShown = false;
   /** the world is built and can take a session */
@@ -149,12 +173,20 @@ export class UI {
   private morning: { day: DayLog & { n: number }; dawn: GameEvent } | undefined;
   private morningOpen = false;
   private stoneOpen = false;
+  /** the phone is held upright and its card is up: the game waits under it */
+  private turned = false;
+  /** the line over a view whose picture was lost (`coverView`) */
+  private covered: HTMLElement | undefined;
+  /** words that end the page stand over it (`putNotice`): no button reaches anything under them */
+  private ended = false;
   /** the night (its end tick) whose lantern warning was shown, so it opens once per night */
   private warnedNight: number | undefined;
   /** the burns (fire and lit tick) whose running-low warning was shown, so it opens once per burn */
   private warnedFires = new Set<string>();
   /** the pace at the last look, so turning heavy is said once */
   private loadSeen: { band?: 'light' | 'steady' | 'heavy' } = {};
+  /** the bag at the last look, so becoming full is said once (load.ts) */
+  private readonly bagSeen: Parameters<typeof filledUp>[0] = {};
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -173,7 +205,7 @@ export class UI {
     this.promptEl = h('div', { class: 'prompt', hidden: true });
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
-    this.hudMapNote = h('span', { class: 'hud-map-note' }, 'No stall placed');
+    this.hudMapNote = h('span', { class: 'hud-map-note', hidden: true });
     this.hudMap = h(
       'button',
       { id: 'hud-minimap', class: 'hud-map', type: 'button', title: 'The valley - open the map', hidden: true, onclick: () => this.panel(() => openMap(this)) },
@@ -183,8 +215,11 @@ export class UI {
     );
     this.loadingEl = h('div', { class: 'loading' }, h('div', { class: 'loading-title' }, 'Loading the valley'), h('div', { class: 'loading-bar' }, h('i')));
     root.append(h('div', { class: 'top' }, this.hud, this.levelUpNotice, this.tracker, this.toasts), this.promptEl, this.seaEl, this.loadingEl);
-    mountTouch(root);
-    window.addEventListener('resize', () => this.clearTouchControls());
+    mountTouch(root, (on) => this.holdForTurn(on));
+    window.addEventListener('resize', () => {
+      this.clearTouchControls();
+      if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
+    });
     // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
     window.addEventListener(
       'keydown',
@@ -206,10 +241,15 @@ export class UI {
 
   /** A layer is open, or the player is aboard: the boat is the world then, and the walk waits for the landing. */
   get blocking(): boolean {
-    return this.layers.length > 0 || this.titleOpen || Boolean(app.session?.state.player.aboard);
+    return this.boxed || Boolean(app.session?.state.player.aboard);
   }
 
-  /** Opens a panel that reads the state: work under way is taken back first, so it never shows what will not stay. */
+  /** A window or the title is over the world; aboard the boat nothing is, and the valley goes on. */
+  get boxed(): boolean {
+    return this.layers.length > 0 || this.titleOpen;
+  }
+
+  /** Opens a panel. A unit gathered or dug is taken back first; a craft, a build, a fire's laying, a mend or a dressing waits under it, so a panel reads `shownOf`, never the raw state: it must not show what a step can still take back. */
   private panel(open: () => void): void {
     app.world?.dropWork();
     open();
@@ -221,7 +261,15 @@ export class UI {
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = true;
     this.layers.push(layer);
+    this.holdCheer();
+    if (layer.behind) {
+      // over a window that is already up it stands right behind the box: that window covers the on-screen buttons anyway
+      const controls = this.layers.length > 1 ? null : this.root.querySelector('.touch');
+      if (controls) controls.before(layer.behind);
+      else this.root.append(layer.behind);
+    }
     this.root.append(layer.el);
+    if (layer.windowSound) sound.sfx('ui', { gain: UI_CUE_GAIN });
     this.closeMinimap();
     app.session?.pause();
     this.setPrompt('');
@@ -229,18 +277,91 @@ export class UI {
     if (layer.holdsToasts) this.runBand();
   }
 
-  pop(layer: Layer): void {
+  pop(layer: Layer, playClose = true): void {
     const i = this.layers.indexOf(layer);
     if (i < 0) return;
     this.layers.splice(i, 1);
     layer.el.remove();
+    layer.behind?.remove();
+    if (playClose && layer.windowSound) sound.sfx('back', { gain: UI_CUE_GAIN });
     const menu = this.layers.at(-1)?.menu;
     if (menu) menu.hidden = false;
     app.session?.resume();
     layer.onClose?.();
+    if (this.afterWords) this.whenWritten(this.afterWords);
     this.renderHud();
     // toasts held by a box go up once it closes, unless the next box of the same beat opens at once
     this.runBandSoon();
+    // the same for what waits on a clear screen: the next box of the beat may open at once
+    if (this.waiting.size > 0) {
+      window.clearTimeout(this.clearTimer);
+      this.clearTimer = window.setTimeout(() => this.runWaiting(), 0);
+    }
+  }
+
+  /** Runs `show` now, or once no window is open: one of each `kind` waits, the last told. */
+  whenClear(kind: string, show: () => void): void {
+    if (this.layers.length === 0) return show();
+    this.waiting.set(kind, show);
+  }
+
+  /** Runs `go` now, or once the window with words the player typed is closed: what takes the page away would take them too. */
+  whenWritten(go: () => void): void {
+    const typed = this.layers.some((layer) => [...layer.el.querySelectorAll<HTMLInputElement>('input, textarea')].some((el) => !['range', 'checkbox', 'radio'].includes(el.type) && el.value !== el.defaultValue));
+    this.afterWords = typed ? go : undefined;
+    if (!typed) go();
+  }
+
+  private runWaiting(): void {
+    if (this.layers.length > 0) return;
+    const shows = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const show of shows) show();
+  }
+
+  /** A level's word across the screen: never over an open window, whose text it would cover. */
+  private levelBanner(text: string): void {
+    this.whenClear('level', () => {
+      // two levels in one beat: the last one's word, not one over the other
+      this.cheer?.el.remove();
+      this.cheer = { el: banner(this.root, text, 'level'), text, up: Date.now() };
+    });
+  }
+
+  /** A window opens on a level's word still standing: the word steps aside, and stands again when the window closes unless it had its time. */
+  private holdCheer(): void {
+    const up = this.cheer;
+    this.cheer = undefined;
+    if (!up?.el.isConnected) return;
+    up.el.remove();
+    // more than half its time up, it has been read: it does not come back
+    if (Date.now() - up.up < BANNER_MS.level / 2) this.levelBanner(up.text);
+  }
+
+  /** The card that asks for the phone's side went up or came down: it says the valley waits, so the clock does. */
+  private holdForTurn(on: boolean): void {
+    if (this.turned === on) return;
+    this.turned = on;
+    if (on) app.session?.pause();
+    else app.session?.resume();
+  }
+
+  /**
+   * The picture was lost on a page too young to load again at once (context-back.ts): the loading line covers the black view, and
+   * the clock and the buttons wait under it. It lies beside the page's own windows and those are inert, so a window that opens late, or
+   * a button or a box in focus, takes no tap, key or word. Gives back how to take it off.
+   */
+  coverView(): () => void {
+    this.covered = h('div', { class: 'loading over', role: 'status' }, h('div', { class: 'loading-title' }, 'Loading the valley'));
+    document.body.append(this.covered);
+    this.root.inert = true;
+    app.session?.pause();
+    return () => {
+      this.covered?.remove();
+      this.covered = undefined;
+      this.root.inert = false;
+      app.session?.resume();
+    };
   }
 
   closeAll(): void {
@@ -249,6 +370,7 @@ export class UI {
 
   /** Buttons from keyboard and touch arrive here first. */
   handle(b: Button): boolean {
+    if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
     if (top) {
       if (top.onButton?.(b)) return true;
@@ -269,6 +391,8 @@ export class UI {
       if (b === 'a') void this.sail();
       return true;
     }
+    // pressed a moment before the hands are free: the world keeps it and plays it then
+    if ((b === 'a' || b === 'jump' || b === 'b') && app.world?.keepPress?.(b)) return true;
     if (b === 'a') app.world?.interact();
     else if (b === 'jump') app.world?.jump?.();
     // B held charges a throw (DECISIONS 2026-11-22): released, the stone leaves at the power reached; with none in hand it says so
@@ -316,17 +440,58 @@ export class UI {
     for (const go of this.afterReady.splice(0)) go();
   }
 
+  /** The valley's files did not come after the last try (boot-load.ts): the bar says so, with a way to try again. A whole new page, since a browser may keep a failed script. */
+  loadFailed(): void {
+    const el = this.loadingEl;
+    if (!el) return;
+    this.failed = true;
+    el.classList.add('failed');
+    el.replaceChildren(h('div', { class: 'loading-title', role: 'alert' }, LOAD_FAILED), h('div', { class: 'actions' }, button('Try again', () => location.reload())));
+  }
+
+  /** The browser gives no WebGL (notice.ts): the title's frame says so, and neither New game nor Continue is offered. */
+  noGraphics(): void {
+    this.loadingEl?.remove();
+    this.loadingEl = undefined;
+    this.titleShown = true;
+    this.titleOpen = true;
+    this.root.querySelector('.title-screen')?.remove();
+    document.body.classList.add('at-title');
+    this.putNotice(NO_GRAPHICS, 'Try again');
+  }
+
+  /** The valley's frame threw and the engine stopped (step-guard.ts). The save is written as on any leaving of the page. */
+  valleyBroke(): void {
+    this.putNotice(app.session?.unsaved ? VALLEY_BROKE_UNSAVED : VALLEY_BROKE, 'Reload');
+  }
+
+  private putNotice(words: string, label: string): void {
+    this.ended = true;
+    app.session?.pause();
+    // whatever was open stays under the words and takes no click, key or focus
+    for (const under of this.root.children) (under as HTMLElement).inert = true;
+    const el = notice(words, label, () => location.reload());
+    this.root.append(el);
+    el.querySelector('button')?.focus();
+  }
+
   /** A session is ready (new or loaded): show it, once the world is built (a start that comes first waits on "preparing the valley"). */
   begin(session: GameSession): void {
     if (!this.ready) {
       const bar = this.loadingEl;
       bar?.classList.remove('behind');
       const label = bar?.querySelector('.loading-title');
-      if (label) label.textContent = 'Preparing the valley';
+      if (label && !this.failed) label.textContent = 'Preparing the valley';
       this.afterReady.push(() => this.begin(session));
       return;
     }
     app.session = session;
+    forgetLocks();
+    // a window opened while the start waited for the world (the waking box) holds this game's clock from its first frame
+    for (let i = 0; i < this.layers.length; i++) session.pause();
+    if (this.turned) session.pause();
+    if (this.covered) session.pause();
+    if ('resumeFromServer' in session) watchLine(session as RemoteSession, window);
     this.levelUpProfession = undefined;
     // a new session is a new walk: the night's warning and its lantern come again (the world's bind clears its lantern)
     this.warnedNight = undefined;
@@ -339,6 +504,8 @@ export class UI {
     if (this.hudParts) delete this.hudParts.meter.dataset.hit;
     app.world?.bind(session);
     this.xpSeen = { ...session.state.player.xp };
+    this.waiting.clear();
+    this.cheer = undefined;
     session.on('events', (events) => {
       // a fall says it all in its one box: the calls to run from a hunt that has ended come down
       if (events.some((e) => e.e === 'fall')) this.clearToasts();
@@ -351,7 +518,7 @@ export class UI {
       const ended = session.state.player.day?.prev;
       if (dawn && ended) this.morning = { day: ended, dawn };
       for (const t of eventToasts(app.bundle, session.state, events.filter((e) => e.e !== 'dawn'), earned)) this.queueToast(t);
-      feedback(this.root, events);
+      feedback(this.root, events, (text) => this.levelBanner(text));
       void this.afterEvents(events);
       // after the story beats begin: on a phone a box they opened holds this batch's toasts until it closes
       this.runBand();
@@ -363,6 +530,8 @@ export class UI {
     window.clearInterval(this.hudTimer);
     this.hudTimer = window.setInterval(() => this.renderHud(), 500);
     if (session.adapted) this.toast('The valley was updated since your last visit.', 'info');
+    session.on('unsaved', () => this.toast(UNSAVED, 'bad'));
+    if (session.unsaved) this.toast(UNSAVED, 'bad');
     // the stone opened with no name cut (the page closed before the carve): the stone asks again
     const p = session.state.player;
     if (p.race !== '' && p.name === '' && p.restored.includes(STONE_RESTORE)) {
@@ -376,7 +545,7 @@ export class UI {
     const s = app.session;
     if (!s?.started) return;
     const b = app.bundle;
-    const st = s.state;
+    const st = shownOf(s);
     const p = this.hudParts ?? (this.hudParts = this.buildHud());
     const cap = hpCap(b, st);
     const sat = st.player.hp;
@@ -421,6 +590,10 @@ export class UI {
     const load = loadView(b, st);
     paintLoad(p.load, load);
     if (turnedHeavy(this.loadSeen, load.band)) this.toast(HEAVY_LINE, 'info');
+    if (filledUp(this.bagSeen, s, load)) {
+      flashFull(this.hud);
+      sound.sfx('bag');
+    }
     p.log.hidden = !unlocked.log;
     this.renderTracker(s);
     this.renderHudMap(s);
@@ -466,7 +639,13 @@ export class UI {
     if (key === this.hudMapKey) return;
     this.hudMapKey = key;
     this.hudMapChart.innerHTML = miniMapSvg(app.bundle, { seen: local.seen, chunks: local.seenChunks, at: s.pos, stall: local.stall });
-    this.hudMapNote.textContent = local.stall ? 'Your stall · the empty corner' : 'No stall placed';
+    const note = stallNote(local);
+    this.hudMapNote.textContent = note;
+    if (this.hudMapNote.hidden !== (note === '')) {
+      // a line more or less under the chart: it still ends above the Sneak button
+      this.hudMapNote.hidden = note === '';
+      this.clearTouchControls();
+    }
   }
 
   /**
@@ -588,7 +767,8 @@ export class UI {
 
   private renderTracker(s: GameSession): void {
     const b = app.bundle;
-    const ids = activeQuests(b, s.state);
+    const st = shownOf(s);
+    const ids = activeQuests(b, st);
     let title = 'Explore the valley';
     let more = 0;
     let lines: string[] = [];
@@ -599,15 +779,17 @@ export class UI {
       title = q.title;
       more = ids.length - 1;
       lines =
-        readyToHandIn(b, s.state, main, s.tick) && giver
+        readyToHandIn(b, st, main, s.tick) && giver
           ? [`Bring it to ${giver}`]
-          : visibleSteps(b, s.state, main, s.tick)
-              .filter((st) => !st.done)
+          : visibleSteps(b, st, main, s.tick)
+              .filter((step) => !step.done)
               .slice(0, 2)
-              .map((st) => st.short ?? st.text);
+              .map((step) => step.short ?? step.text);
     }
-    // rebuilt only when its words change, not on every tick
-    const key = JSON.stringify([ids, title, lines]);
+    const tools = lyingToolLines(b, st);
+    lines = [...lines, ...tools];
+    // rebuilt only when its words change, or after a fall while tools still lie where she woke, not on every tick
+    const key = JSON.stringify([ids, title, lines, tools.length > 0 ? st.player.falls : 0]);
     if (key === this.trackerKey) return;
     this.trackerKey = key;
     this.tracker.replaceChildren(
@@ -655,9 +837,13 @@ export class UI {
   setPrompt(label: string): void {
     this.promptEl.hidden = label === '';
     this.promptEl.replaceChildren(h('b', null, 'A'), ' ', label);
+    // after a frame: the camera of a room just entered writes its view when it first draws
+    if (label && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {
+    // a refusal has no event to sound for it; what a step left behind is sounded by its event (feedback.ts)
+    if (NO_ROOM.test(text)) sound.sfx('bag');
     this.queueToast({ lines: [text], tone, ...(icon ? { icon } : {}) });
     this.runBand();
   }
@@ -670,6 +856,8 @@ export class UI {
     const s = app.session;
     const m = this.morning;
     if (!m || !s?.started || this.morningOpen || this.layers.length > 0 || this.titleOpen) return;
+    // a night in a bed passes behind the dark first: the summary opens on the lit room
+    if (app.world?.room?.sleeping) return;
     if (!isSafe(app.bundle, s.state, s.state.player.at)) return;
     this.morning = undefined;
     this.morningOpen = true;
@@ -922,6 +1110,20 @@ export class UI {
     openSearch(this, spotId);
   }
 
+  /** Lie down in a home's bed (DECISIONS 2026-12-22): the kernel decides every refusal (the key, the hour, safe ground); on a yes the night passes and the health comes back. True when the night was slept. */
+  async sleep(placeId: string): Promise<boolean> {
+    const s = app.session;
+    if (!s) return false;
+    const r = await s.act({ t: 'sleep', place: placeId, at: s.pos });
+    if (!r.ok) {
+      this.toast(r.error, 'bad');
+      return false;
+    }
+    this.toast('You sleep until morning.', 'info');
+    this.renderHud();
+    return true;
+  }
+
   /** Board a passage's boat from its jetty (SEA_CROSSING.md): the kernel draws the crossing's event and decides every refusal. */
   async board(passageId: string): Promise<void> {
     const s = app.session;
@@ -1018,7 +1220,7 @@ export class UI {
       await glide;
       if (s.state.player.name === '') {
         const r = await s.act({ t: 'carve', name: await carveName(this, def.stone.default_name) });
-        if (!r.ok) this.toast(r.error, 'bad');
+        if (!r.ok) return this.toast(r.error, 'bad');
       }
       await say(this, null, [`You cut ${s.state.player.name} into the last line.`]);
     } finally {
@@ -1075,6 +1277,11 @@ export function fallLines(b: typeof app.bundle, town: string, lost: readonly { i
     `You wake ${label ? `in the ${label.toLowerCase()}` : 'where you started'}.`,
     lost.length > 0 ? 'Your pack lies where you died.' : 'You had gathered nothing out there, so nothing is lost.',
   ];
+}
+
+/** The tracker's counts for the start's own tools while they lie on the ground, one line a tool, gone when picked up: a player who fell and woke in town still reads them. */
+export function lyingToolLines(b: typeof app.bundle, st: Parameters<typeof toolsLying>[1]): string[] {
+  return toolsLying(b, st).map((t) => `${b.items[t.item]?.name ?? t.item} 0/1`);
 }
 
 function setText(node: Text | HTMLElement, text: string): void {

@@ -66,6 +66,10 @@ export interface Sun {
    * its own and its rows fall one band softer. Without it a light level with a post laid the post's lowest rows as a black slab with ruled edges round the base (manager, #1277).
    */
   soft?: boolean;
+  /** the feet are hidden (deep grass): no contact band is laid, and every other row keeps its own band */
+  bare?: boolean;
+  /** the shadow a figure throws from the torch in its own hand (her-shadow.ts herSuns): its footprint is an oval that ends at the soles, so no square corner of it lies before the feet (pool-casters.ts herShade) */
+  heel?: boolean;
 }
 
 /**
@@ -99,7 +103,21 @@ export const SHADOW = { contact: 0.45, ink: 0x1b1a2e } as const;
  * "almost no cast shadow at the contact"): on a painted land the ground's lip and the seam under it are its contact
  * (painted-rests.ts), in the classic door its contact line.
  */
-export type Rest = 'standing' | 'lying' | 'embedded';
+export type Rest = 'standing' | 'lying' | 'embedded' | 'round' | 'rooted';
+
+/**
+ * A tree on its spread roots ('rooted', the owner 24.12: the oaks float): its foot runs from the trunk's narrowest row down over the widest row of the lowest
+ * `search` rows. What spreads there lies on the ground, so each column of it casts from its own lowest pixel; laid from the lowest root's row they were one flat dark bar under the tree, with light ground between it and the side
+ * roots. The trunk and the crown cast as a standing thing's.
+ */
+export const ROOTS = { search: 25 } as const;
+
+/**
+ * A round thing that sits on its ground (a boulder, a loose stone): its foot is a curve, not one row. Each column casts from its own lowest solid pixel, up to `base` of the thing's height
+ * over the lowest one (a side that bulges out higher than that hangs over the ground), so the shade follows the foot with no straight side. `seam`: the dark the thing presses into the
+ * ground along that foot, on the viewer's side too, as a share of its height (a stone of 33 art px: 3 rows, the first at the contact's strength and the rest a band softer).
+ */
+export const ROUND = { base: 0.4, seam: 0.09 } as const;
 
 /**
  * A shadow's strength and blur follow the height of what casts it (L15, the owner 07.12 19:5x): darkest and sharpest at
@@ -133,6 +151,14 @@ export function bandOf(z: number): number {
   return bands.length - 1;
 }
 
+/**
+ * How far down a run of band `b` (bandOf) is laid on a painted land, where a standing thing's shadow starts `drop` rows under its feet (cast-layer.ts lay): the contact (band 0) stays on
+ * the feet, so its sharp edge is never a dark bar on the ground under the thing (22.12). `flat`, the cast of 20.10: every run goes down.
+ */
+export function dropOf(b: number, drop: number, flat = false): number {
+  return flat || b > 0 ? drop : 0;
+}
+
 /** The radii of `n` box blurs in a row that together come close to a gaussian of `sigma` (the usual box-for-gauss split); a radius 0 pass is no pass. */
 export function boxRadii(sigma: number, n = 3): number[] {
   if (sigma <= 0) return [];
@@ -154,6 +180,8 @@ export interface BandDraw {
   x: number;
   y: number;
   shadow: Shadow;
+  /** how many rows under the feet everything but the contact is laid (dropOf); left out, none */
+  drop?: number;
 }
 
 /**
@@ -194,12 +222,12 @@ export class BandPainter {
       const as = d.shadow.a;
       for (let i = 0; i < spans.length; i++) {
         const sp = spans[i]!;
-        const y = d.y + sp.y;
+        const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
+        const y = d.y + sp.y + dropOf(b, d.drop ?? 0, flat);
         if (y < 0 || y >= h) continue;
         const xa = Math.max(0, d.x + sp.x);
         const xb = Math.min(w, d.x + sp.x + sp.w);
         if (xb <= xa) continue;
-        const b = flat ? 0 : bandOf(zs?.[i] ?? 0);
         runs[b]!.push(y * w + xa, xb - xa, as?.[i] ?? 1);
         const bx = box[b]!;
         if (xa < bx.x0) bx.x0 = xa;
@@ -347,7 +375,7 @@ export interface Shadow {
 const DOWN: Sun = { up: false, sx: 0, sy: 0, length: 0, alpha: 0 };
 
 /** Rounds half away from zero, so a shear left and a shear right mirror each other. */
-function roundHalf(v: number): number {
+export function roundHalf(v: number): number {
   return v < 0 ? -Math.round(-v) : Math.round(v);
 }
 
@@ -431,6 +459,7 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
   if (!sun.up || mask.feet < 0) return { spans: [], minX: 0, maxX: -1, height: 0, contact: [], base: mask.feet - mask.h, z: [] };
   if (rest === 'embedded') return { spans: [], minX: 0, maxX: -1, height: 0, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: [] };
   if (rest === 'lying') return lyingShadowOf(mask, sun, FALLOFF.lie);
+  if (rest === 'round') return roundShadowOf(mask, sun);
   const spans: ShadowSpan[] = [];
   const zs: number[] = [];
   let minX = Number.POSITIVE_INFINITY;
@@ -440,12 +469,14 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
   const k0 = -(thick >> 1);
   const k1 = k0 + Math.max(1, thick) - 1;
   const soft = sun.soft === true;
+  const roots = rest === 'rooted' ? rootRows(mask) : undefined;
   for (let y = 0; y <= mask.feet; y++) {
+    if (roots && y >= roots.top) break;
     const row = mask.rows[y];
     if (!row || row.length === 0) continue;
     const z = mask.feet - y;
     // a soft sun leaves the contact band to the pool's contact, and its rows lie a band softer
-    if (soft && z <= FALLOFF.bands[0].to) continue;
+    if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
     const zb = soft ? z + FALLOFF.bands[1].to : z;
     const dy = roundHalf(z * sun.sy);
     const dx = roundHalf(z * sun.sx);
@@ -459,7 +490,87 @@ export function shadowOf(mask: Mask, sun: Sun, rest: Rest = 'standing'): Shadow 
       maxX = Math.max(maxX, b + dx);
     }
   }
+  if (roots) {
+    for (let y = roots.top; y <= mask.feet; y++) {
+      for (const [a, b] of mask.rows[y] ?? []) {
+        for (let x = a; x <= b; ) {
+          const start = x;
+          const f = roots.foot[start]!;
+          while (x <= b && roots.foot[x] === f) x++;
+          const z = f - y;
+          // as over the roots: a soft or a bare sun leaves the contact band out, and nothing more
+          if ((soft || sun.bare) && z <= FALLOFF.bands[0].to) continue;
+          const sx = start + roundHalf(z * sun.sx);
+          for (let k = k0; k <= k1; k++) {
+            const dy = f - mask.feet + roundHalf(z * sun.sy) + k;
+            spans.push({ x: sx, y: dy, w: x - start });
+            zs.push(soft ? z + FALLOFF.bands[1].to : z);
+            height = Math.max(height, dy + 1);
+          }
+          minX = Math.min(minX, sx);
+          maxX = Math.max(maxX, sx + x - start - 1);
+        }
+      }
+    }
+  }
   return { spans, minX: spans.length > 0 ? minX : 0, maxX, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
+}
+
+/** The row where a tree's trunk starts to spread into its roots (ROOTS) and the lowest solid row of each column. */
+function rootRows(mask: Mask): { top: number; foot: Int32Array } {
+  const wide = (y: number): number => (mask.rows[y] ?? []).reduce((n, [a, b]) => n + b - a + 1, 0);
+  let top = mask.feet;
+  for (let y = mask.feet; y >= Math.max(0, mask.feet - ROOTS.search); y--) if (wide(y) > wide(top)) top = y;
+  const widest = top;
+  for (let y = widest; y >= Math.max(0, mask.feet - ROOTS.search); y--) if (wide(y) > 0 && wide(y) < wide(top)) top = y;
+  const foot = new Int32Array(mask.w).fill(-1);
+  for (let y = top; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) foot[x] = y;
+  return { top, foot };
+}
+
+/** The shadow of a round thing (ROUND): a standing thing's, thrown from each column's own foot, with the seam along the foot. A soft sun (a night pool's) leaves the contact and the seam to the pool, as for a standing thing. */
+function roundShadowOf(mask: Mask, sun: Sun): Shadow {
+  const bottom = new Int32Array(mask.w).fill(-1);
+  for (let y = mask.top; y <= mask.feet; y++) for (const [a, b] of mask.rows[y] ?? []) for (let x = a; x <= b; x++) bottom[x] = y;
+  const tall = mask.feet - mask.top + 1;
+  const line = mask.feet - Math.round(tall * ROUND.base);
+  const foot = bottom.map((v) => Math.max(v, line));
+  const thick = Math.max(0, Math.round(sun.thick ?? 0));
+  const k0 = -(thick >> 1);
+  const k1 = k0 + Math.max(1, thick) - 1;
+  const soft = sun.soft === true;
+  const spans: ShadowSpan[] = [];
+  const zs: number[] = [];
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let height = 0;
+  const lay = (x: number, y: number, w: number, z: number): void => {
+    spans.push({ x, y, w });
+    zs.push(z);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x + w - 1);
+    height = Math.max(height, y + 1);
+  };
+  for (let y = mask.top; y <= mask.feet; y++) {
+    for (const [a, b] of mask.rows[y] ?? []) {
+      let x = a;
+      while (x <= b) {
+        const start = x;
+        const f = foot[start]!;
+        while (x <= b && foot[x] === f) x++;
+        const z = f - y;
+        if (soft && z <= FALLOFF.bands[0].to) continue;
+        for (let k = k0; k <= k1; k++) lay(start + roundHalf(z * sun.sx), f - mask.feet + roundHalf(z * sun.sy) + k, x - start, soft ? z + FALLOFF.bands[1].to : z);
+      }
+    }
+  }
+  const seam = soft ? 0 : Math.round(tall * ROUND.seam);
+  for (let x = 0; x < mask.w; x++) {
+    const f = bottom[x]!;
+    if (f < line) continue;
+    for (let k = 1; k <= seam; k++) lay(x, f - mask.feet + k, 1, k === 1 ? 0 : FALLOFF.bands[0].to + 1);
+  }
+  return { spans, minX: spans.length > 0 ? minX : 0, maxX: spans.length > 0 ? maxX : -1, height, contact: mask.rows[mask.feet] ?? [], base: mask.feet - mask.h, z: zs };
 }
 
 /**
@@ -540,7 +651,7 @@ export function footRows(edge: number, shadow: Pick<Shadow, 'base'>, ground?: nu
 
 /** A stable key for the sun's shear, so the scene can tell when the direction moved. */
 export function sunKey(sun: Sun, precision = 64): string {
-  return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}${sun.soft ? ':s' : ''}`;
+  return `${roundHalf(sun.sx * precision)}:${roundHalf(sun.sy * precision)}${sun.thick ? `:t${sun.thick}` : ''}${sun.soft ? ':s' : ''}${sun.heel ? ':o' : ''}`;
 }
 
 /** One bit per pixel from RGBA bytes: 1 where the alpha is 128 or more (solid), as a shadow's mask reads it. */
@@ -623,18 +734,21 @@ export function mirrorMask(mask: Mask): Mask {
 /**
  * The box a shadow's runs fill, counted like the runs from the frame's left edge and the feet: the corner a
  * moving caster's own texture is laid at, and the texture's size. An empty shadow is one clear pixel.
+ * `drop` and `flat`: the rows as dropOf lays them.
  */
-export function shadowBox(shadow: Shadow): { x: number; y: number; w: number; h: number } {
+export function shadowBox(shadow: Shadow, drop = 0, flat = false): { x: number; y: number; w: number; h: number } {
   if (shadow.spans.length === 0) return { x: 0, y: 0, w: 1, h: 1 };
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
   let y1 = -Infinity;
-  for (const s of shadow.spans) {
+  for (let i = 0; i < shadow.spans.length; i++) {
+    const s = shadow.spans[i]!;
+    const y = drop > 0 ? s.y + dropOf(bandOf(shadow.z?.[i] ?? 0), drop, flat) : s.y;
     x0 = Math.min(x0, s.x);
     x1 = Math.max(x1, s.x + s.w);
-    y0 = Math.min(y0, s.y);
-    y1 = Math.max(y1, s.y + 1);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y + 1);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
@@ -645,7 +759,7 @@ export function shadowBox(shadow: Shadow): { x: number; y: number; w: number; h:
  * ground-level volume wave 1 lacked, DECISIONS 2026-10-30).
  */
 export const FLAT_PROPS: ReadonlySet<string> = new Set([
-  'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'rubble', 'pebbles',
+  'glow_mushrooms', 'mushrooms_small', 'mushroom_patch', 'berries_fallen', 'rubble', 'pebbles',
   'dig_spot', 'fog', 'fence', 'fence_post', 'campfire_lit', 'campfire_unlit',
 ]);
 

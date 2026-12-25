@@ -5,9 +5,12 @@
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { type Gait, noiseRadius } from '@game/kernel';
+
 import { Controls, RUN_HOLD_MS, STICK_DEAD, STICK_FULL, WALK_TOGGLE_KEY, stickFrom } from '../src/input';
-import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
-import { ART_PX, Walker } from '../src/walking';
+import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_DOWN_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode } from '../src/walkfeel';
+import type { GameSession } from '../src/session-surface';
+import { ART_PX, Walker, landStep } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 // the kernel's step times at the light load, the player's band while the bag is near empty: the walk and the run (gaitStepMs)
@@ -120,35 +123,50 @@ describe('the speed ramps', () => {
     expect(r.step([1, 0], WALK * 0.5, FRAME, WALK)).toBeGreaterThanOrEqual(WALK * 0.5);
   });
 
-  test('it stops within RAMP_DOWN_MS from any pace, keeping its way until then', () => {
-    const r = new SpeedRamp();
-    r.step([0, 1], RUN, 1000, WALK);
-    expect(r.speed).toBe(RUN);
-    let t = 0;
-    while (r.speed > 0) {
-      r.step([0, 0], 0, 1, WALK);
-      t += 1;
-      if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
-    }
-    expect(t).toBeLessThanOrEqual(RAMP_DOWN_MS + 1);
-    expect(t).toBeGreaterThanOrEqual(RAMP_DOWN_MS - 1);
-    expect(r.dir).toEqual([0, 0]);
-  });
-
-  test('a stop is 100 to 150 ms whatever the pace', () => {
-    expect(RAMP_DOWN_MS).toBeGreaterThanOrEqual(100);
-    expect(RAMP_DOWN_MS).toBeLessThanOrEqual(150);
-    for (const pace of [WALK * 0.5, WALK, RUN]) {
+  test('it stops within RAMP_DOWN_MS from the walk pace and under it, within RUN_DOWN_MS from a run, keeping its way until then', () => {
+    for (const [pace, ms] of [[WALK * 0.5, RAMP_DOWN_MS], [WALK, RAMP_DOWN_MS], [RUN, RUN_DOWN_MS]] as const) {
       const r = new SpeedRamp();
-      r.step([1, 0], pace, 1000, WALK);
+      r.step([0, 1], pace, 1000, WALK);
+      expect(r.speed).toBe(pace);
       let t = 0;
       while (r.speed > 0) {
         r.step([0, 0], 0, 1, WALK);
         t += 1;
+        if (r.speed > 0) expect(r.dir).toEqual([0, 1]);
       }
-      expect(t).toBeGreaterThanOrEqual(100);
-      expect(t).toBeLessThanOrEqual(150);
+      expect(t).toBeLessThanOrEqual(ms + 1);
+      expect(t).toBeGreaterThanOrEqual(ms - 1);
+      expect(r.dir).toEqual([0, 0]);
     }
+  });
+
+  /** Frames from the release to rest, at a frame rate. */
+  const frames = (r: SpeedRamp, fps: number): number => {
+    let n = 0;
+    while (r.speed > 0) {
+      r.step([0, 0], 0, 1000 / fps, WALK);
+      n += 1;
+    }
+    return n;
+  };
+
+  test('on the screen a stop is 100 to 150 ms whatever the pace: a run 100, every other gait 133', () => {
+    for (const fps of [30, 60]) {
+      for (const [pace, ms] of [[WALK * 0.5, 133], [WALK, 133], [RUN, 100]] as const) {
+        const r = new SpeedRamp();
+        r.step([1, 0], pace, 1000, WALK);
+        expect(Math.round((frames(r, fps) * 1000) / fps)).toBe(ms);
+      }
+    }
+  });
+
+  test('a walk that came down from a run stops as any walk does', () => {
+    const r = new SpeedRamp();
+    r.step([1, 0], RUN, 1000, WALK);
+    for (let t = 0; t < 500; t += 1000 / 60) r.step([1, 0], WALK, 1000 / 60, WALK);
+    expect(r.speed).toBe(WALK);
+    expect(frames(r, 60)).toBe(8);
+    expect(r.fallMs).toBe(RAMP_DOWN_MS);
   });
 
   test('reset stops the body at once', () => {
@@ -216,13 +234,93 @@ describe('the speed ramps', () => {
     }
   });
 
-  test('the stop runs over RAMP_DOWN_MS: it glides half the pace times that, under 0.4 tile from a run and 0.2 from a walk', () => {
+  test('the stop glides half the pace times its fall, under 0.4 tile from a run and 0.2 from a walk', () => {
     const run = play(1, 1500).glide;
     const walk = play(0.5, 1500).glide;
     expect(run).toBeLessThan(0.4);
     expect(run).toBeGreaterThan(0.2);
     expect(walk).toBeLessThan(0.2);
     expect(walk).toBeGreaterThan(0.08);
+  });
+});
+
+describe('a stop is taken in the gait it ends', () => {
+  const FRAME = 1000 / 60;
+  const PACE_MS: Record<Gait, number> = { walk: WALK_MS, run: RUN_MS, slow_walk: SLOW_MS, sneak: SNEAK_MS };
+  const pxPerS = (stepMs: number) => (ART_PX * 1000) / stepMs;
+
+  /** Asks held for a time and then let go, on open ground, as the scene walks them. `kept` false is the rule before: nothing pushed is a walk. */
+  function stop(asks: readonly { gait: Gait; ms: number }[], kept: boolean) {
+    const walker = new Walker();
+    walker.place([10, 10]);
+    const ramp = new SpeedRamp();
+    const heard: { tile: number; gait: Gait }[] = [];
+    const frame = (dir: readonly [number, number], asked: Gait): Gait => {
+      const label = kept ? ramp.gaitFor(dir, asked) : asked;
+      const speed = ramp.step(dir, dir[0] === 0 ? 0 : pxPerS(PACE_MS[label]), FRAME, pxPerS(WALK_MS));
+      const gait = reportedGait(label, speed, pxPerS(WALK_MS), pxPerS(SLOW_MS), pxPerS(SNEAK_MS));
+      if (dir[0] !== 0) ramp.walked(gait);
+      for (const tile of walker.frame(ramp.dir, FRAME, speed > 0 ? pxPerS(1) / speed : PACE_MS[gait], () => true)) heard.push({ tile: tile[0], gait });
+      return gait;
+    };
+    for (const { gait, ms } of asks) for (let t = 0; t < ms; t += FRAME) frame([1, 0], gait);
+    const at = walker.x;
+    const landed = heard.length;
+    const gaits: Gait[] = [];
+    while (ramp.speed > 0) {
+      const gait = frame([0, 0], 'walk');
+      if (ramp.speed > 0) gaits.push(gait);
+    }
+    return { gaits, ms: Math.round((gaits.length + 1) * FRAME), px: walker.x - at, heard: heard.slice(landed) };
+  }
+
+  test('a slow walk and a sneak come to rest in themselves; the distance and the time are those of before', () => {
+    // art px and ms at 60 fps, measured on the rule before (8 frames); a tile is 64 art px
+    for (const [gait, px, ms] of [['slow_walk', 6.38, 133], ['sneak', 4.56, 133]] as const) {
+      const before = stop([{ gait, ms: 1000 }], false);
+      const after = stop([{ gait, ms: 1000 }], true);
+      expect(new Set(before.gaits)).toEqual(new Set(['walk']));
+      expect(new Set(after.gaits)).toEqual(new Set([gait]));
+      expect(after.px).toBe(before.px);
+      expect(after.ms).toBe(before.ms);
+      expect(after.px).toBeCloseTo(px, 2);
+      expect(after.ms).toBe(ms);
+    }
+  });
+
+  test('a walk and a run end as they did, also when the thumb slides back through the gentler bands', () => {
+    const asks: { gait: Gait; ms: number }[][] = [
+      [{ gait: 'walk', ms: 1000 }],
+      [{ gait: 'run', ms: 1000 }],
+      [{ gait: 'run', ms: 1000 }, { gait: 'walk', ms: 17 }, { gait: 'slow_walk', ms: 17 }],
+    ];
+    for (const a of asks) expect(stop(a, true)).toEqual(stop(a, false));
+    expect(stop(asks[1]!, true).gaits.at(-1)).toBe('walk');
+  });
+
+  test('a tile entered while a sneak ends is heard as a sneak: the kernel gets the gait the picture shows', () => {
+    // a hold whose glide crosses into the next tile: the first such length, a frame at a time
+    let ms = 300;
+    while (stop([{ gait: 'sneak', ms }], true).heard.length === 0 && ms < 2000) ms += FRAME;
+    const [tile] = stop([{ gait: 'sneak', ms }], true).heard;
+    const [old] = stop([{ gait: 'sneak', ms }], false).heard;
+    expect(tile).toEqual({ tile: old!.tile, gait: 'sneak' });
+    expect(old!.gait).toBe('walk');
+    const told: (Gait | undefined)[] = [];
+    const session = { bundle: { params: { fire: { touch_full_ms: 0 } } }, state: { tick: 0, player: {} }, tick: 0, pos: [10, 10], report: (_at: unknown, _again: unknown, gait?: Gait) => told.push(gait) };
+    landStep(session as unknown as GameSession, [tile!.tile, 10], tile!.gait);
+    expect(told).toEqual(['sneak']);
+    expect(noiseRadius(loadBundle(), 'sneak')).toBeLessThan(noiseRadius(loadBundle(), 'walk'));
+  });
+
+  test('a stop that is cut short (a window, a fall) keeps nothing: the next step asks afresh', () => {
+    const r = new SpeedRamp();
+    r.step([1, 0], pxPerS(SNEAK_MS), 1000, pxPerS(WALK_MS));
+    r.walked('sneak');
+    expect(r.gaitFor([0, 0], 'walk')).toBe('sneak');
+    expect(r.gaitFor([0, 1], 'run')).toBe('run');
+    r.reset();
+    expect(r.gaitFor([0, 0], 'walk')).toBe('walk');
   });
 });
 
@@ -310,6 +408,23 @@ describe('the old walk (?walk=old)', () => {
     expect(c.ask().gait).toBe('walk');
     c.setStick(null);
     expect(c.ask()).toEqual({ dir: [0, 0], share: 0, gait: 'walk' });
+  });
+
+  test('a slider in focus keeps the arrows and gives the game every other key', () => {
+    const on = new Map<string, (e: unknown) => void>();
+    vi.stubGlobal('window', { addEventListener: (type: string, fn: (e: unknown) => void) => on.set(type, fn) });
+    vi.stubGlobal('document', { activeElement: null, querySelector: () => null, querySelectorAll: () => [] });
+    const c = new Controls('standard');
+    const pressed: string[] = [];
+    c.onButton((button) => void pressed.push(button));
+    const press = (code: string, type: string) =>
+      on.get('keydown')!({ code, target: { tagName: 'INPUT', type }, ctrlKey: false, metaKey: false, altKey: false, repeat: false, preventDefault: () => undefined });
+    press('ArrowRight', 'range');
+    expect(c.ask().dir).toEqual([0, 0]);
+    press('Escape', 'range');
+    expect(pressed).toEqual(['b']);
+    press('Escape', 'text');
+    expect(pressed).toEqual(['b']);
   });
 
   test('T toggles slow keyboard walking, with Shift and sneak taking priority', () => {

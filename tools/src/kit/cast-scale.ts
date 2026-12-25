@@ -13,7 +13,7 @@
 import { join } from 'node:path';
 import { BODY_ART_PX, GROUND_FIND, KIT_ART_PX, isBodyPath, isCreaturePath } from '../../../game/src/contact';
 import { readPng } from '../pngcache';
-import { artHeightOf } from './object-sizes';
+import { artHeightOf, townPersonFactor } from './object-sizes';
 
 /** the one factor: art pixels per native sheet pixel (contact.ts KIT_ART_PX) */
 export const CAST_SCALE = KIT_ART_PX;
@@ -21,7 +21,7 @@ export const CAST_SCALE = KIT_ART_PX;
 /** the factor a sprite follows when it is not hand-cut: the kit's, and a person's body or a creature (contact.ts `isBodyPath`, `isCreaturePath`) times the body's (`BODY_ART_PX`, DECISIONS 2026-12-16) */
 export const factorOf = (ref: string): number => {
   const path = ref.slice(ref.indexOf(':') + 1);
-  return isBodyPath(path) || isCreaturePath(path) ? CAST_SCALE * BODY_ART_PX : CAST_SCALE;
+  return townPersonFactor(path) ?? (isBodyPath(path) || isCreaturePath(path) ? CAST_SCALE * BODY_ART_PX : CAST_SCALE);
 };
 
 /** the density a sheet of the painted density (4 sheet px per world unit, 64 a tile) is shown at so one of its pixels is `factor` art pixels */

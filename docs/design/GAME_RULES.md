@@ -92,6 +92,8 @@ and G10 are the ones `pnpm check` can test today (section 8).
 - **G4 A reward changes what the player can do.** A recipe, a tool, a place,
   an ally, a line that opens a door. Gold and reputation alone are for
   repeatable errands, and those are marked as such.
+- **G104 A hidden find is a bonus and never a condition.** What only a find that
+  comes once gives is asked for by nothing else, and no text says it was missed.
 - **G5 No empty leg.** A quest never sends the player across the map twice for
   nothing; each leg has something to notice on the way.
 
@@ -369,7 +371,7 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
 - **G32 Health is the one bar.** Hazards take health. Food, a first-aid kit
   and a night's sleep in town, at one's own burning camp or at another's as a
   guest with a deal give it back. Low health slows work. A hunt outrun to a
-  safe place gives back what its bites took, up to a share of the bar
+  safe place, or out of a den's reach (G34), gives back what its bites took, up to a share of the bar
   (`hazard.predator.refill_bp`, three quarters in the core); it never takes
   any, and health lost before the hunt is food's to give back. A hunt that
   ends at dawn, in a fall or at the last bell gives nothing back (DECISIONS.md,
@@ -408,7 +410,10 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   a bad fruit eaten on the way means the basket is gone and the walk is made
   again.
 - **G34 A hazard is a rule, not a roll. Gear answers a place's condition; a predator is answered by a run.**
-  Each hazard acts by a rule the player can learn. A place's condition (cold,
+  Each hazard acts by a rule the player can learn. A predator that keeps its
+  den hunts only inside its reach: a step out ends the hunt, on wild ground
+  too (DECISIONS.md, 2026-12-24); one with a round runs after the player until
+  a safe place. A place's condition (cold,
   snow, the dark) is answered by gear: a garment, a torch (the owner, 25.10,
   "hard places, and gear answers them"; his pick of 12.11 on the torch card;
   amended 2026-11-12, DECISIONS.md the entry on the torch). A hunting hazard
@@ -590,7 +595,8 @@ section 4.9.
 - **G81 A death leaves a pack, first come, everywhere.** The outing's finds
   lie where the body fell as a pack any player next to it may take, first
   come, the dead player included, in the marked zone as anywhere; it is gone
-  a game day later. Nothing more is taken: not a tool, not a worn thing, not
+  a game day later, and a find in it that comes once is back at its spot
+  (DECISIONS 2026-10-10). Nothing more is taken: not a tool, not a worn thing, not
   what the player made, not gold (G33; the owner, 20.10, round 2).
 - **G83 A fight shows its bars.** A foe carries its health and its breath as
   two small bars over its head while it fights, and so does the other player
@@ -745,6 +751,7 @@ What a rule cannot test stays with the checklist above.
 | G17 | A quest with no `type`; two consecutive quests of one type in a `requires` chain; fewer than five types among the first ten quests. | error |
 | G14, G21 | A character's first meeting over three boxes, a standing over two, a topic over four; boxes over 80 characters, counted per character. | error |
 | G30 | A hazard prop (predator, pit, trap, deep water) with no id or touching safe ground (the town's cobbles, a slot marked `safe`, the first camp slot); a pit, trap or deep water that is solid, or any but a predator with a reach. The schema refuses a hazard with no window (`night`; `mist` comes with P-6); a bad fruit or herb needs none. | error |
+| G104 | A quest, camp, school node, trade, door, line, other recipe or the map naming what only a find that comes `once` gives (`tools/src/bonus.ts`). | error |
 | G15 | A work action that reads a timing, a grade or a miss draw: held by `tools/test/work-rule.test.ts`, which also keeps the jackpot and the timing window out of every live source. | test |
 | G34 | A predator with a walkable tile in its reach from which no road leads to a safe place, or from which the run to the nearest one costs a whole fall in bites. No field of the schema can name an item as the answer to a hunting hazard; a place's condition may name its gear (amended 2026-11-12). | error |
 | G36 | An expedition whose place is not an area slot, whose chain repeats a type, has a quest with no type, counts fewer than three or more than five or does not run each quest on the one before, with no hazard inside its place, with a bell outside the night or out of ring order, a quest of its chain with a giver or in another expedition's chain or opening a restore outside the place, a reward that opens something that is not a restore, a step of its chain outside its place (a visit's slot, a restore, a build, a riddle's props or its answer, a tend step's fire) or a find in it whose item nothing inside the place gives, an exit that is not safe ground (the camp's ground is not: no part of it may stand yet), a place that can be walked into from anywhere but its exit (on the map by day, and once every passable restore of the valley is mended) or whose exit leads into none of it by day, an exit whose corner tile, where the walk-out sets the player, cannot be stood on, or a climax slot outside its place. | error since the `expedition` kind (NEXT 14a) |

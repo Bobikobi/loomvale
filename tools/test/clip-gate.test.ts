@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
+import { WALK_PACE } from '../../game/src/townwalk';
 import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
-type MotionComparison = Exclude<NonNullable<ClipMeta['compare']>, string>;
+type MotionComparison = Extract<NonNullable<ClipMeta['compare']>, { refs: unknown }>;
 
 const comparison = (): MotionComparison => ({
   today: 'the same route in the valley',
@@ -551,8 +552,9 @@ describe('a flying escape on the clip gate (the manager, 15.12; track #1360)', (
 });
 
 describe('an in-place front or back walk (the manager, 13.12; amends the slip ruling of 2026-12-08)', () => {
-  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the two foot lines: the strict bar is the default', (k) => {
-    expect(failed(R7[k])).toEqual(['foot-slip', 'foot-drift']);
+  test.each(['A', 'B', 'C'] as const)('r7 %s with no view still fails the foot line of the meta: the strict bar is the default', (k) => {
+    expect(failed(R7[k])).toEqual(['foot-slip']);
+    expect(checkMeta(R7[k]).some((c) => c.id === 'foot-drift')).toBe(false); // read from the frames since 2026-12-22 (clip-gate-steps.test.ts)
   });
 
   test.each(['front', 'back'] as const)('r7 A, B and C as a %s view pass, the two foot lines show as INFO with their numbers', (view) => {
@@ -582,7 +584,7 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
   });
 
   test('a side view keeps the 10% bar, and so does a meta that names no view', () => {
-    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip', 'foot-drift']);
+    expect(failed({ ...R7.A, view: 'side' })).toEqual(['foot-slip']);
     expect(checkMeta({ ...R7.A, view: 'side' }).some((c) => c.id === 'cadence')).toBe(false);
     expect(checkMeta(wolf()).some((c) => c.id === 'cadence')).toBe(false);
   });
@@ -643,6 +645,26 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
     expect(existsSync(`${broken}.gate.json`)).toBe(false);
   });
 
+  test('a figure owes its cells in every view, and the log of a take only from the side; a wolf owes neither', () => {
+    const meta = join(dir, 'figure.json');
+    writeFileSync(meta, JSON.stringify(R7.A));
+    const cells = join(import.meta.dirname, 'fixtures/clip-steps/shadow-cells.png');
+    const lines = (...flags: string[]): Record<string, boolean> => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        main([clip, '--meta', meta, ...flags]);
+      } finally {
+        log.mockRestore();
+      }
+      const { checks } = JSON.parse(readFileSync(gatePath(clip), 'utf8')) as { checks: { id: string; pass: boolean }[] };
+      return Object.fromEntries(checks.filter((c) => ['step-slip', 'foot-hold', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
+    };
+    expect(lines('--view', 'side')).toEqual({ 'step-slip': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
+    expect(lines('--body', 'wolf')).toEqual({ 'foot-drift': false });
+  }, 60_000);
+
   test('--no-reference leaves a failed comparison in the record for the CLI body', () => {
     const meta = join(dir, 'no-refs.json');
     writeFileSync(meta, JSON.stringify({ ...wolf(), body: 'none', subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
@@ -664,7 +686,7 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
   const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   const parent = join(dir, 'parent.mp4');
   const other = join(dir, 'other.mp4');
-  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), ...extra }));
+  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), checks: [{ id: 'figure-seen', pass: true }, { id: 'one-place', pass: true }], ...extra }));
   // two moving patterns: a few frames of shift change every pixel (made in beforeAll: a skipped suite still runs its body, and CI has no ffmpeg)
   const wave = (phase: string) => `nullsrc=size=640x360:rate=30:duration=3,geq=lum='128+100*sin(${phase})':cb=128:cr=128`;
   beforeAll(() => {
@@ -718,7 +740,7 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
     expect(run(args(child, '--ignore', '0,0,200,60'))).toBe(0);
   }, 60_000);
 
-  test('a parent whose record failed, is missing, is of another file or has no hash makes the cut fail', () => {
+  test('a parent whose record failed, is missing, is of another file, has no hash or is older than the two lines makes the cut fail', () => {
     const child = cut('rec.mp4');
     const original = readFileSync(gatePath(parent), 'utf8');
     try {
@@ -728,6 +750,10 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
       expect(run(args(child))).toBe(1);
       writeFileSync(gatePath(parent), JSON.stringify({ pass: true, clip_sha256: sha256File(other) }));
       expect(run(args(child))).toBe(1);
+      // a pass from before the gate asked whether she is seen and whether the clip is one place
+      passRecord(parent, { checks: [{ id: 'length', pass: true }] });
+      expect(run(args(child))).toBe(1);
+      expect(record(child).checks[0].value[0].why).toContain('older than the lines figure-seen and one-place');
       rmSync(gatePath(parent));
       expect(run(args(child))).toBe(1);
     } finally {
@@ -822,4 +848,49 @@ test('a clip recorded under hold=clock is named: the hold freezes the session ti
   expect(checkTickHold({ hold: ['wind', 'clock'] })).toHaveLength(1);
   expect(checkTickHold({ query: '&hold=nofireanswer' })).toEqual([]);
   expect(checkTickHold(undefined)).toEqual([]);
+});
+
+describe('a townsperson on their own stroll (the manager, 22.12; public #1523)', () => {
+  // wenna's own cut: six poses of 5.1 art px, the stroll of WALK_PACE; a clip of her at the player's walk would break the pace lines, one at a scurry the cadence line
+  const stroll = (who: 'wenna' | 'ketil' | 'pell', over: Partial<ClipMeta> = {}): ClipMeta => {
+    const p = WALK_PACE[who]!;
+    const cycle = (p.poses * p.stepArtPx * 1000) / p.paceArtPxS;
+    return {
+      body: `townsperson-${who}`, view: 'side', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 64000 / p.paceArtPxS, poses: p.poses, cycle_ms: cycle,
+      stride_art_px: p.poses * p.stepArtPx, planted_drift_art_px_per_s: 0, ground_speed_art_px_per_s: p.paceArtPxS, facings: 2,
+      heading_samples: [{ heading_deg: 180, facing_deg: 180 }], compare: comparison(), ...over,
+    };
+  };
+
+  test('each person is held to their own pace, read from WALK_PACE', () => {
+    for (const who of ['wenna', 'ketil', 'pell'] as const) {
+      const game = gamePace(`townsperson-${who}`);
+      expect('ms' in game && game.ms).toBeCloseTo(64000 / WALK_PACE[who]!.paceArtPxS, 6);
+      expect(failed(stroll(who))).toEqual([]);
+    }
+  });
+
+  test('the player\'s own pace (364 ms a tile) fails the pace and ground-speed lines of a townsperson', () => {
+    const p = WALK_PACE.wenna!;
+    const quick = stroll('wenna', { pace_ms_per_tile: 364, ground_speed_art_px_per_s: 64000 / 364, cycle_ms: (p.poses * p.stepArtPx * 1000) / (64000 / 364) });
+    expect(failed(quick)).toEqual(expect.arrayContaining(['pace', 'ground-speed', 'steps-per-second']));
+  });
+
+  test('the steps a second are held to the measured band: the first scurrying paces (8.05 a second) fail, 4.3 passes', () => {
+    const line = (meta: ClipMeta) => checkMeta(meta).find((c) => c.id === 'steps-per-second');
+    expect(line(stroll('wenna'))).toMatchObject({ pass: true, value: 4.3 });
+    expect(line(stroll('wenna', { cycle_ms: 248 }))).toMatchObject({ pass: false, value: 8.06 });
+    expect(line(stroll('wenna', { cycle_ms: 1000 }))).toMatchObject({ pass: false, value: 2 });
+    expect(line(stroll('wenna', { cycle_ms: 2000, steps_per_cycle: 8 }))).toMatchObject({ pass: true, value: 4 });
+  });
+
+  test('foot-drift keeps its bar of 0.1 of the ground speed on a side view', () => {
+    const ground = WALK_PACE.ketil!.paceArtPxS;
+    expect(failed(stroll('ketil', { planted_drift_art_px_per_s: 0.244 * ground }))).toEqual(['foot-drift']);
+  });
+
+  test('a person who is not in WALK_PACE names the table in the failure', () => {
+    const game = gamePace('townsperson-nobody');
+    expect('why' in game && game.why).toMatch(/townwalk\.ts/);
+  });
 });

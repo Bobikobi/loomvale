@@ -9,6 +9,15 @@ export const LEANS = new Set(['fir', 'tree', 'oak', 'pine', 'bush', 'plant', 'fl
  * from the figure; there is no setting per land and no list of places. (Grass painted into the ground plate is not an object and stays still.)
  */
 export const GROUND_COVER = new Set(['grass', 'tuft', 'fern', 'plant', 'flower']);
+/** The kinds that are leaves standing off the ground, a crown or a bush: in another piece's shade they stay leaf green (painted-table.ts leafShadeTint); ground cover takes the floor's own shade. */
+export const LEAFY = new Set([...LEANS].filter((k) => !GROUND_COVER.has(k)));
+/**
+ * The painted kinds that grow: by night a crown takes the lamp's light as a living body does, at half the pool's level (light.ts CASTER_LIGHT.mean), so it does not glow beside a lamp. Every
+ * other piece of a painting (a house, a stall, a sign; the split's `rock` is also its lamp posts, logs and low walls) is built or lies there and takes the pool whole.
+ */
+export const GROWN = new Set([...LEANS, ...GROUND_COVER, 'dead-tree']);
+/** The painted kinds that stand on spread roots: by night their shadow starts from an oval foot (pool-casters.ts herShade), every other piece's from its whole straight foot. A bush, a stump and a snag are not among them. */
+export const ROOTED = new Set(['fir', 'tree', 'oak', 'pine', 'dead-tree']);
 /** the kinds the split writes for one tree each (private #44 H): most stand 80-110 art px, under the 120 of the old wood-mass pieces */
 export const ONE_TREE = new Set(['oak', 'pine']);
 /** stone and ground the land stands on: they stand in the morning fog, however tall (a cliff or a terrace was a 'rock' piece before the split) */
@@ -52,8 +61,11 @@ export interface LeanPiece {
   masspart?: boolean;
 }
 
-/** a piece's lean, 0 for a part of the mass: neighbours cut at ground-line bands must not sway out of phase, so none leans (the whole mass leaned 3 px as one) */
-export const pieceLean = (o: LeanPiece): number => (o.masspart ? 0 : leanOf(o.kind, o.h));
+/**
+ * a piece's lean, 0 for a part of the mass: neighbours cut at ground-line bands must not sway out of phase, so none leans (the whole mass leaned 3 px as one).
+ * `read`: the land's stand file reads its ground rows. It is then drawn row by row (painted-stand.ts), which a sheared frame cannot be, so it stands still: a trunk's end in a skirt of ferns.
+ */
+export const pieceLean = (o: LeanPiece, read = false): number => (o.masspart || read ? 0 : leanOf(o.kind, o.h));
 
 /** whether a leaning piece goes to the low sheet (no cast pad) or the tall one */
 export const isLowLean = (o: LeanPiece): boolean => castPad(o.kind, o.h) === 0;

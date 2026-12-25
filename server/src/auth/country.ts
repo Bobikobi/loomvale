@@ -9,7 +9,7 @@ export type CountryLookup = (address: string) => string | undefined;
 const MAPPED = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i;
 const COUNTRY = /^[A-Z]{2}$/;
 /** The codes a database may carry for "no country": none of them is a place, so none may lower the age limit. */
-const NOT_A_PLACE = new Set(['ZZ', 'XX', 'AP', 'EU']);
+export const NOT_A_PLACE: ReadonlySet<string> = new Set(['ZZ', 'XX', 'AP', 'EU']);
 
 /**
  * A lookup over a country database in MaxMind's file format: the free DB-IP country file the

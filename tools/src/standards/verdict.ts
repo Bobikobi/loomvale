@@ -2,22 +2,23 @@
  * The verdict ledger (public #1066, part 1): one row per verdict the owner gave on something a tool made - a hub card, a word in
  * chat, a note on the lands page - with what was shown, liked / best / accepted / rejected, his words, the tool that made it and,
  * when the shown picture is a draft of `tools/kit-gen/drafts.jsonl`, that draft's recipe. `tools/standards/<tool>.json` is built from
- * these rows (`standard.ts`): the liked ones are the bar, the rejected ones the must-fail set.
+ * these rows (`standard.ts`, `public-numbers.ts`): the liked ones are the bar, the rejected ones the must-fail set.
  *
- * `tools/standards/verdicts.jsonl` is append-only, like the drafts index (`.gitattributes`: merge=union). A later word that changes an earlier one is a new row with `supersedes`; a row is never edited. Nothing here
+ * The ledger is `standards/verdicts.jsonl` of the private production record, append-only, like the drafts index. A later word that changes an earlier one is a new row with `supersedes`; a row is never edited. Nothing here
  * invents: a recipe is joined from a draft only when the shown picture IS that draft (same sha256), a tool is named only by the rule table of
  * `backfill.ts`, and a field the source does not hold stays null.
  *
- * The public tree carries no path of one person's machine (`pnpm private`): a shown picture is its basename and its sha256, never a path.
+ * A row carries no path of one person's machine: a shown picture is its basename and its sha256, never a path.
  */
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { REPO_ROOT } from '../load';
+import { inRecord } from '../record-home';
 import { PRIVATE_RULES } from '../private-strings';
-import { INDEX_PATH, foldIndex, parseIndex, type Draft } from '../art/drafts';
+import { DraftIndex, INDEX_PATH, type Draft } from '../art/drafts';
 
-export const LEDGER_PATH = join(process.env['VERDICT_STANDARDS_DIR'] ?? join(REPO_ROOT, 'tools/standards'), 'verdicts.jsonl');
+/** The ledger's file, in the private production record (`record-home.ts`); a machine without the record gets one line. */
+export const ledgerPath = (): string => join(process.env['VERDICT_STANDARDS_DIR'] ?? inRecord('the verdict ledger', 'standards'), 'verdicts.jsonl');
 
 export const SOURCES = ['chat', 'hub', 'lands'] as const;
 export type Source = (typeof SOURCES)[number];
@@ -136,7 +137,7 @@ export function rowProblems(row: VerdictRow, known: ReadonlySet<string> = new Se
   if (row.supersedes !== undefined && !known.has(row.supersedes)) p.push(`supersedes ${row.supersedes}, which is not in the ledger`);
   for (const [k, v] of Object.entries(row.numbers ?? {})) if (typeof v !== 'number' || !Number.isFinite(v)) p.push(`numbers.${k} is not a finite number`);
   const text = JSON.stringify(row);
-  for (const rule of PRIVATE_RULES) if (rule.pattern.test(text)) p.push(`the row holds ${rule.what}; the public tree may not (pnpm private)`);
+  for (const rule of PRIVATE_RULES) if (rule.pattern.test(text)) p.push(`the row holds ${rule.what}; the ledger may not (the rules of pnpm private)`);
   return p;
 }
 
@@ -150,7 +151,7 @@ export function parseLedger(text: string): VerdictRow[] {
   });
 }
 
-export function readLedger(path: string = LEDGER_PATH): VerdictRow[] {
+export function readLedger(path: string = ledgerPath()): VerdictRow[] {
   return existsSync(path) ? parseLedger(readFileSync(path, 'utf8')) : [];
 }
 
@@ -165,7 +166,7 @@ export function rowLine(row: VerdictRow): string {
 export interface AppendResult { added: VerdictRow[]; same: string[]; changed: string[]; refused: { id: string; problems: string[] }[] }
 
 /** Append the rows the ledger does not hold. A row whose id is there already is `same` (identical) or `changed` (not rewritten: say so with a `supersedes` row). */
-export function appendRows(rows: readonly VerdictRow[], path: string = LEDGER_PATH, opts: { dryRun?: boolean } = {}): AppendResult {
+export function appendRows(rows: readonly VerdictRow[], path: string = ledgerPath(), opts: { dryRun?: boolean } = {}): AppendResult {
   const have = new Map(readLedger(path).map((r) => [r.id, r]));
   const out: AppendResult = { added: [], same: [], changed: [], refused: [] };
   const lines: string[] = [];
@@ -202,7 +203,7 @@ export interface DraftLookup {
 }
 
 export function loadDrafts(indexPath: string = INDEX_PATH): DraftLookup {
-  const byId = foldIndex(parseIndex(readFileSync(indexPath, 'utf8')));
+  const byId = DraftIndex.open(indexPath).drafts;
   const bySha = new Map<string, string>();
   for (const d of byId.values()) for (const f of Object.values(d.files ?? {})) if (f) bySha.set(f.sha256, d.id);
   return { byId, bySha };
@@ -264,7 +265,7 @@ export function listRows(rows: readonly VerdictRow[], opts: { tool?: string; sub
 }
 
 /** `pnpm verdict add --source chat|hub|lands --subject ... --verdict ... --words "..." --shown a,b [--tool id] [--what text] [--at time] [--context c] [--id id] [--numbers k=v,k=v] [--recipe JSON] [--supersedes id]` and `list [--tool id] [--subject s] [--verdict v]`. */
-export function runCli(argv: readonly string[], ledger: string = LEDGER_PATH, drafts?: DraftLookup, now: () => string = () => new Date().toISOString().slice(0, 19)): { code: number; out: string } {
+export function runCli(argv: readonly string[], ledger: string = ledgerPath(), drafts?: DraftLookup, now: () => string = () => new Date().toISOString().slice(0, 19)): { code: number; out: string } {
   const [cmd, ...rest] = argv;
   const flags = new Map<string, string>();
   for (let i = 0; i < rest.length; i++) {

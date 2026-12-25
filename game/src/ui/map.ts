@@ -193,7 +193,7 @@ export function mapSvg(b: Bundle, o: MapDraw): string {
   const chunksDown = Math.ceil(H / MAP_CHUNK);
   if (!regions.length && o.chunks.size < chunksAcross * chunksDown) {
     parts.push(
-      `<g transform="translate(${W * S / 2} ${H * S * 0.8}) rotate(-6)" opacity=".32"><text text-anchor="middle" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="30" font-weight="700" letter-spacing="2" fill="#6e4226">NOT YET WALKED</text></g>`,
+      `<g transform="translate(${W * S / 2} ${H * S * 0.8}) rotate(-6)" opacity=".9"><text text-anchor="middle" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="30" font-weight="700" letter-spacing="2" fill="#6e4226" stroke="${PAPER}" stroke-width="5" paint-order="stroke">NOT YET WALKED</text></g>`,
     );
   }
 

@@ -7,11 +7,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type State, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
+import { type State, SHELTER_RAIN, newState, step, tagAt, wildKindOf, wildStep, wildWorld } from '@game/kernel';
 
+import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { type DrawnWater, SWIM_BODY, dryTiles, shutTiles } from '../src/painted-wild';
+import { DRINK_MUZZLE } from '../src/clips';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { LEASH } from '../src/wild-motion';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
@@ -80,6 +83,24 @@ describe('a swimmer stays in the water the painting draws', () => {
     expect(swimmers().filter((s) => dry.has(s.y * w + s.x))).toEqual([]);
   });
 
+  test('every fishing tile of the map draws its fish and float on painted water near it', () => {
+    const slots = bundle.map.slots.filter((q) => Object.values(bundle.resources).some((r) => r.game === 'fish' && r.place?.slot === q.id));
+    expect(slots.length).toBeGreaterThan(0);
+    for (const q of slots) {
+      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) {
+        if (tagAt(bundle.map, x, y) !== 'water') continue;
+        const mid = [(x - 0.5) * scene.cell, (y - 0.5) * scene.cell] as const;
+        const at = openWater(water, ...mid);
+        expect(at, `tile ${x},${y}`).toBeDefined();
+        expect(Math.hypot(at![0] - mid[0], at![1] - mid[1])).toBeLessThanOrEqual(FISH_REACH);
+        for (let dy = -FISH_ROOM.y; dy < FISH_ROOM.y; dy++) for (let dx = -FISH_ROOM.x; dx < FISH_ROOM.x; dx++) {
+          expect(water.alpha[Math.floor((at![1] + dy) / ART) * water.gw + Math.floor((at![0] + dx) / ART)]!).toBeGreaterThanOrEqual(128);
+        }
+      }
+    }
+    expect(openWater(undefined, 100, 100)).toBeUndefined();
+  });
+
   test('no swimmer is drawn past the water\'s edge, standing or between two tiles, while it grazes and while it flees', () => {
     const dry = dryTiles(water, scene.cell, 1, 1, w, h);
     const steps = new Set<string>();
@@ -128,5 +149,98 @@ describe('a swimmer stays in the water the painting draws', () => {
 
   test('until the water is read every tile is shut, and a swimmer keeps its place', () => {
     expect(dryTiles(undefined, scene.cell, 1, 1, w, h).length).toBe(w * h);
+  });
+});
+
+describe('a drinking animal\'s ring', () => {
+  // two texels of water beside eight of sand, 4 scene px each: water from 32 on
+  const strip: DrawnWater = { alpha: [0, 0, 0, 0, 0, 0, 0, 0, 255, 255], gw: 10, gh: 1, cell: ART };
+
+  test('lies at the muzzle over water, or just past it the way the animal faces, and nowhere else', () => {
+    expect(waterAtMuzzle(strip, 35, 2, 1)).toEqual([35, 2]);
+    expect(waterAtMuzzle(strip, 26, 2, 1)).toEqual([32, 2]);
+    expect(waterAtMuzzle(strip, 26, 2, -1)).toBeUndefined();
+    expect(waterAtMuzzle(strip, 10, 2, 1)).toBeUndefined();
+    expect(waterAtMuzzle(undefined, 35, 2, 1)).toBeUndefined();
+  });
+
+  test('a roe on the painted land has such water at some of the banks it drinks from', () => {
+    const field = readPng(join(LAND, 'tiles', 'still-field.png'));
+    const water: DrawnWater = { alpha: Array.from({ length: field.width * field.height }, (_, i) => field.data[i * 4 + 3]!), gw: field.width, gh: field.height, cell: ART };
+    const clip = bundle.sprites['core/base-kit:creatures/roe_drink_left'] as unknown as { scale: number; creature_clip: { anchor: [number, number] } };
+    const [mx, my] = DRINK_MUZZLE['core/roe']!;
+    const out = (clip.creature_clip.anchor[0] - mx) * clip.scale;
+    const up = (clip.creature_clip.anchor[1] - my) * clip.scale;
+    let wet = 0;
+    for (let y = 0; y < scene.rows; y++) {
+      for (let x = 0; x < scene.cols; x++) {
+        if (scene.cells[y][x] !== '.') continue;
+        for (const to of [-1, 1]) {
+          if (scene.cells[y][x + to] === '~' && waterAtMuzzle(water, (x + 0.5) * scene.cell + to * out, (y + 1) * scene.cell - up, to)) wet++;
+        }
+      }
+    }
+    expect(wet).toBeGreaterThan(5);
+  });
+});
+
+describe('the trees the animals shelter at from the rain', () => {
+  const file = JSON.parse(readFileSync(join(REPO_ROOT, 'game', 'painted', 'valley-v1.shelter.json'), 'utf8'));
+  const row = { cell: [3, 4], stand: [230, 330], crown: [220, 250], foot: 315, piece: 'oak #1' };
+
+  test('a tree of the file lies where the map says, with its crown, its foot and the place before its trunk', () => {
+    const crowns = crownTiles({ format: 1, scene: 'land', from: {}, trees: [row] }, 'land', 64, 1, 2, 10);
+    expect([...crowns.keys()]).toEqual([6 * 10 + 4]);
+    const crown = crowns.get(64)!;
+    expect(crown.x).toBeCloseTo(1 + 220 / 64);
+    expect(crown.y).toBeCloseTo(2 + 250 / 64);
+    expect(crown.foot).toBeCloseTo(2 + 315 / 64);
+    // the tile's own point is (224, 320) of the land
+    expect(crown.lean![0]).toBeCloseTo(6 / 64);
+    expect(crown.lean![1]).toBeCloseTo(10 / 64);
+  });
+
+  test('a land without the file, or with another land\'s, has none', () => {
+    for (const none of [undefined, null, {}, { format: 2, scene: 'land', trees: [row] }, { format: 1, scene: 'other', trees: [row] }, { format: 1, scene: 'land' }]) expect(crownTiles(none, 'land', 64, 1, 1, 10).size).toBe(0);
+  });
+
+  test('every tree of the valley stands on an open tile of the land, and its animal less than half a tile from the tile\'s own point', () => {
+    const { width, height } = bundle.map;
+    const shut = new Set(shutTiles(scene, 1, 1, width, height));
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    expect(crowns.size).toBe(file.trees.length);
+    for (const [i, c] of crowns) {
+      expect(shut.has(i), `tile ${i % width},${Math.floor(i / width)}`).toBe(false);
+      expect(Math.hypot(...c.lean!)).toBeLessThanOrEqual(LEASH);
+      // the animal is drawn over its tree, and the leaves are over it
+      const foot = Math.floor(i / width) + 1 + c.lean![1];
+      expect(foot).toBeGreaterThan(c.foot);
+      expect(c.y).toBeLessThan(foot - 0.5);
+    }
+  });
+
+  test('the painted valley: in the rain the animals that shelter are at its drawn trees, in the grove and in the meadow', () => {
+    const { width, height } = bundle.map;
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    const tag = (i: number) => tagAt(bundle.map, i % width, Math.floor(i / width));
+    for (const [ground, least] of [['grove', 12], ['meadow', 12]] as const) expect([...crowns.keys()].filter((i) => tag(i) === ground).length, ground).toBeGreaterThan(least);
+    const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
+    if (!r.ok) throw new Error(r.error);
+    const s: State = r.state;
+    const housed = new Map<number, string>();
+    for (const at of [[20, 14], [4, 10], [31, 8]] as const) {
+      s.player.at = [at[0], at[1]];
+      const world = wildWorld(bundle, shutTiles(scene, 1, 1, width, height), undefined, [...crowns.keys()]);
+      for (let ms = 1_100_000; ms < 1_160_000; ms += bundle.params.wild.tick_ms) wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: SHELTER_RAIN }, ms);
+      for (const a of world.animals) {
+        if (!a.stepped || !a.c.cover) continue;
+        expect(a.c.at, `${a.kind} at spot ${a.spot}`).toEqual(a.c.cover);
+        expect(crowns.has(a.c.at[1] * width + a.c.at[0])).toBe(true);
+        housed.set(a.spot, a.kind);
+      }
+    }
+    const count = (kind: string) => [...housed.values()].filter((k) => k === kind).length;
+    // counted on 24.12: 9 of the 9 crows, 5 of the 7 deer, 10 of the 10 hares and 8 of the 10 sparrows; the other four have no drawn tree in reach or find it taken. The bounds leave room for a tree that moves
+    for (const [kind, least] of [['core/crow', 7], ['core/roe', 4], ['core/hare', 7], ['core/sparrow', 6]] as const) expect(count(kind), kind).toBeGreaterThanOrEqual(least);
   });
 });

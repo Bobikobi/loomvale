@@ -1,6 +1,6 @@
 """A small PixelLab caller for the clothing-sets lane (brought in from the clothing-look trial).
 
-One paid account, found through tools/kit-gen/pixellab/pool.json (the first account whose plan is "paid"): the token file's
+One paid account, found through pixellab/pool.json of the job files (the first account whose plan is "paid"): the token file's
 name is read from the pool config and the token goes to one header, never to a log, an error line or the ledger.
 Calls go one at a time; every call appends a ledger line with the server's balance before and after, so a batch can be
 reconciled against the cap. Pictures that come back are written under the out directory the caller names.
@@ -19,7 +19,10 @@ from PIL import Image
 HOME = os.path.expanduser('~')
 API = 'https://api.pixellab.ai/v2'
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-POOL = os.path.join(REPO, 'tools', 'kit-gen', 'pixellab', 'pool.json')
+RECORD = os.environ.get('LOOMVALE_RECORD_DIR') or os.path.join(HOME, 'Projects', 'loomvale-record')
+# the same two places as tools/src/art/jobs-home.ts: the private record, or this checkout's own
+JOBS = os.path.join(RECORD, 'jobs') if os.path.exists(os.path.join(RECORD, 'tools', 'save.sh')) else os.path.join(REPO, '.scratch', 'art-jobs')
+POOL = os.path.join(JOBS, 'pixellab', 'pool.json')
 CAP = float(os.environ.get('CLOTHING_CAP', '600'))
 LEDGER = os.environ.get('CLOTHING_LEDGER', os.path.join(REPO, '.scratch', 'clothing-sets', 'ledger.jsonl'))
 

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAX_BODY_LINES, MAX_BODY_WORDS, checkDecisionsCap, readEntries } from '../src/decisions/entry-cap';
+import { MAX_BODY_LINES, MAX_BODY_WORDS, REFUSED_OVER, checkDecisionsCap, overCap, readEntries } from '../src/decisions/entry-cap';
 
 const head = (title: string) => `## 2026-12-17 ✅ ${title}`;
 const entry = (title: string, body: string[]) => `${head(title)}\n\n${body.join('\n')}\n`;
@@ -27,17 +29,43 @@ describe('decisions-entry-cap', () => {
     expect(checkDecisionsCap(text, FILE)).toEqual([]);
   });
 
-  it('refuses a new entry of 7 body lines', () => {
+  it('gives a notice, not a failure, for a new entry of 7 body lines', () => {
     const issues = checkDecisionsCap(`${FILE}${entry('Seven', Array.from({ length: 7 }, (_, i) => `short ${i}`))}`, FILE);
     expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatchObject({ file: 'DECISIONS.md', level: 'error' });
+    expect(issues[0]).toMatchObject({ file: 'DECISIONS.md', level: 'warning' });
     expect(issues[0]!.message).toContain('7 body lines');
+    expect(issues[0]!.message).toContain('a notice up to twice that');
   });
 
-  it('refuses a new entry of 151 words on one line', () => {
+  it('gives a notice for a new entry of 151 words on one line', () => {
     const issues = checkDecisionsCap(`${FILE}${entry('Words', ['word '.repeat(MAX_BODY_WORDS + 1).trim()])}`, FILE);
     expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ level: 'warning' });
     expect(issues[0]!.message).toContain('151 words');
+  });
+
+  it('holds twice the cap as the edge: 12 lines or 300 words is a notice, one more is refused', () => {
+    const lines = (n: number) => checkDecisionsCap(`${FILE}${entry('Lines', Array.from({ length: n }, (_, i) => `short ${i}`))}`, FILE);
+    const words = (n: number) => checkDecisionsCap(`${FILE}${entry('Words', ['word '.repeat(n).trim()])}`, FILE);
+    expect(lines(MAX_BODY_LINES * REFUSED_OVER).map((i) => i.level)).toEqual(['warning']);
+    expect(lines(MAX_BODY_LINES * REFUSED_OVER + 1).map((i) => i.level)).toEqual(['error']);
+    expect(words(MAX_BODY_WORDS * REFUSED_OVER).map((i) => i.level)).toEqual(['warning']);
+    expect(words(MAX_BODY_WORDS * REFUSED_OVER + 1).map((i) => i.level)).toEqual(['error']);
+  });
+
+  it('refuses a new entry of 320 words, and says where the line is', () => {
+    const issues = checkDecisionsCap(`${FILE}${entry('Essay', ['word '.repeat(320).trim()])}`, FILE);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ file: 'DECISIONS.md', level: 'error' });
+    expect(issues[0]!.message).toContain('320 words');
+    expect(issues[0]!.message).toContain('over twice that (12 lines, 300 words) it is refused');
+  });
+
+  it('the kept case: a real entry of 4 lines and 174 words, which once failed a finished change, is a notice', () => {
+    const text = readFileSync(join(import.meta.dirname, 'fixtures/decisions/2026-12-22-over-the-cap-174-words.md'), 'utf8');
+    const over = overCap(readEntries(text)[0]!);
+    expect(over?.level).toBe('warning');
+    expect(over?.message).toContain('4 body lines and 174 words');
   });
 
   it('counts a blank line between paragraphs as nothing', () => {

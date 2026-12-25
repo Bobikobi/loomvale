@@ -61,8 +61,8 @@ What B shows: the evening reads warm where there is light and stays the hour's g
 | Layer | Rule |
 |---|---|
 | Cloud shade | Three soft shades, multiply `#172a52`, each an ellipse 1.25 times wider than tall: 8 tiles across at (-60, 150), 6 at (430, 690), 10 at (90, 1010). Full inside 0.6 of the radius, falling to nothing at the rim. Three steps, 4%, 8% and 12%, an ordered 4x4 dither between them (the mist's own matrix). One shade where clouds overlap. Drawn under the pools: a cloud shades the sun, not a lamp |
-| Sun shaft | One band 1 tile wide along the sun's line (1.03 right, 0.40 up, the 17:30 shadow's own direction) from (-20, 720), ADD `#f8de62` at 6%, only where a cloud's density (1 at its heart, 0 past its rim) is under 0.25, so the shaft runs in the gaps between clouds and stops where their first 4% step begins |
-| Dust motes | 14, 2x2 art px, `#f5f4ef` at 45%, inside the shaft, placed by a seeded pick (seed 7); embers seed 3, fireflies seed 11 |
+| Sun shaft | Off since 23.12 (record chat:2026-12-23:b27ca12d0d): no band of light is drawn at any hour or weather, only the dust along its line (DECISIONS 2026-12-23). Rays through the wood's crowns are being drawn as stills by the look seat. Section 3 C first drew one band 1 tile wide along the sun's line (1.03 right, 0.40 up, the 17:30 shadow's own direction) from (-20, 720), ADD `#f8de62` at 6% |
+| Dust motes | 14, 2x2 art px, `#f5f4ef` at 45%, along the sun's line, placed by a seeded pick (seed 7); embers seed 3, fireflies seed 11 |
 | Embers | 7, 2x2 art px, `#f8de62` and `#eda83a` in turn, rising 0.5 to 2 tiles over the hearth and carried right by the same wind |
 | Fireflies | 5, a 2x2 core of `#c8e88a` with a 1 px ring of `#84c450` at 40%, in the meadow at the bottom edge, where no pool reaches |
 | Flame shape | Each fire's and lamp's pool edge carries 3 lobes of 4% of its radius, each light at its own phase: the shape a flicker gives the light at one instant |
@@ -85,7 +85,7 @@ The unit is one full-screen blended pass: the game draws at the device's pixels 
 | B, shadows inside a pool by night (STYLE 4) | +0.5 to 1 ms while a body moves in a pool | One more cast paint per light with a moving caster; nothing while all stand |
 | C, cloud shade | +0 ms against today | Built: one tiled multiply, a pass when the sky has cloud. Softer steps are a different texture, not a new pass |
 | C, particles | under 0.2 ms | Fewer than a hundred small quads; the game already runs emitters for smoke |
-| C, sun shaft | +0.3 to 0.6 ms | A band over about a third of the screen |
+| C, sun shaft | 0 | Off since 23.12: no band is drawn (it was estimated at +0.3 to 0.6 ms, a band over about a third of the screen) |
 | C, sway on prop sprites (tall grass, canopies, flames) | about 0.1 ms | Per-vertex movement of a few dozen sprites |
 | C, a motion shader over the whole ground (meadow bend, water) | +1 to 3 ms | Every ground pixel pays a second texture read and a little arithmetic: one to one and a half passes |
 
@@ -179,12 +179,12 @@ The owner's answers: A no, B yes, C yes, so the whole ladder; question 1 closed 
 
 | Part | Where | How |
 |---|---|---|
-| The numbers | `game/src/light.ts` | `POOL_STEPS`, `POOL_DITHER`, `POOL_RADIUS`, `HEAD_GLOW`, `GATES` and `poolAt`, `CUT`, `READ` and `readableAlpha`, `cloudAt`, `bankAt`, the body light's `bodyStep` and `bodyLight`, a light's own sun by night (`poolSun`), the sun shaft (`SHAFT`, `shaftAt`), each pinned in `game/test/light.test.ts`. `washAt` steps the colour to the next key's |
+| The numbers | `game/src/light.ts` | `POOL_STEPS`, `POOL_DITHER`, `POOL_RADIUS`, `HEAD_GLOW`, `GATES` and `poolAt`, `CUT`, `READ` and `readableAlpha`, `cloudAt`, `bankAt`, the body light's `bodyStep` and `bodyLight`, a light's own sun by night (`poolSun`), the sun dust (`SUN_DUST`, `sunDustAt`), each pinned in `game/test/light.test.ts`. `washAt` steps the colour to the next key's |
 | The hour's shade | `content/core/params.json` `light.keys`, `game/src/light-layer.ts` | One texture over the view at art pixels, the hour's colour as one opaque multiply factor; the old dusk rectangle and the night's blue veil are folded into it. The plain valley (`?rich=none`) keeps its veil |
 | The pools | `light-layer.ts` | A second texture, each step a disc drawn from the outermost step of every light to the innermost, opaque, so the brightest step wins; added over the shade. Every light also cuts its pool out of the shade in STYLE 5's two steps (clean inside half the radius, half the shade to the rim). Lamps 1.5 tiles, fires 2, windows an ellipse of 1 by 0.625 tiles; a lamp's head in two steps |
 | Lit windows | `world.ts` `lightWindow`, `light-layer.ts` `litWindow` | The house's own glass recoloured in the fire ramp, drawn in code (no new sprite), on a house with a shop's sign at its wall (Pell's); lifted over the shade, as a fire is at night |
 | Fires | `world.ts` | A fire's pool replaces its old glow, from 16:30, dimming with its last wood; its sparks were built |
-| Particles | `world.ts` | The sun shaft, `#f8de62` added at 6% along the sun's line on a cloudy late afternoon, with dust drifting in it; the sparks over a fire and the fireflies after dark were already built |
+| Particles | `world.ts` | The sun dust, drifting along one line of the sun on a cloudy late afternoon, never in rain or fog (the band of light under it is off since 23.12); the sparks over a fire and the fireflies after dark were already built |
 | Body light | `game/src/cast-layer.ts` | The player and the people: a copy of the texture lit from one side, 4 art px a step up the ramp on the lit side and a step down on the far side, the ink kept; none at noon |
 | Night shadows | `cast-layer.ts` | A body in a lit pool casts away from that light, longer the farther it stands; outside every pool nothing casts |
 | The pixels that may move | `game/src/richground.ts` | `MOVES`: the meadow's two lightest greens and the water's two light dashes; `groundMask`, `leanAt` |

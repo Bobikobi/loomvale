@@ -3,7 +3,8 @@
  * motion group on (`?rich=motion`):
  *
  * - a landed hit of the player plays the spark on the foe's tile, steps through its eight frames in order, and clears;
- * - a bite (the chase's `hurt` from a predator) plays the starburst on the player, steps through its eleven frames, and clears;
+ * - a critical blow of the player plays the starburst on the foe's tile, steps through its eleven frames, and clears; a bite (the chase's `hurt` from a
+ *   predator) plays no effect of the layer;
  * - a real jump up a ledge (raised in the page on the south ruins' floor) raises the landing dust where it lands (when the ground there is dry), steps through its twelve
  *   frames, and clears;
  * - a fire burning full shows the camp fire's loop in place of the kit's burning look, the loop's frame moves, and the kit's look
@@ -11,9 +12,10 @@
  * - the moments (VALLEY_EFFECTS.md): the real jump's takeoff kicks up its ground, and each event that starts a moment (a stone lifted,
  *   set down, pushed; food; a broken tool; a level; a quest done; a fire out; a safe place; a hurt; a dodge, a guard, a foe's fall)
  *   lays the parts its spot can take, one line each;
+ * - on a painted land every kind of bit a moment throws is drawn by the painted air (painted-bursts.ts);
  * - nothing is left playing at the end, and no console error was raised by any of it.
  *
- * The events of the hit and the bite are the kernel's own shapes, told to the session the way its fight tells them (the fight itself
+ * The events of the hits and the bite are the kernel's own shapes, told to the session the way its fight tells them (the fight itself
  * is the kernel's tests'; this proves what the client draws). Every check waits on a condition, never on a fixed time.
  * The screenshots go to the out-dir (default .scratch/e2e).
  */
@@ -48,7 +50,7 @@ const HIGH: [number, number] = [21, 25];
 const HEARTH = 'own';
 const OWN_AT: [number, number] = [32, 11];
 const BY_HEARTH: [number, number] = [31, 11];
-/** A tile of open meadow for the hit and the bite, with open meadow east of it for the foe. */
+/** A tile of open meadow for the hits and the bite, with open meadow east of it for the foe. */
 const FIELD: [number, number] = [33, 12];
 
 function serve(): Promise<{ server: Server; url: string }> {
@@ -166,17 +168,23 @@ async function main(): Promise<void> {
     await page.waitFor(`${LIVE}.length === 0`, 'the spark to clear', 2000);
     console.log(`effects: a landed hit played hit-spark on ${foeTile.join(',')}: frames ${spark.frames.join(',')}, then cleared`);
 
-    // the chase's bite: the starburst on the player, eleven frames in order, then clear
-    await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
+    // the player's critical blow: the starburst on the foe's tile, eleven frames in order, then clear
+    const crit = `window.__game.session.emit('events', [{ e: 'hit', player: 'p', by: 'player', harm: 8, kind: 'critical', number: 8, at: ${JSON.stringify(foeTile)}, move: 'attack', striker: { side: 'player', id: 'p' }, struck: { side: 'foe', id: 'w' } }])`;
+    await page.eval(crit);
     const burst = await watch(page, 'crit-hit', 4000);
-    if (!burst.at) throw new Error('a bite played no starburst');
+    if (!burst.at) throw new Error('a critical blow played no starburst');
     if (!steps(burst.frames, 11, burst.drawn)) throw new Error(`the starburst did not step through its 11 frames in order: ${burst.frames.join(',')} (${burst.drawn} page frames)`);
     await page.waitFor(`${LIVE}.length === 0`, 'the starburst to clear', 2000);
-    console.log(`effects: a bite played crit-hit on the player: frames ${burst.frames.join(',')}, then cleared`);
-    await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
+    console.log(`effects: a critical blow played crit-hit on ${foeTile.join(',')}: frames ${burst.frames.join(',')}, then cleared`);
+    await page.eval(crit);
     await page.waitFor(`${LIVE}.some((e) => e.id === 'crit-hit')`, 'the starburst to show', 2000);
-    await page.screenshot(join(OUT, 'effects-1-bite.png'));
+    await page.screenshot(join(OUT, 'effects-1-critical.png'));
     await page.waitFor(`${LIVE}.length === 0`, 'the starburst to clear again', 2000);
+
+    // the chase's bite plays no effect of the layer
+    await page.eval(`window.__game.session.emit('events', [{ e: 'hurt', by: 'predator', id: 'core/bank-wolf', hp: 90 }])`);
+    const onBite = await page.eval<number>(`${LIVE}.length`);
+    if (onBite !== 0) throw new Error(`a bite played ${onBite} effect(s)`);
 
     // a real jump up the ledge: the dust where it lands, on dry ground
     // the first minute is the game clock's own: it is put past the minute rather than waited for
@@ -238,6 +246,9 @@ async function main(): Promise<void> {
       ['eat', `{ e: 'eat', item: 'core/berries', hp: 90 }`, ['burst']],
       ['tool-broke', `{ e: 'tool_broke', item: 'core/axe' }`, ['burst', 'burst']],
       ['level', `{ e: 'level', profession: 'core/woodcutting', level: 2 }`, ['light', 'burst', 'burst']],
+      ['node-learned', `{ e: 'node', node: 'core/a', cost: 1 }`, ['burst', 'burst']],
+      ['point-placed', `{ e: 'attr', attr: 'might', value: 1 }`, ['burst']],
+      ['dress-true', `{ e: 'dress', kind: 'core/hare', grade: 3, goods: [], left: 0 }`, ['burst', 'burst']],
       ['quest-done', `{ e: 'quest', quest: 'core/first-fire', state: 'done' }`, ['light', 'burst']],
       ['safe', `{ e: 'safe', id: 'core/bank-wolf', bitten: false }`, ['light']],
       ['hurt', `{ e: 'hurt', by: 'thorns', hp: 90 }`, ['flash']],
@@ -266,6 +277,21 @@ async function main(): Promise<void> {
       if (!m || m.parts.join(',') !== 'burst') throw new Error(`the fire out laid ${m?.parts.join(',') ?? 'no moment'}, not its smoke`);
       console.log(`effects: fire-out laid ${m.parts.join(', ')} on ${HEARTH}`);
       await page.eval(`(() => { window.__game.session.state.player.own = null; window.__game.world.refresh(); })()`);
+    }
+    // on a painted land the layer's own bits are hidden, so what a player sees is the painted air's: each kind is thrown and must show (`pnpm e2e:local`; CI plays the pixel ground)
+    if (await page.eval<boolean>(`!!window.__painted`)) {
+      const BITS: [string, string, string?][] = [
+        ['fx-puff', 'fx-air-puff'], ['fx-dust', 'fx-air-rock-dust'], ['fx-leaf', 'fx-air-blade'], ['fx-grit', 'fx-air-stone-chip'], ['fx-chip', 'fx-air-splinter'], ['fx-dirt', 'fx-air-clod'],
+        ['fx-spark', 'fx-air-spark'], ['fx-drop', 'fx-air-drop'], ['fx-mote', 'fx-air-lift'], ['fx-smoke', 'fx-air-smoke'],
+        // the looks another flight has: what the ground gives under a step, and the dust of a thing set down
+        ['fx-leaf', 'fx-air-leaf', 'step'], ['fx-grit', 'fx-air-grit', 'step'], ['fx-dust', 'fx-air-stone-dust', 'ground'],
+      ];
+      for (const [bits, drawn, style = 'fan'] of BITS) {
+        const thrown = await page.eval<boolean>(`(() => { const w = window.__game.world; return w.effects.burst('${bits}', w.player.x + 12, w.player.y - 8, 4, '${style}'); })()`);
+        if (!thrown) throw new Error(`a painted land threw no ${bits} (${style})`);
+        await page.waitFor(`window.__game.world.children.list.filter((o) => o.texture && o.texture.key === '${drawn}' && o.visible && o.alpha > 0 && Math.hypot(o.x - window.__game.world.player.x, o.y - window.__game.world.player.y) < 32).length > 0`, `the painted ${bits} (${style}) to show`, 2000);
+      }
+      console.log(`effects: a painted land draws ${BITS.length} kinds of thrown bits`);
     }
     await page.waitFor(`window.__game.world.effects.showing.rings === 0 && window.__game.world.effects.showing.flashes === 0`, 'every ring and flash to clear', 4000);
 

@@ -1,8 +1,8 @@
 /**
  * What `pnpm check` says about a flat round picture the angle ruler reads outside the accepted range (docs/art/ANGLE_RULER.md): one `!` line
  * (a warning, never an error) for every kit picture that is new or changed against the base and is classed `flat-round` (a ring, a pit, a disc,
- * a campfire) whose reading, with its band, lies wholly outside `range.json`. A picture that has not changed is not named: the ones already
- * outside today (campfire_lit, campfire_unlit, hazard_pit) wait for their redraw and are listed by `pnpm valley:angles`, not on every run.
+ * a campfire) whose reading, with its band, lies wholly outside `range.json`. A picture that has not changed is not named: one that
+ * already reads outside is listed by `pnpm valley:angles`, not on every run (none does since the pit's redraw of 22.12).
  *
  * Only a sprite named `flat-round` in `classes.json` is read: the class is the curator's call, so a new ring that is not classed yet is not judged
  * here (it shows as unclassified in the index). The ruler runs only when such a picture changed, so an ordinary run of check pays nothing.
@@ -62,9 +62,9 @@ export function outsideIssues(x: Pick<Angles, 'rows' | 'range'>, changed: Readon
 }
 
 /** The check's lines for a repository: nothing when no base, or no flat-round picture changed. */
-export function angleOutsideIssues(assembled: Assembled, base: string | null, root: string, git: GitLines = gitLines): Issue[] {
+export function angleOutsideIssues(assembled: Assembled, base: string | null, root: string, git: GitLines = gitLines, read: (a: Assembled) => Pick<Angles, 'rows' | 'range'> = buildAngles): Issue[] {
   if (base === null || !assembled.bundle) return [];
   const changed = changedKitPictures(base, root, git);
   if (changedFlatRound(changed).length === 0) return [];
-  return outsideIssues(buildAngles(assembled), changed);
+  return outsideIssues(read(assembled), changed);
 }

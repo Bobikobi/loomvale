@@ -928,6 +928,24 @@
               "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
               "type": "string"
             },
+            "sprite_empty_more": {
+              "minItems": 1,
+              "maxItems": 7,
+              "description": "The gathered picture of each further drawing: one for every entry of `sprite_more`, in the same order, so a plant keeps its own shape when it is picked. `sprite_empty` stays the one of `sprite`, and a picture may serve several drawings. On the painted land each takes the size and the recolour of `sprite_empty`. Left out: every drawing shows `sprite_empty`.",
+              "type": "array",
+              "items": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+                "maxLength": 120,
+                "description": "A frame of an art kit: \"<kit id>:<frame name>\", for example \"core/base-kit:items/berry\".",
+                "type": "string"
+              }
+            },
+            "sprite_hours": {
+              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+:[a-z0-9_/-]+$",
+              "maxLength": 120,
+              "description": "A sheet of the node opening, for a node with `hours`: its first frame closed, its last as it stands open. Outside its hours the node wears the first frame, and when the hour turns it plays through once. Left out: outside its hours the node is only see-through.",
+              "type": "string"
+            },
             "growth": {
               "minItems": 1,
               "maxItems": 3,
@@ -2087,7 +2105,7 @@
         },
         "search": {
           "additionalProperties": false,
-          "description": "A searchable: a table of rows drawn once a day. It takes no tool. A treasure file carries `search` or `dig`, never both.",
+          "description": "A searchable: a table of rows drawn once a day (or once a player, with `once`). It takes no tool. A treasure file carries `search` or `dig`, never both.",
           "type": "object",
           "required": [
             "rows",
@@ -2123,7 +2141,7 @@
             },
             "place": {
               "additionalProperties": false,
-              "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
+              "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn, or never with `once` (docs/design/SEARCH.md).",
               "type": "object",
               "properties": {
                 "prop": {
@@ -2137,8 +2155,19 @@
                   "maxLength": 80,
                   "description": "The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home's door while the home's `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).",
                   "type": "string"
+                },
+                "piece": {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "maxLength": 40,
+                  "description": "Only beside `home`: the piece of the room it is searched at, by its name in the room's own data (\"wood_basket\"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).",
+                  "type": "string"
                 }
               }
+            },
+            "once": {
+              "description": "A find that comes once: the rows are drawn at a player's first search and never again, and what is not taken stays inside. Each row then has chance_pct 100, so nobody who looks finds nothing for good. What only such a find gives is a bonus: nothing else in the content may ask for it (docs/design/GAME_RULES.md G104).",
+              "const": true,
+              "type": "boolean"
             }
           }
         }
@@ -5498,6 +5527,43 @@
               "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
               "type": "string"
             },
+            "treat": {
+              "additionalProperties": false,
+              "description": "One free dish, once for each player: eaten where it is given, so it never enters the bag and cannot be sold. A player whose health is full keeps the offer.",
+              "type": "object",
+              "required": [
+                "item",
+                "offer",
+                "given",
+                "full"
+              ],
+              "properties": {
+                "item": {
+                  "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                  "maxLength": 80,
+                  "description": "The food given, one of it: a dish that heals and never hurts.",
+                  "type": "string"
+                },
+                "offer": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said while it still waits for the player: that it is free, that it is one, and that the next has a price."
+                },
+                "given": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said as the player eats it."
+                },
+                "full": {
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "type": "string",
+                  "description": "Said in place of the offer while the player's health is full: it waits for them."
+                }
+              }
+            },
             "home": {
               "additionalProperties": false,
               "description": "The character's house, a room the player walks into (DECISIONS 2026-12-21). The door opens while `when` holds (left out: always), by the key a quest gave, for one. It has no keeper behind a counter: the room is the player's.",
@@ -5653,6 +5719,25 @@
                       "type": "integer"
                     }
                   }
+                },
+                "hours": {
+                  "description": "When the character is at home, from (inclusive) to (exclusive), game hours; a later from than to runs over midnight. In these hours they are inside while `when` holds for the player, and at their place in the open the rest of the time. Left out: 20 to 5, the night.",
+                  "type": "array",
+                  "items": [
+                    {
+                      "minimum": 0,
+                      "maximum": 23,
+                      "type": "integer"
+                    },
+                    {
+                      "minimum": 1,
+                      "maximum": 24,
+                      "type": "integer"
+                    }
+                  ],
+                  "additionalItems": false,
+                  "minItems": 2,
+                  "maxItems": 2
                 },
                 "locked": {
                   "minLength": 1,
@@ -6710,6 +6795,12 @@
                         "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
                         "maxLength": 80,
                         "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                        "type": "string"
+                      },
+                      "where": {
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Where the camp part is built, in the words after \"build a Campfire\": \"by the mill, south of the road\". What a player can see from there, no name nobody told them.",
                         "type": "string"
                       }
                     }
@@ -18481,6 +18572,7 @@
             "wild",
             "combat",
             "starting_gold_mg",
+            "attribute_names",
             "per_point"
           ],
           "properties": {
@@ -20958,7 +21050,6 @@
               "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
               "type": "object",
               "required": [
-                "first_minute_ms",
                 "up_levels",
                 "breath_cost",
                 "breath_refill_per_s",
@@ -20968,33 +21059,6 @@
                 "death_levels"
               ],
               "properties": {
-                "first_minute_ms": {
-                  "additionalProperties": false,
-                  "type": "object",
-                  "required": [
-                    "value",
-                    "min",
-                    "max",
-                    "step"
-                  ],
-                  "properties": {
-                    "value": {
-                      "type": "integer"
-                    },
-                    "min": {
-                      "type": "integer"
-                    },
-                    "max": {
-                      "type": "integer"
-                    },
-                    "step": {
-                      "minimum": 0,
-                      "description": "Largest change one decision may make.",
-                      "type": "integer"
-                    }
-                  },
-                  "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-                },
                 "up_levels": {
                   "additionalProperties": false,
                   "type": "object",
@@ -21830,6 +21894,7 @@
                 "bolt_max_tiles",
                 "throw_ms",
                 "strike_noise",
+                "work_noise",
                 "fire_keep_day",
                 "fire_keep_night",
                 "town_keep_day",
@@ -22240,6 +22305,33 @@
                     }
                   },
                   "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+                },
+                "work_noise": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "min",
+                    "max",
+                    "step"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "integer"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    },
+                    "step": {
+                      "minimum": 0,
+                      "description": "Largest change one decision may make.",
+                      "type": "integer"
+                    }
+                  },
+                  "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
                 },
                 "fire_keep_day": {
                   "additionalProperties": false,
@@ -23391,6 +23483,39 @@
                   "minimum": 0,
                   "description": "Largest change one decision may make.",
                   "type": "integer"
+                }
+              }
+            },
+            "attribute_names": {
+              "additionalProperties": false,
+              "description": "The one name each attribute goes by on screen, everywhere: the start cards, the level window, the tree and the toasts.",
+              "type": "object",
+              "required": [
+                "might",
+                "senses",
+                "agility",
+                "luck",
+                "stamina",
+                "spirit"
+              ],
+              "properties": {
+                "might": {
+                  "type": "string"
+                },
+                "senses": {
+                  "type": "string"
+                },
+                "agility": {
+                  "type": "string"
+                },
+                "luck": {
+                  "type": "string"
+                },
+                "stamina": {
+                  "type": "string"
+                },
+                "spirit": {
+                  "type": "string"
                 }
               }
             },
@@ -25863,6 +25988,12 @@
                           "description": "Travel per pose of a distance-driven gait loop, in thousandths of an unscaled sheet pixel.",
                           "type": "integer"
                         },
+                        "hold_ms": {
+                          "minimum": 12,
+                          "maximum": 32,
+                          "description": "The shortest a pose of a front walk (jog or slow_walk) of many close drawings stays on screen, in milliseconds. Left out, 33: two frames of a 60 Hz screen. 12 shows a drawing in every frame of a 60 Hz screen and leaves room for a frame that comes early. Shorter only for a sheet whose drawings change little from one to the next: `pnpm check` reads it and the joints file beside it (the sheet's name with .joints.json).",
+                          "type": "integer"
+                        },
                         "anchor": {
                           "description": "The point of the ground under the feet, in pixels of the frame: the sprite is drawn with it on the body's feet.",
                           "type": "array",
@@ -27461,7 +27592,7 @@
                               ]
                             },
                             "weather": {
-                              "description": "Rain and storm: cover under the trees in rain, roost in a storm, stay in while it rains, or no change beyond the shorter hearing (CREATURE_BEHAVIOUR section 2).",
+                              "description": "Rain and storm: cover under the trees in rain, roost out of sight in a crown in rain (a bird), stay in while it rains, or no change (CREATURE_BEHAVIOUR section 2).",
                               "anyOf": [
                                 {
                                   "const": "cover",
@@ -28288,7 +28419,7 @@
             },
             "moved_nodes": {
               "maxItems": 400,
-              "description": "Tiles a node to gather stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` beside one of them is played again as it was, so an opening or an account that gathered there still replays. A live `gather` there is refused as too far away. A node that moves twice has a row for each tile.",
+              "description": "Tiles a node to gather or a spot to dig stood on before it moved (DECISIONS.md, 2026-12-22): a logged `gather` or `dig` beside one of them is played again as it was, so an opening or an account that worked there still replays. A live one there is refused as too far away. A node that moves twice has a row for each tile.",
               "type": "array",
               "items": {
                 "additionalProperties": false,
@@ -28303,7 +28434,7 @@
                   "id": {
                     "minLength": 1,
                     "maxLength": 160,
-                    "description": "The node: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
+                    "description": "The node or the dig spot: a laid one, e.g. \"core/berry-bushes#0\", or one a reaction makes appear.",
                     "type": "string"
                   },
                   "x": {
@@ -28320,6 +28451,84 @@
                     "minLength": 1,
                     "maxLength": 40,
                     "description": "The last release whose map had the node on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "moved_props": {
+              "maxItems": 100,
+              "description": "Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "id",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "id": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "The id of the prop, e.g. \"core/hollow-log\".",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the prop on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "moved_stones": {
+              "maxItems": 100,
+              "description": "Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "spot",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "spot": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "description": "The place of the spot in `stones.spots`, counted from 0: a save keeps a lifted stone by it, so the list is never sorted.",
+                    "type": "integer"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the stone on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
                     "type": "string"
                   }
                 }
@@ -28918,7 +29127,7 @@
                     ],
                     "properties": {
                       "kind": {
-                        "description": "A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.",
+                        "description": "A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.",
                         "anyOf": [
                           {
                             "const": "predator",
@@ -28989,6 +29198,27 @@
                         "maximum": 12,
                         "description": "A predator on a round only: how many tiles ahead it sees. The params hold the default.",
                         "type": "integer"
+                      },
+                      "facing": {
+                        "description": "A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.",
+                        "anyOf": [
+                          {
+                            "const": "left",
+                            "type": "string"
+                          },
+                          {
+                            "const": "right",
+                            "type": "string"
+                          },
+                          {
+                            "const": "up",
+                            "type": "string"
+                          },
+                          {
+                            "const": "down",
+                            "type": "string"
+                          }
+                        ]
                       }
                     }
                   }
@@ -29443,6 +29673,314 @@
                       }
                     },
                     "description": "The region's air: its sun, its night and what drifts in it. Left out: the valley's own light, as the layer draws it today."
+                  },
+                  "air": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "properties": {
+                      "fog": {
+                        "additionalProperties": false,
+                        "description": "The low fog of a fog day.",
+                        "type": "object",
+                        "properties": {
+                          "floor": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The least a fog day's fog falls to, as a share of its dawn weight.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "light": {
+                        "additionalProperties": false,
+                        "description": "The share of direct sun that reaches the ground.",
+                        "type": "object",
+                        "properties": {
+                          "overcast": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The sun left under a closed deck.",
+                            "type": "integer"
+                          },
+                          "deck": {
+                            "minimum": 500,
+                            "maximum": 1000,
+                            "description": "The cloud from which the sky is one deck with no gaps.",
+                            "type": "integer"
+                          },
+                          "fall_from": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The cloud from which the sun begins to weaken.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "storm": {
+                        "additionalProperties": false,
+                        "description": "Which rain is a storm.",
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "How charged the air is when it begins to thunder; a storm's charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.",
+                            "type": "integer"
+                          },
+                          "share": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The share of rain days that carry a storm.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "night": {
+                        "additionalProperties": false,
+                        "description": "How dark the night is.",
+                        "type": "object",
+                        "properties": {
+                          "dark": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "How dark the night is at its deepest, with no moon.",
+                            "type": "integer"
+                          },
+                          "dusk_sun": {
+                            "minimum": 10,
+                            "maximum": 1000,
+                            "description": "The sun's height under which the dark begins to fall.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "moon": {
+                        "additionalProperties": false,
+                        "description": "What the moon gives.",
+                        "type": "object",
+                        "properties": {
+                          "lift": {
+                            "minimum": 0,
+                            "maximum": 300,
+                            "description": "How much of the dark a full moon takes away.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "dim": {
+                        "additionalProperties": false,
+                        "description": "What the weather takes from the day.",
+                        "type": "object",
+                        "properties": {
+                          "cloud": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "What a closed deck takes.",
+                            "type": "integer"
+                          },
+                          "rain": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "What a full rain takes.",
+                            "type": "integer"
+                          },
+                          "storm": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "What a storm takes in place of the rain.",
+                            "type": "integer"
+                          },
+                          "cap": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The most they take together.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "wind": {
+                        "additionalProperties": false,
+                        "description": "The wind: 1000 is the valley's gust as drawn today.",
+                        "type": "object",
+                        "properties": {
+                          "strength": {
+                            "minimum": 0,
+                            "maximum": 3000,
+                            "description": "The usual strength.",
+                            "type": "integer"
+                          },
+                          "from": {
+                            "minimum": -3142,
+                            "maximum": 3142,
+                            "description": "The way a gust travels, in thousandths of a radian, 0 to the right and rising downward.",
+                            "type": "integer"
+                          },
+                          "front": {
+                            "minimum": 0,
+                            "maximum": 3000,
+                            "description": "The strength as a rain front arrives.",
+                            "type": "integer"
+                          },
+                          "storm": {
+                            "minimum": 0,
+                            "maximum": 3000,
+                            "description": "The strength as a storm's front arrives.",
+                            "type": "integer"
+                          },
+                          "gust": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "How uneven a calm wind blows.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "clear": {
+                        "additionalProperties": false,
+                        "description": "What a clear day may be.",
+                        "type": "object",
+                        "properties": {
+                          "cloudless": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The share of clear days with a bare sky.",
+                            "type": "integer"
+                          },
+                          "grey": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The share of clear days under a grey sky with no rain.",
+                            "type": "integer"
+                          },
+                          "windy": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "The share of clear days with a strong wind.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "spell": {
+                        "additionalProperties": false,
+                        "description": "A rain spell's course: every time in thousandths of a game hour.",
+                        "type": "object",
+                        "properties": {
+                          "gather": {
+                            "minimum": 500,
+                            "maximum": 6000,
+                            "description": "The clouds gather this long before the first drop.",
+                            "type": "integer"
+                          },
+                          "wind_lead": {
+                            "minimum": 500,
+                            "maximum": 6000,
+                            "description": "The wind rises this long before it.",
+                            "type": "integer"
+                          },
+                          "hush": {
+                            "minimum": 100,
+                            "maximum": 750,
+                            "description": "The hush before a storm.",
+                            "type": "integer"
+                          },
+                          "onset_min": {
+                            "minimum": 250,
+                            "maximum": 3000,
+                            "description": "The rain takes at least this long to reach its strength.",
+                            "type": "integer"
+                          },
+                          "onset_max": {
+                            "minimum": 250,
+                            "maximum": 3000,
+                            "description": "And at most this long.",
+                            "type": "integer"
+                          },
+                          "clear_min": {
+                            "minimum": 500,
+                            "maximum": 3000,
+                            "description": "The sky takes at least this long to break after the rain.",
+                            "type": "integer"
+                          },
+                          "clear_max": {
+                            "minimum": 500,
+                            "maximum": 3000,
+                            "description": "And at most this long.",
+                            "type": "integer"
+                          },
+                          "dry_min": {
+                            "minimum": 1000,
+                            "maximum": 12000,
+                            "description": "The ground takes at least this long to dry.",
+                            "type": "integer"
+                          },
+                          "dry_max": {
+                            "minimum": 1000,
+                            "maximum": 12000,
+                            "description": "And at most this long.",
+                            "type": "integer"
+                          },
+                          "deck": {
+                            "minimum": 800,
+                            "maximum": 1000,
+                            "description": "The cloud over a spell, as a share of the sky.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "rain": {
+                        "additionalProperties": false,
+                        "description": "How hard it rains.",
+                        "type": "object",
+                        "properties": {
+                          "peak_min": {
+                            "minimum": 100,
+                            "maximum": 1000,
+                            "description": "The weakest spell's peak, as a share of the card's own look.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "mist": {
+                        "additionalProperties": false,
+                        "description": "The mist a rain leaves.",
+                        "type": "object",
+                        "properties": {
+                          "after_rain": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "How thick it lies over wet ground on a still night.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "haze": {
+                        "additionalProperties": false,
+                        "description": "The dry haze of the far air.",
+                        "type": "object",
+                        "properties": {
+                          "max": {
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "How thick it grows after two dry days.",
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "warm": {
+                        "additionalProperties": false,
+                        "description": "The warmth of the air.",
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "minimum": 0,
+                            "maximum": 2000,
+                            "description": "What a high sun adds.",
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "description": "How the region's weather runs its course: dials in thousandths. The card the map names holds every dial; another region writes only what differs from it."
                   }
                 }
               }
@@ -29580,6 +30118,39 @@
                     "minLength": 1,
                     "maxLength": 120,
                     "description": "A slot a decision holds for something named (a character, a stall, a camp), empty on the map but not free for a creator: the DECISIONS heading that reserves it.",
+                    "type": "string"
+                  },
+                  "tiles": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "description": "The tiles the slot's nodes to gather or dig spots stand on, one for each of the resource's or treasure's `count`, in the order of their numbers: for a slot whose picture hides some of its ground. Left out, they are laid over the slot by themselves.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "A tile inside the slot, in map tiles.",
+                      "type": "object",
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "properties": {
+                        "x": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "tiles_for": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "An extension's resource or treasure the `tiles` belong to, for a slot an extension fills: they hold for it alone and may lie one tile outside the slot, and any other filler, or none, leaves the slot as if it named no tiles. A slot the core fills leaves it out.",
                     "type": "string"
                   }
                 }

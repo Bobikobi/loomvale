@@ -59,10 +59,19 @@ export const KEY_BUTTON: Record<string, Button> = {
   KeyC: 'jump',
 };
 
-/** The dialogue, menu or title screen that has the player's attention. */
+/** The dialogue, menu or title screen that has the player's attention, or the crossing's card while only the sea lies under it. */
 function topWindow(): Element | null {
+  // words that end the page are over every window, one opened after them too (ui.ts `putNotice`)
+  const ending = document.querySelector('#ui > .title-screen.notice');
+  if (ending) return ending;
   const layers = document.querySelectorAll('#ui > .layer');
-  return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen');
+  return layers[layers.length - 1] ?? document.querySelector('#ui > .title-screen') ?? document.querySelector('#ui > .sea-card');
+}
+
+/** Whether the key is this control's own: the browser clicks a button or a summary on Enter and Space, a link on Enter. */
+function clicksItself(el: HTMLElement | null, code: string): el is HTMLElement {
+  if (code === 'Enter') return el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY' || el?.tagName === 'A';
+  return code === 'Space' && (el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY');
 }
 
 /** How long the thumb holds the stick before the walk becomes a run. */
@@ -71,6 +80,8 @@ export const RUN_HOLD_MS = 400;
 export class Controls {
   private paused = false;
   private held: Dir[] = [];
+  /** the buttons whose keys are down */
+  private down = new Set<Button>();
   /** the phone's stick, with a length of 0 to 1; null while no finger is on it */
   private stick: readonly [number, number] | null = null;
   /** when the thumb began pushing the stick, in ms of the page clock; null while it rests */
@@ -99,6 +110,10 @@ export class Controls {
       this.pushedAt = null;
       this.running = false;
       this.shift = false;
+      // the page hears no key rise while it is away: a button held is let go here, as a touch the phone takes away is
+      const down = [...this.down];
+      this.down.clear();
+      for (const button of down) this.release(button);
     });
   }
 
@@ -224,6 +239,10 @@ export class Controls {
 
   private typing(e: KeyboardEvent): boolean {
     const t = e.target as HTMLElement | null;
+    // a slider takes the arrows and no letter: every other key still reaches the game, so Escape closes the window it is in
+    if (t?.tagName === 'INPUT' && (t as HTMLInputElement).type === 'range') return e.code.startsWith('Arrow');
+    // so does a list, but for Escape: it chooses by letters, arrows, Enter and Space
+    if (t?.tagName === 'SELECT') return e.code !== 'Escape';
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   }
 
@@ -247,19 +266,27 @@ export class Controls {
       return;
     }
     const button = KEY_BUTTON[e.code];
-    if (!button || e.repeat) return;
-    // Enter and Space on a focused button are the button's own click, but only
+    if (!button) return;
+    // a held key is one press: its repeats are kept from the browser too, or they would click the button a new window has just put in focus
+    if (e.repeat) {
+      e.preventDefault();
+      return;
+    }
+    // Enter and Space on a focused button (or link, or summary) are its own click, but only
     // in the window on top: a HUD button clicked earlier must not swallow A
     const focused = document.activeElement as HTMLElement | null;
-    if ((e.code === 'Enter' || e.code === 'Space') && focused?.tagName === 'BUTTON') {
+    if (clicksItself(focused, e.code)) {
       if (topWindow()?.contains(focused)) return;
       focused.blur();
     }
     e.preventDefault();
+    this.down.add(button);
     this.press(button);
   }
 
   private keyUp(e: KeyboardEvent): void {
+    const button = KEY_BUTTON[e.code];
+    if (button) this.down.delete(button);
     if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = false;
     const dir = KEY_DIR[e.code];
@@ -267,7 +294,6 @@ export class Controls {
       this.held = this.held.filter((d) => d !== dir);
       return;
     }
-    const button = KEY_BUTTON[e.code];
     if (button) this.release(button);
   }
 }

@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
-import { NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, type OpenEdges } from './normals';
+import { LEAF_MARK, NORMALS, encodeNormal, fileHash, mapClash, normalFileOf, normalRects, normalSheet, normalsCover, normalsLockPath, paintedMapProblem, paintedSheetsOf, readNormalsLock, mapHash, openEdgesOf, partnerOf, leafMark, reliefOf, type OpenEdges } from './normals';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -41,10 +41,10 @@ function withPartner(dir: string, sprites: Record<string, KitSprite>, name: stri
   return { ...open, [p.side]: PNG.sync.read(readFileSync(f)) };
 }
 
-/** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h. */
-export function writeNormalBeside(abs: string, w: number, h: number, open?: OpenEdges): void {
+/** Writes the map of one picture beside it (`x.png` -> `x_n.png`), cut into frames of w x h; `key` (`<kit>:<sprite name>`) says which relief it takes (reliefOf). */
+export function writeNormalBeside(abs: string, w: number, h: number, key: string, open?: OpenEdges): void {
   const src = PNG.sync.read(readFileSync(abs));
-  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h, open)));
+  writeFileSync(normalFileOf(abs), encodeNormal(normalSheet(src, w, h, open, reliefOf(key, src))));
 }
 
 /**
@@ -72,12 +72,12 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
       const abs = join(kit.dir, s.file);
       if (!existsSync(abs)) continue;
       const p = partnerOf(name);
-      const hash = mapHash(abs, p && kit.sprites[p.name] ? join(kit.dir, kit.sprites[p.name]!.file) : undefined);
+      const hash = mapHash(abs, p && kit.sprites[p.name] ? join(kit.dir, kit.sprites[p.name]!.file) : undefined) + leafMark(key, abs);
       if (!opts.force && !stale && existsSync(normalFileOf(abs)) && lock.maps[key] === hash) {
         current++;
         continue;
       }
-      writeNormalBeside(abs, s.w, s.h, withPartner(kit.dir, kit.sprites, name));
+      writeNormalBeside(abs, s.w, s.h, key, withPartner(kit.dir, kit.sprites, name));
       maps[key] = hash;
       written++;
     }
@@ -90,7 +90,7 @@ export function refreshNormals(opts: { root?: string; names?: readonly string[];
 }
 
 /**
- * Writes the map of every painted land's sheet of plate pieces (the woods: normalRects, one frame a tree) that is missing or stale, and its row of the lock
+ * Writes the map of every painted land's sheet of plate pieces (the woods and the cuts: normalRects, one frame a piece) that is missing or stale, and its row of the lock
  * (`painted:<scene>.woods`, the sheet's and the trees' rectangles' hashes).
  */
 export function refreshPaintedNormals(opts: { root?: string; force?: boolean } = {}): { written: number; current: number } {
@@ -103,9 +103,10 @@ export function refreshPaintedNormals(opts: { root?: string; force?: boolean } =
       current++;
       continue;
     }
-    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
-    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees)));
-    lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}`;
+    type Rect = { sx: number; sy: number; w: number; h: number; kind?: string };
+    const data = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: Rect[]; pieces?: Rect[] };
+    writeFileSync(p.map, encodeNormal(normalRects(PNG.sync.read(readFileSync(p.sheet)), data.trees ?? data.pieces ?? [], p.key)));
+    lock.maps[p.key] = `${fileHash(p.sheet)}+${fileHash(p.data)}${LEAF_MARK}`;
     written++;
   }
   if (written > 0 && existsSync(dirname(normalsLockPath(root)))) {

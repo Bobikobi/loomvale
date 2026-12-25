@@ -1,0 +1,5 @@
+## 2026-12-23 ✅ In the evening the figure takes the hour's light; by day she keeps her own skin colour (supersedes the ruling of 2026-11-30 for 17:30 to 21:30)
+
+A grade row's `own` says how much of the figure's skin colour the grade holds back: 1 by day, 0 on the rows from 17:30 to 21:30 in all four evenings, a straight line from 16:00 to 17:30, and no value between is set by hand. In the evening she is graded by the same sums as the trees and the stones beside her. By day the old rule stays: there the light still turns skin 9 to 24 degrees toward yellow. Tried and dropped: a share of her own colour (it still reads as pasted on) and her own colour multiplied by the light's (it goes olive).
+No minute moves her skin by more than 3 of 255; the grey evening from 19:30 to 20:00 has its own bar, no more than 0.3 over the pale stone and 4.1 in all, because the whole picture turns there and she turns with it (`game/test/grade.test.ts`).
+Source: the answer to the card of 2026-12-24, record `hub:evening-man-b-1223`; the card before it is `hub:grey-evening-man-1223`. **Retry when:** the day rows are fitted again and no longer turn skin yellow. Model: Claude Opus 5.6.

@@ -12,6 +12,7 @@ import {
   type Bundle,
   type GameEvent,
   KERNEL_VERSION,
+  ONE_SKY_KERNEL,
   OPENING_LOG_MAX,
   type OpeningUpload,
   type Seed,
@@ -23,20 +24,24 @@ import {
   hourOf,
   valleyDay,
   isSeed,
+  kernelBefore,
+  makeStepRule,
   makeWalkable,
   migrateState,
   newState,
   inRect,
   placedAt,
+  regionAt,
   serialize,
-  skyAt,
   step,
+  weatherOn,
 } from '@game/kernel';
 import type { WeatherName } from '@game/schema';
 import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
 import type { ActResult, Facing, GameSession, LogEntry, SessionEvents } from './session-surface';
 import { s1 } from './net/s1';
 import { STALL_SLOT, canPlaceStall, chunkKey, slotContent } from './places';
+import { STEP_ENDS } from './work';
 
 /**
  * The save file's version. 2 came with the new opening (the axe, the three
@@ -138,14 +143,22 @@ export class Session implements GameSession {
   private opening: { seed: Seed; log: { a: Action; tick: number }[]; full: boolean } | undefined;
   /** set when the save was made with other content and had to be adapted */
   adapted = false;
+  /** set while the last save could not be written, so a screen that opens after it can still say so */
+  unsaved = false;
+  /** the player was told so once */
+  private toldUnsaved = false;
   private pauses = 0;
   private deferred: GameEvent[] = [];
   /** the state and log from before the action that keeps the player busy now, so work walked away from can be taken back */
-  private undo: { state: State; tail: LogEntry[]; opening: number } | null = null;
+  private undo: { state: State; tail: LogEntry[]; opening: number; unit: boolean } | null = null;
   /** the record of a gather under way: counted as a pickup when the work lands, dropped when it is walked away from */
   private pickup: string | null = null;
   private listeners = new Map<keyof SessionEvents, Set<Listener>>();
   private sinceSave = 0;
+  /** the player erased this game (Start over) or a newer one took its place (`giveWay`): nothing writes it back, not even the page's own save as it reloads */
+  private forgotten = false;
+  /** the stored save as this game last read or wrote it: another text there is another tab's */
+  private kept = storedText();
   /** the tick up to which burns that ran out were asked about (`tellOuts`) */
   private outSeen = 0;
   /** the valley day the kernel was last asked about (`tellDawn`) */
@@ -225,6 +238,16 @@ export class Session implements GameSession {
 
   static hasSave(): boolean {
     return readSave() !== undefined;
+  }
+
+  /** Who the saved game is, for the sheets she will stand on: read before Continue is pressed. Undefined with no save, or one that cannot be read. */
+  static savedFigure(): { race: string; look: number } | undefined {
+    try {
+      const { race, look } = (JSON.parse(readSave()?.state ?? '{}') as Partial<State>).player ?? {};
+      return race ? { race, look: look ?? 0 } : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -309,10 +332,11 @@ export class Session implements GameSession {
     }
     stampDemo();
     const stoodAt = state.player.at.join();
-    const adapted = state.content !== bundle.tag;
+    // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
+    const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists
-      const kept = adaptState(bundle, state);
+      const kept = adaptState(bundle, state, Math.max(file.tick, state.tick));
       if (!kept) return undefined;
       state = kept;
     }
@@ -339,7 +363,7 @@ export class Session implements GameSession {
     const walkable = makeWalkable(bundle, kitFeet);
     const [x, y] = file.pos;
     session.pos = walkable(x, y, state.player) && state.player.at.join() === stoodAt ? [x, y] : [state.player.at[0], state.player.at[1]];
-    if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = [bundle.map.spawn.x, bundle.map.spawn.y];
+    if (!walkable(session.pos[0], session.pos[1], state.player)) session.pos = besideOf(bundle, walkable, state, session.pos) ?? [bundle.map.spawn.x, bundle.map.spawn.y];
     // the map: what an older save remembers of places, plus what it has walked since; the
     // slots it visited are places it has stood in, so they are named too
     for (const id of Array.isArray(file.seen) ? file.seen : []) {
@@ -369,12 +393,31 @@ export class Session implements GameSession {
     }
   }
 
+  /** Start over: the save goes, and this game writes no other. */
+  forget(): void {
+    this.forgotten = true;
+    Session.erase();
+  }
+
+  /** Another tab wrote the save, or erased it, since this game last wrote: true, and this game writes no more, so what that tab did stays. */
+  giveWay(): boolean {
+    const stored = storedText();
+    if (stored === undefined || stored === (this.kept ?? null)) return false;
+    this.forgotten = true;
+    return true;
+  }
+
   get started(): boolean {
     return this.state.player.race !== '';
   }
 
   get busy(): boolean {
     return this.tick < this.state.player.busyUntil;
+  }
+
+  /** The kernel books what work gives and costs as it begins, and a step away takes it back (`cancelWork`): until the work lands (`STEP_ENDS`), what is the player's is the state before it, so a craft's luck is not read early. Anything else (a fare) counts at once. */
+  get shown(): State {
+    return this.busy && this.undo?.unit ? this.undo.state : this.state;
   }
 
   get paused(): boolean {
@@ -486,10 +529,21 @@ export class Session implements GameSession {
     return appears(this.bundle, this.state, id, this.tick);
   }
 
-  /** The day's weather over the player's tile, by the kernel's own draw from this game's seed (issue 581). */
+  /** The day's weather over the player's tile: the world's one sky, or this game's own on the day it was brought to it (issue 581). */
   sky(): WeatherName {
-    return skyAt(this.bundle, this.state.seed, this.pos[0], this.pos[1], dayOf(this.bundle, this.tick));
+    const [x, y] = this.pos;
+    const { seed, sky } = this.state;
+    const day = dayOf(this.bundle, this.tick);
+    const region = regionAt(this.bundle.map, x, y);
+    const was = this.skyRead;
+    if (was && was.day === day && was.region === region && was.seed === seed && was.sky === sky) return was.word;
+    const word = weatherOn(this.bundle, this.state, x, y, day);
+    this.skyRead = { day, region, seed, sky, word };
+    return word;
   }
+
+  /** the last answer of `sky` and what it was worked out from: the word is drawn again only when the day, the region or the key changes */
+  private skyRead?: { day: number; region: ReturnType<typeof regionAt>; seed: State['seed']; sky: State['sky']; word: WeatherName };
 
   /** Ask the kernel without changing anything: would this action be accepted? */
   check(action: Action): string | undefined {
@@ -513,10 +567,11 @@ export class Session implements GameSession {
     const action: Action = gait === 'walk' ? { t: 'move', at: [at[0], at[1]] } : { t: 'move', at: [at[0], at[1]], gait };
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return;
+    // the world goes on under her work: the state to go back to hears the same report, so a step still takes back the work and nothing else
+    const under = this.undo && this.busy ? step(this.bundle, this.undo.state, action, this.tick) : undefined;
+    this.undo = this.undo && under?.ok && !under.events.some((e) => e.e === 'fall') ? { ...this.undo, state: under.state } : null;
     this.state = r.state;
     this.keep(action, this.tick, r.state.seed);
-    // a hunt heard during work changes the world under it: that work can no longer be taken back
-    this.undo = null;
     if (r.events.length === 0) return;
     this.wake(r.events);
     this.emit('events', r.events);
@@ -527,7 +582,7 @@ export class Session implements GameSession {
   act(action: Action): ActResult {
     const r = step(this.bundle, this.state, action, this.tick);
     if (!r.ok) return r;
-    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0 };
+    const before = { state: this.state, tail: this.tail.slice(), opening: this.opening?.log.length ?? 0, unit: STEP_ENDS.has(action.t) };
     this.keep(action, this.tick, this.state.seed);
     this.state = r.state;
     this.undo = null;
@@ -540,6 +595,7 @@ export class Session implements GameSession {
     }
     this.tail.push({ a: action, tick: this.tick });
     if (this.tail.length > TAIL) this.tail.splice(0, this.tail.length - TAIL);
+    this.sleepThrough(r.events);
     this.tell(action, r.events);
     const busy = r.events.find((e) => e.e === 'busy');
     if (busy && busy.e === 'busy') {
@@ -552,6 +608,11 @@ export class Session implements GameSession {
     }
     this.save();
     return { ok: true, events: r.events };
+  }
+
+  /** A night in a bed (the kernel's `sleep` event): the clock goes on to dawn at once, as the kernel's `busyUntil` says, and the player is not busy any more. */
+  private sleepThrough(events: readonly GameEvent[]): void {
+    for (const e of events) if (e.e === 'sleep') this.tick = Math.max(this.tick, e.until);
   }
 
   /** The stage-1 service hears of what the action did (GRUNT 18); it never changes what happens. */
@@ -597,7 +658,7 @@ export class Session implements GameSession {
     if (!this.busy || !this.undo) return false;
     this.state = this.undo.state;
     this.tail = this.undo.tail;
-    if (this.opening && !this.opening.full) this.opening.log.length = Math.min(this.opening.log.length, this.undo.opening);
+    if (this.opening && !this.opening.full) this.opening.log.splice(this.undo.opening, 1);
     this.deferred = [];
     this.pickup = null;
     this.undo = null;
@@ -608,7 +669,7 @@ export class Session implements GameSession {
 
   save(): void {
     this.sinceSave = 0;
-    if (!this.started) return;
+    if (!this.started || this.forgotten) return;
     const file: SaveFile = {
       v: SAVE_VERSION,
       kernel: KERNEL_VERSION,
@@ -627,10 +688,17 @@ export class Session implements GameSession {
       opening: this.opening,
     };
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(file));
+      const text = JSON.stringify(file);
+      localStorage.setItem(SAVE_KEY, text);
+      this.kept = text;
+      this.unsaved = false;
       localStorage.removeItem(LEGACY_SAVE_KEY);
     } catch {
-      // private mode or full storage: the game still plays, it just will not resume
+      // private mode or full storage: the game still plays, it just will not resume, and the player is told so once
+      this.unsaved = true;
+      if (this.toldUnsaved) return;
+      this.toldUnsaved = true;
+      this.emit('unsaved', undefined);
     }
   }
 }
@@ -644,9 +712,25 @@ function stampDemo(): void {
   }
 }
 
+/** The save as it is stored: null when there is none, undefined when storage is blocked. */
+function storedText(): string | null | undefined {
+  try {
+    return (localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)) || null;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The open tile a step from `at`, nearest to the viewer first: where a save kept on a prop's or a camp piece's own tile opens in a door that shuts the whole tile. */
+function besideOf(bundle: Bundle, walkable: ReturnType<typeof makeWalkable>, state: State, [x, y]: readonly [number, number]): [number, number] | undefined {
+  const stepOpen = makeStepRule(bundle);
+  const near: [number, number][] = [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]];
+  return near.find(([tx, ty]) => walkable(tx, ty, state.player) && stepOpen(x, y, tx, ty));
+}
+
 function readSave(): SaveFile | undefined {
   try {
-    const text = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+    const text = storedText();
     if (!text) return undefined;
     const file = JSON.parse(text) as SaveFile;
     return file.v === SAVE_VERSION && typeof file.state === 'string' ? file : undefined;

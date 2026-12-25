@@ -28,12 +28,16 @@ export interface SessionEvents {
   change: undefined;
   /** the server brought the state to newer content while the game was open (a session on the server only) */
   updated: undefined;
+  /** the save could not be written, told once a session (a session on this device only) */
+  unsaved: undefined;
 }
 
 export interface GameSession {
   readonly bundle: Bundle;
   /** what a screen reads: the state without the seed */
   readonly state: PublicState;
+  /** What the HUD and the windows show (`shownOf`): while work is under way that a step away takes back, the state from before it. A session on the server takes none back and offers none. */
+  readonly shown?: PublicState;
   /** game time in ms; it runs while the world is on screen */
   tick: number;
   pos: [number, number];
@@ -49,6 +53,8 @@ export interface GameSession {
   readonly waiting: boolean;
   /** True when a save from other content had to be fitted to this one. */
   readonly adapted: boolean;
+  /** True while the last save could not be written on this device; a session on the server writes none. */
+  readonly unsaved?: boolean;
   /** Remember an NPC before dialogue opens. Returns true only the first time. */
   meet(npcId: string): boolean;
   /** Remember a remark said or a topic asked, so it steps back next time. */
@@ -71,6 +77,8 @@ export interface GameSession {
   cancelWork(): boolean;
   /** Write what is owed: the save on the phone, the pending walk on the wire. */
   save(): void;
+  /** The walk still owed to the server, sent; the game on the phone owes none. */
+  flushMoves?(): Promise<void>;
 }
 
 /**
@@ -84,3 +92,6 @@ export function burnEnded(state: PublicState, since: number, tick: number): bool
   const ends: FireState[] = [...Object.values(state.player.fires ?? {}), ...(own === null ? [] : [own])];
   return ends.some((fire) => fire.until > since && fire.until <= tick);
 }
+
+/** The state a screen shows: the one from before work that a step away still takes back, so neither what it gives nor its luck is read before it lands. */
+export const shownOf = (s: Pick<GameSession, 'state' | 'shown'>): PublicState => s.shown ?? s.state;

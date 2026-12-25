@@ -8,7 +8,8 @@ import { promisify } from 'node:util';
 
 import { findStrays } from './art/stray.js';
 import { heldBy } from './wt-held.js';
-import { indexedHashes } from './wt-retire-index.js';
+import { LOCAL_INDEX } from './art/drafts-home.js';
+import { indexedHashes, ownRows } from './wt-retire-index.js';
 
 const execute = promisify(execFile);
 
@@ -288,6 +289,9 @@ async function retireOne(repo: string, target: string, { dry, noTar, ownerOk, ar
     if (!pull) throw new Error("Worktree HEAD is not on any remote branch nor inside a merged pull request's head");
     landed = `HEAD is inside the head of merged pull request #${pull}\n`;
   }
+
+  const own = ownRows(path);
+  if (own > 0) throw new Error(`Worktree holds ${own} draft rows of its own (${LOCAL_INDEX}): run pnpm art:drafts move there, or without the private record add them to the same file of another checkout`);
 
   const strays = findStrays([path], batch?.hashes ?? indexedHashes(available.map((entry) => entry.path)));
   if (strays.length > 0 && archiveStrays === undefined) {

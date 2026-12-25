@@ -12,7 +12,7 @@ import { buildCast, type CastSprite } from '../src/kit/cast-scale';
 import { OBJECT_SIZES } from '../src/kit/object-sizes';
 import { CONTENT_DIR, loadAll, type Issue } from '../src/load';
 import { checkObjectSizes, placedProps } from '../src/object-sizes-check';
-import { placedNatural, twinCount } from '../src/twins';
+import { placedLandmarks, twinsOf } from '../src/twins';
 import { loadBundle } from './helpers/world';
 
 const base = loadBundle();
@@ -52,14 +52,37 @@ describe('pnpm check', () => {
     expect(also[2]!.message).toContain('is lit another way');
   });
 
+  it('holds the gathered pictures to one for each further drawing, in a kit, and no other look', () => {
+    const at = (node: Record<string, unknown>) => {
+      const files = loadAll(CONTENT_DIR).files.map((f) => {
+        const data = f.data as unknown as { id?: string; node?: Record<string, unknown> };
+        return data.id === OAK ? { ...f, data: { ...data, node: { ...data.node, ...node } } as unknown as typeof f.data } : f;
+      });
+      return assemble(files, {}).issues.filter((i) => i.where.startsWith('node.sprite_empty_more')).map((i) => `${i.level} ${i.where}: ${i.message}`);
+    };
+    const STUMP = 'core/base-kit:props/stump';
+    const two = MORE.slice(0, 2);
+    expect(at({ sprite_more: two })).toEqual([]);
+    expect(at({ sprite_more: two, sprite_empty_more: [MORE[2], STUMP] })).toEqual([]);
+    for (const list of [[STUMP], [STUMP, STUMP, STUMP]]) expect(at({ sprite_more: two, sprite_empty_more: list })).toEqual([expect.stringMatching(`^error node.sprite_empty_more: ${list.length} gathered picture`)]);
+    expect(at({ sprite_empty_more: [STUMP] })).toEqual([expect.stringContaining('for 0 further drawing(s)')]);
+    expect(at({ sprite_more: two, sprite_empty_more: ['core/base-kit:props/no_such_stump', STUMP] })).toEqual([expect.stringContaining('no sprite "core/base-kit:props/no_such_stump" in any kit')]);
+    // its own standing drawing, another node's, and a node with no first gathered picture
+    expect(at({ sprite_more: two, sprite_empty_more: [FIRST, 'core/base-kit:props/log_fallen'] })).toEqual([expect.stringContaining(`"${OAK}"`), expect.stringContaining('"core/fallen-logs"')]);
+    expect(at({ sprite_more: two, sprite_empty: undefined, growth: undefined, sprite_empty_more: [STUMP, STUMP] })[0]).toContain('come after "sprite_empty"');
+  });
+
   it('counts the twins by what each place wears', () => {
     const b = withMore(MORE);
-    const things = placedNatural(b);
-    expect(things).toHaveLength(placedNatural(base).length);
+    const things = placedLandmarks(b);
+    expect(things).toHaveLength(placedLandmarks(base).length);
     const worn = Object.keys(b.instances).filter((id) => b.instances[id]!.source === OAK).map((id) => drawingAt(b, id));
-    expect(things.filter((t) => t.name === 'tree_oak').map((t) => t.drawing)).toEqual(worn);
-    expect(twinCount(placedNatural(base)).byName.tree_oak).toBe(54);
-    expect(twinCount(things).byName.tree_oak).toBe(6);
+    expect(things.filter((t) => t.ref === FIRST).map((t) => t.drawing)).toEqual(worn);
+    const oaks = (b2: Bundle) => twinsOf(placedLandmarks(b2)).filter((t) => t.ref === FIRST).map((t) => t.key);
+    expect(oaks(base)).toHaveLength(52);
+    expect(oaks(b)).toHaveLength(6);
+    // the list of waiting pairs only shrinks, so what a new drawing leaves must keep the names it had
+    expect(oaks(base)).toEqual(expect.arrayContaining(oaks(b)));
   });
 
   it('refuses a scenery prop that wears a further drawing, as it does the first', () => {

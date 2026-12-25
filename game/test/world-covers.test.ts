@@ -66,6 +66,16 @@ describe('coversOf keeps the record of a cover that is unchanged', () => {
     expect(w.coverCounts.wrong).toBe(0);
   });
 
+  it('keeps the painted flame out of both cover paths even when its lean is zero', () => {
+    const body = sprite(20, 20, { depth: 2 });
+    const flame = sprite(24, 40, { depth: 6, texture: { key: 'fx-flame' } });
+    const w = scene([body, flame]);
+    expect(w.coversOf(body, rect)).toHaveLength(0);
+    w.oldCovers = true;
+    expect(w.coversOf(body, rect)).toHaveLength(0);
+    expect(w.coverCounts.wrong).toBe(0);
+  });
+
   it('makes it again when the cover moves', () => {
     const body = sprite(20, 20, { depth: 2 });
     const bush = sprite(24, 40, { depth: 6 });

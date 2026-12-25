@@ -75,7 +75,7 @@ afterEach(() => {
 /** A started session at midnight on a tile outside every safe place. */
 function nightSession(): Session {
   const session = Session.fresh(bundle, 0);
-  const start = session.act({ t: 'start', race: 'core/elf' });
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   session.tick = Math.floor(bundle.params.day_length_ms / 2);
   const { width, height } = bundle.map as unknown as { width: number; height: number };

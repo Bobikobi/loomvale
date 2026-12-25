@@ -47,7 +47,7 @@ preview. The tools below make each of those three faster.
 |---|---|
 | [GAME_RULES.md](GAME_RULES.md) | The pillars, the ladder, rules G1-G16, the forbidden patterns, the conflict protocol, the review checklist. |
 | `tools/src/play.ts` in `pnpm check` | Tests G2, G4, G8 and G10 on every content file, core and extensions; prints a `!` line that cites the rule. Warnings until the core content is fixed, then errors. |
-| `AGENTS.md`, `CONTRIBUTING.md`, the handoff template | Point every agent, creator and session at the rules before play is touched, and at the conflict protocol when a request collides with one. |
+| `AGENTS.md`, `CONTRIBUTING.md` | Point every agent, creator and session at the rules before play is touched, and at the conflict protocol when a request collides with one. |
 | The pull request review | Checklist question 10: someone played the preview. No tool replaces it. |
 
 ## E. Not adopted, and why

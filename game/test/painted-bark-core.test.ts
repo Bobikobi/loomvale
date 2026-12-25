@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import barkData from '../src/painted-bark.json';
-import { BARK_PLANS, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
+import { BARK_PLANS, INK_KNEE, KIND_GAP_MIN, VARIANTS, barkNameOf, classOf, kindGap, kindOf, labOf, liftInk, rampBounds, readBarkSet, recolour, rgbOf, shiftTrunk, trunkMean, trunkShift, variantOf, type RawBarkSet } from '../src/painted-bark-core';
 
 const set = readBarkSet((barkData as unknown as Record<string, RawBarkSet>)['valley-v1']!);
 const ramps = set.ramps;
@@ -36,7 +36,7 @@ describe('the plate\'s ramps', () => {
 describe('colour', () => {
   it('Lab and back keeps a colour to within one step', () => {
     for (const c of [[200, 120, 40], [30, 90, 20], [128, 128, 128], [250, 240, 200]] as const) {
-      const [L, a, b] = labOf(...c);
+      const [L, a, b] = labOf(c[0], c[1], c[2]);
       const back = rgbOf(L, a, b);
       expect(Math.abs(back[0] - c[0]) + Math.abs(back[1] - c[1]) + Math.abs(back[2] - c[2])).toBeLessThanOrEqual(2);
     }
@@ -56,7 +56,7 @@ describe('the kit piece in the painting\'s colours', () => {
     expect(barkNameOf('core/base-kit:props/dead_tree')).toBe('dead_tree');
     expect(barkNameOf('core/base-kit:props/standing_stone')).toBe('standing_stone');
     expect(barkNameOf('core/base-kit:props/broken_statue')).toBeUndefined();
-    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'dead_tree', 'log_fallen', 'sapling', 'standing_stone', 'stump', 'tree_oak', 'young_tree']);
+    expect(Object.keys(BARK_PLANS).sort()).toEqual(['bush_berry', 'bush_empty', 'dead_tree', 'fig_tree', 'fig_tree_empty', 'log_fallen', 'rock_mossy', 'rock_stones', 'rubble', 'sapling', 'standing_stone', 'stone', 'stone_small', 'stump', 'tree_oak', 'young_tree']);
   });
 
   it('keeps every alpha and the clear pixels, and draws the crown from the leaf ramp and the trunk from the wood ramp', () => {
@@ -169,6 +169,8 @@ describe('tree kinds: one signature each, apart from one another and inside the 
   it('names a kind for every piece that takes the painting\'s colours, and each kind exists', () => {
     for (const piece of Object.keys(BARK_PLANS)) expect(kindOf(set, piece)).toBeDefined();
     expect(set.pieces['standing_stone']).toBe('stone');
+    expect(set.pieces['stone']).toBe('boulder');
+    for (const lying of ['stone_small', 'rock_stones', 'rock_mossy', 'rubble']) expect(set.pieces[lying]).toBe('loose');
     expect(set.pieces['broken_statue']).toBeUndefined();
     for (const k of Object.values(set.kinds)) {
       expect(Math.abs(k.bark[0])).toBeLessThanOrEqual(14);
@@ -193,6 +195,34 @@ describe('tree kinds: one signature each, apart from one another and inside the 
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) expect(kindGap(plate[names[i]!]!, plate[names[j]!]!)).toBeGreaterThanOrEqual(KIND_GAP_MIN);
   });
 
+  it('the fig\'s broad leaves come out even: two pixels of near lightness are near in colour, where the bare ramp jumps', () => {
+    const w = 40;
+    const h = 40;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) data.set([40 + ((i * 7) % 50), 90 + ((i * 7) % 90), 40, 255], i * 4);
+    const jumps = (piece: string): number => {
+      const r = recolour(data, w, h, piece, set).data;
+      const lab = (i: number) => labOf(r[i * 4]!, r[i * 4 + 1]!, r[i * 4 + 2]!);
+      const crown = Array.from({ length: w * 20 }, (_, i) => lab(i)).sort((p, q) => p[0] - q[0]);
+      return crown.slice(1).reduce((n, c, i) => n + Math.hypot(c[1] - crown[i]![1], c[2] - crown[i]![2]), 0) / crown.length;
+    };
+    expect(set.pieces.fig_tree).toBe('fig');
+    expect(jumps('fig_tree')).toBeLessThan(jumps('tree_oak') / 3);
+  });
+
+  it('the fig\'s own ramps are the place\'s, averaged: run docs/art/reuse/painted-bark/even.py after ramps.py', () => {
+    const own = set.kinds.fig!.ramps!;
+    for (const k of ['leaf', 'wood'] as const) {
+      expect(own[k].length).toBe(512);
+      for (let s = 0; s < 512; s += 37) {
+        const at = Math.floor(((s + 0.5) * ramps[k].length) / 512);
+        let near = ramps[k].slice(Math.max(0, at - 40), at + 41);
+        if (k === 'leaf') near = near.map((c) => ({ c, a: labOf(c[0], c[1], c[2])[1] })).sort((p, q) => p.a - q.a).slice(0, Math.ceil(near.length / 2)).map(({ c }) => c);
+        for (const ch of [0, 1, 2] as const) expect(Math.abs(own[k][s]![ch] - near.reduce((n, c) => n + c[ch], 0) / near.length), `${k} ${s}`).toBeLessThan(1);
+      }
+    }
+  });
+
   it('trunkMean reads a mean colour, and kindGap is 0 for the same', () => {
     const d = new Uint8ClampedArray([120, 80, 40, 255, 120, 80, 40, 255]);
     const m = trunkMean(d, Int32Array.from([0, 1]))!;
@@ -212,5 +242,17 @@ describe('the standing stone in the plate\'s own stone colours', () => {
     expect(l(1)).toBeLessThan(l(2));
     const bare = { ...set, ramps: { leaf: set.ramps.leaf, wood: set.ramps.wood } };
     expect(Array.from(recolour(px, 4, 1, 'standing_stone', bare).data)).toEqual(Array.from(px));
+  });
+});
+
+describe('the ink floor', () => {
+  it('starts the lowest rank at the floor, keeps the order, and moves nothing from the knee up', () => {
+    expect(liftInk(0.03, 0.17)).toBeCloseTo(0.17);
+    for (let q = 0.03; q < 0.96; q += 0.01) {
+      expect(liftInk(q + 0.01, 0.17)).toBeGreaterThan(liftInk(q, 0.17));
+      if (q >= INK_KNEE) expect(liftInk(q, 0.17)).toBe(q);
+      expect(liftInk(q, 0)).toBe(q);
+      expect(liftInk(q, 0.9)).toBe(liftInk(q, INK_KNEE));
+    }
   });
 });

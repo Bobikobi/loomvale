@@ -1,9 +1,13 @@
 import type { Bundle } from '@game/kernel';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { BobEnds } from '../src/feel';
 import { app } from '../src/app';
+import { KeptPress } from '../src/kept-press';
 import { ClipPlayer, DEFERRED_CLIPS, type ClipSprite, type ClipVerb } from '../src/clips';
 import { RICH } from '../src/config';
 import type { Dir } from '../src/input';
+import { Bites } from '../src/telegraph';
+import { MomentLight } from '../src/moment-light';
 import type { PoolCaster } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
 import { Walker, facingFor, type Facing8 } from '../src/walking';
@@ -71,6 +75,7 @@ function harness({ omitAltSide = false } = {}) {
   if (omitAltSide) delete sprites[idle(alt, 'left')];
   const ready = new Set(Object.keys(sprites));
   const b = {
+    resources: {},
     params, sprites, map: { id: 'test/valley' }, races: { [race]: { sprite: walk(base), sprite_alt: walk(alt), home: [] } },
     items: { 'test/top': { wear: { set: 'test/coat' } }, 'test/legs': { wear: { set: 'test/coat' } } },
   } as unknown as Bundle;
@@ -97,32 +102,36 @@ function harness({ omitAltSide = false } = {}) {
   app.painted = {
     hold: new Set(), afterAdvance: nothing, holdsWalk: () => false,
     woodsCasters: () => undefined, pieceCasters: empty, windowLamps: empty,
-    groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined,
-    houseSeed: () => 0, houseDawn: () => undefined,
+    groundLight: () => undefined, standing: empty, bodyLight: () => undefined, noonLight: () => undefined, lampTop: () => undefined,
+    houseSeed: () => 0, houseDawn: () => undefined, gaitGround: () => undefined, riseOn: () => 0,
   } as unknown as typeof app.painted;
   const noopMethods = Object.fromEntries([
     'animate', 'placeLabels', 'drawMist', 'placeMote', 'placeSmoke', 'placePredators',
-    'hopFrame', 'releaseStones', 'chargeFrame', 'placeShaft', 'dimInCover', 'playSong',
-    'workTick', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
+    'releaseStones', 'chargeFrame', 'placeSunDust', 'dimInCover', 'playSong',
+    'workTick', 'stepEndsWork', 'drawFishing', 'drawBusy', 'drawStreak', 'gripFrame', 'updatePrompt', 'haunt',
     'drawBody', 'puffAt', 'arrive',
   ].map((name) => [name, nothing]));
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'update' | 'playerFrame'> & {
     faceFrame(): void;
     playClip(verb: ClipVerb): boolean;
   }, noopMethods, {
+    kept: new KeptPress(),
+    hopFrame: (_s: unknown, ms: number) => ms,
     b, session: s, player, built: true, look: 'down' as Facing8,
     textures: { exists: (key: string) => ready.has(key) },
     showPlayer: draw, figure: new ClipPlayer(), holdsLarge: (): boolean => false, body: new Walker(),
-    falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
+    bobEnds: new BobEnds(), falling: false, hop: null as object | null, hopAsked: false, lifting: null as object | null,
     auto: null as object | null, blinkUntil: 0, peek: { active: false }, doors: new Map(), fires: new Map(),
     canWalk: () => true, carryFigure: () => false, stoppedPhase: (_clip: unknown, walked: number) => walked,
     time: { now: 0 }, game: { loop: { rawDelta: 16 } },
     cameras: { main: { worldView: { x: 0, y: 0, right: 100, bottom: 100, width: 100, height: 100 } } },
-    fogs: [], cloudBake: [], refreshIn: Infinity, shade: { setFillStyle: nothing },
+    fogs: [], cloudBake: [], air: { now: { charge: 0 } }, refreshIn: Infinity, shade: { setFillStyle: nothing },
     stillReports: { frame: nothing }, cast: undefined, pool: undefined, people: [],
-    lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
+    momentGlow: new MomentLight(), lamps: [{ x: 20, y: 20, head: 24 }], windows: [], dark: { setVisible: nothing },
     kitCasters: empty, townCasters: empty, coversOf: empty, fireLights: empty,
-    normals: { of: vi.fn(() => ({})) },
+    normals: { of: vi.fn(() => ({})), ahead: () => undefined, awaited: () => false, pump: () => undefined },
+    // no GPU: the night's pools, made at the first dark hour, lay nothing here
+    renderer: {}, campArt: new Map(), bowls: [],
   });
   const shown = () => [player.texture.key, Number(player.frame.name), player.flipX] as const;
   const tick = (time: number, dir: [number, number] = [0, 0]): void => {
@@ -310,5 +319,144 @@ describe('painted player rest', () => {
     }
     expect(casts[0]).toEqual(casts[4]);
     expect(casts[1]).toEqual(casts[3]);
+  });
+});
+
+describe("a wolf's bite plays the hit clip on the player's body", () => {
+  const frameMs = 50;
+  /** The scene with a hit sheet of its own for each view (4 frames of 50 ms) and one for felling; `bite` tells it the kernel's event. */
+  function bitten() {
+    const h = harness();
+    const { world } = h;
+    const b = (world as unknown as { b: Bundle }).b;
+    const sprites = b.sprites as Record<string, ClipSprite>;
+    for (const view of ['front', 'left', 'back'] as const) {
+      sprites[hit(view)] = { url: '', w: 128, h: 128, density: 4, frames: 4, clip: { race, view, verb: 'hit', frame_ms: frameMs, anchor: [64, 100] } };
+      const fell = `${base}_fell_${view}`;
+      sprites[fell] = { url: '', w: 128, h: 128, density: 4, frames: 4, clip: { race, view, verb: 'fell', frame_ms: frameMs, anchor: [64, 100] } };
+      h.ready.add(fell);
+    }
+    (b.params as unknown as { hazard: unknown }).hazard = { predator: { telegraph: { hit_ms: 450 } } };
+    app.ui = { blocking: false, meterHit: nothing } as unknown as typeof app.ui;
+    Object.assign(world, { bites: new Bites(b), hazards: [] });
+    const scene = world as unknown as {
+      biteDrawn(events: readonly unknown[]): void;
+      endWork(w: unknown): void;
+      figure: ClipPlayer;
+      auto: unknown;
+    };
+    const tell = (e: object): void => scene.biteDrawn([{ e: 'hurt', hp: 90, ...e }]);
+    return { ...h, scene, tell, bite: () => tell({ by: 'predator', id: 'test/wolf' }) };
+  }
+
+  test('it plays once in the view the player faces, then the standing pose is back', () => {
+    for (const [facing, view, flip] of [['down', 'front', false], ['left', 'left', false], ['right', 'left', true], ['up', 'back', false]] as const) {
+      const { s, tick, bite, shown } = bitten();
+      s.facing = facing;
+      tick(0);
+      bite();
+      expect(shown()).toEqual([hit(view), 0, flip]);
+      tick(2 * frameMs);
+      expect(shown()).toEqual([hit(view), 2, flip]);
+      tick(4 * frameMs);
+      expect(shown()[0]).toBe(idle(base, view));
+    }
+  });
+
+  test('a hurt from anything but a predator plays nothing', () => {
+    const { tick, tell, shown } = bitten();
+    tick(0);
+    for (const by of ['fall', 'pit', 'trap', 'deep_water']) tell({ by, id: 'test/other' });
+    expect(shown()[0]).toBe(idle(base, 'front'));
+  });
+
+  test('a step ends it on the same frame, and a body on the move keeps its walk', () => {
+    const { world, tick, bite, shown, scene } = bitten();
+    tick(0);
+    bite();
+    world.body.moving = true;
+    (scene as unknown as { drawClip(now: number): void }).drawClip(frameMs);
+    expect(scene.figure.active).toBe(false);
+    world.faceFrame();
+    const walking = shown();
+    bite();
+    expect(scene.figure.active).toBe(false);
+    expect(shown()).toEqual(walking);
+  });
+
+  test('a turn on the spot ends it', () => {
+    const { s, tick, bite, shown } = bitten();
+    tick(0);
+    bite();
+    s.facing = 'left';
+    tick(frameMs);
+    expect(shown()[0]).toBe(idle(base, 'left'));
+  });
+
+  test('a second bite does not start it over, a strike under way plays on, and an idle clip gives way', () => {
+    const { world, tick, bite, shown } = bitten();
+    tick(0);
+    expect(world.playClip('idle')).toBe(true);
+    bite();
+    expect(shown()).toEqual([hit('front'), 0, false]);
+    tick(2 * frameMs);
+    bite();
+    expect(shown()).toEqual([hit('front'), 2, false]);
+    world.figure.stop();
+    expect(world.playClip('fell')).toBe(true); // a clip that is not the work's own: nobody is at work here
+    bite();
+    expect(shown()[0]).toBe(`${base}_fell_front`);
+  });
+
+  test("work goes on under it: the swing comes back where it would have been, a new unit waits, and the work's end does not cut it", () => {
+    const { world, tick, bite, shown, scene } = bitten();
+    const fell = `${base}_fell_front`;
+    tick(0);
+    scene.auto = { node: 'n', kind: 'fell' };
+    (world as unknown as { playClip(v: ClipVerb, lasts: number): boolean }).playClip('fell', 1000);
+    tick(frameMs);
+    bite();
+    expect(shown()).toEqual([hit('front'), 0, false]);
+    tick(frameMs * 6);
+    expect(shown()).toEqual([fell, 2, false]);
+    bite();
+    (world as unknown as { playClip(v: ClipVerb, lasts: number): boolean }).playClip('fell', 1000);
+    expect(shown()[0]).toBe(hit('front'));
+    scene.figure.endWork();
+    tick(frameMs * 8);
+    expect(shown()).toEqual([hit('front'), 2, false]);
+    scene.auto = null;
+    tick(frameMs * 10);
+    expect(shown()[0]).toBe(idle(base, 'front'));
+  });
+
+  test('a new unit of any work waits under it, and a bite at work with no work clip showing outlives the end of the work', () => {
+    const { world, tick, bite, shown, scene, ready } = bitten();
+    const sprites = (world as unknown as { b: Bundle }).b.sprites as Record<string, ClipSprite>;
+    const pick = `${base}_pickup_front`;
+    sprites[pick] = { ...sprites[`${base}_fell_front`]!, clip: { ...sprites[`${base}_fell_front`]!.clip!, verb: 'pickup' } };
+    ready.add(pick);
+    tick(0);
+    scene.auto = { node: 'n', kind: 'pick' };
+    bite();
+    expect(shown()).toEqual([hit('front'), 0, false]);
+    (world as unknown as { playClip(v: ClipVerb, lasts: number): boolean }).playClip('pickup', 1000);
+    expect(shown()[0]).toBe(hit('front'));
+    tick(frameMs * 5);
+    expect(shown()[0]).toBe(pick);
+    world.figure.stop();
+    bite();
+    scene.figure.endWork();
+    scene.auto = null;
+    tick(frameMs * 6);
+    expect(shown()).toEqual([hit('front'), 1, false]);
+  });
+
+  test('none under reduced motion', () => {
+    const { tick, bite, shown } = bitten();
+    RICH.motion = false;
+    tick(0);
+    bite();
+    expect(shown()[0]).toBe(idle(base, 'front'));
   });
 });

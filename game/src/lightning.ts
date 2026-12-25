@@ -1,4 +1,4 @@
-import { nextThunderStrike, SHELTERED_STORM_LEVEL, STRIKE_DISTANCE, THUNDER_RAIN, thunderDelayMs, type ThunderStrike } from './audio/nature-schedule';
+import { nextThunderStrike, SHELTERED_STORM_LEVEL, STRIKE_DISTANCE, THUNDER_CHARGE, thunderDelayMs, type ThunderStrike } from './audio/nature-schedule';
 import { falloff } from './audio/spatial';
 import { seeded } from './flicker';
 import look from './lightning-look.json';
@@ -72,6 +72,8 @@ export class LightningClock {
   private upcoming: ThunderStrike | undefined;
   private active: ActiveStrike | undefined;
   private flashAfter = -Infinity;
+  /** how many thunders have come so far, heard or muted: whoever stands outside answers one when this grows */
+  rolls = 0;
 
   get nextStrike(): ThunderStrike | undefined {
     return this.upcoming;
@@ -86,17 +88,17 @@ export class LightningClock {
     if (this.active) this.active.thunder = false;
   }
 
-  update(seed: number, tick: number, rain: number, now: number, sheltered: boolean, reducedMotion: boolean, audible: boolean) {
+  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean, audible: boolean) {
     const previous = this.tick;
     const continuous = this.seed === seed && previous !== undefined && tick >= previous && tick - previous <= MAX_CONTINUOUS_STEP_MS;
     if (!continuous) this.reset();
     this.seed = seed;
     this.tick = tick;
-    this.upcoming ??= nextThunderStrike(seed, rain, continuous ? previous : tick);
+    this.upcoming ??= nextThunderStrike(seed, charge, continuous ? previous : tick);
     const next = this.upcoming;
     if (next && next.atMs <= tick) {
-      this.upcoming = nextThunderStrike(seed, rain, tick);
-      if (rain >= THUNDER_RAIN) {
+      this.upcoming = nextThunderStrike(seed, charge, tick);
+      if (charge >= THUNDER_CHARGE) {
         const strokes = lightningStrokes(next);
         const flash = !reducedMotion && now >= this.flashAfter;
         this.active = { strike: next, strokes, started: now, flash, thunder: audible };
@@ -111,6 +113,7 @@ export class LightningClock {
     const { strike, strokes, started } = active;
     const strikeTime = strike.atMs + (now - started);
     if (strikeTime >= strike.soundAtMs) {
+      this.rolls++;
       this.active = undefined;
       return { lift: 0, thunder: active.thunder ? strike : undefined };
     }

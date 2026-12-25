@@ -4,7 +4,7 @@ Welcome. Loomvale is built by the people who play it, and a first contribution i
 
 ## Adding content
 
-1. Follow [Add a townsperson in 15 minutes](docs/creators/README.md). It walks through a whole extension, from copying the template to opening a pull request.
+1. Follow [Add a townsperson in 15 minutes](docs/creators/README.md). It walks through a whole extension, from copying the template to opening a pull request. To add one item only, follow [One item of your own](docs/creators/README.md#one-item-of-your-own).
 2. Your files live in `content/extensions/<your-handle>/`, and art in `content/kit/<your-handle>/`. Ids start with your handle.
 3. Run `pnpm check` until it reports no errors. CI runs the same check on every pull request and shows its report on the run's summary page.
 4. Open a pull request against **`develop`**, not `main`. `main` is the default branch because it holds releases (a release is `develop` merged into `main`), so GitHub offers it first: change the base. CI refuses any other base, and a pull request aimed at `main` is asked to retarget. Fill in the author checklist from the template.
@@ -33,7 +33,7 @@ Who merges: the owner, the GitHub account `Bobikobi`, reviews, approves and merg
 
 - `kernel/` is the simulation. It must stay pure: no clocks, timers, randomness, floats or I/O. ESLint enforces this, and `kernel/test/invariants.test.ts` replays thousands of random actions to check it.
 - A change to any value anchor (`content/values.lock.json`) is a core maintainer decision: run `pnpm values` and say why in the pull request.
-- Write down a design choice, or an approach that did not work, in [DECISIONS.md](DECISIONS.md).
+- Write down a design choice, or an approach that did not work, in a new file `decisions/YYYY-MM-DD-<slug>.md` ([how](docs/team/ONBOARDING.md#a-design-choice-owes-an-entry)); [DECISIONS.md](DECISIONS.md) holds the earlier ones.
 - A change to play that collides with a rule in [docs/design/GAME_RULES.md](docs/design/GAME_RULES.md) goes to the owner before code is written (its section 6).
 - Keep the owner's machine out of the tree: no home-directory paths, no private tool names, no personal addresses. `pnpm verify` fails on them (`tools/src/private-strings.ts`).
 - Before a pull request: `pnpm test:changed --stage handover` (the suites your change touches). CI then runs the whole of `pnpm verify` and plays the opening e2e on the pull request (not on a docs-only one); run `pnpm verify` or `pnpm e2e` locally, under the lock, only to debug a red run.

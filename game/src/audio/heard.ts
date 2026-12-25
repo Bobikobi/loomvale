@@ -56,10 +56,10 @@ export function planBatch(cues: readonly Cue[]): Cue[] {
 }
 
 /** A blow of the work is quieter than the work's end: the tree's landing and the stone's split keep their whole level. */
-export const BLOW_GAIN = { thud: 0.6, strike: 0.65, dig: 0.7 } as const;
+export const BLOW_GAIN = { thud: 0.6, strike: 0.65, dig: 0.7, hammer: 0.7 } as const;
 
 /** The least time between two of the same effect, in ms: a cause that repeats inside it shares one sound. */
-export const MIN_GAP_MS: Partial<Record<SfxId, number>> = { wings: 1_500 };
+export const MIN_GAP_MS: Partial<Record<SfxId, number>> = { wings: 1_500, bag: 1_000 };
 
 /** Whether an effect may sound now, given when it last sounded (ms on the same clock), or never. */
 export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined): boolean {
@@ -71,7 +71,7 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
  * Effects that belong to the one who caused them: a coin, a pickup, a page of the journal, a press. Another
  * player's are never heard (CR-113): their chop is in the world, their purse is not.
  */
-export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe']);
+export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag']);
 
 /** Inside this many tiles a cause is heard whole. */
 export const NEAR_TILES = 4;

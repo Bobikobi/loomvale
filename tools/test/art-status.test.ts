@@ -7,6 +7,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import { type Draft, gpuSecondsSince } from '../src/art/drafts.js';
 import { DRAFTS_INDEX, POOLS, POOL_DIR, STATUSES, type PoolEntry, artStatus, draftsOf, formatStatus, loadEvidence, parsePool, readPool, statusCli } from '../src/art/status.js';
+import { decisionFiles } from '../src/decisions/files.js';
 import { parseSpec } from '../src/kit/gen.js';
 import { SIXTEEN_PX_LEFT } from '../src/kit/rich.js';
 
@@ -16,7 +17,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const kitIds = new Set(Object.keys((JSON.parse(readFileSync(join(root, 'content/kit/core/kit.json'), 'utf8')) as { kit: { sprites: object } }).kit.sprites));
 const decisionTitles = new Set(
-  readFileSync(join(root, 'DECISIONS.md'), 'utf8').split('\n').flatMap((line) => {
+  [readFileSync(join(root, 'DECISIONS.md'), 'utf8'), ...decisionFiles(root).map((f) => f.text)].join('\n').split('\n').flatMap((line) => {
     const m = /^## \d{4}-\d{2}-\d{2} \S+ (.+)$/.exec(line);
     return m?.[1] === undefined ? [] : [m[1]];
   }),

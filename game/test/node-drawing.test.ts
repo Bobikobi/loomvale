@@ -7,7 +7,7 @@ import { app } from '../src/app';
 import { kitRest } from '../src/cast';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
-import { TWIN_TILES2, drawingAt, drawingsOf, familyOf, pickDrawings } from '../src/nodedrawing';
+import { TWIN_TILES2, drawingAt, drawingsOf, emptiesOf, emptyOf, familyOf, pickDrawings } from '../src/nodedrawing';
 import { nodeModel } from '../src/play3d/art';
 import { seatsOnStone } from '../src/tree-seat-core';
 import { TWIN_DIAGONAL } from '../../tools/src/twins';
@@ -39,9 +39,9 @@ afterAll(() => {
 });
 
 describe('the pick', () => {
-  test('a node with no list wears its sprite everywhere, and the valley of today is that', () => {
-    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource') expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
-    expect(Object.values(base.resources).some((r) => r.sprite_more)).toBe(false);
+  test('a node with no list wears its sprite everywhere: in the valley of today, all but the figs of the glade', () => {
+    for (const [id, i] of Object.entries(base.instances)) if (i.kind === 'resource' && !base.resources[i.source]!.sprite_more) expect(drawingAt(base, id)).toBe(base.resources[i.source]!.sprite);
+    expect(Object.values(base.resources).filter((r) => r.sprite_more).map((r) => r.id)).toEqual(['ceosisrael/glade-figs']);
     expect(familyOf(base, MORE[0]!)).toBe(MORE[0]);
   });
 
@@ -87,9 +87,50 @@ describe('the pick', () => {
     expect(mixed).toEqual({ n: 0, first: ['core/base-kit:props/herb_plant'] });
   });
 
-  test('on the valley\'s oaks the twins fall with every drawing added (the table of DECISIONS 2026-12-22)', () => {
+  test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([54, 23, 12, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([52, 22, 11, 6, 3]);
+  });
+});
+
+describe('a gathered node keeps the shape it wore', () => {
+  const STUMP = 'core/base-kit:props/stump';
+  const EMPTY = ['core/base-kit:props/fence', STUMP, 'core/base-kit:props/well'];
+  const oak = b.resources[OAK]!;
+  const full = { ...b, resources: { ...b.resources, [OAK]: { ...oak, sprite_empty_more: EMPTY } } };
+  const own = full.resources[OAK]!;
+
+  test('each drawing shows its own gathered picture first, then the young stages all share', () => {
+    expect([FIRST, ...MORE].map((d) => nodeLook(own, own.respawn_ms, d).sprite)).toEqual([STUMP, ...EMPTY]);
+    for (const d of [FIRST, ...MORE]) {
+      expect(nodeLook(own, 0, d).sprite).toBe(d);
+      expect(nodeLook(own, 1, d).sprite).toBe(oak.growth!.at(-1));
+    }
+  });
+
+  test('without the list every drawing shows the one picture, as before', () => {
+    for (const d of [FIRST, ...MORE]) expect(nodeLook(oak, oak.respawn_ms, d).sprite).toBe(STUMP);
+    expect(emptiesOf(oak)).toEqual([STUMP]);
+    expect(emptiesOf(own)).toEqual([STUMP, EMPTY[0], EMPTY[2]]);
+    expect(emptiesOf({ ...own, sprite_empty: undefined })).toEqual([]);
+    expect(emptyOf({ ...own, sprite_empty: undefined }, MORE[0]!)).toBeUndefined();
+  });
+
+  test('a gathered picture is known by the first one, in every table and in the 3D door, and moves no standing drawing', () => {
+    for (const ref of EMPTY) {
+      expect(familyOf(full, ref)).toBe(STUMP);
+      expect(familyOf(full, `bark2:${ref}`)).toBe(`bark2:${STUMP}`);
+      expect(nodeModel(familyOf(full, ref))).toEqual(nodeModel(STUMP));
+    }
+    expect(familyOf(b, EMPTY[0]!)).toBe(EMPTY[0]);
+    expect(wornOf(full)).toEqual(wornOf(b));
+  });
+
+  test('the ground it blocks while gathered is its own picture\'s', () => {
+    const read: string[] = [];
+    kitFeetOf(full, (ref) => (read.push(ref), undefined));
+    const worn = new Set(Object.values(wornOf(full)));
+    for (const [i, d] of MORE.entries()) if (worn.has(d)) expect(read).toContain(EMPTY[i]);
   });
 });
 
@@ -137,9 +178,9 @@ describe('a further drawing is known by its family', () => {
   });
 
   test('its foot is its own picture\'s, turned the way its family stands', () => {
-    const foot = { left: -2, right: 6, below: 0 };
+    const foot = { left: -2, right: 6, below: 0, hem: { left: -2, right: 6, gaps: [0, 0, 0, 0, 0, 0, 0, 0] } };
     const asked = new Set<string>();
-    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {} } as unknown as State });
+    const discs = (bundle: Bundle) => kitFeetOf({ ...bundle, map: { ...bundle.map, props: [] } }, (ref) => (asked.add(ref), foot))({ tick: 0, state: { nodes: {}, player: { camp: [] } } as unknown as State });
     expect(discs(b)).toEqual(discs(base));
     for (const ref of MORE) expect(asked).toContain(ref);
   });

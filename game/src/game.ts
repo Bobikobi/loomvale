@@ -4,16 +4,19 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
+import { reloadOnContextBack } from './context-back';
 import { showStats, watchPerf, type Perf } from './perf';
 import { gameObjectClasses, guardDepth } from './depth-guard';
 import { trimRenderer } from './render-trim';
 import { speakGlsl3 } from './glsl3';
+import { guardStep } from './step-guard';
 import { BootScene } from './scenes/boot';
 import { RoomScene } from './scenes/room';
 import { WorldScene } from './scenes/world';
 import { canReduce, reduceFrame, reduceState } from './frame-reduce';
 import { COUNTS } from './counters';
 import { figureSmoothNow, kitSmoothNow, smoothKit } from './kit-smooth';
+import { graphicsFault } from './ui/notice';
 import { type FrameRule, FrameLoad, bindDeviceCanvas, deviceRatio, firstSize, figureSmoothWanted, frameNow, frameStraight, kitSmoothWanted, pixelRatio } from './view';
 
 /**
@@ -52,9 +55,11 @@ export function startGame(perf: Perf, query: string): void {
   // before any game object is made: a depth write of the value already held queues no sort (depth-guard.ts); `?depthguard=off` leaves Phaser's own setter, for an A/B in one build
   app.depthGuard = guardDepth(Phaser.VERSION, gameObjectClasses(Phaser.GameObjects), new URLSearchParams(query).get('depthguard') === 'off');
   const gl2 = webgl2(query);
-  const game = new Phaser.Game({
-    // a WebGL2 context where the browser has one (its canvas made here, as Phaser would): explicit WEBGL, as Phaser asks of a given canvas
-    ...(gl2 ? { type: Phaser.WEBGL, canvas: gl2.canvas, context: gl2.context as unknown as CanvasRenderingContext2D } : { type: Phaser.AUTO }),
+  const config: Phaser.Types.Core.GameConfig = {
+    // never the Canvas renderer (AUTO would fall to it): the painted valley cannot be drawn there
+    type: Phaser.WEBGL,
+    // a WebGL2 context where the browser has one (its canvas made here, as Phaser would)
+    ...(gl2 ? { canvas: gl2.canvas, context: gl2.context as unknown as CanvasRenderingContext2D } : {}),
     parent: 'game',
     pixelArt: true,
     roundPixels: true,
@@ -63,9 +68,25 @@ export function startGame(perf: Perf, query: string): void {
     // the canvas takes the device's pixels (view.ts) instead of the window's CSS pixels
     scale: { mode: Phaser.Scale.NONE, width: first.w, height: first.h },
     scene: [BootScene, WorldScene, RoomScene],
-  });
+  };
+  let game: Phaser.Game;
+  try {
+    game = new Phaser.Game(config);
+  } catch (e) {
+    // the page's own probe passed and the engine's context still failed: the same words (ui/notice.ts)
+    if (!graphicsFault(e)) throw e;
+    console.error(e);
+    app.ui.noGraphics();
+    return;
+  }
   // before the first frame is drawn (READY comes before the loop starts); `?trim=off` leaves Phaser's own batch untouched, for an A/B in one build
   game.events.once(Phaser.Core.Events.READY, () => {
+    // READY comes before the loop takes the step: a frame that throws is caught from the first one (step-guard.ts)
+    game.step = guardStep(game.step.bind(game), () => {
+      game.loop.stop();
+      app.ui.valleyBroke();
+    });
+    reloadOnContextBack(game.canvas, document, () => app.session, (go) => app.ui.whenWritten(go), () => location.reload(), () => app.ui.coverView());
     app.trim = trimRenderer(Phaser.VERSION, (game.renderer as unknown as { renderNodes?: Parameters<typeof trimRenderer>[1] }).renderNodes, new URLSearchParams(query).get('trim') === 'off');
   });
   app.perf = perf;

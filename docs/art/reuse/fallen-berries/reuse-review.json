@@ -1,0 +1,17 @@
+{
+  "id": "fallen-berries",
+  "what": "Berries fallen under a full bush: two small scatters cut out of one draft of ours, so the node on the ground is no longer the bag's berry icon",
+  "decided_by": "the manager, 22.12 (track public #1660): this draft, two cuts so neighbours differ, no draw",
+  "route": "reuse of a part of a draft (docs/art/REUSE.md, step 3): no drawing, no image model, no outside source",
+  "source": {
+    "draft": "e233fb087754b547 (Bobikobi/GAME-art-drafts, release run-20261102-pixellab; its row in tools/kit-gen/drafts.jsonl holds the prompt, seed and references)",
+    "depicts": "a round scatter of red berries in clusters among green leaves, 64 x 64, seen from above",
+    "used": "x 21-32, y 21-31 (four berries) and x 19-29, y 37-46 (three berries), each the connected red part with its holes filled"
+  },
+  "native": "native-four-12x11.png and native-three-11x10.png beside this file (the raw cuts, unchanged)",
+  "made": [
+    "content/kit/core/props/berries_fallen.png and berries_fallen_b.png: the cuts at their own size (1 draft px = 1 art px), bottom middle in a 16 x 16 frame, every pixel taken to the step of the shared ramp red nearest in lightness (by colour the lit berries and their highlights fell on one step and the scatter read as a shell), no resampling; the edge pixels then set to the kit's ink by pnpm kit:ink, size unchanged"
+  ],
+  "status": "reuse-parts",
+  "note": "the draft's other clusters (four berries at x 42-51, y 19-29 and at x 41-50, y 37-47; single berries) are free for a third drawing or another fruit"
+}

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomPicture, ROOM_BASE, ROOM_PEAK, ROOM_JAMB, SPILL_UPPER, SPILL_LOWER, DOOR_FLOOR, closedDoors, fitRoom, floorLight, openingCols, openingRows, frameOf, glowFrame, insideAt, insideOf, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { CLOSE_MS, FLOOR_DEPTH, GLOW_FLOOR, GLOW_TOP, GLOW_WALL, LEAF_FRAMES, OPEN_MS, REVEAL_COLS, SILL_ROWS, roomCell, type RoomPicture, ROOM_BASE, ROOM_PEAK, ROOM_JAMB, SPILL_UPPER, SPILL_LOWER, DOOR_FLOOR, closedDoors, fitRoom, floorLight, openingCols, openingRows, frameOf, glowFrame, insideAt, insideOf, lampDim, leafFrame, leafWidth, swing } from '../src/door-leaf';
+import { ROOM_DOORS } from '../src/room-door';
+import { HOME_COLS as COLS } from '../src/room-home';
+import { loadBundle } from '../../tools/test/helpers/world';
 
 const W = 20;
 const H = 31;
@@ -233,6 +236,28 @@ describe('the drawn room', () => {
     for (let i = 0; i < g.length; i += 4) for (let c = 0; c < 3; c++) expect(g[i + c]).toBeLessThanOrEqual(lamp[c]!);
   });
 
+  it('a dark room by lamp light is brown and not olive, keeps its things apart, and goes darker toward the lintel', () => {
+    // a room as dark as Maru's: boards of 60 and 40, a coat of 30 on the wall
+    const data = new Uint8ClampedArray(OW * OH * 4);
+    for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) data.set(y < 11 ? (x < 5 ? [32, 30, 26, 255] : [62, 44, 30, 255]) : y % 3 === 0 ? [40, 28, 20, 255] : [96, 66, 42, 255], (y * OW + x) * 4);
+    const g = glowFrame(W, H, LEAF_FRAMES, lamp, 'l', { w: OW, h: OH, data, wall: 11 });
+    const col = (x: number, y: number) => [g[(y * W + x) * 4]!, g[(y * W + x) * 4 + 1]!, g[(y * W + x) * 4 + 2]!] as const;
+    // green against red: the lamp alone, made darker, keeps 0.81 at every depth, which reads as olive; the bars' brown is 0.68
+    const greenest = (c: readonly number[]) => c[1]! / c[0]!;
+    for (let x = x0; x < W; x++) expect(greenest(col(x, 9))).toBeLessThan(0.78);
+    expect(luma(col(x0 + 7, 9))).toBeGreaterThan(luma(col(x0 + 2, 9)) * 1.1);
+    expect(luma(col(x0 + 7, 1))).toBeLessThan(luma(col(x0 + 7, 10)) * 0.7);
+  });
+
+  it('a pale board under the lintel is dimmed to brown, and keeps the brightness it is dimmed to', () => {
+    const l = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
+    // the pale colour only made darker, as it was: olive
+    expect(lamp[1] / lamp[0]).toBeGreaterThan(0.8);
+    const c = lampDim(lamp, 0.5, lamp);
+    expect(c[1] / c[0]).toBeLessThan(0.72);
+    for (const k of [0.3, 0.5, 0.7, 0.9, 1]) expect(l(lampDim(lamp, k, lamp))).toBeCloseTo(l(lamp) * k, 4);
+  });
+
   it('is whole numbers in range for every box', () => {
     for (const [w, h] of [[20, 31], [14, 22], [26, 40]] as const) {
       const r = fitRoom(room, openingCols(w), openingRows(h));
@@ -245,9 +270,49 @@ describe('the drawn room', () => {
 });
 
 describe('the baked rooms', () => {
-  it('each floor kind has a picture of the opening`s size, opaque, in few colours, with a darker skirting row under a lighter wall and the floor kind chosen below', async () => {
+  it('the open door shows the floor the rooms inside have', async () => {
+    const { readFileSync } = await import('node:fs');
+    const room = readFileSync(new URL('../src/scenes/room.ts', import.meta.url), 'utf8');
+    const floors = new Set([...room.matchAll(/'tiles\/([a-z]+)[_0-9]*'/g)].map((m) => m[1]));
+    expect([...floors]).toEqual(['planks']);
+    expect(DOOR_FLOOR).toBe('boards');
+  });
+
+  it('every finished house shows its own room behind its door: the floor and the wall of its painting at the door`s column', async () => {
+    const { houseView, roomPicture } = await import('../src/door-room');
+    const { HOUSES } = await import('../src/room-house');
+    const { readPng } = await import('../../tools/src/pngcache');
+    const mean = (d: Uint8Array | Uint8ClampedArray, wide: number, x: number, y: number, w: number, h: number) => {
+      const sum = [0, 0, 0];
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) for (let k = 0; k < 3; k++) sum[k]! += d[(j * wide + i) * 4 + k]!;
+      return sum.map((v) => v / (w * h));
+    };
+    const apart = (a: number[], b: number[]) => Math.max(...a.map((v, k) => Math.abs(v - b[k]!)));
+    for (const h of Object.values(HOUSES)) {
+      const view = houseView(h.outside.piece)!;
+      expect([view.w, view.h], h.sheet).toEqual([15, 29]);
+      const at = join(__dirname, '../painted/rooms', h.sheet);
+      const data = JSON.parse(readFileSync(`${at}.json`, 'utf8')) as { room: number[]; inside: number[] };
+      const png = readPng(`${at}.png`);
+      const col = data.room[0]! + data.inside[0]! + h.door * 32 + 2;
+      const floorTop = data.room[1]! + data.inside[1]! + h.wall * 32;
+      const floor = mean(png.data, png.width, col, floorTop, 28, 24);
+      const seen = (p: RoomPicture) => mean(p.data, p.w, 0, p.wall + 1, p.w, p.h - p.wall - 1);
+      expect(apart(seen(view), floor), h.sheet).toBeLessThan(12);
+      // the drawn boards shown there until 23.12 fail it
+      expect(apart(seen(roomPicture('boards')), floor)).toBeGreaterThan(12);
+      // the boards run across: a row keeps its tone, and the rows differ from each other
+      const luma = (x: number, y: number) => 0.3 * view.data[(y * 15 + x) * 4]! + 0.59 * view.data[(y * 15 + x) * 4 + 1]! + 0.11 * view.data[(y * 15 + x) * 4 + 2]!;
+      const spread = (v: number[]) => Math.sqrt(v.reduce((s, q) => s + (q - v.reduce((a, b) => a + b) / v.length) ** 2, 0) / v.length);
+      const rows = Array.from({ length: 29 - view.wall }, (_, r) => Array.from({ length: 15 }, (_, x) => luma(x, view.wall + r)));
+      const across = rows.reduce((s, r) => s + spread(r), 0) / rows.length;
+      expect(spread(rows.map((r) => r.reduce((a, b) => a + b) / 15))).toBeGreaterThan(across);
+    }
+    expect(houseView('no such piece')).toBeUndefined();
+  });
+
+  it('each floor kind has a picture of the opening`s size, opaque, in few colours, with a darker skirting row under a lighter wall', async () => {
     const { roomPicture } = await import('../src/door-room');
-    expect(['tiles', 'boards']).toContain(DOOR_FLOOR);
     for (const kind of ['tiles', 'boards'] as const) {
       const p = roomPicture(kind);
       expect([p.w, p.h]).toEqual([15, 29]);
@@ -325,5 +390,46 @@ describe('the valley doors', () => {
     expect(both.find((d) => d.house === '6d8881128304')!.tile).toEqual([13, 1]);
     // a room with no door drawn within a tile marks none
     expect(closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [[3, 20]]).some((d) => d.room)).toBe(false);
+  });
+});
+
+describe("a room's way in stands where its house's door stands outside", () => {
+  /** the front wall of each house that has a room, its posts' outer edges in the piece's own px, read off the painting; a repainted house gets a new piece id and is measured again */
+  const FRONT: Record<string, [number, number]> = {
+    '6d8881128304': [4, 78], // Maru's house
+    c5cffaa0109c: [4, 84], // Pell's shop
+  };
+  const file = JSON.parse(readFileSync(join(__dirname, '../painted/valley-v1.openings.json'), 'utf8')) as { openings: NonNullable<Parameters<typeof closedDoors>[0]> };
+  /** the share of the room's width its way in stands at, for a column */
+  const inside = (col: number) => (col + 0.5) / COLS;
+  const agrees = (col: number, outside: number) => Math.abs(inside(col) - outside) <= 0.5 / COLS;
+
+  it('every room of the valley agrees with its house, to within half a tile', () => {
+    const bundle = loadBundle();
+    const objects = Object.keys(file.openings).map((id, i) => ({ i, ...(FOOT[id] ?? { fx: 4000, fy: 800 }), id }));
+    const seen: string[] = [];
+    for (const [id, npc] of Object.entries(bundle.npcs)) {
+      const look = npc.home ? 'home' : bundle.shops[npc.shop ?? '']?.interior;
+      if (!look) continue;
+      const slot = bundle.map.slots.find((s) => s.id === npc.place.slot);
+      const tile = npc.home?.door ?? (slot && ([slot.x, slot.y] as const));
+      const door = tile && closedDoors(file.openings, (i) => objects[i]?.id, objects, [16, 16], [tile]).find((d) => d.room);
+      if (!door) continue; // no house is painted there: nothing outside to agree with
+      const front = FRONT[door.house];
+      expect(front, `${id}: measure the front wall of its house, piece ${door.house}`).toBeDefined();
+      const outside = ((door.box[0] + door.box[2]) / 2 - front![0]) / (front![1] - front![0]);
+      // the painted house of this character is held to its own door by room-house.test.ts; here stands the plain room it falls back to
+      const col = ROOM_DOORS[look as keyof typeof ROOM_DOORS];
+      expect(col, `${id}: the look "${look}" has no way in written in ROOM_DOORS`).toBeDefined();
+      expect(agrees(col, outside), `${id}: the way in is at ${Math.round(inside(col) * 100)}% inside and the door at ${Math.round(outside * 100)}% outside`).toBe(true);
+      seen.push(id);
+    }
+    // the two houses with a room today were measured; a later one is measured the same way
+    expect(seen).toEqual(expect.arrayContaining(['core/elder', 'core/trader']));
+  });
+
+  it("refuses the shop as it was, its way in at the middle and Pell's door at a third", () => {
+    expect(agrees(3, 27 / 80)).toBe(false);
+    expect(agrees(2, 27 / 80)).toBe(true);
   });
 });

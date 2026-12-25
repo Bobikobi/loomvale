@@ -208,7 +208,7 @@ export interface Params {
    */
   gait: { run_div: number; sneak_mul: number; noise_still: number; noise_sneak: number; noise_slow_walk: number; noise_walk: number; noise_run: number };
   /** the jump and the fall (DECISIONS.md, 2026-11-22) */
-  jump: { first_minute_ms: number; up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
+  jump: { up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
   liftables: Record<string, Liftable>;
   /** Shared loose-object caps and timings (DECISIONS.md, 2026-11-22). */
   stones: { area_tiles: number; area_cap: number; return_ms: number; pile_max: number; lift_ms: number; throw_ms: number; throw_min_power: number; throw_charge_ms: number; throw_hold_ms: number };
@@ -237,6 +237,7 @@ export interface Params {
     bolt_max_tiles: number;
     throw_ms: number;
     strike_noise: number;
+    work_noise: number;
     fire_keep_day: number;
     fire_keep_night: number;
     town_keep_day: number;
@@ -247,6 +248,8 @@ export interface Params {
    */
   combat: { enabled: number; swing_quick_ms: number; swing_standard_ms: number; swing_heavy_ms: number; swing_floor_ms: number; bare_windup_ms: number; bare_base: number; tool_strike_permille: number; windup_min_ms: number; windup_max_ms: number; active_ms: number; rehit_ms: number; bite_div: number; behind_permille: number; weak_permille: number; mercy_ms: number; stun_ms: number; knockback_tiles: number; dodge_tiles: number; dodge_ms: number; dodge_cooldown_ms: number; breath_base: number; breath_per_stamina: number; breath_refill: number; breath_hold_ms: number; attack_breath: number; guard_drain: number; guard_hit_breath: number; dodge_breath: number; breath_stagger_ms: number; guard_stagger_ms: number; engage_tiles: number; leash_tiles: number; give_up_ms: number; claim_lock_ms: number; pay_per_s_mg: number };
   starting_gold_mg: number;
+  /** the one name each attribute goes by on screen */
+  attribute_names: { might: string; senses: string; agility: string; luck: string; stamina: string; spirit: string };
   /** what one attribute point adds; see the params schema */
   per_point: { might: number; senses: number; agility_pct: number; luck_permille: number; stamina: number; spirit: number };
   /** the skill tree: skill points per node size, and the character level each active slot opens at; absent, the tree is closed */

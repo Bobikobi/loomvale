@@ -1,7 +1,7 @@
 /** The crackle of a burning fire (6b): rendered once, played only while heard, and nothing left running once it is quiet. */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { Crackle, crackleBuffers } from '../../src/audio/crackle';
+import { Crackle, crackleBuffers, hissBuffers } from '../../src/audio/crackle';
 
 class FakeParam {
   value = 0;
@@ -204,5 +204,34 @@ describe('the crackle', () => {
     expect(context.sources).toHaveLength(4);
     expect(context.sources.slice(0, 2).every((s) => s.stopped !== undefined)).toBe(true);
     expect(context.sources.slice(2).every((s) => s.stopped === undefined)).toBe(true);
+  });
+});
+
+describe('the rain\'s hiss', () => {
+  test('is rendered once for a context, in two loops of its own, bounded and never silent, and is not the crackle\'s', () => {
+    const context = new FakeContext();
+    const asContext = context as unknown as BaseAudioContext;
+    const hiss = hissBuffers(asContext);
+    expect(hissBuffers(asContext)).toBe(hiss);
+    expect(context.buffersMade).toBe(2);
+    expect(hiss.map((buffer) => buffer.duration)).toEqual([2.3, 3.1]);
+    for (const buffer of hiss) {
+      let peak = 0;
+      for (const sample of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(sample));
+      expect(peak).toBeGreaterThan(0.05);
+      expect(peak).toBeLessThanOrEqual(1);
+    }
+    expect(crackleBuffers(asContext)).not.toBe(hiss);
+  });
+
+  test('the same voice machinery over its own loops: silent holds no node, a level starts two looping sources', () => {
+    const context = new FakeContext();
+    const hiss = new Crackle(context as unknown as BaseAudioContext, new FakeNode() as unknown as AudioNode, hissBuffers, 0.2);
+    hiss.set(0);
+    expect(context.sources).toHaveLength(0);
+    hiss.set(0.5);
+    expect(context.sources).toHaveLength(2);
+    expect(context.sources.map((s) => s.buffer!.duration)).toEqual([2.3, 3.1]);
+    expect(context.gains[0]!.gain.targets.at(-1)!.value).toBeCloseTo(0.1, 6);
   });
 });

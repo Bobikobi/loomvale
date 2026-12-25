@@ -7,6 +7,7 @@ export const STEP_VOICES = {
   grass: { gain: 0.052, seconds: 0.087, pitch: 100, cutoff: 1700, texture: 0.87, flutter: 0, soft: true },
   litter: { gain: 0.054, seconds: 0.105, pitch: 180, cutoff: 3600, texture: 0.92, flutter: 35, soft: true },
   wood: { gain: 0.060, seconds: 0.066, pitch: 205, cutoff: 1150, texture: 0.35, flutter: 0 },
+  water: { gain: 0.027, seconds: 0.115, pitch: 215, cutoff: 2150, texture: 0.82, flutter: 22, soft: true },
 } as const;
 
 type StepVoice = keyof typeof STEP_VOICES;
@@ -54,7 +55,7 @@ export function stepSeconds(voice: StepVoice, race = HUMAN): number {
 
 export const STEP_VOICE: Readonly<Record<GroundTag, StepVoice | 'none'>> = {
   town: 'stone', ruin: 'stone', path: 'earth', riverbank: 'earth',
-  meadow: 'grass', grove: 'litter', water: 'none', interior: 'none',
+  meadow: 'grass', grove: 'litter', water: 'water', interior: 'none',
 };
 
 const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
@@ -99,6 +100,8 @@ export function stepParams(seed: number): { pitch: number; level: number; filter
 }
 
 export const RUN_STEP_GAIN = 1.18;
+/** A sneaking step's share of the same body's walking step: almost silent. */
+export const SNEAK_STEP_LEVEL = 0.2;
 
 /** A short, damped pair of partials for the dry bone contact. */
 function boneClick(time: number, pitch: number): number {

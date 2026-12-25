@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 
 import { type Draft, DraftIndex, type DraftLine, foldIndex, parseIndex, sha256Hex } from '../src/art/drafts.js';
 import { collectLine } from '../src/art/drafts.js';
-import { readCutover, stalePagesOf, tagIssues, untaggedNewDrafts } from '../src/art/tags-check.js';
+import { readCutover, tagIssues, untaggedNewDrafts } from '../src/art/tags-check.js';
 import { findCommand, findDrafts } from '../src/art/tags-cli.js';
 import { readKitFiles, readMaps, resolveInGame, tagRecord } from '../src/art/tags-facts.js';
 import { assignGroups, hamming } from '../src/art/tags-group.js';
@@ -466,19 +466,6 @@ describe('the pages', () => {
     const b = [renderAnimMd(buildAnimIndex([...drafts].reverse(), rows)), renderAnimJson(buildAnimIndex([...drafts].reverse(), rows)), renderSummary([...drafts].reverse())];
     expect(b).toEqual(a);
   });
-
-  test('the freshness check: a page that is not what the repo makes is stale, and writing it makes it fresh', () => {
-    const root = mkdtempSync(join(scratch, 'pages-'));
-    mkdirSync(join(root, 'docs/art'), { recursive: true });
-    expect(stalePagesOf(drafts, root).sort()).toEqual(['docs/art/ANIM_INDEX.json', 'docs/art/ANIM_INDEX.md', 'docs/art/DRAFTS_SUMMARY.md']);
-    const idx = buildAnimIndex(drafts, []);
-    writeFileSync(join(root, 'docs/art/ANIM_INDEX.md'), renderAnimMd(idx));
-    writeFileSync(join(root, 'docs/art/ANIM_INDEX.json'), renderAnimJson(idx));
-    writeFileSync(join(root, 'docs/art/DRAFTS_SUMMARY.md'), renderSummary(drafts));
-    expect(stalePagesOf(drafts, root)).toEqual([]);
-    writeFileSync(join(root, 'docs/art/DRAFTS_SUMMARY.md'), 'old');
-    expect(stalePagesOf(drafts, root)).toEqual(['docs/art/DRAFTS_SUMMARY.md']);
-  });
 });
 
 describe('the entry check of pnpm check', () => {
@@ -486,15 +473,9 @@ describe('the entry check of pnpm check', () => {
     const root = mkdtempSync(join(scratch, 'entry-'));
     mkdirSync(join(root, 'tools/kit-gen'), { recursive: true });
     mkdirSync(join(root, 'tools/art'), { recursive: true });
-    mkdirSync(join(root, 'docs/art'), { recursive: true });
     const path = join(root, 'tools/kit-gen/drafts.jsonl');
     writeFileSync(path, [...first, ...later].map((d) => JSON.stringify(d)).join('\n') + '\n');
     writeFileSync(join(root, 'tools/art/tags-cutover.json'), JSON.stringify({ drafts: cutover }));
-    const live = DraftIndex.open(path).live();
-    const idx = buildAnimIndex(live, []);
-    writeFileSync(join(root, 'docs/art/ANIM_INDEX.md'), renderAnimMd(idx));
-    writeFileSync(join(root, 'docs/art/ANIM_INDEX.json'), renderAnimJson(idx));
-    writeFileSync(join(root, 'docs/art/DRAFTS_SUMMARY.md'), renderSummary(live));
     return { root, path };
   }
 
@@ -510,10 +491,7 @@ describe('the entry check of pnpm check', () => {
     expect(tagIssues(repo([old], [tagged], 1).root, undefined)).toEqual([]);
   });
 
-  test('says stale for a page that is not fresh, and nothing when there is no index', () => {
-    const { root, path } = repo([draft({ name: 'a' })], [], 1);
-    writeFileSync(join(root, 'docs/art/DRAFTS_SUMMARY.md'), 'old');
-    expect(tagIssues(root, path).map((i) => i.file)).toEqual(['docs/art/DRAFTS_SUMMARY.md']);
+  test('says nothing when there is no index', () => {
     expect(tagIssues(join(scratch, 'nowhere'))).toEqual([]);
   });
 });
@@ -522,11 +500,5 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 describe('the real repo', () => {
   test('the cutover marker is committed and readable, so the entry check is live', () => {
     expect(readCutover(root)).not.toBeNull();
-  });
-
-  test('its committed pages are fresh against its index', () => {
-    if (!existsSync(join(root, 'docs/art/ANIM_INDEX.md'))) return; // before the first generation
-    const live = DraftIndex.open().live();
-    expect(stalePagesOf(live, root)).toEqual([]);
   });
 });

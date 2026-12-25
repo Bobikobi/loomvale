@@ -5,11 +5,13 @@
  * would stand against it. Each is turned into a chain of small round feet, the very kind a trunk has (walking.ts `trunkDiscsOf`): the walker slides along the chain,
  * a tap's route and the saved-place push-out read it with the trunks, and no gap is wider than the chain's own spacing.
  */
+import { ART_PX, type Disc, trunkDiscsOf } from './walking';
+
 export interface BlockLine {
   id: string;
   /** what it is: a fence, a wall face, a heap; the jump over a low line reads `height` later */
   kind: string;
-  /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50) */
+  /** how far the thing stands up from the ground, in art px, as drawn (a knee is about 13 of her 50); 0 for the water's edge, which hides nobody */
   height: number;
   /** the polyline of the foot, in scene px */
   pts: [number, number][];
@@ -17,6 +19,12 @@ export interface BlockLine {
   closed?: boolean;
   /** the radius of each round foot of the chain, art px (default 4); the spacing along the line is the radius, so the feet overlap */
   r?: number;
+  /** the lowest row of the painted piece this line belongs to, scene px: whoever has their soles past it is drawn before the piece, whatever foot stands beside them */
+  front?: number;
+  /** a restore's id: the thing stands until that place is restored, then the line and the painted pieces named in `pieces` go together */
+  until?: string;
+  /** the ids of the painted pieces (painted-pieces.ts) that are this thing's drawing, for a line with `until` */
+  pieces?: string[];
   why?: string;
 }
 
@@ -27,6 +35,18 @@ export interface BlocksFile {
 }
 
 export const BLOCK_RADIUS = 4;
+
+/** The file as it holds once these places are restored: a thing that stood only until one of them is gone from it. */
+export function standingBlocks(file: BlocksFile | undefined, restored: readonly string[]): BlocksFile | undefined {
+  if (!file || !Array.isArray(file.lines) || !file.lines.some((l) => l.until !== undefined && restored.includes(l.until))) return file;
+  return { ...file, lines: file.lines.filter((l) => l.until === undefined || !restored.includes(l.until)) };
+}
+
+/** The ids of the painted pieces that went with the lines `standingBlocks` leaves out. */
+export function clearedPieces(file: BlocksFile | undefined, restored: readonly string[]): string[] {
+  if (!file || !Array.isArray(file.lines)) return [];
+  return file.lines.flatMap((l) => (l.until !== undefined && restored.includes(l.until) ? (l.pieces ?? []) : []));
+}
 
 /** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */
 export function chainOf(line: BlockLine): [number, number, number][] {
@@ -48,6 +68,28 @@ export function chainOf(line: BlockLine): [number, number, number][] {
 export function blockFeet(file: BlocksFile | undefined): [number, number, number][] {
   if (!file || file.format !== 'loomvale-painted-blocks/1' || !Array.isArray(file.lines)) return [];
   return file.lines.flatMap(chainOf);
+}
+
+type Feet = readonly (readonly [number, number, number])[];
+
+/** What a line's circles say of the thing beside where they stand: it hides nobody (the water's edge), or the row it sorts by. A piece sorts by the row under its lowest. */
+const marks = (line: BlockLine, y0: number): Pick<Disc, 'flat' | 'front'> => ({ ...(line.height === 0 ? { flat: true as const } : {}), ...(line.front === undefined ? {} : { front: y0 * ART_PX + line.front + 1 }) });
+
+/**
+ * The trunk discs of a painted land in the world's art pixels: its trunks' (the plate's, the woods'), then each drawn foot line's, each made once. A list made
+ * again, after a restore or when the woods arrive, holds the same disc for every foot that stays, which is what the walker patches its outline by (walking.ts `Outline.learn`).
+ */
+export function landDiscs(x0: number, y0: number) {
+  const made = new WeakMap<object, readonly Disc[]>();
+  const of = (source: object, feet: () => Feet, more: Pick<Disc, 'flat' | 'front'> = {}): readonly Disc[] => {
+    let discs = made.get(source);
+    if (!discs) made.set(source, (discs = trunkDiscsOf(feet(), x0, y0).map((d) => ({ ...d, ...more }))));
+    return discs;
+  };
+  return (file: BlocksFile | undefined, ...trunks: (readonly [source: object, feet: () => Feet])[]): Disc[] => [
+    ...trunks.flatMap(([source, feet]) => of(source, feet)),
+    ...(file && file.format === 'loomvale-painted-blocks/1' && Array.isArray(file.lines) ? file.lines.flatMap((line) => of(line, () => chainOf(line), marks(line, y0))) : []),
+  ];
 }
 
 /** The closed lines of a file as polygons in scene px: the ground inside is shut off by a line with no gate. */

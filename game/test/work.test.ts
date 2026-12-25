@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { Bundle } from '@game/kernel';
+import type { Action, Bundle, GameEvent } from '@game/kernel';
 import { Session } from '../src/session';
 import { STRIDE, SWING_MS, WIND_UP, beatAt, blowsDue, nextUnit, resourceKind, strideFrame, swingsFor, treasureKind, type WorkHands } from '../src/work';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -35,7 +35,7 @@ describe('which animation a work plays', () => {
 
 describe('the work that runs on by itself (QUARRYING 10)', () => {
   /** A node of `stock` units: each act takes one and reports its time, as the kernel does. */
-  function node(stock: number, over: Partial<{ error: string; events: string[] }> = {}): WorkHands & { taken: number; acts: number } {
+  function node(stock: number, over: { error?: string; events?: GameEvent[] } = {}): WorkHands & { taken: number; acts: number } {
     const hands = {
       taken: 0,
       acts: 0,
@@ -44,12 +44,12 @@ describe('the work that runs on by itself (QUARRYING 10)', () => {
         hands.acts += 1;
         if (over.error !== undefined) return { ok: false, error: over.error };
         hands.taken += 1;
-        return { ok: true, events: [{ e: 'busy', ms: 900 }, ...(over.events ?? []).map((e) => ({ e }))] } as never;
+        return { ok: true, events: [{ e: 'busy', verb: 'gather', ms: 900 }, ...(over.events ?? [])] };
       },
     };
     return hands;
   }
-  const action = { t: 'gather', node: 'n', at: [0, 0] } as const;
+  const action = { t: 'gather', node: 'n', at: [0, 0] } satisfies Action;
 
   test('with no input it asks for the next unit again and again until the thing runs out, and every unit stays', async () => {
     const hands = node(3);
@@ -77,8 +77,13 @@ describe('the work that runs on by itself (QUARRYING 10)', () => {
   });
 
   test('danger stops it: a bite, a fall, a predator that sees you', async () => {
-    for (const e of ['hurt', 'fall', 'seen']) {
-      const hands = node(3, { events: [e] });
+    const danger: GameEvent[] = [
+      { e: 'hurt', by: 'wolf', hp: 1 },
+      { e: 'fall', from: [0, 0], at: [1, 0], lost: [] },
+      { e: 'seen', id: 'wolf' },
+    ];
+    for (const event of danger) {
+      const hands = node(3, { events: [event] });
       expect(await nextUnit(hands, action, false)).toEqual({ kind: 'stopped' });
       // the unit that was taken before the danger is still taken
       expect(hands.taken).toBe(1);

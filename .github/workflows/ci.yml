@@ -25,8 +25,55 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A batch passes the full run on its own pull request, and its merge pushes the very same tree to develop minutes later. This job asks GitHub
+  # which merged pull request the pushed commit is, and names it in `pr` only when that pull request's required check proved this tree;
+  # every other job is then skipped and the gate below is green on its word. Anything else, a missing answer included, leaves `pr` empty: the
+  # full run. On a pull request and on main the job is skipped and takes no machine, so main always runs in full.
+  proven:
+    name: Did a pull request prove this tree
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    # a runner that is lost here costs a full run, never a red one
+    continue-on-error: true
+    outputs:
+      pr: ${{ steps.ask.outputs.pr }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          full() { echo "Full run: $1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          # gh prints the error's body when a call fails, so an answer counts only with its exit code
+          ask() { local out; if out=$(gh api "repos/$GITHUB_REPOSITORY/$1" --jq "$2"); then echo "$out"; fi; }
+          sha='^[0-9a-f]{40}$'
+          # GitHub may need a few seconds to tie a fresh merge to its pull request
+          for wait in 0 10 20; do
+            sleep "$wait"
+            read -r pr head < <(ask "commits/$SHA/pulls" '.[] | select(.merged_at != null and .merge_commit_sha == env.SHA and .base.ref == "develop") | "\(.number) \(.head.sha)"') || true
+            if [ -n "$pr" ]; then break; fi
+          done
+          [[ "$pr" =~ ^[0-9]+$ && "$head" =~ $sha ]] || full "no merged pull request was found for $SHA"
+          landed=$(ask "git/commits/$SHA" .tree.sha)
+          passed=$(ask "git/commits/$head" .tree.sha)
+          [[ "$landed" =~ $sha && "$passed" =~ $sha ]] || full "a tree of #$pr could not be read"
+          [ "$landed" = "$passed" ] || full "the tree of $SHA is not the tree of #$pr's head $head"
+          # a pull request's run plays its head merged with develop as it was then. That is the head's own tree when the head holds all of
+          # develop up to this push; a head that lacks a commit may have been played on another tree
+          behind=$(ask "compare/$BEFORE...$head" .behind_by)
+          [ "$behind" = 0 ] || full "the head of #$pr does not hold all of develop before this push (behind: ${behind:-no answer})"
+          verdict=$(ask "commits/$head/check-runs?check_name=Check,%20test,%20build%20and%20play&per_page=100" \
+            '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion')
+          [ "$verdict" = success ] || full "\"Check, test, build and play\" on #$pr's head is not green (${verdict:-no answer})"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "Proved by #$pr: its head $head has this very tree ($landed) and passed \"Check, test, build and play\" there. Nothing runs again." | tee -a "$GITHUB_STEP_SUMMARY"
+
   checks:
     name: Check schemas, content and lint
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.pr == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # the base the checks against develop compare with (tools/src/decisions/base.ts): on a pull request
@@ -94,6 +141,8 @@ jobs:
 
   bundle:
     name: Prepare the verification bundle
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.pr == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -125,6 +174,8 @@ jobs:
   unit:
     name: Test (shard ${{ matrix.shard }}/4)
     needs: bundle
+    # said out loud: the default condition reads the skipped `proven` behind the bundle and would skip this too
+    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -165,6 +216,8 @@ jobs:
   build:
     name: Check types and build
     needs: bundle
+    # said out loud: the default condition reads the skipped `proven` behind the bundle and would skip this too
+    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
     runs-on: ubuntu-24.04
     # measured on this pull request's first run (50465682601): bundle 32 s, checks 61 s, database 59 s, this job 60 s, a test shard 244-279 s
     timeout-minutes: 10
@@ -194,6 +247,8 @@ jobs:
 
   database:
     name: Test against postgres 16
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.pr == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # the game's database as it will run on the owner's box: postgres 16, its own user and database.
@@ -243,17 +298,30 @@ jobs:
   # the groups of browser tests and each one's timeout, read from game/e2e/run.ts so a group added
   # there is played here without a change to this file (plain node 24 runs it: it imports only node);
   # and whether the pull request is docs only (tools/src/docs-only.ts), in which case the browser jobs
-  # below are skipped. This job always runs, so the gate has something to read.
+  # below are skipped. This job runs whenever the full or the light run does, so the gate has something to read.
   e2e-groups:
     name: The browser test groups
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.pr == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       groups: ${{ steps.list.outputs.groups }}
       docs_only: ${{ steps.kind.outputs.docs_only }}
-      # a draft without the label full-ci: the same words as in the gate's name below (tools/test/ci-coverage.test.ts holds them equal)
-      light: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+      # true for a draft without the label full-ci; what skips the groups and what names the gate below
+      light: ${{ steps.draft.outputs.light }}
     steps:
+      # The event tells what the pull request was when it was sent. One pushed and lifted within seconds starts two runs, and the push's, which still says
+      # draft, can be the one that stays (#1716): so GitHub is asked what it is now. No answer leaves the event's word: a light run, never a false pass
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          light=$DRAFT
+          if [ "$DRAFT" = true ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .draft)" = false ]; then light=false; fi
+          echo "light=$light" | tee -a "$GITHUB_OUTPUT"
       # two commits: on a pull request the checkout is the merge commit and HEAD^1 is the tip of the base
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -293,7 +361,7 @@ jobs:
     name: Play in Chrome (${{ matrix.group }})
     needs: e2e-groups
     # nothing the game builds or plays changed in a docs-only pull request, and a draft will be pushed again: skipped, and the gate below says so
-    if: needs.e2e-groups.outputs.docs_only != 'true' && needs.e2e-groups.outputs.light != 'true'
+    if: ${{ !cancelled() && needs.e2e-groups.result == 'success' && needs.e2e-groups.outputs.docs_only != 'true' && needs.e2e-groups.outputs.light != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.minutes }}
     strategy:
@@ -371,11 +439,12 @@ jobs:
   # the required check, by this exact name: branch protection on main and develop and the landing
   # scripts read it. Green only when every job above passed; a failed, skipped or cancelled one fails it.
   # The two exceptions: on a docs-only pull request and on a draft the browser jobs must be skipped (and then only they are).
+  # On a push to develop whose tree a pull request proved (job "proven" names it) every other job must be skipped.
   # A draft's gate has another name, so its green never stands on a head as the required check: once the draft is lifted
-  # GitHub waits for a check that only a full run reports. Read from the event, so the name is right while the job still waits.
+  # GitHub waits for a check that only a full run reports.
   verify:
-    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'Draft - check, test and build (not played)' || 'Check, test, build and play' }}
-    needs: [checks, bundle, unit, build, database, e2e-groups, e2e]
+    name: ${{ needs.e2e-groups.outputs.light == 'true' && 'Draft - check, test and build (not played)' || 'Check, test, build and play' }}
+    needs: [proven, checks, bundle, unit, build, database, e2e-groups, e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -386,9 +455,15 @@ jobs:
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$NEEDS" | jq -e '
-            .["e2e-groups"].outputs.docs_only as $docs
-            | .["e2e-groups"].outputs.light as $light
-            | ($docs == "true" or $docs == "false") and ($light == "true" or $light == "false")
-              and (del(.e2e) | all(.[]; .result == "success"))
-              and .e2e.result == (if $docs == "true" or $light == "true" then "skipped" else "success" end)
+            (.proven.outputs.pr // "") as $pr
+            | .proven.result as $asked
+            | del(.proven)
+            | if $pr != "" then ($pr | test("^[0-9]+$")) and $asked == "success" and all(.[]; .result == "skipped")
+              else
+                .["e2e-groups"].outputs.docs_only as $docs
+                | .["e2e-groups"].outputs.light as $light
+                | ($docs == "true" or $docs == "false") and ($light == "true" or $light == "false")
+                  and (del(.e2e) | all(.[]; .result == "success"))
+                  and .e2e.result == (if $docs == "true" or $light == "true" then "skipped" else "success" end)
+              end
           ' > /dev/null

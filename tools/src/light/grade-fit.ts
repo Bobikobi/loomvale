@@ -94,7 +94,7 @@ const HI = [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 1.8, 1, 1.6, 0.15, 0.15
 const START = [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0];
 
 export function rowOf(p: readonly number[], k = 1): GradeRow {
-  return { k, mat: p.slice(0, 9), gamma: p[9]!, contrast: p[10]!, sat: p[11]!, shadow: [p[12]!, p[13]!, p[14]!], light: [p[15]!, p[16]!, p[17]!], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1] };
+  return { k, mat: p.slice(0, 9), gamma: p[9]!, contrast: p[10]!, sat: p[11]!, shadow: [p[12]!, p[13]!, p[14]!], light: [p[15]!, p[16]!, p[17]!], pool: 0, hue: [0, 0, 0], chroma: [1, 1, 1], water: [0, 0, 1, 200, 0], own: 1 };
 }
 
 /** Least squares of the grade on pairs of colours (engine, target), Adam on finite differences, a small pull toward START. */
@@ -185,7 +185,7 @@ function main(): void {
   writeFileSync(join(outDir, `${name}.grade.json`), JSON.stringify(grade, null, 1));
   const grid = cells.map((c) => ({ dE: round(c.dE / Math.max(1, c.n), 2), dL: round(c.dL / Math.max(1, c.n), 2), dC: round(c.dC / Math.max(1, c.n), 2) }));
   writeFileSync(join(outDir, `${name}.report.json`), JSON.stringify({ engine: enginePath, target: targetPath, blur: radius, samples: pairs.length, mse: round(mse, 6), dE_before: round(b0 / n, 2), dE_after: round(a0 / n, 2), pool_radius: GRADE_POOL.radius, grid_8x4_row_major: grid, note: 'dE on the blurred pair; the grid is what the grade could not take, lightness (dL) and colour (dC) apart' }, null, 1));
-  console.log(`grade standard: threshold ${std.threshold} on ${std.scorer}, ${std.liked.length} liked and ${std.must_fail.length} rejected examples, recipe ${std.default_recipe_row ?? 'none'}`);
+  console.log(`grade standard: threshold ${std.threshold} on ${std.scorer}, ${std.liked.length} liked and ${std.must_fail.length} rejected examples, recipe ${std.default_recipe === null ? 'none' : 'set'}`);
   console.log(`${name}: dE ${round(b0 / n, 2)} -> ${round(a0 / n, 2)} on ${n} px (${pairs.length} samples), grade -> ${join(outDir, `${name}.grade.json`)}`);
   void IDENTITY_GRADE;
 }

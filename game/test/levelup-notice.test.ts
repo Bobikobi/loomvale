@@ -1,65 +1,14 @@
-import { type Bundle } from '@game/kernel';
+import { type Action, type Bundle } from '@game/kernel';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { Controls, WALK_TOGGLE_KEY } from '../src/input';
 import { Session } from '../src/session';
 import { UI } from '../src/ui/ui';
+import { MiniElement, MiniNode } from './helpers/mini-dom';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
 vi.mock('../src/ui/touch', () => ({ mountTouch: () => {} }));
-
-// A small DOM like the settings window tests use, with the element tree and event handlers kept intact.
-class MiniNode extends EventTarget {
-  children: MiniNode[] = [];
-  parent?: MiniNode;
-  constructor(private ownText = '') { super(); }
-  get textContent(): string { return this.ownText + this.children.map((node) => node.textContent).join(''); }
-  set textContent(text: string) { this.ownText = text; this.replaceChildren(); }
-  append(...nodes: (MiniNode | string)[]): void {
-    for (const child of nodes) {
-      const node = typeof child === 'string' ? new MiniNode(child) : child;
-      node.remove();
-      node.parent = this;
-      this.children.push(node);
-    }
-  }
-  replaceChildren(...nodes: (MiniNode | string)[]): void {
-    for (const node of [...this.children]) node.remove();
-    this.append(...nodes);
-  }
-  remove(): void {
-    const parent = this.parent;
-    if (!parent) return;
-    parent.children.splice(parent.children.indexOf(this), 1);
-    this.parent = undefined;
-  }
-  elements(): MiniElement[] {
-    return this.children.flatMap((node) => node instanceof MiniElement ? [node, ...node.elements()] : node.elements());
-  }
-}
-
-class MiniElement extends MiniNode {
-  className = '';
-  style = {};
-  dataset = {};
-  attributes: Record<string, string> = {};
-  get hidden(): boolean { return 'hidden' in this.attributes; }
-  set hidden(value: boolean) { if (value) this.setAttribute('hidden', ''); else delete this.attributes.hidden; }
-  classList = {
-    contains: (name: string) => this.className.split(' ').includes(name),
-    add: (name: string) => { if (!this.classList.contains(name)) this.className = `${this.className} ${name}`.trim(); },
-    remove: (name: string) => { this.className = this.className.split(' ').filter((part) => part !== name).join(' '); },
-    toggle: (name: string, on: boolean) => { if (on) this.classList.add(name); else this.classList.remove(name); },
-  };
-  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
-  querySelector(selector: string): MiniElement | undefined {
-    const classes = selector.match(/\.[\w-]+/g) ?? [];
-    return this.elements().find((el) => classes.every((name) => el.classList.contains(name.slice(1))));
-  }
-  focus(): void {}
-  click(): void { this.dispatchEvent(new Event('click')); }
-}
 
 let bundle: Bundle;
 beforeAll(() => { bundle = loadBundle(); });
@@ -89,7 +38,7 @@ async function setup() {
   ui.worldReady();
   await Promise.resolve();
   const session = Session.fresh(bundle, 0);
-  const start = session.act({ t: 'start', race: 'core/elf' });
+  const start = session.act({ t: 'start', race: 'core/elf', name: '' });
   if (!start.ok) throw new Error(start.error);
   ui.begin(session);
 
@@ -167,4 +116,112 @@ it('shows the slow walk HUD chip only while the keyboard toggle is on', async ()
   app.controls.setPaused(false);
   game.key(`Key${WALK_TOGGLE_KEY}`);
   expect(cue.hidden).toBe(true);
+});
+
+const word = (game: Awaited<ReturnType<typeof setup>>) => game.root.elements().filter((el) => el.classList.contains('banner') && el.classList.contains('level'));
+const box = () => ({ el: new MiniElement() as unknown as HTMLElement });
+
+it('a level\'s word never stands over a window: it steps aside when one opens and stands again when it closes', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  expect(word(game)).toHaveLength(1);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('2!');
+  // it is shown once more, not for ever
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(word(game)).toHaveLength(0);
+});
+
+it('two levels in one beat show one word, the last, and a window clears it', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  game.levelUp(3);
+  expect(word(game)).toHaveLength(1);
+  expect(word(game)[0]?.textContent).toContain('3!');
+  game.ui.push(box());
+  expect(word(game)).toHaveLength(0);
+});
+
+it('what is earned in a window waits for the last window to close, one of a kind', async () => {
+  const game = await setup();
+  const [first, second] = [box(), box()];
+  const shown: string[] = [];
+  game.ui.push(first);
+  game.ui.whenClear('earned', () => shown.push('a'));
+  game.ui.whenClear('earned', () => shown.push('b'));
+  game.levelUp(2);
+  expect(word(game)).toHaveLength(0);
+  // the next box of the same beat opens at once
+  game.ui.pop(first);
+  game.ui.push(second);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(shown).toEqual([]);
+  game.ui.pop(second);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(shown).toEqual(['b']);
+  expect(word(game)).toHaveLength(1);
+  game.ui.whenClear('earned', () => shown.push('now'));
+  expect(shown).toEqual(['b', 'now']);
+});
+
+it('a level\'s word that had most of its time is not said again after the window', async () => {
+  const game = await setup();
+  game.levelUp(2);
+  await vi.advanceTimersByTimeAsync(2000);
+  const layer = box();
+  game.ui.push(layer);
+  expect(word(game)).toHaveLength(0);
+  game.ui.pop(layer);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(word(game)).toHaveLength(0);
+});
+
+it('the HUD shows a unit\'s level and its things once the work lands, and never takes them back', async () => {
+  const { root, session } = await setup();
+  const p = session.state.player;
+  for (const [id, profession] of Object.entries(bundle.professions)) p.xp[id] = profession.xp_levels[0]! * 1000 - 1;
+  const hud = () => [root.elements().find((el) => el.attributes.title === 'Character level')!, root.querySelector('.load-count')!].map((el) => el.textContent);
+  const action = Object.entries(bundle.instances).filter(([, i]) => i.kind === 'resource').flatMap(([node, i]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ t: 'gather' as const, node, at: [i.x + dx!, i.y + dy!] as [number, number] })))
+    .find((a) => { p.at = a.at; return session.check(a) === undefined; })!;
+  session.pos = [...action.at];
+  await vi.advanceTimersByTimeAsync(600); // the HUD's own clock redraws it twice a second
+  const before = hud();
+  expect(session.act(action).ok).toBe(true);
+  await vi.advanceTimersByTimeAsync(600);
+  expect(session.busy).toBe(true);
+  expect(hud()).toEqual(before);
+  session.cancelWork();
+  expect(hud()).toEqual(before);
+  expect(session.act(action).ok).toBe(true);
+  while (session.busy) session.advance(100);
+  session.advance(100);
+  expect(hud()[0]).not.toBe(before[0]);
+  expect(hud()[1]).not.toBe(before[1]);
+});
+
+it('the logs of a fire stay in the bag until it stands, for a step away takes them back; what no step takes back, a thrown stone, is gone at once', async () => {
+  const { session } = await setup();
+  const p = session.state.player;
+  p.bag['core/log'] = 2;
+  const spots = Array.from({ length: bundle.map.width * bundle.map.height }, (_, i) => [i % bundle.map.width, Math.floor(i / bundle.map.width)] as [number, number]);
+  const action = spots.map(([x, y]) => ({ t: 'kindle' as const, fire: [x, y + 1] as [number, number], at: [x, y] as [number, number] }))
+    .find((a) => { p.at = a.at; return session.check(a) === undefined; })!;
+  session.pos = [...action.at];
+  expect(session.act(action).ok).toBe(true);
+  expect(session.busy).toBe(true);
+  expect(session.shown.player.bag['core/log']).toBe(2);
+  session.state.player.busyUntil = session.tick;
+  expect(session.shown.player.bag['core/log'] ?? 0).toBe(0);
+  session.state.player.bag['core/stone'] = 1;
+  expect(session.act({ t: 'throw', at: [...action.at], aim: [action.at[0], action.at[1] - 3], kind: 'core/stone' } as Action).ok).toBe(true);
+  expect(session.busy).toBe(true);
+  expect(session.shown).toBe(session.state);
+  expect(session.shown.player.bag['core/stone'] ?? 0).toBe(0);
 });

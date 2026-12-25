@@ -1,7 +1,8 @@
 /** One build marker a camp slot: three pieces share the workshop's tile, and only the one a player can build on it now shows. */
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { type Bundle, campTile } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { app } from '../src/app';
 import { campMarkers } from '../src/camp-markers';
 import { World3D } from '../src/play3d/world3d';
 import { WorldScene } from '../src/scenes/world';
@@ -30,12 +31,14 @@ function pixelDoor(camp: string[]): { built: string[]; pulsing: string[] } {
   const pulsing: string[] = [];
   const art = new Map(Object.keys(b.camps).map((id) => [id, { id, setAlpha: (a: number) => alpha.set(id, a), setFrame() {} }]));
   const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
-    b, session: session(camp), restoreArt: new Map(), campArt: art, campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
+    b, session: session(camp), restoreArt: new Map(), campArt: art, ringFires: new Map(), campCycles: new Map(), embers: new Map(), campLit: new Set(), campGlows: new Map(), campLights: new Map(),
     tweens: {
       killTweensOf() {},
-      add: (t: { targets: { id: string }; alpha: number }) => {
-        expect([alpha.get(t.targets.id), t.alpha], 'the look of the marker').toEqual([0.3, 0.6]);
-        pulsing.push(t.targets.id);
+      add: (t: { targets: { id: string }[]; alpha: number }) => {
+        for (const { id } of t.targets) {
+          expect([alpha.get(id), t.alpha], 'the look of the marker').toEqual([0.3, 0.6]);
+          pulsing.push(id);
+        }
       },
     },
     refreshNodes() {}, refreshFires() {}, refreshGlints() {},
@@ -88,6 +91,56 @@ test('every slot of the bundle shows one marker while it is empty, the fire amon
   for (const ids of [[...campMarkers(b.camps, [])], pixelDoor([]).pulsing, (await door3d([])).marked]) {
     expect(ids.map((id) => b.camps[id]!.slot).sort()).toEqual(slots);
   }
+});
+
+describe('the camp fire in a ring the land paints whole', () => {
+  const FIRE = 'core/campfire';
+  /** A picture that remembers its opacity and whether a tween runs on it. */
+  const pic = () => ({ alpha: 1, tween: false, setAlpha(a: number) { this.alpha = a; return this; }, setFrame() {} });
+  function scene(ringed: boolean) {
+    const kit = pic();
+    const mark = pic();
+    const markLogs = pic();
+    const camp: string[] = [];
+    const stepsAside: boolean[] = [];
+    app.painted = { placesRestored() {}, hearthBuilt: (v: boolean) => stepsAside.push(v) } as never;
+    const world = Object.assign(Object.create(WorldScene.prototype) as { refresh(): void }, {
+      b, session: session(camp), restoreArt: new Map(), campArt: new Map([[FIRE, kit]]), ringFires: new Map(ringed ? [[FIRE, { spr: mark, markLogs }]] : []), campCycles: new Map(), embers: new Map(),
+      campLit: new Set(), campGlows: new Map(), campLights: new Map(),
+      tweens: { killTweensOf: (ts: { tween: boolean }[]) => { for (const t of ts) t.tween = false; }, add: (o: { targets: { tween: boolean }[] }) => { for (const t of o.targets) t.tween = true; } },
+      refreshNodes() {}, refreshFires() {}, refreshGlints() {},
+      piles: { refresh() {} }, stones: { refresh() {} }, carcasses: { refresh() {} }, packs: { refresh() {} },
+    });
+    return { world, kit, mark, markLogs, camp, stepsAside };
+  }
+  afterEach(() => {
+    delete app.painted;
+  });
+
+  test('the mark is logs and flame, pulsing, and the kit\'s fire with its own stones is never seen, built or not', () => {
+    const { world, kit, mark, markLogs, camp, stepsAside } = scene(true);
+    kit.alpha = 0; // as buildCamp lays it
+    world.refresh();
+    expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0.3, true, 0, false]);
+    // the mark's logs lie under the ring's stones and its flame over them: two pictures that pulse as one
+    expect([markLogs.alpha, markLogs.tween]).toEqual([0.3, true]);
+    camp.push(FIRE);
+    world.refresh();
+    expect([mark.alpha, mark.tween, kit.alpha, kit.tween]).toEqual([0, false, 0, false]);
+    expect([markLogs.alpha, markLogs.tween]).toEqual([0, false]);
+    // the painted ring stays under it
+    expect(stepsAside).toEqual([false, false]);
+  });
+
+  test('on a land with another ring the kit\'s fire is the mark and the fire, and the painted ring steps aside', () => {
+    const { world, kit, camp, stepsAside } = scene(false);
+    world.refresh();
+    expect([kit.alpha, kit.tween]).toEqual([0.3, true]);
+    camp.push(FIRE);
+    world.refresh();
+    expect([kit.alpha, kit.tween]).toEqual([1, false]);
+    expect(stepsAside).toEqual([false, true]);
+  });
 });
 
 test('of two first pieces in a slot the lower tier shows, then the lower id; an upgrade alone shows nothing', () => {

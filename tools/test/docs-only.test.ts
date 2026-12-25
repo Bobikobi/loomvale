@@ -19,6 +19,7 @@ describe('a file that is prose', () => {
 describe('a docs-only pull request', () => {
   it('changes only prose', () => {
     expect(isDocsOnly(['docs/art/DRAWERS.md', 'DECISIONS.md', 'tools/kit-gen/ground-32.json'])).toBe(true);
+    expect(isDocsOnly(['decisions/2026-12-22-one-entry-one-file.md'])).toBe(true);
   });
 
   it('is not one when a single file is code, however many are prose', () => {

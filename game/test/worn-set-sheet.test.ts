@@ -4,13 +4,17 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle } from '@game/kernel';
+import { newState, type Bundle } from '@game/kernel';
 import { setSheetsOn, wornSetSheet } from '../src/walking';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 const BARE = 'core/base-kit:chars/human_down';
 const SET = 'core/base-kit:chars/human_reed-walker_down';
-const state = (worn: Record<string, string>) => ({ player: { worn } }) as never;
+function state(worn: Record<string, string>) {
+  const playerState = newState(bundle, 0);
+  playerState.player.worn = worn;
+  return playerState;
+}
 const ON = '?sets=1';
 const has = (...keys: string[]) => (k: string) => keys.includes(k);
 
@@ -36,7 +40,7 @@ describe('wornSetSheet (switch on)', () => {
   test('the whole set worn: the set sheet of the same race and view', () => {
     const worn = { head: 'core/reed-hat', feet: 'core/reed-sandals' };
     expect(wornSetSheet(bundle, state(worn), BARE, has(BARE, SET), ON)).toBe(SET);
-    expect(wornSetSheet(bundle, state(worn), BARE.replace('_down', '_up'), has(SET.replace('_down', '_up'), ON))).toBe(BARE.replace('_down', '_up'));
+    expect(wornSetSheet(bundle, state(worn), BARE.replace('_down', '_up'), has(SET.replace('_down', '_up')), ON)).toBe(BARE.replace('_down', '_up'));
   });
   test('one piece, or none: the bare figure', () => {
     expect(wornSetSheet(bundle, state({ head: 'core/reed-hat' }), BARE, has(BARE, SET), ON)).toBe(BARE);

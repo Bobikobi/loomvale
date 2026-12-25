@@ -1,17 +1,15 @@
 /**
  * A generated page that nobody regenerated is a lie that looks like a fact: develop carried a stale VALLEY_INVENTORY and nothing caught it
  * (15.12). Each generated page is rebuilt here in memory from the content and compared with the committed file; a difference fails and names
- * the first rows that differ. Pages covered: VALLEY_INVENTORY (.md, .json), VALLEY_ANGLES (.md, .json), and ANIM_INDEX / DRAFTS_SUMMARY
- * through the drafts pages check (`pnpm art:drafts pages --check`, the same function). HUNT_LADDER has its own test.
- * Fix: run the command the page's first lines name (`pnpm valley:inventory`, `pnpm valley:angles`, `pnpm art:drafts pages`) and commit.
+ * the first rows that differ. Pages covered: VALLEY_INVENTORY (.md, .json), VALLEY_ANGLES (.md, .json).
+ * HUNT_LADDER has its own test.
+ * Fix: run the command the page's first lines name (`pnpm valley:inventory`, `pnpm valley:angles`) and commit.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { buildAngles, JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD, renderJson as anglesJson, renderMarkdown as anglesMd } from '../src/angles/valley-angles';
-import { INDEX_PATH } from '../src/art/drafts';
-import { stalePages } from '../src/art/tags-check';
 import { runCheck } from '../src/check';
 import { REPO_ROOT } from '../src/load';
 import { buildInventory, JSON_PATH as INV_JSON, MD_PATH as INV_MD, renderJson as invJson, renderMarkdown as invMd } from '../src/valley-inventory';
@@ -56,10 +54,5 @@ describe('generated pages are fresh', () => {
     const x = buildAngles(result.assembled);
     expect(stale(ANGLES_MD, anglesMd(x), 'pnpm valley:angles')).toBe('');
     expect(stale(ANGLES_JSON, anglesJson(x), 'pnpm valley:angles')).toBe('');
-  });
-
-  test('ANIM_INDEX and DRAFTS_SUMMARY', () => {
-    if (!existsSync(INDEX_PATH)) return;
-    expect(stalePages(INDEX_PATH)).toEqual([]);
   });
 });

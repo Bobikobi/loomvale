@@ -81,12 +81,13 @@ export function huntingNearby(b: Bundle, s: PublicState, tick: number, at: Tile,
   return target;
 }
 
-export function questTargets(b: Bundle, s: PublicState, tick: number): Target[] {
+/** `homeOf` names the door of a giver who is at home now (home-hours.ts), so a finished task points at the door and not at the empty place; the 3D door has no rooms and leaves it out. */
+export function questTargets(b: Bundle, s: PublicState, tick: number, homeOf?: (npcId: string) => readonly [number, number] | undefined): Target[] {
   const main = activeQuests(b, s)[0];
   if (!main) return [];
   const q = b.quests[main]!;
   if (readyToHandIn(b, s, main, tick) && q.giver) {
-    const t = npcTile(b, q.giver);
+    const t = homeOf?.(q.giver) ?? npcTile(b, q.giver);
     return t ? [{ x: t[0], y: t[1], h: heightOf(b, b.npcs[q.giver]?.sprite, 24) }] : [];
   }
   const i = questSteps(b, s, main, tick).findIndex((st) => !st.done);

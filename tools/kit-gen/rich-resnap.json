@@ -1,5 +1,5 @@
 {
-  "note": "The five rich-style picks of 2026-10-21 (docs/art/frames/rich/: tree_autumn c3, stone_bridge c2, bench c1, signpost c3, mushrooms c3) imported again onto the shared ramps of palette v2 instead of the experimental 92-colour list, ramps per sprite by material. No new drawing: seed .scratch/kit-gen/rich-resnap/ with those runs' manifest lines and raw images, put the outside crops under .scratch/outside2/ (ignored by git), then pnpm kit:gen tools/kit-gen/rich-resnap.json --reimport. Nothing goes into content/.",
+  "note": "The five rich-style picks of 2026-10-21 (their frames are in the private record repo: tree_autumn c3, stone_bridge c2, bench c1, signpost c3, mushrooms c3) imported again onto the shared ramps of palette v2 instead of the experimental 92-colour list, ramps per sprite by material. No new drawing: seed .scratch/kit-gen/rich-resnap/ with those runs' manifest lines and raw images, put the outside crops under .scratch/outside2/ (ignored by git), then pnpm kit:gen tools/kit-gen/rich-resnap.json --reimport. Nothing goes into content/.",
   "entries": [
     {
       "name": "tree_autumn",

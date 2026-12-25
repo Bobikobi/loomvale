@@ -3,12 +3,14 @@ import { describe, expect, test } from 'vitest';
 
 import { INK_HEX, applyInk, inkShare, inkSprites, outlineReader } from '../src/kit/ink.js';
 import { CORE_PALETTE, hexToRgb } from '../src/kit/palette.js';
-import { INK_MIN_SHARE, checkInk } from '../src/ink-check.js';
+import { INK_MIN_SHARE, TOWNSFOLK, checkInk } from '../src/ink-check.js';
 import type { Assembled } from '../src/assemble.js';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { readPng } from '../src/pngcache.js';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const GREEN: readonly number[] = [76, 154, 63, 255];
 const INK = hexToRgb(INK_HEX);
@@ -170,5 +172,47 @@ describe('the ink share is worked out once per picture', () => {
     expect(bad[0]!.level).toBe('error');
     expect(checkInk(kitIn(dir, inked))).toEqual([]);
     expect(checkInk(kitIn(dir, green))).toEqual(bad);
+  });
+});
+
+describe('the townspeople carry the ink edge (owner, 20.12.2026 20:27)', () => {
+  const FIX = new URL('./fixtures/townsfolk-soft/', import.meta.url).pathname;
+  // the soft copies of the production cut, one cell each: Maru front, Pell side, Wenna front (before the ink pass)
+  const SOFT = ['maru_idle_front', 'pell_idle_left', 'wenna_idle_front'];
+  const kitOf = (name: string, file: Buffer, density: 1 | 4 = 4): Assembled => {
+    const dir = mkdtempSync(join(tmpdir(), 'ink-town-'));
+    writeFileSync(join(dir, 'x.png'), file);
+    return { kits: { core: { dir, rel: '', sprites: { [name]: { file: 'x.png', w: 128, h: 128, frames: 1, density } } } } } as unknown as Assembled;
+  };
+
+  test('their handles are named', () => {
+    expect(TOWNSFOLK).toEqual(expect.arrayContaining(['maru', 'pell', 'wenna']));
+  });
+
+  test.each(SOFT)('the soft copy of %s fails the check and its inked copy passes', (id) => {
+    const soft = readFileSync(join(FIX, `${id}.png`));
+    const bad = checkInk(kitOf(`chars/${id}`, soft));
+    expect(bad).toHaveLength(1);
+    expect(bad[0]!.level).toBe('error');
+    expect(bad[0]!.where).toContain(`chars/${id}`);
+    expect(checkInk(kitOf(`chars/${id}`, applyInk(soft, 128, 128)))).toEqual([]);
+  });
+
+  test('a townsperson sheet below density 4 is an error, not a 16 px warning', () => {
+    const inked = applyInk(readFileSync(join(FIX, 'maru_idle_front.png')), 128, 128);
+    const errs = checkInk(kitOf('chars/wenna_walk_front', inked, 1)).filter((i) => i.level === 'error');
+    expect(errs).toHaveLength(1);
+    expect(errs[0]!.message).toContain('density 4');
+    expect(checkInk(kitOf('chars/ketil_walk_front', inked, 1)).filter((i) => i.level === 'error')).toEqual([]);
+  });
+});
+
+describe('the kit:ink command', () => {
+  test('stops without a kit folder, says the folder form and touches nothing', () => {
+    const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'kit', 'ink.ts');
+    const run = spawnSync(process.execPath, ['--import', 'tsx', cli], { encoding: 'utf8' });
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('pnpm kit:ink content/kit/<your-handle>');
+    expect(run.stdout).toBe('');
   });
 });

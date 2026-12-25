@@ -66,7 +66,10 @@ function scene(at: Tile) {
       return r;
     },
   };
-  const layer = new StoneLayer({} as never, base, 0);
+  // the shadow layer as the stone layer uses it: which pictures cast now
+  const casting = new Set<unknown>();
+  const cast = { add: (img: unknown) => casting.add(img), remove: (img: unknown) => casting.delete(img) };
+  const layer = new StoneLayer({} as never, base, 0, cast as never);
   const world = Object.assign(Object.create(WorldScene.prototype) as Pick<WorldScene, 'liftStone' | 'setDownStone'>, {
     b: base, session, stones: layer, room: null, falling: false, hop: null, hopAsked: false, lifting: false,
     canControl: () => true, playClip: vi.fn(), faceFrame, body: { moving: false },
@@ -80,7 +83,9 @@ function scene(at: Tile) {
   };
   /** what the game's next frames run before the 250 ms timer: a promise tick, no timer */
   const settle = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
-  return { world, session, drawn, settle, faceFrame };
+  /** the pictures lying on the ground, and those of them that cast: always the same ones */
+  const lying = (): unknown[] => [...(layer as unknown as { shown: Map<string, { images: unknown[] }> }).shown.values()].flatMap((v) => v.images);
+  return { world, session, drawn, settle, faceFrame, layer, casting, lying };
 }
 
 describe('the stone layer follows an accepted act at once', () => {
@@ -109,5 +114,37 @@ describe('the stone layer follows an accepted act at once', () => {
     expect(toasts, 'the set-down is accepted').toEqual([]);
     expect(drawn(), 'the frame after the set-down is accepted').toBeGreaterThan(0);
     expect(faceFrame, 'the figure leaves the carry pose on the same frame the stone lies (else two stones: one on the ground, one over her head)').toHaveBeenCalled();
+  });
+
+  test('a lifted stone takes its shade with it, a stone set down gets one, and the shadow layer is touched only when a stone changes', async () => {
+    const at: Tile = [20, 15];
+    const { session, layer, casting, lying } = scene(at);
+    const same = (): void => expect([...casting].sort()).toEqual(lying().sort());
+    same();
+    expect(casting.size).toBeGreaterThan(1);
+    const [all, made] = [casting.size, layer.castChanges];
+    for (let i = 0; i < 50; i++) {
+      layer.refresh(session.state, session.tick);
+      layer.frame(i * 16);
+    }
+    expect(layer.castChanges, 'fifty frames with no stone changed').toBe(made);
+    expect((await session.act({ t: 'lift', kind: ARMS_STONE_KIND, at })).ok).toBe(true);
+    layer.refresh(session.state, session.tick);
+    expect(casting.size).toBe(all - 1);
+    same();
+    expect(layer.castChanges).toBe(made + 1);
+    layer.destroy();
+    expect(casting.size, 'a scene that leaves').toBe(0);
+  });
+
+  test('a stone held back from its tile while it flies or rolls has no shade there, and gets it when it is seen to land', () => {
+    const at: Tile = [20, 15];
+    const { layer, casting, lying } = scene(at);
+    const all = casting.size;
+    layer.hold(at.join(','), ARMS_STONE_KIND, 0, 500);
+    expect(casting.size).toBe(all - 1);
+    layer.frame(501);
+    expect(casting.size).toBe(all);
+    expect(lying()).toHaveLength(all);
   });
 });

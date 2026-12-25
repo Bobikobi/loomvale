@@ -11,7 +11,7 @@ import type { LoopClient } from '../../src/loop/github';
 import type { PullRequest } from '../../src/loop/types';
 
 const recorded = JSON.parse(readFileSync(join(import.meta.dirname, '../fixtures/hub/pulls.json'), 'utf8')) as { open: PullRequest[]; closed: PullRequest[] };
-const REPO = 'Bobikobi/GAME';
+const REPO = 'Bobikobi/loomvale';
 const TEAM = new Set(['bobikobi']);
 
 /** GitHub as it answered, but sloppier: every pull-request query gets the open and the closed ones together. */

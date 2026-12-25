@@ -1,0 +1,4 @@
+## 2026-12-23 ✅ The rows of 20:30 and 21:30 are fitted again on today's valley: the picked look's colours at the lightness the hour had
+
+The two rows were fitted on an older map and lamps. Each is fitted again on an ungraded frame of the town door with today's lamps, at the row's own `k`, to the picked look dimmed until its mean lightness is the hour's own: a fit to the look as it stands made 20:30 lighter than 20:00 (mean Lab L 30.4 against 23.0), and a night does not brighten. On the ground the change from 20:00 to 20:30 falls from 11.5 to 8.7 (mean Lab distance), and the distance to the look from 150 to 51 at 20:30 and from 100 to 48 at 21:30 (the fit's cost). The row of 20:00 stays, and so does the water's band at 21:30; at 20:30 the band turns the water 5 degrees further, because on the way from 19:30 it went greener than at either end.
+**Retry when:** the lamps' light or the town's map changes. Model: Claude Opus 5.6.

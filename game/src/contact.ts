@@ -4,6 +4,8 @@
  * No Phaser here, so the rules are tested alone (test/contact.test.ts).
  */
 
+import type { Sill } from './walking';
+
 /**
  * The painted lands' camera (figure presence, owner 11.11: zoom 3 stays, zoom 4 dropped): screen pixels per art pixel.
  * The one named number; the camera zoom is `ART_PX_WORLD * this` (a whole number, so every art pixel is a whole block of screen pixels).
@@ -65,8 +67,14 @@ export const isBodyPath = (path: string): boolean => /^chars\/(human|elf|skeleto
 /** Whether a kit path is a creature (`creatures/roe_walk`): the animals take `BODY_ART_PX` too, so each keeps its size beside her (the manager's ruling of 16.12: the 06.12 ratio back, x0.746). */
 export const isCreaturePath = (path: string): boolean => /^creatures\//.test(path);
 
+/** The town's people who play sheets of their own, by the handle their sheets are named with (`chars/<handle>_idle_front`): the one list the factor (object-sizes.ts `TOWN_PEOPLE`) and the smooth draw follow. */
+export const TOWN_PERSON_HANDLES = ['maru', 'wenna', 'ketil', 'pell'] as const;
+
+/** Whether a kit path is a sheet of a town person drawn on their own (townsfolk.ts: `chars/maru_idle_front`, `chars/pell_show_front`, `chars/wenna_walk_left`); its factor is `townPersonFactor`. */
+export const isTownPersonPath = (path: string): boolean => new RegExp(`^chars/(${TOWN_PERSON_HANDLES.join('|')})_`).test(path);
+
 /** Whether a kit path is a figure the owner's pick of 16.12 12:4x ("3", full resolution) draws smooth at the screen's pixels: a person's body, a creature, the elder and the trader (and their blink). */
-export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
+export const isFigurePath = (path: string): boolean => isBodyPath(path) || isCreaturePath(path) || isTownPersonPath(path) || /^chars\/(elder|trader)(_blink)?$/.test(path);
 
 /**
  * A find lying on the ground (fallen fruit, a half-buried find, what was dropped or put down) is drawn at most this share of the berry bush's width (the manager, 07.12: with the kit one to one a
@@ -158,6 +166,21 @@ export function bottomRow(f: number, w: number, h: number, alphaAt: (f: number, 
   return -1;
 }
 
+/** the highest opaque row of one frame (-1 when it is empty) */
+export function topRow(f: number, w: number, h: number, alphaAt: (f: number, x: number, y: number) => number): number {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alphaAt(f, x, y) > 32) return y;
+  return -1;
+}
+
+/**
+ * How a sheet is drawn so that its standing figure is `tall` high with its soles on the sprite's point: the scale of a sheet row and the origin's share of the frame. The sheets
+ * draw the same person at different heights (a race, a worn set), so one number for all of them made a figure grow or shrink as it stopped. undefined for an empty frame.
+ */
+export function standTall(rows: { top: number; bottom: number; h: number }, tall: number): { scale: number; origin: number } | undefined {
+  if (rows.top < 0) return undefined;
+  return { scale: tall / (rows.bottom - rows.top + 1), origin: (rows.bottom + SOLE_BELOW_BOTTOM) / rows.h };
+}
+
 /**
  * Where the drawn feet are across a frame: for each frame the middle of the opaque columns in its lowest three opaque rows, the median over
  * the frames, in art pixels from the frame's middle (negative = left). `alphaAt(frame, x, y)` reads one pixel of one frame.
@@ -174,7 +197,7 @@ export function feetOffset(frames: number, w: number, h: number, alphaAt: (f: nu
   return median(mids);
 }
 
-/** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (FIGURE_SOLE 94.7 on row 94) */
+/** the drawn sole of a frame whose lowest opaque row is `bottom`: the sheets' feet sit 0.7 art px under their lowest row (94.7 on row 94) */
 export const SOLE_BELOW_BOTTOM = 0.7;
 
 /**
@@ -188,10 +211,49 @@ export function feetBelowAnchor(bottom: number, anchorRow: number): number {
 /**
  * The disc row (the disc's own y, in the discs' units) of the trunk a body stands against from the north, or Infinity. The walk stops the box at the disc while the
  * drawn feet hang under the box, past the foot painted `reach` under the disc: by the feet alone she would be drawn over the whole tree she is behind. `halfW` is the
- * box's half width; a body `reach` or more north of the disc has its feet above the foot already.
+ * box's half width; a body `reach` or more north of the disc has its feet above the foot already. The water's edge (`flat`) hides nobody, and neither does a thing whose
+ * row (`front`) her soles, `soles` under the body, are past: beside a foot she can be north of its circle with her soles before the thing.
  */
-export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number }[], halfW: number, reach: number): number {
+export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; flat?: true }[], halfW: number, reach: number, soles: number): number {
   let row = Infinity;
-  for (const d of discs) if (y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
+  for (const d of discs) if (!d.flat && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r && !(d.front !== undefined && y + soles > d.front)) row = Math.min(row, d.y);
+  return row;
+}
+
+/**
+ * The row (art px, the lowest one) that the things with a named row (`front`) a body stands before sort by, or -Infinity: she is drawn before them whatever else she stands behind. Between
+ * a tree and a painted rock at its foot she is north of the rock's first discs and south of the tree, and the rock's cap (`behindTrunk`) alone put her behind the tree too.
+ * She stands before one with her soles past its row; before a kit piece (it has a `sill`) also from the moment she is south of its circle.
+ */
+export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; sill?: Sill }[], halfW: number, reach: number, soles: number): number {
+  let row = -Infinity;
+  for (const d of discs) if (d.front !== undefined && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r && (y + soles > d.front || (d.sill && y > d.y))) row = Math.max(row, d.front);
+  return row;
+}
+
+/** Half the width of her two feet standing, art px. */
+const FEET_HALF = 12;
+/**
+ * Once her feet's width stands out beside the piece by this much, art px, one foot is seen beside it (the piece's edge is 5 px from her middle, and a foot fills about 2 to 7): she is drawn
+ * whole, toes and all. On the way out the cut eases off a row or two a pixel, never in one jump.
+ */
+const SEEN_OUT = 7;
+
+/**
+ * The row (art px) from which she is not drawn behind a kit piece, or undefined: a foot's lower edge is ragged (roots, a plinth's corners) and her toes showed in it as a scrap
+ * with no body to it. Only the columns her feet cover count, and only pieces drawn before her (`front` over `depth`, the row she sorts by).
+ */
+export function footRow(x: number, y: number, depth: number, discs: readonly { y: number; front?: number; sill?: Sill }[], reach: number): number | undefined {
+  let row: number | undefined;
+  for (const { y: at, front, sill } of discs) {
+    if (!sill || front === undefined || front <= depth || at <= y || at - y >= reach) continue;
+    const from = x - FEET_HALF;
+    const to = x + FEET_HALF;
+    if (to <= sill.left || from >= sill.right) continue;
+    const gap = Math.max(...sill.gaps.slice(Math.max(0, Math.floor(from - sill.left)), Math.max(1, Math.ceil(to - sill.left))));
+    const out = Math.max(0, sill.left - from) + Math.max(0, to - sill.right);
+    const cut = sill.bottom - Math.round(gap * Math.max(0, 1 - out / SEEN_OUT));
+    if (cut < sill.bottom && (row === undefined || cut < row)) row = cut;
+  }
   return row;
 }

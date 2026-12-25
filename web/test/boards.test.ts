@@ -43,7 +43,7 @@ describe('the boards page', () => {
     expect(html).toContain(
       `points = ${weights['per_record']} x records + ${weights['per_commit']} x commits; reviewer points = ${weights['per_approval']} x approvals`,
     );
-    expect(html).toContain('href="https://github.com/Bobikobi/GAME/blob/develop/.github/points.json"');
+    expect(html).toContain('href="https://github.com/Bobikobi/loomvale/blob/develop/.github/points.json"');
     expect(html).toContain('opens with accounts');
   });
 

@@ -180,6 +180,26 @@ describe.skipIf(!DATABASE_URL)('sign-in in postgres (NEXT 18 e)', () => {
     expect(await store.sessionAccount(next, NOW)).toBe(accountId);
   });
 
+  test('a closed account gets no session through its own way in, however late the close landed', async () => {
+    const accountId = await account();
+    const { rows } = await pool.query<{ subject: string }>("select subject from sign_in_identities where account_id = $1 and provider = 'google'", [accountId]);
+    const google = { provider: 'google' as const, subject: rows[0]!.subject };
+    await store.closeAccount(accountId, NOW);
+    expect(await store.createSession(tokenHash(newToken()), accountId, NOW, NOW + MINUTE, google)).toBe(false);
+    expect(await count('sessions', accountId)).toBe(0);
+    await store.reopenAccount(accountId);
+    expect(await store.createSession(tokenHash(newToken()), accountId, NOW, NOW + MINUTE, google)).toBe(true);
+  });
+
+  test('a link whose mail did not go out is gone and not counted', async () => {
+    const lost = tokenHash(newToken());
+    await store.saveEmailLink({ tokenHash: lost, email: 'lost@example.com', createdAt: NOW, expiresAt: NOW + MINUTE });
+    expect(await store.countEmailLinks('lost@example.com', NOW)).toBe(1);
+    await store.dropEmailLink(lost);
+    expect(await store.countEmailLinks('lost@example.com', NOW)).toBe(0);
+    expect(await store.useEmailLink(lost, NOW)).toBeUndefined();
+  });
+
   /** An account with a played game, a session, a board place and a ledger row, ready to be closed. */
   async function played(name?: string): Promise<string> {
     const record = createPlayerRecord(bundle, started(), NOW);

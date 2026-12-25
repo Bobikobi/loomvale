@@ -2,13 +2,14 @@
  * pnpm art:nightly [--dry-run] [--out DIR] [--state DIR] [--max-per-account N] [--no-push] [--date YYYY-MM-DD]
  *
  * The nightly PixelLab job (docs/art/DRAWERS.md, "The nightly job"; tools/art-pixellab/ has the script and units that
- * run it). It spends the free accounts' daily generations on the next pieces of `tools/kit-gen/pixellab/daily-queue.json`,
- * pushes the pictures to the drafts store as unreviewed, and appends a line to `tools/kit-gen/pixellab/nightly-log.jsonl`
- * (what each account gave, so the real allowance is measured). It never touches the paid account.
+ * run it). It spends the free accounts' daily generations on the next pieces of `pixellab/daily-queue.json`,
+ * pushes the pictures to the drafts store as unreviewed, and appends a line to `pixellab/nightly-log.jsonl`
+ * (what each account gave, so the real allowance is measured); both are job files (`jobs-home.ts`). A piece the kit already
+ * holds is passed over. It never touches the paid account.
  *
  * `--dry-run` reads the three files, prints the accounts and the next pieces, and calls nothing: not even /balance.
  * The exit code is 1 when anything failed (a refusal for lack of credit is not a failure) and 0 otherwise.
- * The last line of a live run is `RESULT {json}` for the script that opens the pull request.
+ * The last line of a live run is `RESULT {json}` for the script that runs it.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -19,9 +20,9 @@ import { realHttp, type Http } from './pixellab/api.js';
 import { runNightly, parseQueue, type NightlyResult } from './pixellab/nightly.js';
 import { nightlyIndexes, parsePoolConfig, readTokenFile, type TokenReader } from './pixellab/pool.js';
 import { runCli as draftsCli } from './drafts.js';
+import { NIGHTS, POOL, QUEUE, jobsFile, neededJobsFile, saveJobs } from './jobs-home.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const KIT = 'tools/kit-gen/pixellab';
 const USAGE = 'Usage: pnpm art:nightly [--dry-run] [--out DIR] [--state DIR] [--max-per-account N] [--no-push] [--date YYYY-MM-DD]';
 
 export const MAX_PER_ACCOUNT = 25;
@@ -32,6 +33,8 @@ export interface NightlyIo {
   root: string;
   push: (folder: string, label: string, provenance: string) => number;
   say: (text: string) => void;
+  /** Commit and push the night's line: what the save said, or null when there is no private record here. */
+  save: (message: string) => { ok: boolean; said: string } | null;
   /** Today in Israel, `YYYY-MM-DD`. */
   today: () => string;
 }
@@ -42,6 +45,7 @@ export const realIo: NightlyIo = {
   root: ROOT,
   push: (folder, label, provenance) => draftsCli(['push', folder, '--label', label, '--route', 'pixellab', '--provenance', provenance]),
   say: (t) => void process.stdout.write(`${t}\n`),
+  save: saveJobs,
   today: () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' }),
 };
 
@@ -59,11 +63,20 @@ function idsFrom(path: string, pick: (line: Record<string, unknown>) => unknown[
   return ids;
 }
 
-/** Pieces made on a night that has landed (the tracked log) or on one still waiting for its pull request (the state). */
+/** Pieces made on an earlier night: the log's and the state's own. */
 export function doneIds(root: string, stateDir: string): Set<string> {
-  const landed = idsFrom(join(root, KIT, 'nightly-log.jsonl'), (l) => (Array.isArray(l['made']) ? l['made'] : []));
+  const logged = idsFrom(jobsFile(root, NIGHTS), (l) => (Array.isArray(l['made']) ? l['made'] : []));
   const local = idsFrom(join(stateDir, 'done.jsonl'), (l) => [l['id']]);
-  return new Set([...landed, ...local]);
+  return new Set([...logged, ...local]);
+}
+
+/** The pieces the kit holds by now. A hyphen and an underscore are one name here: the kit's `old-coin` is the queue's `old_coin`. */
+export function inKit(root: string, ids: readonly string[]): string[] {
+  const path = join(root, 'content/kit/core/kit.json');
+  if (!existsSync(path)) return [];
+  const { sprites } = (JSON.parse(readFileSync(path, 'utf8')) as { kit: { sprites: Record<string, unknown> } }).kit;
+  const names = new Set(Object.keys(sprites).map((k) => (k.split('/').pop() as string).replace(/-/g, '_')));
+  return ids.filter((id) => names.has(id.replace(/-/g, '_')));
 }
 
 function parseArgs(argv: readonly string[]): { flags: Set<string>; values: Map<string, string> } {
@@ -99,15 +112,18 @@ export async function nightlyMain(argv: readonly string[], io: NightlyIo = realI
   const cap = Number(values.get('--max-per-account') ?? MAX_PER_ACCOUNT);
   if (!Number.isInteger(cap) || cap < 1 || cap > 100) throw new Error('--max-per-account is a whole number from 1 to 100');
 
-  const config = parsePoolConfig(readFileSync(join(io.root, KIT, 'pool.json'), 'utf8'));
-  const queue = parseQueue(readFileSync(join(io.root, KIT, 'daily-queue.json'), 'utf8'));
+  const config = parsePoolConfig(readFileSync(neededJobsFile(io.root, POOL, 'the account pool'), 'utf8'));
+  const queue = parseQueue(readFileSync(neededJobsFile(io.root, QUEUE, 'the queue of the night'), 'utf8'));
   const done = doneIds(io.root, stateDir);
+  const held = inKit(io.root, queue.pieces.map((p) => p.id)).filter((id) => !done.has(id));
+  if (held.length > 0) io.say(`in the kit already, passed over: ${held.join(', ')}`);
+  for (const id of held) done.add(id);
   const labels = nightlyIndexes(config).map((i) => config.accounts[i]?.label ?? '?');
 
   if (flags.has('--dry-run')) {
     const todo = queue.pieces.filter((p) => !done.has(p.id));
     io.say(`nightly dry run ${date}: accounts ${labels.join(', ') || '(none)'}, up to ${cap} generations each`);
-    io.say(`queue: ${queue.pieces.length} pieces, ${done.size} made, ${todo.length} to go; next: ${todo.slice(0, 5).map((p) => p.id).join(', ') || '(none)'}`);
+    io.say(`queue: ${queue.pieces.length} pieces, ${done.size} made or in the kit, ${todo.length} to go; next: ${todo.slice(0, 5).map((p) => p.id).join(', ') || '(none)'}`);
     io.say('nothing is called and nothing is written');
     return labels.length === 0 ? 1 : 0;
   }
@@ -120,13 +136,18 @@ export async function nightlyMain(argv: readonly string[], io: NightlyIo = realI
 
   let pushFailed = false;
   if (result.made.length > 0 && !flags.has('--no-push')) {
-    const code = io.push(out, `pixellab-nightly-${date}`, `The nightly PixelLab job of ${date}: ${result.made.length} small pieces from tools/kit-gen/pixellab/daily-queue.json, one generation each on the free accounts, unreviewed`);
+    const code = io.push(out, `pixellab-nightly-${date}`, `The nightly PixelLab job of ${date}: ${result.made.length} small pieces from the queue, one generation each on the free accounts, unreviewed`);
     if (code !== 0) {
       pushFailed = true;
       result.failures.push(`art:drafts push exited ${code}`);
     }
   }
-  appendFileSync(join(io.root, KIT, 'nightly-log.jsonl'), `${logLine(result)}\n`);
+  const log = jobsFile(io.root, NIGHTS);
+  mkdirSync(dirname(log), { recursive: true });
+  appendFileSync(log, `${logLine(result)}\n`);
+  const saved = io.save(`Jobs: the night of ${date}`);
+  if (saved !== null) io.say(`record: ${saved.said}`);
+  if (saved?.ok === false) result.failures.push('the night\'s line did not reach the private record');
   io.say(`night ${date}: ${result.made.length} made; ${result.accounts.map((a) => `${a.label} ${a.given} (${a.outcome})`).join(', ')}`);
   io.say(`RESULT ${JSON.stringify({ date, made: result.made.length, failures: result.failures, pushFailed })}`);
   return result.failures.length > 0 ? 1 : 0;

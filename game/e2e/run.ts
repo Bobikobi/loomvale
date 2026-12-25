@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const E2E_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** Every script, in the order `pnpm e2e` plays them. A new script goes here and into one group below. */
-const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'stones', 'effects', 'wildlife', 'pack', 'bagwin', 'handskill', 'gpu-parity', 'music'];
+const ALL = ['opening', 'stealth', 'tending', 'hud', 'camera', 'play3d', 'map', 'shop', 'shop-stock', 'shop-interior', 'fishing', 'signin', 'load', 'tree', 'landscape', 'controls', 'sea', 'clips', 'jump', 'start', 'stones', 'effects', 'wildlife', 'pack', 'bagwin', 'handskill', 'gpu-parity', 'music', 'no-webgl'];
 
 /**
  * The 3D door is out of CI (the owner, 29.11.2026 08:16: "take out the door and take out the 3D until further notice"): while this is
@@ -70,8 +70,8 @@ const GROUPS: Record<string, Group> = {
   // the only scripts that serve game/dist-3d: play3d, and load for its bag button. While the door is out (DOOR_3D_IN_CI) this plays load (its classic checks) and camera
   // 132 s with load and camera, plus tending (97 s) and controls (31 s): about 260 s, so 14 minutes is about three times
   'load-camera-tending-controls': { entries: [...(DOOR_3D_IN_CI ? ['play3d'] : []), 'load', 'camera', 'tending', 'controls'].map(plain), minutes: 14, build3d: DOOR_3D_IN_CI },
-  // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), and the pack a fall leaves (#922): three short scripts
-  'jump-phone': { entries: ['jump', 'wildlife', 'pack'].map(plain), minutes: 14 },
+  // the jump and the fall on a phone on its side, the valley's animals that move away from the figure (#916), the pack a fall leaves (#922), and the start while the valley is slow, refused or unsaved (#1672), and a browser with no WebGL: five short scripts
+  'jump-phone': { entries: ['jump', 'wildlife', 'pack', 'start', 'no-webgl'].map(plain), minutes: 14 },
   // the loose stones on a phone on its side: lift, throw, bounce, pile, carry
   'stones-phone': { entries: ['stones', 'handskill'].map(plain), minutes: 20 },
   // run 50468333644 (19.12): phone effects and GPU parity job 60 s with setup, plus tree (225 s): about 285 s

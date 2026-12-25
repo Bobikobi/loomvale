@@ -1,1711 +1,248 @@
 {
  "tool": "clip-gates",
- "version": 1,
+ "version": 2,
  "scorer": "worst-gate-share",
  "pass": "score<=threshold",
  "threshold": 1,
- "threshold_rule": "one: every gate within its limit; the limits are gates.py and footspeed.py, pinned by tools/test/standards.test.ts",
+ "separates": true,
  "default_recipe": null,
- "default_recipe_row": null,
  "liked": [
-  {
-   "id": "hub:anim-set-1114:elf#elf-dodge-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-dodge-back",
-   "score": 0.028
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-dodge-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-dodge-front",
-   "score": 0.011
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-dodge-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-dodge-left",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-fell-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-fell-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-fell-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-fell-front",
-   "score": 0.022
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-fell-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-fell-left",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-fish-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-fish-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-fish-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-fish-front",
-   "score": 0.017
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-fish-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-fish-left",
-   "score": 0.64
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-guard-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-guard-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-guard-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-guard-front",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-guard-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-guard-left",
-   "score": 0.377
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-hit-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-hit-back",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-hit-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-hit-front",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-hit-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-hit-left",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-pickup-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-pickup-back",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-pickup-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-pickup-front",
-   "score": 0.039
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-pickup-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-pickup-left",
-   "score": 0.044
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-quarry-back",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-quarry-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-quarry-front",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-quarry-front",
-   "score": 0.017
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-quarry-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-quarry-left",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:elf#elf-strike-left",
-   "row": "hub:anim-set-1114:elf",
-   "by": "owner",
-   "label": "elf-strike-left",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-dodge-back",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-dodge-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-dodge-front",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-dodge-front",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-dodge-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-dodge-left",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-fell-back",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-fell-back",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-fell-front",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-fell-front",
-   "score": 0.02
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-fell-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-fell-left",
-   "score": 0.681
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-fish-front",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-fish-front",
-   "score": 0.033
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-fish-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-fish-left",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-guard-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-guard-left",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-hit-back",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-hit-back",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-hit-front",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-hit-front",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-hit-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-hit-left",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-pickup-back",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-pickup-back",
-   "score": 0.039
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-pickup-front",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-pickup-front",
-   "score": 0.028
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-pickup-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-pickup-left",
-   "score": 0.032
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-quarry-back",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-quarry-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-quarry-front",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-quarry-front",
-   "score": 0.033
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-quarry-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-quarry-left",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:human#human-strike-left",
-   "row": "hub:anim-set-1114:human",
-   "by": "owner",
-   "label": "human-strike-left",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-dodge-back",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-dodge-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-dodge-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-dodge-front",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-dodge-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-dodge-left",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-fell-back",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-fell-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-fell-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-fell-front",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-fell-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-fell-left",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-fish-back",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-fish-back",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-fish-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-fish-front",
-   "score": 0.028
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-fish-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-fish-left",
-   "score": 0.394
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-guard-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-guard-front",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-guard-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-guard-left",
-   "score": 0.683
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-hit-back",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-hit-back",
-   "score": 0.333
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-hit-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-hit-front",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-hit-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-hit-left",
-   "score": 0.667
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-pickup-back",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-pickup-back",
-   "score": 0.056
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-pickup-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-pickup-front",
-   "score": 0.044
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-pickup-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-pickup-left",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-quarry-back",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-quarry-back",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-quarry-front",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-quarry-front",
-   "score": 0.039
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-quarry-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-quarry-left",
-   "score": 1
-  },
-  {
-   "id": "hub:anim-set-1114:skeleton#skeleton-strike-left",
-   "row": "hub:anim-set-1114:skeleton",
-   "by": "owner",
-   "label": "skeleton-strike-left",
-   "score": 1
-  }
+  {"score":0.011,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":0}},
+  {"score":0.017,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.073,"e_step_max":5.488}},
+  {"score":0.017,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.104,"e_step_max":14.451}},
+  {"score":0.02,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.277,"e_step_max":13.552}},
+  {"score":0.022,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":0,"e_close":0.171,"e_step_max":9.086}},
+  {"score":0.028,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":0,"e_close":0.251,"e_step_max":8.855}},
+  {"score":0.028,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":0,"e_close":0.059,"e_step_max":12.805}},
+  {"score":0.028,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":0}},
+  {"score":0.032,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":0,"e_close":0.26,"e_step_max":8.116}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.222,"e_step_max":6.646}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.271,"e_step_max":8.299}},
+  {"score":0.039,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.254,"e_step_max":6.453}},
+  {"score":0.039,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":0,"e_close":0.094,"e_step_max":11.131}},
+  {"score":0.039,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":0,"e_close":0.158,"e_step_max":8.182}},
+  {"score":0.044,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.8,"c_upright_dev_max":0,"e_close":0.119,"e_step_max":14.047}},
+  {"score":0.044,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.8,"c_upright_dev_max":0,"e_close":0.19,"e_step_max":10.548}},
+  {"score":0.056,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":1,"c_upright_dev_max":0,"e_close":0.128,"e_step_max":7.991}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.8,"c_upright_dev_max":1,"e_close":0.156,"e_step_max":11.723}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.2,"c_upright_dev_max":0,"e_close":0.15,"e_step_max":10.275}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.3,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.4,"c_upright_dev_max":0,"e_close":0.114,"e_step_max":5.149}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.4,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.5,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.7,"c_upright_dev_max":0,"e_close":0.043,"e_step_max":11.543}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":1,"c_upright_dev_max":1}},
+  {"score":0.377,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":1,"e_close":0.959,"e_step_max":2.542}},
+  {"score":0.394,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":1.6,"c_upright_dev_max":1,"e_close":6.006,"e_step_max":15.25}},
+  {"score":0.64,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":1.1,"c_upright_dev_max":1,"e_close":10.285,"e_step_max":16.068}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.1,"c_upright_dev_max":2,"e_close":1.306,"e_step_max":3.704}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":2}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":2}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.4,"c_upright_dev_max":2}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":0.4,"c_upright_dev_max":0}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":0.8,"c_upright_dev_max":2,"e_close":8.136,"e_step_max":19.954}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":1.3,"c_upright_dev_max":1,"e_close":4.721,"e_step_max":22.161}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":1.8,"c_upright_dev_max":1,"e_close":8.816,"e_step_max":14.939}},
+  {"score":0.681,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.5,"c_upright_dev_max":0,"e_close":8.923,"e_step_max":13.104}},
+  {"score":0.683,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":1,"e_close":0.645,"e_step_max":0.944}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":2,"e_close":2.831,"e_step_max":2.831}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":3,"e_close":3.233,"e_step_max":4.547}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":3}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.9,"c_upright_dev_max":3,"e_close":3.542,"e_step_max":17.705}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":1,"c_upright_dev_max":3,"e_close":6.232,"e_step_max":13.389}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.2,"c_upright_dev_max":3}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.4,"c_upright_dev_max":3}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":0.3,"c_upright_dev_max":3}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":0.8,"c_upright_dev_max":3}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.2,"c_upright_dev_max":0,"e_close":0.094,"e_step_max":8.599}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.095,"e_step_max":7.812}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.184,"e_step_max":10.434}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.3,"c_upright_dev_max":2,"e_close":3.21,"e_step_max":3.984}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.3,"c_upright_dev_max":2}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.4,"c_upright_dev_max":0,"e_close":0.355,"e_step_max":7.398}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.6,"c_upright_dev_max":2}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.8,"c_upright_dev_max":1,"e_close":0.104,"e_step_max":10.019}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.8,"c_upright_dev_max":1,"e_close":9.379,"e_step_max":17.974}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.9,"c_upright_dev_max":0,"e_close":0.089,"e_step_max":10.881}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":1.2,"c_upright_dev_max":2,"e_close":6.627,"e_step_max":16.877}}
  ],
  "must_fail": [
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-back-q34-s1437",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-back-q34-s1437 fails gate c",
-   "score": 2.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-back-q34-s1438",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-back-q34-s1438 fails gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-back-q34-t2-s1457",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-back-q34-t2-s1457 fails gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-s1435",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-s1435 fails gate c and gate e",
-   "score": 2.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-s1436",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-s1436 fails gate c and gate e",
-   "score": 2
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1455",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1455 fails gate c and gate e",
-   "score": 2
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1456",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/idle-front-q34-t2-s1456 fails gate c and gate e",
-   "score": 2
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/elf/quarry-left-try1",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/elf/quarry-left-try1 fails gate b and gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/fish-back",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/fish-back fails gate a",
-   "score": 1.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-back",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-back fails gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1217",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1217 fails gate c",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1218",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1218 fails gate c",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1309",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1309 fails gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-back-q34-s1310",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-back-q34-s1310 fails gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-front",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-front fails gate c",
-   "score": 3
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-front-q34-s1215",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-front-q34-s1215 fails gate c",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-front-q34-s1216",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-front-q34-s1216 fails gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-front-q34-s1307",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-front-q34-s1307 fails gate c",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/guard-left-try1",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/guard-left-try1 fails gate c",
-   "score": 5
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/hit-left-try1",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/hit-left-try1 fails gate c",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-s1433",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-s1433 fails gate c and gate e",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-s1434",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-s1434 fails gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1453",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1453 fails gate c and gate e",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1454",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-back-q34-t2-s1454 fails gate e",
-   "score": 1.161
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-s1431",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-s1431 fails gate c and gate e",
-   "score": 4
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-s1432",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-s1432 fails gate c and gate e",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1451",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1451 fails gate c and gate e",
-   "score": 2.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1452",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/human/idle-front-q34-t2-s1452 fails gate c and gate e",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/dodge-left-try1",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/dodge-left-try1 fails gate a and gate c",
-   "score": 15
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/guard-back fails gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1213",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1213 fails gate c",
-   "score": 3
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1214",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1214 fails gate c",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1305",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1305 fails gate c",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1306",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/guard-back-q34-s1306 fails gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1441",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1441 fails gate c",
-   "score": 3
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1442",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-back-q34-s1442 fails gate c and gate e",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-back-q34-t2-s1461",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-back-q34-t2-s1461 fails gate e",
-   "score": 1.046
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1439",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1439 fails gate c",
-   "score": 3
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1440",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-s1440 fails gate c",
-   "score": 3.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1459",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1459 fails gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1460",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/idle-front-q34-t2-s1460 fails gate c and gate e",
-   "score": 2.333
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/strike-back",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/strike-back fails gate c",
-   "score": 3.667
-  },
-  {
-   "id": "gate:art-anim-production/anim-prod/set/skeleton/strike-front",
-   "row": null,
-   "by": "gate",
-   "label": "art-anim-production/anim-prod/set/skeleton/strike-front fails gate c",
-   "score": 4.333
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-1",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-composite-left-1 fails gate g",
-   "score": 1.173
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-3",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-composite-left-3 fails gate g",
-   "score": 1.026
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-6",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-composite-left-6 fails gate g",
-   "score": 1.565
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-7",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-composite-left-7 fails gate g",
-   "score": 1.173
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-composite-left-9",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-composite-left-9 fails gate e",
-   "score": 1.083
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-front-1",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-front-1 fails gate c",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-front-2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-front-2 fails gate e",
-   "score": 1.052
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-front-2trim",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-front-2trim fails gate e",
-   "score": 1.129
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-10",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-10 fails gate e and gate g",
-   "score": 1.059
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-1c",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-1c fails gate g",
-   "score": 2.049
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-2r",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-2r fails gate g",
-   "score": 1.494
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-3",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-3 fails gate g",
-   "score": 1.173
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-4",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-4 fails gate g",
-   "score": 1.263
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-5",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-5 fails gate g",
-   "score": 1.026
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-7",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-7 fails gate e and gate g",
-   "score": 1.132
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-gemini-left-8",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-gemini-left-8 fails gate g",
-   "score": 1.429
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-left-2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-left-2 fails gate g",
-   "score": 5.463
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-left-2recut",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-left-2recut fails gate e",
-   "score": 1.019
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-left-4",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-left-4 fails gate g",
-   "score": 1.494
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-left-5",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-left-5 fails gate g",
-   "score": 1.132
-  },
-  {
-   "id": "gate:feat-figure-b-walk/set/human/walk-left-6",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-b-walk/set/human/walk-left-6 fails gate g",
-   "score": 1.095
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/run-kept-front-k fails gate a and gate c and gate e",
-   "score": 3.333
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k fails gate a and gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-back-k2 fails gate a and gate c",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-front-k fails gate a and gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/elf/walk-kept-left-k2 fails gate a and gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-front-k2 fails gate a and gate c",
-   "score": 6.667
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/run-kept-left-k fails gate a and gate c",
-   "score": 4.333
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-back-k fails gate a and gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k fails gate a and gate c",
-   "score": 2
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-front-k2 fails gate a and gate c",
-   "score": 3.333
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k fails gate e",
-   "score": 1.004
-  },
-  {
-   "id": "gate:feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-gaits-b/gaits/set-reuse/skeleton/walk-kept-left-k3 fails gate a and gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/die-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/die-back fails gate a and gate c",
-   "score": 11
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/die-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/die-front fails gate a and gate c",
-   "score": 24
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/die-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/die-left fails gate a and gate c",
-   "score": 21.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/dig-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/dig-back fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/dig-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/dig-front fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/dig-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/dig-left fails gate a and gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/idle-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/idle-back fails gate a and gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/idle-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/idle-front fails gate a and gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/idle-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/idle-left fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/jump-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/jump-back fails gate a",
-   "score": 11.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/jump-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/jump-front fails gate a",
-   "score": 13.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/jump-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/jump-left fails gate a",
-   "score": 11.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/land-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/land-back fails gate a",
-   "score": 3.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/land-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/land-left fails gate a",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/land_hard-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/land_hard-back fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/land_hard-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/land_hard-front fails gate a",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/run-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/run-front fails gate a and gate c",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/run-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/run-left fails gate a and gate c",
-   "score": 4.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/run-pl-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/run-pl-front fails gate a and gate e",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/elf/run-pl-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/elf/run-pl-left fails gate a and gate c",
-   "score": 3.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/die-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/die-back fails gate a and gate c",
-   "score": 10.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/die-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/die-front fails gate a and gate c",
-   "score": 18.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/die-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/die-left fails gate a and gate c",
-   "score": 18.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/dig-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/dig-front fails gate c",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/dig-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/dig-left fails gate a",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/down-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/down-front fails gate a",
-   "score": 14
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/down-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/down-left fails gate a",
-   "score": 13
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/hit_heavy-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/hit_heavy-left fails gate a",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/run-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/run-back fails gate a and gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/run-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/run-front fails gate a and gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/run-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/run-left fails gate a and gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/sneak-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/sneak-back fails gate c",
-   "score": 9.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/sneak-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/sneak-front fails gate a and gate c",
-   "score": 10
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/sneak-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/sneak-left fails gate a and gate c",
-   "score": 5.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/walk-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/walk-back fails gate a and gate c",
-   "score": 1.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/walk-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/walk-front fails gate a",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/human/walk-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/human/walk-left fails gate a",
-   "score": 1.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/skeleton/die-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/skeleton/die-front fails gate c",
-   "score": 24.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/skeleton/idle-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/skeleton/idle-front fails gate e",
-   "score": 1.093
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/skeleton/jump-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/skeleton/jump-left fails gate a",
-   "score": 11.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/skeleton/sneak-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/skeleton/sneak-left fails gate g",
-   "score": 7.778
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-b/skeleton/sneak-left-v2",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-b/skeleton/sneak-left-v2 fails gate c",
-   "score": 6
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-c/human/walk-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-c/human/walk-back fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-c/human/walk-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-c/human/walk-front fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-c/human/walk-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-c/human/walk-left fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/die-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/die-back fails gate a and gate c",
-   "score": 10
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/die-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/die-front fails gate a and gate c",
-   "score": 13.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/die-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/die-left fails gate a and gate c",
-   "score": 14
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/dig-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/dig-back fails gate a",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/down-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/down-back fails gate a",
-   "score": 6.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/down-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/down-front fails gate a",
-   "score": 9.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/down-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/down-left fails gate a",
-   "score": 10.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/hit_behind-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/hit_behind-back fails gate a",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/hit_heavy-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/hit_heavy-back fails gate a",
-   "score": 2.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/hit_heavy-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/hit_heavy-front fails gate a",
-   "score": 2.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/hit_heavy-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/hit_heavy-left fails gate a",
-   "score": 3.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/run-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/run-back fails gate a and gate c",
-   "score": 2.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/run-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/run-front fails gate a and gate c",
-   "score": 7.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/run-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/run-left fails gate a and gate c",
-   "score": 5.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/sneak-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/sneak-back fails gate a and gate c and gate e",
-   "score": 5.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/sneak-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/sneak-front fails gate c and gate e",
-   "score": 3.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-d/human/sneak-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-d/human/sneak-left fails gate a and gate c and gate e",
-   "score": 6.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set-gpt/human/walk-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set-gpt/human/walk-left fails gate a",
-   "score": 2.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/die-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/die-back fails gate a and gate c",
-   "score": 19.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/die-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/die-front fails gate a and gate c",
-   "score": 18.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/die-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/die-left fails gate a and gate c",
-   "score": 18
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/jump-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/jump-back fails gate a",
-   "score": 8.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/jump-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/jump-front fails gate a",
-   "score": 10.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/jump-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/jump-left fails gate a",
-   "score": 9.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/land-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/land-back fails gate a",
-   "score": 4.333
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/land_hard-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/land_hard-back fails gate a",
-   "score": 4.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/run-back",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/run-back fails gate a and gate c",
-   "score": 3.667
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/run-front",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/run-front fails gate a",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-figure-moves/figure-moves/set/human/run-left",
-   "row": null,
-   "by": "gate",
-   "label": "feat-figure-moves/figure-moves/set/human/run-left fails gate a and gate c",
-   "score": 4
-  },
-  {
-   "id": "gate:feat-townsfolk/keep-21.12-cut-t1/ketil/walk-back-back-t1cut",
-   "row": null,
-   "by": "gate",
-   "label": "feat-townsfolk/keep-21.12-cut-t1/ketil/walk-back-back-t1cut fails gate e",
-   "score": 1.016
-  }
+  {"score":1.004,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":12.1,"c_upright_dev_max":3,"e_close":17.717,"e_step_max":17.649,"g_art":6.92,"g_need":5.9}},
+  {"score":1.016,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":1,"e_close":2.016,"e_step_max":1.985}},
+  {"score":1.019,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":6.4,"c_upright_dev_max":0,"e_close":12.137,"e_step_max":11.915,"g_art":12.22,"g_need":5.9}},
+  {"score":1.026,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":6.3,"c_upright_dev_max":1,"e_close":8.41,"e_step_max":9.719,"g_art":5.75,"g_need":5.9}},
+  {"score":1.026,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.5,"c_upright_dev_max":2,"e_close":11.672,"e_step_max":13.403,"g_art":5.75,"g_need":5.9}},
+  {"score":1.046,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":0.3,"c_upright_dev_max":2,"e_close":4.459,"e_step_max":4.264}},
+  {"score":1.052,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":6.4,"c_upright_dev_max":2,"e_close":7.964,"e_step_max":7.569}},
+  {"score":1.059,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":9.8,"c_upright_dev_max":2,"e_close":10.681,"e_step_max":10.165,"g_art":5.57,"g_need":5.9}},
+  {"score":1.083,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":9.8,"c_upright_dev_max":2,"e_close":11.889,"e_step_max":10.979,"g_art":8.09,"g_need":5.9}},
+  {"score":1.093,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":8,"c_upright_dev_max":1,"e_close":8.349,"e_step_max":7.641}},
+  {"score":1.095,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7,"c_upright_dev_max":1,"e_close":6.885,"e_step_max":11.857,"g_art":5.39,"g_need":5.9}},
+  {"score":1.129,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":6.4,"c_upright_dev_max":2,"e_close":8.492,"e_step_max":7.524}},
+  {"score":1.132,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":6.7,"c_upright_dev_max":1,"e_close":10.597,"e_step_max":10.915,"g_art":5.21,"g_need":5.9}},
+  {"score":1.132,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7,"c_upright_dev_max":2,"e_close":8.583,"e_step_max":7.903,"g_art":5.21,"g_need":5.9}},
+  {"score":1.161,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":2,"e_close":5.297,"e_step_max":4.562}},
+  {"score":1.173,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.1,"c_upright_dev_max":0,"e_close":2.536,"e_step_max":8.219,"g_art":5.03,"g_need":5.9}},
+  {"score":1.173,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.3,"c_upright_dev_max":1,"e_close":8.178,"e_step_max":13.866,"g_art":5.03,"g_need":5.9}},
+  {"score":1.173,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.5,"c_upright_dev_max":2,"e_close":11.672,"e_step_max":12.734,"g_art":5.03,"g_need":5.9}},
+  {"score":1.263,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.4,"c_upright_dev_max":1,"e_close":5.264,"e_step_max":7.496,"g_art":4.67,"g_need":5.9}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":4,"e_close":3.942,"e_step_max":4.412}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":4,"e_close":4.734,"e_step_max":4.78}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":4,"e_close":5.822,"e_step_max":6.018}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0,"c_upright_dev_max":4,"e_close":4.178,"e_step_max":7.429}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":11.1,"c_upright_dev_max":4,"e_close":14.751,"e_step_max":17.513,"g_art":7.55,"g_need":5.9}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":12.5,"c_upright_dev_max":4,"e_close":15.137,"e_step_max":15.547,"g_art":12.69,"g_need":5.9}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":12.7,"c_upright_dev_max":4,"e_close":8.703,"e_step_max":8.942}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":13.1,"c_upright_dev_max":4,"e_close":6.887,"e_step_max":8.857}},
+  {"score":1.333,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":5.8,"c_upright_dev_max":0,"e_close":0.255,"e_step_max":12.169}},
+  {"score":1.429,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.4,"c_upright_dev_max":1,"e_close":8.178,"e_step_max":11.37,"g_art":4.13,"g_need":5.9}},
+  {"score":1.494,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":10.2,"c_upright_dev_max":2,"e_close":10.485,"e_step_max":13.095,"g_art":3.95,"g_need":5.9}},
+  {"score":1.494,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.6,"c_upright_dev_max":2,"e_close":9.787,"e_step_max":10.723,"g_art":3.95,"g_need":5.9}},
+  {"score":1.565,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.4,"c_upright_dev_max":1,"e_close":8.178,"e_step_max":11.262,"g_art":3.77,"g_need":5.9}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.5,"c_upright_dev_max":5,"e_close":4.359,"e_step_max":8.354}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":3.1,"c_upright_dev_max":5}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":0,"c_upright_dev_max":2,"e_close":8.899,"e_step_max":11.182}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":0,"c_upright_dev_max":3,"e_close":3.025,"e_step_max":9.794}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":0.2,"c_upright_dev_max":0}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":12.5,"c_upright_dev_max":5,"e_close":8.074,"e_step_max":8.616}},
+  {"score":1.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":4.1,"c_upright_dev_max":1}},
+  {"score":2,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":6,"e_close":4.476,"e_step_max":3.462}},
+  {"score":2,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":6,"e_close":4.554,"e_step_max":4.023}},
+  {"score":2,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":6,"e_close":5.118,"e_step_max":4.48}},
+  {"score":2,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":11,"c_upright_dev_max":6,"e_close":8.899,"e_step_max":11.981}},
+  {"score":2.049,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":7.5,"c_upright_dev_max":1,"e_close":5.74,"e_step_max":6.937,"g_art":2.88,"g_need":5.9}},
+  {"score":2.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":7,"e_close":8.455,"e_step_max":7.59}},
+  {"score":2.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":7,"e_close":8.266,"e_step_max":7.258}},
+  {"score":2.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.3,"c_upright_dev_max":7,"e_close":3.883,"e_step_max":6.378}},
+  {"score":2.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":2.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":0,"c_upright_dev_max":7,"e_close":14.411,"e_step_max":15.294}},
+  {"score":2.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":0.4,"c_upright_dev_max":0}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.1,"c_upright_dev_max":8,"e_close":4.831,"e_step_max":4.252}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.2,"c_upright_dev_max":8,"e_close":5.698,"e_step_max":6.224}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.5,"c_upright_dev_max":8,"e_close":1.685,"e_step_max":5.959}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.7,"c_upright_dev_max":8,"e_close":3.83,"e_step_max":4.853}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":6,"b_identity_max":11,"c_upright_dev_max":8,"e_close":9.473,"e_step_max":11.276}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":7.3,"c_upright_dev_max":0,"e_close":5.303,"e_step_max":10.595}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":7.6,"c_upright_dev_max":0,"e_close":6.304,"e_step_max":11.605}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":7.8,"c_upright_dev_max":4,"e_close":3.003,"e_step_max":7.678}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":8.2,"c_upright_dev_max":2,"e_close":6.629,"e_step_max":8.295}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":8.5,"c_upright_dev_max":4,"e_close":8.059,"e_step_max":8.203}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":8.6,"c_upright_dev_max":1}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":8.6,"c_upright_dev_max":3,"e_close":1.305,"e_step_max":9.99}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":8.8,"c_upright_dev_max":4}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":9.1,"c_upright_dev_max":3}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":9.2,"c_upright_dev_max":4,"e_close":2.101,"e_step_max":3.401}},
+  {"score":2.667,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":9.7,"c_upright_dev_max":2,"e_close":6.564,"e_step_max":15.674}},
+  {"score":3,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.1,"c_upright_dev_max":9,"e_close":0.805,"e_step_max":4.936}},
+  {"score":3,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.9,"c_upright_dev_max":9,"e_close":9.101,"e_step_max":9.749}},
+  {"score":3,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.5,"c_upright_dev_max":9,"e_close":7.88,"e_step_max":11.262}},
+  {"score":3,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.8,"c_upright_dev_max":9,"e_close":7.833,"e_step_max":8.468}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.1,"c_upright_dev_max":10,"e_close":6.284,"e_step_max":4.78}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":10,"e_close":4.04,"e_step_max":6.448}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":10,"e_close":5.866,"e_step_max":5.535}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":10,"e_close":6.262,"e_step_max":6.262}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":10,"e_close":1.488,"e_step_max":7.194}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":10,"e_close":9.748,"e_step_max":10.61}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.5,"c_upright_dev_max":10,"e_close":6.598,"e_step_max":6.996}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":10,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":10,"b_identity_max":12.6,"c_upright_dev_max":10,"e_close":14.09,"e_step_max":13.846}},
+  {"score":3.333,"numbers":{"a_spread_after":0,"a_bob_px":9,"b_identity_max":10.9,"c_upright_dev_max":10,"e_close":14.936,"e_step_max":15.596}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0,"c_upright_dev_max":11,"e_close":3.25,"e_step_max":2.311}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.1,"c_upright_dev_max":11,"e_close":3.961,"e_step_max":9.552}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":11,"e_close":6.482,"e_step_max":6.44}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":11,"e_close":7.14,"e_step_max":5.734}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":11}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":11,"e_close":8.253,"e_step_max":6.761}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":10.8,"c_upright_dev_max":11}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":6.6,"c_upright_dev_max":11,"e_close":4.191,"e_step_max":4.191}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":11,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":11,"b_identity_max":0,"c_upright_dev_max":4,"e_close":7.065,"e_step_max":13.275}},
+  {"score":3.667,"numbers":{"a_spread_after":0,"a_bob_px":11,"b_identity_max":0.7,"c_upright_dev_max":10,"e_close":10.898,"e_step_max":14.965}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":12,"e_close":1.425,"e_step_max":3.826}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":12,"e_close":7.139,"e_step_max":6.446}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":12,"e_close":7.263,"e_step_max":7.263}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":12,"e_close":2.777,"e_step_max":4.754}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":12,"e_close":5.826,"e_step_max":6.674}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0,"c_upright_dev_max":0,"e_close":12.864,"e_step_max":11.115}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0,"c_upright_dev_max":1,"e_close":4.711,"e_step_max":13.593}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0,"c_upright_dev_max":10,"e_close":13.03,"e_step_max":13.244}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0,"c_upright_dev_max":6,"e_close":7.887,"e_step_max":12.537}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0,"c_upright_dev_max":9,"e_close":11.339,"e_step_max":14.749}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0,"c_upright_dev_max":9,"e_close":11.409,"e_step_max":13.743}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":0.8,"c_upright_dev_max":0}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":12,"b_identity_max":1.4,"c_upright_dev_max":0}},
+  {"score":4,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":21.9,"c_upright_dev_max":12,"e_close":3.542,"e_step_max":26.354}},
+  {"score":4.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":13}},
+  {"score":4.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":17.4,"c_upright_dev_max":13,"e_close":12.463,"e_step_max":23.327}},
+  {"score":4.333,"numbers":{"a_spread_after":0,"a_bob_px":13,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":4.333,"numbers":{"a_spread_after":0,"a_bob_px":13,"b_identity_max":11.5,"c_upright_dev_max":13,"e_close":19.941,"e_step_max":24.938,"g_art":13.42,"g_need":11.7}},
+  {"score":4.333,"numbers":{"a_spread_after":0,"a_bob_px":8,"b_identity_max":9.4,"c_upright_dev_max":13,"e_close":14.577,"e_step_max":14.677}},
+  {"score":4.667,"numbers":{"a_spread_after":0,"a_bob_px":14,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":5,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":2.6,"c_upright_dev_max":15,"e_close":3.826,"e_step_max":3.826}},
+  {"score":5.463,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":9.7,"c_upright_dev_max":0,"e_close":6.209,"e_step_max":12.491,"g_art":1.08,"g_need":5.9}},
+  {"score":5.667,"numbers":{"a_spread_after":0,"a_bob_px":17,"b_identity_max":0.8,"c_upright_dev_max":6,"e_close":14.637,"e_step_max":19.088}},
+  {"score":5.667,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0,"c_upright_dev_max":17,"e_close":4.686,"e_step_max":6.495}},
+  {"score":5.667,"numbers":{"a_spread_after":0,"a_bob_px":5,"b_identity_max":0,"c_upright_dev_max":17,"e_close":5.409,"e_step_max":3.992}},
+  {"score":6,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":8.8,"c_upright_dev_max":18,"e_close":5.721,"e_step_max":14.291,"g_art":6.29,"g_need":5.6}},
+  {"score":6.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":0,"c_upright_dev_max":19,"e_close":4.251,"e_step_max":3.905}},
+  {"score":6.667,"numbers":{"a_spread_after":0,"a_bob_px":20,"b_identity_max":1,"c_upright_dev_max":0}},
+  {"score":6.667,"numbers":{"a_spread_after":0,"a_bob_px":20,"b_identity_max":11.1,"c_upright_dev_max":20,"e_close":15.91,"e_step_max":16.54}},
+  {"score":7.333,"numbers":{"a_spread_after":0,"a_bob_px":22,"b_identity_max":0,"c_upright_dev_max":14,"e_close":8.689,"e_step_max":15.598}},
+  {"score":7.778,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":8.4,"c_upright_dev_max":0,"e_close":2.44,"e_step_max":9.377,"g_art":0.72,"g_need":5.6}},
+  {"score":8.333,"numbers":{"a_spread_after":0,"a_bob_px":25,"b_identity_max":0,"c_upright_dev_max":1}},
+  {"score":9.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0,"c_upright_dev_max":28,"e_close":2.633,"e_step_max":2.633}},
+  {"score":9.333,"numbers":{"a_spread_after":0,"a_bob_px":28,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":9.667,"numbers":{"a_spread_after":0,"a_bob_px":29,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":10,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0,"c_upright_dev_max":30,"e_close":2.442,"e_step_max":6.784}},
+  {"score":10,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0,"c_upright_dev_max":30}},
+  {"score":10.333,"numbers":{"a_spread_after":0,"a_bob_px":31,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":10.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":0,"c_upright_dev_max":31}},
+  {"score":10.667,"numbers":{"a_spread_after":0,"a_bob_px":32,"b_identity_max":1,"c_upright_dev_max":0}},
+  {"score":11,"numbers":{"a_spread_after":0,"a_bob_px":13,"b_identity_max":0,"c_upright_dev_max":33}},
+  {"score":11.333,"numbers":{"a_spread_after":0,"a_bob_px":34,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":11.333,"numbers":{"a_spread_after":0,"a_bob_px":34,"b_identity_max":0.4,"c_upright_dev_max":0}},
+  {"score":11.333,"numbers":{"a_spread_after":0,"a_bob_px":34,"b_identity_max":8.5,"c_upright_dev_max":0}},
+  {"score":13,"numbers":{"a_spread_after":0,"a_bob_px":39,"b_identity_max":1,"c_upright_dev_max":0}},
+  {"score":13.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":0,"c_upright_dev_max":40}},
+  {"score":13.667,"numbers":{"a_spread_after":0,"a_bob_px":41,"b_identity_max":0,"c_upright_dev_max":0}},
+  {"score":14,"numbers":{"a_spread_after":0,"a_bob_px":11,"b_identity_max":0,"c_upright_dev_max":42}},
+  {"score":14,"numbers":{"a_spread_after":0,"a_bob_px":42,"b_identity_max":0.8,"c_upright_dev_max":0}},
+  {"score":15,"numbers":{"a_spread_after":30,"a_bob_px":0,"b_identity_max":0.8,"c_upright_dev_max":13}},
+  {"score":18,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0,"c_upright_dev_max":54}},
+  {"score":18.333,"numbers":{"a_spread_after":0,"a_bob_px":7,"b_identity_max":1.3,"c_upright_dev_max":55}},
+  {"score":18.667,"numbers":{"a_spread_after":0,"a_bob_px":10,"b_identity_max":0,"c_upright_dev_max":56}},
+  {"score":18.667,"numbers":{"a_spread_after":0,"a_bob_px":6,"b_identity_max":0,"c_upright_dev_max":56}},
+  {"score":19.667,"numbers":{"a_spread_after":0,"a_bob_px":9,"b_identity_max":1.1,"c_upright_dev_max":59}},
+  {"score":21.667,"numbers":{"a_spread_after":0,"a_bob_px":4,"b_identity_max":0.9,"c_upright_dev_max":65}},
+  {"score":24,"numbers":{"a_spread_after":0,"a_bob_px":10,"b_identity_max":0,"c_upright_dev_max":72}},
+  {"score":24.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":8.8,"c_upright_dev_max":73}}
  ],
  "blind_spots": [
-  {
-   "id": "eye:elf/fell-left-side-s706",
-   "label": "elf/fell-left-side-s706",
-   "score": 0.033,
-   "why": "the builder's eye refused it: Second seed of the side swing: the swing is there on frames 3-4 but frames 11-14 turn the body to the viewer with the hands at the chest, so it reads as a twist; every gate passed"
-  },
-  {
-   "id": "eye:elf/strike-back",
-   "label": "elf/strike-back",
-   "score": 0.333,
-   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (977, 978) of the skeleton's try-3 wording; both read the same: the arm goes up to the head, no forward punch. Frames of seed 9; every gate passed"
-  },
-  {
-   "id": "eye:elf/strike-front",
-   "label": "elf/strike-front",
-   "score": 1,
-   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (975, 976) of the skeleton's try-3 wording; both read the same: seed 975 swings the arm out sideways, seed 976 only moves the h; every gate passed"
-  },
-  {
-   "id": "eye:human/fell-left-side-s703",
-   "label": "human/fell-left-side-s703",
-   "score": 0.022,
-   "why": "the builder's eye refused it: Side swing, try 1: the torso turns to the viewer on frames 3-5 with the forearms crossed over the chest, a twist and not a swing. Gates a, b, c, e pass.; every gate passed"
-  },
-  {
-   "id": "eye:human/fell-left-side-s704",
-   "label": "human/fell-left-side-s704",
-   "score": 0.032,
-   "why": "the builder's eye refused it: Side swing, try 1, second seed: forearms cross over the chest facing the viewer on frames 12-14, and no wind-up behind the shoulder. Gates a, b, c, e pass.; every gate passed"
-  },
-  {
-   "id": "eye:human/fell-left-side-t2-s723",
-   "label": "human/fell-left-side-t2-s723",
-   "score": 0.028,
-   "why": "the builder's eye refused it: Side swing, try 2: side view held, the wind-up is there, but the hands come apart and one arm sweeps across; no two-hand swing.; every gate passed"
-  },
-  {
-   "id": "eye:human/fell-left-side-t2-s724",
-   "label": "human/fell-left-side-t2-s724",
-   "score": 0.017,
-   "why": "the builder's eye refused it: Side swing, try 2, second seed: same as 723, one arm sweeps, hands apart.; every gate passed"
-  },
-  {
-   "id": "eye:human/strike-back",
-   "label": "human/strike-back",
-   "score": 0.667,
-   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (973, 974) of the skeleton's try-3 wording; both read the same: the arm goes up to the head (a scratch or a wave) and a spark b; every gate passed"
-  },
-  {
-   "id": "eye:human/strike-front",
-   "label": "human/strike-front",
-   "score": 0.011,
-   "why": "the builder's eye refused it: Stage C strike, try 1, two seeds (971, 972) of the skeleton's try-3 wording; both read the same: the fist rises overhead (an uppercut or a wave) or the arm fold; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/fell-left-side-s701",
-   "label": "skeleton/fell-left-side-s701",
-   "score": 0.033,
-   "why": "the builder's eye refused it: Side swing, try 1: the body turns to face the viewer on frames 3-5 with both arms spread apart (the hands unclasp), so it is no longer a side swing in the left ; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/fell-left-side-s702",
-   "label": "skeleton/fell-left-side-s702",
-   "score": 0.033,
-   "why": "the builder's eye refused it: Side swing, try 1, second seed: the arms reach out to the left but the hands come apart and the figure stays upright and leaning, no back-shoulder wind-up; it r; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/fell-left-side-t2-s721",
-   "label": "skeleton/fell-left-side-t2-s721",
-   "score": 0.033,
-   "why": "the builder's eye refused it: Side swing, try 2: stays in side view, but only one arm swings out to the left; the hands come apart, so it is no two-hand swing.; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/fell-left-side-t2-s722",
-   "label": "skeleton/fell-left-side-t2-s722",
-   "score": 0.111,
-   "why": "the builder's eye refused it: Side swing, try 2, second seed: flames drawn on the skull for three frames, and one arm only.; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/fell-left-side-t3-s731",
-   "label": "skeleton/fell-left-side-t3-s731",
-   "score": 0.033,
-   "why": "the builder's eye refused it: Try 3: arm folded across the face on frame 4, then one arm straight up (frame 5).; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/fell-left-side-t3-s732",
-   "label": "skeleton/fell-left-side-t3-s732",
-   "score": 0.039,
-   "why": "the builder's eye refused it: Try 3, second seed: arms cross the body and one goes up beside the skull (frames 31-32 of the sheet), no flat swing.; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/strike-back-try2",
-   "label": "skeleton/strike-back-try2",
-   "score": 0.333,
-   "why": "the builder's eye refused it: Try 2, a hook: seed 613 waves the right hand beside the head, seed 614 puts the hand on the head; neither reads as a strike. Try 3 queued.; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/strike-back-try3",
-   "label": "skeleton/strike-back-try3",
-   "score": 0.333,
-   "why": "the builder's eye refused it: Try 3 from behind: the arm goes up beside the head again (107 against 96, frames 3-5). A punch away from the viewer has no sideways travel to draw.; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/strike-front-try2",
-   "label": "skeleton/strike-front-try2",
-   "score": 0.022,
-   "why": "the builder's eye refused it: Try 2, a hook: seed 612 swings the right forearm across the chest (frames 3-6) but it reads as an arm folded over the chest, no strike; seed 611 raises the fist; every gate passed"
-  },
-  {
-   "id": "eye:skeleton/strike-front-try3",
-   "label": "skeleton/strike-front-try3",
-   "score": 0.333,
-   "why": "the builder's eye refused it: Try 3, a stomach-height punch toward the viewer. Gates a, b, c, f pass on the numbers; the fist is drawn at torso scale (forced perspective), so the figure's si; every gate passed"
-  }
- ],
- "unscored": [
-  {
-   "row": "hub:anim-trial-1114:G",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:anim-trial-1114:P",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:clips-stage3-1120:a",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:clips-stage3-1120:b",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:anim-route-1120:route",
-   "why": "accepted, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:creature-clips-1122:bite",
-   "why": "accepted, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:creature-clips-1122:route",
-   "why": "accepted, no scorer numbers came with it"
-  },
-  {
-   "row": "chat:1122-wolf-standout-s2",
-   "why": "best, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-angle-card-2211:wolf",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-eye-card-2211:eye",
-   "why": "rejected, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-eye-e4-card-2211:eye4",
-   "why": "best, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-eye-final-card-2211:final",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-threat-card-2211:threat",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-bite-card-2211:bite",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-bite-leap-card-2211:leap",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-front-view-card-2211:wolf-front-view",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:wolf-back-view-card-2-2211:wolf-back-view-2",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:valley-animals-board:animals",
-   "why": "liked, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:human-moves-w2:human-moves-w2",
-   "why": "rejected, no scorer numbers came with it"
-  },
-  {
-   "row": "hub:human-moves-b:human-moves-b",
-   "why": "liked, no scorer numbers came with it"
-  }
- ],
- "known_misses": [],
- "separation": {
-  "worst_liked": 1,
-  "best_rejected": 1.004,
-  "margin": 0.004,
-  "separates": true
- },
- "finding": "separates: every liked result scores at most 1, every rejected one at least 1.004 (margin 0.004). The gates separate liked clips from gate-failed clips. They cannot evaluate the owner's visual complaints: 19 eye-rejected clips passed every gate. 20 owner verdict rows are unscored, including 2 rejections."
+  {"score":0.011,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.2,"c_upright_dev_max":0}},
+  {"score":0.017,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.165,"e_step_max":9.674}},
+  {"score":0.022,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":0,"e_close":0.169,"e_step_max":17.225}},
+  {"score":0.022,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":0}},
+  {"score":0.028,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.3,"c_upright_dev_max":0,"e_close":0.298,"e_step_max":10.462}},
+  {"score":0.032,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.5,"c_upright_dev_max":0,"e_close":0.32,"e_step_max":9.973}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":0,"e_close":0.095,"e_step_max":9.161}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":0,"e_close":0.15,"e_step_max":9.502}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":0,"e_close":0.153,"e_step_max":10.369}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":0,"e_close":0.154,"e_step_max":9.155}},
+  {"score":0.033,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.6,"c_upright_dev_max":0,"e_close":0.225,"e_step_max":11.068}},
+  {"score":0.039,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":0,"e_close":0.138,"e_step_max":14.984}},
+  {"score":0.111,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":2,"c_upright_dev_max":0,"e_close":0.077,"e_step_max":14.611}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.4,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":0,"b_identity_max":0.7,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.2,"c_upright_dev_max":1}},
+  {"score":0.333,"numbers":{"a_spread_after":0,"a_bob_px":1,"b_identity_max":0.5,"c_upright_dev_max":0}},
+  {"score":0.667,"numbers":{"a_spread_after":0,"a_bob_px":2,"b_identity_max":1.5,"c_upright_dev_max":0}},
+  {"score":1,"numbers":{"a_spread_after":0,"a_bob_px":3,"b_identity_max":0.3,"c_upright_dev_max":0}}
+ ]
 }

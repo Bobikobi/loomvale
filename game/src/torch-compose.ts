@@ -87,8 +87,11 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 export type Picture = CanvasImageSource & { width: number; height: number };
 
-/** Whether `p` holds at least one whole `w` x `h` frame. */
-export const whole = (p: { width: number; height: number }, w: number, h: number): boolean => p.width >= w && p.height >= h;
+/**
+ * Whether `p` is a picture of whole `w` x `h` frames, one at least. A picture cut in another cell is refused: the torch's patch and the stand it is laid by are read by the sheet's own
+ * cell, and a patch drawn for another one would lie off the hand.
+ */
+export const whole = (p: { width: number; height: number }, w: number, h: number): boolean => p.width >= w && p.height >= h && p.width % w === 0 && p.height % h === 0;
 
 /** What a stepped job is doing now (a proof rig's label: held-torch.ts names the steps that ran long by it). */
 export const composeStage = { at: '' };

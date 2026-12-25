@@ -100,7 +100,7 @@ describe('structured data', () => {
     for (const file of ['hub/index.html', 'docs/index.html']) {
       const code = blocks(read(file)).find((b) => b['@type'] === 'SoftwareSourceCode')!;
       expect(code, file).toBeDefined();
-      expect(code['codeRepository']).toBe('https://github.com/Bobikobi/GAME');
+      expect(code['codeRepository']).toBe('https://github.com/Bobikobi/loomvale');
       expect(code['programmingLanguage']).toBe('TypeScript');
     }
   });

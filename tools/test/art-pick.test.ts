@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'vitest';
 
+import { readPicks } from '../src/kit/picks.js';
 import { DraftIndex } from '../src/art/drafts.js';
 import { galleryCards, galleryHtml } from '../src/art/gallery.js';
 import { applyPicks, parsePicksFile, pickCli, planPicks } from '../src/art/pick.js';
@@ -45,7 +46,7 @@ function fixture(): { dir: string; cache: string } {
   };
   const entry = (name: string): object => ({ name, ref: 'tiles/grass', kit_id: `tiles/${name}`, new: true, kind: 'tile', width: 64, height: 64, ramps: ['grey'], what: 'snow tile', detail: 'white drifts' });
   write('tools/kit-gen/pools/ground.json', JSON.stringify({ entries: [entry('snow'), { ...entry('snow_b'), variant_of: 'snow' }, entry('ice')] }));
-  write('tools/kit-gen/pickers/owner.json', JSON.stringify({ pickers: ['elad'] }));
+  write('.scratch/art-jobs/pickers/owner.json', JSON.stringify({ pickers: ['elad'] }));
   write('content/kit/core/kit.json', `${JSON.stringify({ kit: { sprites: { 'tiles/grass': { file: 'tiles/grass.png', w: 16, h: 16 } } } }, null, 2)}\n`);
   write('tools/kit-gen/rich-wave.manifest.jsonl', '{"name":"old","picked":"x"}\n');
   write('tools/kit-gen/drafts.jsonl', [draftLine('snow', 1), draftLine('snow', 2), draftLine('ice', 3)].map((l) => JSON.stringify(l)).join('\n') + '\n');
@@ -78,7 +79,10 @@ describe('art:pick', () => {
     expect(kit.kit.sprites['tiles/snow']).toMatchObject({ file: 'tiles/snow.png', w: 64, h: 64, density: 4, ramps: ['grey'], source: { spec: 'tools/kit-gen/pools/ground.json', manifest: 'tools/kit-gen/rich-wave.manifest.jsonl:2' } });
     const lines = readFileSync(join(dir, 'tools/kit-gen/rich-wave.manifest.jsonl'), 'utf8').trim().split('\n');
     expect(lines).toHaveLength(2);
-    expect(JSON.parse(lines[1] ?? '')).toMatchObject({ sprite: 'tiles/snow', draft: ID(1), picked_by: 'elad', seed: 7 });
+    expect(JSON.parse(lines[1] ?? '')).toMatchObject({ sprite: 'tiles/snow', draft: ID(1), picked_by: 'elad' });
+    // how it was drawn is in the job files, and kit:gen finds it there
+    expect(lines[1]).not.toContain('"seed"');
+    expect(readPicks(join(dir, 'tools/kit-gen/rich-wave.manifest.jsonl'), dir)[1]?.seed).toBe(7);
     const drafts = DraftIndex.open(join(dir, 'tools/kit-gen/drafts.jsonl')).drafts;
     expect(drafts.get(ID(1))?.review).toBe('keep');
     expect(drafts.get(ID(2))).toMatchObject({ review: 'rework', review_note: 'less blue' });
@@ -89,7 +93,7 @@ describe('art:pick', () => {
     const { dir, cache } = fixture();
     const ctx = { root: dir, cacheDir: cache };
     const pick = (picked_by: string, picks: object[]): ReturnType<typeof planPicks> => planPicks(parsePicksFile(JSON.stringify({ picked_by, picks })), ctx);
-    expect(() => pick('codex', [{ draft: ID(1), action: 'pick' }])).toThrow(/not in tools\/kit-gen\/pickers\/owner.json/);
+    expect(() => pick('codex', [{ draft: ID(1), action: 'pick' }])).toThrow(/not in pickers\/owner.json/);
     expect(() => pick('elad', [{ draft: ID(1), action: 'pick' }, { draft: ID(2), action: 'pick' }])).toThrow(/one pick an entry/);
     expect(() => pick('elad', [{ draft: ID(9), action: 'pick' }])).toThrow(/no draft/);
     expect(() => parsePicksFile(JSON.stringify({ picked_by: 'elad', picks: [{ draft: ID(1), action: 'wrong' }] }))).toThrow(/looks like/);

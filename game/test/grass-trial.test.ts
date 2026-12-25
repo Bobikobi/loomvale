@@ -1,0 +1,322 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEEP_H, DEEP_PLACES, DEEP_STRIP, WAVE, WAVE_OWN, WAVE_REST, cutCrumbs, cutFoot, cutRims, cutStrips, deepAt, deepTip, grassTrialOf, setDeep, tipRows, waveRows } from '../src/grass-trial';
+import { GUST_WAVES } from '../src/look';
+import { CELL, TALL_H, atlasLayout, chunkThreads, crosses, seedAt, shapes, softShape, threadEdge, topH, type Thread } from '../src/painted-threads-core';
+
+afterEach(() => setDeep('off'));
+
+const field = { meadow: () => true, bare: () => false, colour: (): Pick<Thread, 'mean' | 'span'> => ({ mean: [90, 120, 40], span: [20, 20, 10] }) };
+
+describe('the deep patches are in the game, the wave is off unless the address asks', () => {
+  it('reads the address: `deepgrass=0` takes the patches out, and nothing but `grasswave` turns the wave on', () => {
+    expect(grassTrialOf('')).toEqual({ deep: 'places' });
+    expect(grassTrialOf('?deepgrass=0&grasswave=0&grasstone=0.1')).toEqual({ deep: 'off' });
+    expect(grassTrialOf('?deepgrass=1&grasswave=1')).toEqual({ deep: 'places', wave: { rest: 0, tone: 0 } });
+    expect(grassTrialOf('?deepgrass=all&grasswave=rest&grasstone=0.06')).toEqual({ deep: 'all', wave: { rest: WAVE_REST, tone: 0.06 } });
+    expect(grassTrialOf('?grasswave=1&grasstone=nonsense').wave?.tone).toBe(0);
+    expect(grassTrialOf('?grasswave=1&grassat=20').wave?.at).toBe(20);
+  });
+
+  it('off, no blade is taller than the tall grass and no place is deep', () => {
+    expect(topH()).toBe(TALL_H[1]);
+    expect(DEEP_PLACES.some((p) => deepAt(p.x, p.y))).toBe(false);
+  });
+});
+
+describe('the deep patches', () => {
+  it('keep the place of every blade and make it higher, fill cells that stood empty, and leave the grass outside them as it was', () => {
+    const p = DEEP_PLACES[1]!;
+    const cells: [number, number][] = [];
+    for (let cy = Math.floor((p.y - 90) / CELL.h); cy < (p.y + 90) / CELL.h; cy++) for (let cx = Math.floor((p.x - 130) / CELL.w); cx < (p.x + 130) / CELL.w; cx++) cells.push([cx, cy]);
+    const before = cells.map(([cx, cy]) => seedAt(cx, cy));
+    setDeep('places');
+    let inside = 0;
+    cells.forEach(([cx, cy], k) => {
+      const now = seedAt(cx, cy);
+      const was = before[k];
+      if (was) expect(now && [now.x, now.y]).toEqual([was.x, was.y]);
+      if (!now) return;
+      if (deepAt(now.x, now.y)) {
+        inside++;
+        expect(DEEP_H).toContain(now.h);
+      } else expect(now).toEqual(was);
+    });
+    expect(inside).toBeGreaterThan(200);
+  });
+
+  it('add their shapes at the end of the list, so a shape of today keeps its number and its picture', () => {
+    const today = shapes().list;
+    const sheet = atlasLayout(1024);
+    setDeep('places');
+    const now = shapes().list;
+    const deep = atlasLayout(1024);
+    expect(now.slice(0, today.length)).toEqual(today);
+    expect(now.length).toBeGreaterThan(today.length);
+    console.info(`the blade sheet: ${today.length} shapes, ${sheet.w} x ${sheet.h} px; with the deep blades ${now.length} shapes, ${deep.w} x ${deep.h} px`);
+    for (const h of DEEP_H) for (let bend = -5; bend <= 5; bend += 0.5) for (const base of [0.7, 1.6, 2.4]) expect(now[softShape(h, bend, base, 'body')]!.dx.length).toBe(h);
+  });
+
+  it('stand before a pebble or a petal, and not on one; a blade of the open meadow is left out by either, as before', () => {
+    const p = DEEP_PLACES[2]!;
+    const at = [Math.floor(p.x / CELL.w), Math.floor(p.y / CELL.h)] as const;
+    const find = (): NonNullable<ReturnType<typeof seedAt>> => { for (let k = 0; ; k++) { const s = seedAt(at[0] + k, at[1]); if (s) return s; } };
+    const above = (t: { x: number; y: number }) => (x: number, y: number): boolean => y < t.y;
+    const under = (t: { x: number; y: number }) => (x: number, y: number): boolean => y === t.y;
+    const low = find();
+    expect([crosses(low, above(low)), crosses(low, under(low)), crosses(low, () => false)]).toEqual([true, true, false]);
+    setDeep('places');
+    const high = find();
+    expect(high.h).toBeGreaterThanOrEqual(DEEP_H[0]!);
+    const tall = { ...high, h: 17, shape: softShape(17, 0, 2, 'body') };
+    expect([crosses(tall, above(tall)), crosses(tall, under(tall))]).toEqual([false, true]);
+  });
+
+  it('hide the feet of a figure in the middle of a patch, 6 to 8 px, and never up to the knee', () => {
+    setDeep('all');
+    const threads = [0, 1].flatMap((i) => [0, 1].flatMap((j) => chunkThreads(i, j, field)));
+    const hides: number[] = [];
+    for (let ax = 40; ax < 210; ax += 9) {
+      for (let ay = 40; ay < 150; ay += 11) {
+        const e = threadEdge(threads, { ax, ay, hw: 6 })!;
+        for (const tip of e.tips) if (Number.isFinite(tip)) hides.push(ay - tip);
+      }
+    }
+    hides.sort((a, b) => a - b);
+    const mean = hides.reduce((a, b) => a + b, 0) / hides.length;
+    console.info(`deep grass hides ${mean.toFixed(1)} px on average, 5% ${hides[Math.floor(hides.length * 0.05)]!.toFixed(1)}, 95% ${hides[Math.floor(hides.length * 0.95)]!.toFixed(1)}, most ${hides.at(-1)!.toFixed(1)}`);
+    expect(mean).toBeGreaterThan(5.5);
+    expect(mean).toBeLessThan(8);
+    expect(hides.at(-1)!).toBeLessThan(11);
+  });
+});
+
+/** The shader's sum of rows (VERT_LEAN) for a blade at (x, y) with its own number, in lean steps; then how well the meadow's lean, averaged over patches of 8 px as the clip was read, is one plane wave. */
+function steps(rows: readonly (readonly [number, number, number])[], speed: number, way: { x: number; y: number }, lag: number, sway: number, x: number, y: number, own: number, t: number): number {
+  const u = (x * way.x + y * way.y) / speed;
+  const g = rows.reduce((a, [amp, period, phase]) => a + amp * Math.sin((2 * Math.PI * (t - u - own * lag)) / period + phase), 0);
+  return Math.floor(Math.max(-2, Math.min(2, 2 * (0.3 + 0.62 * g + sway * Math.sin((2.1 + own) * t + own * 6.283)))) + 0.5);
+}
+
+function planeFit(of: (x: number, y: number, own: number, t: number) => number, period: number): number {
+  const N = 60;
+  const own = (k: number): number => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  const phases: { x: number; y: number; re: number; im: number }[] = [];
+  for (let y = 0; y < 200; y += 10) {
+    for (let x = 0; x < 400; x += 10) {
+      let re = 0;
+      let im = 0;
+      for (let s = 0; s < N; s++) {
+        const t = (s / N) * period * 2;
+        let lean = 0;
+        for (let k = 0; k < 6; k++) lean += of(x + (k % 3) * 3, y + (k >> 1) * 3, own(x * 7 + y * 131 + k + 1), t);
+        re += lean * Math.cos((2 * Math.PI * t) / period);
+        im += lean * Math.sin((2 * Math.PI * t) / period);
+      }
+      const size = Math.hypot(re, im) || 1;
+      phases.push({ x, y, re: re / size, im: im / size });
+    }
+  }
+  let best = 0;
+  for (let kx = -40; kx <= 40; kx++) {
+    for (let ky = -40; ky <= 40; ky += 2) {
+      let re = 0;
+      let im = 0;
+      for (const p of phases) {
+        const a = (kx * p.x + ky * p.y) / 1000;
+        re += p.re * Math.cos(a) + p.im * Math.sin(a);
+        im += p.im * Math.cos(a) - p.re * Math.sin(a);
+      }
+      best = Math.max(best, Math.hypot(re, im) / phases.length);
+    }
+  }
+  return best;
+}
+
+describe('the cut of a body in deep grass leaves no hanging strip', () => {
+  // two legs, 6 px wide each, in a frame of 20 x 12; the dark edge lies one px beside them
+  const w = 20;
+  const h = 12;
+  const legs = Uint8Array.from({ length: w * h }, (_, q) => (q % w >= 2 && q % w < 8) || (q % w >= 11 && q % w < 17) ? 1 : 0);
+  const cut = (at: Record<number, number>): Int32Array => Int32Array.from({ length: w }, (_, c) => at[c] ?? 5);
+
+  it("cuts a strip at a leg's side level with the rest, with the edge beside it", () => {
+    const rows = cut({ 9: 10, 10: 10, 11: 10, 12: 9 });
+    cutStrips(rows, legs, w, h, DEEP_STRIP, 1);
+    expect([...rows.slice(10, 17)]).toEqual([5, 5, 5, 5, 5, 5, 5]);
+  });
+
+  it('leaves a piece as wide as the bar, and a body with no strip, as they were', () => {
+    const rows = cut({ 11: 9, 12: 9, 13: 9, 3: 5 });
+    const was = [...rows];
+    cutStrips(rows, legs, w, h, DEEP_STRIP, 1);
+    expect([...rows]).toEqual(was);
+  });
+
+  it('leaves a part of the body that is narrow by itself', () => {
+    const pole = Uint8Array.from({ length: w * h }, (_, q) => (q % w === 6 ? 1 : 0));
+    const rows = cut({ 6: 11 });
+    cutStrips(rows, pole, w, h, DEEP_STRIP, 1);
+    expect(rows[6]).toBe(11);
+  });
+});
+
+describe('feet at the edge of a deep patch', () => {
+  const near = (ax: number, ay: number): NonNullable<ReturnType<typeof seedAt>>[] => {
+    const out: NonNullable<ReturnType<typeof seedAt>>[] = [];
+    for (let j = Math.floor(ay / CELL.h) - 8; j <= ay / CELL.h + 8; j++) for (let i = Math.floor(ax / CELL.w) - 9; i <= ax / CELL.w + 9; i++) {
+      const s = seedAt(i, j);
+      if (s) out.push(s);
+    }
+    return out;
+  };
+  const deepCut = (ax: number, ay: number): boolean => !!threadEdge(near(ax, ay), { ax, ay, hw: 7 })?.deep;
+
+  it('count as in deep grass where its blades cut them, and where the ground point lies in it', () => {
+    const p = DEEP_PLACES[1]!;
+    expect(deepCut(p.x, p.y)).toBe(false);
+    setDeep('places');
+    expect(deepCut(p.x, p.y)).toBe(true);
+    expect(deepCut(p.x, p.y + 3 * p.ry)).toBe(false);
+    let past = 0;
+    for (const q of DEEP_PLACES) for (let x = q.x - q.rx; x <= q.x + q.rx; x += 6) for (let y = q.y - 1.5 * q.ry; y < q.y + 1.5 * q.ry; y++) {
+      const e = threadEdge(near(x, y), { ax: x, ay: y, hw: 7 });
+      if (e && deepAt(x, y)) expect(e.deep).toBe(true);
+      if (e?.deep && !deepAt(x, y)) past++;
+    }
+    expect(past).toBeGreaterThan(0);
+  });
+
+  it('end in blade tips: hardly ever five columns side by side at one height, never six in a patch, and never under the line', () => {
+    let flat = 0;
+    for (let x = 0; x < 4000; x++) {
+      const tip = deepTip(x);
+      expect(tip).toBeGreaterThanOrEqual(0);
+      expect(tip).toBeLessThanOrEqual(2);
+      if ([1, 2, 3, 4].every((k) => deepTip(x + k) === tip)) flat++;
+    }
+    // chance alone gives one in 81
+    expect(flat).toBeLessThan(4000 / 50);
+    for (const p of DEEP_PLACES) for (let x = p.x - p.rx; x <= p.x + p.rx; x++) expect(new Set([0, 1, 2, 3, 4, 5].map((k) => deepTip(x + k))).size).toBeGreaterThan(1);
+  });
+});
+
+describe("the tips on a frame's cut", () => {
+  it('stand on the same column of the world while a body passes, mirrored or not', () => {
+    const w = 60, h = 128;
+    for (const flip of [false, true]) {
+      const at = (left: number): Map<number, number> => {
+        const rows = new Int32Array(w).fill(100);
+        tipRows(rows, left, 1, 1, h, flip);
+        return new Map([...rows].map((r, c) => [left + (flip ? w - 1 - c : c), r]));
+      };
+      const [a, b] = [at(500), at(507)];
+      for (const [x, r] of a) if (b.has(x)) expect(b.get(x)).toBe(r);
+      expect(new Set(a.values()).size).toBe(3);
+    }
+  });
+
+  it('leave a column the grass does not cut alone', () => {
+    const rows = new Int32Array(20).fill(128);
+    tipRows(rows, 500, 1, 1, 128, true);
+    expect([...rows].every((r) => r === 128)).toBe(true);
+  });
+});
+
+describe('the wave of wind', () => {
+  const speed = WAVE.length / WAVE.period;
+
+  it('goes over the meadow as one wave, and still leaves each blade some of its own', () => {
+    const fit = planeFit((x, y, own, t) => steps(waveRows(0), speed, WAVE, WAVE_OWN.lag, WAVE_OWN.sway, x, y, own, t), WAVE.period);
+    console.info(`the wave's lean fits one plane wave by ${fit.toFixed(2)} (1 = all of it)`);
+    expect(fit).toBeGreaterThan(0.8);
+    const beside = Array.from({ length: 40 }, (_, k) => steps(waveRows(0), speed, WAVE, WAVE_OWN.lag, WAVE_OWN.sway, 100, 100, k / 40, 1.3));
+    expect(new Set(beside).size).toBeGreaterThan(1);
+  });
+
+  it('with a rest, dies away to nothing between two gusts and comes back every WAVE_REST seconds, wherever it is read', () => {
+    const rows = waveRows(WAVE_REST);
+    const g = (t: number): number => rows.reduce((a, [amp, period, phase]) => a + amp * Math.sin((2 * Math.PI * t) / period + phase), 0);
+    const most = (from: number, to: number): number => Math.max(...Array.from({ length: 200 }, (_, k) => Math.abs(g(from + ((to - from) * k) / 199))));
+    expect(most(-1.1, 1.1)).toBeGreaterThan(WAVE.amp * 0.8);
+    expect(most(WAVE_REST / 2 - 0.6, WAVE_REST / 2 + 0.6)).toBeLessThan(WAVE.amp * 0.08);
+    expect(most(WAVE_REST - 1.1, WAVE_REST + 1.1)).toBeGreaterThan(WAVE.amp * 0.8);
+  });
+
+  it('keeps to the three rows the shader sums', () => {
+    expect(waveRows(0)).toHaveLength(GUST_WAVES.length);
+    expect(waveRows(WAVE_REST)).toHaveLength(GUST_WAVES.length);
+  });
+});
+
+describe('a crumb of a foot at a patch\'s rim', () => {
+  const W = 24;
+  const H = 20;
+  // a leg 6 px wide in columns 4 to 9, and a foot from it to column 20 on the rows 14 to 17
+  const body = new Uint8Array(W * H);
+  for (let y = 0; y < 18; y++) for (let c = 4; c <= (y >= 14 ? 20 : 9); c++) body[y * W + c] = 1;
+  const cut = (hidden: (c: number) => boolean): Int32Array => Int32Array.from({ length: W }, (_, c) => (hidden(c) ? 10 : H));
+
+  it('is hidden with the leg the grass has cut', () => {
+    const rows = cut((c) => c < 17);
+    cutCrumbs(rows, body, W, H, 6);
+    expect([...rows.slice(17, 21)]).toEqual([14, 14, 14, 14]);
+    expect([...rows.slice(0, 17)]).toEqual(new Array(17).fill(10));
+  });
+
+  it('stays when it is wider than a crumb, or when the leg above it is in view', () => {
+    const wide = cut((c) => c < 12);
+    const was = [...wide];
+    cutCrumbs(wide, body, W, H, 6);
+    expect([...wide]).toEqual(was);
+    const joined = cut((c) => c < 6);
+    const before = [...joined];
+    cutCrumbs(joined, body, W, H, 6);
+    expect([...joined]).toEqual(before);
+  });
+});
+
+describe('the edge round a hidden toe', () => {
+  const W = 24;
+  const H = 20;
+  // the same leg and foot, and which px of the edge (the body's copies one px out on every side) the cut leaves in view
+  const body = new Uint8Array(W * H);
+  for (let y = 0; y < 18; y++) for (let c = 4; c <= (y >= 14 ? 20 : 9); c++) body[y * W + c] = 1;
+  const at = (c: number, y: number): boolean => c >= 0 && c < W && y >= 0 && y < H && !!body[y * W + c];
+  const edge = (rows: Int32Array): string[] => {
+    const out: string[] = [];
+    for (let y = 0; y < H; y++) for (let c = 0; c < W; c++) if (y < rows[c]! && !at(c, y) && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => at(c + dx, y + dy)))) out.push(`${c},${y}`);
+    return out;
+  };
+
+  it('goes with the toe: no px of it stands above a cut that has just taken the toe, and the leg keeps its own', () => {
+    // the grass ends at the toe's own top, so the row over it is in view: the dash of the 24.12 take
+    const rows = Int32Array.from({ length: W }, (_, c) => (c < 10 ? 12 : 14));
+    expect(edge(rows).filter((p) => Number(p.split(',')[0]) > 10).length).toBeGreaterThan(5);
+    const leg = edge(rows).filter((p) => Number(p.split(',')[0]) <= 10 && Number(p.split(',')[1]) <= 12);
+    cutRims(rows, body, W, H, 1);
+    expect(edge(rows)).toEqual(leg);
+  });
+
+  it('is left as it was round a body no grass hides', () => {
+    const rows = new Int32Array(W).fill(H);
+    cutRims(rows, body, W, H, 1);
+    expect([...rows]).toEqual(new Array(W).fill(H));
+  });
+});
+
+describe('the cut of a foot in deep grass', () => {
+  it('leaves no toe alone when a blade tip hides the px that joined it to the leg', () => {
+    const w = 14;
+    const h = 20;
+    const body = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let c = 0; c < w; c++) if (c < 5 ? y < 15 : c === 5 ? y === 12 : c < 10 && y >= 12 && y < 15) body[y * w + c] = 1;
+    // a place on the ground where the joining column has a tip over it
+    let left = 0;
+    while (deepTip(left + 5) < 1) left++;
+    const rows = Int32Array.from({ length: w }, (_, c) => (c > 5 && c < 10 ? 15 : 13));
+    cutFoot(rows, body, h, left, 1, 1, false);
+    for (let c = 6; c < 10; c++) expect(rows[c]).toBeLessThanOrEqual(12);
+    // the leg itself is still seen down to its tips
+    for (let c = 0; c < 5; c++) expect(rows[c]).toBeGreaterThan(10);
+  });
+});

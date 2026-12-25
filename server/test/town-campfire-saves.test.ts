@@ -52,7 +52,8 @@ async function fedTheRing(): Promise<LocalPhone> {
 describe('the ring is out of the new content', () => {
   test('the old content has it and the new one does not', () => {
     expect(now.map.props.some((p) => p.id === RING)).toBe(false);
-    expect(now.map.props.some((p) => p.fire === true)).toBe(false);
+    // the one fire on the map now is the town's basket (#1602), under its own id; no ring came back
+    expect(now.map.props.filter((p) => p.fire === true).map((p) => p.id)).toEqual(['core/town-fire']);
     expect(now.map.retired_fires).toEqual([{ id: RING, x: 13, y: 3, last_content: '0.1.22' }]);
     // a retired id is never given to a prop again (the town fire planned in #1602 gets a new id)
     for (const r of now.map.retired_fires ?? []) expect(now.map.props.some((p) => p.id === r.id)).toBe(false);

@@ -19,7 +19,7 @@ const node = (extra: object = {}) => ({
   active_ms: 1500,
   respawn_ms: 240_000,
   level: 1,
-  sprite: 'core/base-kit:items/berry',
+  sprite: 'core/base-kit:props/berries_fallen',
   at: 'below' as const,
   ...extra,
 });
@@ -76,6 +76,12 @@ describe('the reaction check', () => {
         reaction({ on: { resource: 'core/berry-bushes' }, when: { night: true }, then: { appear: node() } }, 'test/two'),
       ),
     ).toMatch(/would lie on test\/one@core\/berry-bushes#0/);
+  });
+
+  it('refuses a bag icon laid on the ground: a node needs a picture of its own (public #1660)', () => {
+    const icon = reaction({ on: { resource: 'core/berry-bushes' }, when: {}, then: { appear: node({ sprite: 'core/base-kit:items/berry' }) as never } });
+    expect(messages(icon)).toContain('"core/base-kit:items/berry" is a bag icon');
+    for (const r of Object.values(base.reactions)) if ('appear' in r.then) expect(r.then.appear.sprite, r.id).not.toContain(':items/');
   });
 
   it('passes the core rows, and a node of the rain whose class is found in every weather', () => {

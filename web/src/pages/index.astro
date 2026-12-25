@@ -9,18 +9,19 @@ import '../styles/home.css';
 import '../styles/keyart.css';
 import { GAME_LD, PLAY, repoTree } from '../data/site';
 import { bridgeBuilder, builders, count, door3d, earn, signature } from '../data/home';
+import { OPENING, SCENE_ALT } from '../data/opening';
 
 const ROWS = 5;
 const top = builders.slice(0, ROWS);
 const open = Array.from({ length: Math.max(0, ROWS - top.length) }, (_, i) => top.length + i + 1);
 // each tally counts up to the board's number (home.css); the page writes the numbers, never the markup
 const tally = top.map((b, i) => `.rows li:nth-child(${i + 1}) .count { --to: ${b.points}; }`).join('\n');
-const signs = bridgeBuilder ? `, and the builder ${bridgeBuilder} signs it` : '';
+const signs = bridgeBuilder ? `. The bridge carries the name of its builder, ${bridgeBuilder}` : '';
 ---
 
 <Site
   title="Loomvale - a valley the players rebuild together"
-  description="A free pixel-art game in your browser. Wake by the river, mend the old bridge and bring the valley back; every place and quest in it was added by a builder."
+  description={`A free pixel-art game in your browser: ${OPENING}. Every place and quest in it was added by a builder.`}
   section="home"
   jsonld={[{ ...GAME_LD, url: Astro.site ? new URL('/', Astro.site).href : '/' }]}
 >
@@ -32,9 +33,9 @@ const signs = bridgeBuilder ? `, and the builder ${bridgeBuilder} signs it` : ''
       <div class="doors">
         <section class="door classic" aria-labelledby="classic-h">
           <input class="still" type="checkbox" id="still" />
-          <div class="scene" role="img" aria-label={`The river crossing from the game: a player mends the broken bridge by the elder's campfire${signs}.`}>
+          <div class="scene" role="img" aria-label={`${SCENE_ALT}${signs}.`}>
             <div class="world" aria-hidden="true">
-              <i class="ground"></i><i class="fire"></i><i class="elder"></i><i class="plank"></i><i class="p"
+              <i class="ground"></i><i class="stump"></i><i class="fire"></i><i class="elder"></i><i class="tree"></i><i class="p"
                 ><b class="walk"></b><b class="work"></b><b class="idle"></b></i
               ><i class="oak"></i><i class="lantern"></i>
             </div>
@@ -136,7 +137,7 @@ const signs = bridgeBuilder ? `, and the builder ${bridgeBuilder} signs it` : ''
         <dl class="links">
           <div>
             <dt><a href={repoTree('mcp')}>MCP server</a></dt>
-            <dd>Nine read-only tools for your AI: schemas, checks, templates. The server lands with the next release.</dd>
+            <dd>Nine read-only tools for your AI: schemas, checks, templates.</dd>
           </div>
           <div>
             <dt><a href="/api/">API and schemas</a></dt>

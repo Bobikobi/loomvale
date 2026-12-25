@@ -7,12 +7,12 @@ Paths starting with / are on this site. Content goes in content/extensions/<your
 ## Players
 
 - [Play Loomvale](/play/): the game, free in any browser on a phone or a computer, no install and no account; progress is kept on the device
-- [What it is and where it is going](https://github.com/Bobikobi/GAME/blob/develop/ROADMAP.md): the stages, each opened by a condition, not a date
+- [What it is and where it is going](https://github.com/Bobikobi/loomvale/blob/develop/ROADMAP.md): the stages, each opened by a condition, not a date
 
 ## Guide
 
 - [Add a townsperson in 15 minutes](/docs/): the creator guide - run the game, copy the template, check, open a pull request; profiles, signatures and points
-- [The template](https://github.com/Bobikobi/GAME/tree/develop/templates/extension): a working extension (a townsperson, a fruit bush and a quest) to copy and rename
+- [The template](https://github.com/Bobikobi/loomvale/tree/develop/templates/extension): a working extension (a townsperson, a fruit bush and a quest) to copy and rename
 - [Developer area](/hub/): where to start, the tools and the boards
 
 ## Schemas
@@ -34,6 +34,6 @@ Paths starting with / are on this site. Content goes in content/extensions/<your
 ## Rules
 
 - [Rules](/hub/rules/): the loop's numbers, how points are counted, the value of every item, the licences and conduct
-- [How to contribute](https://github.com/Bobikobi/GAME/blob/develop/CONTRIBUTING.md): how a pull request is reviewed and merged
-- [Code licence](https://github.com/Bobikobi/GAME/blob/develop/LICENSE): AGPL-3.0
-- [Content licence](https://github.com/Bobikobi/GAME/blob/develop/content/LICENSE): CC BY-SA 4.0, for every record and sprite
+- [How to contribute](https://github.com/Bobikobi/loomvale/blob/develop/CONTRIBUTING.md): how a pull request is reviewed and merged
+- [Code licence](https://github.com/Bobikobi/loomvale/blob/develop/LICENSE): AGPL-3.0
+- [Content licence](https://github.com/Bobikobi/loomvale/blob/develop/content/LICENSE): CC BY-SA 4.0, for every record and sprite

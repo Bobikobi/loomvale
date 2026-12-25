@@ -5,7 +5,7 @@ export type SfxId =
   | 'strike' | 'crack' | 'snap' | 'tug' | 'rustle' | 'pluck' | 'dig' | 'thud' | 'douse'
   | 'hammer' | 'sizzle' | 'coin' | 'pickup' | 'ui' | 'back' | 'miss' | 'good'
   | 'perfect' | 'step' | 'whisper' | 'bell' | 'click' | 'voice' | 'growl' | 'safe'
-  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl';
+  | 'wings' | 'plop' | 'journal' | 'howl' | 'snarl' | 'latch' | 'bag';
 
 export interface SfxOptions {
   pan?: number;
@@ -82,7 +82,39 @@ export function playSfx(
     case 'safe': return safe(context, output, when, detune);
     case 'wings': return wings(context, output, when);
     case 'plop': return plop(context, output, when, detune);
+    case 'latch': return latch(context, output, when, detune);
+    case 'bag': return bagRustle(context, output, when);
   }
+}
+
+export const LATCH_SECONDS = 0.12;
+const latchBuffers = new WeakMap<BaseAudioContext, AudioBuffer>();
+
+/** Two damped contacts: the catch clicks up and the wood knocks against the stop. */
+export function renderLatch(samples: Float32Array, rate: number): void {
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate;
+    const catchClick = Math.exp(-135 * time) * (Math.sin(2 * Math.PI * 830 * time) + 0.4 * Math.sin(2 * Math.PI * 1420 * time));
+    const woodTime = Math.max(0, time - 0.037);
+    const woodKnock = Math.exp(-68 * woodTime) * Math.sin(2 * Math.PI * 235 * woodTime);
+    const release = Math.min(1, (samples.length - 1 - i) / (0.008 * rate));
+    samples[i] = release * (0.10 * catchClick + 0.12 * woodKnock);
+  }
+}
+
+function latch(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {
+  let buffer = latchBuffers.get(context);
+  if (!buffer) {
+    buffer = context.createBuffer(1, Math.ceil(context.sampleRate * LATCH_SECONDS), context.sampleRate);
+    renderLatch(buffer.getChannelData(0), context.sampleRate);
+    latchBuffers.set(context, buffer);
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.detune.value = detune;
+  source.connect(out);
+  source.start(at);
+  return LATCH_SECONDS / 2 ** (detune / 1200);
 }
 
 /** Birds lift: a soft flutter of four wingbeats, quick at first and slowing as they climb away; about half a second. */
@@ -351,6 +383,25 @@ function rustle(context: BaseAudioContext, out: AudioNode, at: number): number {
   wobble.start(at);
   wobble.stop(at + 0.2);
   return 0.2;
+}
+
+/** A full bag is pressed shut: two strokes of cloth, the second lower and longer; about a third of a second. */
+function bagRustle(context: BaseAudioContext, out: AudioNode, at: number): number {
+  for (const [after, length, from, to, peak] of [[0, 0.13, 2_400, 1_500, 0.2], [0.12, 0.22, 1_700, 800, 0.26]] as const) {
+    const start = at + after;
+    const cloth = context.createBiquadFilter();
+    cloth.type = 'bandpass';
+    cloth.Q.value = 0.7;
+    cloth.frequency.setValueAtTime(from, start);
+    cloth.frequency.exponentialRampToValueAtTime(to, start + length);
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(peak, start + length * 0.3);
+    envelope.gain.linearRampToValueAtTime(0, start + length);
+    cloth.connect(envelope).connect(out);
+    noiseSource(context, cloth, start, length);
+  }
+  return 0.34;
 }
 
 function pluck(context: BaseAudioContext, out: AudioNode, at: number, detune: number): number {

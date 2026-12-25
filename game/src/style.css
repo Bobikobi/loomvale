@@ -32,8 +32,22 @@
   font-display: swap;
 }
 
+/* Jersey 15's 6 closes into an 8 at the small sizes, so those two digits alone come from Atkinson's bold, at the
+   size that matches. The line's height stays Jersey's (the overrides are scaled by size-adjust). */
+@font-face {
+  font-family: 'Jersey Mends';
+  src: url('/fonts/atkinson-hyperlegible-next/atkinson-hyperlegible-next-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 80%;
+  ascent-override: 97.22%;
+  descent-override: 27.78%;
+  line-gap-override: 0%;
+  unicode-range: U+0036, U+0039;
+}
+
 :root {
-  --font: 'Jersey 15', ui-monospace, monospace;
+  --font: 'Jersey Mends', 'Jersey 15', ui-monospace, monospace;
   --font-body: var(--font);
   color-scheme: light;
 }
@@ -109,6 +123,36 @@ body {
 #ui > .prompt,
 #ui > .touch,
 #ui > .dialog-layer {
+  pointer-events: none;
+}
+
+/* the presses beside a dialogue: over the HUD and the world, under the on-screen buttons (ui.ts puts it before them) */
+#ui > .dialog-behind {
+  position: fixed;
+  inset: 0;
+}
+
+/* a valley that did not load says so under the waking box: its Try again is pressed through this */
+#ui:has(> .loading.failed) > .dialog-behind {
+  pointer-events: none;
+}
+
+/* the banner of a place lifts the HUD's parts over it, and so over this: they let the press through */
+#ui:has(> .dialog-behind) > .top * {
+  pointer-events: none;
+}
+
+/* the gaps between the buttons are beside the dialogue too */
+#ui:has(> .dialog-behind) > .touch .tbtns {
+  pointer-events: none;
+}
+
+#ui:has(> .dialog-behind) > .touch .tbtn {
+  pointer-events: auto;
+}
+
+/* the loading strip lies over the title's lower buttons on a phone: a tap goes through it (once it says the load failed, its own button is pressed) */
+#ui > .loading.behind:not(.failed) {
   pointer-events: none;
 }
 
@@ -237,6 +281,11 @@ body {
   background: var(--yellow);
 }
 
+/* the picture was lost: over every window, banner and coin (30 and 31) */
+.loading.over {
+  z-index: 40;
+}
+
 /* the title is up while the valley loads: the bar is a strip along the bottom, over the title and out of its way */
 .loading.behind {
   inset: auto 0 14px;
@@ -245,7 +294,6 @@ body {
   background: none;
   font-size: 16px;
   z-index: 2;
-  pointer-events: none;
 }
 
 .loading.behind .loading-bar {
@@ -253,6 +301,30 @@ body {
   height: 8px;
   border-width: 2px;
   margin: 0 auto;
+}
+
+/* the files did not come: the line and its button take the bar's place, and over the title they can be pressed */
+.loading.failed .actions {
+  justify-content: center;
+}
+
+.loading.behind.failed {
+  inset: 8px 0 auto;
+  grid-auto-flow: column;
+  align-items: center;
+  width: max-content;
+  margin: 0 auto;
+  padding: 4px 4px 4px 16px;
+  background: var(--ink);
+}
+
+.loading.behind.failed .actions {
+  margin: 0;
+}
+
+/* one line along the top: the title starts under it, so it covers no button of the title or of the cards, scrolled or not */
+.loading.behind.failed ~ .title-screen {
+  top: 64px;
 }
 
 .title-screen {
@@ -263,6 +335,11 @@ body {
   padding: 16px;
   background: linear-gradient(rgba(27, 26, 46, 0.15), rgba(27, 26, 46, 0.55));
   overflow-y: auto;
+}
+
+/* the words over a game that cannot go on (ui/notice.ts): over the game's own windows and lines */
+.title-screen.notice {
+  z-index: 45;
 }
 
 .title-box {
@@ -1049,9 +1126,11 @@ body {
    stick an open gold ring, the knob and the buttons gold-rimmed lacquer coins with an inset ring, the glyph cut in gold. */
 .touch-on.landscape {
   --prompt-lift: 10px;
-  /* the landscape controls draw at 40% transparency, the whole control at once (lacquer, rim and glyph): the
-     owner's start, 30.10; one property, so a settings slider can move it later */
+  /* the ring under the thumb draws at 40% transparency (the owner's start, 30.10). A button's rim and glyph
+     stand whole and only its lacquer is see-through, so it still reads on bright ground; one property each,
+     so a settings slider can move them later */
   --controls-alpha: 0.6;
+  --button-lacquer: rgb(12 11 18 / 0.72);
 }
 
 .touch-on.landscape:not(.at-title) .touch {
@@ -1133,17 +1212,16 @@ body {
   padding: 0;
   transform: translate(50%, 50%);
   border-radius: 50%;
-  background: var(--ui-black);
+  background: var(--button-lacquer);
   border: 3px solid var(--ui-gold-5);
   color: var(--ui-gold-5);
-  box-shadow: inset 0 0 0 4px var(--ui-black), inset 0 0 0 5px var(--ui-gold-3), 0 3px 0 rgb(12 11 18 / 0.5);
+  box-shadow: inset 0 0 0 4px var(--button-lacquer), inset 0 0 0 5px var(--ui-gold-3), 0 3px 0 rgb(12 11 18 / 0.5);
   /* the glyph cut in gold: a dark edge above, a light one below */
   text-shadow: 0 -1px 0 var(--ui-gold-1), 0 1px 0 var(--ui-gold-6);
   font-family: var(--ui-display);
   font-weight: 700;
   line-height: 1;
   pointer-events: auto;
-  opacity: var(--controls-alpha);
 }
 
 .touch-on.landscape .tbtn.sneak[aria-pressed='true'] {
@@ -1158,7 +1236,7 @@ body {
 .touch-on.landscape .tbtn.down {
   transform: translate(50%, calc(50% + 3px));
   /* the press shows whole for its moment */
-  opacity: 1;
+  background: var(--ui-black);
 }
 
 /* the glyphs grow with their buttons */
@@ -1243,6 +1321,15 @@ body {
 .touch-on.landscape .dialog-layer {
   padding-bottom: max(10px, env(safe-area-inset-bottom));
   padding-right: calc(var(--cluster, 172px) + env(safe-area-inset-right));
+}
+
+/* a phone on its side: the box stands in the half the figure is not in (ui/clear-figure.ts picks the side and the width) */
+.dialog-layer.side-left .dialog {
+  justify-self: start;
+}
+
+.dialog-layer.side-right .dialog {
+  justify-self: end;
 }
 
 /* ------------------------------------------------------------ touch, the stick on the right */
@@ -1474,6 +1561,7 @@ body {
   opacity: 1;
 }
 
+/* one cross for every window: gold, inside it, in its top right corner */
 .panel header .btn.close,
 .window-menu .btn.close {
   position: absolute;
@@ -1486,17 +1574,17 @@ body {
   min-height: 44px;
   padding: 0;
   font-size: 0;
-  color: var(--ui-gold-6);
-  background: var(--ui-well);
+  color: var(--ui-well);
+  background: var(--ui-gold-5);
+  text-shadow: var(--ui-cast-lettering);
   border: 1px solid var(--ui-gold-3);
   box-shadow: var(--ui-metal-bevel);
 }
 
-/* in the window strip the cross is a flex item at the right end, not placed over a header */
+/* a window with no header keeps its cross last in the strip's order, and it stands below the strip, in the window's corner */
 .window-menu .btn.close {
-  position: static;
-  margin-left: auto;
-  flex: none;
+  top: calc(100% + 4px);
+  right: max(8px, env(safe-area-inset-right));
 }
 
 /* the word stays "Close" for a screen reader and a test; the eye reads the cross */
@@ -1510,9 +1598,10 @@ body {
 .panel header .btn.close:focus-visible,
 .window-menu .btn.close:hover,
 .window-menu .btn.close:focus-visible {
-  background: var(--ui-gold-5);
+  background: var(--ui-gold-6);
   color: var(--ui-well);
   text-shadow: var(--ui-cast-lettering);
+  outline: 2px solid var(--ui-gold-6);
 }
 
 .panel h3 {
@@ -2927,11 +3016,14 @@ body {
   box-shadow: inset 1px 1px 0 var(--ui-gold-1), inset -1px -1px 0 var(--ui-gold-5);
 }
 
+/* a button that cannot be used is flat and faded, beside a raised one that can */
 :is(.panel, .dialog, .title-box) .btn:not(.tab, .option):disabled {
-  opacity: 1;
+  opacity: 0.55;
   color: var(--ui-paper-soft);
+  background: transparent;
   border-color: var(--ui-gold-2);
-  box-shadow: inset 1px 1px 0 var(--ui-gold-3), inset -1px -1px 0 var(--ui-gold-1);
+  box-shadow: none;
+  text-shadow: none;
 }
 
 :is(.panel, .dialog, .title-box) .btn.big:not(.tab, .option) {
@@ -3024,4 +3116,30 @@ body {
 
 .touch-on.landscape .hud-right {
   margin-right: var(--column-clear, 56px);
+}
+
+/* a link and a tick box in a window wear its gold, never the browser's blue */
+.ui-window a,
+.ui-window a:visited {
+  color: var(--ui-gold-5);
+}
+
+.ui-window input[type='checkbox'] {
+  accent-color: var(--ui-gold-4);
+}
+
+/* more of the window's words below its edge (ui/more-below.ts) */
+.window-more {
+  position: absolute;
+  z-index: 4;
+  /* in the corner: a window's buttons carry their words in the middle */
+  right: 8px;
+  bottom: 2px;
+  padding: 0 10px;
+  color: var(--ui-gold-6);
+  background: var(--ui-well);
+  border: 1px solid var(--ui-gold-3);
+  font-size: 16px;
+  line-height: 1.3;
+  pointer-events: none;
 }

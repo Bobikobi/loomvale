@@ -37,6 +37,7 @@ describe('the core content', () => {
     ['quest.toast.active', { title: 'Spacebar at the bridge' }, 'Spacebar'],
     ['quest.steps.0.clue', { steps: [{ kind: 'find', item: 'core/axe', clue: 'Axe, trowel and basket.' }] }, 'Axe, trowel and basket'],
     ['quest.steps', { steps: [{ kind: 'bring', item: 'core/axe', qty: 1 }, { kind: 'bring', item: 'core/trowel', qty: 1 }] }, 'tracker tool counts'],
+    ['quest.steps.0.where', { steps: [{ kind: 'build', camp: 'core/campfire', where: 'by the posts, then press E' }] }, 'by the posts, then press E'],
   ] satisfies [string, Partial<QuestDef>, string][])('G103: flags %s in an opening quest (%j)', (where, copy, text) => {
     const { bundle: b, origin } = result.assembled;
     const q = b!.quests['core/glint-by-the-bridge']!;

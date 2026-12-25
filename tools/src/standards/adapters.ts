@@ -1,15 +1,14 @@
 /**
  * The two tools with a standard so far (public #1066, part 3): the grade pass and the animation gates. Each adapter says which ledger rows judge the
- * tool, and how a row becomes scored examples. CI uses the measured grade scores in the ledger and the clip gate numbers beside the standards.
+ * tool, and how a row becomes scored examples. All of it is read from the private production record; CI checks the public numbers (`public-numbers.ts`).
  *
- *   .scratch/standards-local/grade-fixtures.json   local grids for independently rescoring the original grade verdicts
+ *   .scratch/standards-local/grade-fixtures.json   grids for independently rescoring the original grade verdicts
  *   clip-numbers.json     the gate numbers of each clip he saw, of each clip a gate failed, and of each clip the builder's eye refused
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { REPO_ROOT } from '../load';
-import { STANDARDS_DIR, readStandard, recompute, type Adapter, type BlindSpot, type Example, type Recomputed } from './standard';
+import { join } from 'node:path';
+import { readStandard, recordStandardsDir, recompute, type Adapter, type BlindSpot, type Example, type Recomputed } from './standard';
 import { CLIP_SCORER, CLIP_THRESHOLD, failedGates, scoreClip, type ClipNumbers } from './clip-score';
 import { GRADE_SCORER, TERM_BAND, gradeScore, gridFromBase64, readTerms, scoreGrids } from './grade-score';
 import type { ToolId, VerdictRow } from './verdict';
@@ -17,14 +16,10 @@ import type { ToolId, VerdictRow } from './verdict';
 export interface GradeFixture { result: string; target: string }
 export interface GradeCtx { fixtures: Record<string, GradeFixture>; sha256?: string }
 
-export const gradeFixturesPath = (dir: string = STANDARDS_DIR): string => join(
-  resolve(dir) === join(REPO_ROOT, 'tools/standards') ? REPO_ROOT : dir,
-  '.scratch/standards-local',
-  'grade-fixtures.json',
-);
-export const clipNumbersPath = (dir: string = STANDARDS_DIR): string => join(dir, 'clip-numbers.json');
+export const gradeFixturesPath = (dir: string = recordStandardsDir()): string => join(dir, '.scratch/standards-local', 'grade-fixtures.json');
+export const clipNumbersPath = (dir: string = recordStandardsDir()): string => join(dir, 'clip-numbers.json');
 
-export function loadGradeCtx(dir: string = STANDARDS_DIR): GradeCtx {
+export function loadGradeCtx(dir: string = recordStandardsDir()): GradeCtx {
   const p = gradeFixturesPath(dir);
   if (!existsSync(p)) return { fixtures: {} };
   const bytes = readFileSync(p);
@@ -86,7 +81,7 @@ export interface ClipTable {
 }
 export interface ClipCtx { table: ClipTable }
 
-export function loadClipCtx(dir: string = STANDARDS_DIR): ClipCtx {
+export function loadClipCtx(dir: string = recordStandardsDir()): ClipCtx {
   const p = clipNumbersPath(dir);
   const empty: ClipTable = { clips: {}, gate_fails: {}, eye_fails: {} };
   return { table: existsSync(p) ? { ...empty, ...(JSON.parse(readFileSync(p, 'utf8')) as Partial<ClipTable>) } : empty };
@@ -123,7 +118,7 @@ export const clipAdapter: Adapter<ClipCtx> = {
 /** The tools that have a standard; a third joins by an adapter here and a name in `TOOLS`. */
 export const STANDARD_TOOLS: readonly ToolId[] = ['grade', 'clip-gates'];
 
-export function recomputeTool(tool: ToolId, rows: readonly VerdictRow[], dir: string = STANDARDS_DIR): Recomputed {
+export function recomputeTool(tool: ToolId, rows: readonly VerdictRow[], dir: string = recordStandardsDir()): Recomputed {
   const prev = readStandard(tool, dir);
   if (tool === 'grade') {
     const ctx = loadGradeCtx(dir);

@@ -51,3 +51,35 @@ describe('the walk finger when another tap has already ended every finger', () =
     expect(sent.filter((m) => m.endsWith('touchStart'))).toHaveLength(2);
   });
 });
+
+describe('the tap that turns her toward a door', () => {
+  /** A page whose player faces `facing`; a push up while she already faces up is what walks her in (world.ts), so the test counts pushes. */
+  function doorPage(facing: string) {
+    const pushes: string[] = [];
+    const window = { __walk: { facing: () => facing, pending: () => null, tap: () => undefined } };
+    const page = {
+      async eval(expr: string) {
+        return expr.startsWith('window.__walk.') ? (new Function('window', `return ${expr}`)(window) as unknown) : undefined;
+      },
+      async key(code: string, type: string) {
+        if (type !== 'keyDown') return;
+        pushes.push(code);
+        facing = 'up';
+      },
+      async waitFor() {},
+    };
+    return { page: page as unknown as Page, pushes };
+  }
+
+  it('pushes nothing when she came up to the step from below and faces the door already (the painted opening, 23.12.2026)', async () => {
+    const { page, pushes } = doorPage('up');
+    await new FreeWalk(page, false).tapTurn('up', 'the shop door');
+    expect(pushes).toEqual([]);
+  });
+
+  it('taps once when she came from the side', async () => {
+    const { page, pushes } = doorPage('right');
+    await new FreeWalk(page, false).tapTurn('up', 'the shop door');
+    expect(pushes).toEqual(['ArrowUp']);
+  });
+});

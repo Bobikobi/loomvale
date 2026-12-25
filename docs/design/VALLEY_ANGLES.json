@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 55 sprites, 3 measured (3 of 272 placements), 1 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 63 sprites, 3 measured (3 of 274 placements), 0 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,13 +11,13 @@
   "placed": 3
  },
  "total": {
-  "sprites": 55,
-  "placed": 272
+  "sprites": 63,
+  "placed": 274
  },
  "by_class": {
   "upright-organic": {
-   "sprites": 17,
-   "placed": 98
+   "sprites": 21,
+   "placed": 100
   },
   "figure-or-animal": {
    "sprites": 8,
@@ -29,11 +29,11 @@
   },
   "lump": {
    "sprites": 11,
-   "placed": 73
+   "placed": 72
   },
   "upright-solid": {
-   "sprites": 6,
-   "placed": 13
+   "sprites": 10,
+   "placed": 14
   },
   "flat-round": {
    "sprites": 3,
@@ -55,23 +55,53 @@
  "unclassified": [],
  "rows": [
   {
-   "sprite": "ceosisrael/props/fig_bush",
-   "sheet": "content/kit/ceosisrael/props/fig_bush.png",
+   "sprite": "ceosisrael/props/fig_tree",
+   "sheet": "content/kit/ceosisrael/props/fig_tree.png",
    "kinds": [
     "node"
    ],
-   "placed": 3,
+   "placed": 1,
    "class": "upright-organic",
    "pitch": null,
    "band": null,
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "-"
+   "drawn_by": "glade-fig-trees.json"
   },
   {
-   "sprite": "ceosisrael/props/fig_bush_empty",
-   "sheet": "content/kit/ceosisrael/props/fig_bush_empty.png",
+   "sprite": "ceosisrael/props/fig_tree_b",
+   "sheet": "content/kit/ceosisrael/props/fig_tree_b.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "glade-fig-trees.json"
+  },
+  {
+   "sprite": "ceosisrael/props/fig_tree_c",
+   "sheet": "content/kit/ceosisrael/props/fig_tree_c.png",
+   "kinds": [
+    "node"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "glade-fig-trees.json"
+  },
+  {
+   "sprite": "ceosisrael/props/fig_tree_empty",
+   "sheet": "content/kit/ceosisrael/props/fig_tree_empty.png",
    "kinds": [
     "node stage"
    ],
@@ -82,7 +112,37 @@
    "fit": null,
    "warn": [],
    "verdict": "not measured",
-   "drawn_by": "-"
+   "drawn_by": "glade-fig-trees.json"
+  },
+  {
+   "sprite": "ceosisrael/props/fig_tree_empty_b",
+   "sheet": "content/kit/ceosisrael/props/fig_tree_empty_b.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "glade-fig-trees.json"
+  },
+  {
+   "sprite": "ceosisrael/props/fig_tree_empty_c",
+   "sheet": "content/kit/ceosisrael/props/fig_tree_empty_c.png",
+   "kinds": [
+    "node stage"
+   ],
+   "placed": 1,
+   "class": "upright-organic",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "glade-fig-trees.json"
   },
   {
    "sprite": "core/chars/elder",
@@ -529,12 +589,12 @@
    ],
    "placed": 1,
    "class": "flat-round",
-   "pitch": 67,
+   "pitch": 30.9,
    "band": 6,
-   "fit": 0.97,
+   "fit": 0.96,
    "warn": [],
-   "verdict": "outside",
-   "drawn_by": "rich-props-small.json"
+   "verdict": "inside",
+   "drawn_by": "angle-ref.json"
   },
   {
    "sprite": "core/props/hazard_wolf",
@@ -572,7 +632,7 @@
    "kinds": [
     "prop"
    ],
-   "placed": 4,
+   "placed": 1,
    "class": "upright-solid",
    "pitch": null,
    "band": null,
@@ -580,6 +640,51 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "props.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone",
+   "sheet": "content/kit/core/props/lantern_post_stone.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone_b",
+   "sheet": "content/kit/core/props/lantern_post_stone_b.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
+  },
+  {
+   "sprite": "core/props/lantern_post_stone_c",
+   "sheet": "content/kit/core/props/lantern_post_stone_c.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "stone-fire-bowls.json"
   },
   {
    "sprite": "core/props/log_fallen",
@@ -679,7 +784,7 @@
     "cover",
     "prop"
    ],
-   "placed": 10,
+   "placed": 9,
    "class": "lump",
    "pitch": null,
    "band": null,
@@ -809,6 +914,21 @@
    "warn": [],
    "verdict": "not measured",
    "drawn_by": "small-props.json"
+  },
+  {
+   "sprite": "core/props/town_fire_low_cold",
+   "sheet": "content/kit/core/props/town_fire_low_cold.png",
+   "kinds": [
+    "prop"
+   ],
+   "placed": 1,
+   "class": "upright-solid",
+   "pitch": null,
+   "band": null,
+   "fit": null,
+   "warn": [],
+   "verdict": "not measured",
+   "drawn_by": "town-fire-stills.json"
   },
   {
    "sprite": "core/props/tree_oak",

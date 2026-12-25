@@ -1,0 +1,6 @@
+{"name": "fig_tree", "spec": "tools/kit-gen/glade-fig-trees.json", "kind": "sprite", "width": 72, "height": 88, "draft": "fig_tree_r2_round2", "model": "Qwen-Image-2512"}
+{"name": "fig_tree_b", "spec": "tools/kit-gen/glade-fig-trees.json", "kind": "sprite", "width": 72, "height": 88, "draft": "fig_tree_r2_lean3", "model": "Qwen-Image-2512"}
+{"name": "fig_tree_c", "spec": "tools/kit-gen/glade-fig-trees.json", "kind": "sprite", "width": 72, "height": 88, "draft": "fig_tree_r3_fork5", "model": "Qwen-Image-2512"}
+{"name": "fig_tree_empty", "spec": "tools/kit-gen/glade-fig-trees.json", "kind": "sprite", "width": 72, "height": 88, "draft": "fig_tree_r2_round2", "model": "Qwen-Image-2512", "made": "the ripe drawing with leaves of its own crown over the figs"}
+{"name": "fig_tree_empty_b", "spec": "tools/kit-gen/glade-fig-trees.json", "kind": "sprite", "width": 72, "height": 88, "draft": "fig_tree_r2_lean3", "model": "Qwen-Image-2512", "made": "the ripe drawing with leaves of its own crown over the figs"}
+{"name": "fig_tree_empty_c", "spec": "tools/kit-gen/glade-fig-trees.json", "kind": "sprite", "width": 72, "height": 88, "draft": "fig_tree_r3_fork5", "model": "Qwen-Image-2512", "made": "the ripe drawing with leaves of its own crown over the figs"}

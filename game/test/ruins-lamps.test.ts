@@ -25,18 +25,31 @@ vi.mock('phaser', () => {
 });
 vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
 
-const sprite = 'core/base-kit:props/lantern_post';
-const art = kit.kit.sprites['props/lantern_post'];
-const read = (suffix: string) => readPng(join(CONTENT_DIR, 'kit', 'core', 'props', `lantern_post${suffix}.png`));
-const picture = read('');
-const normal = read('_n');
-const glow = maskBits(read('_e').data, art.w * art.h);
-const maps = {
-  normal: normal.data, nw: normal.width, nh: normal.height,
-  alpha: Uint8Array.from(glow, (_, i) => picture.data[i * 4 + 3]!), aw: art.w, ah: art.h,
-  colours: coloursOf(picture.data, glow.length), glow,
+/** The two posts that flank the arch, each with its own picture (a stone fire bowl each since the twins work of 22.12). */
+const props = map.map.props.filter((p) => p.id === 'core/arch-bowl-west' || p.id === 'core/arch-bowl-east');
+const pieceOf = (sprite: string) => {
+  const name = sprite.split(':')[1]! as 'props/lantern_post';
+  const art = kit.kit.sprites[name];
+  const read = (suffix: string) => readPng(join(CONTENT_DIR, 'kit', 'core', art.file.replace(/\.png$/, `${suffix}.png`)));
+  const picture = read('');
+  const normal = read('_n');
+  const glow = maskBits(read('_e').data, art.w * art.h);
+  const maps = {
+    normal: normal.data, nw: normal.width, nh: normal.height,
+    alpha: Uint8Array.from(glow, (_, i) => picture.data[i * 4 + 3]!), aw: art.w, ah: art.h,
+    colours: coloursOf(picture.data, glow.length), glow,
+  };
+  return { art, maps };
 };
-const view = { x: 150, y: 80, width: 250, height: 180, right: 400, bottom: 260 };
+const pieces = new Map(props.map((p) => [p.sprite, pieceOf(p.sprite)]));
+// The pool and lamp placement read only the camera view's dimensions and edges.
+function fixedView(): Phaser.Geom.Rectangle {
+  const bounds: Pick<Phaser.Geom.Rectangle, 'x' | 'y' | 'width' | 'height' | 'right' | 'bottom'> = {
+    x: 150, y: 80, width: 250, height: 180, right: 400, bottom: 260,
+  };
+  return bounds as Phaser.Geom.Rectangle;
+}
+const view = fixedView();
 const minute = 1350;
 
 function renderRig() {
@@ -51,7 +64,7 @@ function renderRig() {
     fill: () => { stamped.length = 0; }, stamp: (key: string) => stamped.push(key),
   };
   const pool = new PaintedPool({
-    renderer: { gl: { MAX: 1 }, addBlendMode() {}, blendModes: [] },
+    renderer: { gl: { MAX: 1, MIN: 0x8007 }, addBlendMode() {}, blendModes: [] },
     add: { image: () => image, renderTexture: () => target },
     cameras: { main: { zoom: 4 } },
     textures: {
@@ -75,8 +88,8 @@ afterEach(() => {
 });
 
 function lampRun(refreshBeforeFirstFill: boolean) {
-  const props = map.map.props.filter((p) => p.id === 'core/arch-bowl-west' || p.id === 'core/arch-bowl-east');
   const posts = props.map((p) => {
+    const { art } = pieces.get(p.sprite)!;
     const x = (p.x + p.w / 2) * 16;
     const y = (p.y + p.h) * 16;
     const width = art.w / art.density;
@@ -88,8 +101,8 @@ function lampRun(refreshBeforeFirstFill: boolean) {
       setLighting(on: boolean) { this.lighting = on; },
     };
   });
-  app.bundle = { sprites: { [sprite]: { ...art, emissive: true } } } as unknown as typeof app.bundle;
-  app.painted = { baseMode: true, hold: new Set(), woodsCasters: () => undefined } as unknown as typeof app.painted;
+  app.bundle = { sprites: Object.fromEntries([...pieces].map(([sprite, { art }]) => [sprite, { ...art, emissive: true }])) } as unknown as typeof app.bundle;
+  app.painted = { baseMode: true, hold: new Set(), woodsCasters: () => undefined, riseOn: () => 0 } as unknown as typeof app.painted;
   const { pool, canvas, stamped } = renderRig();
   let mapsReady = false;
   const world = Object.assign(Object.create(WorldScene.prototype) as {
@@ -99,12 +112,12 @@ function lampRun(refreshBeforeFirstFill: boolean) {
   }, {
     night: 1, pool, lampPosts: posts, firesLit: new WeakSet(), campArt: new Map(), fires: new Map(), fireSide: [],
     ensureOwnFire() {}, player: { active: false }, kitCasters: () => posts, townCasters: () => [],
-    plateCasters: () => [], coversOf: () => [], normals: { of: () => mapsReady ? maps : undefined },
+    plateCasters: () => [], coversOf: () => [], normals: { of: (key: string) => mapsReady ? pieces.get(key)?.maps : undefined },
     cameras: { main: { worldView: view } },
   });
-  const lamps = posts.flatMap((p) => lampsOf(p.texture.key).map((l) => lampPoint(l, art, p.x, p.y)));
+  const lamps = posts.flatMap((p) => lampsOf(p.texture.key).map((l) => lampPoint(l, pieces.get(p.texture.key)!.art, p.x, p.y)));
   const lights = lampLights(lamps, minute, view);
-  expect(lights.map((l) => [l.x, l.y, l.share])).toEqual([[328, 192, 1], [360, 192, 1]]);
+  expect(lights.map((l) => [l.x, l.y, l.share])).toEqual([[344, 192, 1], [360, 192, 1]]);
   const refresh = () => world.refreshFires({});
   const draw = () => pool.update(view, lights, { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters: world.poolCasters(lights) });
   const bodyPixels = () => stamped.slice(lights.length).map((key) => canvas.get(key)!);

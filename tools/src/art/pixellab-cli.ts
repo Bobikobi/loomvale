@@ -8,17 +8,16 @@
  * with its prompt, seed and tool (`--no-push` keeps them on disk only).
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { realHttp } from './pixellab/api.js';
 import { parsePoolConfig, readTokenFile } from './pixellab/pool.js';
 import { runSpec } from './pixellab/run.js';
 import { runCli as draftsCli } from './drafts.js';
+import { LEDGER, POOL, jobsFile, neededJobsFile, saveJobs } from './jobs-home.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const POOL_CONFIG = join(ROOT, 'tools/kit-gen/pixellab/pool.json');
-const LEDGER = join(ROOT, 'tools/kit-gen/pixellab-ledger.jsonl');
 
 const USAGE = 'Usage: pnpm art:pixellab <spec.json> [--dry-run] [--max-generations N] [--only id,id] [--no-push] [--retry-paid]';
 
@@ -43,9 +42,9 @@ async function main(argv: readonly string[]): Promise<number> {
   if (max !== undefined && (!/^\d+$/.test(max) || Number(max) < 1)) throw new Error('--max-generations takes a whole number of 1 or more');
   const report = await runSpec(resolve(spec), {
     http: realHttp,
-    config: parsePoolConfig(readFileSync(POOL_CONFIG, 'utf8')),
+    config: parsePoolConfig(readFileSync(neededJobsFile(ROOT, POOL, 'the account pool'), 'utf8')),
     readToken: readTokenFile,
-    ledgerPath: LEDGER,
+    ledgerPath: jobsFile(ROOT, LEDGER),
     root: ROOT,
     push: (folder, label, provenance) => {
       const code = draftsCli(['push', folder, '--label', label, '--route', 'pixellab', '--provenance', provenance]);
@@ -58,6 +57,9 @@ async function main(argv: readonly string[]): Promise<number> {
     maxGenerations: max === undefined ? null : Number(max),
     only: values.get('--only')?.split(',').filter((x) => x !== '') ?? null,
     retryPaidFailures: flags.has('--retry-paid'),
+  }).finally(() => { // a run that stopped half way has written ledger lines too
+    const said = flags.has('--dry-run') ? null : (saveJobs(`Jobs: ${basename(spec)}`)?.said ?? null);
+    if (said !== null) process.stderr.write(`ledger: ${said}\n`);
   });
   if (report.aborted !== null) process.stderr.write(`aborted: ${report.aborted}\n`);
   return report.ok ? 0 : 1;

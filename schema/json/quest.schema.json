@@ -1034,6 +1034,12 @@
                     "maxLength": 80,
                     "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
                     "type": "string"
+                  },
+                  "where": {
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "Where the camp part is built, in the words after \"build a Campfire\": \"by the mill, south of the road\". What a player can see from there, no name nobody told them.",
+                    "type": "string"
                   }
                 }
               },

@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -6,7 +7,7 @@ import { PNG } from 'pngjs';
 import { afterAll, describe, expect, test } from 'vitest';
 
 import { DraftIndex, type Gh, collectPictures, pushCollected } from '../src/art/drafts.js';
-import { findStrays, indexedHashes, strayIssue, strayText } from '../src/art/stray.js';
+import { findStrays, indexedHashes, ownStrays, strayArt, strayIssue, strayText } from '../src/art/stray.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'art-stray-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -78,6 +79,23 @@ describe('the stray art check', () => {
     pushCollected(collectPictures([shared], { label: 'stray-test' }), DraftIndex.open(join(a, 'tools/kit-gen/drafts.jsonl')), { gh: fakeGh() });
     expect(findStrays([a, b], indexedHashes([a, b]))).toEqual([]);
     expect(findStrays([a, b], indexedHashes([b]))).toHaveLength(2);
+  });
+
+  test('the check looks in its own worktree only, and the full look still finds the others', () => {
+    const git = (...args: string[]) => expect(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).status).toBe(0);
+    const repo = worktree('main');
+    git('init', '-q');
+    git('commit', '-q', '--allow-empty', '-m', 'start');
+    const other = join(scratch, 'other');
+    git('worktree', 'add', '-q', other);
+    mkdirSync(join(other, '.scratch/study'), { recursive: true });
+    writeFileSync(join(other, '.scratch/study/theirs.png'), png(20));
+    expect(ownStrays(repo)).toEqual([]);
+    writeFileSync(join(repo, '.scratch/study/mine.png'), png(21));
+    expect(ownStrays(repo).map((s) => s.file)).toEqual(['.scratch/study/mine.png']);
+    // the narrow look leaves the full look's cache alone
+    expect(existsSync(join(repo, '.scratch/stray-cache.json'))).toBe(false);
+    expect(strayArt(repo).map((s) => s.file).sort()).toEqual(['.scratch/study/mine.png', '.scratch/study/theirs.png']);
   });
 
   test('build output and captures are skipped by directory name, a draft beside them is still counted', () => {

@@ -7,19 +7,21 @@
  *       `--leftovers DIR` writes the leftover list and one contact sheet per big group into DIR (a local folder, never committed).
  *   pnpm art:drafts find [--subject S] [--verb V] [--view W] [--status T] [--group G] [--limit N] [--json] [--sheet out.png]
  *       Queries the folded index. Prints id, status, group, store asset and kit file.
- *   pnpm art:drafts pages [--check]
- *       Writes docs/art/ANIM_INDEX.md/.json and docs/art/DRAFTS_SUMMARY.md; with --check writes nothing and exits 1 when stale.
+ *   pnpm art:drafts pages [--out DIR]
+ *       Writes ANIM_INDEX.md/.json and DRAFTS_SUMMARY.md beside the private rows (drafts/pages/ of the record repo), or in DIR.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { DraftIndex, type Draft, INDEX_PATH } from './drafts.js';
 import { makeSheet } from './prune-cli.js';
 import { ROOT } from './queue.js';
 import { readFacts } from './tags-facts.js';
 import { phashesOf } from './tags-group.js';
-import { CUTOVER_FILE, renderPages, stalePages } from './tags-check.js';
+import { CUTOVER_FILE, renderPages } from './tags-check.js';
+import { indexHome, saveAtExit } from './drafts-home.js';
+import { writeInGame } from './drafts-move.js';
 import { leftoverGroups } from './tags-pages.js';
 import { keyOf, planTags } from './tags-plan.js';
 import { UNKNOWN, statusOf } from './tags.js';
@@ -36,7 +38,7 @@ function flagsOf(args: readonly string[]): { flags: Map<string, string | true>; 
     const a = args[i]!;
     if (!a.startsWith('--')) { positional.push(a); continue; }
     const next = args[i + 1];
-    if (['--thumbs', '--leftovers', '--subject', '--verb', '--view', '--status', '--group', '--limit', '--sheet', '--base'].includes(a) && next !== undefined && !next.startsWith('--')) {
+    if (['--thumbs', '--leftovers', '--subject', '--verb', '--view', '--status', '--group', '--limit', '--sheet', '--base', '--out'].includes(a) && next !== undefined && !next.startsWith('--')) {
       flags.set(a.slice(2), next);
       i += 1;
     } else flags.set(a.slice(2), true);
@@ -104,7 +106,10 @@ export function tagCommand(args: readonly string[], say: (t: string) => void): n
   }
   let written = 0;
   for (const patch of plan.amendments) if (index.amend(patch)) written += 1;
-  say(`appended ${written} amendment lines to ${index.path}`);
+  say(`appended ${written} amendment lines to ${index.writes}`);
+  if (process.env['ART_DRAFTS_INDEX'] === undefined) {
+    say(writeInGame(ROOT, index));
+  }
   return 0;
 }
 
@@ -149,17 +154,17 @@ export function findCommand(args: readonly string[], say: (t: string) => void): 
 
 export function pagesCommand(args: readonly string[], say: (t: string) => void): number {
   const { flags } = flagsOf(args);
-  if (flags.has('check')) {
-    const stale = stalePages(process.env['ART_DRAFTS_INDEX'] ?? INDEX_PATH);
-    say(stale.length === 0 ? 'drafts pages: fresh' : `drafts pages: stale: ${stale.join(', ')} (run pnpm art:drafts pages)`);
-    return stale.length === 0 ? 0 : 1;
+  if (flags.has('check') || (flags.has('out') && str(flags, 'out') === undefined)) throw new Error('Usage: art:drafts pages [--out DIR] (--check is gone: the pages are written beside the private rows)');
+  const out = str(flags, 'out');
+  const path = process.env['ART_DRAFTS_INDEX'] ?? INDEX_PATH;
+  const home = indexHome(path);
+  const dir = out ?? join(dirname(home.write), 'pages');
+  mkdirSync(dir, { recursive: true });
+  for (const [file, text] of Object.entries(renderPages(DraftIndex.open(path).live()))) {
+    writeFileSync(join(dir, basename(file)), text);
+    say(`wrote ${join(dir, basename(file))}`);
   }
-  const pages = renderPages(DraftIndex.open(process.env['ART_DRAFTS_INDEX'] ?? INDEX_PATH).live());
-  for (const [file, text] of Object.entries(pages)) {
-    mkdirSync(join(ROOT, file, '..'), { recursive: true });
-    writeFileSync(join(ROOT, file), text);
-    say(`wrote ${file}`);
-  }
+  if (out === undefined && home.record !== null) saveAtExit(home);
   return 0;
 }
 

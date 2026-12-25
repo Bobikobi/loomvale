@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COULD_NOT_RUN, freeSlot, isRemoteRun, jobId, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict } from '../src/remote/cli';
-import { commandsFor, exitOf, type Result, type StepResult } from '../src/remote/runner';
+import { asWorked, COULD_NOT_RUN, dropOld, freeSlot, isRemoteRun, jobId, OWN, parseArgs, queueLine, refusal, repoOf, SLOTS, verdict, WORK_JOB } from '../src/remote/cli';
+import { commandsFor, exitOf, minutesLeft, type Result, type StepResult } from '../src/remote/runner';
 import { withWorkers } from '../src/test-changed';
 
 const workflow = readFileSync(join(import.meta.dirname, '../../.github/workflows/remote.yml'), 'utf8');
@@ -102,15 +103,43 @@ describe('a run brought by its number', () => {
   });
 });
 
+describe('the results kept here', () => {
+  it("are a branch's newest two, and every folder named with --out", () => {
+    const root = mkdtempSync(join(tmpdir(), 'remote-'));
+    const put = (name: string, ref: string, at?: number) => {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, 'result.json'), JSON.stringify({ ref }));
+      if (at !== undefined) writeFileSync(join(root, name, OWN), String(at));
+    };
+    try {
+      // the names say nothing of the order or of the branch
+      put('a-newest', 'feat/x', 40);
+      put('z-oldest', 'feat/x', 10);
+      put('m-older', 'feat/x', 20);
+      put('b-second', 'feat/x', 30);
+      put('other', 'feat/y', 1);
+      put('named', 'feat/x');
+      put('coming.part', 'feat/x', 5);
+      mkdirSync(join(root, 'empty'));
+      put('broken', 'feat/x', 1);
+      writeFileSync(join(root, 'broken', 'result.json'), '{"ref": "fe');
+      expect(dropOld(root, 'feat/x').sort()).toEqual([join(root, 'm-older'), join(root, 'z-oldest')]);
+      expect(readdirSync(root).sort()).toEqual(['a-newest', 'b-second', 'broken', 'coming.part', 'empty', 'named', 'other']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('the steps on the machine', () => {
   const names = (job: Parameters<typeof commandsFor>[0]) => commandsFor(job).map((c) => c.name);
   it('builds the site before tests that may read it', () => {
-    expect(names({ steps: ['typecheck', 'build', 'test'], files: [], stage: 'handover' })).toEqual(['bundle', 'typecheck', 'build', 'site', 'test']);
-    expect(names({ steps: ['test'], files: ['web/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'build', 'site', 'test-web']);
-    expect(names({ steps: ['test'], files: ['kernel/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'test']);
+    expect(names({ kind: 'test' as const, steps: ['typecheck', 'build', 'test'], files: [], stage: 'handover' })).toEqual(['bundle', 'typecheck', 'build', 'site', 'test']);
+    expect(names({ kind: 'test' as const, steps: ['test'], files: ['web/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'build', 'site', 'test-web']);
+    expect(names({ kind: 'test' as const, steps: ['test'], files: ['kernel/test/a.test.ts'], stage: 'handover' })).toEqual(['bundle', 'test']);
   });
   it('sends a file to its own package', () => {
-    const args = commandsFor({ steps: ['test'], files: ['kernel/test/a.test.ts', 'web/test/b.test.ts'], stage: 'handover' }).map((c) => c.args.join(' '));
+    const args = commandsFor({ kind: 'test' as const, steps: ['test'], files: ['kernel/test/a.test.ts', 'web/test/b.test.ts'], stage: 'handover' }).map((c) => c.args.join(' '));
     expect(args).toContain('exec vitest run kernel/test/a.test.ts');
     expect(args).toContain('--filter @game/web exec vitest run test/b.test.ts');
   });
@@ -119,6 +148,41 @@ describe('the steps on the machine', () => {
     expect(withWorkers(runs, '4')[0]!.args).toEqual(['x', '--maxWorkers=4']);
     expect(withWorkers(runs, undefined)).toEqual(runs);
     expect(withWorkers(runs, '0; ls')).toEqual(runs);
+  });
+});
+
+describe('stills', () => {
+  it('reads its own options, and asks for the list', () => {
+    expect(parseArgs(['stills', '--scenes', 'a.json', '--beside', 'develop', '--phone', '--wait'])).toMatchObject({ kind: 'stills', wait: true, stills: { scenes: 'a.json', beside: 'develop', phone: true } });
+    expect(() => parseArgs(['stills'])).toThrow(/--scenes/);
+    expect(() => parseArgs(['stills', '--scenes', 'a.json', '--files', 'a.test.ts'])).toThrow(/does not take/);
+    expect(() => parseArgs(['stills', '--scenes', 'a.json', '--size', '1920x1080', '--phone'])).toThrow(/two frames/);
+    expect(() => parseArgs(['test', '--scenes', 'a.json'])).toThrow(/unknown/);
+  });
+  const job = { kind: 'stills' as const, steps: [], files: [], stage: 'handover' as const };
+  it('builds, then takes the stills from that build', () => {
+    const c = commandsFor({ ...job, stills: { scenes: [], size: '1280x720' } }, '/r');
+    expect(c.map((x) => x.name)).toEqual(['bundle', 'build', 'stills']);
+    expect(c[2]!.args).toEqual(['stills', '--dist', 'game/dist', '--scenes', '/r/scenes.json', '--out', '/r/stills', '--size', '1280x720']);
+  });
+  it('builds a second commit in a checkout of its own', () => {
+    const c = commandsFor({ ...job, stills: { scenes: [], phone: true, beside: { ref: 'develop', sha: 'b'.repeat(40) } } }, '/r');
+    expect(c.filter((x) => x.beside).map((x) => x.name)).toEqual(['beside-install', 'beside-bundle', 'beside-build']);
+    expect(c.find((x) => x.bin === 'git')!.args).toContain('b'.repeat(40));
+    expect(c.at(-1)!.args.join(' ')).toContain('--beside ../beside/game/dist');
+  });
+  it('draws another branch alone, with the tool of this one', () => {
+    const c = commandsFor({ ...job, stills: { scenes: [], only: true, beside: { ref: 'feat/x', sha: 'c'.repeat(40) } } }, '/r');
+    expect(c.map((x) => x.name)).toEqual(['bundle', 'beside', 'beside-install', 'beside-bundle', 'beside-build', 'stills']);
+    expect(c.at(-1)!.args.slice(0, 5)).toEqual(['stills', '--dist', '../beside/game/dist', '--scenes', '/r/scenes.json']);
+    expect(parseArgs(['stills', '--scenes', 'a.json', '--of', 'feat/x'])).toMatchObject({ stills: { beside: 'feat/x', only: true } });
+    expect(() => parseArgs(['stills', '--scenes', 'a.json', '--of', 'feat/x', '--beside', 'develop'])).toThrow(/once/);
+  });
+  it('stops a step before the job itself is stopped, so the pictures taken by then come back', () => {
+    expect(minutesLeft(48, 2)).toBe(48);
+    expect(minutesLeft(48, 20)).toBe(32);
+    expect(minutesLeft(10, 60)).toBe(1);
+    expect(Number(/timeout-minutes: (\d+)/.exec(workflow)![1])).toBeGreaterThanOrEqual(minutesLeft(1000, 0) + 5);
   });
 });
 
@@ -134,6 +198,17 @@ describe('the slots', () => {
     const known = [...workflow.matchAll(/'run\/(\d+)\/'\) && '(\d+)'/g)].map(([, a, b]) => (a === b ? Number(a) : NaN));
     expect([1, ...known]).toEqual(Array.from({ length: SLOTS }, (_, i) => i + 1));
     expect(workflow).toContain('queue: max');
+  });
+});
+
+describe('the wait', () => {
+  const run = { status: 'in_progress', conclusion: null, updated_at: 'then' };
+  const job = (name: string, status: string, conclusion: string | null = null) => ({ name, status, conclusion, completed_at: status === 'completed' ? 'now' : null });
+  it("ends with the work, not with the job that deletes the branch", () => {
+    expect(asWorked(run, [job(WORK_JOB, 'completed', 'failure'), job("Delete the run's branch", 'queued')])).toEqual({ status: 'completed', conclusion: 'failure', updated_at: 'now' });
+    expect(asWorked(run, [job(WORK_JOB, 'in_progress')])).toBe(run);
+    expect(asWorked(run, [])).toBe(run);
+    expect(workflow).toContain(`\n    name: ${WORK_JOB}\n`);
   });
 });
 

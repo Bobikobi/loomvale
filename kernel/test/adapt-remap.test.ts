@@ -142,7 +142,7 @@ describe('a classic save on the painted valley', () => {
       p.bag = { ...p.bag, 'core/berry': 4 };
       p.own = { at: [at[0], at[1]], lit: 0, until: 1, log: 1 };
       p.carcasses = [{ id: 1, kind: 'core/roe', at: [at[0], at[1]], grade: 1, since: 0 }];
-      p.ground = { [`${at[0]},${at[1]}`]: { 'core/berry': 2, 'core/stick': 1 } };
+      p.ground = { [`${at[0]},${at[1]}`]: { 'core/berry': 2, 'core/log': 1 } };
       p.packs = [{ id: 1, at: [at[0], at[1]], items: { 'core/berry': 2 }, until: 9_999_999 }];
       p.stones = { taken: {}, placed: { [`${at[0]},${at[1]}`]: { 'core/stone': 3 } }, returns: [] };
       const a = adaptState(painted, saved)!.player;
@@ -157,7 +157,7 @@ describe('a classic save on the painted valley', () => {
       expect(a.packs).toHaveLength(1);
       expect(a.packs![0]).toMatchObject({ id: 1, items: { 'core/berry': 2 }, until: 9_999_999 });
       expect(a.packs![0]!.at).toEqual(remapTile(painted, [at[0], at[1]]));
-      expect(Object.values(a.ground ?? {})).toEqual([{ 'core/berry': 2, 'core/stick': 1 }]);
+      expect(Object.values(a.ground ?? {})).toEqual([{ 'core/berry': 2, 'core/log': 1 }]);
       expect(Object.values(a.stones!.placed)).toEqual([{ 'core/stone': 3 }]);
     }
   });
@@ -179,7 +179,7 @@ describe('a classic save on the painted valley', () => {
     p.own = { at: [bridge.x, bridge.y], lit: 0, until: 1, log: 1 };
     p.carcasses = [{ id: 1, kind: 'core/roe', at: [bridge.x + 1, bridge.y], grade: 1, since: 0 }];
     p.snares = [{ at: [bridge.x, bridge.y + 1], readyDay: 2 }];
-    p.ground = { [`${bridge.x},${bridge.y}`]: { 'core/berry': 2 }, [`${bridge.x + 1},${bridge.y}`]: { 'core/berry': 3, 'core/stick': 1 } };
+    p.ground = { [`${bridge.x},${bridge.y}`]: { 'core/berry': 2 }, [`${bridge.x + 1},${bridge.y}`]: { 'core/berry': 3, 'core/log': 1 } };
     p.preyReturns = { [`${spot.kind}@${spot.x},${spot.y}`]: 900 };
     const kin = classic.map.creatures!.spots.filter((s) => s.kind === spot.kind);
     p.preySeats = { [`${kin[0]!.kind}@${kin[0]!.x},${kin[0]!.y}`]: `${kin[1]!.kind}@${kin[1]!.x},${kin[1]!.y}` };
@@ -192,7 +192,7 @@ describe('a classic save on the painted valley', () => {
         for (const [item, qty] of Object.entries(items)) n[item] = (n[item] ?? 0) + qty;
         return n;
       }, {});
-    expect(held(a.ground ?? {})).toEqual({ 'core/berry': 5, 'core/stick': 1 });
+    expect(held(a.ground ?? {})).toEqual({ 'core/berry': 5, 'core/log': 1 });
     for (const key of Object.keys(a.ground ?? {})) {
       const [x, y] = key.split(',').map(Number) as Tile;
       expect(inRect(x, y, now)).toBe(true);

@@ -1021,7 +1021,7 @@
                 ],
                 "properties": {
                   "kind": {
-                    "description": "A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.",
+                    "description": "A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.",
                     "anyOf": [
                       {
                         "const": "predator",
@@ -1092,6 +1092,27 @@
                     "maximum": 12,
                     "description": "A predator on a round only: how many tiles ahead it sees. The params hold the default.",
                     "type": "integer"
+                  },
+                  "facing": {
+                    "description": "A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.",
+                    "anyOf": [
+                      {
+                        "const": "left",
+                        "type": "string"
+                      },
+                      {
+                        "const": "right",
+                        "type": "string"
+                      },
+                      {
+                        "const": "up",
+                        "type": "string"
+                      },
+                      {
+                        "const": "down",
+                        "type": "string"
+                      }
+                    ]
                   }
                 }
               }
@@ -1273,7 +1294,7 @@
                       ],
                       "properties": {
                         "kind": {
-                          "description": "A predator hunts the player in its reach and bites until the player stands somewhere safe; a pit, a trap or deep water hurts once each time the player steps onto its footprint.",
+                          "description": "A predator hunts the player in its reach. With a round it bites until the player stands somewhere safe; one that keeps its den gives up as they step out of its reach. A pit, a trap or deep water hurts once each time the player steps onto its footprint.",
                           "anyOf": [
                             {
                               "const": "predator",
@@ -1344,6 +1365,27 @@
                           "maximum": 12,
                           "description": "A predator on a round only: how many tiles ahead it sees. The params hold the default.",
                           "type": "integer"
+                        },
+                        "facing": {
+                          "description": "A predator with no round only: which way it looks as it rests in its den. Drawing only: what it notices does not change. Absent: left.",
+                          "anyOf": [
+                            {
+                              "const": "left",
+                              "type": "string"
+                            },
+                            {
+                              "const": "right",
+                              "type": "string"
+                            },
+                            {
+                              "const": "up",
+                              "type": "string"
+                            },
+                            {
+                              "const": "down",
+                              "type": "string"
+                            }
+                          ]
                         }
                       }
                     }

@@ -696,7 +696,7 @@ export function plan(job: JobSpec, ctx: PlanContext): Planned {
   const c = new Checker(job, ctx);
   if (!/^[A-Za-z0-9_-]+$/.test(job.id)) c.fail(`job id "${job.id}" may use letters, digits, - and _ only`);
   const cost = recipe.check(job, ctx, c);
-  if (job.account !== undefined && (!Number.isInteger(job.account) || job.account < 0)) c.fail('"account" is an index in tools/kit-gen/pixellab/pool.json');
+  if (job.account !== undefined && (!Number.isInteger(job.account) || job.account < 0)) c.fail('"account" is an index in the account pool, pixellab/pool.json');
   return { job, refs: c.refs, characterOf: c.characterOf, cost, issues: c.issues, warnings: c.warnings };
 }
 

@@ -1,12 +1,12 @@
 /**
  * The size of every object placed on a painted land, held to the figure (the rule and the rows: kit/object-sizes.ts). An error, never a warning (the manager, 19.12: a final rule goes into code).
- * Placed: the map's props, the plants and trees of the nodes with every stage they pass through, the dig spots, what a camp and a restore put up, the burning look of a fire, and the cover the
+ * Placed: the map's props, the plants and trees of the nodes with every stage they pass through, what a reaction makes appear, the dig spots, what a camp and a restore put up, the burning look of a fire, and the cover the
  * plan names for a region. Left out: what is not a drawn object of its own - people and creatures (their sheets have their own rules), items (a find on the ground is capped by GROUND_FIND),
  * ground tiles, the 16 px stand-ins, and markers with no ink (kit/scale.ts INKLESS).
  */
 import type { Bundle } from '@game/kernel';
 import { DIG_SPOT_SPRITE } from '../../game/src/config';
-import { drawingsOf, familyOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf, familyOf } from '../../game/src/nodedrawing';
 import type { Issue } from './load';
 import { INKLESS } from './kit/scale';
 import { OBJECT_SIZES, sizeProblem, type ObjectSize } from './kit/object-sizes';
@@ -36,8 +36,9 @@ export function placedProps(b: Bundle): Map<string, string> {
       continue;
     }
     const r = b.resources[i.source];
-    for (const ref of [...(r ? drawingsOf(r) : []), r?.sprite_empty, ...(r?.growth ?? [])]) add(ref, i.source);
+    for (const ref of [...(r ? [...drawingsOf(r), ...emptiesOf(r)] : []), ...(r?.growth ?? [])]) add(ref, i.source);
   }
+  for (const r of Object.values(b.reactions)) if ('appear' in r.then) for (const v of ['', '_b', '_c', '_d']) add(r.then.appear.sprite + v, r.id); // with the drawn variants it is dealt in (plantlook.ts appearPictures)
   for (const c of Object.values(b.camps)) add(c.sprite, c.id);
   for (const r of Object.values(b.restores)) for (const ref of [r.before, r.after]) add(ref, r.id);
   return out;

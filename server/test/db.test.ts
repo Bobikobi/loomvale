@@ -1,10 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { Pool } from 'pg';
 import { readFileSync, readdirSync } from 'node:fs';
 import { newState, publicState, step, widenSeed, type Bundle, type Seed, type State } from '@game/kernel';
 
 import { checkAccount, createGameApi, createPlayerRecord, listen } from '../src';
-import { createPgStore, insertPlayer, seedOfColumn, type Books } from '../src';
+import { createPgStore, insertPlayer, openPool, seedOfColumn, type Books } from '../src';
 import { migrate } from '../src/migrate';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { SEED, STARTS, Wire, playOpening } from './support/phone.js';
@@ -59,6 +59,17 @@ function started(): State {
   if (!result.ok) throw new Error(result.error);
   return result.state;
 }
+
+test('an idle connection the database drops is a log line, not the end of the process', () => {
+  const lines = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    // node throws an `error` event nobody listens to; a pool opens no connection before its first query
+    expect(() => openPool('postgres://nobody@localhost:1/none').emit('error', new Error('terminating connection'), undefined as never)).not.toThrow();
+    expect(lines).toHaveBeenCalledTimes(1);
+  } finally {
+    lines.mockRestore();
+  }
+});
 
 describe.skipIf(!DATABASE_URL)('the database of Stage 2a (NEXT 18 b)', () => {
   test('the migrations apply once, and a second run applies nothing', async () => {

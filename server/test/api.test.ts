@@ -1,13 +1,14 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, skyAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { KERNEL_VERSION, appearSlots, appears, dayOf, gaitStepMs, hpCap, jumpTargets, levelAt, makeWalkable, stepRuleFor, newState, npcTile, salePrice, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile, weatherOn } from '@game/kernel';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 
 import { createGameApi, createPlayerRecord, isAction, listen, replayAccount, type Books, type PlayerRecord, type PlayerStore } from '../src';
-import { newerKernel } from '../src/api';
+import { newerKernel, paceOf, spendWalk } from '../src/api';
 import { applyStatePatch, publicState } from '../src/patch';
-import { bfsNear, bfsToTile, loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { bfsNear, bfsToTile, loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
 import { type Open, Walker, canEnter } from '../../game/src/walking';
+import { RemoteSession, fetchWire } from '../../game/src/remote';
 
 const PLAYER = 'player-1';
 let bundle: Bundle;
@@ -23,6 +24,63 @@ test('the wire accepts each hunting action and keeps search takes distinct', () 
   expect(isAction({ t: 'set_snare', tile: at, at })).toBe(true);
   expect(isAction({ t: 'check_snare', tile: at, at })).toBe(true);
   expect(isAction({ t: 'check_snare', tile: at, at, kind: 'core/wolf' })).toBe(false);
+});
+
+/** Every action with every field the kernel's type gives it: a field added there breaks this at typecheck, and one the wire does not know breaks the test. */
+type Whole<K extends Action['t']> = Extract<Action, { t: K }> extends infer A ? (A extends unknown ? Required<A> : never) : never;
+const at: [number, number] = [2, 3];
+const WHOLE: { [K in Exclude<Action['t'], 'start' | 'take' | 'set_snare' | 'check_snare'>]: Whole<K> } = {
+  carve: { t: 'carve', name: 'Tess' },
+  gather: { t: 'gather', node: 'a', grade: 0, at },
+  dig: { t: 'dig', spot: 'a', grade: 0, at },
+  search: { t: 'search', spot: 'a', at },
+  sleep: { t: 'sleep', place: 'a', at },
+  craft: { t: 'craft', recipe: 'a', at },
+  eat: { t: 'eat', item: 'a' },
+  treat: { t: 'treat', npc: 'a', at },
+  feed: { t: 'feed', fire: 'a', item: 'a', at },
+  kindle: { t: 'kindle', fire: at, at },
+  buy: { t: 'buy', npc: 'a', item: 'a', qty: 1, at },
+  sell: { t: 'sell', npc: 'a', item: 'a', qty: 1, at },
+  restore: { t: 'restore', restore: 'a', at },
+  build: { t: 'build', camp: 'a', at },
+  accept: { t: 'accept', quest: 'a', at },
+  turnin: { t: 'turnin', quest: 'a', at },
+  visit: { t: 'visit', slot: 'a', at },
+  learn: { t: 'learn', item: 'a' },
+  spend: { t: 'spend', attr: 'might' },
+  learn_node: { t: 'learn_node', node: 'a', at },
+  equip: { t: 'equip', node: 'a', slot: 0, at },
+  unequip: { t: 'unequip', slot: 0, at },
+  wear: { t: 'wear', item: 'a', slot: 'hand' },
+  unwear: { t: 'unwear', slot: 'hand', look: true },
+  drop: { t: 'drop', item: 'a', qty: 1, at },
+  arrange: { t: 'arrange', from: at, to: at },
+  sort: { t: 'sort' },
+  pickup: { t: 'pickup', item: 'a', at, qty: 1 },
+  takepack: { t: 'takepack', pack: 1, at },
+  takepackitem: { t: 'takepackitem', pack: 1, index: 0, at },
+  lift: { t: 'lift', kind: 'a', at, qty: 1 },
+  setdown: { t: 'setdown', at },
+  push: { t: 'push', kind: 'a', at, target: at },
+  throw: { t: 'throw', at, aim: at, kind: 'a', power: 1000, prey: 0, stands: at },
+  dress: { t: 'dress', carcass: 0, at },
+  board: { t: 'board', passage: 'a', at },
+  sail: { t: 'sail' },
+  answer: { t: 'answer', choice: 0 },
+  move: { t: 'move', at, gait: 'run' },
+  jump: { t: 'jump', at },
+};
+
+test.each(Object.values(WHOLE))('the wire accepts a whole $t', (action) => {
+  expect(isAction(action)).toBe(true);
+});
+
+test('a throw names the animal it is aimed at by its spot and a tile, and nothing else', () => {
+  const thrown = { t: 'throw', at, aim: at };
+  expect(isAction({ ...thrown, prey: -1 })).toBe(false);
+  expect(isAction({ ...thrown, prey: 0, stands: [1] })).toBe(false);
+  expect(isAction({ ...thrown, prey: 0, kills: true })).toBe(false);
 });
 
 beforeAll(() => {
@@ -98,7 +156,7 @@ function standing(state: State): string[] {
 
 /** The day's sky over the player's tile, as the server draws it (issue 581). */
 function skyOf(state: State): string {
-  return skyAt(bundle, state.seed, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
+  return weatherOn(bundle, state, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
 }
 
 function move(at: Tile, tick: number): { kind: 'move'; at: Tile; tick: number } {
@@ -182,6 +240,21 @@ describe('Stage 2a server protocol', () => {
     expect(applyStatePatch(publicState(initial), body.patch)).toEqual(publicState(store.record.state));
     expect(body.patch).not.toHaveProperty('seed');
     expect(store.record.state.player.name).toBe('Tess');
+  });
+
+  test.each([
+    ['drop', (at: Tile) => ({ t: 'drop', item: 'constructor', qty: 1, at })],
+    ['search', (at: Tile) => ({ t: 'search', spot: 'constructor', at })],
+    ['build', (at: Tile) => ({ t: 'build', camp: 'toString', at })],
+    ['restore', (at: Tile) => ({ t: 'restore', restore: '__proto__', at })],
+  ])('refuses a %s that names a word every object answers to, and stores nothing', async (_, ask) => {
+    const { base, store } = await api(started());
+    const before = serialize(store.record.state);
+    const response = await post(base, '/action', { version: 1, tick: 0, action: ask(store.record.state.player.at) });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ reason: 'refused' });
+    expect(serialize(store.record.state)).toBe(before);
+    expect(store.record.version).toBe(1);
   });
 
   test('refuses a client tick ahead of elapsed wall time without changing state', async () => {
@@ -568,6 +641,13 @@ describe('a 409 says why in a code as well as in words', () => {
     const ahead = await post(base, '/action', { version: 1, tick: 2_001, action: { t: 'carve', name: 'Tess' } });
     expect(ahead.status).toBe(409);
     expect(await reasonOf(ahead)).toBe('clock-ahead');
+  });
+
+  test('a server clock set back an hour still takes an action that needs no game time, and gives none away', async () => {
+    const { base, clock } = await api(started());
+    clock.now -= 3_600_000;
+    expect(await reasonOf(await post(base, '/action', { version: 1, tick: 1, action: { t: 'sort' } }))).toBe('clock-ahead');
+    expect((await post(base, '/action', { version: 1, tick: 0, action: { t: 'sort' } })).status).toBe(200);
   });
 
   test('a walk further than the credit allows says walk-credit', async () => {
@@ -1012,6 +1092,11 @@ describe('the players counter (GET /stats)', () => {
   });
 });
 
+test('a path that reads as no address is not found, not a server error', async () => {
+  const { base } = await api(started());
+  expect((await fetch(`${base}//`)).status).toBe(404);
+});
+
 describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', () => {
   /** A pair of real valley tiles a walk cannot cross and a jump can: `drop` levels fallen (negative: climbed). */
   function pair(drop: number): { from: Tile; to: Tile } {
@@ -1043,10 +1128,8 @@ describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', (
     clock.now += 70_000;
     const walked = await post(base, '/moves', { version: 1, moves: [move(to, 70_000)] });
     expect(walked.status, 'a walk cannot cross the face').toBe(409);
-    const early = await post(base, '/action', { version: 1, tick: 30_000, action: { t: 'jump', at: to } });
-    expect(early.status).toBe(409);
-    expect(((await early.json()) as { error: string }).error).toBe('You have only just woken. Your legs are not ready to jump.');
-    const r = await post(base, '/action', { version: 1, tick: 70_000, action: { t: 'jump', at: to } });
+    // half a minute after waking: a jump is hers from the first second
+    const r = await post(base, '/action', { version: 1, tick: 30_000, action: { t: 'jump', at: to } });
     expect(r.status, await r.clone().text()).toBe(200);
     expect(store.record.state.player.at).toEqual(to);
     expect(store.record.state.player.breath).toBeDefined();
@@ -1058,6 +1141,29 @@ describe('the jump on the wire (DECISIONS 2026-11-22, the jump and the fall)', (
     expect(isAction({ t: 'jump' })).toBe(false);
     expect(isAction({ t: 'jump', at: [3, 4], gait: 'run' })).toBe(false);
     expect(isAction({ t: 'jump', at: [3.5, 4] })).toBe(false);
+  });
+
+  test('a jump on the run is paid as a run: two tiles ahead with less credit than a walk of two tiles costs', () => {
+    const walkable = makeWalkable(bundle);
+    const view = { restored: [] as string[], camp: [] as string[] };
+    const free = (x: number, y: number) => [0, 1, 2].every((dy) => [0, 1, 2].every((dx) => walkable(x + dx, y + dy, view) && levelAt(bundle.map, x + dx, y + dy) === levelAt(bundle.map, x, y)));
+    const from = Array.from({ length: bundle.map.height * bundle.map.width }, (_, i): Tile => [i % bundle.map.width, Math.floor(i / bundle.map.width)]).find(([x, y]) => free(x, y))!;
+    const to: Tile = [from[0] + 2, from[1]];
+    const state = jumper(from);
+    // she has run just before: what is left covers the way at a run and not at a walk
+    const left = Math.floor(1.5 * gaitStepMs(bundle, state, 'walk'));
+    const pays = (gait: Gait | undefined) => spendWalk(bundle, state, from, to, 0, 0, left, null, gait, true);
+    expect(paceOf({ t: 'jump', at: to })).toBe('run');
+    expect(pays(paceOf({ t: 'jump', at: to }))).toBeDefined();
+    // at the walk's price, as before, the server would refuse her a jump she made at her own speed
+    expect(pays('walk')).toBeUndefined();
+    // on the slant, over water or up a face there is no walk of the reach to charge: the jump still pays its length, and with nothing left it is refused
+    const slant: Tile = [from[0] + 2, from[1] + 2];
+    expect(spendWalk(bundle, state, from, slant, 0, 0, 0, null, 'run', true)).toBeUndefined();
+    const run = gaitStepMs(bundle, state, 'run');
+    expect(spendWalk(bundle, state, from, slant, 0, 0, 3 * run, null, 'run', true)?.creditMs).toBe(3 * run - Math.floor(2.828 * run));
+    expect(paceOf({ t: 'move', at: to, gait: 'sneak' })).toBe('sneak');
+    expect(paceOf({ t: 'pickup', at: to } as Action)).toBeUndefined();
   });
 
   test('a fall of two levels takes a fifth of the health over the wire', async () => {
@@ -1128,5 +1234,116 @@ describe('loose stones on the wire (DECISIONS 2026-11-22)', () => {
     expect(((await thrown.json()) as { events: { e: string }[] }).events.some((e) => e.e === 'stone_thrown')).toBe(true);
     expect(store.record.state.player.bag['core/stone']).toBeUndefined();
     expect(store.actionLog.at(-1)!.books.action).toEqual({ t: 'throw', at, aim });
+  });
+});
+
+describe('a night in a bed over /action (public #1521, PR 3a)', () => {
+  const KEY = 'core/maru-house-key';
+  const HOUR = (): number => valley.params.day_length_ms / 24;
+  /** the tick of an hour, counted from the noon start: 5 is the dawn before it, 29 the dawn after the first night */
+  const at = (hour: number): number => (hour - 12) * HOUR();
+
+  /** the valley as it is played (the painted map): Maru's door and its step are drawn there, and the pixel map this file otherwise reads has no such step */
+  let valley: Bundle;
+  beforeAll(() => {
+    valley = loadBundle();
+  });
+
+  function houseWithBed(): Bundle {
+    const elder = valley.npcs['core/elder']!;
+    return { ...valley, npcs: { ...valley.npcs, 'core/elder': { ...elder, home: { ...elder.home!, bed: true } } } };
+  }
+
+  /** the same house with its bed taken away: the content now gives Maru's house one, so a refusal needs this one */
+  function houseWithoutBed(): Bundle {
+    const elder = valley.npcs['core/elder']!;
+    const { bed: _bed, ...home } = elder.home!;
+    return { ...valley, npcs: { ...valley.npcs, 'core/elder': { ...elder, home } } };
+  }
+
+  /** a player on the step of Maru's door at 21:00 with the key, whose clock is as late as the wall clock says */
+  function atTheDoor(world: Bundle): State {
+    const door = world.npcs['core/elder']!.home!.door;
+    const first = step(world, newState(world, 11), { t: 'start', race: 'core/human', name: 'Sleeper' }, 0);
+    if (!first.ok) throw new Error(first.error);
+    const base = first.state;
+    return { ...base, tick: at(21), player: { ...base.player, at: [door[0], door[1] + 1], bag: { ...base.player.bag, [KEY]: 1 } } };
+  }
+
+  test('the wire accepts the sleep action and nothing else shaped like it', () => {
+    const tile = [2, 3];
+    expect(isAction({ t: 'sleep', place: 'core/elder', at: tile })).toBe(true);
+    expect(isAction({ t: 'sleep', place: 'core/elder' })).toBe(false);
+    expect(isAction({ t: 'sleep', place: 5, at: tile })).toBe(false);
+    expect(isAction({ t: 'sleep', place: 'core/elder', at: tile, until: 1 })).toBe(false);
+  });
+
+  test('the night counts as time elapsed for the sleeper\'s clock check, and only theirs: the next action may stand at dawn', async () => {
+    const world = houseWithBed();
+    const state = atTheDoor(world);
+    const { base, store } = await api(state, 1_000_000, world);
+    const anchor = store.record.acceptedAt;
+    const slept = await post(base, '/action', { version: 1, tick: at(21), action: { t: 'sleep', place: 'core/elder', at: state.player.at } });
+    expect(slept.status, await slept.clone().text()).toBe(200);
+    const body = (await slept.json()) as { events: { e: string; until?: number }[] };
+    expect(body.events).toEqual([{ e: 'sleep', place: 'core/elder', until: at(29) }]);
+    const night = at(29) - at(21);
+    // the record's anchor moves back by the night: the clock check will take the night as elapsed
+    expect(store.record.acceptedAt).toBe(anchor - night);
+    expect(store.record.state.player.busyUntil).toBe(at(21) + night);
+    // a second night cannot be begun before dawn (the allowance is spent once), and the refusal leaves the record as it was
+    const keep = serialize(store.record.state);
+    const again = await post(base, '/action', { version: 2, tick: at(22), action: { t: 'sleep', place: 'core/elder', at: state.player.at } });
+    expect(again.status).toBe(409);
+    expect(serialize(store.record.state)).toBe(keep);
+    expect(store.record.acceptedAt).toBe(anchor - night);
+    // an action at dawn passes the check with no wall time spent; one a night later does not
+    const dawn = store.record.state.player.busyUntil;
+    const early = await post(base, '/action', { version: 2, tick: dawn + 2_001, action: { t: 'sort' } });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toMatchObject({ reason: 'clock-ahead' });
+    const woke = await post(base, '/action', { version: 2, tick: dawn, action: { t: 'sort' } });
+    expect(woke.status, await woke.clone().text()).toBe(200);
+  });
+
+  test("the game's own clock stands at dawn after the night, the server takes what comes next, and a page opened again right after it wakes at dawn too", async () => {
+    const state = atTheDoor(valley);
+    const { base, store } = await api(state, 1_000_000, valley);
+    const signedIn: typeof fetch = (input, init) => fetch(input, { ...init, headers: { ...(init?.headers as Record<string, string>), authorization: 'Bearer test' } });
+    const wire = fetchWire(base, signedIn);
+    const game = await RemoteSession.join(valley, wire, null);
+    expect(game.tick).toBe(at(21));
+    const slept = await game.act({ t: 'sleep', place: 'core/elder', at: state.player.at });
+    expect(slept.ok, slept.ok ? '' : slept.error).toBe(true);
+    expect(game.tick).toBe(at(29));
+    expect(game.busy).toBe(false);
+
+    // the page closed before anything else was sent: the record still stands at the evening, the clock does not
+    expect(store.record.state.tick).toBe(at(21));
+    const again = await RemoteSession.join(valley, wire, null);
+    expect(again.tick).toBe(at(29));
+    expect(again.busy).toBe(false);
+
+    // a page that never heard the answer reads the state again and wakes at the same dawn
+    const deaf = await RemoteSession.join(valley, wire, null);
+    deaf.tick = at(21);
+    await deaf.resumeFromServer();
+    expect(deaf.tick).toBe(at(29));
+
+    // with no wall time spent, the server accepts an action at that dawn, and its own clock is there after it
+    const next = await again.act({ t: 'sort' });
+    expect(next.ok, next.ok ? '' : next.error).toBe(true);
+    expect(store.record.state.tick).toBe(at(29));
+  });
+
+  test('without a bed in the house the same request is refused and the record is left as it was', async () => {
+    const world = houseWithoutBed();
+    const state = atTheDoor(world);
+    const { base, store } = await api(state, 1_000_000, world);
+    const before = serialize(store.record.state);
+    const refusedSleep = await post(base, '/action', { version: 1, tick: at(21), action: { t: 'sleep', place: 'core/elder', at: state.player.at } });
+    expect(refusedSleep.status).toBe(409);
+    expect(serialize(store.record.state)).toBe(before);
+    expect(store.record.version).toBe(1);
   });
 });

@@ -26,7 +26,7 @@ Peak and length come from rendering each effect alone with `playSfx` at gain 1 a
 | `pickup` | an item gained (toast) | 24 | 0 | -11.6 dBFS | 0.16 s |
 | `jingle:found` | a first-of-kind item in the journal (17), the riddle solved (1) | 18 | 0 | -5.8 dBFS | 0.75 s |
 | `thud` | a blow on a tree; the tree lands; hurt | 17 | 11 | -13.4 dBFS | 0.18 s |
-| `perfect` | a perfect grade; an attribute point; a recipe learnt | 11 | 0 | -11.3 dBFS | 0.15 s |
+| `perfect` | a perfect grade; an attribute point; a recipe or a tree node learnt | 11 | 0 | -11.3 dBFS | 0.15 s |
 | `jingle:quest` | a task done; a place restored or built | 10 | 0 | -5.2 dBFS | 2.31 s |
 | `ui` | a task opened | 8 | 0 | -17.2 dBFS | 0.07 s |
 | `crack` | a blow past the middle of a felling (0.5 to 0.75); the tree falls (0.9); a tool breaks | 8 | 5 | -17.7 to -14.3 dBFS | 0.25 s |
@@ -52,7 +52,7 @@ What the numbers show:
 
 ### 1.3 The proposal, in numbers
 
-Every visible beat keeps a sound (G24) and the found jingle becomes rare again (G25). Nothing here is built; the same numbers go to the 3D door (`play3d/world3d.ts` calls the same effects for the same beats).
+Every visible beat keeps a sound (G24) and the found jingle becomes rare again (G25). Nothing here is built; the same numbers go to the 3D door (`play3d/world3d.ts` calls the same effects for the same beats). (The 3D door is locked, 2026-12-24: nothing there is owed.)
 
 Quieter (the target is the peak at the speaker):
 
@@ -114,7 +114,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 It is the inverse distance of a point source with a near zone, so a sound beside the player does not jump as they step, and a cause at the edge of a phone's view (about 7 tiles across) is already near half.
 
-**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click` and `safe`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
+**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
 
 **Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors: the 3D door projects the wolf through its camera to tell whether it is in view): in the replayed opening it was 4.5 tiles away and off-screen, so it played at 0.62 of its level through the low-pass. The ruin's whisper is placed at the ruin tile it comes from. The world's cues (birds, a fish) keep their own curve (`cueGain` in `cues.ts`: a hint is never quieter than a third), and the far bell keeps its fixed far level. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its tile, and the curve does the rest.
 
@@ -132,6 +132,25 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | `coin` | 6 | 3 | 3 |
 | `thud` / `strike` / `crack` | 17 / 7 / 8 | 11 / 7 / 8 | 11 / 7 / 8 |
 | Gaps under 1 s between two effects | 452 | 317 | 324 |
+
+**What falls silent at night** (24.12, `NightHush` in `game/src/audio/nature-schedule.ts`, both doors). A step within 4 tiles of the water silences the frogs until 3 s after the last one: the player stands still, or has gone. A wolf that is out within 6 tiles silences the frogs, the owl and the crickets until it has been farther for 4 s. Out in about 1 s, back in about 2.5. The wolf's eyes are its visible twin (G27).
+
+**By a burning fire** (24.12, `game/src/fireside.ts`, both doors). On safe ground within 6 tiles of a fire that burns, the night's music plays at 0.3 of its level, no whisper comes, no eyes open within those 6 tiles, and a wolf that only keeps its post has no prowl layer and does not silence the crickets. A hunt, a strike at the wolf, a step off the safe ground or the fire's end gives it all back: the prowl and the silence within about a second, the music in about 1.5.
+
+### 1.5 The moments that had none (22.12)
+
+| Moment | Voice | Level |
+|---|---|---|
+| Gear, Skills, Journal, Map or Settings opens; a tab changes; a button or a race card of the title | `ui` | gain 0.3 |
+| One of those windows closes | `back` | gain 0.3 |
+| A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
+| A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
+| The float goes under | `tug`, then the catch's `plop` | whole |
+| The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
+| A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
+| A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
+
+A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
 
 ## 2. The listens
 
@@ -282,9 +301,9 @@ So B answers the length, the states and the switching, but not the sound of real
 ### 5.4 What ships
 
 - **The files.** `game/public/music/`, 2,418,101 bytes in five Ogg Vorbis files: `routine.ogg` 1,299,841, `night.ogg` 324,692, `hunting.ogg` 267,759, `combat.ogg` 291,800, `near-death.ogg` 234,009. The licence is `LICENSE.txt` beside them; the credit is in CREDITS.md and the game's Credits window.
-- **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player), the player's own hunt (not wired: it never comes), night off the town's cobbles, else the routine. A change crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.
+- **The state** (`audio/state.ts`, most pressing first): near death (health under the kernel's low mark), a fight (the predator's hunt of the player, or the player's own strike at it), the player's own hunt (the game has no such state: it never comes), night off the town's cobbles, else the routine. A change is taken after the signals have asked for it for 1 s (the first state of a session at once), crossfades in 2 s, a fight comes in in 0.5 s, and a state that ends falls back.
 - **Before the wake** the synth plays the routine (after the first tap, as browsers require) and no music file is asked for. When the session starts the sampled file takes over; each other file is asked for the first time its state comes. The routine streams; the loops are decoded whole.
-- **A file that will not play** (not fetched, not decoded, the line dropped, the element refused outside a tap) plays on the synth; switching to Synth and back tries it again. A muted game plays no piece and fetches none.
+- **A file that will not play** (not fetched, not decoded, the line dropped, the element refused outside a tap) plays on the synth; switching to Synth and back tries it again. A muted game plays no piece and fetches none; a tab in the background asks for no file.
 - **The switch** is in Settings under Sound, "Music: Real instruments / Synth", kept on the device (`openfold.music.1`). A device that keeps the synth fetches nothing.
 
 ## 6. Open-licence candidates

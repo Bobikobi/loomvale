@@ -1,17 +1,15 @@
 /**
- * What `pnpm check` says about the drafts store's order, as `!` lines (warnings, never errors):
+ * What `pnpm check` says about the drafts store's order, as `!` lines (warnings, never errors): a draft added to the index after the cutover
+ * (`tools/art/tags-cutover.json`) has its subject, verb and view known, else it is named: `art:drafts push` takes `--subject`, `--verb` and
+ * `--view`, and a spec entry of `kit:gen` carries the same three keys.
  *
- * - the generated pages (`docs/art/ANIM_INDEX.md`/`.json`, `DRAFTS_SUMMARY.md`) are what the repo makes now, else "stale";
- * - a draft added to the index after the cutover (`tools/art/tags-cutover.json`) has its subject, verb and view known, else it
- *   is named: `art:drafts push` takes `--subject`, `--verb` and `--view`, and a spec entry of `kit:gen` carries the same three keys.
- *
- * Both are warnings first, so a lane that pushes drafts is told and never blocked; once the tagger runs inside `art:drafts push`
- * for every route they can become errors (see the pull request).
+ * It is a warning first, so a lane that pushes drafts is told and never blocked; once the tagger runs inside `art:drafts push`
+ * for every route it can become an error (see the pull request).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { type Draft, DraftIndex, INDEX_PATH } from './drafts.js';
+import { type Draft, DraftIndex } from './drafts.js';
 import { ROOT } from './queue.js';
 import { ANIM_JSON, ANIM_MD, GAPS_MD, INVENTORY_JSON, type InventoryRow, SUMMARY_MD, buildAnimIndex, renderAnimJson, renderAnimMd, renderSummary } from './tags-pages.js';
 import { UNKNOWN } from './tags.js';
@@ -37,15 +35,6 @@ export function renderPages(drafts: readonly Draft[], root = ROOT): Record<strin
   return { [ANIM_MD]: renderAnimMd(anim), [ANIM_JSON]: renderAnimJson(anim), [SUMMARY_MD]: renderSummary(drafts) };
 }
 
-/** The pages that are not what the repo makes now (a missing file counts). */
-export function stalePagesOf(live: readonly Draft[], root = ROOT): string[] {
-  return Object.entries(renderPages(live, root)).filter(([file, text]) => !existsSync(join(root, file)) || readFileSync(join(root, file), 'utf8') !== text).map(([file]) => file);
-}
-
-export function stalePages(indexPath = INDEX_PATH, root = ROOT): string[] {
-  return stalePagesOf(DraftIndex.open(indexPath).live(), root);
-}
-
 /** The number of drafts the index held at the cutover (first lines, not amendments); drafts after that many are new. */
 export function readCutover(root = ROOT): number | null {
   const file = join(root, CUTOVER_FILE);
@@ -66,8 +55,6 @@ export function tagIssues(repo = ROOT, indexPath = join(repo, 'tools/kit-gen/dra
   if (!existsSync(indexPath)) return [];
   const issues: CheckIssue[] = [];
   const index = DraftIndex.open(indexPath);
-  const stale = stalePagesOf(index.live(), repo);
-  for (const file of stale) issues.push({ file, where: 'generated page', message: 'stale: the drafts index or the valley inventory changed; run `pnpm art:drafts pages`', level: 'warning' });
   const cutover = readCutover(repo);
   if (cutover !== null) {
     const bare = untaggedNewDrafts(index, cutover);

@@ -17,7 +17,6 @@ import {
   hazardsOf,
   isNight,
   isSafe,
-  isSafeGround,
   makeWalkable,
   newState,
   nightEnds,
@@ -26,7 +25,8 @@ import {
   hpCap,
   serialize,
   step,
-  windowOpen,
+  stepRuleFor,
+  walkableFor,
 } from '@game/kernel';
 
 import { loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world.js';
@@ -129,24 +129,7 @@ describe('what the vocabularies and the shipped content say', () => {
     expect(base.map.slots.filter((s) => s.safe === true).map((s) => s.id)).toEqual(['core/night-threshold']);
   });
 
-  test("the opening's night walk to the arch and its threshold stays out of the wolf's reach", () => {
-    const wolf = hazardsOf(base).find((h) => h.id === 'core/ruins-wolf')!;
-    const slot = (id: string) => base.map.slots.find((sl) => sl.id === id)!;
-    const stone = base.map.props.find((p) => p.id === 'core/arch-stone')!;
-    const route = [slot('core/arch-mouth'), slot('core/arch-way'), slot('core/night-threshold'), stone];
-    // a diagonal step counts one, as the wolf's reach does
-    const r0 = wolf.rect;
-    const distanceTo = ([x, y]: Tile): number => Math.max(r0.x - x, 0, x - (r0.x + r0.w - 1), r0.y - y, y - (r0.y + r0.h - 1));
-    for (const r of route) {
-      for (let y = r.y - 1; y <= r.y + r.h; y++) {
-        for (let x = r.x - 1; x <= r.x + r.w; x++) {
-          if (y > 20) continue;
-          expect(distanceTo([x, y]), `${x},${y}`).toBeGreaterThan(wolf.reach);
-        }
-      }
-    }
-  });
-
+  // the opening's night walk and the wolf at the camp are held on the shipped map: tools/test/first-night.test.ts
   test('one step past the threshold at night: the pit, then the wolf, then a fall that takes nothing it did not bring', () => {
     const s0 = begin(base);
     const s = place(s0, [36, 20], NIGHT);
@@ -312,6 +295,79 @@ describe('a predator', () => {
     expect(late.state.player.hp).toBe(cap - cap / 4);
     // and in the town nothing bites, however long the player stays
     expect(move(b, late.state, [23, 7], NIGHT + 60_000).state.player.hp).toBe(cap - cap / 4);
+  });
+
+  // a wolf with no round keeps its den and is never drawn running, so it must not bite from where it is not
+  test('keeps its den: she passes it, walks far away, and it bites her no more', () => {
+    const den = base.map.props.find((p) => p.id === 'core/camp-wolf')!;
+    const b = world([den]);
+    const open = walkableFor(b, true);
+    const stepOpen = stepRuleFor(b);
+    const view = begin(b).player;
+    const off = (x: number, y: number) => Math.max(Math.abs(x - den.x), Math.abs(y - den.y));
+    const beside = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]): Tile => [den.x + dx, den.y + dy]);
+    const start = beside.find(([x, y]) => open(x, y, view) && !isSafe(b, begin(b), [x, y]))!;
+    // the shortest walk over wild ground from beside the den to a tile fifteen tiles off
+    const came = new Map<string, Tile | undefined>([[start.join(), undefined]]);
+    const queue: Tile[] = [start];
+    let end: Tile | undefined;
+    while (queue.length > 0 && !end) {
+      const [x, y] = queue.shift()!;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as Tile[]) {
+        if (came.has(`${nx},${ny}`) || !open(nx, ny, view) || !stepOpen(x, y, nx, ny) || isSafe(b, begin(b), [nx, ny])) continue;
+        came.set(`${nx},${ny}`, [x, y]);
+        queue.push([nx, ny]);
+        if (off(nx, ny) >= 15) end = [nx, ny];
+      }
+    }
+    expect(end).toBeDefined();
+    const path: Tile[] = [];
+    for (let at = end; at; at = came.get(at.join())) path.unshift(at);
+
+    let s = move(b, place(begin(b), start, NIGHT), start, NIGHT).state;
+    expect(s.player.chase).toMatchObject({ hazard: 'core/camp-wolf' });
+    let tick = NIGHT;
+    const told: GameEvent[] = [];
+    // a fall wakes her in the town, where no later report of this walk could stand: the walk ends there
+    const report = (at: Tile, after: number) => {
+      if (told.some((e) => e.e === 'fall')) return;
+      tick += after;
+      const r = move(b, s, at, tick);
+      s = r.state;
+      told.push(...r.events);
+    };
+    for (const at of path.slice(1)) report(at, 400);
+    for (let i = 0; i < 40; i++) report(end!, 1000);
+    expect(told.filter((e) => e.e === 'hurt' || e.e === 'fall')).toEqual([]);
+    expect(s.player.chase).toBeNull();
+    expect(s.player.hp).toBe(hpCap(b, s));
+  });
+
+  test('out of a den its hunt is over as an outrun one: what it took comes back once, and the walk goes on', () => {
+    const b = world([wolf(8, 22)]);
+    const cap = hpCap(b, begin(b));
+    const s = move(b, place(begin(b), at, NIGHT), at, NIGHT).state;
+    const bitten = move(b, s, at, NIGHT + 4500).state;
+    expect(bitten.player.hp).toBe(cap / 2);
+    const out = move(b, bitten, [4, 22], NIGHT + 4900);
+    expect(out.events).toContainEqual({ e: 'safe', id: 'test/wolf', bitten: true });
+    expect(out.state.player.chase).toBeNull();
+    expect(out.state.player.hp).toBe((cap * 3) / 4);
+    // wild ground: what was gathered on the way is not home yet
+    expect(out.state.player.outing).not.toBeNull();
+    const home = move(b, place(out.state, [21, 7], NIGHT + 5000), [22, 7], NIGHT + 5400);
+    expect(home.events.filter((e) => e.e === 'safe')).toEqual([]);
+    expect(home.state.player.hp).toBe((cap * 3) / 4);
+    expect(home.state.player.outing).toBeNull();
+  });
+
+  test('a predator with a round runs after her: its hunt holds outside its reach', () => {
+    const round: Prop = prop('test/roamer', 8, 22, { kind: 'predator', window: ['night'], reach: 3, round: [[8, 22], [9, 22], [9, 23], [8, 23]] });
+    const b = world([round]);
+    let s = place(begin(b), at, NIGHT);
+    s.player.chase = { hazard: 'test/roamer', since: NIGHT, bites: 0 };
+    s = move(b, s, [4, 22], NIGHT + 400).state;
+    expect(s.player.chase).toMatchObject({ hazard: 'test/roamer' });
   });
 
   test('stops at dawn: only the night counts, and a hunt that began just before it never bites', () => {
@@ -666,35 +722,4 @@ describe('a long night of wandering', () => {
       expect(falls).toBeGreaterThan(0);
     });
   }
-});
-
-describe('the camp wolf is a rehearsal: seen once at the edge of the cobbles, never bitten there (G34, G35)', () => {
-  test('the cobbles are out of its reach and the first tile off them is in it', () => {
-    const wolf = hazardsOf(base).find((h) => h.id === 'core/camp-wolf')!;
-    const night = nightFalls(base, 0) + 1000;
-    expect(wolf.round).toBeUndefined();
-    const edge: Tile = [27, 13];
-    const off: Tile = [27, 14];
-    expect(isSafeGround(base, edge, false)).toBe(true);
-    expect(isSafeGround(base, off, false)).toBe(false);
-    expect(Math.max(Math.abs(edge[0] - wolf.rect.x), Math.abs(edge[1] - wolf.rect.y))).toBeGreaterThan(wolf.reach);
-    expect(Math.max(Math.abs(off[0] - wolf.rect.x), Math.abs(off[1] - wolf.rect.y))).toBeLessThanOrEqual(wolf.reach);
-    expect(windowOpen(base, wolf, night)).toBe(true);
-    expect(windowOpen(base, wolf, 0)).toBe(false);
-  });
-
-  test('a step off the cobbles at night is told seen and a step back is told safe, with no bite and no loss', () => {
-    const night = nightFalls(base, 0) + 1000;
-    const started = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
-    if (!started.ok) throw new Error(started.error);
-    const home: Tile = [27, 13];
-    const there = { ...started.state, tick: night, player: { ...started.state.player, at: home, movedAt: night } };
-    const out = step(base, there, { t: 'move', at: [27, 14] }, night + base.params.walk_step_ms);
-    if (!out.ok) throw new Error(out.error);
-    expect(out.events.some((e) => e.e === 'seen' && e.id === 'core/camp-wolf')).toBe(true);
-    const back = step(base, out.state, { t: 'move', at: home }, night + base.params.walk_step_ms * 2);
-    if (!back.ok) throw new Error(back.error);
-    expect(back.events.some((e) => e.e === 'safe' && e.id === 'core/camp-wolf' && e.bitten === false)).toBe(true);
-    expect(back.state.player.hp).toBe(there.player.hp);
-  });
 });

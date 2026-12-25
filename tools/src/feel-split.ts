@@ -2,11 +2,12 @@
  * Where the frame's time goes, on this machine's GPU (the speed work's measuring seat, 18-19.12): the recorder (feel-record.ts) run over a plan of variants of the same scene and place,
  * three runs each, and the tables read from the logs.
  *
- *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers1|layers2|checks|kept [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
+ *   E2E_GPU=1 pnpm feel:split --plan split|auto|layers1|layers2|checks|kept|future [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ]
  *   pnpm feel:split --report DIR
  *
  * `--plan layers1` and `layers2`: the layers that cover the view or a band of it, each taken off alone (LAYERS1, LAYERS2 say which, and where). Part 1 first: it holds the numbers that decide a build.
  * `--plan checks`: camp-night, the base with `noframe` and `nohourshade`: both are off on the painted land already, so each must read as the base (run it with `--runs 1`).
+ * `--plan future`: town-rain with no crowd, and future-load as layered outfits and as baked ones (tools/src/future-load.ts): what a crowd costs a frame and what layered outfits cost against baked, and the layered crowd with 300 stand-in plants (`plants-300`): the speed desk's gate for anything that stands on the ground in numbers is draws within +5 of `layered`.
  * `--plan kept`: camp-night and meadow-wind, the base with `groundflat`, `waterstale` and `nowater`: the ceilings of the ground lit once and kept and of a bake of the still water's shader (hold-rows.ts says what each saves).
  * `--plan split`: the GPU split. Each scene is recorded as it is (`base`), with the canvas at half size (`half-canvas`: the whole canvas, same world area, the fill falls to a quarter and
  * what does not shrink is not bound by fill), and with one layer held off by a `hold=` lever that REMOVES it (`LEVERS`: the levers that only freeze a layer, wind or a clock, are not
@@ -17,6 +18,8 @@
  * Each run is one json in `--out` (`{ sum, log }`); a run that exists is skipped, so a plan can be resumed and a refused run (load) is retaken by running it again. The recorder refuses a
  * run whose 1-minute load is over 3 (its milliseconds are no proof there): that run is void, never reported. The GPU's clock is read from sysfs (no sudo) every 250 ms: the governor lowers
  * it when the load falls, so a GPU's ms alone mislead; the tables give Mcycles (ms x GHz of the p50 clock over the leg, an ESTIMATE good to about +-15%) beside the ms. With `--clock MHZ` (the clock held by the owner: gt_min and gt_max of card1) a run whose clock samples leave it by more than 2% is void and retaken by running again, and the ms compare directly.
+ * The json also keeps the leg's clock samples with their times (`clock`: the leg's start on the wall clock, and each sample in ms from it, the same zero as the frames' `t_ms`), so a slow second
+ * can be read against the clock of that second. `FEEL_GPU=draw` puts the GPU's timer around the frame's drawing alone in place of the whole step, `FEEL_GPU=render` around the engine's render calls (b6-rows.ts `gpuTimerOf`); a folder holds runs of one timer only.
  * `--report` prints the plan's table and, for a split, each lever's saving in ms, in Mcycles and in main-thread ms, ranked by cycles, and what no lever covers.
  *
  * Exit codes: 0 done, 2 bad use, 3 a run failed that was not a refusal (the browser).
@@ -25,6 +28,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFault } from '../../game/e2e/frame-probe';
+import { gpuTimerOf, type GpuTimer } from './b6-rows';
 import type { FeelLog } from './clip-gate-feel';
 import { FeelRunError, LoadRefused, recordFeel } from './feel-record';
 
@@ -60,7 +64,7 @@ export const LEVERS: readonly { id: string; removes: string }[] = [
   // from the speed sweep's pull request (not in #1486): the band of pieces, trees, people and her; the night's pools whole
   { id: 'nofootrow', removes: 'the foot-row band: painted pieces, trees, kit props, people, creatures, her, with the rows 18 to 25 of the layer map that lie in it (see-through windows, strips and cuts, contact, rim, circle...)' },
   { id: 'nopools', removes: 'the night pools whole (map and passes), and the night shadows the pools lay' },
-  { id: 'fogflat', removes: 'not a layer: the fog drawn with its noise as one fixed number (what the noise itself costs, against `nofog`)' },
+  { id: 'fogflat', removes: 'not a layer: the lit fog drawn with its noise as one fixed number (what the noise itself costs, against `nofog`; the valley draws the mist in its place, so there it reads zero)' },
   // the ceilings of two designs of the speed sweep (game/src/hold-rows.ts): the ground lit once and kept, the still water's shader baked
   { id: 'groundflat', removes: 'not a layer: the ground drawn unlit, without its relief and the meadow\'s program (the most a kept, lit-once ground could save)' },
   { id: 'waterstale', removes: 'not a layer: the still water\'s cells worked out on the first frame only (the per-frame shader, clears and targets: the most a bake of the shader could save)' },
@@ -89,6 +93,20 @@ export const LAYERS2: Readonly<Record<string, readonly Variant[]>> = Object.from
 /** The ceilings of the two designs (the ground kept, the water's shader baked): each lever beside `nowater`, at the camp's night and the meadow, where the water is. */
 export const KEPT: Readonly<Record<string, readonly Variant[]>> = Object.fromEntries(['camp-night', 'meadow-wind'].map((s) => [s, [BASE, ...['groundflat', 'waterstale', 'nowater'].map(lever)]]));
 
+/**
+ * The future-load scene (tools/src/future-load.ts) with its outfits as layers (3 overlay sprites a person, the default) against the same crowd with the outfit baked into one picture a person
+ * (`&crowd=baked`), and the same rain day without any crowd (`town-rain`) as the floor: what layered outfits cost a frame against baked ones, and what the crowd costs at all.
+ * The bake itself is a one-off at load and is not in either leg.
+ */
+export const FUTURE: Readonly<Record<string, readonly Variant[]>> = {
+  'town-rain': [{ id: 'no-crowd', note: 'the rain day with no crowd: the floor' }],
+  'future-load': [
+    { id: 'layered', note: '50 people with 3 outfit layers each, 20 creatures, effects and fires firing' },
+    { id: 'baked', query: '&crowd=baked', note: 'the same crowd with each person\'s outfit baked into one picture (no overlay sprites)' },
+    { id: 'plants-300', query: '&plants=300', note: 'the layered crowd with 300 stand-in plants over the view: the speed desk\'s gate is draws within +5 of `layered` (docs/team/PERFORMANCE.md)' },
+  ],
+};
+
 /** The check of two readings: `noframe` and `nohourshade` are off on the painted land already, so each must read as the base on one run. */
 export const CHECKS: Readonly<Record<string, readonly Variant[]>> = { 'camp-night': [BASE, ...['noframe', 'nohourshade'].map(lever)] };
 
@@ -100,13 +118,13 @@ export const AUTO: readonly Variant[] = [
 ];
 export const AUTO_SCENES: readonly string[] = ['town-noon', 'town-night', 'woods-torch-night', 'meadow-wind', 'cross-valley', 'camp-night'];
 
-export type Plan = 'split' | 'auto' | 'layers1' | 'layers2' | 'checks' | 'kept';
+export type Plan = 'split' | 'auto' | 'layers1' | 'layers2' | 'checks' | 'kept' | 'future';
 export interface Job { scene: string; variant: Variant; run: number }
 
 /** The runs of a plan, round by round; `scenes` and `variants` narrow it (an empty list is all). */
 export function jobsOf(plan: Plan, runs: number, scenes: readonly string[] = [], variants: readonly string[] = []): Job[] {
   const out: Job[] = [];
-  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers1' ? Object.entries(LAYERS1) : plan === 'layers2' ? Object.entries(LAYERS2) : plan === 'checks' ? Object.entries(CHECKS) : plan === 'kept' ? Object.entries(KEPT) : AUTO_SCENES.map((s) => [s, AUTO]);
+  const table: [string, readonly Variant[]][] = plan === 'split' ? Object.entries(SPLIT) : plan === 'layers1' ? Object.entries(LAYERS1) : plan === 'layers2' ? Object.entries(LAYERS2) : plan === 'checks' ? Object.entries(CHECKS) : plan === 'kept' ? Object.entries(KEPT) : plan === 'future' ? Object.entries(FUTURE) : AUTO_SCENES.map((s) => [s, AUTO]);
   for (let run = 1; run <= runs; run++) for (const [scene, vs] of table) for (const v of vs) {
     if (scenes.length && !scenes.includes(scene)) continue;
     if (variants.length && !variants.includes(v.id)) continue;
@@ -125,6 +143,24 @@ export interface Sum {
   gpu_mhz_p50: number; gpu_mhz_min: number; gpu_mhz_max: number;
   draws_p50: number; int_p50: number; int_p90: number;
   effective?: unknown;
+  /** where the GPU's timer sat (FEEL_GPU, b6-rows.ts); absent: around the whole step */
+  gpu_timer?: Exclude<GpuTimer, 'step'>;
+}
+
+export interface ClockSample { t: number; mhz: number }
+export interface ClockSeries { leg_start_epoch_ms: number; samples: { t_ms: number; mhz: number }[] }
+
+/** The GPU clock over one leg: the samples from a second before its start to a second after its last frame, each timed in ms from the start (the frames' own zero). A 0 is no reading and is left out. */
+export function clockSeries(samples: readonly ClockSample[], legStart: number, legMs: number): ClockSeries {
+  return { leg_start_epoch_ms: legStart, samples: samples.filter((s) => s.mhz > 0 && s.t >= legStart - 1000 && s.t <= legStart + legMs + 1000).map((s) => ({ t_ms: s.t - legStart, mhz: s.mhz })) };
+}
+
+/** Why a run already in the folder cannot stand in for the one asked for, or undefined: it was taken on another build, or with the GPU's timer in another place. */
+export function staleRun(was: { dist?: unknown; gpu_timer?: unknown } | undefined, dist: string, timer: GpuTimer): string | undefined {
+  if (!was) return undefined;
+  if (was.dist && was.dist !== dist) return `was taken on ${String(was.dist)}, not on ${dist}`;
+  const had = was.gpu_timer ?? 'step';
+  return had === timer ? undefined : `was taken with the GPU timer at ${String(had)}, not at ${timer}`;
 }
 
 export function pct(xs: readonly number[], p: number): number {
@@ -148,7 +184,7 @@ export function sumOf(job: Job, log: FeelLog & { meta?: Record<string, unknown> 
     scene: job.scene, variant: job.variant.id, run: job.run, note: job.variant.note, load: log.load_avg, frames: dt.length,
     main_p50: pct(total, 50), main_p90: pct(total, 90), gpu_n: gpu.length, gpu_p50: pct(gpu, 50), gpu_p90: pct(gpu, 90),
     gpu_mhz_p50: pct(mhz, 50), gpu_mhz_min: mhz.length ? Math.min(...mhz) : NaN, gpu_mhz_max: mhz.length ? Math.max(...mhz) : NaN,
-    draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective,
+    draws_p50: pct(log.draw_calls ?? [], 50), int_p50: pct(dt, 50), int_p90: pct(dt, 90), effective: log.meta?.effective, ...(log.meta?.gpu_timer ? { gpu_timer: log.meta.gpu_timer as Exclude<GpuTimer, 'step'> } : {}),
   };
 }
 
@@ -210,11 +246,14 @@ export function readSums(dir: string): Sum[] {
 
 export function reportLines(dir: string): string[] {
   const rows = readSums(dir);
+  const timers = [...new Set(rows.map((r) => r.gpu_timer ?? 'step'))];
+  if (timers.length > 1) return [`the runs in ${dir} timed the GPU in different places (FEEL_GPU ${timers.join(', ')}): nothing is compared, give each its own folder`];
   const lines = tableOf(rows);
   for (const scene of ['camp-night', 'meadow-wind', 'town-noon']) {
     const l = layersOf(rows, scene);
     if (l && l.rows.length) lines.push('', ...layerLines(l));
   }
+  if (timers[0] && timers[0] !== 'step') lines.push('', `GPU ms: the timer at FEEL_GPU=${timers[0]}, not around the whole step.`);
   lines.push('', `loads at the end of each run (the run's own browser is in them): ${rows.map((r) => r.load.toFixed(1)).join(' ')}`);
   return lines;
 }
@@ -222,14 +261,14 @@ export function reportLines(dir: string): string[] {
 const GPU_CLOCK = ['/sys/class/drm/card1/gt_cur_freq_mhz', '/sys/class/drm/card0/gt_cur_freq_mhz'];
 
 interface Args { clock: number; plan: Plan; dist: string; out: string; runs: number; scenes: string[]; variants: string[]; until: number; report?: string }
-const USAGE = 'usage: pnpm feel:split --plan split|auto|layers1|layers2|checks|kept [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
+const USAGE = 'usage: pnpm feel:split --plan split|auto|layers1|layers2|checks|kept|future [--dist DIR] [--out DIR] [--runs 3] [--scenes a,b] [--variants x,y] [--until EPOCH_S] [--clock MHZ] | --report DIR';
 
 export function parseArgs(argv: readonly string[]): Args | string {
   const a: Args = { clock: 0, plan: 'split', dist: 'game/dist', out: '.scratch/feel-split', runs: 3, scenes: [], variants: [], until: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!;
     const v = (): string => argv[++i] ?? '';
-    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers1' && p !== 'layers2' && p !== 'checks' && p !== 'kept') return `bad use: --plan is split, auto, layers1, layers2, checks or kept\n${USAGE}`; a.plan = p; }
+    if (k === '--plan') { const p = v(); if (p !== 'split' && p !== 'auto' && p !== 'layers1' && p !== 'layers2' && p !== 'checks' && p !== 'kept' && p !== 'future') return `bad use: --plan is split, auto, layers1, layers2, checks, kept or future\n${USAGE}`; a.plan = p; }
     else if (k === '--dist') a.dist = v();
     else if (k === '--out') a.out = v();
     else if (k === '--runs') a.runs = Number(v());
@@ -252,33 +291,41 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (a.report) { for (const l of reportLines(a.report)) console.log(l); return 0; }
   const fault = buildFault(resolve(a.dist));
   if (fault) { console.error(`bad use: ${fault}`); return 2; }
+  let timer: GpuTimer;
+  try { timer = gpuTimerOf(process.env); } catch (err) { console.error(`bad use: ${(err as Error).message}`); return 2; }
   const out = resolve(a.out);
   mkdirSync(out, { recursive: true });
+  // the report subtracts the folder's runs from one another, so every run in it has the one timer, whatever plan it came from
+  for (const f of readdirSync(out).filter((x) => x.endsWith('.json'))) {
+    const had = (JSON.parse(readFileSync(join(out, f), 'utf8')) as { sum?: Sum }).sum;
+    const stale = had && staleRun({ gpu_timer: had.gpu_timer }, '', timer);
+    if (stale) { console.error(`bad use: ${f} ${stale}: use a new --out`); return 2; }
+  }
   const jobs = jobsOf(a.plan, a.runs, a.scenes, a.variants);
   console.log(`plan ${a.plan}: ${jobs.length} runs into ${out}`);
   const clock = GPU_CLOCK.find((f) => existsSync(f));
-  const samples: { t: number; mhz: number }[] = [];
+  const samples: ClockSample[] = [];
   if (clock) setInterval(() => { try { samples.push({ t: Date.now(), mhz: Number(readFileSync(clock, 'utf8')) }); if (samples.length > 4000) samples.shift(); } catch { /* no reading */ } }, 250).unref();
   let code = 0;
   for (const j of jobs) {
     const tag = `${j.scene}__${j.variant.id.replace(/[^a-z0-9.=-]/gi, '_')}__r${j.run}`;
     const file = join(out, `${tag}.json`);
     if (existsSync(file)) {
-      // a run of another build must not stand in for this one: its json names the dist it was taken on
-      const was = (JSON.parse(readFileSync(file, 'utf8')) as { log?: { meta?: { dist?: string } } }).log?.meta?.dist;
-      if (was && was !== resolve(a.dist)) { console.error(`bad use: ${tag} was taken on ${was}, not on ${resolve(a.dist)}: use a new --out`); return 2; }
+      // a run of another build, or of the other timer, must not stand in for this one: its json names both
+      const stale = staleRun((JSON.parse(readFileSync(file, 'utf8')) as { log?: { meta?: { dist?: string; gpu_timer?: string } } }).log?.meta, resolve(a.dist), timer);
+      if (stale) { console.error(`bad use: ${tag} ${stale}: use a new --out`); return 2; }
       continue;
     }
     if (a.until && Date.now() / 1000 > a.until) { console.log(`not started, past --until: ${tag}`); continue; }
     delete process.env.E2E_UNCAPPED;
     if (j.variant.uncapped) process.env.E2E_UNCAPPED = '1';
     try {
-      const log = await recordFeel({ dist: a.dist, scene: j.scene, label: tag, loadWaitMs: 10 * 60_000, b6: true, ...(j.variant.query ? { query: j.variant.query } : {}), ...(j.variant.scale ? { scale: j.variant.scale } : {}), ...(j.variant.settings ? { settings: j.variant.settings } : {}) });
+      const log = await recordFeel({ dist: a.dist, scene: j.scene, label: tag, loadWaitMs: 10 * 60_000, b6: true, gpuTimer: timer, ...(j.variant.query ? { query: j.variant.query } : {}), ...(j.variant.scale ? { scale: j.variant.scale } : {}), ...(j.variant.settings ? { settings: j.variant.settings } : {}) });
       const mhz = samples.filter((s) => s.t > Date.now() - 22_000 && s.mhz > 0).map((s) => s.mhz); // gt_cur_freq_mhz is the requested clock (gt_act_freq_mhz falls to 0 while the chip sleeps between frames and is not read); a 0 is no reading
       const sum = sumOf(j, log, mhz);
       const off = clockFault(sum, a.clock);
       if (off) { console.log(`VOID ${tag}: ${off}`); continue; }
-      writeFileSync(file, JSON.stringify({ sum, log }));
+      writeFileSync(file, JSON.stringify({ sum, clock: clockSeries(samples, log.meta.leg_start_epoch_ms as number, log.frames.at(-1)?.t_ms ?? 0), log }));
       console.log(`[${tag}] ${JSON.stringify(sum)}`);
     } catch (err) {
       if (!(err instanceof FeelRunError)) throw err;

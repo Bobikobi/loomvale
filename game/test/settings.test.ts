@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Device } from '../src/device';
 import { AUTO_SETTINGS, SETTINGS_KEY, readSettings, resolve, richOf, writeSettings, type Settings } from '../src/settings';
 
-const dev = (tier: Device['tier'], refreshHz = 60, p95 = 0, headless = false, phone = true): Device => ({ tier, headless, phone, refreshHz, p50: p95 / 2, p95 });
+const dev = (tier: Device['tier'], refreshHz = 60, p95 = 0, headless = false, phone = true): Device => ({ tier, headless, phone, refreshHz, p50: p95 / 2, p95, gpuClass: 'unknown' });
 const mem = (): { store: Record<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void } => {
   const store: Record<string, string> = {};
   return { store, getItem: (k) => store[k] ?? null, setItem: (k, v) => void (store[k] = v) };

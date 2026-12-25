@@ -6,7 +6,9 @@ import type { Bundle } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { Controls } from '../input';
+import { giveWayOnReturn, saveOnLeave } from '../page-life';
 import { startPerf } from '../perf';
+import { Session } from '../session';
 import { applyDisplay } from '../settings-apply';
 import { settingsStorage } from '../settings';
 import { UI } from '../ui/ui';
@@ -44,7 +46,5 @@ World3D.create(app.bundle, canvas)
     console.error(err);
   });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) app.session?.save();
-});
-window.addEventListener('pagehide', () => app.session?.save());
+saveOnLeave(document, window, () => app.session?.save());
+giveWayOnReturn(document, () => (app.session instanceof Session ? app.session : undefined), (go) => app.ui.whenWritten(go), () => location.reload());

@@ -7,9 +7,55 @@ export type BedId = 'fire' | 'stream' | 'dread' | 'prowl';
 export const BED_IDS: readonly BedId[] = ['fire', 'stream', 'dread', 'prowl'];
 
 /** The loudest each bed gets at level 1, under the ambience bus. */
-const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.7, dread: 0.8, prowl: 0.9 };
+const TOP: Record<BedId, number> = { fire: 0.9, stream: 0.45, dread: 0.8, prowl: 0.9 };
 // The level reaches 95% of a new target in about 1.2 seconds.
 const WEATHER_GLIDE = 0.4;
+/** the glide of a rain level fed every frame (painted rain's live intensity): about one frame, so the sound starts and stops with the drops */
+export const RAIN_FEED_GLIDE = 0.03;
+/** how long a per-frame feed counts as live (s of the audio clock): after it, the 250 ms weather call drives the rain again */
+const FEED_FRESH = 0.5;
+
+/** What a house's walls and roof leave of the weather outside: the highs go (Hz), and what is left is quieter. */
+export const INDOOR_CUTOFF = 1_300;
+/** The share of the thunder heard inside a house. */
+export const INDOOR_THUNDER = 0.4;
+
+/** The share of a place's own sound (the night, the stream, a fire outside) heard inside a house: what the roof leaves of the rain and the wind. */
+export const INDOOR_SHARE = 0.5;
+
+/** The way a sound made outside takes to the player: open to the top outside, and through a house's walls inside it, quieter and without its highs. */
+export class Walls {
+  readonly input: GainNode;
+  private readonly tone: BiquadFilterNode;
+  private sheltered = false;
+
+  constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
+    this.input = context.createGain();
+    this.tone = context.createBiquadFilter();
+    this.input.gain.value = 1;
+    this.tone.type = 'lowpass';
+    this.tone.frequency.value = context.sampleRate / 2;
+    this.input.connect(this.tone).connect(destination);
+  }
+
+  set(sheltered: boolean): void {
+    if (sheltered === this.sheltered) return;
+    this.sheltered = sheltered;
+    const now = this.context.currentTime;
+    this.input.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
+    this.tone.frequency.setTargetAtTime(sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2, now, WEATHER_GLIDE);
+  }
+}
+
+/** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house half the gain, and the band stays low: a gust swells there and never whistles. */
+export function windBedOf(wind: number, sheltered: boolean): { gain: number; band: number } {
+  return sheltered ? { gain: wind * 0.16, band: 260 + wind * 420 } : { gain: wind * 0.32, band: 260 + wind * 940 };
+}
+
+/** The rain bed's gain at a rain level 0..1 (the live intensity of the drops, or the day's level when nothing is fed): zero at zero, rising with it, half of it sheltered. */
+export function rainGainOf(level: number, sheltered: boolean): number {
+  return Math.max(0, Math.min(1, level)) * (sheltered ? 0.17 : 0.34);
+}
 
 export interface BedLevel {
   level: number;
@@ -25,22 +71,26 @@ export class BedPlayer {
   private readonly windGain: AudioParam;
   private readonly windBand: AudioParam;
   private rainLevel = 0;
+  private fedAt = -1;
   private windLevel = 0;
+  private windSheltered = false;
   private sheltered = false;
   private nextDrip = 0;
   private pops: ReturnType<typeof setTimeout> | null = null;
   private prowls: ReturnType<typeof setTimeout> | null = null;
   private level: Record<BedId, number> = { fire: 0, stream: 0, dread: 0, prowl: 0 };
 
+  /** `place`: where the beds of the place itself go (through a house's walls); the rain and the wind know their own way through a roof. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
+    place: AudioNode = destination,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
       const pan = context.createStereoPanner();
       gain.gain.value = 0;
-      gain.connect(pan).connect(destination);
+      gain.connect(pan).connect(place);
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }
@@ -97,18 +147,40 @@ export class BedPlayer {
     return { ...this.level };
   }
 
-  setWeather(rain: number, wind: number, sheltered: boolean): void {
+  /** The feed from the drops ends: the day's level drives the gain again from the next weather call. */
+  endRain(): void {
+    this.fedAt = -1;
+  }
+
+  /** The rain's level from the drops, every frame: the gain follows it with about a frame's glide, so the sound and the drops start and stop together. */
+  setRain(rain: number, sheltered: boolean): void {
     const now = this.context.currentTime;
+    this.fedAt = now;
+    this.applyRain(rain, sheltered, RAIN_FEED_GLIDE, now);
+  }
+
+  private applyRain(rain: number, sheltered: boolean, glide: number, now: number): void {
     if (rain !== this.rainLevel || sheltered !== this.sheltered) {
-      this.rainGain.setTargetAtTime(rain * (sheltered ? 0.11 : 0.34), now, WEATHER_GLIDE);
-      this.rainCutoff.setTargetAtTime(sheltered ? 900 : 3_800, now, WEATHER_GLIDE);
+      this.rainGain.setTargetAtTime(rainGainOf(rain, sheltered), now, glide);
+      // the cutoff is the roof's alone: the level's own change, every frame while the drops ease, leaves it
+      if (sheltered !== this.sheltered) this.rainCutoff.setTargetAtTime(sheltered ? INDOOR_CUTOFF : 3_800, now, WEATHER_GLIDE);
       this.rainLevel = rain;
       this.sheltered = sheltered;
     }
-    if (wind !== this.windLevel) {
-      this.windGain.setTargetAtTime(wind * 0.32, now, WEATHER_GLIDE);
-      this.windBand.setTargetAtTime(260 + wind * 940, now, WEATHER_GLIDE);
+  }
+
+  setWeather(rain: number, wind: number, sheltered: boolean): void {
+    const now = this.context.currentTime;
+    // a rain level fed this half second is the live one: the 250 ms call passes the day's level, which must not pull the gain back
+    const fed = this.fedAt >= 0 && now - this.fedAt < FEED_FRESH;
+    if (!fed) this.applyRain(rain, sheltered, WEATHER_GLIDE, now);
+    else if (sheltered !== this.sheltered) this.applyRain(this.rainLevel, sheltered, RAIN_FEED_GLIDE, now);
+    if (wind !== this.windLevel || sheltered !== this.windSheltered) {
+      const bed = windBedOf(wind, sheltered);
+      this.windGain.setTargetAtTime(bed.gain, now, WEATHER_GLIDE);
+      this.windBand.setTargetAtTime(bed.band, now, WEATHER_GLIDE);
       this.windLevel = wind;
+      this.windSheltered = sheltered;
     }
     // Briefly open the drip band on the rain loop.
     if (rain === 0) this.nextDrip = 0;

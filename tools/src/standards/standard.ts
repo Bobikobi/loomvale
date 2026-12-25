@@ -1,5 +1,6 @@
 /**
- * A tool's standard (public #1066, part 3 and 4): `tools/standards/<tool>.json`, built from the verdict ledger.
+ * A tool's standard (public #1066, part 3 and 4): `<tool>.json` in the private production record, built from the verdict ledger there. The public tree
+ * holds its numbers alone (`public-numbers.ts`, `tools/standards/<tool>.json`): the threshold and the measured examples, with no name and no words.
  *
  *   liked        the owner's yes pictures (liked, best, accepted rows): the bar, with the score the scorer gives each;
  *   must_fail    his no's (rejected rows) and the tool's own gate failures: the scorer has to fail every one;
@@ -13,10 +14,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { REPO_ROOT } from '../load';
+import { inRecord } from '../record-home';
 import { type ToolId, type VerdictRow } from './verdict';
 
-/** `VERDICT_STANDARDS_DIR` points the guards at another folder; the tests use it to see the refusal of a tool with no standard. */
+/** The public numbers. `VERDICT_STANDARDS_DIR` points the guards at another folder; the tests use it to see the refusal of a tool with no standard. */
 export const STANDARDS_DIR = process.env['VERDICT_STANDARDS_DIR'] ?? join(REPO_ROOT, 'tools/standards');
+/** The whole standards and the ledger they are built from: the record's, or the folder the variable names. A call that reads them stops with one line where there is no record. */
+export const recordStandardsDir = (): string => process.env['VERDICT_STANDARDS_DIR'] ?? inRecord('the verdict ledger', 'standards');
 export const standardPath = (tool: ToolId, dir: string = STANDARDS_DIR): string => join(dir, `${tool}.json`);
 
 export interface Example {
@@ -59,13 +63,23 @@ export interface Standard {
 
 export class StandardMissing extends Error {}
 
+/** What a generating command reads of a standard: the public numbers hold all of it. */
+export interface LoadedStandard {
+  tool: ToolId;
+  scorer: string;
+  threshold: number;
+  default_recipe: Record<string, unknown> | null;
+  liked: { score: number }[];
+  must_fail: { score: number }[];
+}
+
 /** The one-line refusal of a generating command that has no standard to load. */
-export function requireStandard(tool: ToolId, dir: string = STANDARDS_DIR): Standard {
+export function requireStandard(tool: ToolId, dir: string = STANDARDS_DIR): LoadedStandard {
   const path = standardPath(tool, dir);
   if (!existsSync(path)) throw new StandardMissing(`standard missing: tools/standards/${tool}.json - run pnpm standards:recompute --tool ${tool} before ${tool} runs`);
-  let s: Standard;
+  let s: LoadedStandard;
   try {
-    s = JSON.parse(readFileSync(path, 'utf8')) as Standard;
+    s = JSON.parse(readFileSync(path, 'utf8')) as LoadedStandard;
   } catch {
     throw new StandardMissing(`standard unreadable: tools/standards/${tool}.json is not JSON - run pnpm standards:recompute --tool ${tool}`);
   }
@@ -186,14 +200,14 @@ export function recompute<Ctx>(adapter: Adapter<Ctx>, allRows: readonly VerdictR
   return { standard, misses, changed: prev === null || JSON.stringify(prev) !== JSON.stringify(standard) };
 }
 
-export function writeStandard(s: Standard, dir: string = STANDARDS_DIR): string {
+export function writeStandard(s: Standard, dir: string = recordStandardsDir()): string {
   const path = standardPath(s.tool, dir);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(s, null, 1)}\n`);
   return path;
 }
 
-export function readStandard(tool: ToolId, dir: string = STANDARDS_DIR): Standard | null {
+export function readStandard(tool: ToolId, dir: string = recordStandardsDir()): Standard | null {
   const path = standardPath(tool, dir);
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Standard) : null;
 }

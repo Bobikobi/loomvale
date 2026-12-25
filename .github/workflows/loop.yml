@@ -154,7 +154,7 @@ jobs:
           case "$VERCEL_DEPLOY_HOOK" in
             https://api.vercel.com/*) ;;
             *)
-              echo "::error::The VERCEL_DEPLOY_HOOK secret is not a Vercel deploy hook address (it must start with https://api.vercel.com/). Copy the address from the Vercel project's Settings > Git > Deploy Hooks, then run: gh secret set VERCEL_DEPLOY_HOOK --repo Bobikobi/GAME - and paste the value at the prompt."
+              echo "::error::The VERCEL_DEPLOY_HOOK secret is not a Vercel deploy hook address (it must start with https://api.vercel.com/). Copy the address from the Vercel project's Settings > Git > Deploy Hooks, then run: gh secret set VERCEL_DEPLOY_HOOK --repo Bobikobi/loomvale - and paste the value at the prompt."
               exit 1
               ;;
           esac

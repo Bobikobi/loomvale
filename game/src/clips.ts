@@ -56,6 +56,8 @@ export interface Found {
   fit: number;
   /** Art pixels walked per pose at the clip's display fit. */
   poseTravel?: number;
+  /** The shortest a pose of this sheet stays on screen, ms; a sheet that names none keeps `MIN_POSE_HOLD_MS`. */
+  holdMs?: number;
   /** Where the drawn hand is at the start of each frame, from the first (sheet pixels), when the clip says: what the figure holds is laid there. */
   hand?: readonly (readonly [number, number])[];
   /** The lean and layer that go with each `hand` point in a work clip. */
@@ -127,9 +129,9 @@ export function kitClipFor(sprites: ClipSprites, verb: ClipVerb, race: string, d
   const info = sprites[key];
   if (!info?.clip) return undefined;
   const fit = (info.clip.fit_permille ?? 1000) / 1000;
-  const { travel_mpx, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
+  const { travel_mpx, hold_ms, hand, hand_tool, frame_ms, anchor, lead } = info.clip;
   return { key, flip, frames: info.frames, frame_ms, anchor, fit, ...(lead === undefined ? {} : { lead }),
-    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
+    ...(travel_mpx === undefined ? {} : { poseTravel: travel_mpx * fit / 1000 }), ...(hold_ms === undefined ? {} : { holdMs: hold_ms }), ...(hand ? { hand } : {}), ...(hand_tool ? { handTool: hand_tool } : {}) };
 }
 
 /**
@@ -155,23 +157,21 @@ export interface ToolHand {
   layer: 'front' | 'behind';
 }
 
-/** A work hand follows the same points as a stone. The lean takes the shorter arc, and the drawn frame owns the layer. */
+/**
+ * The hand that holds a work tool: the point, the lean and the layer of the frame that shows, held until the next frame. A thrown or carried stone glides
+ * between the points (`handAt`); a tool in a drawn fist may not, or it leaves the fist while the drawing stands still (67 screen px on a 100 ms frame).
+ */
 export function toolHandAt(found: Found, elapsed: number, loop: boolean, into?: ToolHand): ToolHand | undefined {
   const track = found.handTool;
   const points = found.hand;
   if (!track || track.length !== found.frames || points?.length !== found.frames || !(elapsed >= 0) || !(found.frame_ms > 0)) return undefined;
   const age = elapsed / found.frame_ms;
-  const at = loop ? age % found.frames : Math.min(age, found.frames - 1);
-  const frame = Math.floor(at);
-  const next = loop ? (frame + 1) % found.frames : Math.min(frame + 1, found.frames - 1);
+  const frame = Math.floor(loop ? age % found.frames : Math.min(age, found.frames - 1));
   const [angle, layer] = track[frame]!;
-  const turn = ((track[next]![0] - angle + 540) % 360) - 180;
-  const a = points[frame]!, b = points[next]!;
-  const u = at - frame;
   const hand: ToolHand = into ?? { point: [0, 0], angle: 0, layer };
-  hand.point[0] = a[0] + (b[0] - a[0]) * u;
-  hand.point[1] = a[1] + (b[1] - a[1]) * u;
-  hand.angle = angle + turn * u;
+  hand.point[0] = points[frame]![0];
+  hand.point[1] = points[frame]![1];
+  hand.angle = angle;
   hand.layer = layer;
   return hand;
 }
@@ -243,6 +243,12 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 const JOG_RATE_IN_RUN = 0.5;
 
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
+const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+
+/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
+export function isGaitSheet(info: ClipSprite | undefined): boolean {
+  return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
+}
 
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
@@ -253,7 +259,7 @@ const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 's
  */
 export const WALK_POSE_STRETCH = 1.08;
 
-/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30). */
+/** The shortest a walk pose stays on screen, ms (walk-feel-mends: "no pose held under 33 ms"; two 60 Hz frames, tools/anim/anim.json `poses_per_s_max` 30), for every sheet that names no `hold_ms` of its own. */
 export const MIN_POSE_HOLD_MS = 33;
 
 /** The pose last shown on a walking figure: its sheet, its frame, and the scene time it appeared. */
@@ -265,10 +271,10 @@ export interface PoseSeen {
 
 /**
  * The pose to show now, and what to remember. The pose is the one for the distance walked; a frame that comes late carries the body several poses on, and the next frame's pose
- * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen `MIN_POSE_HOLD_MS` yet stays, and the pose for the distance
+ * then follows it a frame later, so a pose was on screen for one frame (16 ms). A pose that has not been on screen the sheet's hold (`holdMs`, else `MIN_POSE_HOLD_MS`) yet stays, and the pose for the distance
  * shows from the next frame on: at the pace's own rate a pose lasts about 63 ms, so this only acts after a hitch.
  */
-export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number }, now: number, minMs = MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
+export function holdPose(seen: PoseSeen | undefined, found: { key: string; frame: number; holdMs?: number }, now: number, minMs = found.holdMs ?? MIN_POSE_HOLD_MS): { frame: number; seen: PoseSeen } {
   if (seen && seen.key === found.key && seen.frame !== found.frame && now - seen.at < minMs) return { frame: seen.frame, seen };
   if (seen && seen.key === found.key && seen.frame === found.frame) return { frame: found.frame, seen };
   return { frame: found.frame, seen: { key: found.key, frame: found.frame, at: now } };
@@ -291,6 +297,12 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;
   return { ...found, frame: runFrame(walked, cycle, found.frames) };
+}
+
+/** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
+export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
+  const verbs = new Set<string>(Object.values(GAIT_VERB));
+  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
 }
 
 export function runFrame(walked: number, cycle: number, frames: number): number {
@@ -329,9 +341,23 @@ export type ClipTrace =
   | { e: 'end'; at: number }
   | { e: 'release'; key: string | undefined; frame: number | undefined; due: number; at: number };
 
+/** A clip that was started, and what its start asked for. */
+interface ClipRun {
+  found: Found;
+  start: number;
+  lasts?: number;
+  stretch?: boolean;
+  hold?: { at: number; ms: number };
+  tool?: { item: string; hand: ToolHand };
+}
+
 /** One clip under way on the figure: which sheet, when it began, and how long the action lasts when it has a length. */
 export class ClipPlayer {
-  private run: { found: Found; start: number; lasts?: number; stretch?: boolean; hold?: { at: number; ms: number }; tool?: { item: string; hand: ToolHand } } | null = null;
+  private run: ClipRun | null = null;
+  /** The work clip that `run` was laid over (`cover`): it keeps its own start, so it comes back at the frame it would have reached. */
+  private below: ClipRun | null = null;
+  /** `run` was laid over the work (`cover`), with or without a work clip under it. */
+  private laid = false;
   /** Test-only: while set, every start, frame change and end is pushed here, so a test reads what the game set rather than sampling the screen. Off (undefined) in play. */
   trace: ClipTrace[] | undefined;
   private shown = -1;
@@ -348,6 +374,8 @@ export class ClipPlayer {
 
   /** Begins a clip at `now`; one already playing is replaced, so a new blow restarts the swing. */
   start(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    this.below = null;
+    this.laid = false;
     this.run = { found, start: now, ...(lasts === undefined ? {} : { lasts }), ...(stretch ? { stretch } : {}),
       ...(tool === undefined ? {} : { tool: { item: tool, hand: { point: [0, 0], angle: 0, layer: 'behind' } } }) };
     this.shown = -1;
@@ -361,23 +389,66 @@ export class ClipPlayer {
     if (this.run) this.run.hold = { at, ms: holdMs };
   }
 
+  /** Plays a clip once over the work under way, whose own clip (when it has one) goes on under it and shows again when this one ends. */
+  cover(found: Found, now: number): void {
+    const below = this.run;
+    this.start(found, now);
+    this.below = below;
+    this.laid = true;
+  }
+
+  /** Whether a clip is laid over the work's. */
+  get covering(): boolean {
+    return this.laid;
+  }
+
+  /** The work's next unit begins under the clip laid over it, which plays on; the new unit's shows after it. */
+  startBelow(found: Found, now: number, lasts?: number, stretch = false, tool?: string): void {
+    const over = this.run;
+    this.start(found, now, lasts, stretch, tool);
+    this.below = this.run;
+    this.run = over;
+    this.laid = true;
+  }
+
+  /** Ends the clip laid over the work's, or the only one. */
+  uncover(): void {
+    this.run = this.below;
+    this.below = null;
+    this.laid = false;
+    this.shown = -1;
+  }
+
+  /** The work is over: its clip ends, and one laid over it plays on. */
+  endWork(): void {
+    if (this.laid) this.below = null;
+    else this.run = null;
+  }
+
   /** Ends the clip without a word: the caller puts the figure back. */
   stop(): void {
     this.run = null;
+    this.below = null;
+    this.laid = false;
   }
 
-  /** The current sheet and frame. A held tool's pose is reused and follows the work tick. */
-  frameAt(now: number, workTick = now): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
+  /**
+   * The current sheet and frame. A held tool's pose is reused and follows the work tick. `waiting`: the work's next piece is asked for and not begun,
+   * so a clip with a tool stays on its last picture, tool in hand, until that piece starts it again or the work ends (`stop`).
+   */
+  frameAt(now: number, workTick = now, waiting = false): { found: Found; frame: number; tool?: { item: string; hand: ToolHand } } | undefined {
     const r = this.run;
     if (!r) return undefined;
+    const sceneNow = now;
     if (r.tool) now = workTick;
     let age = now - r.start;
     if (r.hold && age > r.hold.at) age = Math.max(r.hold.at, age - r.hold.ms);
+    if (waiting && r.tool) age = Math.min(age, (r.lasts ?? r.found.frames * r.found.frame_ms) - 1);
     const frame = clipFrame(age, r.found.frames, r.found.frame_ms, r.lasts, r.stretch);
     if (frame === undefined) {
-      this.run = null;
+      this.uncover();
       this.trace?.push({ e: 'end', at: now });
-      return undefined;
+      return this.run ? this.frameAt(sceneNow, workTick, waiting) : undefined;
     }
     if (this.trace && frame !== this.shown) this.trace.push({ e: 'frame', frame, at: now });
     this.shown = frame;
@@ -551,6 +622,9 @@ export class WalkWatch {
  * step unevenly (rear 5/5/5.5, front 5/5.5/4.5/5.5/4/4.5). On a logged stretch the long-chain slip peaks at 0.081 with this step against 0.142 with 5.0 (the manager's ruling, 15.12).
  */
 const ROE_PLANTED_STEP = 16 / 3;
+
+/** The sheet pixel a drinking animal's muzzle comes down on, seen from the side. The roe alone: the hare's mouth stays half a tile short of the bank's edge, and no other kind has the sheet. */
+export const DRINK_MUZZLE: Readonly<Record<string, readonly [number, number]>> = { 'core/roe': [26, 99] };
 
 /**
  * Art px a planted paw travels from one pose to the next, measured on the core walk sheets (08.12: each paw on the ground followed backward from pose to pose). A walk

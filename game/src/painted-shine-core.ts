@@ -446,6 +446,37 @@ export function bandAlpha(cls: ShineClass, elev: number, sun: readonly number[],
 /** A stone in the river is painted with its own ring of water and foam: those texels are the water's and take none of the stone's light. */
 const watery = (rgba: ArrayLike<number>, i: number): boolean => rgba[i * 4 + 2]! - rgba[i * 4]! > 24;
 
+/** The least share of a texel's brightest channel that its darkest one is short of it, for a well's wood and the grass at its foot (0.55 to 0.8 on both of the valley's wells; their stone reads 0.1 to 0.35). */
+export const WOOD_SHARE = 0.45;
+
+/**
+ * A well is wet at its stone only: its roof, posts and bucket and the grass at its foot are taken out (no alpha), and so is every patch that does not reach the lowest third of the picture (a grey board of
+ * a roof, a dark speck between two shingles). The rim's light, the waterline and the gloss then find the stone ring. A new copy.
+ * Without this the gloss lay on the wooden roof and paled it (public #1660).
+ */
+export function stoneOf(rgba: ArrayLike<number>, w: number, h: number): Uint8ClampedArray {
+  const out = Uint8ClampedArray.from(rgba);
+  const n = w * h;
+  const stone = (i: number): boolean => {
+    const [r, g, b] = [out[i * 4]!, out[i * 4 + 1]!, out[i * 4 + 2]!];
+    const hi = Math.max(r, g, b);
+    return opaque(rgba, i) && hi - Math.min(r, g, b) <= hi * WOOD_SHARE;
+  };
+  const keep = new Uint8Array(n);
+  const stack: number[] = [];
+  const take = (i: number): void => { if (!keep[i] && stone(i)) { keep[i] = 1; stack.push(i); } };
+  for (let i = Math.floor((h * 2) / 3) * w; i < n; i++) take(i);
+  while (stack.length) {
+    const i = stack.pop()!;
+    if (i % w > 0) take(i - 1);
+    if (i % w < w - 1) take(i + 1);
+    if (i >= w) take(i - w);
+    if (i + w < n) take(i + w);
+  }
+  for (let i = 0; i < n; i++) if (!keep[i]) out[i * 4 + 3] = 0;
+  return out;
+}
+
 /** The texels the band may cross, 1 each: a window's panes and a lantern's glass, a post's sun edge, the upper two thirds of a wet stone (its water ring left out). */
 export function bandTexels(cls: ShineClass, rgba: ArrayLike<number>, w: number, h: number, opt: { lit?: boolean; skip?: (x: number, y: number) => boolean; side?: -1 | 1 } = {}): Uint8Array {
   if (cls === 'glass') return glassShape(rgba, w, h, 0, opt.lit).map((v) => (v ? 1 : 0));
@@ -553,6 +584,8 @@ export interface ShinePiece {
   hole?: Rect;
   /** a lantern's lit glass: the glint takes its brightest texels, not the darkest */
   lit?: boolean;
+  /** a well: only its stone is wet (`stoneOf`) */
+  stone?: boolean;
 }
 
 export interface ShineObject {
@@ -578,7 +611,7 @@ const inside = (o: ShineObject, x: number, y: number): boolean => x >= o.x0 && x
 
 /**
  * The land's reflective pieces, by the picture's own objects: a window is a rectangle of the house that holds it (glass); a lantern head is a rectangle of the post that holds it (glass, not lit light: the
- * lit pane itself is left out of the metal) and the post and its bracket are metal; a rock or a snag standing in the water (the `river` flag) and the well are wet stone. Nothing else: a plate's
+ * lit pane itself is left out of the metal) and the post and its bracket are metal; a rock standing in the water (the `river` flag) and the well's stone are wet stone. A log in the water (a snag) is wood and takes none. Nothing else: a plate's
  * wooden shutter, a latch built into a wall or a dry rock is none.
  */
 export function piecesOf(objects: readonly ShineObject[], data: ShineData | undefined): ShinePiece[] {
@@ -589,7 +622,7 @@ export function piecesOf(objects: readonly ShineObject[], data: ShineData | unde
     return { x: x0, y: y0, w: Math.min(o.w, x - o.x0 + w) - x0, h: Math.min(o.h, y - o.y0 + h) - y0 };
   };
   for (const o of objects) {
-    if (o.kind === 'well' || ((o.kind === 'rock' || o.kind === 'snag') && o.river)) out.push({ obj: o.i, key: o.i, cls: 'wet', rect: { x: 0, y: 0, w: o.w, h: o.h } });
+    if (o.kind === 'well' || (o.kind === 'rock' && o.river)) out.push({ obj: o.i, key: o.i, cls: 'wet', rect: { x: 0, y: 0, w: o.w, h: o.h }, ...(o.kind === 'well' && { stone: true }) });
   }
   for (const [key, [x, y, w, h]] of (data?.windows ?? []).entries()) {
     const o = smallest(objects.filter((q) => q.kind === 'house' && inside(q, x + w / 2, y + h / 2)));

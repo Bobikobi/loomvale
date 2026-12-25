@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { type Http } from '../src/art/pixellab/api.js';
 import { bodyFor, parseQueue, promptFor, runNightly, type NightlyDeps, type Queue } from '../src/art/pixellab/nightly.js';
 import { nightlyIndexes, parsePoolConfig, type PoolConfig } from '../src/art/pixellab/pool.js';
-import { doneIds, logLine, nightlyMain, type NightlyIo } from '../src/art/pixellab-nightly-cli.js';
+import { doneIds, inKit, logLine, nightlyMain, type NightlyIo } from '../src/art/pixellab-nightly-cli.js';
 import { REPO_ROOT } from '../src/load.js';
 
 /** Fake tokens, one per account of the pool in the repo: the paid one is the second. Not real, and printed nowhere. */
@@ -105,8 +105,10 @@ class Night {
   }
 }
 
-const POOL: PoolConfig = parsePoolConfig(readFileSync(join(REPO_ROOT, 'tools/kit-gen/pixellab/pool.json'), 'utf8'));
-const QUEUE: Queue = parseQueue(readFileSync(join(REPO_ROOT, 'tools/kit-gen/pixellab/daily-queue.json'), 'utf8'));
+/** Samples in the shape of the job files; the real ones are kept with the private record (`jobs-home.ts`). */
+const SAMPLES = join(REPO_ROOT, 'tools/test/fixtures/pixellab');
+const POOL: PoolConfig = parsePoolConfig(readFileSync(join(SAMPLES, 'pool.json'), 'utf8'));
+const QUEUE: Queue = parseQueue(readFileSync(join(SAMPLES, 'daily-queue.json'), 'utf8'));
 
 function deps(night: Night, over: Partial<NightlyDeps> = {}): { deps: NightlyDeps; said: string[]; read: string[]; out: string } {
   const said: string[] = [];
@@ -134,19 +136,10 @@ function deps(night: Night, over: Partial<NightlyDeps> = {}): { deps: NightlyDep
   };
 }
 
-describe('the queue file of the repo', () => {
-  test('it holds at least 30 distinct small pieces, each with a source, and none the kit already has', () => {
-    expect(QUEUE.pieces.length).toBeGreaterThanOrEqual(30);
-    expect(new Set(QUEUE.pieces.map((p) => p.id)).size).toBe(QUEUE.pieces.length);
-    const kit = (JSON.parse(readFileSync(join(REPO_ROOT, 'content/kit/core/kit.json'), 'utf8')) as { kit: { sprites: Record<string, unknown> } }).kit.sprites;
-    // hyphen and underscore are one name here: the kit's `old-coin` and a queue id `old_coin` are the same piece
-    const names = new Set(Object.keys(kit).map((k) => (k.split('/').pop() as string).replace(/-/g, '_')));
-    expect(names.has('old_coin') || names.size > 100).toBe(true);
-    for (const p of QUEUE.pieces) {
-      expect(names.has(p.id), `${p.id} is already a sprite of the kit`).toBe(false);
-      expect(p.source.length).toBeGreaterThan(3);
-    }
-    expect(QUEUE.view).toBe('high top-down');
+describe('the queue', () => {
+  test('a piece the kit holds is known by its name, a hyphen and an underscore being one', () => {
+    expect(inKit(REPO_ROOT, ['tree_oak', 'tree-oak', 'no_such_piece'])).toEqual(['tree_oak', 'tree-oak']);
+    expect(inKit(folder('no-kit'), ['tree_oak'])).toEqual([]);
   });
 
   test('a piece cannot name an account, repeat, or leave out what it needs', () => {
@@ -300,13 +293,15 @@ describe('a night', () => {
 });
 
 describe('the command', () => {
-  function rig(): { root: string; state: string; io: NightlyIo; night: Night; said: string[]; pushed: { folder: string; label: string }[] } {
+  function rig(): { root: string; state: string; io: NightlyIo; night: Night; said: string[]; saves: string[]; pushed: { folder: string; label: string }[] } {
     const root = folder('root');
     const state = folder('state');
-    mkdirSync(join(root, 'tools/kit-gen/pixellab'), { recursive: true });
-    for (const f of ['pool.json', 'daily-queue.json']) copyFileSync(join(REPO_ROOT, 'tools/kit-gen/pixellab', f), join(root, 'tools/kit-gen/pixellab', f));
+    const jobs = join(root, '.scratch/art-jobs/pixellab');
+    mkdirSync(jobs, { recursive: true });
+    for (const f of ['pool.json', 'daily-queue.json']) copyFileSync(join(SAMPLES, f), join(jobs, f));
     const night = new Night();
     const said: string[] = [];
+    const saves: string[] = [];
     const pushed: { folder: string; label: string }[] = [];
     const io: NightlyIo = {
       http: night.http,
@@ -317,9 +312,10 @@ describe('the command', () => {
         return 0;
       },
       say: (t) => said.push(t),
+      save: (m) => { saves.push(m); return { ok: true, said: 'pushed' }; },
       today: () => '2026-11-03',
     };
-    return { root, state, io, night, said, pushed };
+    return { root, state, io, night, said, saves, pushed };
   }
 
   test('--dry-run calls nothing, not even /balance, and writes nothing', async () => {
@@ -330,6 +326,7 @@ describe('the command', () => {
     expect(r.night.calls).toEqual([]);
     expect(readdirSync(r.root, { recursive: true }).sort()).toEqual(before);
     expect(readdirSync(r.state)).toEqual([]);
+    expect(r.saves).toEqual([]);
     expect(r.said.join('\n')).toMatch(/accounts current, trial2, trial3/);
     expect(r.said.join('\n')).toMatch(/nothing is called and nothing is written/);
   });
@@ -343,20 +340,40 @@ describe('the command', () => {
     expect(r.pushed).toHaveLength(1);
     expect(r.pushed[0]!.label).toBe('pixellab-nightly-2026-11-03');
     expect(readdirSync(r.pushed[0]!.folder).filter((f) => f.endsWith('.png'))).toHaveLength(3);
-    const logPath = join(r.root, 'tools/kit-gen/pixellab/nightly-log.jsonl');
+    const logPath = join(r.root, '.scratch/art-jobs/pixellab/nightly-log.jsonl');
     const log = readFileSync(logPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ date: '2026-11-03', made: QUEUE.pieces.slice(0, 3).map((p) => p.id) });
     expect((log[0]!['accounts'] as { label: string; given: number }[]).map((a) => [a.label, a.given])).toEqual([['current', 2], ['trial2', 1], ['trial3', 0]]);
     expect(readFileSync(logPath, 'utf8')).not.toContain('tk-FAKE');
+    expect(r.saves).toEqual(['Jobs: the night of 2026-11-03']);
     expect(doneIds(r.root, r.state).size).toBe(3);
     expect(r.said.at(-1)).toMatch(/^RESULT \{"date":"2026-11-03","made":3,"failures":\[\],"pushFailed":false\}$/);
 
     r.night.gives.set('tk-FAKE-current-0001', 1);
-    await nightlyMain(['--state', r.state, '--date', '2026-11-04'], r.io);
+    // a line that did not reach the private record is a failure somebody hears of
+    r.io.save = () => ({ ok: false, said: 'save: committed, the push failed' });
+    expect(await nightlyMain(['--state', r.state, '--date', '2026-11-04'], r.io)).toBe(1);
+    expect(r.said.at(-1)).toContain('did not reach the private record');
     expect(doneIds(r.root, r.state).has(QUEUE.pieces[3]!.id)).toBe(true);
     expect(doneIds(r.root, r.state).size).toBe(4);
     expect(r.night.calls.some((c) => c.token === PAID)).toBe(false);
+  });
+
+  test('a piece the kit holds by now is passed over, and the night goes to the next one', async () => {
+    const r = rig();
+    mkdirSync(join(r.root, 'content/kit/core'), { recursive: true });
+    writeFileSync(join(r.root, 'content/kit/core/kit.json'), JSON.stringify({ kit: { sprites: { [`props/${QUEUE.pieces[0]!.id.replace(/_/g, '-')}`]: {} } } }));
+    r.night.gives.set('tk-FAKE-current-0001', 1);
+    await nightlyMain(['--state', r.state], r.io);
+    expect([...doneIds(r.root, r.state)]).toEqual([QUEUE.pieces[1]!.id]);
+  });
+
+  test('without the job files the night stops with a line that says where they are looked for', async () => {
+    const r = rig();
+    rmSync(join(r.root, '.scratch'), { recursive: true });
+    await expect(nightlyMain(['--state', r.state], r.io)).rejects.toThrow(/the account pool is not at .*art-jobs/);
+    expect(r.night.calls).toEqual([]);
   });
 
   test('a night that gave nothing is a refusal, not a failure: exit 0, nothing pushed, and the log still says what each account gave', async () => {
@@ -364,7 +381,7 @@ describe('the command', () => {
     const code = await nightlyMain(['--state', r.state], r.io);
     expect(code).toBe(0);
     expect(r.pushed).toEqual([]);
-    const log = JSON.parse(readFileSync(join(r.root, 'tools/kit-gen/pixellab/nightly-log.jsonl'), 'utf8').trim()) as { made: string[]; accounts: { outcome: string }[] };
+    const log = JSON.parse(readFileSync(join(r.root, '.scratch/art-jobs/pixellab/nightly-log.jsonl'), 'utf8').trim()) as { made: string[]; accounts: { outcome: string }[] };
     expect(log.made).toEqual([]);
     expect(log.accounts.map((a) => a.outcome)).toEqual(['refused', 'refused', 'refused']);
   });

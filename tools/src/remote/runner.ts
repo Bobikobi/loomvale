@@ -8,14 +8,17 @@
  */
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 /** A step that hangs is stopped here, before the workflow's own 60 minutes would take the finished steps' result with it. */
 const STEP_MINUTES = 10;
 const TEST_MINUTES = 40;
+const STILLS_MINUTES = 48;
+/** What all steps together may take: the job itself is stopped at 60 minutes, with nothing brought back, and it installs before and uploads after. */
+const ALL_MINUTES = 52;
 
-/** What a job does; `test` is the first kind. */
-export const KINDS = ['test'] as const;
+/** What a job does. */
+export const KINDS = ['test', 'stills'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** The steps of the kind `test`, in the order they run. */
@@ -36,11 +39,19 @@ export interface Job {
   /** the test files asked for; empty means `pnpm test:changed --stage <stage>` */
   files: string[];
   stage: Stage;
+  /** the kind `stills`: the scenes (still-list.ts), the frame, and the commit of a second build taken beside this one; `only`: that one alone, the lane's checkout just holds the tool */
+  stills?: { scenes: unknown[]; size?: string; phone?: boolean; beside?: { ref: string; sha: string }; only?: boolean };
 }
 
 export interface Command {
   name: string;
   args: string[];
+  /** what is called, pnpm when left out */
+  bin?: 'git';
+  /** in the second build's checkout, not the lane's */
+  beside?: boolean;
+  /** when a step that hangs is stopped */
+  minutes?: number;
   /** later steps read what this one makes, so nothing runs after it fails */
   needed?: boolean;
 }
@@ -67,8 +78,43 @@ export interface Result {
   painted?: number;
 }
 
-/** The commands of a job, each a `pnpm` call in the lane's checkout. */
-export function commandsFor(job: Pick<Job, 'steps' | 'files' | 'stage'>): Command[] {
+/** How long a step may take when `spent` minutes are gone, so that what was made by then still comes back. */
+export function minutesLeft(most: number, spent: number): number {
+  return Math.max(1, Math.min(most, Math.round(ALL_MINUTES - spent)));
+}
+
+/** Where the second build's commit is checked out, from the lane's checkout. */
+const BESIDE = '../beside';
+
+/** The commands of a job, in the lane's checkout unless one says otherwise. `out` is the result's folder. */
+export function commandsFor(job: Pick<Job, 'kind' | 'steps' | 'files' | 'stage' | 'stills'>, out = ''): Command[] {
+  return job.kind === 'stills' ? stillsCommands(job.stills!, out) : testCommands(job);
+}
+
+function stillsCommands(ask: NonNullable<Job['stills']>, out: string): Command[] {
+  const build = ['--filter', 'game', 'build'];
+  const second: Command[] = ask.beside
+    ? [
+        { name: 'beside', bin: 'git', args: ['worktree', 'add', '--detach', BESIDE, ask.beside.sha], needed: true },
+        { name: 'beside-install', args: ['install', '--frozen-lockfile'], beside: true, needed: true },
+        { name: 'beside-bundle', args: ['bundle'], beside: true, needed: true },
+        { name: 'beside-build', args: build, beside: true, needed: true },
+      ]
+    : [];
+  const frame = ask.phone ? ['--phone'] : ask.size ? ['--size', ask.size] : [];
+  return [
+    { name: 'bundle', args: ['bundle'], needed: true },
+    ...(ask.only ? [] : [{ name: 'build', args: build, needed: true }]),
+    ...second,
+    {
+      name: 'stills',
+      args: ['stills', '--dist', ask.only ? `${BESIDE}/game/dist` : 'game/dist', ...(ask.beside && !ask.only ? ['--beside', `${BESIDE}/game/dist`] : []), '--scenes', join(out, 'scenes.json'), '--out', join(out, 'stills'), ...frame],
+      minutes: STILLS_MINUTES,
+    },
+  ];
+}
+
+function testCommands(job: Pick<Job, 'steps' | 'files' | 'stage'>): Command[] {
   const has = (step: TestStep) => job.steps.includes(step);
   const out: Command[] = [{ name: 'bundle', args: ['bundle'], needed: true }];
   if (has('typecheck')) out.push({ name: 'typecheck', args: ['typecheck'] });
@@ -81,9 +127,9 @@ export function commandsFor(job: Pick<Job, 'steps' | 'files' | 'stage'>): Comman
       if (!has('build')) out.push({ name: 'build', args: ['--filter', 'game', 'build'] });
       out.push({ name: 'site', args: ['site'] });
     }
-    if (job.files.length === 0) out.push({ name: 'test', args: ['test:changed', '--stage', job.stage] });
-    if (root.length > 0) out.push({ name: 'test', args: ['exec', 'vitest', 'run', ...root] });
-    if (web.length > 0) out.push({ name: 'test-web', args: ['--filter', '@game/web', 'exec', 'vitest', 'run', ...web] });
+    if (job.files.length === 0) out.push({ name: 'test', args: ['test:changed', '--stage', job.stage], minutes: TEST_MINUTES });
+    if (root.length > 0) out.push({ name: 'test', args: ['exec', 'vitest', 'run', ...root], minutes: TEST_MINUTES });
+    if (web.length > 0) out.push({ name: 'test-web', args: ['--filter', '@game/web', 'exec', 'vitest', 'run', ...web], minutes: TEST_MINUTES });
   }
   return out;
 }
@@ -103,29 +149,35 @@ function pictures(dir: string): number {
 }
 
 function main(argv: readonly string[]): void {
-  const [jobFile, checkout, outDir] = argv;
-  if (!jobFile || !checkout || !outDir) throw new Error('usage: node runner.ts <job.json> <checkout> <result dir>');
+  const [jobFile, checkout, resultDir] = argv;
+  if (!jobFile || !checkout || !resultDir) throw new Error('usage: node runner.ts <job.json> <checkout> <result dir>');
   const job = JSON.parse(readFileSync(jobFile, 'utf8')) as Job;
+  // a step runs inside the checkout, so the folder it writes to is named whole
+  const outDir = resolve(resultDir);
   mkdirSync(outDir, { recursive: true });
+  if (job.stills) writeFileSync(join(outDir, 'scenes.json'), `${JSON.stringify(job.stills.scenes, null, 1)}\n`);
   const steps: StepResult[] = [];
   let painted: number | undefined;
-  for (const { name, args, needed } of commandsFor(job)) {
-    const command = `pnpm ${args.join(' ')}`;
+  const began = Date.now();
+  for (const { name, args, needed, bin = 'pnpm', beside, minutes: most = STEP_MINUTES } of commandsFor(job, outDir)) {
+    const minutes = minutesLeft(most, (Date.now() - began) / 60_000);
+    const command = `${bin} ${args.join(' ')}`;
+    const cwd = beside ? join(checkout, BESIDE) : checkout;
     console.log(`::group::${name}: ${command}`);
     const log = join(outDir, `${name}.log`);
     const fd = openSync(log, 'w');
     const t0 = Date.now();
     // no shell: a file's name is an argument, never a command
-    const minutes = name.startsWith('test') ? TEST_MINUTES : STEP_MINUTES;
-    const r = spawnSync('pnpm', args, { cwd: checkout, stdio: ['ignore', fd, fd], timeout: minutes * 60_000 });
+    const r = spawnSync(bin, args, { cwd, stdio: ['ignore', fd, fd], timeout: minutes * 60_000 });
     closeSync(fd);
     process.stdout.write(readFileSync(log, 'utf8'));
     console.log('::endgroup::');
     const step: StepResult = { name, command, exit: r.error ? null : r.status, seconds: Math.round((Date.now() - t0) / 1000) };
     if (step.exit === null) step.why = r.error ? ((r.error as NodeJS.ErrnoException).code === 'ETIMEDOUT' ? `not ended after ${minutes} minutes` : r.error.message) : `stopped by ${r.signal}`;
-    if (name === 'build' && step.exit === 0) {
-      painted = pictures(join(checkout, 'game/dist/painted'));
-      if (painted === 0) {
+    if ((name === 'build' || name === 'beside-build') && step.exit === 0) {
+      const held = pictures(join(cwd, 'game/dist/painted'));
+      if (name === 'build' || job.stills?.only) painted = held;
+      if (held === 0) {
         console.log('::error::the build holds no painted pictures: it would show the pixel ground');
         step.exit = 1;
       }

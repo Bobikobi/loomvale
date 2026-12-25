@@ -8,25 +8,29 @@ import type { Bundle } from './bundle';
 import { preyKey, recordHuntBatches } from './hunt';
 import { mulDiv } from './num';
 import { appearSlots } from './reactions';
+import { firstSky } from './sky';
 import { anchorId } from './wild/den';
 import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
-import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, migrateStoneState, type HuntStock, type State } from './state';
+import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
 import { startRecipes } from './step';
 
 /**
  * The state as today's content can play it: what still exists is kept, what left the content is dropped,
  * and the state takes the bundle's tag. Undefined when the character's race left the content: nothing can
- * stand in for it. Pure: returns a new object and leaves the input as it was.
+ * stand in for it. Pure: returns a new object and leaves the input as it was. `now` is the tick the game goes on from, when its
+ * clock ran on past its last step.
  */
-export function adaptState(bundle: Bundle, saved: State): State | undefined {
+export function adaptState(bundle: Bundle, saved: State, now = saved.tick): State | undefined {
   const state = structuredClone(saved);
   const p = state.player;
   if (kernelBefore(state.kernel, FLAME_TOUCH_KERNEL)) { delete p.fireTouchRemainder; delete p.fireTouchTold; } // A save from before the flame rule starts contact afresh.
   // kernel 0.53.0: the bag's cells were halved. A save from before holds its layout in the old cells: each thing keeps its top left corner, doubled,
   // and a footprint of today fits inside its old one doubled, so every thing keeps its place. The version stamped below makes it happen once.
   if (p.layout && kernelBefore(state.kernel, SMALL_CELLS_KERNEL)) p.layout = scaleLayout(p.layout, 2);
+  // kernel 0.61.0: one sky for all. The day being played keeps the weather it has; the next is the world's first
+  if (kernelBefore(state.kernel, ONE_SKY_KERNEL)) state.sky = firstSky(bundle, now);
   if (p.stones) {
     const book = (p.stones = migrateStoneState(p.stones));
     if (book.carry && bundle.params.liftables[book.carry]?.class !== 'arms') delete book.carry;
@@ -45,7 +49,32 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
     Object.fromEntries(Object.entries(record).filter(([k]) => k in known));
   p.bag = keepKeys(p.bag, bundle.items);
   if (p.huntStock) p.huntStock.bag = keepKeys(p.huntStock.bag, p.bag);
+  // what lies dropped, and in the packs a fall left, goes as what was carried does: picked up, it would be a thing with no name and no picture
+  if (p.ground) p.ground = Object.fromEntries(Object.entries(p.ground).map(([key, pile]) => [key, keepKeys(pile, bundle.items)] as const).filter(([, pile]) => Object.keys(pile).length > 0));
+  if (p.huntStock) p.huntStock.ground = Object.fromEntries(Object.entries(p.huntStock.ground).filter(([key]) => p.ground?.[key]).map(([key, stock]) => [key, keepKeys(stock, bundle.items)]));
+  if (p.packs) {
+    for (const pack of p.packs) {
+      pack.items = keepKeys(pack.items, bundle.items);
+      if (pack.drops) pack.drops = pack.drops.map((item) => (item !== null && item in bundle.items ? item : null));
+      if (pack.batches) pack.batches = keepKeys(pack.batches, bundle.items);
+      if (pack.wear) pack.wear = keepKeys(pack.wear, bundle.items);
+      if (pack.once) {
+        pack.once = onceLeft(pack.once, pack.items);
+        if (pack.once.length === 0) delete pack.once;
+      }
+    }
+    p.packs = p.packs.filter((pack) => Object.keys(pack.items).length > 0);
+    if (p.packs.length === 0) delete p.packs;
+  }
   p.wear = keepKeys(p.wear, bundle.items);
+  if (p.groundWear) p.groundWear = Object.fromEntries(Object.entries(p.groundWear).map(([key, worn]) => [key, keepKeys(worn, bundle.items)] as const).filter(([, worn]) => Object.keys(worn).length > 0));
+  // a tool whose uses the content lowered under what is already taken has one use left, wherever it lies: never a count past its end
+  for (const book of [p.wear, ...Object.values(p.groundWear ?? {}), ...(p.packs ?? []).map((pack) => pack.wear ?? {})]) {
+    for (const item of Object.keys(book)) {
+      const uses = bundle.items[item]?.tool?.uses;
+      if (uses !== undefined && book[item]! >= uses) book[item] = uses - 1;
+    }
+  }
   p.made = keepKeys(p.made, bundle.recipes);
   p.quests = keepKeys(p.quests, bundle.quests);
   p.rep = keepKeys(p.rep, bundle.npcs);
@@ -100,6 +129,7 @@ export function adaptState(bundle: Bundle, saved: State): State | undefined {
   if (stand) p.at = stand;
   // a world that changed may have moved the hazards and the safe ground: nothing carries over
   p.outing = null;
+  delete p.groundFinds;
   p.chase = null;
   p.fight ??= null;
   // a crossing under way whose passage or drawn event left the content puts in at the jetty it left
@@ -267,6 +297,24 @@ function moveTiles(bundle: Bundle, state: State): void {
       }
     }
     p.ground = dropped;
+    if (p.groundWear) {
+      const worn: Record<string, Record<string, number>> = {};
+      for (const [key, items] of Object.entries(p.groundWear)) {
+        const key2 = groundKey(shift(key.split(',').map(Number) as [number, number]));
+        const target = (worn[key2] ??= {});
+        for (const [item, spent] of Object.entries(items)) {
+          const uses = bundle.items[item]?.tool?.uses;
+          if (uses === undefined) continue;
+          // two worn tools the map brought to one tile: their uses join as they do in the bag
+          const joined = mergeWear(uses, target[item] ?? 0, spent);
+          if (joined.spent) dropped[key2]![item]! -= 1;
+          if (joined.wear > 0) target[item] = joined.wear;
+          else delete target[item];
+        }
+        if (Object.keys(target).length === 0) delete worn[key2];
+      }
+      p.groundWear = worn;
+    }
     if (p.huntStock) p.huntStock.ground = huntGround;
   }
 }

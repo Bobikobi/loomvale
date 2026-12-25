@@ -1,0 +1,5 @@
+## 2026-12-24 ✅ A walk leans aside half a tile before a small plant and keeps its pace; every other foot answers as before
+- **The rule:** the foot of a plant that is not solid, a quarter tile wide at most, is passed on the side she is on, or on the other when that one is shut, by a lean of at most 35 degrees at the whole pace; from too close for that she steps round its flat at half pace or more. With no free way the slide of 2026-12-16 answers (`leanAside`, `game/src/walking.ts`).
+- **Evidence:** on the valley's 18 such plants, 560 walks from eight sides, before and after: 96 and 6 ended early, 480 and 93 fell under 70% of the pace beside the plant. Proven: on the flat foot of 2026-12-23 the slide has no side to go to, so she stood there. The rest is in #1932.
+- **Not taken:** keeping the pace along the edge after the contact: her way forward still falls to nothing for a frame.
+- **Retry when:** posts, signs or trunks are felt as a hitch too: they are not marked. **Model:** Claude Opus 5.6. **Test:** `game/test/plant-lean.test.ts`.

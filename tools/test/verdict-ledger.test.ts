@@ -1,6 +1,6 @@
 /**
  * The verdict ledger and its backfill (public #1066, parts 1 and 2): the row's shape, the append-only rule, the pick table, the backfill's
- * idempotence, and the committed ledger itself.
+ * idempotence. The ledger itself and the table of wordings are in the private production record.
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 
-import { UnmappedPick, backfill, defaultOptions, pickVerdict, type Options } from '../src/standards/backfill';
+import { UnmappedPick, backfill, defaultOptions, pickVerdict, type Options, type PickTable } from '../src/standards/backfill';
 import {
-  LEDGER_PATH, TOOLS, appendRows, parseLedger, readLedger, retiredOr, rowLine, rowProblems, runCli, type VerdictRow,
+  TOOLS, appendRows, parseLedger, readLedger, retiredOr, rowLine, rowProblems, runCli, type VerdictRow,
 } from '../src/standards/verdict';
 
 const scratch = mkdtempSync(join(tmpdir(), 'verdict-ledger-'));
@@ -39,7 +39,7 @@ describe('the row', () => {
     ['an unknown tool', { tool: 'photoshop' as never }, 'tool "photoshop"'],
     ['a retired tool named as the tool', { tool: 'qwen' }, 'is retired'],
     ['a number that is not finite', { numbers: { score: Number.NaN } }, 'finite'],
-    ['a private path', { words: `see /${'home'}/someone/pic.png` }, 'public tree'],
+    ['a private path', { words: `see /${'home'}/someone/pic.png` }, 'the ledger may not'],
   ] as [string, Partial<VerdictRow>, string][])('refuses %s', (_name, over, text) => {
     expect(rowProblems(row(over)).join('\n')).toContain(text);
   });
@@ -130,63 +130,32 @@ describe('pnpm verdict add and list', () => {
   });
 });
 
+/** Wordings of a table of its own: the real one is in the private production record. */
+const PICKS: PickTable = {
+  LIKED: ['like', 'This one'],
+  REJECTED: ['no', 'Needs work', 'None of these'],
+  BEST: ['A', 'B', 'C', 'D'],
+  ACCEPTED: ['Yes, all of them'],
+  CARD_PICK_VERDICTS: { 'one-card:Off': 'rejected', 'one-card:A + C': 'best', 'one-card:Later': { verdict: null, why: 'put off' } },
+};
+const verdictOf = (pick: string | undefined, card: string, key: string, policy: boolean): ReturnType<typeof pickVerdict> => pickVerdict(pick, card, key, policy, [], PICKS);
+
 describe('the pick table', () => {
-  test('every wording of the people-town-0712 card is mapped (strict, no policy)', () => {
-    const wordings: [string, string][] = [['elder', 'A - long robe, hands free'], ['elder', 'B - long robe, leaning on a staff'], ['pell', 'A - straw hat and coat, no pack'], ['pell', 'B - the same with a wicker basket pack']];
-    for (const [key, w] of wordings) {
-      expect(pickVerdict(w, 'people-town-0712', key, false)).toBe('best');
-    }
-    expect(pickVerdict('None of these - write', 'people-town-0712', 'elder', false)).toBe('rejected');
+  test.each([['like', 'liked'], ['no', 'rejected'], ['Needs work', 'rejected'], ['B', 'best'], ['Yes, all of them', 'accepted']])('"%s" is %s', (pick, verdict) => {
+    expect(verdictOf(pick, 'c', 'k', false)).toBe(verdict);
   });
 
-  test('known words map to the four verdicts', () => {
-    expect(pickVerdict('like', 'c', 'k', false)).toBe('liked');
-    expect(pickVerdict('no', 'c', 'k', false)).toBe('rejected');
-    expect(pickVerdict('Needs work', 'c', 'k', false)).toBe('rejected');
-    expect(pickVerdict('Keep this grade', 'c', 'k', false)).toBe('liked');
-    expect(pickVerdict('B', 'c', 'k', false)).toBe('best');
-    expect(pickVerdict('Yes, 45 frames (right)', 'c', 'k', false)).toBe('accepted');
-  });
-
-  test.each([
-    ['Clear language - go on with this way', 'liked'],
-    ['This is the direction - build the whole valley this way', 'liked'],
-    ['Right direction', 'liked'],
-    ['Good - this is how woods should look', 'liked'],
-    ['Ground is right - go on to the things and shadows on it', 'liked'],
-    ['Right - go on (light and the game next)', 'liked'],
-    ['Off direction', 'rejected'],
-    ['Lines still bother me (write where)', 'rejected'],
-  ])('maps the explicit verdict "%s" to %s', (pick, verdict) => {
-    expect(pickVerdict(pick, 'c', 'k', false)).toBe(verdict);
-  });
-
-  test('maps "Off" on the ground trial and leaves unrelated cards unmapped', () => {
-    expect(pickVerdict('Off', 'ground-trials-1130-2', 't5', false)).toBe('rejected');
-    expect(() => pickVerdict('Off', 'unrelated-card', 'depth', false)).toThrow(UnmappedPick);
-  });
-
-  test('maps "A - as drawn" on the card that recommends it', () => {
-    const pick = 'A - as drawn (fine detail kept)';
-    expect(pickVerdict(pick, 'valley-v1-grain-1201-2', 'grain', false)).toBe('liked');
-    expect(() => pickVerdict(pick, 'unrelated-card', 'grain', false)).toThrow(UnmappedPick);
-  });
-
-  test.each([
-    ['ground-trials-1130-ai', 't4', 'Close - worth another round (write what)', 'rejected'],
-    ['valley-build-block-1201', 'block', 'Close - worth another round (write what)', 'rejected'],
-    ['valley-depth-foot', 'bridge', 'OLD row gradient', 'best'],
-    ['valley-finished-1130', 'depth', 'Off', 'rejected'],
-    ['valley-things-shadows-1201', 'bridge', 'Keep the sand path', 'best'],
-  ])('maps %s / %s / "%s" to %s', (card, key, pick, verdict) => {
-    expect(pickVerdict(pick, card, key, false)).toBe(verdict);
-    expect(() => pickVerdict(pick, 'unrelated-card', key, false)).toThrow(UnmappedPick);
+  test('a ruling on one card holds on that card only', () => {
+    expect(verdictOf('Off', 'one-card', 'k', false)).toBe('rejected');
+    expect(verdictOf('A + C', 'one-card', 'k', false)).toBe('best');
+    expect(verdictOf('Later', 'one-card', 'k', false)).toBeNull();
+    expect(() => verdictOf('Off', 'another-card', 'k', false)).toThrow(UnmappedPick);
   });
 
   test('a word in no table stops the backfill by name; a policy card takes any choice as accepted', () => {
-    expect(() => pickVerdict('Maybe tomorrow', 'card-x', 'k', false)).toThrow(UnmappedPick);
-    expect(pickVerdict('Maybe tomorrow', 'card-x', 'k', true)).toBe('accepted');
-    expect(pickVerdict(undefined, 'card-x', 'k', false)).toBeNull();
+    expect(() => verdictOf('Maybe tomorrow', 'card-x', 'k', false)).toThrow(UnmappedPick);
+    expect(verdictOf('Maybe tomorrow', 'card-x', 'k', true)).toBe('accepted');
+    expect(verdictOf(undefined, 'card-x', 'k', false)).toBeNull();
   });
 
   test('every tool a rule can name exists', () => {
@@ -207,13 +176,14 @@ describe('the backfill', () => {
     writeFileSync(join(d, 'chat.json'), JSON.stringify({ rows: [{ id: 'chat:one', at: '2026-11-13T10:49:00', subject: 'land-mend-join', verdict: 'liked', what: 'a block', words: 'LIKE', tool: 'land-seam' }, { id: 'chat:two', at: '2026-10-27T00:00:00', subject: 'other', verdict: 'best', what: 'old', words: 'A', tool: 'door-3d' }] }));
     const sd = join(d, 'standards');
     mkdirSync(sd);
-    return { answersDir: join(d, 'answers'), hubDir: hub, landsFile: join(d, 'lands.jsonl'), landsTable: join(d, 'lands.json'), chatFile: join(d, 'chat.json'), fitDir: join(d, 'fit'), animSet: join(d, 'no-anim'), lanes: join(d, 'no-lanes'), standardsDir: sd, ledger: join(d, 'v.jsonl'), dryRun: false };
+    return { answersDir: join(d, 'answers'), hubDir: hub, landsFile: join(d, 'lands.jsonl'), landsTable: join(d, 'lands.json'), chatFile: join(d, 'chat.json'), fitDir: join(d, 'fit'), animSet: join(d, 'no-anim'), lanes: join(d, 'no-lanes'), standardsDir: sd, ledger: join(d, 'v.jsonl'), dryRun: false, picks: PICKS };
   }
 
   test('reads answers from the hub directory by default', () => {
     const { answersDir, ...o } = sources();
     renameSync(answersDir, join(o.hubDir, 'answers'));
-    const r = backfill({ ...defaultOptions(o.hubDir), ...o, dryRun: true });
+    writeFileSync(join(o.standardsDir, 'pick-verdicts.json'), JSON.stringify(PICKS));
+    const r = backfill({ ...defaultOptions(o.hubDir, o.standardsDir), ...o, dryRun: true });
     expect(r.hub.answers).toBe(1);
     expect(r.append.added).toContainEqual(expect.objectContaining({ id: 'hub:bridge-pick-1122:pick' }));
   });
@@ -282,10 +252,7 @@ describe('the backfill', () => {
   });
 
   test.each([
-    { card: 'ground-library-1130', keys: ['fam-E', 'fam-G', 'fam-F', 'fam-S', 'fam-D', 'fam-N'], pick: 'Keep only the codes I write below', why: 'a filter by the note, no verdict' },
-    { card: 'ground-library-1130', keys: ['dropped'], pick: 'Bring back the codes I write below', why: 'a filter by the note, no verdict' },
-    { card: 'ground-only-1130', keys: ['only'], pick: 'Reviewed, notes below', why: 'notes carry the verdict' },
-    { card: 'ground-whole-1130', keys: ['whole'], pick: 'Not now', why: 'deferred' },
+    { card: 'one-card', keys: ['a', 'b'], pick: 'Later', why: 'put off' },
   ])('skips "$pick" on $card and reports "$why"', ({ card, keys, pick, why }) => {
     const o = sources();
     const specDir = join(o.hubDir, 'history', card);
@@ -306,8 +273,8 @@ describe('the backfill', () => {
     ]);
     expect(r.hub.unmapped).toEqual([]);
     expect(r.hub.rows).toBe(1);
-    expect(pickVerdict(pick, card, keys[0]!, true)).toBeNull();
-    expect(() => pickVerdict(pick, 'unrelated-card', keys[0]!, false)).toThrow(UnmappedPick);
+    expect(verdictOf(pick, card, keys[0]!, true)).toBeNull();
+    expect(() => verdictOf(pick, 'unrelated-card', keys[0]!, false)).toThrow(UnmappedPick);
   });
 
   test('a rerun adds nothing and changes nothing', () => {
@@ -350,63 +317,12 @@ describe('the backfill', () => {
   });
 });
 
-describe('the committed ledger', () => {
-  const rows = readLedger();
-
-  test('every row is valid and ids are unique', () => {
-    const known = new Set<string>();
-    const problems: string[] = [];
-    for (const r of rows) {
-      for (const p of rowProblems(r, known)) problems.push(`${r.id}: ${p}`);
-      known.add(r.id);
-    }
-    expect(problems).toEqual([]);
-  });
-
-  test('it holds the owner\'s verdicts from the hub, the lands page and the chat', () => {
-    expect(rows.length).toBeGreaterThan(150);
-    for (const source of ['hub', 'lands', 'chat'] as const) expect(rows.some((r) => r.source === source)).toBe(true);
-  });
-
-  test('a row is one line of the file, in the order of the writer', () => {
-    const text = readFileSync(LEDGER_PATH, 'utf8');
-    expect(text.trimEnd().split('\n')).toEqual(rows.map(rowLine));
-  });
-
-  test('a retired tool\'s rows say so and name it', () => {
-    for (const r of rows.filter((x) => x.retired === true)) expect(r).toMatchObject({ tool: null, retired: true });
-    for (const r of rows.filter((x) => x.retired === true)) expect(TOOLS[r.was as keyof typeof TOOLS].retired).toBe(true);
-  });
-});
-
-describe('new hub wordings', () => {
-  test.each([
-    ['None of these', 'rejected'],
-    ['Close - note what to change', 'rejected'],
-    ['Not enough - something else is wrong (write what)', 'rejected'],
-    ['Still wrong (write where)', 'rejected'],
-    ['Still wrong (write which and where)', 'rejected'],
-    ['Right - it is one wall now', 'accepted'],
-    ['Right - swap the 96 lifted trees into the index', 'accepted'],
-    ['Right - use the new cut, and make it a step of drawing every land', 'accepted'],
-    ['This one', 'liked'],
-    ['Good - they belong on the map', 'accepted'],
-  ])('%s maps to %s', (pick, verdict) => {
-    expect(pickVerdict(pick, 'example-card', 'choice', false)).toBe(verdict);
-  });
-
-  test('the combined movement pick is scoped to walk-pace-0512', () => {
-    const pick = 'A as the normal movement (a light run at your pace), and C as a slower walk beside it';
-    expect(pickVerdict(pick, 'walk-pace-0512', 'pace', false)).toBe('best');
-    expect(() => pickVerdict(pick, 'example-card', 'pace', false)).toThrow(UnmappedPick);
-  });
-});
-
 describe('pick-check CLI', () => {
   function runPickCheck(spec: object) {
     const dir = fresh();
     const path = join(dir, 'spec.json');
     writeFileSync(path, JSON.stringify(spec));
+    writeFileSync(join(dir, 'pick-verdicts.json'), JSON.stringify(PICKS));
     const cli = fileURLToPath(new URL('../src/standards/pick-check-cli.ts', import.meta.url));
     const stdoutPath = join(dir, 'stdout');
     const stderrPath = join(dir, 'stderr');
@@ -414,7 +330,7 @@ describe('pick-check CLI', () => {
     const stderr = openSync(stderrPath, 'w');
     try {
       const result = spawnSync(process.execPath, ['--import', 'tsx', cli, path], {
-        stdio: ['ignore', stdout, stderr],
+        stdio: ['ignore', stdout, stderr], env: { ...process.env, VERDICT_STANDARDS_DIR: dir },
       });
       if (result.error) throw result.error;
       return { status: result.status, stdout: readFileSync(stdoutPath, 'utf8'), stderr: readFileSync(stderrPath, 'utf8') };
@@ -461,22 +377,5 @@ describe('pick-check CLI', () => {
       'UNMAPPED "Keep the rain brush" (card systems-q-fixture, key sample)',
       '',
     ].join('\n'));
-  });
-
-  test.each([
-    ['ui-wear-0512', ['C', 'A + C']],
-    ['ui-wear-0512-r2', ['A2', 'A2 + D']],
-    ['ui-wear-0512-r3', ['D45', 'A2 + D45', 'A2 + D45 warm']],
-    ['ui-wear-0512-r4', ['F1', 'F2', 'F3']],
-    ['ui-wear-0512-r5', ['P1', 'P2']],
-  ])('the direction picks of %s are best on their own card only', (card, picks) => {
-    for (const pick of picks) {
-      expect(pickVerdict(pick, card, 'direction', false)).toBe('best');
-      expect(() => pickVerdict(pick, 'example-card', 'direction', false)).toThrow(UnmappedPick);
-    }
-  });
-
-  test('None of these on the r5 card is rejected', () => {
-    expect(pickVerdict('None of these', 'ui-wear-0512-r5', 'direction', false)).toBe('rejected');
   });
 });

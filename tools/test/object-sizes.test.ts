@@ -49,7 +49,7 @@ describe('the check over the real map', () => {
   const errors = (table: Record<string, ObjectSize>) => checkObjectSizes(b, origin, table);
   test('it reaches props, nodes and their stages, dig spots, camps and the plan\'s cover', () => {
     const placed = [...placedProps(b).keys()].map((r) => r.slice(r.indexOf(':') + 1));
-    for (const p of ['props/standing_stone', 'props/mushroom_patch', 'props/stump', 'props/fig_bush_empty', 'props/dig_spot', 'props/shelf', 'props/mushrooms_small', 'props/campfire_lit']) expect(placed).toContain(p);
+    for (const p of ['props/standing_stone', 'props/mushroom_patch', 'props/stump', 'props/fig_tree_empty', 'props/dig_spot', 'props/shelf', 'props/mushrooms_small', 'props/campfire_lit']) expect(placed).toContain(p);
     expect(placed).not.toContain('props/crossing_mark');
   });
   test('the land as it stands has no finding', () => expect(errors({ ...OBJECT_SIZES })).toEqual([]));

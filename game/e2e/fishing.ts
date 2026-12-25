@@ -1,8 +1,8 @@
 /**
  * Proves fishing in a real browser, on a phone and on a desktop (DECISIONS.md, 2026-10-25: fishing): with a rod,
  * standing on the bank by a fishing spot, the action says Fish; the cast goes through its states in order (the
- * float out, the wait, a nibble, the bite, the reel) and the world hears each of them; dark fish shapes are drawn
- * under the spot; the strike lands a river fish in the bag and trains fishing. Every check waits on a condition,
+ * float out, the wait, a nibble, the bite, the reel) and the world hears each of them; fish are drawn under
+ * the spot; the strike lands a river fish in the bag and trains fishing. Every check waits on a condition,
  * never a fixed time.
  */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -80,7 +80,7 @@ window.__fish = (() => {
     /** How many fish shapes and how much line the world drew this frame. */
     drawn() {
       const f = g().world.fishing;
-      return { under: f.under.commandBuffer.length, over: f.over.commandBuffer.length };
+      return { under: f.fish.filter((s) => s.visible).length, over: f.over.commandBuffer.length };
     },
   };
 })();
@@ -129,7 +129,7 @@ async function run(page: Page, url: string, touch: boolean): Promise<void> {
   if (!spot) throw new Error('no bank tile beside a fishing spot');
   await page.eval(`__fish.moveTo(${spot.at[0]}, ${spot.at[1]}, ${JSON.stringify(spot.face)})`);
   await page.waitFor(`__fish.prompt().includes('Fish')`, 'the Fish button on the bank', 5000);
-  await page.waitFor('__fish.drawn().under > 0', 'dark fish shapes under the spot', 5000);
+  await page.waitFor('__fish.drawn().under > 0', 'fish under the spot', 5000);
 
   await page.press('Enter');
   await page.waitFor(`__fish.phases().includes('wait')`, 'the float to land', 5000);

@@ -1,12 +1,10 @@
 import * as childProcess from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { JSON_PATH as ANGLES_JSON, MD_PATH as ANGLES_MD } from '../src/angles/valley-angles.js';
-import { INDEX_PATH } from '../src/art/drafts.js';
-import { ANIM_JSON, ANIM_MD, GAPS_MD, SUMMARY_MD } from '../src/art/tags-pages.js';
-import { REPO_ROOT } from '../src/load.js';
+import { GAPS_MD } from '../src/art/tags-pages.js';
 import { main, parseStage, routeChangedTests } from '../src/test-changed.js';
 import { JSON_PATH as INV_JSON, MD_PATH as INV_MD } from '../src/valley-inventory.js';
 
@@ -39,6 +37,26 @@ describe('changed-test routing', () => {
     expect(runs[0]!.args).toContain('tools/test/check.test.ts');
   });
 
+  const contentTests = () => new Map([
+    ['tools/test/play.test.ts', 'const result = runCheck();'],
+    ['web/test/hub.test.ts', `read('content/${'kit'}/core/kit.json')`],
+    ['kernel/test/step.test.ts', 'step(state, action);'],
+    ['kernel/test/hunt.test.ts', 'const bundle = loadBundle();'],
+  ]);
+
+  it.each(['build', 'handover'] as const)('runs the check and the content tests alone for a creator\'s own files at %s', (stage) => {
+    const runs = routeChangedTests(['content/extensions/mira/recipes/flute.json', 'content/extensions/mira/README.md', 'content/kit/mira/items/flute.png'], stage, contentTests);
+    expect(runs.map((run) => run.id)).toEqual(['content:check', 'content:bundle', 'root:content', 'web:content']);
+    // a test that only plays the rules on the world (`loadBundle()`) is left to CI, as a test that reads no content is
+    expect(runs[2]!.args).toEqual(['exec', 'vitest', 'run', 'tools/test/play.test.ts', '--maxWorkers=1']);
+    expect(runs[3]!.args).toContain('test/hub.test.ts');
+  });
+
+  it.each(['content/kit/core/kit.json', 'content/core/recipes/reed-cord.json', 'content/values.lock.json', 'tools/src/check.ts'])('selects as before when one file is outside them: %s', (outside) => {
+    const runs = routeChangedTests(['content/extensions/mira/recipes/flute.json', outside], 'handover', contentTests);
+    expect(runs.map((run) => run.id)).toEqual(['root:all', 'web:all']);
+  });
+
   it('runs each touched package suite at handover', () => {
     const runs = routeChangedTests(['game/src/app.ts', 'kernel/src/step.ts'], 'handover');
     expect(runs).toHaveLength(1);
@@ -56,16 +74,11 @@ describe('changed-test routing', () => {
     expect(runs.find((run) => run.id === 'root:changed-tests')?.args).toContain('tools/test/privacy-inventory.test.ts');
   });
 
-  it.each([INV_MD, INV_JSON, ANGLES_MD, ANGLES_JSON, ANIM_MD, ANIM_JSON, SUMMARY_MD, GAPS_MD])('runs the freshness guard for %s at build and handover', (path) => {
+  it.each([INV_MD, INV_JSON, ANGLES_MD, ANGLES_JSON, GAPS_MD])('runs the freshness guard for %s at build and handover', (path) => {
     for (const stage of ['build', 'handover'] as const) {
       const runs = routeChangedTests([path], stage, () => []);
       expect(runs[0]?.args).toContain('tools/test/generated-docs-fresh.test.ts');
     }
-  });
-
-  it('runs the freshness guard if its drafts index changes while building', () => {
-    const runs = routeChangedTests([relative(REPO_ROOT, INDEX_PATH)], 'build', () => []);
-    expect(runs.find((run) => run.id === 'root:changed-tests')?.args).toContain('tools/test/generated-docs-fresh.test.ts');
   });
 
   it('runs every test that names AGENTS.md in its own workspace', () => {
@@ -78,6 +91,11 @@ describe('changed-test routing', () => {
   it.each(['build', 'handover'] as const)('runs only tests that name DECISIONS.md at %s', (stage) => {
     const runs = routeChangedTests([decisions], stage, readDocTests);
     expect(runs.map((run) => run.id)).toEqual(['root:changed-tests']);
+    expect(runs[0]!.args).toEqual(['exec', 'vitest', 'run', 'kernel/test/docs.test.ts', 'tools/test/docs.test.ts', '--maxWorkers=1']);
+  });
+
+  it('runs the tests that name DECISIONS.md for a new entry in decisions/', () => {
+    const runs = routeChangedTests(['decisions/2026-12-22-a.md'], 'handover', readDocTests);
     expect(runs[0]!.args).toEqual(['exec', 'vitest', 'run', 'kernel/test/docs.test.ts', 'tools/test/docs.test.ts', '--maxWorkers=1']);
   });
 

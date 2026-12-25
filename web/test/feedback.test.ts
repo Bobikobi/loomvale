@@ -51,7 +51,7 @@ describe('POST /api/feedback', () => {
     const res = await handle(post(good), { FEEDBACK_GITHUB_TOKEN: 'tok-123' }, asFetch(f));
     expect(res.status).toBe(200);
     const [url, init] = f.mock.calls[0]! as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.github.com/repos/Bobikobi/GAME/issues');
+    expect(url).toBe('https://api.github.com/repos/Bobikobi/loomvale/issues');
     expect((init.headers as Record<string, string>)['authorization']).toBe('Bearer tok-123');
     const issue = JSON.parse(init.body as string) as { title: string; body: string; labels: string[] };
     expect(issue.labels).toEqual(['feedback']);

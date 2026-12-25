@@ -9,7 +9,7 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import type { IncomingMessage, Server } from 'node:http';
 
-import { LEGACY_STARTERS, OPENING_LOG_MAX, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, widenSeed } from '@game/kernel';
+import { LEGACY_STARTERS, OPENING_LOG_MAX, flightRule, makeWalkable, newState, npcTile, publicState, serialize, step, type Action, type Bundle, type OpeningUpload, type Seed, type State, type Tile, widenSeed } from '@game/kernel';
 
 import {
   OPENING_PAY_MAX_MG,
@@ -18,6 +18,7 @@ import {
   listen,
   openingReason,
   takeOpening,
+  type AccountBooks,
   type Handover,
 } from '../src';
 import { openingQuests } from '../../tools/src/play.js';
@@ -73,6 +74,11 @@ function kept(handover: Handover): Extract<Handover, { kept: true }> {
   return handover;
 }
 
+/** The account's books as the sign-up writes them: the opening's row, its gold rows, and the state. */
+function booksAfter(handover: Extract<Handover, { kept: true }>): AccountBooks {
+  return { seed: SECRET_SEED, log: [{ seq: 1, action: handover.opening, tick: handover.tick }], state: handover.record.state, ledger: handover.gold };
+}
+
 /** The quests the opening runs through: each start's own task, and the chain up to the arch at night. */
 function openingGoldMg(): number {
   const ids = openingQuests(bundle);
@@ -103,17 +109,85 @@ describe('the opening handover (NEXT 18 d)', () => {
     },
   );
 
-  test('the account\'s name is the character\'s: an opening that carved another name is not kept (finding 11)', async () => {
+  test('a name that is taken costs nothing: the opening is kept under the account\'s name, the state and every book', async () => {
     const { phone, upload } = await captured();
     expect(phone.state.player.name).toBe('Tess');
-    // the same name keeps it, under any account that holds that name; no account name asks nothing
-    expect(kept(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Tess')).record.state.player.name).toBe('Tess');
-    expect(kept(takeOpening(bundle, upload, SECRET_SEED, NOW)).record.state.player.name).toBe('Tess');
-    // another name, or the same in another case (the stored name is the one the world shows), starts the account fresh
-    expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'), /^the opening carved the name "Tess", the account is "Wren"$/);
-    // the line the sign-up logs names neither the carved name nor the account's
-    expect(openingReason(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'))).toBe('opening not kept: the opening carved the name "...", the account is "..."');
-    expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'tess'), /^the opening carved the name/);
+    // the same name, or no account name, leaves the phone's log as it was sent
+    expect(kept(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Tess')).opening.log).toEqual(upload.log);
+    expect(kept(takeOpening(bundle, upload, SECRET_SEED, NOW)).opening.log).toEqual(upload.log);
+    // another name, or the same in another case (the stored name is the one the world shows), is written where the old one stood
+    for (const name of ['Wren', 'tess', 'A b-c_9 Z']) {
+      const sent = structuredClone(upload);
+      const handover = kept(takeOpening(bundle, sent, SECRET_SEED, NOW, undefined, name));
+      expect(sent, 'the upload is not written to').toEqual(upload);
+      // the name is the only thing that differs from what the phone played
+      expect(serialize(handover.record.state)).toBe(serialize({ ...phone.state, seed: SECRET_SEED, player: { ...phone.state.player, name } }));
+      expect(handover.opening.log).toEqual(upload.log.map((entry, index) => (index === 0 ? { ...entry, a: { ...entry.a, name } } : entry)));
+      expect(checkAccount(bundle, booksAfter(handover))).toEqual([]);
+      // the name the phone played under stands nowhere in what the account keeps
+      expect(JSON.stringify(handover)).not.toContain('Tess');
+      // the line the sign-up logs names no one
+      expect(openingReason(handover)).toBe('opening kept (compare: same)');
+    }
+  });
+
+  test('a name cut at the stone is changed where it was cut, and the start that left it empty stays empty', async () => {
+    const phone = new LocalPhone(bundle, PHONE_SEED);
+    await phone.act({ t: 'start', starter: STARTS[0].starter, name: '' }, 0);
+    await phone.act({ t: 'carve', name: 'Wanderer' }, 0);
+    const handover = kept(takeOpening(bundle, phone.upload(), SECRET_SEED, NOW, undefined, 'Wren'));
+    expect(handover.opening.log.map((entry) => entry.a)).toMatchObject([{ t: 'start', name: '' }, { t: 'carve', name: 'Wren' }]);
+    expect(handover.record.state.player.name).toBe('Wren');
+    expect(checkAccount(bundle, booksAfter(handover))).toEqual([]);
+  });
+
+  test('where a start pays starting gold, its gold row carries the account\'s name too, and the books prove', async () => {
+    const paying: Bundle = { ...bundle, params: { ...bundle.params, starting_gold_mg: 5_000 } };
+    const phone = new LocalPhone(paying, PHONE_SEED);
+    await phone.act({ t: 'start', starter: STARTS[0].starter, name: 'Tess' }, 0);
+    const handover = kept(takeOpening(paying, phone.upload(), SECRET_SEED, NOW, undefined, 'Wren'));
+    expect(handover.gold).toMatchObject([{ deltaMg: 5_000, fund: 'bound', action: { t: 'start', name: 'Wren' } }]);
+    expect(checkAccount(paying, booksAfter(handover))).toEqual([]);
+  });
+
+  test('a name the sign-up would refuse is not written into an opening', async () => {
+    const { upload } = await captured();
+    for (const name of ['', '   ', 'x'.repeat(17), 'Wren!', 'W\nren', ' Wren', 'Wren ']) {
+      expectFresh(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, name), /^the account's name is not one a sign-up takes$/);
+    }
+  });
+
+  test('the change of name proves nothing else: a forged opening is refused under a new name as under its own', async () => {
+    const { upload } = await captured();
+    const state = JSON.parse(upload.state) as State;
+    // the phone's copy already claims the new name, which its log never gave: the compare comes before the change
+    const claimed = serialize({ ...state, player: { ...state.player, name: 'Wren' } });
+    expectFresh(takeOpening(bundle, { ...upload, state: claimed }, SECRET_SEED, NOW, undefined, 'Wren'), /does not land on the phone's state/);
+    const richer = serialize({ ...state, player: { ...state.player, gold: state.player.gold + 1 } });
+    expectFresh(takeOpening(bundle, { ...upload, state: richer }, SECRET_SEED, NOW, undefined, 'Wren'), /does not land on the phone's state/);
+    // a phone cannot ask for a name beside its log
+    expectFresh(takeOpening(bundle, { ...upload, name: 'Wren' }, SECRET_SEED, NOW, undefined, 'Wren'), /nothing else/);
+  });
+
+  test('the name changes at the hand-over and never again: a name changed afterwards, in the log, the state or by one more row, fails the proof', async () => {
+    const { upload } = await captured();
+    const handover = kept(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Wren'));
+    const books = booksAfter(handover);
+    const renamed = (name: string) => handover.opening.log.map((entry, index) => (index === 0 ? { ...entry, a: { ...entry.a, name } as Action } : entry));
+    const row = { seq: 1, action: { ...handover.opening, log: renamed('Mallory') }, tick: handover.tick };
+    const state = { ...books.state, player: { ...books.state.player, name: 'Mallory' } };
+    expect(checkAccount(bundle, { ...books, log: [row] }).join()).toMatch(/does not land on the stored state/);
+    expect(checkAccount(bundle, { ...books, state }).join()).toMatch(/does not land on the stored state/);
+    // a second opening, a second start and a second carve are no way to it either
+    const more = (action: unknown) => checkAccount(bundle, { ...books, log: [...books.log, { seq: 2, action, tick: handover.tick }], state }).join();
+    expect(more(row.action)).toMatch(/only as the first row/);
+    expect(more({ t: 'start', starter: STARTS[0].starter, name: 'Mallory' })).toMatch(/already chosen/);
+    expect(more({ t: 'carve', name: 'Mallory' })).toMatch(/already carved/);
+  });
+
+  test('an opening that starts as a word every object answers to begins afresh, and never throws', () => {
+    const upload = { seed: [1, 2, 3, 4], log: [{ a: { t: 'start', race: 'constructor', name: '' }, tick: 0 }], state: 'x' };
+    expect(takeOpening(bundle, upload, SECRET_SEED, NOW).kept).toBe(false);
   });
 
   test('an opening that carved an empty name yet is kept under any account name: the stone\'s line is cut over the wire, held to the account\'s name', async () => {
@@ -179,6 +253,40 @@ describe('the opening handover (NEXT 18 d)', () => {
     }
     const state = phonePlays(log);
     expectFresh(takeOpening(bundle, { ...upload, log, state }, SECRET_SEED, NOW), /walks further than the time allows/);
+  });
+
+  test('a hop over water with no walk credit left is kept from the kernel that charged none, and refused from one that does', async () => {
+    const { upload } = await captured();
+    const start = upload.log[0]!;
+    const woke = step(bundle, newState(bundle, PHONE_SEED), start.a, start.tick);
+    if (!woke.ok) throw new Error(woke.error);
+    const [x, y] = woke.state.player.at;
+    // the wake's own row, laid out for the test: open ground, one tile of water, the far bank
+    const { ground, legend } = bundle.map;
+    const water = Object.keys(legend).find((k) => legend[k]!.tag === 'water')!;
+    const row = ground[y]!;
+    const grass = row[x]!;
+    const dir = [1, -1].find((d) => [1, 2].every((n) => makeWalkable(bundle)(x + d * n, y, { restored: [], camp: [] })) && makeWalkable(bundle)(x - d, y, { restored: [], camp: [] }))!;
+    expect(dir, 'the wake has open ground on both sides').toBeDefined();
+    const cells = [...row];
+    cells[x + dir] = water;
+    cells[x + 2 * dir] = grass;
+    const world: Bundle = { ...bundle, map: { ...bundle.map, ground: ground.map((r, i) => (i === y ? cells.join('') : r)) } };
+    // two steps spend what a character starts with, and the hop follows at once
+    const log: OpeningUpload['log'] = [start, { a: { t: 'move', at: [x - dir, y] }, tick: start.tick + 5 }, { a: { t: 'move', at: [x, y] }, tick: start.tick + 10 }, { a: { t: 'jump', at: [x + 2 * dir, y] }, tick: start.tick + 15 }];
+    let state = newState(world, PHONE_SEED);
+    for (const { a, tick } of log) {
+      const r = step(world, state, a, tick);
+      if (!r.ok) throw new Error(r.error);
+      state = r.state;
+    }
+    const from = (kernel: string): OpeningUpload => ({ ...upload, log, state: serialize({ ...state, kernel }) });
+    expect(kept(takeOpening(world, from('0.53.0'), SECRET_SEED, NOW)).record.state.player.at).toEqual([x + 2 * dir, y]);
+    expectFresh(takeOpening(world, from(state.kernel), SECRET_SEED, NOW), /walks further than the time allows/);
+    // a flight over open ground on the slant is of today's kernel alone: an old kernel's name does not make it free
+    const slant = ([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([dx, dy]): Tile => [x + dx, y + dy]).find((to) => flightRule(bundle, () => true)([x, y], to).ok)!;
+    const flown = { ...from('0.53.0'), log: [...log.slice(0, 3), { a: { t: 'jump' as const, at: slant }, tick: start.tick + 15 }] };
+    expectFresh(takeOpening(bundle, flown, SECRET_SEED, NOW), /walks further than the time allows/);
   });
 
   test('a second start, time run backwards, or a log that does not open with a start is refused', async () => {
@@ -250,11 +358,11 @@ describe('the opening handover (NEXT 18 d)', () => {
     ]);
   });
 
-  test('a kept account proves itself: its log, opening first, replays to the stored state after it plays on over the wire', async () => {
+  test.each(['Tess', 'Wren'])('a kept account proves itself under the name %s: its log, opening first, replays to the stored state after it plays on over the wire', async (name) => {
     const { upload } = await captured(STARTS[2]);
-    // the account is "Tess", the name the opening carved: the books replay to the stored state, name and all
-    const handover = kept(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, 'Tess'));
-    expect(handover.record.state.player.name).toBe('Tess');
+    // the opening carved "Tess": the books replay to the stored state, name and all, under that name and under another
+    const handover = kept(takeOpening(bundle, upload, SECRET_SEED, NOW, undefined, name));
+    expect(handover.record.state.player.name).toBe(name);
 
     const clock = { now: NOW };
     const store = new MemoryStore(bundle, newState(bundle, SECRET_SEED), NOW);

@@ -1,7 +1,7 @@
 /**
  * The CI step behind pr-rules.ts: reads `git diff --name-status` on stdin and the pull request body from the
  * PR_BODY environment variable (never interpolated into a script). The PR refs and repository names identify
- * releases, forks and the ledger bot's branch (no review line owed); PR_NUMBER is the number the `Code review:` line must carry; HEAD_SHA is the commit whose status `e2e on a GPU` is read (gh, GH_TOKEN) when the painted valley changed. Prints the verdict and exits 1 on a problem.
+ * releases, forks and the ledger bot's branch (no review line owed); PR_NUMBER is the number the `Code review:` line must carry; PR_TITLE and HEAD_REF tell speed work, which is asked for its `Ceiling:`; HEAD_SHA is the commit whose status `e2e on a GPU` is read (gh, GH_TOKEN) when the painted valley changed. Prints the verdict and exits 1 on a problem.
  *   git diff --name-status "origin/$BASE...HEAD" | PR_BODY="$BODY" tsx tools/src/pr-rules-cli.ts
  */
 import { execFileSync } from 'node:child_process';
@@ -37,7 +37,7 @@ function gpuStatus(repository: string | undefined, sha: string | undefined): str
 
 // Drain the workflow's diff pipe even for a release, so git diff can finish under pipefail.
 const diff = readFileSync(0, 'utf8');
-const { BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY, HEAD_SHA, PR_BODY, PR_NUMBER } = process.env;
+const { BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY, HEAD_SHA, PR_BODY, PR_NUMBER, PR_TITLE } = process.env;
 if (isReleasePullRequest(BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY)) {
   console.log('::notice::Release pull request. Each change carried its own lines when it entered develop.');
 } else {
@@ -48,6 +48,8 @@ if (isReleasePullRequest(BASE, HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY)) {
     now: new Date(),
     exempt: reviewExempt(HEAD_REF, HEAD_REPOSITORY, GITHUB_REPOSITORY),
     gpuStatus: changes.some((c) => PAINTED_PATHS.test(c.path)) ? gpuStatus(GITHUB_REPOSITORY, HEAD_SHA) : undefined,
+    branch: HEAD_REF,
+    title: PR_TITLE,
   });
   // Without the number the own-number rule cannot be held: say so rather than let a wrong number through.
   if (verdict.code.length > 0 && GITHUB_REPOSITORY && prNumber === undefined) {

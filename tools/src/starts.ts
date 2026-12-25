@@ -198,7 +198,7 @@ export function checkStarts(b: Bundle, origin: Record<string, string>): Issue[] 
     }
     if (t.count !== 1) err(at(t.id), 'dig.count', "a wake pocket's own spot is one place: count 1");
     if (!Object.values(b.instances).some((inst) => inst.kind === 'treasure' && inst.source === t.id)) {
-      err(at(t.id), 'dig.place', `the slot ${t.place.slot} has no tile for the spot (a spot stands where x + y is even, off the path): the start would never find it`);
+      err(at(t.id), 'dig.place', `the slot ${t.place.slot} has no tile for the spot (a spot stands where x + y is even, off the path, or on the tiles the slot names): the start would never find it`);
     }
     if (t.tool && p && !p.ground.some((g) => isTool(b, g.item, t.tool!))) {
       err(at(t.id), 'dig.tool', `the spot asks for a ${t.tool}, and the wake pocket "${t.pocket}" lays none on its ground: put one on the ground, or let the find be picked up by hand`);

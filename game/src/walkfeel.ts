@@ -3,7 +3,7 @@
  * games"). The client selects a gait and follows its kernel pace.
  *
  *  1. The stick selects slow walk, normal pace or run by tilt. The old setting keeps the 400 ms hold.
- *  2. The speed ramps: a short rise to the pace the thumb asks for, and a stop that eases out over `RAMP_DOWN_MS` (the owner's rule of 08.12: no snap stops).
+ *  2. The speed ramps: a short rise to the pace the thumb asks for, and a stop that eases out over `RAMP_DOWN_MS`, from a run over `RUN_DOWN_MS` (the owner's rule of 08.12: no snap stops).
  *  3. A wall slides the body along it (Walker.frame already does: the x and y of each piece are resolved apart); a head-on push
  *     stops it. Nothing to build for that; game/test/walkfeel.test.ts pins it.
  *
@@ -30,10 +30,15 @@ export const WALK_ENTER = 0.4;
 
 /**
  * Milliseconds the body takes to rise from rest to the walk pace (a run takes twice that), and to fall from the speed it has to rest, at
- * any pace: 120 ms, inside the brief's 100-150 ms (a stop was 25 ms; the owner's rule of 08.12 is that a body stops over a moment, not at once).
+ * the walk pace and under it: 120 ms, inside the brief's 100-150 ms (a stop was 25 ms; the owner's rule of 08.12 is that a body stops over a moment, not at once).
  */
 export const RAMP_UP_MS = 100;
 export const RAMP_DOWN_MS = 120;
+/**
+ * The same fall when a run is let go of: it is at rest 100 ms after the release, six frames at 60 a second (three at 30), where 120 ms
+ * took eight (133 ms). A little under 100, so that the sixth frame ends it and rounding never asks for a seventh.
+ */
+export const RUN_DOWN_MS = 96;
 
 /** What the hands ask of one frame: a unit direction (or none), the share of the gait's pace, and the gait. */
 export interface Ask {
@@ -59,7 +64,7 @@ export function stickGait(length: number, running: boolean, sneaking: boolean, s
 
 /**
  * The body's speed on its way to what the hands ask: it rises to the target in `RAMP_UP_MS` of the walk pace and falls in
- * `RAMP_DOWN_MS` of it, in px a second. The direction is the last one pushed, so a body that is letting go keeps its way
+ * `RAMP_DOWN_MS` of it (`RUN_DOWN_MS` from a run), in px a second. The direction is the last one pushed, so a body that is letting go keeps its way
  * for the frame or two the fall takes.
  */
 export class SpeedRamp {
@@ -67,8 +72,27 @@ export class SpeedRamp {
   speed = 0;
   /** the last direction pushed */
   dir: [number, number] = [0, 0];
-  /** px a second lost each second of the fall under way: the speed the fall began at over `RAMP_DOWN_MS`; 0 when the body is not falling */
+  /** px a second lost each second of the fall under way: the speed the fall began at over `fallMs`; 0 when the body is not falling */
   private fall = 0;
+  /** how long the fall under way takes from its first speed to rest: `RUN_DOWN_MS` when a run was let go of, else `RAMP_DOWN_MS` */
+  fallMs = RAMP_DOWN_MS;
+  /** the gait the body was in on the last frame it was pushed (`reportedGait`), while it still moves */
+  private was: Gait | undefined;
+
+  /** The gait a pushed frame was walked in, for the frames after the hands let go. */
+  walked(gait: Gait): void {
+    this.was = gait;
+  }
+
+  /**
+   * The gait of this frame's step, asked for before `step`: what the hands ask while they push; after a release, the slow walk or the sneak the body was in, as long
+   * as it still carries speed. With nothing pushed the hands name a walk, so a sneak that ended was drawn, and heard by what listens, as a walk for its last
+   * frames. A walk and a run end as before: a run comes down through the walk.
+   */
+  gaitFor(dir: readonly [number, number], asked: Gait): Gait {
+    if (dir[0] !== 0 || dir[1] !== 0 || this.speed === 0) return asked;
+    return this.was === 'slow_walk' || this.was === 'sneak' ? this.was : asked;
+  }
 
   /** One frame of `ms`. `dir` is the unit direction pushed ([0, 0] when none), `target` px a second, `unit` the walk pace in px a second. Returns the speed to walk at. */
   step(dir: readonly [number, number], target: number, ms: number, unit: number): number {
@@ -77,13 +101,17 @@ export class SpeedRamp {
       this.fall = 0;
       this.speed = Math.min(target, this.speed + (unit / RAMP_UP_MS) * ms);
     } else if (target < this.speed) {
-      // the fall takes the same time from any pace: a run stops as a walk does
-      if (this.fall === 0) this.fall = this.speed / RAMP_DOWN_MS;
+      // the same time from any pace, but a little less for a run let go of; a run that comes down to a gentler gait falls as before
+      if (this.fall === 0) {
+        this.fallMs = target === 0 && this.speed > unit * 1.001 ? RUN_DOWN_MS : RAMP_DOWN_MS;
+        this.fall = this.speed / this.fallMs;
+      }
       this.speed = Math.max(target, this.speed - this.fall * ms);
-    }
+    } else this.fall = 0; // a pace held ends the fall that led to it: the next stop is timed from this pace, not from the run before it
     if (this.speed === 0) {
       this.dir = [0, 0];
       this.fall = 0;
+      this.was = undefined;
     }
     return this.speed;
   }
@@ -93,6 +121,7 @@ export class SpeedRamp {
     this.speed = 0;
     this.dir = [0, 0];
     this.fall = 0;
+    this.was = undefined;
   }
 }
 

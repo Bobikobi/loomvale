@@ -41,7 +41,8 @@ function svg(body: string): string {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
-export function mountTouch(root: HTMLElement): void {
+/** `onCard` hears, on every look at the screen, whether the card that asks for the phone's side is up. */
+export function mountTouch(root: HTMLElement, onCard: (up: boolean) => void): void {
   const pad = h('div', { class: 'pad', 'aria-label': 'Direction pad' }, h('i', { class: 'up' }), h('i', { class: 'right' }), h('i', { class: 'down' }), h('i', { class: 'left' }));
   const a = h('button', { class: 'tbtn a', type: 'button', 'aria-label': 'A' }, 'A');
   const sneak = h('button', { class: 'tbtn sneak', type: 'button', 'aria-pressed': 'false' }, 'Sneak');
@@ -110,6 +111,7 @@ export function mountTouch(root: HTMLElement): void {
     if (blocked) root.append(orientationCard);
     else orientationCard.remove();
     app.controls.setPaused(blocked);
+    onCard(blocked);
     layOut();
   };
   landscape.addEventListener('change', setLandscape);

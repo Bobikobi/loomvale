@@ -1,7 +1,7 @@
 /**
  * The frame-time gate (queue frame-time-gate, step 2): does a change make the game's frames slower than develop's?
  *
- *   E2E_GPU=1|E2E_SOFT=1 pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--scenes town-noon,town-night,woods-torch-night,camp-night,meadow-wind,cross-valley,town-rain] [--only-scenes]
+ *   E2E_GPU=1|E2E_SOFT=1 pnpm frame:gate --base <dist of develop> --head <dist of the change> [--runs 3] [--scenes town-noon,town-night,town-dusk,woods-torch-night,camp-night,meadow-wind,cross-valley,town-rain] [--only-scenes]
  *
  * `--scenes` walks each named scene (tools/src/feel-scenes.ts: a place, an hour, a light, a fixed route) in turn, judged one by one: its lines, a hitch line (frames over 33 ms a minute and
  * frames over 50 ms, base against head, information only) and its verdict; the exit code is the worst of them (3 over 1 over 0). The default is `town-noon`, the route the gate has always walked.

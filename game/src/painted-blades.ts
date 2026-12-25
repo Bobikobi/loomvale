@@ -7,7 +7,10 @@
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
+import { hiddenRows } from './grass-rise';
+import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
+import { alphaKnown, maskOfSheet, sheetAlpha } from './sheet-alpha';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
@@ -76,6 +79,8 @@ export interface GrassEdge {
   tips: Float32Array;
   high: number;
   cap?: number;
+  /** blades of the deep grass cut the feet (painted-threads-core.ts threadEdge) */
+  deep?: boolean;
 }
 
 export interface BladesLoad {
@@ -157,12 +162,15 @@ const LOG_MIN = 14;
 const GRASS_H = { tall: 16, short: 9 } as const;
 /** What stands in the grass (a bush, a tree, a rock, a post): the grass hides its foot by its own height, up to PROP_SHARE of the thing's drawn height (a small bush is not buried). Kinds that are a building or a made place are left as they were. */
 const STANDS_KIND = new Set(['bush', 'oak', 'pine', 'rock', 'snag']);
-const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post|dead_tree)$/;
+const STANDS_KIT = /^core\/base-kit:props\/(sign|sign_hanging|sign_town|standing_stone|broken_statue|lantern_post(?:_stone(?:_[bc])?)?|dead_tree)$/;
 export const PROP_SHARE = 0.4;
+
+/** Whether tall grass grows at a scene px: a tall patch of the field, or a deep one (a trial). */
+const isTall = (ax: number, ay: number): boolean => deepAt(ax, ay) || fieldAt(ax + ORIGIN, ay + ORIGIN) >= NE;
 
 /** The grass's own height at a scene px: the tall clump's where the field is tall, the tuft's elsewhere. */
 function grassHeightAt(ax: number, ay: number): number {
-  return fieldAt(ax + ORIGIN, ay + ORIGIN) >= NE ? GRASS_H.tall : GRASS_H.short;
+  return isTall(ax, ay) ? GRASS_H.tall : GRASS_H.short;
 }
 
 /** What is placed on the ground: the kit's props and items and the plate's own objects and trees. A blade never covers one above its foot band (painted-blades-core.ts `occluderOf`). */
@@ -286,29 +294,38 @@ export class PaintedBlades {
   /**
    * A fallen log's seat: the log's own lower edge drawn again, one px of the sheet at a time, as a dark line that fades into the grass (SEAT: darkest at the edge, gone in a few px), multiplied in the
    * hour's shadow tint under the log. Baked once per drawing from its alpha; it follows a tilted log's edge where the old round ellipse stood under its middle only, and stopped short of the sheet's
-   * empty rows (the log floated, owner 07.12).
+   * empty rows (the log floated, owner 07.12). True when the shade's picture was baked now; without `mayBake` a thing whose picture is not there yet waits.
    */
-  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }): void {
+  seat(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, under?: { from: number; open: readonly number[] }, mayBake = true): boolean {
     const world = this.world;
-    if (!world) return;
+    if (!world) return false;
     const f = o.frame;
     let m = this.maskOf(f);
-    if (!m || this.seats.has(o)) return;
-    // a standing tree on stone: only its root band casts the line (the crown's underside gets none), and the shade lies under its faded base px too
+    if (!m || this.seats.has(o)) return false;
+    // a standing tree: only its root band casts the line (the crown's underside gets none) and only the band is baked, so the clear rows over it are never blended; the shade lies under its faded base px too
+    const from = under?.from ?? 0;
+    const whole = m.h;
     if (under) {
-      const d = m.d.slice();
-      d.fill(0, 0, under.from * m.w);
-      for (const i of under.open) d[i] = 0;
-      m = { w: m.w, h: m.h, d };
+      const d = m.d.slice(from * m.w);
+      for (const i of under.open) if (i >= from * m.w) d[i - from * m.w] = 0;
+      m = { w: m.w, h: m.h - from, d };
     }
     const key = `${SEAT_KEY}:${f.texture.key}|${f.name}`;
-    if (!world.textures.exists(key)) this.makeSeat(world, key, m);
+    const fresh = !world.textures.exists(key);
+    if (fresh && !mayBake) return false;
+    if (fresh) this.makeSeat(world, key, m);
     const h = m.h + SEAT.pad;
-    const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * m.h) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
+    const im = world.add.image(o.x, o.y, key).setOrigin(o.originX, (o.originY * whole - from) / h).setScale(o.scaleX, o.scaleY).setFlipX(o.flipX).setRotation(o.rotation).setDepth(SEAT_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     // a tree's seat shows only while the tree stands in that drawing: a stump after the axe casts none
     im.setData('of', f.texture.key);
     world.noCast.add(im);
     this.seats.set(o, im);
+    return fresh;
+  }
+
+  /** Whether a thing has its shade. */
+  seated(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+    return this.seats.has(o);
   }
 
   /** Whether a placed sprite stands in the grass and gets the grass's own height as its foot band: a plate bush, tree, rock or snag, or a kit prop (not a log, which lies). */
@@ -649,6 +666,14 @@ export class PaintedBlades {
     const had = this.alphaOf.get(key);
     if (had !== undefined) return had;
     let out: { w: number; h: number; d: Uint8Array } | null = null;
+    // a sheet another pass has read already (sheet-alpha.ts) costs no read of its own
+    const sheet = img && alphaKnown(img) ? sheetAlpha(img) : null;
+    const cut = sheet && maskOfSheet(sheet, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 16);
+    if (cut) {
+      out = { w: f.cutWidth, h: f.cutHeight, d: cut };
+      this.alphaOf.set(key, out);
+      return out;
+    }
     const c = document.createElement('canvas');
     c.width = f.cutWidth;
     c.height = f.cutHeight;
@@ -1024,10 +1049,21 @@ export class PaintedBlades {
     return out;
   }
 
+  /** Changes when the grass that can cut a body was made anew. */
+  get cutV(): string {
+    return `${this.meadowV}.${this.threads?.cutV ?? 0}`;
+  }
+
+  /** The rows of `a`'s feet that `edge` hides (grass-rise.ts), from where it stands this frame. */
+  hiddenOn(a: Phaser.GameObjects.Sprite, edge: GrassEdge): number {
+    const t = this.thingOfSprite.get(a);
+    return t ? hiddenRows(edge, t) : 0;
+  }
+
   /** The field's value under the walker now (tall grass or short), for the bars and the stealth rule. */
   tallUnderFoot(): boolean {
     const f = this.fig;
-    return !!f && fieldAt(f.ax + ORIGIN, f.ay + ORIGIN) >= NE;
+    return !!f && isTall(f.ax, f.ay);
   }
 
   /** Blades alive and the ones kept off, for a measure. */

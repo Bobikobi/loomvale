@@ -1,0 +1,28 @@
+{
+ "format": 1,
+ "scene": "valley-v1",
+ "why": "A bridge, not a home for facts: pieces scene.json calls \"rock\" whose picture is no stone, by looking at every \"rock\" of 30 art px or taller on 22.12.2026 (a lower one cannot hide enough of a body to open the see-through window). Behind them the window stays round the whole body (see-waist.ts). The kind itself is not mended here because light, wind and shade read it too. When the land's next small bake gives these pieces their right kinds this file goes: game/test/see-waist.test.ts fails on any id here that is no longer a \"rock\". Named by picture id (valley-v1.pieces.json).",
+ "pieces": {
+  "dc65d22681c3": "lamp post",
+  "767dc5367b80": "lamp post",
+  "e3422b0d04a8": "lamp post",
+  "0ccd8a2b1d14": "lamp post",
+  "d1e3ebbde67a": "lamp post",
+  "8156151fc07c": "lamp post",
+  "21d514131160": "lamp post",
+  "89005ef206a7": "lamp post",
+  "a7400decf582": "lamp post",
+  "1b98c4ba0ec9": "bush",
+  "304c68072d4b": "bush",
+  "de197331a9b3": "bush",
+  "e10ce596eb80": "bush",
+  "3570431a75db": "bush",
+  "ce6a502bd3d6": "bush",
+  "4cfdc780dc15": "log",
+  "daf83647cc2a": "log",
+  "0ca904a966d7": "log",
+  "ab51e77660d5": "log",
+  "9e817ff94e42": "log",
+  "ae0c9a7838a0": "stump"
+ }
+}

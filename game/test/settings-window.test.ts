@@ -1,26 +1,51 @@
 import { readFileSync } from 'node:fs';
+import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Bundle } from '@game/kernel';
+import { app } from '../src/app';
+import { sound, UI_CUE_GAIN } from '../src/audio';
+import { Session } from '../src/session';
 import { RICH } from '../src/config';
 import { startPerf } from '../src/perf';
 import { SETTINGS_KEY, readSettings } from '../src/settings';
 import { SettingsApplier, applyDisplay, type Root } from '../src/settings-apply';
 import { settingsBody } from '../src/ui/settings-window';
+import { openBag, openJournal, openMap, openMenu, openSettings, openSkills } from '../src/ui/panels';
+import { showTitle } from '../src/ui/title';
+import { UI } from '../src/ui/ui';
 
-const mem = () => {
+// Keep the window lifecycle real while omitting the canvas and the bag's layout.
+vi.mock('../src/ui/tree', () => ({ treeScreen: () => document.createElement('div') }));
+vi.mock('../src/ui/bagwin', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/ui/bagwin')>();
+  return { ...original, bagwinBag: () => ({ el: document.createElement('div'), fit: () => undefined }) };
+});
+
+function mem(): Storage & { store: Record<string, string> } {
   const store: Record<string, string> = {};
-  return { store, getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v), removeItem: (k: string) => void delete store[k] };
-};
+  return {
+    store,
+    get length() { return Object.keys(store).length; },
+    getItem: (k) => store[k] ?? null,
+    setItem: (k, v) => void (store[k] = v),
+    removeItem: (k) => void delete store[k],
+    clear: () => { for (const k of Object.keys(store)) delete store[k]; },
+    key: (i) => Object.keys(store)[i] ?? null,
+  };
+}
 
 /** A loop that answers like Phaser's: setFPSLimit(n) restarts it, and actualFps is the rate it then draws at, never above the screen's. */
 function fakeLoop(screenHz: number) {
   const loop = {
     fpsLimit: 0,
     actualFps: screenHz,
-    setFPSLimit(n: number) {
+    setFPSLimit(n: number): Phaser.Core.TimeStep {
       loop.fpsLimit = n;
       // Phaser smooths actualFps over a second of frames; the fake lands on the new rate after 1000 ms
       loop.settleAt = clock.now + 1000;
       loop.target = n === 0 ? screenHz : Math.min(n, screenHz);
+      // The settings applier does not use the chainable return value.
+      return loop as unknown as Phaser.Core.TimeStep;
     },
     settleAt: 0,
     target: screenHz,
@@ -35,7 +60,7 @@ function fakeLoop(screenHz: number) {
 
 function setup(storage = mem(), hz = 120) {
   const perf = startPerf('', storage);
-  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4 };
+  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile' };
   const { loop, advance, clock } = fakeLoop(hz);
   const root: Root = { dataset: {} };
   const apply = new SettingsApplier({ perf, game: { loop }, storage, root, richFromUrl: false });
@@ -44,30 +69,66 @@ function setup(storage = mem(), hz = 120) {
 
 class MiniNode {
   children: MiniNode[] = [];
+  parent?: MiniNode;
   constructor(private readonly ownText = '') {}
-  append(...nodes: MiniNode[]): void { this.children.push(...nodes); }
-  replaceChildren(...nodes: MiniNode[]): void { this.children = nodes; }
+  append(...nodes: MiniNode[]): void {
+    for (const node of nodes) node.parent = this;
+    this.children.push(...nodes);
+  }
+  prepend(node: MiniNode): void { node.parent = this; this.children.unshift(node); }
+  remove(): void {
+    if (!this.parent) return;
+    this.parent.children = this.parent.children.filter((node) => node !== this);
+    this.parent = undefined;
+  }
+  replaceChildren(...nodes: MiniNode[]): void {
+    for (const node of this.children) node.parent = undefined;
+    this.children = [];
+    this.append(...nodes);
+  }
   get textContent(): string { return this.ownText + this.children.map((n) => n.textContent).join(''); }
 }
 
 class MiniElement extends MiniNode {
   className = '';
   readonly attributes: Record<string, string> = {};
-  private readonly listeners: Record<string, ((event: { stopPropagation(): void }) => void)[]> = {};
+  private readonly listeners: Record<string, EventListener[]> = {};
   constructor(readonly tagName: string) { super(); }
+  get value(): string { return this.attributes.value ?? ''; }
+  get valueAsNumber(): number { return Number(this.value); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
-  addEventListener(name: string, listener: EventListener): void {
-    (this.listeners[name] ??= []).push(listener as unknown as (event: { stopPropagation(): void }) => void);
+  addEventListener(name: string, listener: EventListener, capture = false): void {
+    (this.listeners[capture ? `capture:${name}` : name] ??= []).push(listener);
   }
-  click(): void { for (const listener of this.listeners.click ?? []) listener({ stopPropagation() {} }); }
+  focus(): void {}
+  querySelector(): null { return null; }
+  querySelectorAll(): MiniElement[] { return []; }
+  closest(selector: string): MiniElement | null {
+    if (selector === 'button:not(:disabled)' && this.tagName === 'button' && this.attributes.disabled === undefined) return this;
+    return this.parent instanceof MiniElement ? this.parent.closest(selector) : null;
+  }
+  fire(name: string, target = this): void {
+    const event = { currentTarget: this, target, stopPropagation() {} } as unknown as Event;
+    for (const listener of this.listeners[name] ?? []) listener(event);
+  }
+  click(): void {
+    const chain = (el: MiniElement): MiniElement[] => [...(el.parent instanceof MiniElement ? chain(el.parent) : []), el];
+    for (const el of chain(this)) el.fire('capture:click', this);
+    this.fire('click');
+  }
 }
 
 function miniDom(): void {
   vi.stubGlobal('Node', MiniNode);
+  vi.stubGlobal('Element', MiniElement);
   vi.stubGlobal('document', {
+    body: { classList: { contains: () => true } },
+    documentElement: { dataset: {} },
     createElement: (tag: string) => new MiniElement(tag),
     createTextNode: (text: string) => new MiniNode(text),
   });
+  vi.stubGlobal('window', { location: { search: '', hash: '' }, innerWidth: 390, clearTimeout, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  vi.stubGlobal('location', window.location);
 }
 
 function elements(root: MiniNode): MiniElement[] {
@@ -79,7 +140,88 @@ function elements(root: MiniNode): MiniElement[] {
   return out;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function mockWindows(): { ui: UI; root: MiniElement } {
+  const root = new MiniElement('div');
+  const ui = Object.assign(Object.create(UI.prototype), {
+    root, layers: [], waiting: new Map(), closeMinimap: vi.fn(), setPrompt: vi.fn(), renderHud: vi.fn(), runBandSoon: vi.fn(),
+  }) as UI;
+  app.bundle = {
+    tag: 'test-bundle', map: { width: 1, height: 1, slots: [], ground: ['.'], legend: {}, props: [] },
+    params: { day_length_ms: 20000, attribute_names: { might: 'Might' } }, races: { elf: { name: 'Elf', attributes: { might: 1 } } },
+    items: {}, quests: {}, sprites: {},
+  } as unknown as Bundle;
+  app.session = {
+    started: true, tick: 0, pos: [0, 0], pause: vi.fn(), resume: vi.fn(),
+    state: { player: { race: 'elf', looks: {}, worn: {}, quests: {}, journal: [] } },
+  } as unknown as typeof app.session;
+  app.perf = setup().perf;
+  app.sound = sound;
+  return { ui, root };
+}
+
+const cue = (id: 'ui' | 'back') => [id, { gain: UI_CUE_GAIN }];
+const namedButton = (root: MiniNode, name: string) => elements(root).find((el) => el.tagName === 'button' && el.textContent === name)!;
+
+describe('window and title cues', () => {
+  it.each([
+    ['Gear', openBag], ['Journal', openJournal], ['Map', openMap], ['Skills', openSkills], ['Settings', openSettings],
+  ] as const)('%s sounds at its shared open and close', (_name, open) => {
+    miniDom();
+    const { ui, root } = mockWindows();
+    const sfx = vi.spyOn(sound, 'sfx');
+    open(ui);
+    namedButton(root, 'Close').click();
+    expect(sfx.mock.calls).toEqual([cue('ui'), cue('back')]);
+  });
+
+  it('changing a journal tab or switching windows sounds once', () => {
+    miniDom();
+    const { ui, root } = mockWindows();
+    const sfx = vi.spyOn(sound, 'sfx');
+    openJournal(ui);
+    namedButton(root, 'Items').click();
+    namedButton(root, 'Items').click();
+    namedButton(root, 'Settings').click();
+    expect(sfx.mock.calls).toEqual([cue('ui'), cue('ui'), cue('ui')]);
+  });
+
+  it('a title button and a race card ask for a quiet cue on activation', () => {
+    miniDom();
+    vi.stubGlobal('requestAnimationFrame', vi.fn());
+    const { ui, root } = mockWindows();
+    vi.spyOn(Session, 'dropOld').mockReturnValue(false);
+    vi.spyOn(Session, 'hasSave').mockReturnValue(false);
+    const unlock = vi.spyOn(sound, 'installUnlock').mockImplementation(() => undefined);
+    const sfx = vi.spyOn(sound, 'sfx');
+    void showTitle(ui);
+    expect(unlock).toHaveBeenCalledOnce();
+    expect(sfx).not.toHaveBeenCalled();
+    namedButton(root, 'New game').click();
+    elements(root).find((el) => el.attributes['data-race'] === 'elf')!.click();
+    expect(sfx.mock.calls).toEqual([cue('ui'), cue('ui')]);
+  });
+
+  it.each([['Settings', openSettings], ['Menu', openMenu]] as const)('%s uses the shared volume preference', (_name, open) => {
+    miniDom();
+    const { ui, root } = mockWindows();
+    vi.spyOn(sound, 'volume', 'get').mockReturnValue(0.42);
+    const setVolume = vi.spyOn(sound, 'setVolume').mockImplementation(() => undefined);
+    const setMuted = vi.spyOn(sound, 'setMuted');
+    open(ui);
+    const input = elements(root).find((el) => el.tagName === 'input' && el.attributes.type === 'range')!;
+    expect(input.value).toBe('42');
+    input.setAttribute('value', '24');
+    input.fire('input');
+    expect(setVolume).toHaveBeenCalledWith(0.24);
+    expect(input.attributes['aria-valuetext']).toBe('24%');
+    expect(setMuted).not.toHaveBeenCalled();
+  });
+});
 
 describe('the frame cap', () => {
   it('changes actualFps within 2 s of the press', () => {

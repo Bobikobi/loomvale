@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { unzipSync } from 'node:zlib';
 
 import { describe, expect, test } from 'vitest';
 
 import { type Pieces } from '../src/painted-pieces.js';
-import { type PieceStand, type Stands, faceRow, groundAt, groundMap, parseStands, standRects } from '../src/painted-stand.js';
+import { CUT_CROWNS, LIT_FROM_FOOT, type PieceStand, type Stands, cutCrown, faceRow, groundAt, groundMap, lightRows, litStand, parseStands, standRects } from '../src/painted-stand.js';
 
 /** The rule's own answers, pixel by pixel, written by the tool that made the readings (-1: baked ground). */
 const { w, h, cases } = JSON.parse(readFileSync(new URL('./painted-stand.cases.json', import.meta.url), 'utf8')) as {
@@ -95,6 +96,46 @@ describe("the valley's stand file", () => {
     expect(parseStands(raw, 'valley-v1')!.pieces).toEqual(raw.pieces);
   });
 
+  // Until a wall behind a light has a sum of its own (decisions/2026-12-23-wall-behind-a-light.md): when that lands, house 403 leaves LIT_FROM_FOOT; the six trunk ends stay until their light is looked at again.
+  test('house 403 and the six trunk ends with a skirt of ferns are lit from their one foot row, and still cover bodies by their reading', () => {
+    const stands = parseStands(raw, 'valley-v1')!;
+    const names = file<Pieces>('valley-v1.pieces.json').pieces;
+    const foot = ['403', '547', '556', '558', '559', '560', '567'].map((i) => names[i]!);
+    expect([...LIT_FROM_FOOT].sort()).toEqual([...foot].sort());
+    expect(stands.pieces[foot[0]!]?.base).toBeDefined();
+    for (const id of foot) {
+      expect(stands.pieces[id]).toBeDefined();
+      expect(litStand(stands, id)).toBeUndefined();
+    }
+    const others = Object.keys(raw.pieces).filter((id) => !foot.includes(id));
+    expect(others.length).toBeGreaterThan(20);
+    for (const id of others) expect(litStand(stands, id)).toBe(stands.pieces[id]);
+    expect(litStand(stands, undefined)).toBeUndefined();
+    expect(litStand(undefined, others[0])).toBeUndefined();
+  });
+
+  // The night's light only: a crown cut from its tree by a level row is lit from the row of the piece under it, so the cut shows no line of light.
+  test('every cut crown and the piece under it are on the land, and no stand reading is lost to one', () => {
+    const stands = parseStands(raw, 'valley-v1')!;
+    const known = new Set(Object.values(file<Pieces>('valley-v1.pieces.json').pieces));
+    expect(Object.keys(CUT_CROWNS)).toHaveLength(7);
+    for (const [id, { under }] of Object.entries(CUT_CROWNS)) {
+      expect(known.has(id)).toBe(true);
+      expect(known.has(under)).toBe(true);
+      expect(stands.pieces[id]).toBeUndefined();
+    }
+  });
+
+  test('a cut crown is lit from the foot row of the piece under it, but for another tree beside it in its picture', () => {
+    // 392 over 424, as they lie on the land: its foot row 56, the tree's 1196
+    const o = { y0: 1048, w: 101, h: 57 };
+    const lit = lightRows(cutCrown(o, { fy: 1196 }, 68), 56, o.w, o.h)!;
+    const last = [...lit.d.subarray(o.w * (o.h - 1))];
+    expect(last.map((d) => 1048 + 56 + d)).toEqual(last.map((_, x) => (x > 68 ? 1104 : 1196)));
+    // with no column named the whole picture is the crown
+    expect([...lightRows(cutCrown(o, { fy: 1196 }), 56, o.w, o.h)!.d].every((d) => d === 92)).toBe(true);
+  });
+
   // The hut's yard fence (the yard pass, step 1 of the mend): its pixels are part of the house piece 403 (the piece's own px, 201 x 150, its foot row 149), so a body walks behind
   // and in front of it. A pixel is drawn over a body whose feet are on a row behind the ground row the pixel stands over (the rule at the top of painted-stand.ts).
   describe("the hut's new yard fence (piece 403)", () => {
@@ -176,4 +217,49 @@ describe("the land's own readings", () => {
     const near = (st.parts ?? []).filter((p) => p.box[0] <= x1 && p.box[2] >= x0 - 1 && p.box[1] <= y1 && p.box[3] >= y0 - 1 && p.ground > wall + 3);
     expect(near).toEqual([]);
   });
+});
+
+describe('a ruin whose stone ends higher than its frontmost row does not cover a body standing in front of it', () => {
+  const json = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')) as T;
+  interface Obj { i: number; x0: number; y0: number; w: number; h: number; fy: number }
+  interface Tiles { units: { alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] }
+  const LAND = 'public/painted/valley-v1';
+
+  /** The share of a standing body, 15 px wide and 48 tall with its feet at land px (x, y), that the piece is drawn over. */
+  function covered(id: string, x: number, y: number): number {
+    const i = Number(Object.entries(json<Pieces>('painted/valley-v1.pieces.json').pieces).find(([, v]) => v === id)![0]);
+    const o = json<{ objects: Obj[] }>(`${LAND}/scene.json`).objects.find((p) => p.i === i)!;
+    const tiles = json<Tiles>(`${LAND}/tiles/index.json`);
+    const [unit, sx, sy] = tiles.pieces[i]!;
+    const alpha = unzipSync(readFileSync(new URL(`../${LAND}/${tiles.units[unit]!.alpha}`, import.meta.url)));
+    const wide = tiles.units[unit]!.layers.find((l) => l.name === 'objects')!.w;
+    const g = groundMap(json<Stands>('painted/valley-v1.stand.json').pieces[id], o.fy - o.y0, o.w, o.h);
+    let n = 0;
+    for (let py = Math.max(0, y - 48 - o.y0); py <= Math.min(o.h - 1, y - o.y0); py++) {
+      for (let px = Math.max(0, x - 7 - o.x0); px <= Math.min(o.w - 1, x + 7 - o.x0); px++) {
+        if (alpha[(sy + py) * wide + sx + px]! > 0 && o.y0 + g[py * o.w + px]! > y) n++;
+      }
+    }
+    return n / (49 * 15);
+  }
+
+  // the piece, a spot in front of its stone, one behind it: read off today's pictures, so a repaint of one of these pieces reads its spots again. They test the reading's rows: a block's foot keeps a walk off some of them. The pictures are fetched, not in git
+  const SPOTS: [name: string, id: string, front: [number, number], behind: [number, number]][] = [
+    ['the low temple wall (tile 20,8): weeds hang below its stone', '66e2d0f99684', [1248, 524], [1248, 510]],
+    ['the rubble by the long wall', '64f30154408a', [1684, 862], [1684, 846]],
+    ['the slanting stones at the south road', '0dd395507a18', [1712, 1456], [1712, 1448]],
+    ['the back of the broken well', '4ccd47cacfe1', [1236, 724], [1236, 714]],
+    ['the slanting rock 401', 'aa4924da2c16', [910, 1136], [896, 1136]],
+  ];
+  test.skipIf(!existsSync(new URL(`../${LAND}/scene.json`, import.meta.url))).each(SPOTS)('%s', (_name, id, front, behind) => {
+    expect(covered(id, ...front)).toBeLessThan(0.1);   // a column that does stand in front may still touch it
+    expect(covered(id, ...behind)).toBeGreaterThan(0.14);
+  });
+});
+
+test("the valley's stand file reads no piece that lies along the ground: a reading turns off the foot line such a piece sorts by, and covers a player it lay under", () => {
+  const file = (name: string): unknown => JSON.parse(readFileSync(new URL(`../painted/valley-v1.${name}.json`, import.meta.url), 'utf8'));
+  const rests = file('rests') as { lying: string[]; embedded: string[] };
+  const read = Object.keys((file('stand') as Stands).pieces);
+  expect([...rests.lying, ...rests.embedded].filter((id) => read.includes(id))).toEqual([]);
 });

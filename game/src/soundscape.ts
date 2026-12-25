@@ -7,11 +7,12 @@
 import { OWN_FIRE, type Bundle, campTile, cardAt, fireBurns, hazardsOf, isNight, isSafe, minuteOfDay, tagAt, windowOpen, type PublicState } from '@game/kernel';
 import { FROG_RANGE, GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround } from './audio/nature-schedule';
 import { falloff, panFor } from './audio/spatial';
+import { BOWL_FLAMES } from './bowl-flames';
 import { seedOf } from './flicker';
 
 /** [near, far] in tiles: full volume inside near, silent beyond far. */
 export const FIRE_RANGE = [1.5, 12] as const;
-export const STREAM_RANGE = [3, 12] as const;
+export const STREAM_RANGE = [1.5, 6] as const;
 export const DREAD_RANGE = [0, 6] as const;
 /** A burning fire crackles within six tiles of it, louder nearer, and not at all once it is out. */
 export const CRACKLE_RANGE = [1.5, 6] as const;
@@ -20,8 +21,8 @@ export interface Scape {
   fire: { level: number; pan: number };
   stream: { level: number; pan: number };
   dread: { level: number; pan: number };
-  /** the nearest burning fire heard, and its id, so the scene can breathe it with the fire's flicker */
-  crackle: { level: number; pan: number; id?: string };
+  /** the nearest burning fire heard, and its id, so the scene can breathe it with the fire's flicker; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
+  crackle: { level: number; pan: number; id?: string; bowl?: true };
 }
 
 interface Spot {
@@ -72,8 +73,8 @@ function groundSound(spots: readonly Spot[], x: number, y: number, far: number):
   return { distance, pan: spot ? panFor(spot.x + 0.5 - x, far) : 0 };
 }
 
-/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units. */
-export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE): NatureFrame {
+/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out. */
+export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE, hunter = Infinity): NatureFrame {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   const ground = tiles(b);
@@ -86,11 +87,16 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
     warmMeadow: tagAt(b.map, tx, ty) === 'meadow' && cardAt(b, tx, ty)?.climate !== 'cold',
     water: groundSound(ground.water, x, y, FROG_RANGE[1]),
     grove: groundSound(ground.grove, x, y, GROVE_RANGE[1]),
+    at: [x, y],
+    hunter,
   };
 }
 
-/** The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. */
-export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number): Scape {
+/**
+ * The player's position (x, y in tiles, fractions allowed, the tile's centre at +0.5) to the bed levels. `indoors`: in a house the position is its door's, what is outside comes
+ * through the walls (audio/beds.ts `Walls`), and no dread comes in at all.
+ */
+export function soundscape(b: Bundle, state: PublicState, tick: number, x: number, y: number, indoors = false): Scape {
   const none = { level: 0, pan: 0 };
   const scape: Scape = { fire: none, stream: none, dread: none, crackle: none };
 
@@ -105,9 +111,9 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   const water = groundSound(tiles(b).water, x, y, STREAM_RANGE[1]);
   scape.stream = { level: falloff(water.distance, ...STREAM_RANGE), pan: water.pan };
 
-  // dread: the ruins, and a predator's ground while it hunts; never on safe ground, softer by day
+  // dread: the ruins, and a predator's ground while it hunts; never on safe ground or in a house, softer by day
   const here: [number, number] = [Math.floor(x), Math.floor(y)];
-  if (!isSafe(b, state, here)) {
+  if (!indoors && !isSafe(b, state, here)) {
     const ruin = nearest(tiles(b).ruin, x, y);
     let near = ruin.distance;
     for (const h of hazardsOf(b)) {
@@ -120,19 +126,20 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
     scape.dread = { level: falloff(near, DREAD_RANGE[0], DREAD_RANGE[1]) * dusk, pan: 0 };
   }
 
-  // a fire prop crackles while the kernel says it burns, and silent once out: the nearest is heard
+  // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b): the nearest alone
+  // is heard, by its distance and not its level (inside the near ring every level is 1), so two never add up
+  let closest: number = CRACKLE_RANGE[1];
+  const hear = (cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+    const d = Math.hypot(cx - x, cy - y);
+    if (d >= closest) return;
+    closest = d;
+    scape.crackle = { level: falloff(d, CRACKLE_RANGE[0], CRACKLE_RANGE[1]), pan: panFor(cx - x, CRACKLE_RANGE[1]), ...who };
+  };
   for (const p of b.map.props) {
-    if (p.fire !== true || p.id === undefined || !fireBurns(state, p.id, tick)) continue;
-    const [cx, cy] = [p.x + p.w / 2, p.y + p.h / 2];
-    const level = falloff(Math.hypot(cx - x, cy - y), CRACKLE_RANGE[0], CRACKLE_RANGE[1]);
-    if (level > scape.crackle.level) scape.crackle = { level, pan: panFor(cx - x, CRACKLE_RANGE[1]), id: p.id };
+    if (p.sprite in BOWL_FLAMES) hear(p.x + p.w / 2, p.y + p.h / 2, { bowl: true });
+    else if (p.fire === true && p.id !== undefined && fireBurns(state, p.id, tick)) hear(p.x + p.w / 2, p.y + p.h / 2, { id: p.id });
   }
-  // and the one the player kindled, on its own tile (NEXT 21b)
   const own = state.player.own;
-  if (own !== null && fireBurns(state, OWN_FIRE, tick)) {
-    const [cx, cy] = [own.at[0] + 0.5, own.at[1] + 0.5];
-    const level = falloff(Math.hypot(cx - x, cy - y), CRACKLE_RANGE[0], CRACKLE_RANGE[1]);
-    if (level > scape.crackle.level) scape.crackle = { level, pan: panFor(cx - x, CRACKLE_RANGE[1]), id: OWN_FIRE };
-  }
+  if (own !== null && fireBurns(state, OWN_FIRE, tick)) hear(own.at[0] + 0.5, own.at[1] + 0.5, { id: OWN_FIRE });
   return scape;
 }

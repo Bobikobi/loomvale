@@ -90,6 +90,26 @@ export function rewardItems(rewards: readonly { items?: readonly { item: string;
   return new Set(rewards.flatMap((r) => (r.items ?? []).flatMap((s) => (s.instead === undefined ? [s.item] : [s.item, s.instead]))));
 }
 
+/** Items some source gives, with the sources named: found, made, bought, a quest's reward, a pocket's ground, a creature's drop. */
+export function itemSources(b: Bundle): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const add = (item: string | undefined, how: string) => {
+    if (item === undefined) return;
+    if (!out.has(item)) out.set(item, new Set());
+    out.get(item)!.add(how);
+  };
+  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
+  for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
+  for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
+  for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');
+  for (const s of Object.values(b.shops)) for (const o of s.sells) add(o.item, 'bought');
+  for (const q of Object.values(b.quests)) for (const i of rewardItems([q.reward])) add(i, 'quest reward');
+  for (const e of Object.values(b.expeditions)) for (const i of rewardItems([e.reward])) add(i, 'expedition reward');
+  for (const p of Object.values(b.pockets)) for (const g of p.ground ?? []) add(g.item, 'wake ground');
+  for (const k of Object.values(b.map.creatures?.kinds ?? {})) for (const d of k.hunt?.drops ?? []) add(d.item, 'hunted');
+  return out;
+}
+
 /**
  * Where a quest step is on the map, for the kinds of step that name a place: a visit's slot, a restore's slot, a build's camp
  * tile, a riddle's props and its answer (the slot to stand in, or the dig spot's slot), and a tend step's fire.
@@ -210,6 +230,7 @@ function checkOpeningCopy(b: Bundle, opening: ReadonlySet<string>, origin: Recor
     for (const state of ['active', 'done'] as const) inspect(`quest.toast.${state}`, questEventLine(q.title, state).text);
     q.steps.forEach((step, i) => {
       if ('clue' in step) inspect(`quest.steps.${i}.clue`, step.clue);
+      if (step.kind === 'build' && step.where) inspect(`quest.steps.${i}.where`, step.where);
     });
     const inputs = q.steps.flatMap((step) => {
       if (step.kind === 'bring') return [step.item];
@@ -393,6 +414,7 @@ export function checkPlay(b: Bundle, origin: Record<string, string>): Issue[] {
       d.family ?? [],
       ...(n.remarks ?? []).map((r) => r.say),
       ...(n.topics ?? []).map((t) => t.lines),
+      n.treat ? [n.treat.offer, n.treat.given, n.treat.full] : [],
     ].flat();
     const long = boxes.filter((line) => line.length > BOX_CHARS).length;
     if (long > 0) {

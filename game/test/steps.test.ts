@@ -24,6 +24,9 @@ test('every valley ground tag has a voice or is explicitly silent', () => {
   expect(stepVoiceAt(ground, [], bridge.x, bridge.y)).toBe('wood');
   expect(stepVoiceAt(ground, [id], bridge.x, bridge.y)).toBe('wood');
   expect(stepVoiceAt(ground, [id], bridge.x + 1, bridge.y)).toBe('wood');
+  const water = map.ground.flatMap((row, y) =>
+    Array.from(row, (glyph, x) => ({ glyph, x, y }))).find(({ glyph }) => map.legend[glyph]?.tag === 'water')!;
+  expect(stepVoiceAt(ground, [], water.x, water.y)).toBe('water');
 });
 
 test('footfalls land twice per stride and only when a contact distance is reached', () => {
@@ -87,6 +90,28 @@ test('every race and voice stays below -3 dBFS and starts and ends at zero', () 
       }
     }
   }
+});
+
+test('offline water contacts peak lower than grass for the same body and gait', () => {
+  const rate = 44_100;
+  let waterPeak = 0;
+  for (const race of Object.keys(STEP_BODIES)) {
+    const water = new Float32Array(Math.ceil(stepSeconds('water', race) * rate));
+    const grass = new Float32Array(Math.ceil(stepSeconds('grass', race) * rate));
+    for (const running of [false, true]) {
+      let grassPeak = 0;
+      let pairPeak = 0;
+      for (let seed = 0; seed < 256; seed += 1) {
+        renderStep(water, rate, 'water', seed, running, race);
+        renderStep(grass, rate, 'grass', seed, running, race);
+        pairPeak = Math.max(pairPeak, peak(water));
+        grassPeak = Math.max(grassPeak, peak(grass));
+      }
+      expect(pairPeak).toBeLessThan(grassPeak);
+      waterPeak = Math.max(waterPeak, pairPeak);
+    }
+  }
+  console.info(`water step peak at the voice output: ${(20 * Math.log10(waterPeak)).toFixed(2)} dBFS`);
 });
 
 test('elf peaks are at least 6 dB quieter than matching human contacts on every voice and gait', () => {

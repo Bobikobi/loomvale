@@ -134,6 +134,17 @@ describe('quest targets', () => {
     expect(questTargets(bundle, s, s.tick)).toEqual([{ x: t[0], y: t[1], h: expect.any(Number) }]);
   });
 
+  test('ready to hand in to a giver who is at home: their door, not the empty place', () => {
+    const id = firstStepOf('find').find((q) => bundle.quests[q]?.giver === 'core/elder')!;
+    const st = bundle.quests[id]!.steps[0]!;
+    if (st.kind !== 'find') throw new Error(`${id} opens with no find`);
+    const s = withQuest(bundle, id);
+    s.player.bag[st.item] = 1;
+    const door = bundle.npcs['core/elder']!.home!.door;
+    expect(questTargets(bundle, s, s.tick, () => door)).toEqual([{ x: door[0], y: door[1], h: expect.any(Number) }]);
+    expect(questTargets(bundle, s, s.tick, () => undefined)).toEqual(questTargets(bundle, s, s.tick));
+  });
+
   test('no open task, no targets', () => {
     const s = newState(bundle, 1);
     for (const id of Object.keys(s.player.quests)) s.player.quests[id] = 'done';

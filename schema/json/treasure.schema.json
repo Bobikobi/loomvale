@@ -991,7 +991,7 @@
     },
     "search": {
       "additionalProperties": false,
-      "description": "A searchable: a table of rows drawn once a day. It takes no tool. A treasure file carries `search` or `dig`, never both.",
+      "description": "A searchable: a table of rows drawn once a day (or once a player, with `once`). It takes no tool. A treasure file carries `search` or `dig`, never both.",
       "type": "object",
       "required": [
         "rows",
@@ -1027,7 +1027,7 @@
         },
         "place": {
           "additionalProperties": false,
-          "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn (docs/design/SEARCH.md).",
+          "description": "Where it hangs: a map prop (its `id`) or a character's home. Pressing A beside the prop, or at the thing inside the home, opens a window of what is inside. Nothing is put into it; it refills once a day at dawn, or never with `once` (docs/design/SEARCH.md).",
           "type": "object",
           "properties": {
             "prop": {
@@ -1041,8 +1041,19 @@
               "maxLength": 80,
               "description": "The character (an npc id) whose home holds the searchable, a desk inside the room: it is searched from the step of that home's door while the home's `when` holds, never from outside or without the key. Exactly one of `prop` and `home` is given. A later `room` or `floor` beside it says which room of the home (DECISIONS 2026-12-21).",
               "type": "string"
+            },
+            "piece": {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "maxLength": 40,
+              "description": "Only beside `home`: the piece of the room it is searched at, by its name in the room's own data (\"wood_basket\"). Left out: the desk. One searchable to a home and piece, and only a piece the room offers a search at (tools/src/search.ts SEARCHED_PIECES).",
+              "type": "string"
             }
           }
+        },
+        "once": {
+          "description": "A find that comes once: the rows are drawn at a player's first search and never again, and what is not taken stays inside. Each row then has chance_pct 100, so nobody who looks finds nothing for good. What only such a find gives is a bonus: nothing else in the content may ask for it (docs/design/GAME_RULES.md G104).",
+          "const": true,
+          "type": "boolean"
         }
       }
     }

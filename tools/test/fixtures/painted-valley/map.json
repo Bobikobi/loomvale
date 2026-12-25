@@ -2176,6 +2176,69 @@
         "ambience": {
           "day": "day",
           "night": "night"
+        },
+        "air": {
+          "fog": {
+            "floor": 350
+          },
+          "light": {
+            "overcast": 200,
+            "deck": 800,
+            "fall_from": 550
+          },
+          "storm": {
+            "from": 500,
+            "share": 333
+          },
+          "night": {
+            "dark": 920,
+            "dusk_sun": 200
+          },
+          "moon": {
+            "lift": 40
+          },
+          "dim": {
+            "cloud": 180,
+            "rain": 300,
+            "storm": 400,
+            "cap": 450
+          },
+          "wind": {
+            "strength": 1000,
+            "from": 243,
+            "front": 1600,
+            "storm": 2500,
+            "gust": 300
+          },
+          "clear": {
+            "cloudless": 500,
+            "grey": 120,
+            "windy": 150
+          },
+          "spell": {
+            "gather": 3000,
+            "wind_lead": 1500,
+            "hush": 500,
+            "onset_min": 500,
+            "onset_max": 2000,
+            "clear_min": 1000,
+            "clear_max": 2000,
+            "dry_min": 3000,
+            "dry_max": 10000,
+            "deck": 900
+          },
+          "rain": {
+            "peak_min": 550
+          },
+          "mist": {
+            "after_rain": 250
+          },
+          "haze": {
+            "max": 1000
+          },
+          "warm": {
+            "day": 900
+          }
         }
       },
       {

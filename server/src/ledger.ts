@@ -17,6 +17,8 @@
  * An account whose opening was handed over from the phone (NEXT 18 d) starts its log with that opening:
  * one row `{ kind: 'opening', seed, log }`. The replay plays it from `newState(bundle, seed)` under the
  * phone's seed, then gives the state the account's own seed, as the sign-up did, and goes on from there.
+ * The row's log names the character as the account does: where the phone had another name, the sign-up wrote the
+ * account's into the step that set it (`takeOpening`), before the row was stored.
  *
  * A state the server brought to new content (`adaptRecord` in api.ts) is one row `{ kind: 'adapt', from, to }`:
  * the replay adapts the state at that row as the server did. The replay runs under one bundle, today's, so an
@@ -32,7 +34,7 @@
  * Only the server writes the row (no request can name an `adapt`), from the state it already holds. Everything
  * after the row is played and compared as before, token for token.
  */
-import { FLAME_TOUCH_KERNEL, GAITS, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -182,12 +184,14 @@ function stepsOf(action: unknown, tick: number): { action: Action; tick: number 
 }
 
 /** The opening a log row hands over (NEXT 18 d): the phone's seed and its steps, or undefined for any other row. */
-function openingOf(action: unknown): { seed: Seed | number; steps: { action: Action; tick: number }[] } | string | undefined {
+function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps: { action: Action; tick: number }[] } | string | undefined {
   if (!isRecord(action) || action.kind !== 'opening') return undefined;
   // a row written before kernel 0.20 holds the phone's 32-bit seed, which `newState` widens as a save is
   const seed = action.seed;
   const old = typeof seed === 'number' && Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffff_ffff;
   if ((!old && !isSeed(seed)) || !Array.isArray(action.log)) return 'the opening row holds no seed or log';
+  const sky = action.sky;
+  if (sky !== undefined && !Number.isSafeInteger(sky)) return 'the opening row holds a sky that is no number';
   const steps: { action: Action; tick: number }[] = [];
   for (const entry of action.log) {
     if (!isRecord(entry) || !isRecord(entry.a) || typeof entry.a.t !== 'string' || !Number.isSafeInteger(entry.tick)) {
@@ -195,17 +199,19 @@ function openingOf(action: unknown): { seed: Seed | number; steps: { action: Act
     }
     steps.push({ action: entry.a as unknown as Action, tick: entry.tick as number });
   }
-  return { seed: seed as Seed | number, steps };
+  return { seed: seed as Seed | number, ...(sky === undefined ? {} : { sky: sky as number }), steps };
 }
 
 /**
  * The kernels a replay cannot cross: under each of them a step played before it does not play the same way after it (kernel 0.53.0: the bag's
  * cells were halved, so a bag full in the old cells took less than it takes now; kernel 0.54.0: a flame hurts on its own tile, so a stay on a lit tile
- * that cost nothing then costs health now). A state saved before one of them, brought to a kernel that has
+ * that cost nothing then costs health now; kernel 0.61.0: the weather is the world's, so a rain day may be a clear one;
+ * kernel 0.63.0: a find put down and picked up again is lost to a fall, where it stayed in the bag;
+ * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {
@@ -290,14 +296,14 @@ export function replayAccount(bundle: Bundle, seed: Seed, log: readonly LoggedAc
     if (opening) {
       if (index !== 0) return { ok: false, problem: `seq ${row.seq}: an opening is handed over only as the first row` };
       // the opening played under the phone's seed; the account plays on under its own, as the sign-up set it
-      state = newState(bundle, opening.seed);
+      state = { ...newState(bundle, opening.seed), ...(opening.sky === undefined ? {} : { sky: opening.sky }) };
       for (const one of opening.steps) {
         const result = step(bundle, state, one.action, one.tick, { validateTravel: true, replay: true });
         if (!result.ok) return { ok: false, problem: `seq ${row.seq} does not play again: ${result.error}` };
         ledger.push(...goldRowsOf(bundle, [{ action: one.action, tick: one.tick, events: result.events }]));
         state = result.state;
       }
-      state = { ...state, seed };
+      state = underSeed(bundle, state, seed);
       continue;
     }
     if (isRecord(row.action) && row.action.kind === 'adapt') {

@@ -6,6 +6,7 @@
  * in the colour the valley's doors drawn open already show, shaped as a room (below). The normal map is cut and narrowed the same way, so the engine lights the leaf as it lights the wall around it.
  * Closed (`t` 0) needs no image at all: nothing is drawn and nothing is worked out for a door at rest.
  */
+import { PANE_GLOW } from './window-glow';
 
 /** the leaf's width left at each frame of the swing: 0 is the closed door (no image), the last is as far as the door opens */
 export const LEAF_STEPS = [1, 0.72, 0.46, 0.26] as const;
@@ -93,9 +94,9 @@ export interface RoomPicture {
   wall: number;
 }
 
-/** The floor kinds drawn: the owner picks one, and this one value is the pick. */
+/** The floor kinds drawn. The door shows the room inside, and both rooms stand on boards (scenes/room.ts lays `tiles/planks`); a test holds the two together. */
 export type DoorFloor = 'tiles' | 'boards';
-export const DOOR_FLOOR: DoorFloor = 'tiles';
+export const DOOR_FLOOR: DoorFloor = 'boards';
 
 /** The columns of a box `w` wide an open door frees at its widest, and the rows of the opening (the threshold stone below them stays the piece's own). */
 export function openingCols(w: number): number {
@@ -134,11 +135,57 @@ export function roomCell(room: RoomPicture, x: number, y: number, w: number, h: 
 const DAY_WALL = 0.73;
 const DAY_SHADE = 0.7;
 
-/** a pixel's weight in the room's lamp light: its luma against the middle of the picture's colours, never over 1 (the lit window's glass is the lamp's colour at full strength) and never under LAMP_MIN */
-const LAMP_MIN = 0.3;
-const LAMP_REF = 150;
-/** the weight is the luma share to this power, so a darker tile or a joint stands further from a pale wall */
-const LAMP_GAMMA = 1.5;
+/**
+ * The room by lamp light wears the lit window's own steps (window-glow.ts): its darkest things the bars' brown, then the glass's rim, and its palest the lamp's colour. One lamp colour only made
+ * darker turns olive. Dark and pale are read against the picture's own range, so a dark room keeps its boards and its coat apart as a pale one does.
+ */
+const STEPS: readonly (readonly [number, number, number])[] = [PANE_GLOW.bar, PANE_GLOW.glass[0]];
+/** the shares of the picture's pixels that are taken as its darkest and its palest */
+const RANGE = [0.05, 0.95] as const;
+/** what the light keeps right under the lintel; it is whole from the foot of the back wall down */
+const LAMP_TOP = 0.5;
+
+const lumaOf = (r: number, g: number, b: number): number => 0.3 * r + 0.59 * g + 0.11 * b;
+
+/** Read once per picture: every step of a door's swing asks for the same one. */
+const RANGES = new WeakMap<RoomPicture, readonly [number, number]>();
+
+/** The luma of the picture's darkest and palest things. */
+function rangeOf(room: RoomPicture): readonly [number, number] {
+  const known = RANGES.get(room);
+  if (known) return known;
+  const all: number[] = [];
+  for (let i = 0; i < room.data.length; i += 4) all.push(lumaOf(room.data[i]!, room.data[i + 1]!, room.data[i + 2]!));
+  all.sort((a, b) => a - b);
+  const at = (share: number): number => all[Math.min(all.length - 1, Math.floor(share * all.length))] ?? 0;
+  const range = [at(RANGE[0]), at(RANGE[1])] as const;
+  RANGES.set(room, range);
+  return range;
+}
+
+/** The colour a thing of the room has by lamp light: `t` 0 for its darkest, 1 for its palest. */
+export function lampStep(t: number, lamp: readonly [number, number, number]): [number, number, number] {
+  const steps = [...STEPS, lamp];
+  const k = Math.min(1, Math.max(0, t)) * (steps.length - 1);
+  const i = Math.min(steps.length - 2, Math.floor(k));
+  const at = (c: 0 | 1 | 2): number => steps[i]![c] + (steps[i + 1]![c] - steps[i]![c]) * (k - i);
+  return [at(0), at(1), at(2)];
+}
+
+/** `light` at `keep` of its brightness, still in the lamp's steps: a pale board under the lintel goes down to the bars' brown, where the pale colour only made darker turns olive. */
+export function lampDim(light: readonly [number, number, number], keep: number, lamp: readonly [number, number, number]): [number, number, number] {
+  const want = lumaOf(...light) * keep;
+  const steps = [...STEPS, lamp];
+  const [r, g, b] = steps[0]!;
+  const low = lumaOf(r, g, b);
+  if (want <= low) return [(r * want) / low, (g * want) / low, (b * want) / low];
+  for (let i = 1; i < steps.length; i++) {
+    const a = lumaOf(...steps[i - 1]!);
+    const z = lumaOf(...steps[i]!);
+    if (want <= z) return lampStep((i - 1 + (want - a) / (z - a)) / (steps.length - 1), lamp);
+  }
+  return [...lamp];
+}
 
 /**
  * How much of the sill's light lies on the floor row `r` (0 at the sill, up to FLOOR_DEPTH - 1) at column `x` of a box `w` wide: 0 outside the strip, which is widest at the sill and
@@ -184,8 +231,8 @@ export function insideAt(inside: readonly [number, number, number], x: number, y
 }
 
 /**
- * The warm light of a lit room, as an unlit image over the freed part of the opening (the manager, 19.12: at night with the house's window lit the room itself is lit, warm and even,
- * brightest by the shelf and the middle, a little spilling over the sill; with the window dark the room is dark). The image's alpha (0-255): ROOM_BASE everywhere in the opening, rising
+ * The warm light of a lit room, as an unlit image over the freed part of the opening (the manager, 19.12: at night with the house's window lit the room itself is lit, warm,
+ * its colours darker toward the lintel, a little spilling over the sill; with the window dark the room is dark). The image's alpha (0-255): ROOM_BASE everywhere in the opening, rising
  * to ROOM_PEAK in the middle (an ellipse), the far jamb's REVEAL_COLS columns at ROOM_JAMB of that, and SPILL_UPPER / SPILL_LOWER on the two threshold rows. ROOM_PEAK stays under GLOW_FLOOR, so
  * the room is never brighter than the lit window beside the door.
  */
@@ -204,8 +251,8 @@ export const GLOW_TOP = 14;
 export const GLOW_WALL = 90;
 
 /**
- * One frame of the room's glow (RGBA, w x h, the lamp's colour `lamp`): clear over the leaf; over the freed columns an alpha as above, in the lamp's colour weighted by the picture's own luma
- * (a joint or a dark tile stays darker, never past the lamp's colour). Without a picture, the older glow of the plain depth.
+ * One frame of the room's glow (RGBA, w x h, the lamp's colour `lamp`): clear over the leaf; over the freed columns an alpha as above, in the lit window's steps by the picture's own luma
+ * (`lampStep`: a joint or a dark tile stays darker, never past the lamp's colour), darker toward the lintel. Without a picture, the older glow of the plain depth.
  */
 export function glowFrame(w: number, h: number, frame: number, lamp: readonly [number, number, number], hinge: 'l' | 'r', room?: RoomPicture): Uint8ClampedArray {
   const out = new Uint8ClampedArray(w * h * 4);
@@ -213,14 +260,16 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
   if (room) {
     const ow = Math.min(room.w, w);
     const oh = h - SILL_ROWS;
+    const [lo, hi] = rangeOf(room);
     for (let y = 0; y < h; y++) {
+      const fall = LAMP_TOP + (1 - LAMP_TOP) * Math.min(1, y / Math.max(1, room.wall));
       for (let x = 0; x < w; x++) {
         const from = hinge === 'l' ? x : w - 1 - x;
         if (from < lw) continue;
         const far = hinge === 'l' ? w - 1 - x : x;
         const o = (y * w + x) * 4;
         let a: number;
-        let lu = 1;
+        let light: readonly [number, number, number] = lamp;
         if (y >= oh) a = y === oh ? SPILL_UPPER : SPILL_LOWER;
         else {
           const cell = roomCell(room, x, y, w, h, hinge);
@@ -230,11 +279,11 @@ export function glowFrame(w: number, h: number, frame: number, lamp: readonly [n
           const bump = Math.max(0, 1 - (dx * dx + dy * dy));
           a = ROOM_BASE + (ROOM_PEAK - ROOM_BASE) * bump;
           if (far < REVEAL_COLS) a *= ROOM_JAMB;
-          lu = Math.min(1, Math.max(LAMP_MIN, Math.pow((0.3 * cell.px[0] + 0.59 * cell.px[1] + 0.11 * cell.px[2]) / LAMP_REF, LAMP_GAMMA)));
+          light = lampDim(lampStep((lumaOf(...cell.px) - lo) / Math.max(1, hi - lo), lamp), fall, lamp);
         }
-        out[o] = Math.round(lamp[0] * lu);
-        out[o + 1] = Math.round(lamp[1] * lu);
-        out[o + 2] = Math.round(lamp[2] * lu);
+        out[o] = Math.round(light[0]);
+        out[o + 1] = Math.round(light[1]);
+        out[o + 2] = Math.round(light[2]);
         out[o + 3] = Math.round(a);
       }
     }

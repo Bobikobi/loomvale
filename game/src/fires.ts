@@ -7,6 +7,7 @@ import {
   OWN_FIRE,
   type Bundle,
   burnsAsWood,
+  campBuilt,
   fireBurns,
   fireEmbersAt,
   fireOf,
@@ -32,10 +33,25 @@ export function fireName(id: string): string {
 /** The camp part whose logs and time build the player's own fire: the kernel's `kindle` reads its inputs (NEXT 21 a). */
 const KINDLE_FROM = 'core/campfire';
 
+/**
+ * How many of an item the bag holds that a fire may take: while an open task asks for the campfire, the logs it is built from are the task's,
+ * so neither button offers to burn them (a player who took what was offered fell back to 0/2). The kernel burns them when it is asked to.
+ */
+function spare(b: Bundle, s: PublicState, item: string): number {
+  const held = s.player.bag[item] ?? 0;
+  const need = b.camps[KINDLE_FROM]?.inputs.find((input) => input.item === item)?.qty ?? 0;
+  if (held === 0 || need === 0) return held;
+  for (const id in s.player.quests) {
+    if (s.player.quests[id] !== 'active' || !b.quests[id]?.steps.some((st) => st.kind === 'build' && st.camp === KINDLE_FROM)) continue;
+    return campBuilt(b, s, KINDLE_FROM) ? held : held - need;
+  }
+  return held;
+}
+
 /** Whether the bag holds what kindling takes, so the Build a fire button has a place (the kernel keeps the logs on a refusal). */
 export function holdsKindling(b: Bundle, s: PublicState): boolean {
   const camp = b.camps[KINDLE_FROM];
-  return camp !== undefined && camp.inputs.every((input) => (s.player.bag[input.item] ?? 0) >= input.qty);
+  return camp !== undefined && camp.inputs.every((input) => spare(b, s, input.item) >= input.qty);
 }
 
 /**
@@ -55,11 +71,11 @@ export function fireStage(b: Bundle, s: PublicState, id: string, tick: number): 
   return tick < fireEmbersAt(b, s, id, fire) ? 'low' : 'embers';
 }
 
-/** The wood a Feed sends: a log when the bag holds one, else the first wood item in the bag; undefined with no wood. */
+/** The wood a Feed sends: a log when the bag holds one to spare, else the first wood item in the bag; undefined with no wood. */
 export function woodToFeed(b: Bundle, s: PublicState): string | undefined {
   const bag = s.player.bag;
-  if ((bag['core/log'] ?? 0) > 0 && burnsAsWood(b, 'core/log')) return 'core/log';
-  return Object.keys(bag).find((id) => (bag[id] ?? 0) > 0 && burnsAsWood(b, id));
+  if (spare(b, s, 'core/log') > 0 && burnsAsWood(b, 'core/log')) return 'core/log';
+  return Object.keys(bag).find((id) => spare(b, s, id) > 0 && burnsAsWood(b, id));
 }
 
 /** The game ticks of `fire.warn_min` game minutes: how long before a fire goes out its warning opens and its flame dims. */
@@ -225,6 +241,31 @@ export const FIRE_SHARE = 51 / 64;
 
 /** How far over the ring's foot each part of a fire starts, in world units (4 art px). */
 export const FIRE_RISE = { flame: 3 * FIRE_SHARE, light: 4 * FIRE_SHARE, sparks: 6 * FIRE_SHARE, pop: 7 * FIRE_SHARE, smoke: 12 * FIRE_SHARE } as const;
+
+/**
+ * A fire drawn as its own piece in place of the ring (#1602), keyed by the map prop's sprite, which is the cold piece: burning, it wears `base` and its drawn `flames` stand in it.
+ * World units. `dx`, `dy` move the piece's foot from the tile's bottom middle; `flame` and `rise` are over that foot.
+ */
+export interface FireLook {
+  base: string;
+  flames: readonly string[];
+  dx: number;
+  dy: number;
+  flame: number;
+  rise: { light: number; sparks: number; pop: number; smoke: number };
+}
+
+export const FIRE_LOOKS: Readonly<Record<string, FireLook>> = {
+  // the town's basket (the owner, 21.12): its foot stands where the painted well's did
+  'core/base-kit:props/town_fire_low_cold': {
+    base: 'core/base-kit:props/town_fire_low_base',
+    flames: ['a', 'b', 'c'].map((n) => `core/base-kit:props/flame_licking_${n}`),
+    dx: 0.75,
+    dy: -6.5,
+    flame: 10.2,
+    rise: { light: 10.5, sparks: 14.8, pop: 15.8, smoke: 17.8 },
+  },
+};
 
 /** Where each part of a fire stands for a tile: the base is the tile's bottom edge, and every part keeps its depth with it. */
 export interface FireSpot {

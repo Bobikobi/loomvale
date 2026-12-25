@@ -4,7 +4,7 @@ import { BushMesh, layoutMesh, meshGeometry, paintMesh, stripWidth, leanMesh, ty
 import { CLUMP_BLEED, CLUMP_LEAN, clumpMasks, cutClumps, shiftWeight, type ClumpBush } from '../src/painted-clumps.js';
 import { leanCopy } from '../src/painted-wind.js';
 import { PaintedMount, type Lit } from '../src/painted';
-import { shadeTint } from '../src/painted-table.js';
+import { leafShadeTint } from '../src/painted-table.js';
 
 // painted.ts is driven below with plain objects in place of a scene: Phaser itself is not loaded
 vi.mock('phaser', () => {
@@ -178,7 +178,7 @@ function fakes() {
   const b = bushOf(44, 30, 2);
   const sheet = sheetOf([b]);
   const g = meshGeometry(b, sheet.at[0]!, sheet.wide, sheet.high);
-  return { mesh, spr, g, make: () => new BushMesh(mesh, spr, 4, g, 44, 30) };
+  return { mesh, spr, g, make: (seeing = false) => new BushMesh(mesh, spr, 4, g, 44, 30, seeing) };
 }
 
 describe('the mesh follows the sprite', () => {
@@ -217,6 +217,16 @@ describe('the mesh follows the sprite', () => {
     expect(spr.cameraFilter & 4).toBe(4);
     expect(m.drawn).toBe(true);
   });
+  test('a mesh that comes in while the mask is already on the sprite stays hidden until the mask goes: she stood behind the bush before its wind came', () => {
+    const { mesh, spr, make } = fakes();
+    const m = make(true);
+    m.setReach(true);
+    expect(mesh.visible).toBe(false);
+    expect(spr.cameraFilter & 4).toBe(0);
+    m.setSee(false);
+    expect(mesh.visible).toBe(true);
+    expect(spr.cameraFilter & 4).toBe(4);
+  });
   test("tint, alpha and depth are the sprite's", () => {
     const { mesh, make } = fakes();
     const m = make();
@@ -252,7 +262,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
       sunWeather: 1,
       pieceAlpha: new Map([[0, new Uint8Array(1)]]),
       tiles: {},
-      footShade: { at: () => [1] },
+      shadeShare: { set: () => undefined, shown: [1] },
       massOf: () => false,
       alphaAt: () => 255,
       meshes: new Map([[spr, m]]),
@@ -266,7 +276,7 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
     expect(spr.tintTopLeft).not.toBe(0xffffff);
     expect(mesh.tint).toBe(spr.tintTopLeft);
     // the sprite's own rule: one share of the shadow, times the sun's weight, times 0.85, as a packed colour
-    const want = shadeTint(l, 1 - 0.8 * 0.85).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255));
+    const want = leafShadeTint(l, 1 - 0.8 * 0.85).map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255));
     expect(mesh.tint).toBe((want[0]! << 16) | (want[1]! << 8) | want[2]!);
   });
   test('the tint changes after the mesh is on (the hour moves): the mesh follows the sprite', () => {
@@ -284,10 +294,42 @@ describe('painted.ts hands the sprite\'s settings to the mesh', () => {
   });
   test('the hearth\'s alpha reaches the mesh', () => {
     const { mesh, spr, self } = mount();
-    Object.assign(self, { baseMode: true, rests: { hearth: { pieces: ['fire'] } }, pictureIds: { pieces: { '0': 'fire' } }, spriteObj: [{ i: 0 }] });
+    Object.assign(self, { baseMode: true, cleared: new Set<string>(), rests: { hearth: { pieces: ['fire'] } }, pictureIds: { pieces: { '0': 'fire' } }, spriteObj: [{ i: 0 }] });
     self.hearthBuilt(true);
     expect([spr.alpha, mesh.alpha]).toEqual([0, 0]);
     self.hearthBuilt(false);
     expect([spr.alpha, mesh.alpha]).toEqual([1, 1]);
+  });
+});
+
+/** the counter gate and the pixel compare hold the wind: what they count is then a player's frame only if a bush out of view is not drawn */
+describe('with the wind held a bush mesh is drawn only near the view, as in play', () => {
+  function held() {
+    const near = fakes();
+    const far = fakes();
+    const a = near.make();
+    const b = far.make();
+    const view = { x: 0, y: 0, right: 240, bottom: 135 };
+    const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
+      hold: new Set(['wind']),
+      world: { cameras: { main: { worldView: view } } },
+      leaners: [{ box: [100, 50, 110, 60], mesh: a }, { box: [600, 50, 610, 60], mesh: b }, { box: [100, 50, 110, 60] }],
+    });
+    return { near, far, view, self: self as unknown as { stepWind(time: number): void } };
+  }
+  test('the bush in view is its mesh, the one far off is not submitted and its sprite keeps the camera', () => {
+    const { near, far, self } = held();
+    self.stepWind(0);
+    expect(near.mesh.visible).toBe(true);
+    expect(far.mesh.visible).toBe(false);
+    expect(far.spr.cameraFilter & 4).toBe(0);
+  });
+  test('the camera moves: the two change places', () => {
+    const { near, far, view, self } = held();
+    self.stepWind(0);
+    Object.assign(view, { x: 500, right: 740 });
+    self.stepWind(16);
+    expect(near.mesh.visible).toBe(false);
+    expect(far.mesh.visible).toBe(true);
   });
 });

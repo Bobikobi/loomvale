@@ -104,25 +104,26 @@ export function shadeBoxAt(footX: number, footY: number, width: number, sun: Cro
  */
 export async function readWoods(base: string, off = false): Promise<WoodsLoad | undefined> {
   if (off) return undefined;
+  const lost = (why: string): undefined => void console.warn(`painted: the woods did not load, the land has no trees of its own (${why})`);
   try {
     const res = await fetch(`${base}/woods.json`);
-    if (!res.ok) return undefined;
+    if (!res.ok) return res.status === 404 ? undefined : lost(`woods.json answered ${res.status}`);
     const data = (await res.json()) as WoodsData;
     const png = await fetch(`${base}/woods.png`);
-    if (!png.ok) return undefined;
+    if (!png.ok) return lost(`woods.png answered ${png.status}`);
     const sheet = await canvasOf(await png.blob());
     // its normal map, when there is one: without it the trees stand as they did
     const normal = await fetch(`${base}/woods_n.png`)
       .then(async (nrm) => (nrm.ok ? canvasOf(await nrm.blob()) : undefined))
       .catch(() => undefined);
     return { data, sheet, normal: normal && normal.width === sheet.width && normal.height === sheet.height ? normal : undefined };
-  } catch {
-    return undefined;
+  } catch (e) {
+    return lost(String(e));
   }
 }
 
 /** A picture drawn onto a canvas of its size. */
-async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
+export async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas');
   c.width = bmp.width;
@@ -134,9 +135,23 @@ async function canvasOf(blob: Blob): Promise<HTMLCanvasElement> {
 
 type Host = Phaser.Scene & { noCast: Set<Phaser.GameObjects.GameObject> };
 
+/** How long a crown's shade takes to go or to come, ms, and how long it stays whole after the axe's last blow: the two end with the felled crown, which falls, lies and fades (world.ts `fall`: 520, 400 and 350 ms). */
+const CROWN_FADE_MS = 1000;
+const CROWN_STAYS_MS = 270;
+
+/** A crown's soft shade. A kit tree's own (`of`) is there while the tree has its crown: `whole` is its share, held over 1 for the time it stays after the last blow. */
+interface CrownShade {
+  im: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  width: number;
+  whole: number;
+  of?: { piece: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; crowned: (key: string) => boolean; key: string; has: boolean };
+}
+
 export class PaintedWoods {
   readonly sprites: Phaser.GameObjects.Sprite[] = [];
-  private readonly shades: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }[] = [];
+  private readonly shades: CrownShade[] = [];
   private sun: CrownSun = CROWN_NOON;
   private ref: CrownSun = CROWN_NOON;
   private readonly feetOf: WoodsTree[] = [];
@@ -180,6 +195,14 @@ export class PaintedWoods {
     }
   }
 
+  /** Each tree's box in scene px and its alpha, for what lies round them (the valley's mist). */
+  boxes(): { x: number; y: number; w: number; h: number; a: Uint8Array }[] {
+    return this.sprites.map((s, k) => {
+      const t = this.feetOf[k]!;
+      return { x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, a: this.alphas.get(s)!.a };
+    });
+  }
+
   /** The plate's own trees that take the shade under their crowns too (the scene's objects, by index). */
   shadePlate(objects: readonly { i: number; fx: number; fy: number; w: number }[], x: number, y: number): void {
     const world = this.world;
@@ -190,12 +213,12 @@ export class PaintedWoods {
     }
   }
 
-  /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. */
-  shadeKit(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+  /** A kit oak (a prop of the game's own) takes the same shade: its bounds give the crown. `crowned` says of a drawing whether it has one: felled, the tree is a stump and then a young tree, and has no such shade until it stands grown again. */
+  shadeKit(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, crowned: (key: string) => boolean): void {
     const world = this.world;
     if (!world) return;
     const b = o.getBounds();
-    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85);
+    this.shade(world, b.centerX, b.bottom - 0.5, b.width * 0.85).of = { piece: o, crowned, key: o.texture.key, has: true };
   }
 
   /** A kit standing stone's seat (owner 19.12, public #1553: it looks pasted on): the same soft shade under its foot, 1.8 times as wide as the stone (SEAT_WIDTH), so the grass about its foot is darker like the plate's own rocks'. */
@@ -218,9 +241,33 @@ export class PaintedWoods {
     }
   }
 
+  private standing = false;
+
+  /** A game is shown on this land: the next frame takes every kit tree as it stands, so a tree felled before this visit shows no shade that goes. */
+  crownsStand(): void {
+    this.standing = true;
+  }
+
+  /** One frame of the kit trees' shades: each goes as its felled crown goes and comes back when the tree stands grown. `fade` lays the share, so it runs after this. */
+  stepCrowns(delta: number): void {
+    const stays = 1 + CROWN_STAYS_MS / CROWN_FADE_MS;
+    for (const q of this.shades) {
+      const of = q.of;
+      if (!of?.piece.active) continue;
+      const key = of.piece.texture.key;
+      if (key !== of.key) {
+        of.key = key;
+        of.has = of.crowned(key);
+      }
+      if (this.standing) q.whole = of.has ? stays : 0;
+      else if (of.has ? q.whole < stays : q.whole > 0) q.whole = Math.max(0, Math.min(stays, q.whole + (of.has ? delta : -delta) / CROWN_FADE_MS));
+    }
+    this.standing = false;
+  }
+
   /** Each crown's shade fades by the share of the sun a cloud takes away where it lies (`at` reads a world point: 0 in the open sun, up to the lift under the cloud's heart); null puts them all back. */
   fade(at: ((x: number, y: number) => number) | null): void {
-    for (const q of this.shades) q.im.setAlpha(at ? 1 - at(q.im.x, q.im.y) : 1);
+    for (const q of this.shades) q.im.setAlpha(Math.min(1, q.whole) * (at && q.whole > 0 ? 1 - at(q.im.x, q.im.y) : 1));
   }
 
   /**
@@ -261,15 +308,16 @@ export class PaintedWoods {
     });
   }
 
-  private shade(world: Host, wx: number, wy: number, width: number): void {
+  private shade(world: Host, wx: number, wy: number, width: number): CrownShade {
     const im = world.add.image(wx, wy, SHADE_KEY).setDepth(SHADE_DEPTH).setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(this.tint).setVisible(this.on);
     world.noCast.add(im);
-    const q = { im, x: wx, y: wy, width };
+    const q: CrownShade = { im, x: wx, y: wy, width, whole: 1 + CROWN_STAYS_MS / CROWN_FADE_MS };
     this.place(q);
     this.shades.push(q);
+    return q;
   }
 
-  private place(q: { im: Phaser.GameObjects.Image; x: number; y: number; width: number }): void {
+  private place(q: CrownShade): void {
     const b = shadeBoxAt(q.x, q.y, q.width, this.sun, this.ref);
     q.im.setPosition(b.x, b.y).setDisplaySize(b.w, b.h).setRotation(b.rot);
   }

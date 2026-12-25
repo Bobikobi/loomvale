@@ -15,6 +15,11 @@ const ARCH = 'core/the-night-arch';
 const LONG_NIGHT = 'core/the-long-night';
 
 describe('the tracked task', () => {
+  test('the first fire says where it is built: another ring of stones lies in sight by the bridge, and nothing can be built there', () => {
+    const line = questSteps(bundle, newState(bundle, 1), 'core/first-fire')[0]!.text;
+    expect(line).toBe('Log 0/2 - then build a Campfire in the clearing south of the bridge road, by the two carved posts');
+  });
+
   test('reads the same after a save and in a replay: it follows a rule, not the order the tasks were taken in', () => {
     const log: { a: Action; tick: number }[] = [];
     let s = newState(bundle, 1);

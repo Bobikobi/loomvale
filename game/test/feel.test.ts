@@ -17,6 +17,8 @@ import {
   squash,
   swingPhase,
   walkBob,
+  BobEnds,
+  bobGait,
   jogBobAt,
 } from '../src/feel';
 
@@ -228,5 +230,65 @@ describe('jogBobAt (walk-feel-mends)', () => {
     expect(jogBobAt(false, true, 25, PT, rows, 0.75)).toBe(0);
     expect(at(25, [40, 34, 36, 40, 38], 0.75)).toBe(0);
     expect(jogBobAt(true, true, 25, PT, [30], 0.75)).toBe(0);
+  });
+});
+
+describe("BobEnds: the jog's lift runs out at a stop (fix desk #40)", () => {
+  const rows = [31, 31, 30, 31, 31];
+  const PT = 10;
+  const lift = (walked: number) => jogBobAt(true, true, walked, PT, rows, 0.75);
+  /** A jog of 30 frames that ends `walked` art px in, and 10 frames of standing; the lift drawn in each frame. */
+  const stopAt = (walked: number, pace: number) => {
+    const ends = new BobEnds();
+    const jog = Array.from({ length: 30 }, (_, i) => ends.at(i, 'jog', lift(walked - (29 - i) * pace)));
+    return { jog, still: Array.from({ length: 10 }, (_, i) => ends.at(30 + i, '', 0)) };
+  };
+
+  test('at every point of the bob no frame of a stop moves the body more than 1 art px, and it rests within 4 frames', () => {
+    let top = 0;
+    for (let walked = 100; walked < 150; walked++) {
+      const { jog, still } = stopAt(walked, 3);
+      top = Math.min(top, jog.at(-1)!);
+      [jog.at(-1)!, ...still].reduce((a, b) => (expect(Math.abs(b - a)).toBeLessThanOrEqual(1), b));
+      expect(still.slice(3).every((v) => v === 0)).toBe(true);
+    }
+    expect(top).toBe(-FEEL.jogBob);
+  });
+
+  test('a start comes in the same way, and the running bob is then the sheet\'s own', () => {
+    for (let from = 0; from < 50; from++) {
+      const ends = new BobEnds();
+      ends.at(0, '', 0);
+      const jog = Array.from({ length: 20 }, (_, i) => ends.at(1 + i, 'jog', lift(from + i)));
+      // the bob itself moves up to 1 art px at this pace, and the end of the start at most 1 more
+      expect(Math.abs(jog[0]!)).toBeLessThanOrEqual(FEEL.jogBob - 1);
+      jog.reduce((a, b) => (expect(Math.abs(b - a)).toBeLessThanOrEqual(2), b));
+      jog.slice(4).forEach((v, i) => expect(v).toBe(lift(from + i + 4)));
+    }
+  });
+
+  test('asked twice in one frame, with the sheet before the change and after it, it moves once', () => {
+    const ends = new BobEnds();
+    for (let i = 0; i < 6; i++) ends.at(i, 'jog', -4);
+    expect(ends.at(6, 'jog', -4)).toBe(-4);
+    expect(ends.at(6, '', 0)).toBe(-3);
+    expect(ends.at(6, '', 0)).toBe(-3);
+    expect(ends.at(7, '', 0)).toBe(-2);
+    // a standing figure is not drawn anew each frame: it is asked for until nothing is left
+    let frame = 8;
+    while (ends.running) ends.at(frame++, '', 0);
+    expect(frame).toBe(10);
+    expect(ends.at(frame, '', 0)).toBe(0);
+  });
+
+  test('a gait that borrows the jog sheet without its bob, and a stop from any other sheet, run the lift out too', () => {
+    for (const [from, to] of [
+      [bobGait(true, 'walk', 'elf_jog'), bobGait(true, 'slow_walk', 'elf_jog')],
+      [bobGait(true, 'walk', 'stride_sheet'), bobGait(false, 'still', 'idle')],
+    ] as const) {
+      const ends = new BobEnds();
+      for (let i = 0; i < 6; i++) ends.at(i, from, -4);
+      expect([0, 1, 2, 3].map((i) => ends.at(6 + i, to, 0) + 0)).toEqual([-3, -2, -1, 0]);
+    }
   });
 });

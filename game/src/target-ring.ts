@@ -62,7 +62,7 @@ export function lattice(corners: number = RING.corners, inner: number = RING.inn
 export const ringDepth = (cy: number, wide: number): number => cy - (wide * SQUASH) / 2;
 
 /** What may hide the ring and lets it show through: a plant or a placed thing of the land taller than the knee. A body never does. */
-const PLANT = /props\/(reeds|herb_plant|bush|fig_bush|fern|tree|young_tree)|painted:(objects|wind)@/;
+const PLANT = /props\/(reeds|herb_plant|bush|fig_tree|fern|tree|young_tree)|painted:(objects|wind)@/;
 /** the knee of the figure, world px (19 of the native 67 art px, at the body's 50/67: 14.2 art px) */
 export const KNEE = (19 * BODY_ART_PX) / 4;
 /** the strength of the line that shows through */

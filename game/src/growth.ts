@@ -5,29 +5,31 @@
  * without a scene.
  */
 import type { Bundle } from '@game/kernel';
+import { emptyOf } from './nodedrawing';
 
-type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_empty' | 'growth' | 'solid' | 'respawn_ms'>;
+type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more' | 'sprite_empty' | 'sprite_empty_more' | 'growth' | 'solid' | 'respawn_ms'>;
 
 export interface NodeLook {
   sprite: string;
   alpha: number;
-  /** drawn on the ground, under the player, because the way over it is open */
+  /** gathered, and the way over it open: no trunk to walk round (kit-feet.ts), and the 3D view lays its picture on the ground. How it sorts is prop-depth.ts's, not this. */
   flat: boolean;
 }
 
 /** The stage a node that is not yet ready shows, `left` ms before it is: the bare ground first, the young stages as it grows. `standing`: the drawing it wears when it stands (nodedrawing.ts `drawingAt`). */
 export function growthSprite(r: NodeArt, left: number, standing = r.sprite): string {
-  if (!r.sprite_empty) return standing;
-  const stages = [r.sprite_empty, ...(r.growth ?? [])];
+  const empty = emptyOf(r, standing);
+  if (!empty) return standing;
+  const stages = [empty, ...(r.growth ?? [])];
   const span = Math.max(1, r.respawn_ms);
   const grown = Math.min(span, Math.max(0, span - left));
   return stages[Math.min(stages.length - 1, Math.floor((grown * stages.length) / span))]!;
 }
 
 /**
- * What a node shows `left` ms before it is ready (0 or less: it is). A gathered node lies flat and
- * faded, since the way over it is open; a solid one, a tree, stays upright at every stage because
- * it stays in the way. `standing` is the drawing it wears at its place (nodedrawing.ts `drawingAt`), its first one when left out.
+ * What a node shows `left` ms before it is ready (0 or less: it is). A gathered node is faded and
+ * `flat`, since the way over it is open; a solid one, a tree, keeps its full colour at every stage
+ * because it stays in the way. `standing` is the drawing it wears at its place (nodedrawing.ts `drawingAt`), its first one when left out.
  */
 export function nodeLook(r: NodeArt, left: number, standing = r.sprite): NodeLook {
   if (left <= 0) return { sprite: standing, alpha: 1, flat: false };

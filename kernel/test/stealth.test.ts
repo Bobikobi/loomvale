@@ -136,6 +136,19 @@ describe('a predator round', () => {
     expect(sees(b, hazard, DUSK, [13, 24], 'run')).toBe(true);
   });
 
+  test('a jump that keeps her run is heard as a run where it lands, a hop of one tile as a walk', () => {
+    const b = world([wolf()]);
+    // open ground along the wolf's row, over the stream there
+    b.map.ground[22] = b.map.ground[22]!.slice(0, 6) + '.'.repeat(13) + b.map.ground[22]!.slice(19);
+    const lands = (from: Tile) => {
+      const r = step(b, place(begin(b), from, DUSK), { t: 'jump', at: [14, 22] }, DUSK);
+      if (!r.ok) throw new Error(r.error);
+      return r.events.some((e) => e.e === 'seen');
+    };
+    expect(lands([16, 22])).toBe(true);
+    expect(lands([15, 22])).toBe(false);
+  });
+
   test('a sneaking step 4 tiles off is not seen, the same step walked is', () => {
     const b = world([wolf()]);
     const at = place(begin(b), [12, 22], DUSK);

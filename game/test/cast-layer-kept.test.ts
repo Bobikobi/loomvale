@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CastLayer, type Caster } from '../src/cast-layer';
 import { SUN_TODAY, footRows, sunAt, sunKey, type Shadow, type Sun } from '../src/cast';
 import { daySun } from '../src/day-light';
+import { wearsBodyLight } from '../src/light';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -19,7 +20,7 @@ const chain = (): unknown => {
 };
 
 type Name = 'under' | 'standing';
-interface Drawn { x: number; y: number; shadow: Shadow }
+interface Drawn { x: number; y: number; drop: number; shadow: Shadow }
 interface Rig {
   casters: Caster[];
   multiply: { tint: number; blur: number } | undefined;
@@ -62,7 +63,7 @@ function rig(casters: Caster[]): Rig {
       const [x, y] = [i % f.cutWidth, Math.floor(i / f.cutWidth)];
       return f.name !== 'empty' && y < f.cutHeight - 3 && Math.abs(x - f.cutWidth / 2) < 4 + ((y + Number(f.name) * 5) % 9) ? 1 : 0;
     }),
-    paint: (p: { name: Name }, draws: readonly Drawn[]) => paints.push({ name: p.name, draws: draws.map((d) => ({ x: d.x, y: d.y, shadow: d.shadow })) }),
+    paint: (p: { name: Name }, draws: readonly Drawn[]) => paints.push({ name: p.name, draws: draws.map((d) => ({ x: d.x, y: d.y, drop: d.drop, shadow: d.shadow })) }),
   });
   return l;
 }
@@ -105,12 +106,27 @@ function oldRule(l: Rig, minute: number): Record<Name, { sig: string; draws: Dra
     const shadow = l.shadowFor(maskKey, f, DENSITY, img.flipX, sun, `${own}${shear}`, rest);
     if (!shadow || (shadow.spans.length === 0 && shadow.contact.length === 0)) continue;
     const x = Math.round((left - ox) * DENSITY);
-    const y = footRows(Math.round((feet - oy) * DENSITY), shadow).shadow + (l.multiply && rest === 'standing' ? Math.trunc(h * DENSITY * 0.03) : 0);
-    out[c.layer].draws.push({ x, y, shadow });
-    out[c.layer].sig += `|${maskKey}${img.flipX ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}`;
+    const y = footRows(Math.round((feet - oy) * DENSITY), shadow).shadow;
+    const drop = l.multiply && rest === 'standing' ? Math.trunc(h * DENSITY * 0.03) : 0;
+    out[c.layer].draws.push({ x, y, drop, shadow });
+    out[c.layer].sig += `|${maskKey}${img.flipX ? '~' : ''}${own}${rest === 'standing' ? '' : `:${rest}`}@${x},${y}+${drop}`;
   }
   return out;
 }
+
+describe('where a caster\'s night light is looked up', () => {
+  it('hers at her place, whether a gait\'s ground is set or not, so her shadow does not turn as she starts or stops', () => {
+    const [her] = land();
+    const asked: [number, number][] = [];
+    Object.assign(her!, { enabled: true, suns: (x: number, y: number) => { asked.push([x, y]); return []; } });
+    Object.assign(her!.image, { x: 100, y: 60, visible: true, alpha: 1 });
+    const l = rig([her!]);
+    l.update(1400);
+    her!.ground = [100, 74];
+    l.update(1400);
+    expect(asked).toEqual([[100, 60], [100, 60]]);
+  });
+});
 
 describe('a standing caster\'s draw is kept while its numbers stand', () => {
   it('paints the same planes on the same frames with the same draws as a key built anew each frame, over a walk by day and by night', () => {
@@ -177,5 +193,67 @@ describe('a standing caster\'s draw is kept while its numbers stand', () => {
     expect(l.paints.map((p) => p.name)).toEqual(['under', 'standing']);
     l.update(600);
     expect(l.paints).toHaveLength(2);
+  });
+
+  it('a caster taken out leaves no shadow behind, and only the planes that showed it are painted again', () => {
+    const l = rig(land()) as Rig & { remove(image: unknown): void };
+    l.update(600);
+    const gone = l.casters.find((c) => c.layer === 'standing' && c.laid)!;
+    const before = l.paints.find((p) => p.name === 'standing')!.draws.length;
+    l.paints.length = 0;
+    l.remove(gone.image);
+    l.remove(gone.image);
+    expect(l.casters).not.toContain(gone);
+    l.update(600);
+    expect(l.paints.map((p) => [p.name, p.draws.length])).toEqual([['standing', before - 1]]);
+    l.update(600);
+    expect(l.paints).toHaveLength(1);
+  });
+
+  it('a picture shown at a share of its size casts at that share, from the same foot', () => {
+    const one = land().find((c) => c.layer === 'standing' && c.rest === 'standing')!;
+    Object.assign(one.image, { x: 120, y: 80 });
+    const [whole, small] = [rig([{ ...one }]), rig([{ ...one, share: 0.5 }])];
+    const box = (l: Rig): { w: number; foot: number } => {
+      l.update(600);
+      const d = l.paints.flatMap((p) => p.draws)[0]!;
+      const low = Math.max(...d.shadow.spans.map((s) => s.y));
+      const row = d.shadow.spans.filter((s) => s.y === low);
+      return { w: Math.max(...row.map((s) => s.x + s.w)) - Math.min(...row.map((s) => s.x)), foot: d.y };
+    };
+    const [a, b] = [box(whole), box(small)];
+    expect(b.w).toBeLessThan(a.w * 0.7);
+    expect(b.w).toBeGreaterThan(a.w * 0.3);
+    expect(Math.abs(a.foot - b.foot)).toBeLessThanOrEqual(3);
+  });
+});
+
+/** STYLE 4's body light is a flat copy of a person that takes no light: right in the pixel world, a daylight edge round a night-dark body on a painted land (Maru at 22:00) */
+describe('a townsperson\'s body light', () => {
+  it.each([['noon', 720, 0], ['17:00', 1020, 1], ['22:00, in reach of the rig\'s lamp', 1320, 1]] as const)('at %s: laid in the pixel world as the sun or lamp stands, never made on a painted land', (_name, minute, laid) => {
+    const made: string[] = [];
+    const px = { data: new Uint8ClampedArray(40 * 64 * 4).fill(255), width: 40, height: 64 };
+    const ctx = { drawImage: () => undefined, createImageData: () => ({ data: new Uint8ClampedArray(40 * 64 * 4) }), getImageData: () => px };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    try {
+      for (const painted of [false, true]) {
+        made.length = 0;
+        const texture = { key: 'core/base-kit:chars/maru_idle_front', get: () => frames[0], has: () => false, getSourceImage: () => ({ width: 40, height: 64 }), getFrameNames: () => ['0'] };
+        const image = { visible: true, alpha: 1, x: 60, y: 60, originX: 0.5, originY: 1, scaleX: 1, scaleY: 1, angle: 0, depth: 60, flipX: false, isTinted: false, texture, frame: frames[0], getData: () => undefined };
+        const l = rig([{ image, layer: 'standing', mode: 'rest', enabled: true, body: wearsBodyLight(true, painted), rest: 'standing' } as unknown as Caster]);
+        // the painted land's shadow tint and blur, which the pixel world has none of
+        if (!painted) l.multiply = undefined;
+        Object.assign(l, {
+          bodyTex: new Set(),
+          scene: { cameras: { main: { worldView: l.view } }, game: chain(), add: { image: () => chain() }, textures: { get: () => texture, exists: () => false, createCanvas: (key: string) => (made.push(key), chain()) } },
+        });
+        l.update(minute);
+        expect(made.filter((k) => k.startsWith('body:'))).toHaveLength(painted ? 0 : laid);
+        // its shadow is laid all the same
+        expect(l.paints.flatMap((p) => p.draws)).toHaveLength(1);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

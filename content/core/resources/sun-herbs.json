@@ -9,7 +9,7 @@
     {
       "id": "core/sunleaf",
       "name": "Sunleaf",
-      "description": "Opens from noon until dark, where the mist is thin.",
+      "description": "Opens at noon and shuts at dark.",
       "kind": "material",
       "rarity": "uncommon",
       "class": "plant",
@@ -26,6 +26,7 @@
     "respawn_ms": 60000,
     "count": 2,
     "sprite": "core/base-kit:props/herb_plant",
+    "sprite_hours": "core/base-kit:props/herb_plant_hours",
     "tool": "basket",
     "level": 1,
     "game": "pick",

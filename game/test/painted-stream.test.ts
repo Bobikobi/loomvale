@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { PaintedStream, STREAM, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
+import { PaintedStream, RETRY_MS, STREAM, decodeLayer, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
 
 /** a land of `cols` x `rows` units of 1280 x 896 (20 x 14 cells), six layers each of the unit's size */
 function land(cols: number, rows: number, uw = 1280, uh = 896): StreamUnitMeta[] {
@@ -68,6 +69,49 @@ function rig(units: StreamUnitMeta[], cfg: Partial<StreamConfig> = {}, bands = 0
 
 /** the phone's camera (844 x 390) centred on a point */
 const at = (x: number, y: number) => ({ player: [x, y] as const, view: { x: x - 422, y: y - 195, w: 844, h: 390 } });
+
+describe('a unit narrower than its padded file', () => {
+  // the valley's right column: the unit is 1203 px wide, its ground file 1280, the rest black
+  const file = { width: 1280, height: 896 };
+  const layer: StreamLayerMeta = { name: 'ground', file: 'tiles/ground-1-0.webp', w: 1203, h: 896, bytes: 1 };
+  const make = (b: typeof file, x: number, y: number, w: number, h: number, options?: ImageBitmapOptions) => Promise.resolve({ of: b, x, y, width: w, height: h, turned: options?.imageOrientation === 'flipY' });
+
+  test('its picture is cut to the size of the index, turned over and plain, so every reader spreads the unit\'s own pixels over it', async () => {
+    const pair = await decodeLayer(file, layer, make);
+    expect(pair.map((p) => [p.x, p.y, p.width, p.height, p.turned])).toEqual([[0, 0, 1203, 896, true], [0, 0, 1203, 896, false]]);
+    // a shader's 0 to 1 over the unit: the stream at column 572 was read from column 609 of the whole file
+    const columnAt = (picture: { width: number }): number => ((572.5 / layer.w) * picture.width) | 0;
+    expect(columnAt(file)).toBe(609);
+    for (const p of pair) expect(columnAt(p)).toBe(572);
+  });
+
+  // read off the lands' own files: [index w, h, file w, h] of all 24 layers (the index is scene.json's `tiles`, the one the game reads; tiles/index.json still holds older sheet heights), how far the standing pieces reach on each sheet, and the size of each unit's masks (grass, tone, fog), which are decoded whole: the land of 22.12.2026 and the 50 files that follow it, whose files are not padded
+  const lands = JSON.parse(readFileSync(new URL('fixtures/valley-unit-sizes.json', import.meta.url), 'utf8')) as Record<'today' | 'new', { masks: Record<string, [number, number]>; reach: Record<string, [number, number]>; layers: Record<string, [number, number, number, number]> }>;
+  test.each([['today', 4], ['new', 0]] as const)('on the land "%s" (%i padded files) every layer comes out at its index size with nothing it needs cut off', async (name, padded) => {
+    const { masks, reach, layers } = lands[name];
+    expect(Object.keys(masks)).toHaveLength(12);
+    for (const [key, size] of Object.entries(masks)) expect([key, ...size]).toEqual([key, key.includes('@1,') ? 1203 : 1280, 896]);
+    expect(Object.values(layers).filter(([w, h, fw, fh]) => fw !== w || fh !== h)).toHaveLength(padded);
+    for (const [key, [w, h, fw, fh]] of Object.entries(layers)) {
+      const [layerName, at] = key.split('@') as [string, string];
+      for (const p of await decodeLayer({ width: fw, height: fh }, { w, h }, make)) expect([key, p.width, p.height]).toEqual([key, w, h]);
+      expect(w <= fw && h <= fh, `${key}: the file is smaller than its index`).toBe(true);
+      // a picture of the whole unit is the unit's size (the right column is 1203 px of the land's 2483); a sheet holds its pieces inside the index size
+      if (layerName.startsWith('objects')) expect(w >= reach[at]![0] && h >= reach[at]![1], key).toBe(true);
+      else expect([key, w, h]).toEqual([key, at.startsWith('1,') ? 1203 : 1280, 896]);
+    }
+  });
+
+  test('the scene decodes every layer of every unit that way, the only door the water, the mist and the meadow get their ground through', () => {
+    const scene = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
+    const from = scene.indexOf('this.stream = new PaintedStream<');
+    const port = scene.slice(from, scene.indexOf('upload:', from));
+    expect(port).toMatch(/decode: \(b, layer, unit\) => this\.decodeUnit\(b, layer, unit\),/);
+    const unit = scene.slice(scene.indexOf('private async decodeUnit('), scene.indexOf('/** Whether a unit layer\'s flipped bitmap outlives'));
+    expect(unit).toContain('decodeLayer(src, layer, ');
+    expect(unit).not.toContain('decodeBoth(');
+  });
+});
 
 describe('the painted stream (V5b)', () => {
   test('the standing unit lights first: its three first layers are the first fetched, two at once, and the relief comes after', async () => {
@@ -209,6 +253,36 @@ describe('the painted stream (V5b)', () => {
     expect(r.s.state(layerKey({ ux: 0, uy: 0 }, 'ground'))).toBe('absent');
     await r.settle(at(600, 450), 100);
     expect(r.s.complete()).toBe(true);
+  });
+
+  test('a fetch that keeps failing waits longer each time, and one that lands clears the wait', async () => {
+    const r = rig(land(1, 1), { fetches: 1 });
+    const view = at(600, 450);
+    const failNext = async () => {
+      r.pending.shift()!.fail();
+      await r.flush();
+    };
+    const key = layerKey({ ux: 0, uy: 0 }, 'ground');
+    const asks = () => r.pending.filter((p) => p.url.includes('ground-0-0')).length;
+    r.s.tick(view);
+    await failNext();
+    // the next tick asks for another layer, not for the failed one at once
+    r.s.tick(view);
+    expect(asks()).toBe(0);
+    expect(r.s.state(key)).toBe('absent');
+    r.pending.shift()!.done();
+    await r.flush();
+    r.advance(RETRY_MS);
+    r.s.tick(view);
+    expect(asks()).toBe(1);
+    await failNext();
+    // twice the wait after the second failure
+    r.pending.length = 0;
+    r.advance(RETRY_MS);
+    r.s.tick(view);
+    expect(asks()).toBe(0);
+    await r.settle(view, 200);
+    expect(r.s.state(key)).toBe('resident');
   });
 
   test('a fetch that lands after its unit was evicted is dropped, not uploaded', async () => {

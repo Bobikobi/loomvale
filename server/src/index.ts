@@ -23,7 +23,7 @@ export {
 export { OPENING_PAY_MAX_MG, OPENING_TIME_MAX_MS, openingReason, replayOpening, takeOpening, type Handover, type OpeningCaps, type OpeningCompare, type OpeningRow } from './handover';
 export { databaseUrl, migrate } from './migrate';
 export { cachedCounts, NEW_ACCOUNT_WINDOW_MS, pgAccountCounts, STATS_CACHE_MS, type AccountCounts } from './stats';
-export { createPgStore, insertPlayer, seedColumn, seedOfColumn } from './store-pg';
+export { createPgStore, insertPlayer, openPool, seedColumn, seedOfColumn } from './store-pg';
 export { authFromEnv, BootError, type Auth, type SessionConfig } from './boot';
 export { createSignIn, SWEEP_EVERY_MS as SIGN_IN_SWEEP_MS, type SignIn, type SignInOptions } from './auth/signin';
 export { createPgAuthStore } from './auth/store-pg';

@@ -8,7 +8,7 @@
  * "Height" is the rows the drawing covers on the screen, so a thing seen from above (a fire ring, a pit, a heap) counts the depth of its top as the picture draws it.
  * A drawn variant (`_b`, `_c`, `_d`) takes its base's row, and a node's further drawing (`sprite_more`) its first one's: the callers ask nodedrawing.ts `familyOf` for that name. Read by the cast step (cast-scale.ts), which turns each height into the sprite's density.
  */
-import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX } from '../../../game/src/contact';
+import { BODY_ART_PX, FIGURE_ART_H, KIT_ART_PX, TOWN_PERSON_HANDLES } from '../../../game/src/contact';
 
 /** The figure's height in metres: the person every real height is measured against. */
 export const FIGURE_M = 1.75;
@@ -46,8 +46,15 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/dead_tree': { m: 7, art: 95, pick: '2026-11-30', source: `a dead standing tree; ${TWIN}` },
   'props/young_tree': { m: 2.3, art: 67, source: 'a young tree a few years old' },
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
+  // the pine's stages for the felling: the painting's grown dark pine stands 59 art px, and each stage is smaller than the next (the look lead, 24.12: a young one 0.65 to 0.7 of the grown)
+  'props/young_pine': { m: 1.4, art: 40, source: 'a young pine at the chest' },
+  'props/pine_sapling': { m: 0.9, art: 25, source: 'a pine a few years old, at the hip' },
+  'props/pine_stump': { m: 0.5, art: 14, source: 'a slim pine cut at the knee' },
   // built and raised things
+  'props/town_fire_low_cold': { m: 1.85, art: 52.8, pick: '2026-12-21', source: "the town's fire basket on its legs; the owner's still of 21.12" },
+  'props/town_fire_low_base': { m: 1.83, art: 52.4, pick: '2026-12-21', source: 'the same basket with its coals, at the same factor' },
   'props/lantern_post': { m: 2.7, art: 78, pick: '2026-11-29', source: "a lane's lamp post; the owner's own cut" },
+  'props/lantern_post_stone': { m: 2.7, art: 78, source: "a stone pillar with its fire bowl, as tall as the lane's lamp post (DECISIONS 2026-10-23: about 1.6 characters)" },
   'props/sign': { m: 1.2, art: 32, pick: '2026-11-29', source: "a low signboard on a post; the owner's own cut, kept for a creator's slot sign (SIGN_SPRITE in world.ts)" },
   'props/sign_town': { m: 1.7, art: 48, source: 'the town sign at the entrance, post and arm, drawn as cut (1 sheet px = 1 art px; the same size it had before this table)' },
   'props/sign_town_board': { m: 0.6, art: 17, source: "the town sign's board on its two hooks, on the post's own frame (1 sheet px = 1 art px)" },
@@ -60,8 +67,8 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // bushes: the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big")
   'props/bush_berry': { m: 1.2, art: 36, pick: '2026-12-06', source: 'a berry bush at the waist' },
   'props/bush_empty': { m: 1.2, art: 36, pick: '2026-12-06', source: 'the berry bush, picked' },
-  'props/fig_bush': { m: 1.8, art: 50, source: "a fig grown as a bush, a person's height" },
-  'props/fig_bush_empty': { m: 1.8, art: 50, source: 'the fig bush, picked' },
+  'props/fig_tree': { m: 2.8, art: 80, source: 'a fig kept low for picking, its crown over a head (1 sheet px = 1 art px)' },
+  'props/fig_tree_empty': { m: 2.8, art: 80, source: 'the fig tree, picked' },
   // rocks and heaps
   'props/rock_mossy': { m: 1.1, art: 32, source: 'a boulder at the waist' },
   'props/rock_small': { m: 1, art: 30, source: 'a low boulder' },
@@ -78,7 +85,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/campfire_lit': { m: 0.9, art: 25, flat: { m: 1.8, art: 51 }, source: 'a ring of stones 1.8 m across with its wood and flame, as wide as the painted ring' },
   'props/campfire_unlit': { m: 0.7, art: 19, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
   'props/dig_spot': { m: 0.3, art: 11, source: 'a low mound of turned earth' },
-  'props/hazard_pit': { m: 1.4, art: 40, source: 'a pit a person falls into, the depth of its mouth as seen from above' },
+  'props/hazard_pit': { m: 0.8, art: 23, flat: { m: 1.4, art: 45 }, source: 'a pit a person falls into, its mouth 1.4 m across' },
   // plants
   'props/reeds': { m: 1.8, art: 51, source: 'common reed at the water, a little over a person' },
   'props/grass_tall': { m: 1, art: 31, source: 'meadow grass at the waist' },
@@ -86,6 +93,9 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/flowers': { m: 0.4, art: 19, source: 'meadow flowers' },
   'props/flowers_white': { m: 0.4, art: 22, source: 'meadow flowers; placed nowhere, so it keeps its old picture (the manager, 19.12)' },
   'props/flowers_blue': { m: 0.4, art: 22, source: 'meadow flowers' },
+  // four berries 12 across and 11 deep, three 11 by 10: each stands at one art px a sheet pixel, so the variant has its own row
+  'props/berries_fallen': { m: 0.2, art: 11, source: 'a handful of berries fallen under a bush, the depth of the scatter as seen from above' },
+  'props/berries_fallen_b': { m: 0.2, art: 10, source: 'the same, three berries' },
   'props/mushroom_patch': { m: 0.16, art: 8, source: 'a patch of forest mushrooms, at most 9 (the manager, 19.12)' },
   'props/mushrooms_small': { m: 0.15, art: 8, source: 'a single forest mushroom and its small one' },
   'props/glow_mushrooms': { m: 0.16, art: 9, source: 'a cluster of forest mushrooms' },
@@ -95,11 +105,39 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
 const townPerson = (pickedAtThreeQuarters: number): number => (pickedAtThreeQuarters * KIT_ART_PX * BODY_ART_PX) / (3 / 4);
 
 /**
+ * The people who play sheets of their own (game/src/townsfolk.ts) stand at the height they were picked at, through ONE factor each: that height over the rows of their idle drawing
+ * (soles to crown, the standing frame of their idle front, measured on the packed sheets), so an arm raised in an action does not shrink them the way a height cut to the tallest drawing of its
+ * sheet would. Maru stands as the elder he replaces (46, through `townPerson`) and Pell as the trader (50); Wenna is 47 art px (the owner's pick of look C, DECISIONS 2026-12-20) and Ketil 50
+ * (the player's own height: no still of his to match, so open for the owner). Without a row here a sheet of the kit shows one sheet px as one art px, a 65 row person 65 art px tall, a quarter
+ * above the player (50). Each sheet's cell has the soles on its bottom row. The handles are contact.ts `TOWN_PERSON_HANDLES`.
+ */
+export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], { height: number; rows: number }>> = {
+  maru: { height: townPerson(46), rows: 65 },
+  wenna: { height: 47, rows: 65 },
+  ketil: { height: 50, rows: 65 },
+  pell: { height: townPerson(50), rows: 96 },
+};
+
+/** A sheet still cut at other rows than its person's idle, by its path: Pell's walk keeps the first cut (66 rows) until the walks are drawn again. */
+const OWN_ROWS: Readonly<Record<string, number>> = { 'chars/pell_walk_left': 66 };
+
+/** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
+export function townPersonFactor(path: string): number | undefined {
+  const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
+  const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
+  return row === undefined ? undefined : row.height / (OWN_ROWS[path] ?? row.rows);
+}
+
+/**
  * The height in art pixels the opaque drawing of each hand-set object stands at, by its path in the kit; a path left out follows the kit's factor. The painting is not reduced, so these do not
  * follow the figure's reductions by themselves: the table above answers to her height through its band.
  */
 export const CAST_OBJECT_ART_H: Readonly<Record<string, number>> = {
   ...Object.fromEntries(Object.entries(OBJECT_SIZES).map(([path, s]) => [path, s.art])),
+  // the basket's flames (#1636), at one factor (0.34 art px a sheet px), so a frame swap keeps the foot and the size
+  'props/flame_licking_a': 31.96,
+  'props/flame_licking_b': 29.92,
+  'props/flame_licking_c': 23.8,
   // the town's people (the owner's pick of 07.12, hub card people-town-0712b): the trader as tall as an adult, the elder an old man a little shorter (88 rows to 96); the figure's edge is drawn round each on a painted land
   'chars/elder': townPerson(46),
   'chars/elder_blink': townPerson(46),

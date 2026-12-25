@@ -18,6 +18,7 @@ import {
   minuteOfDay,
   nightEnds,
   nightFalls,
+  nodeVerb,
   offeredTo,
   questShut,
   powerCap,
@@ -26,13 +27,16 @@ import {
   riddleKey,
   rareFindPermille,
   searchDawn,
+  searchStands,
   salePrice,
   hpCap,
   slotsFor,
   treeNode,
+  verbLevel,
   workSpeedPermille, type PublicState } from '@game/kernel';
 import type { WORN_EFFECTS } from '@game/schema';
 import { feedTooLate, fireName, tendLine } from './fires';
+import { isVacantPost } from './places';
 
 /** The player's word for each effect a worn item can carry, in the order the outfit adds them up; the item card reads it too. */
 export const WORN_WORDS: Record<(typeof WORN_EFFECTS)[number], string> = {
@@ -52,6 +56,28 @@ export function nodeAction(b: Bundle, r: Bundle['resources'][string]): string {
   if (r.tool === 'axe') return 'Fell tree';
   if (r.tool === 'rod') return 'Fish';
   return r.work === 'mine' ? `Mine ${itemName(b, r.output)}` : `Gather ${itemName(b, r.output)}`;
+}
+
+/** What each node above the first level says to the player of this session, and the xp it was worked out for: the prompt asks on every frame. */
+const locks = new Map<string, { xp: number; label: string | undefined }>();
+
+/** Another session's xp can read the same under other rules: begin with nothing kept. */
+export function forgetLocks(): void {
+  locks.clear();
+}
+
+/** The prompt on a node above the player's level ("Forest mushroom: Foraging level 2"), by the kernel's own rule; undefined when the level is met. */
+export function nodeLock(b: Bundle, s: PublicState, r: Bundle['resources'][string]): string | undefined {
+  if (r.level <= 1) return undefined;
+  const verb = nodeVerb(r);
+  const xp = s.player.xp[b.verbs[verb]] ?? 0;
+  let kept = locks.get(r.id);
+  if (kept?.xp !== xp) {
+    const met = verbLevel(b, s, verb) >= r.level;
+    kept = { xp, label: met ? undefined : `${itemName(b, r.output)}: ${b.professions[b.verbs[verb]]?.name ?? 'gathering'} level ${r.level}` };
+    locks.set(r.id, kept);
+  }
+  return kept.label;
 }
 
 /** milli-gold as whole coins, rounded down, for what is held or got: 2500 -> "2" (the owner, 08.12: no decimals) */
@@ -102,24 +128,23 @@ export function clock(minuteOfDay: number): string {
   return `${hh}:${String(mm).padStart(2, '0')}`;
 }
 
-/** One plain word or two per attribute, as the start cards show it (the owner's finding of 10.10: as simple as other games). */
-export const ATTRIBUTE_LABEL: Record<string, string> = {
-  might: 'Might',
-  senses: 'Keen eyes',
-  agility: 'Quick hands',
-  luck: 'Luck',
-  stamina: 'Stamina',
-  spirit: 'Spirit',
+/** What each attribute does, in a line under its one name (the content's `attribute_names`). */
+const ATTRIBUTE_DOES: Record<string, string> = {
+  might: 'a bigger bag, carry more',
+  senses: 'see hidden finds from farther away',
+  agility: 'work goes faster',
+  luck: 'rare finds come more',
+  stamina: 'eat less often',
+  spirit: 'counts for nothing yet; its first use comes in a later update',
 };
 
-export const ATTRIBUTE_TEXT: Record<string, string> = {
-  might: 'Might: a bigger bag, carry more',
-  senses: 'Keen eyes: see hidden finds from farther away',
-  agility: 'Quick hands: work goes faster',
-  luck: 'Luck: rare finds come more',
-  stamina: 'Stamina: eat less often',
-  spirit: 'Spirit: counts for nothing yet; its first use comes in a later update',
-};
+export function attributeName(b: Bundle, attr: string): string {
+  return b.params.attribute_names[attr as Attribute] ?? attr;
+}
+
+export function attributeText(b: Bundle, attr: string): string {
+  return `${attributeName(b, attr)}: ${ATTRIBUTE_DOES[attr] ?? ''}`;
+}
 
 /** The most points one attribute can take (the kernel refuses more). */
 export const ATTRIBUTE_MAX = 10;
@@ -145,12 +170,12 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
   const capped = rareFindPermille(b, luckNext) === rareFindPermille(b, s) && rareFindPermille(b, s) >= powerCap(b, s);
   return [
     // might carries weight, not room (DECISIONS.md, 2026-10-23): the bag on the back gives the grid
-    { attr: 'might', name: 'Might', what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
-    { attr: 'senses', name: 'Keen eyes', what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
-    { attr: 'agility', name: 'Quick hands', what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
+    { attr: 'might', name: attributeName(b, 'might'), what: 'Your load limit', now: `${loadLimit(b, s)}`, next: `${loadLimit(b, plus('might'))}` },
+    { attr: 'senses', name: attributeName(b, 'senses'), what: 'You see hidden finds from', now: `${hintDistance(b, s)}`, next: `${hintDistance(b, plus('senses'))} steps away` },
+    { attr: 'agility', name: attributeName(b, 'agility'), what: 'Gathering and digging take', now: times(workSpeedPermille(b, s)), next: `${times(workSpeedPermille(b, plus('agility')))} as fast` },
     {
       attr: 'luck',
-      name: 'Luck',
+      name: attributeName(b, 'luck'),
       what: 'Rare finds come',
       now: times(rareFindPermille(b, s)),
       next: `${times(rareFindPermille(b, luckNext))} as often`,
@@ -158,7 +183,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
     },
     {
       attr: 'stamina',
-      name: 'Stamina',
+      name: attributeName(b, 'stamina'),
       what: 'Your health holds',
       now: `${points(s)}`,
       next: `${points(plus('stamina'))} points`,
@@ -166,7 +191,7 @@ export function attributeEffects(b: Bundle, s: PublicState): AttributeEffect[] {
     // spirit has no rule that reads it yet (schema per_point): the row shows the points and says so plainly
     {
       attr: 'spirit',
-      name: 'Spirit',
+      name: attributeName(b, 'spirit'),
       what: 'Your spirit',
       now: `${attrAt(b, s, 'spirit')}`,
       next: `${attrAt(b, plus('spirit'), 'spirit')} points`,
@@ -224,7 +249,7 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
       case 'build': {
         const c = b.camps[st.camp];
         const done = campBuilt(b, s, st.camp);
-        return { text: done ? `Build a ${c?.title ?? st.camp}` : need(c?.inputs ?? [], `build a ${c?.title ?? st.camp}`), done };
+        return { text: done ? `Build a ${c?.title ?? st.camp}` : need(c?.inputs ?? [], `build a ${c?.title ?? st.camp}${st.where ? ` ${st.where}` : ''}`), done };
       }
       case 'visit': {
         const slot = findSlot(b.map, st.slot);
@@ -466,8 +491,8 @@ export function searchableOn(b: Bundle, propId: string): string | undefined {
 }
 
 /** The searchable that hangs in a character's home (a desk in the room), by the character's id. */
-export function searchableInHome(b: Bundle, npcId: string): string | undefined {
-  return Object.values(b.searchables).find((sr) => sr.place.home === npcId)?.id;
+export function searchableInHome(b: Bundle, npcId: string, piece?: string): string | undefined {
+  return Object.values(b.searchables).find((sr) => sr.place.home === npcId && sr.place.piece === piece)?.id;
 }
 
 /** What an empty searchable's window says: one line (G14). */
@@ -487,7 +512,7 @@ export interface SearchRow {
 /** The rows a searchable holds now: those drawn for today's dawn and not yet taken, in the order the kernel keeps them. */
 export function searchRows(b: Bundle, s: PublicState, tick: number, spotId: string): SearchRow[] {
   const held = s.searched?.[spotId];
-  if (!held || held.dawn !== searchDawn(b, tick)) return [];
+  if (!searchStands(b.searchables[spotId], held, searchDawn(b, tick))) return [];
   return held.rows.map((item, index) => ({ index, item, name: itemName(b, item), sprite: b.items[item]?.sprite }));
 }
 
@@ -526,6 +551,8 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     }
     case 'discover':
       return { text: `New in your journal: ${itemName(b, e.item)}`, icon: b.items[e.item]?.sprite, tone: 'info' };
+    case 'node':
+      return { text: `Learned: ${treeNode(b, e.node)?.node.name ?? e.node}`, tone: 'good' };
     case 'learn':
       return { text: `New recipe: ${b.recipes[e.recipe]?.title ?? e.recipe}`, tone: 'good' };
     case 'quest':
@@ -574,7 +601,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
     case 'tool_broke':
       return { text: `Your ${itemName(b, e.item)} broke`, tone: 'bad' };
     case 'attr':
-      return { text: `${e.attr[0]?.toUpperCase()}${e.attr.slice(1)} is now ${e.value}`, tone: 'good' };
+      return { text: `${attributeName(b, e.attr)} is now ${e.value}`, tone: 'good' };
     case 'riddle':
       return { text: `That was it: ${b.quests[e.quest]?.title ?? e.quest}`, tone: 'good' };
     case 'dawn':
@@ -583,7 +610,7 @@ export function describe(b: Bundle, s: PublicState, e: GameEvent): { text: strin
       const slot = findSlot(b.map, e.slot);
       // a named area the banner has named already needs no second word (G63)
       if (s.player.seen?.includes(e.slot)) return undefined;
-      return slot?.label ? { text: `You reached the ${slot.label}`, tone: 'info' } : undefined;
+      return slot?.label && !isVacantPost(b, slot) ? { text: `You reached the ${slot.label}`, tone: 'info' } : undefined;
     }
     default:
       return undefined;

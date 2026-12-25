@@ -85,6 +85,17 @@
           "Mend what you can today. Then listen when the dark comes."
         ],
         "priority": 3
+      },
+      {
+        "when": {
+          "has": [
+            "core/maru-house-key"
+          ]
+        },
+        "say": [
+          "Keep my key. When I am home, the door is on the latch."
+        ],
+        "priority": 2
       }
     ],
     "topics": [
@@ -148,6 +159,7 @@
         ]
       },
       "locked": "The door is locked.",
+      "bed": true,
       "note": "My map of the ruins. I marked the arch at the north end. After dark, they say."
     }
   }

@@ -1,7 +1,8 @@
 /**
  * The sprites' normal maps (the depth track, #1204): a sheet the bundle marks `normal` has `<name>_n.png` beside it (tools/src/kit/normals.ts makes it, half the sheet's
  * size, RGB: right, up, toward the viewer). The map is fetched the first time a lit sprite shows that sheet, never at the boot (a race's sheets are some 2 MB together):
- * until it is here the sprite is lit as a flat card, as before.
+ * until it is here the sprite is lit as a flat card, as before. The player's own standing and walking sheets are fetched ahead of that (`ahead`), a few steps a frame
+ * (`pump`): by a torch the flat card showed as one bright frame at the first step.
  *
  * When it comes it serves both lights: the day's sun reads it as the texture's normal data (Phaser's lights pipeline samples it at the frame's own coordinates, so half the
  * size is the same picture), and the night's pool reads its pixels and the sheet's alpha (painted-pool.ts casters, pool-casters.ts).
@@ -77,11 +78,23 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
 
 /**
  * The bundle's key of a sheet a texture was copied from: a kit piece on the painted land may show a recoloured copy (its bark in the painting's colours, `bark0:`; its
- * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it.
+ * roots faded into stone, `stone:`), whose silhouette is its sheet's, so its sheet's normal map serves it. A piece that wears the painting's own drawing (`cut0:`) has another
+ * silhouette: that key is a sheet of its own.
  */
 export function sheetKeyOf(key: string): string {
   return key.replace(/^(?:stone:|bark\d+:)+/, '');
 }
+
+/** Maps made in the page for sheets made in the page (painted-cuts.ts), each made when a light first asks for it. */
+const offered = new Map<string, () => HTMLCanvasElement>();
+
+/** A sheet made in the page says how its normal map is made: nothing is fetched for it. */
+export function offerMap(key: string, make: () => HTMLCanvasElement): void {
+  offered.set(key, make);
+}
+
+/** How many sheets' maps are on their way at once when they are fetched ahead. */
+const FETCHES = 2;
 
 export class NormalMaps {
   private readonly asked = new Set<string>();
@@ -105,6 +118,57 @@ export class NormalMaps {
     return this.sprites[sheetKeyOf(key)]?.normal === true;
   }
 
+  /** The sheets whose maps are wanted before they show and are neither here nor failed; of them, those not asked for yet, in order; those on their way; and those being read, a generator each (`adoptSteps`). */
+  private readonly wanted = new Set<string>();
+  private waiting: string[] = [];
+  private readonly coming = new Set<string>();
+  private readonly reading = new Map<string, Generator<void>>();
+  /** a map was given to the card since the last `pump` */
+  private gave = false;
+
+  /** Wants the maps of these sheets before any of them shows, in this order; `pump` does the work. A later call puts its own list in the place of what still waits. */
+  ahead(keys: Iterable<string>): void {
+    this.waiting = [...new Set([...keys].map(sheetKeyOf))].filter((key) => this.has(key) && !this.asked.has(key) && !offered.has(key));
+    for (const key of this.waiting) this.wanted.add(key);
+  }
+
+  /** Whether the sheet under `key` was asked for ahead and its map is not here yet. */
+  awaited(key: string): boolean {
+    return this.wanted.has(sheetKeyOf(key));
+  }
+
+  /**
+   * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
+   * one already (each is an upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first.
+   */
+  pump(budgetMs: number): void {
+    for (const key of this.coming.size < FETCHES ? this.waiting : []) {
+      if (!this.textures.exists(key)) continue;
+      this.waiting = this.waiting.filter((k) => k !== key);
+      this.asked.add(key);
+      this.coming.add(key);
+      this.bring(key, (img, mask) => {
+        // shown while it was on its way: it is needed now, not in its turn
+        if (this.coming.delete(key)) this.reading.set(key, this.adoptSteps(key, img, mask));
+        else this.adopt(key, img, mask);
+      });
+      if (this.coming.size >= FETCHES) break;
+    }
+    // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
+    const gave = this.gave;
+    this.gave = false;
+    const next = this.reading.entries().next().value;
+    if (!next || gave) return;
+    const [key, steps] = next;
+    const t0 = performance.now();
+    do {
+      if (!steps.next().done) continue;
+      this.reading.delete(key);
+      this.gave = false;
+      return;
+    } while (performance.now() - t0 < budgetMs);
+  }
+
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
   of(key: string): SheetMaps | undefined {
     const sheet = sheetKeyOf(key);
@@ -120,10 +184,32 @@ export class NormalMaps {
       key = sheet;
     }
     const r = this.ready.get(key);
-    if (r || this.asked.has(key)) return r;
+    if (r) return r;
+    // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read the moment it lands
+    const steps = this.reading.get(key);
+    if (steps) {
+      this.reading.delete(key);
+      while (!steps.next().done);
+      return this.ready.get(key);
+    }
+    this.coming.delete(key);
+    if (this.asked.has(key)) return undefined;
     this.asked.add(key);
+    this.waiting = this.waiting.filter((k) => k !== key);
     const info = this.sprites[key];
     if (!info?.normal) return undefined;
+    const make = offered.get(key);
+    if (make) {
+      this.give(key, make());
+      return this.ready.get(key);
+    }
+    this.bring(key, (img, mask) => this.adopt(key, img, mask));
+    return undefined;
+  }
+
+  /** Fetches the pictures of a sheet's map and hands them to `landed` once all are here. */
+  private bring(key: string, landed: (img: HTMLImageElement, mask?: HTMLImageElement) => void): void {
+    const info = this.sprites[key]!;
     this.counts.asked++;
     // a sheet that is a light itself waits for its mask too: it is never lit by the pool without knowing which of its pixels are the flame
     const img = new Image();
@@ -133,15 +219,16 @@ export class NormalMaps {
     for (const [i, url] of [[img, normalUrl(info.url)], [mask, emissiveUrl(info.url)]] as const) {
       if (!i) continue;
       i.onload = () => {
-        if (--left === 0) this.adopt(key, img, mask);
+        if (--left === 0) landed(img, mask);
       };
       i.onerror = () => {
         if (!failed) this.counts.failed++;
         failed = true;
+        this.coming.delete(key);
+        this.wanted.delete(key);
       };
       i.src = url;
     }
-    return undefined;
   }
 
   /** The alpha already read of the sheet under exactly `key` (not of a copy shown under another key), one byte a pixel at the sheet's size: what `FrameAlpha` cuts a frame from instead of reading the picture again. */
@@ -179,6 +266,7 @@ export class NormalMaps {
 
   /** The day's sun reads the map as the texture's normal data, on the sheet and on every copy of it shown so far. */
   private lend(key: string, tex: Phaser.Textures.Texture, img: HTMLImageElement | HTMLCanvasElement): void {
+    this.gave = true;
     tex.setDataSource(img);
     this.img.set(key, img);
     for (const c of this.copies.get(key) ?? []) if (this.textures.exists(c)) this.textures.get(c).setDataSource(img);
@@ -191,6 +279,11 @@ export class NormalMaps {
   }
 
   private *adoptSteps(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): Generator<void> {
+    yield* this.readSteps(key, img, mask);
+    this.wanted.delete(key);
+  }
+
+  private *readSteps(key: string, img: HTMLImageElement | HTMLCanvasElement, mask?: HTMLImageElement): Generator<void> {
     if (!this.textures.exists(key)) {
       this.counts.failed++;
       return;

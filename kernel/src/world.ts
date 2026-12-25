@@ -118,7 +118,10 @@ export function tagAt(map: MapDef, x: number, y: number): string | undefined {
  * Places every resource node and dig spot inside its slot. Deterministic:
  * candidates are open, non-path tiles on a checkerboard (so nodes never wall
  * each other in); the first is the one nearest the slot's center, and each
- * next one is the candidate farthest from those already placed.
+ * next one is the candidate farthest from those already placed. A slot that
+ * names its tiles (`tiles`) lays its nodes or its dig spots on them instead, in
+ * their order; tiles named for one extension's node (`tiles_for`) hold for that
+ * node alone.
  */
 export function layoutInstances(
   map: MapDef,
@@ -143,6 +146,14 @@ export function layoutInstances(
   for (const source of sources) {
     const slot = findSlot(map, source.slot);
     if (!slot) continue;
+    if (slot.tiles && (slot.tiles_for === undefined || slot.tiles_for === source.id)) {
+      slot.tiles.slice(0, source.count).forEach(({ x, y }) => {
+        used.add(y * map.width + x);
+        const n = (made[source.id] = (made[source.id] ?? 0) + 1) - 1;
+        instances[`${source.id}#${n}`] = { source: source.id, kind: source.kind, x, y };
+      });
+      continue;
+    }
     const candidates: [number, number][] = [];
     for (let y = slot.y; y < slot.y + slot.h; y++) {
       for (let x = slot.x; x < slot.x + slot.w; x++) {
@@ -215,7 +226,7 @@ export interface WorldView {
  * do not: a gathered rock opens the way, and one that grows back under the
  * player must never trap them. The game blocks a node only while it shows.
  * Solid nodes (trees) normally block grown or felled. With kitFeet, the tiles
- * of fixed props and trees are open at this resolution. The painted walker
+ * of fixed props, trees and built camp parts are open at this resolution. The painted walker
  * resolves their contact inside the tile. Landing, throws and the pixel
  * walker still use the default whole-tile rules.
  */
@@ -240,7 +251,7 @@ export function makeWalkable(bundle: Bundle, kitFeet = false): (x: number, y: nu
     if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const i = y * map.width + x;
     if (blockers.has(i)) return false;
-    for (const id of view.camp) {
+    for (const id of kitFeet ? [] : view.camp) {
       const camp = bundle.camps[id];
       const t = camp && campTile(bundle, camp.slot);
       if (t && t[0] === x && t[1] === y) return false;

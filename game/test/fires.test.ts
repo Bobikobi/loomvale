@@ -83,6 +83,30 @@ describe('the wood a Feed sends', () => {
   });
 });
 
+describe('the logs of an open campfire task', () => {
+  const asked = (bag: Record<string, number>) => {
+    const s = withFire(undefined, 'none');
+    s.player.quests['core/first-fire'] = 'active';
+    s.player.bag = bag;
+    return s;
+  };
+
+  test('neither Build a fire nor Feed is offered for them, only for logs above them', () => {
+    expect(holdsKindling(bundle, asked({ [LOG_ITEM]: 3 }))).toBe(false);
+    expect(holdsKindling(bundle, asked({ [LOG_ITEM]: 4 }))).toBe(true);
+    expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 2 }))).toBeUndefined();
+    expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 2, 'core/branch': 1 }))).toBe('core/branch');
+    expect(woodToFeed(bundle, asked({ [LOG_ITEM]: 3 }))).toBe(LOG_ITEM);
+  });
+
+  test('the campfire once built, they are the player\'s again', () => {
+    const s = asked({ [LOG_ITEM]: 2 });
+    s.player.camp.push('core/campfire');
+    expect(holdsKindling(bundle, s)).toBe(true);
+    expect(woodToFeed(bundle, s)).toBe(LOG_ITEM);
+  });
+});
+
 describe('the journal line of a tend step', () => {
   const line = (s: State, tick: number) => questSteps(bundle, s, HEARTH_QUEST, tick)[0];
 
@@ -228,7 +252,6 @@ describe('the running-low warning', () => {
   });
 
   test('opens only while the fire wants wood for its night: never once its wood reaches dawn, nor after the night is kept', () => {
-    const seen = () => true;
     const { log_ms } = bundle.params.fire;
     // the journal's night (three logs at 19:00, one at 21:00, one at 23:00) has wood to exactly 05:00:
     // low from 04:30, while the journal waits for dawn, and no box asks for wood
@@ -237,22 +260,22 @@ describe('the running-low warning', () => {
       expect(fireLow(bundle, toDawn, HEARTH, tick)).toBe(true);
       expect(questSteps(bundle, toDawn, HEARTH_QUEST, tick)[0]!.text).toBe('Keep the elder hearth burning until dawn - it has the wood: wait for dawn');
       expect(wantsWood(bundle, toDawn, HEARTH, tick)).toBe(false);
-      expect(fireWarning(bundle, toDawn, tick, new Set(), seen)).toBeUndefined();
+      expect(fireWarning(bundle, toDawn, tick, new Set())).toBeUndefined();
     }
     // three logs at 19:00 alone run out at 01:00: from 00:30 the box opens while the journal asks for two more
     const short = withFire({ lit: H19, until: H19 + 3 * log_ms });
     expect(questSteps(bundle, short, HEARTH_QUEST, 625_000)[0]!.text).toBe('Keep the elder hearth burning until dawn - fed to reach dawn: 2 more logs');
-    expect(fireWarning(bundle, short, 625_000, new Set(), seen)).toEqual({ key: `${HEARTH}@${H19}`, id: HEARTH, name: 'elder hearth' });
+    expect(fireWarning(bundle, short, 625_000, new Set())).toEqual({ key: `${HEARTH}@${H19}`, id: HEARTH, name: 'elder hearth' });
     // lit again at 06:00 after the night it kept: low at 07:30 with the step met, so nothing is asked
     const relit = withFire({ lit: DAWN + 50_000, until: DAWN + 50_000 + log_ms, kept: DAWN });
     expect(fireLow(bundle, relit, HEARTH, DAWN + 125_000)).toBe(true);
     expect(questSteps(bundle, relit, HEARTH_QUEST, DAWN + 125_000)[0]).toEqual({ text: 'Keep the elder hearth burning until dawn', done: true });
-    expect(fireWarning(bundle, relit, DAWN + 125_000, new Set(), seen)).toBeUndefined();
+    expect(fireWarning(bundle, relit, DAWN + 125_000, new Set())).toBeUndefined();
     // lit after dark began: that night is lost, and the journal asks for a fire before the next dusk, not for wood
-    expect(fireWarning(bundle, withFire({ lit: DUSK + 10_000, until: DUSK + 10_000 + log_ms }), DUSK + 100_000, new Set(), seen)).toBeUndefined();
+    expect(fireWarning(bundle, withFire({ lit: DUSK + 10_000, until: DUSK + 10_000 + log_ms }), DUSK + 100_000, new Set())).toBeUndefined();
     // by day a burn that would go out before the coming night is still warned of: a log keeps it for that night
     const noon = bundle.params.day_length_ms;
-    expect(fireWarning(bundle, withFire({ lit: noon, until: noon + 2 * log_ms }), noon + 2 * log_ms - 25_000, new Set(), seen)).toEqual({
+    expect(fireWarning(bundle, withFire({ lit: noon, until: noon + 2 * log_ms }), noon + 2 * log_ms - 25_000, new Set())).toEqual({
       key: `${HEARTH}@${noon}`,
       id: HEARTH,
       name: 'elder hearth',

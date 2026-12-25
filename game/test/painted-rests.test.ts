@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { CAMP_SPOTS } from '../../kernel/src/world.js';
 import { lampHeads, parseEmitters } from '../src/painted-emitters.js';
 import { type Pieces, parsePieces } from '../src/painted-pieces.js';
-import { LIP, type Rests, cutLip, hearthAlpha, hearthSpot, lipHeights, lostRests, paintsProp, parseRests, restOf, sunkPieces } from '../src/painted-rests.js';
+import { LIP, type Rests, cutLip, hearthAlpha, hearthSpot, lipHeights, lostRests, paintsProp, parseRests, restOf, ringFireSpot, sunkPieces } from '../src/painted-rests.js';
 import { PLACED } from './valley-lamps.js';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
@@ -34,11 +34,25 @@ describe("the land's painted fire ring and the camp's fire are one place", () =>
     expect(lostRests(rests, pieces)).toEqual([]);
     // no pieces file, or a new cut without one of the ring's pictures: the painted ring stays drawn, so the fire keeps its tile
     expect(hearthSpot(rests, undefined)).toBeUndefined();
-    expect(lostRests(rests, undefined)).toHaveLength(57);
+    expect(lostRests(rests, undefined)).toHaveLength(58);
     const gone = rests.hearth!.pieces[0]!;
     const recut: Pieces = { ...pieces, pieces: { ...pieces.pieces, [String(numberOf(gone))]: '000000000000' } };
     expect(hearthSpot(rests, recut)).toBeUndefined();
     expect(lostRests(rests, recut)).toEqual([gone]);
+  });
+
+  test('logs and flame stand in the ring only on a land that holds it whole, known by its two pieces at the sizes the file names', () => {
+    const { sizes, fire } = rests.hearth!.whole!;
+    const [a, c] = rests.hearth!.pieces.map(numberOf) as [number, number];
+    const land = (...at: [number, [number, number]][]) => at.map(([i, [w, h]]) => ({ i, w, h, fy: i === a ? 886 : 887 }));
+    expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, sizes[1]!]))).toEqual({ at: fire, behind: 886 });
+    // the ring cut to its two sides, front and back stones gone: the kit's fire brings its own
+    expect(ringFireSpot(rests, pieces, land([a, [17, 27]], [c, [18, 30]]))).toBeUndefined();
+    expect(ringFireSpot(rests, pieces, land([a, sizes[0]!], [c, [18, 30]]))).toBeUndefined();
+    expect(ringFireSpot(rests, undefined, land([a, sizes[0]!], [c, sizes[1]!]))).toBeUndefined();
+    expect(ringFireSpot({ ...rests, hearth: { ...rests.hearth!, whole: undefined } }, pieces, land([a, sizes[0]!], [c, sizes[1]!]))).toBeUndefined();
+    // the logs stand behind the ring's front stones and before its back ones
+    expect(fire[1]).toBeLessThan(rests.hearth!.foot[1]);
   });
 
   test("the fire's foot stays on the camp's fire tile, so a moved camp cannot leave the ring behind unseen", () => {
@@ -57,6 +71,8 @@ describe("the valley's painted lamp 7 is the town lantern", () => {
 
   test('the painted land draws no kit post for it: the picture holds it', () => {
     expect(paintsProp(rests, 'core/town-lantern')).toBe(true);
+    // the stonework of the old shaft at the ruins: the kit's heap of rubble lay over it
+    expect(paintsProp(rests, 'core/knight')).toBe(true);
     expect(paintsProp(rests, 'core/marked-stone')).toBe(false);
     expect(paintsProp(rests, undefined)).toBe(false);
     expect(paintsProp(undefined, 'core/town-lantern')).toBe(false);
@@ -101,20 +117,20 @@ describe("a sunk piece's ground lip (L16)", () => {
     expect(sunkPieces(rests, recut)).toEqual([0]);
   });
 
-  test("the valley's file names 17 lying and 40 sunk pieces, every one a piece of the land", () => {
+  test("the valley's file names 17 lying, 40 sunk and 1 round piece, every one a piece of the land", () => {
     const rests = valleyRests();
     const known = new Set(Object.values(valleyPieces().pieces));
-    const named = [...rests.lying, ...rests.embedded];
-    expect([rests.lying.length, rests.embedded.length, new Set(named).size]).toEqual([17, 40, 57]);
+    const named = [...rests.lying, ...rests.embedded, ...rests.round!];
+    expect([rests.lying.length, rests.embedded.length, rests.round!.length, new Set(named).size]).toEqual([17, 40, 1, 58]);
     for (const piece of [...named, ...rests.hearth!.pieces]) expect(known.has(piece), piece).toBe(true);
     // the reader drops nothing of the file as it stands
     const raw = read<Rests>('game/painted/valley-v1.rests.json');
-    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, hearth: raw.hearth, stands: raw.stands });
+    expect(rests).toEqual({ format: 1, scene: raw.scene, lying: raw.lying, embedded: raw.embedded, round: raw.round, hearth: raw.hearth, stands: raw.stands, feet: raw.feet });
   });
 
   test('a bad entry is left out on its own and the rest of the file is read; another format or land is not the file', () => {
-    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } };
-    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] } });
+    const ok = { format: 1, scene: 's', lying: [id(3), 119, 'ABCDEF012345', null], embedded: 'none', hearth: { pieces: [317, id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] }, feet: ['core/y', 7] };
+    expect(parseRests(ok, 's')).toEqual({ format: 1, scene: 's', lying: [id(3)], embedded: [], hearth: { pieces: [id(5)], foot: [1, 2] }, stands: { 'core/x': [3, 4] }, feet: ['core/y'] });
     expect(parseRests(ok, 'other')).toBeUndefined();
     expect(parseRests({ ...ok, format: 2 }, 's')).toBeUndefined();
     expect(parseRests(null, 's')).toBeUndefined();
@@ -213,5 +229,13 @@ describe("a sunk piece's ground lip (L16)", () => {
       for (let y = h - n; y < h; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(0);
       for (let y = h - n - LIP.thinRows; y < h - n; y++) expect(rgba[(y * w + x) * 4 + 3]).toBe(Math.round(255 * LIP.thin));
     }
+  });
+});
+
+describe('a round piece sits on its ground (#1204, the green bush of the square)', () => {
+  test("the land names the green bush by its picture, and it is on the land", () => {
+    const [rests, pieces] = [valleyRests(), valleyPieces()];
+    expect(restOf(rests, pieces, 64)).toBe('round');
+    expect(lostRests(rests, pieces)).toEqual([]);
   });
 });

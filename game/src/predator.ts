@@ -5,6 +5,8 @@
  * every input is the kernel's state and clock, and nothing here decides a sight, a bite or a safe place.
  */
 import { type Bundle, type Chase, type Hazard, type WorldView, headingOf, isSafe, lastDusk, predatorAt, stepRuleFor, windowOpen, type PublicState } from '@game/kernel';
+import { BITE_EYE } from './bite-plan';
+import { DIRS, type Dir } from './input';
 import { catchPace, nextBiteAt } from './telegraph';
 
 export type Spot = readonly [number, number];
@@ -69,6 +71,8 @@ export const DRAWN_EYE_AT: Readonly<Record<string, readonly (readonly [number, n
   wolf_walk_left: [[21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25], [21.75, 59.25], [21.75, 58.25], [21.75, 59.25], [21.75, 60.25]],
   wolf_idle_front: [[65, 80.5], [65, 79.5], [65, 79.5], [65, 78.5], [65, 77.5], [65, 78.5], [65, 79.5], [65, 81.5]],
   wolf_walk_front: [[64, 80.5], [63, 79.5], [63, 79.5], [64, 80.25], [66, 80.5], [67, 80.5], [67.25, 79.5], [66, 80.5]],
+  // a den wolf's held crouch stands in the bite sheet: its eye keeps showing through the wind-up
+  wolf_bite_left: BITE_EYE,
 };
 
 /** The frame of a sheet in which the head, by its eye, is carried lowest: the one a still wind-up holds; the first for a sheet with no eye. */
@@ -337,7 +341,9 @@ export function wolfDrawn(
     const run: Run = last ? { ...last, home: false } : startRun(b, rule, tick, round, goal);
     const from = Math.max(run.tick, chase.since + SEEN.hold);
     const next = tick > from ? runOn({ ...run, tick: from }, tick, chasePace(b, rule, chase, run, from, goal, walk, stepOpen), (t) => firstStep(t, goal, 1, walk, stepOpen)) : { ...run, tick };
-    return { at: next.at, heading: runHeading(next, goal), run: next };
+    // the moment it saw her it looks at her, though it stands between two tiles of its round; where it runs is where it looks after that
+    const heading = tick > chase.since + SEEN.hold ? runHeading(next, goal) : fourWay(next.at, goal);
+    return { at: next.at, heading, run: next };
   }
   if (last) {
     const tile = predatorAt(b, rule, tick);
@@ -348,8 +354,14 @@ export function wolfDrawn(
 }
 
 /**
+ * How long before the kernel's bite a drawn run means to be beside the player. A run that aims at the bite itself aims at where they are, so a player who
+ * walks away is bitten while the wolf is still a tile or two behind; over this stretch it dashes and closes that.
+ */
+export const CATCH_EARLY_MS = 900;
+
+/**
  * How fast a hunting wolf is drawn running, in game ms a tile (the threat telegraph's act, NEXT.md 12 c): at its
- * pace, or faster when it must, so it stands beside the player by the kernel's next bite (`catchPace`). The
+ * pace, or faster when it must, so it stands beside the player `CATCH_EARLY_MS` before the kernel's next bite (`catchPace`). The
  * steps are counted from the tile it is on or walks to; with no telegraph in the params it keeps its pace.
  */
 function chasePace(
@@ -367,14 +379,18 @@ function chasePace(
   const on: Spot = run.to ?? [Math.round(run.at[0]), Math.round(run.at[1])];
   const left = run.to ? Math.abs(run.to[0] - run.at[0]) + Math.abs(run.to[1] - run.at[1]) : 0;
   const steps = (walkSteps(on, goal, 1, walk, stepOpen) ?? 0) + left;
-  return catchPace(steps, nextBiteAt(b, chase) - from, rule.pace, t.dash_ms);
+  return catchPace(steps, nextBiteAt(b, chase) - from - CATCH_EARLY_MS, rule.pace, t.dash_ms);
 }
 
 /** Which way a run faces, four-way: where it walks, else toward what it waits by. */
 export function runHeading(run: Run, toward: Spot): [number, number] {
-  const [tx, ty] = run.to ?? toward;
-  const dx = tx - run.at[0];
-  const dy = ty - run.at[1];
+  return fourWay(run.at, run.to ?? toward);
+}
+
+/** The four-way step from a place toward another, and down when they are one place. */
+function fourWay(at: Spot, to: Spot): [number, number] {
+  const dx = to[0] - at[0];
+  const dy = to[1] - at[1];
   if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return [0, 1];
   return Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
 }
@@ -387,6 +403,16 @@ export function runHeading(run: Run, toward: Spot): [number, number] {
  */
 export function wolfDrawnAt(awake: boolean, hunting: boolean, running: boolean): boolean {
   return awake || hunting || running;
+}
+
+/** Which way a predator that keeps its den looks as it rests: as its place on the map says, or left, the way its still was drawn. */
+export function denFacing(hazard: { facing?: Dir }): Dir {
+  return hazard.facing ?? 'left';
+}
+
+/** Which way a predator that keeps its den looks now: from `den` at `her` tile, from the moment it sees her until the hunt is over, else as it `rest`s. */
+export function denHeading(den: Spot, rest: Dir, her: Spot | undefined): Spot {
+  return her ? fourWay(den, her) : DIRS[rest];
 }
 
 /** One paw print along a round: where it lies (tiles, centre of the tile) and which way the wolf was going. */

@@ -5,13 +5,15 @@
  * GPU, about 4-5 ms a body), so the pool takes it only under `hold=gpubody` (DECISIONS 2026-12-18); the speed comes when it draws in the game's own context with no
  * readback. The CPU fill stays the oracle (`compareTexels`, the browser test e2e/gpu-parity.ts) and the fallback (no WebGL2, no float targets, a lost context, a failed check).
  */
-import { CASTER_LIGHT, GLASS, bodyMean } from './light';
+import { CASTER_LIGHT, GLASS, bodyHigh, bodyMean } from './light';
 import type { CasterRaster, CasterView, ReadyLight, SheetMaps } from './pool-casters';
 import { KNEE, glowTexel } from './pool-casters';
 import { SQUASH } from './ring';
-import { type GradeRow, type GradeTop, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG } from './grade-shader';
+import { type GradeRow, type GradeTop, FOAM_WARM, LUMA, SECOND_CENTRES_DEG, SECOND_HALF_DEG, WATER_BAND } from './grade-shader';
 
 const MAX_LIGHTS = 32;
+const { near: NEAR, foam: FOAM, shallow: SHALLOW } = WATER_BAND;
+const COS = (deg: number): string => Math.cos((deg * Math.PI) / 180).toFixed(9);
 /** the GPU timings kept for a measure (a run's first fills): the list never grows past it */
 const GPU_MS_KEPT = 5000;
 const PIECE_RIM = 2;
@@ -66,12 +68,17 @@ uniform float uGCalm;       // top.below(KNEE.from), worked out once on the CPU
 uniform bool uGTurned;
 uniform vec3 uGHue;
 uniform vec3 uGChroma;
+uniform vec3 uGWater;       // the water's band: its share, the turn's cosine and sine times the gain
+uniform vec3 uGWaterDir;    // its middle's direction, and the low sun on the water
 uniform vec4 uL3[${MAX_LIGHTS}];  // own kind (0, 1 post, 2 window), fy, base length, glass top
 uniform vec4 uL4[${MAX_LIGHTS}];  // glass half w, half h, mid row, mid column
 uniform vec4 uL5[${MAX_LIGHTS}];  // sideways fall-off
 uniform bool uRim;
 uniform usampler2D uFlags;  // aw x ah: 4 a flame's pixel (glow), 1 or 2 a lamp's glass (2 its heart)
 uniform bool uHasFlags;
+uniform isampler2D uFeet;   // aw x ah: each pixel's ground row from the body's foot, and the part it belongs to (SheetMaps.rows)
+uniform bool uHasFeet;
+uniform highp sampler2D uParts;   // parts x (lights + 1): each part's centre distance and mean shade a light; the last row the columns it spans (r.bodies)
 uniform bool uGlassOn;
 uniform vec3 uTint;
 uniform float uBurn;
@@ -113,6 +120,28 @@ vec3 gsecondary(vec3 v) {
   float g = (l - LUMA.r * r - LUMA.b * bl) / LUMA.g;
   return vec3(c01(r), c01(g), c01(bl));
 }
+// the water's band (grade-shader.ts waterBand): keyed on the source colour
+vec3 gwater(vec3 c, vec3 v) {
+  float lc = dot(c, LUMA);
+  float a = (c.r - lc) / 0.587;
+  float b = (lc - c.b) / 0.587;
+  float ch2 = a * a + b * b;
+  float n = sqrt(max(ch2, 1e-7));
+  float water = smoothJ(${COS(WATER_BAND.halfDeg)}, ${COS(WATER_BAND.fullDeg)}, (a * uGWaterDir.x + b * uGWaterDir.y) / n);
+  float strong = smoothJ(${(WATER_BAND.strong[0] ** 2).toFixed(6)}, ${(WATER_BAND.strong[1] ** 2).toFixed(6)}, ch2 / max(lc * lc, 1e-5));
+  water *= strong + (1.0 - strong) * uGWaterDir.z;
+  float nearK = smoothJ(${COS(NEAR.halfDeg)}, ${COS(NEAR.fullDeg)}, (a * (${COS(NEAR.centreDeg)}) + b * (${COS(NEAR.centreDeg - 90)})) / n);
+  float foam = smoothJ(${FOAM.luma[0].toFixed(3)}, ${FOAM.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(FOAM.chroma[0] ** 2).toFixed(6)}, ${(FOAM.chroma[1] ** 2).toFixed(6)}, ch2));
+  float shallow = uGWaterDir.z * smoothJ(${SHALLOW.luma[0].toFixed(3)}, ${SHALLOW.luma[1].toFixed(3)}, lc) * (1.0 - smoothJ(${(SHALLOW.chroma[0] ** 2).toFixed(6)}, ${(SHALLOW.chroma[1] ** 2).toFixed(6)}, ch2));
+  float w = uGWater.x * max(water, nearK * max(foam, shallow)) * smoothJ(0.000225, 0.0036, ch2);
+  float l = dot(v, LUMA);
+  float pale = smoothJ(${WATER_BAND.pale[0].toFixed(3)}, ${WATER_BAND.pale[1].toFixed(3)}, l);
+  float warm = uGWaterDir.z * pale * l;
+  float r = l + 0.587 * (1.0 - pale) * (uGWater.y * a - uGWater.z * b) + warm * ${FOAM_WARM[0].toFixed(9)};
+  float bl = l - 0.587 * (1.0 - pale) * (uGWater.z * a + uGWater.y * b) - warm * ${FOAM_WARM[1].toFixed(9)};
+  vec3 t = vec3(c01(r), c01((l - LUMA.r * r - LUMA.b * bl) / LUMA.g), c01(bl));
+  return v + (t - v) * w;
+}
 float gtop(vec3 p) {
   vec3 v = vec3(gcurve(dot(uGM0, p)), gcurve(dot(uGM1, p)), gcurve(dot(uGM2, p)));
   float l0 = dot(v, LUMA);
@@ -122,6 +151,7 @@ float gtop(vec3 p) {
   float lit = l * l;
   v = vec3(c01(v.r + uGS.r * dark + uGH.r * lit), c01(v.g + uGS.g * dark + uGH.g * lit), c01(v.b + uGS.b * dark + uGH.b * lit));
   if (uGTurned) v = gsecondary(v);
+  if (uGWater.x > 0.0) v = gwater(p, v);
   vec3 u = vec3(c01(v.r * uGUp), c01(v.g * uGUp), c01(v.b * uGUp));
   vec3 mm = p + (u - p) * uGC.w;
   return max(mm.r, max(mm.g, mm.b));
@@ -180,6 +210,12 @@ void main() {
   float sx = float(uOrigin.x + i);
   float sy = float(uOrigin.y + j);
   float foot = float(uFoot);
+  int part = -1;
+  if (uHasFeet) {
+    ivec2 f = texelFetch(uFeet, ivec2(px, py), 0).rg;
+    foot += float(f.r);
+    part = f.g;
+  }
   float levels[${MAX_LIGHTS}];
   float top = 0.0;
   float wsum = 0.0;
@@ -231,24 +267,28 @@ void main() {
     float lz = uLying ? L2.x : L.w - foot;
     float d = sqrt(lx * lx + ly * ly + lz * lz);
     if (d == 0.0) d = 1.0;
-    float qq = L2.y / d;
+    vec2 dcm = part < 0 ? L2.yz : texelFetch(uParts, ivec2(part, l), 0).rg;
+    float qq = dcm.x / d;
     float fo = max(uFo.x, min(uFo.y, qq * qq));
     float shade = fo * (0.5 + 0.5 * ((rn.x * lx + rn.y * ly + rn.z * lz) / d));
     top = max(top, lev);
-    wsum += lev * L2.z;
+    wsum += lev * dcm.y;
     ssum += lev * shade;
     if (lev0 > 0.0) {
       top0 = max(top0, lev0);
-      wsum0 += lev0 * L2.z;
+      wsum0 += lev0 * dcm.y;
       ssum0 += lev0 * shade;
     }
   }
   float share = wsum <= 1e-6 ? top : top * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum / wsum - 1.0)));
   // the body's sums are of the plain levels (without a window's own light), as lightBody holds them
-  if (uPass == 1) { o = vec4(top0, wsum0 <= 1e-6 ? top0 : top0 * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum0 / wsum0 - 1.0))), 0.0, 1.0); return; }
+  if (uPass == 1 && part == 0) { o = vec4(top0, top0, 0.0, 1.0); return; }
+  if (uPass == 1) { o = vec4(top0, wsum0 <= 1e-6 ? top0 : top0 * max(uT.z, min(uT.w, 1.0 + uT.y * (ssum0 / wsum0 - 1.0))), float(part), 1.0); return; }
   if (uRim && onRim(i, j)) { o = vec4(0.0); return; }
-  vec4 sum = texelFetch(uSum, ivec2(0, 0), 0);
-  if (sum.y > 1e-6) share *= sum.x / sum.y * uMean;
+  // baked ground lies in the pool as the ground beside it: the level, turned by nothing (lightCaster)
+  if (part == 0) share = top;
+  vec4 sum = texelFetch(uSum, ivec2(max(part, 0), 0), 0);
+  if (part != 0 && sum.y > 1e-6) share *= sum.x / sum.y * uMean;
   uint flags = uHasFlags ? texelFetch(uFlags, ivec2(px, py), 0).r : 0u;
   vec3 t;
   if ((flags & 4u) != 0u) t = uGlow;
@@ -269,7 +309,7 @@ void main() {
       t = vec3(c);
     }
   }
-  if (uHasColour) {
+  if (uHasColour && (flags & 4u) == 0u) {
     // the palest of the sheet's pixels the texel shows
     vec3 pc = vec3(texelFetch(uColour, ivec2(px, py), 0).rgb);
     for (int e = 0; e < 4; e++) {
@@ -281,7 +321,7 @@ void main() {
     }
     pc /= 255.0;
     uint glass = flags & 3u;
-    if ((flags & 4u) == 0u && uGlassOn && glass != 0u) {
+    if (uGlassOn && glass != 0u) {
       // a lamp's lit glass (glassTexel): its heart as painted, the rest the warmer of its lit painting and the light's colour (warmerTexel)
       float luma = 0.299 * pc.r + 0.587 * pc.g + 0.114 * pc.b;
       vec3 night = pc * uBaseNight;
@@ -346,15 +386,22 @@ precision highp float;
 uniform sampler2D uPart;
 uniform ivec2 uSize;
 uniform int uRows;  // 1: each row's sum into a 1 x h column; 0: the column's sum into 1 x 1
+uniform int uPartsAt;       // the parts table's row of columns; -1: one body. A piece in parts sums each part into a column of its own
+uniform highp sampler2D uParts;
 out vec4 o;
 void main() {
   float a = 0.0;
   float b = 0.0;
-  if (uRows == 1) {
+  int p = int(gl_FragCoord.x);
+  if (uRows == 1 && uPartsAt >= 0) {
+    int j = int(gl_FragCoord.y);
+    ivec2 at = ivec2(texelFetch(uParts, ivec2(p, uPartsAt), 0).rg);
+    for (int i = at.x; i <= at.y; i++) { vec4 v = texelFetch(uPart, ivec2(i, j), 0); if (int(v.b) == p) { a += v.r; b += v.g; } }
+  } else if (uRows == 1) {
     int j = int(gl_FragCoord.y);
     for (int i = 0; i < uSize.x; i++) { vec4 v = texelFetch(uPart, ivec2(i, j), 0); a += v.r; b += v.g; }
   } else {
-    for (int j = 0; j < uSize.y; j++) { vec4 v = texelFetch(uPart, ivec2(0, j), 0); a += v.r; b += v.g; }
+    for (int j = 0; j < uSize.y; j++) { vec4 v = texelFetch(uPart, ivec2(p, j), 0); a += v.r; b += v.g; }
   }
   o = vec4(a, b, 0.0, 1.0);
 }`;
@@ -364,9 +411,13 @@ export interface BodyMore {
   rim: boolean;
   glass?: { tint: readonly number[]; burn: number };
   poolBase: readonly number[];
+  /** what a flame's pixel is lifted from (pool-casters.ts flameBase); left out, `poolBase` */
+  flameBase?: readonly number[];
   keep?: Float32Array;
   /** the body's night lift by its twin (light.ts twinLift): the pool's light takes over it, and the knee holds the body under white from the base times it */
   twin?: number;
+  /** built or lying in the painting: it takes the pool whole (light.ts bodyMean, bodyHigh) */
+  built?: boolean;
 }
 
 /** The GPU's texels against the CPU's: how many both lit, the most any channel differs and how many differ by more than 2 levels; texels only the GPU lit (what stands in front, which the pool's mask takes out) and only the CPU lit (a fault). */
@@ -412,7 +463,7 @@ export class GpuBodyLight {
   private readonly gl: WebGL2RenderingContext;
   private readonly main: Prog;
   private readonly sum: Prog;
-  private readonly sheets = new WeakMap<SheetMaps, { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture }>();
+  private readonly sheets = new WeakMap<SheetMaps, { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture; feet?: WebGLTexture }>();
   /** the context was lost: the pool goes back to the CPU fill for good */
   lost = false;
   /** the main thread's ms of the last `light` (its uploads, calls and read back) */
@@ -477,7 +528,7 @@ export class GpuBodyLight {
   }
 
   /** The sheet's pictures as the shader reads them, uploaded once a sheet. */
-  private sheetOf(maps: SheetMaps): { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture } {
+  private sheetOf(maps: SheetMaps): { alpha: WebGLTexture; normal: WebGLTexture; colour?: WebGLTexture; flags?: WebGLTexture; feet?: WebGLTexture } {
     let s = this.sheets.get(maps);
     if (s) return s;
     const gl = this.gl;
@@ -499,7 +550,17 @@ export class GpuBodyLight {
       for (let k = 0; k < n; k++) f[k] = (maps.glow?.[k] ? 4 : 0) | (maps.glass?.[k] ?? 0);
       flags = this.tex(0, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, maps.aw, maps.ah, f);
     }
-    s = { alpha, normal, colour, flags };
+    let feet: WebGLTexture | undefined;
+    if (maps.rows) {
+      const { d, body } = maps.rows;
+      const two = new Int16Array(d.length * 2);
+      for (let k = 0; k < d.length; k++) {
+        two[k * 2] = d[k]!;
+        two[k * 2 + 1] = body[k]!;
+      }
+      feet = this.tex(0, gl.RG16I, gl.RG_INTEGER, gl.SHORT, maps.aw, maps.ah, two);
+    }
+    s = { alpha, normal, colour, flags, feet };
     this.sheets.set(maps, s);
     return s;
   }
@@ -554,9 +615,17 @@ export class GpuBodyLight {
       const lut = new Uint8Array(ln * 3 * ready.length);
       luts.forEach((l, k) => lut.set(l, k * ln * 3));
       mk(this.tex(6, gl.RGB8UI, gl.RGB_INTEGER, gl.UNSIGNED_BYTE, ln, ready.length, lut));
-      const tPart = mk(this.tex(7, gl.RG32F, gl.RG, gl.FLOAT, w, h, null));
-      const tSum = mk(this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, 1, null));
-      const tRows = mk(this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, 1, h, null));
+      // a piece in parts sums each on its own, so its first pass writes which part a texel is too
+      const nb = r.bodies?.length ?? 1;
+      const tPart = mk(r.bodies ? this.tex(7, gl.RGBA32F, gl.RGBA, gl.FLOAT, w, h, null) : this.tex(7, gl.RG32F, gl.RG, gl.FLOAT, w, h, null));
+      const tSum = mk(this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, nb, 1, null));
+      const tRows = mk(this.tex(8, gl.RG32F, gl.RG, gl.FLOAT, nb, h, null));
+      if (r.bodies) {
+        const t = new Float32Array(nb * 2 * (n + 1));
+        ready.forEach((l, k) => l.parts!.forEach((p, b) => t.set([p.dc, p.mean], (k * nb + b) * 2)));
+        r.bodies.forEach((b, k) => t.set([b.i0, b.i1], (n * nb + k) * 2));
+        mk(this.tex(13, gl.RG32F, gl.RG, gl.FLOAT, nb, n + 1, t));
+      }
       const tOut = mk(this.tex(9, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, w, h, null));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, sheet.alpha);
@@ -614,11 +683,18 @@ export class GpuBodyLight {
       i1('uHasFlags', sheet.flags ? 1 : 0);
       gl.activeTexture(gl.TEXTURE11);
       gl.bindTexture(gl.TEXTURE_2D, sheet.flags ?? sheet.alpha);
+      i1('uFeet', 12);
+      i1('uHasFeet', r.bodies ? 1 : 0);
+      i1('uParts', 13);
+      if (sheet.feet) {
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D, sheet.feet);
+      }
       i1('uGlassOn', more.glass ? 1 : 0);
       gl.uniform3f(this.loc(m, 'uTint'), more.glass?.tint[0] ?? 0, more.glass?.tint[1] ?? 0, more.glass?.tint[2] ?? 0);
       gl.uniform1f(this.loc(m, 'uBurn'), more.glass?.burn ?? 0);
       gl.uniform3f(this.loc(m, 'uBaseNight'), more.poolBase[0]!, more.poolBase[1]!, more.poolBase[2]!);
-      const gt = glowTexel(more.poolBase, passes);
+      const gt = glowTexel(more.flameBase ?? more.poolBase, passes);
       gl.uniform3f(this.loc(m, 'uGlow'), gt & 0xff, (gt >>> 8) & 0xff, (gt >>> 16) & 0xff);
       i1('uKeep', 10);
       i1('uHasKeep', tKeep ? 1 : 0);
@@ -629,8 +705,8 @@ export class GpuBodyLight {
       gl.uniform1f(this.loc(m, 'uLutMax'), lutMax);
       gl.uniform3f(this.loc(m, 'uBase'), base[0]!, base[1]!, base[2]!);
       gl.uniform1f(this.loc(m, 'uPasses'), passes);
-      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, T.high);
-      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1));
+      gl.uniform4f(this.loc(m, 'uT'), T.relief, T.gain, T.low, bodyHigh(more.built));
+      gl.uniform1f(this.loc(m, 'uMean'), bodyMean(more.twin ?? 1, more.built));
       gl.uniform2f(this.loc(m, 'uFo'), T.foLow, T.foHigh);
       gl.uniform1i(this.loc(m, 'uGOn'), grade ? 1 : 0);
       if (grade) {
@@ -648,6 +724,9 @@ export class GpuBodyLight {
         gl.uniform1i(this.loc(m, 'uGTurned'), g.hue.some((x) => x !== 0) || g.chroma.some((x) => x !== 1) ? 1 : 0);
         gl.uniform3f(this.loc(m, 'uGHue'), g.hue[0]!, g.hue[1]!, g.hue[2]!);
         gl.uniform3f(this.loc(m, 'uGChroma'), g.chroma[0]!, g.chroma[1]!, g.chroma[2]!);
+        const turn = (g.water[1] * Math.PI) / 180;
+        gl.uniform3f(this.loc(m, 'uGWater'), g.water[0], Math.cos(turn) * g.water[2], Math.sin(turn) * g.water[2]);
+        gl.uniform3f(this.loc(m, 'uGWaterDir'), Math.cos((g.water[3] * Math.PI) / 180), Math.sin((g.water[3] * Math.PI) / 180), g.water[4]);
       }
       gl.viewport(0, 0, w, h);
       // pass 1: each texel's top and share
@@ -658,17 +737,19 @@ export class GpuBodyLight {
       // the body's sums: each row's into a column (h texels at once), then the column's
       gl.useProgram(this.sum.p);
       gl.uniform1i(this.loc(this.sum, 'uPart'), 7);
+      gl.uniform1i(this.loc(this.sum, 'uParts'), 13);
+      gl.uniform1i(this.loc(this.sum, 'uPartsAt'), r.bodies ? n : -1);
       gl.uniform2i(this.loc(this.sum, 'uSize'), w, h);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRows, 0);
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D, tPart);
       gl.uniform1i(this.loc(this.sum, 'uRows'), 1);
-      gl.viewport(0, 0, 1, h);
+      gl.viewport(0, 0, nb, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tSum, 0);
       gl.bindTexture(gl.TEXTURE_2D, tRows);
       gl.uniform1i(this.loc(this.sum, 'uRows'), 0);
-      gl.viewport(0, 0, 1, 1);
+      gl.viewport(0, 0, nb, 1);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       // pass 2: the texel
       gl.useProgram(m.p);

@@ -46,11 +46,29 @@ export const MIRRORED: readonly string[] = [
  */
 export const LIT_LEFT: readonly string[] = [
   'tree_oak', 'young_tree', 'sapling', 'stump',
+  'young_pine', 'pine_sapling', 'pine_stump',
   'bush_berry', 'bush_berry_b', 'bush_berry_c', 'bush_empty',
+  'fig_tree', 'fig_tree_b', 'fig_tree_c', 'fig_tree_empty', 'fig_tree_empty_b', 'fig_tree_empty_c',
   'rock_mossy', 'log_fallen',
 ];
 /** The natural things drawn lit from the right (by 8.3): they always stand mirrored, so their light is on the left too. */
 export const LIT_RIGHT: readonly string[] = ['rock_small'];
+
+/**
+ * The picture each node a reaction makes appear is drawn with, by slot id: its sprite's drawn variants (`_b`, `_c`, `_d`, those the kit holds) dealt in turn over the slots that
+ * share the sprite, in the bundle's order, so two neighbours are never the same drawing. The same for every player and every reload. Only the drawing changes.
+ */
+export function appearPictures(slots: Iterable<{ id: string; def: { sprite: string } }>, has: (ref: string) => boolean): Map<string, string> {
+  const out = new Map<string, string>();
+  const dealt = new Map<string, number>();
+  for (const { id, def } of slots) {
+    const drawn = [def.sprite, ...['_b', '_c', '_d'].map((v) => def.sprite + v).filter(has)];
+    const n = dealt.get(def.sprite) ?? 0;
+    dealt.set(def.sprite, n + 1);
+    out.set(id, drawn[n % drawn.length]!);
+  }
+  return out;
+}
 
 /** Which way a picture's light falls, as the lists above have it; undefined for one they do not name. */
 export const litSide = (name: string): 'left' | 'right' | 'none' | undefined =>

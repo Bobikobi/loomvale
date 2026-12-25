@@ -24,12 +24,12 @@ describe('townwalk (the recording trial)', () => {
   });
 
   it('keeps every pace under the pace rule: 0.9 x the shortest step x 30 poses a second', () => {
-    const shortest: Record<string, number> = { wenna: 4.56, ketil: 4.29, pell: 3.22 };
+    const shortest: Record<string, number> = { wenna: 4.56, ketil: 4.29, pell: 3.22, maru: 1.41 };
     for (const [k, p] of Object.entries(WALK_PACE)) expect(p.paceArtPxS).toBeLessThanOrEqual(0.9 * shortest[k]! * 30 + 0.05);
   });
 
-  it('strolls at the measured cadence: 4.3 steps a second, a step being three poses of the six-pose cut', () => {
-    for (const p of Object.values(WALK_PACE)) expect(p.paceArtPxS / (3 * p.stepArtPx)).toBeCloseTo(4.3, 1);
+  it('strolls at the measured cadence: 4.3 steps a second, a step being half the poses of the cut; Maru, old and on a staff, at 3', () => {
+    for (const [k, p] of Object.entries(WALK_PACE)) expect(p.paceArtPxS / ((p.poses / 2) * p.stepArtPx)).toBeCloseTo(k === 'maru' ? 3 : 4.3, 1);
   });
 
   it('walks north along a stretch and starts again from its south end (the back view)', () => {

@@ -78,8 +78,16 @@ export interface Silhouette extends Pt {
   heading: number;
 }
 
+/** The sheet a fish seen from above shows for its heading, whether it stands flipped, and the turn left over, in radians (at most an eighth of a round). */
+export function fishPose(heading: number): { dir: 'left' | 'right' | 'up' | 'down'; turn: number } {
+  const x = Math.cos(heading);
+  const y = Math.sin(heading);
+  const [dir, at] = Math.abs(x) >= Math.abs(y) ? (x < 0 ? (['left', Math.PI] as const) : (['right', 0] as const)) : y < 0 ? (['up', -Math.PI / 2] as const) : (['down', Math.PI / 2] as const);
+  return { dir, turn: Math.atan2(Math.sin(heading - at), Math.cos(heading - at)) };
+}
+
 /**
- * The dark shapes under a fishing spot: `count` fish circling slowly, each on its own loop. Once a fish has the
+ * The fish under a fishing spot: `count` fish circling slowly, each on its own loop. Once a fish has the
  * hook it leaves the loop and holds under the float.
  */
 export function silhouettes(time: number, spot: Pt, count: number, seed: number, hooked?: Pt): Silhouette[] {

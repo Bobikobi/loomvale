@@ -75,6 +75,17 @@ describe('a desk in a home', () => {
     expect(error(step(b, lost, { t: 'take', spot: DESK, at: stepTile }, 0))).toBe(b.npcs['core/elder']!.home!.locked ?? 'It is locked.');
   });
 
+  test('two pieces of one home are searched each on its own, both from the step and both behind the key', () => {
+    const BASKET = 'test/wood-basket';
+    const two = { ...b, searchables: { ...b.searchables, [BASKET]: { ...b.searchables[DESK]!, id: BASKET, rows: [{ item: 'core/branch', chance_pct: 100 }], place: { home: 'core/elder', piece: 'wood_basket' } } } };
+    const s = withKey(at(started, stepTile));
+    const desk = ok(step(two, s, { t: 'search', spot: DESK, at: stepTile }, 0)).state;
+    const both = ok(step(two, desk, { t: 'search', spot: BASKET, at: stepTile }, 0)).state;
+    expect(both.searched[DESK]!.rows).toEqual(['core/berry']);
+    expect(both.searched[BASKET]!.rows).toEqual(['core/branch']);
+    expect(error(step(two, at(started, stepTile), { t: 'search', spot: BASKET, at: stepTile }, 0))).toBe(b.npcs['core/elder']!.home!.locked ?? 'It is locked.');
+  });
+
   test('a searchable on a character with no home, or one that is not there, is nothing to search', () => {
     const s = withKey(at(started, stepTile));
     const stray = (home: string) => ({ ...b, searchables: { ...b.searchables, [DESK]: { ...b.searchables[DESK]!, place: { home } } } });

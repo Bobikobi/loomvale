@@ -125,13 +125,13 @@ describe('the privacy inventory', () => {
   });
 
   it('names every file that stores on the visitor\'s device (sweep 1)', () => {
-    const hits = sweep(['game/src', 'game/index.html', 'web/src', 'web/public', 'mcp', 'server/src'], /localStorage|sessionStorage|indexedDB|document\.cookie|caches\.open/);
+    const hits = sweep(['game/src', 'game/index.html', 'web/src', 'web/public', 'mcp', 'server/src', 'relay/src'], /localStorage|sessionStorage|indexedDB|document\.cookie|caches\.open/);
     expect(hits.filter((f) => !named(f))).toEqual([]);
   });
 
   it('names every file that sends something out or keeps it on a server (sweep 2)', () => {
     const hits = sweep(
-      ['game/src', 'game/index.html', 'web/src', 'web/public', 'server/src', 'deploy', 'mcp', 'kernel/src', 'schema/src'],
+      ['game/src', 'game/index.html', 'web/src', 'web/public', 'server/src', 'relay/src', 'deploy', 'mcp', 'kernel/src', 'schema/src'],
       /[Ss]et-[Cc]ookie|sendBeacon|new Redis|from 'pg'|api\.resend|_vercel\/insights|process\.env|WebSocket|EventSource|XMLHttpRequest|fetch\(/,
     );
     expect(hits.filter((f) => !named(f))).toEqual([]);

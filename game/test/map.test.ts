@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { Bundle } from '@game/kernel';
-import { STALL_SLOT, canPlaceStall, chunkKey, directionOf, mapPlaces, mapRegions } from '../src/places';
+import { STALL_SLOT, canPlaceStall, chunkKey, directionOf, mapPlaces, mapRegions, stallNote } from '../src/places';
 import { mapSvg } from '../src/ui/map';
 import { loadPixelBundle } from '../../tools/test/helpers/world';
 
@@ -34,6 +34,14 @@ describe('the map reveals only what was walked', () => {
     expect(svg).not.toContain('Old bridge');
     expect(svg).not.toContain('Quiet glade');
     expect(svg).toContain('#a8302f');
+  });
+
+  test('nothing is said of a stall before the empty corner is found', () => {
+    const at = (seen: string[], stall?: string) => stallNote({ seen: new Set(seen), seenChunks: new Set(), stall });
+    expect(at(['core/town-square'])).toBe('');
+    expect(at([STALL_SLOT])).toBe('No stall placed');
+    expect(at([STALL_SLOT], STALL_SLOT)).toBe('Your stall · the empty corner');
+    expect(stallNote(undefined)).toBe('');
   });
 
   test('the stall is named on the chart and marked in the list', () => {

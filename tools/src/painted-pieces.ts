@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { inflateSync } from 'node:zlib';
-import { PNG } from 'pngjs';
 import type { PaintedObject, PaintedScene } from '../../game/src/painted';
 import { REPO_ROOT } from './load';
+import { readLayer } from './painted-plate';
 import { openPaintedScene, type PaintedReader } from './painted-store';
 
 const SCENE = 'valley-v1';
@@ -324,21 +324,7 @@ async function loadPieces(read: PaintedReader): Promise<{ scene: PaintedScene; p
   const atlases = await Promise.all(tiles.units.map(async (unit) => {
     const layer = unit.layers.find((l) => l.name === 'objects');
     if (!layer) throw new Error(`${unit.ux}-${unit.uy}: missing object atlas`);
-    const bytes = await read(layer.file);
-    const image = layer.file.endsWith('.png') ? PNG.sync.read(Buffer.from(bytes)) : undefined;
-    const data = image?.data ?? pillow(`
-from PIL import Image
-from pathlib import Path
-import sys
-source, target, width, height = sys.argv[1:]
-with Image.open(source) as im:
-    if im.size != (int(width), int(height)):
-        raise ValueError('object atlas dimensions differ from the index')
-    Path(target).write_bytes(im.convert('RGBA').tobytes())
-`, [String(layer.w), String(layer.h)], bytes);
-    if (data.length !== layer.w * layer.h * 4 || (image && (image.width !== layer.w || image.height !== layer.h))) {
-      throw new Error(`${layer.file}: object atlas dimensions differ from the index`);
-    }
+    const { data } = await readLayer(read, layer, true);
     const alpha = unit.alpha ? inflateSync(await read(unit.alpha)) : undefined;
     if (alpha && alpha.length !== layer.w * layer.h) throw new Error(`${unit.alpha}: mask dimensions differ from the object atlas`);
     return { unit: `${unit.ux}-${unit.uy}`, layer, data, alpha };

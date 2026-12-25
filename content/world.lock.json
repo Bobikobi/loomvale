@@ -5,7 +5,7 @@
     "core/north-meadow": {
       "from": "core/north-meadow wake [5, 3]",
       "to": "core/old-bridge",
-      "steps": 7
+      "steps": 8
     },
     "core/slid-bank": {
       "from": "core/slid-bank wake [5, 13]",
@@ -40,7 +40,7 @@
     "core/a-coin-for-maru": {
       "from": "core/elder-house",
       "to": "core/lantern-foot",
-      "steps": 54
+      "steps": 50
     },
     "core/the-night-arch": {
       "from": "core/lantern-foot",

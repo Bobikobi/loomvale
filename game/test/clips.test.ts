@@ -305,7 +305,7 @@ describe('the packed kit', () => {
     // the runs and sneaks the kit holds, by race and view; every other cell has no sheet of its own and takes the jog's
     const OWN: Record<string, readonly string[]> = {
       'core/elf|run': ['left', 'back'],
-      'core/skeleton|run': ['front', 'back'],
+      'core/skeleton|run': ['back'],
       'core/elf|sneak': [],
       'core/skeleton|sneak': ['left'],
     };
@@ -400,7 +400,7 @@ describe('the packed kit', () => {
         expect(loaded, `${race} ${verb}`).toContain(found!.key);
       }
     }
-    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(181);
+    expect(Object.values(real).filter((s) => s.clip)).toHaveLength(180);
     expect(raceClips(real, 'core/dragon')).toEqual([]);
   });
 
@@ -476,6 +476,20 @@ describe('holdPose (walk-feel-mends)', () => {
     const first = holdPose(undefined, A, 0);
     expect(holdPose(first.seen, A, 500).seen.at).toBe(0);
     expect(holdPose(first.seen, { key: 'b', frame: 0 }, 5).frame).toBe(0);
+  });
+  test('a sheet of close drawings that names a shorter hold changes on every frame, and its hold reaches the pose from the kit', () => {
+    const sprites = (hold?: number): ClipSprites => ({ walk: { url: 'w.png', w: 128, h: 128, frames: 28, density: 4,
+      clip: { race: 'core/human', view: 'front', verb: 'jog', frame_ms: 33, anchor: [64, 96], travel_mpx: 2748, ...(hold === undefined ? {} : { hold_ms: hold }) } } }) as unknown as ClipSprites;
+    const poses = (hold?: number): number[] => {
+      let seen: ReturnType<typeof holdPose>['seen'] | undefined;
+      return Array.from({ length: 8 }, (_, i) => {
+        const held = holdPose(seen, gaitPose(sprites(hold), 'walk', 'core/human', 'down', i * 2.75, undefined, 1)!, i * 16.7);
+        seen = held.seen;
+        return held.frame;
+      });
+    };
+    expect(new Set(poses(12)).size).toBe(8);
+    expect(new Set(poses()).size).toBe(4);
   });
   test('at the pace\'s own rate (a pose every 63 ms) it never acts', () => {
     let seen = holdPose(undefined, A, 0).seen;

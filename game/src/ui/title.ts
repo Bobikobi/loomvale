@@ -1,10 +1,11 @@
 /** The title screen and the choice of character. */
 import { app, joinRemote } from '../app';
+import { sound, UI_CUE_GAIN } from '../audio';
 import { GAME_TITLE, RICH } from '../config';
 import { WireGap, WireRefusal, type RemoteSession } from '../remote';
 import { Session, debugSeed } from '../session';
 import type { GameSession } from '../session-surface';
-import { ATTRIBUTE_LABEL, ATTRIBUTE_TEXT } from '../text';
+import { attributeName, attributeText } from '../text';
 import { say } from './dialog';
 import { gameServer, offerSignup } from './signup';
 import { landscapeOnFirstStart, releaseLandscape, requestLandscape } from './orient';
@@ -62,10 +63,22 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
     let dropped = Session.dropOld();
     const server = gameServer();
     const el = h('div', { class: 'title-screen' });
+    sound.installUnlock();
+    // Capture the press before the button replaces the screen. The audio graph gates playback until a gesture unlocks it.
+    el.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button:not(:disabled)')) sound.sfx('ui', { gain: UI_CUE_GAIN });
+    }, true);
     ui.root.append(el);
     const done = () => {
       el.remove();
       resolve();
+    };
+
+    // who will wake: the world brings her sheets in while the title is read, so the waking does not wait for them
+    const askFigure = (who: { race: string; look?: number } | undefined) => {
+      if (!kitFeet || !who?.race) return;
+      app.picked = { race: who.race, look: who.look ?? 0 };
+      app.world?.askFigure?.(app.picked.race, app.picked.look);
     };
 
     // the save's note, or the line's: the drop note wears a marker so a line note never lands on it
@@ -127,6 +140,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
     const home = () => {
       leavePlay?.();
       render({ server: server !== undefined, hasSave: Session.hasSave(), signedIn: false, started: false });
+      askFigure(Session.savedFigure());
       if (server !== undefined) {
         // the line is down: the local picture stands, and the buttons ask again
         const asked = joinRemote(app.bundle, server).catch(() => undefined);
@@ -134,6 +148,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
         void asked.then((joined) => {
           if (!joined) return;
           remote = joined;
+          if (screen === 'home' && joined.started) askFigure(joined.state.player);
           if (probeRedraws(screen, el.isConnected)) render({ server: true, hasSave: Session.hasSave(), signedIn: true, started: joined.started });
         });
       }
@@ -141,8 +156,20 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
       if (window.location.hash === '#signin=signup') offerSignup(ui);
     };
 
-    /** Continue: the server's game where the build names a server and the browser is signed in, else the demo's save. */
+    // one Continue at a time: a second tap while the server answers would begin a second session over the first
+    let resuming = false;
     const resume = async (event: MouseEvent) => {
+      if (resuming) return;
+      resuming = true;
+      try {
+        await join(event);
+      } finally {
+        resuming = false;
+      }
+    };
+
+    /** Continue: the server's game where the build names a server and the browser is signed in, else the demo's save. */
+    const join = async (event: MouseEvent) => {
       // the full view is asked inside the tap itself: a browser refuses it once the server's answer has outlasted the tap
       enterPlay(event);
       if (server === undefined) {
@@ -225,7 +252,9 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
 
       // as many pips as the highest number any race holds: the skeleton's stamina 4 shows whole (DECISIONS.md, 2026-10-23)
       const pipCount = Math.max(3, ...races.flatMap(([, r]) => Object.values(r.attributes)));
-      const drawCards = () =>
+      const drawCards = () => {
+        // she stands on these the moment she wakes
+        askFigure({ race: picked, look });
         cards.replaceChildren(
           ...races.map(([id, st]) => {
             // the figure the valley spawns for this race and look, by the world's own rule (`raceFigure`): the window shows what she will be
@@ -249,7 +278,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
                 'div',
                 { class: 'mini-attrs' },
                 Object.entries(st.attributes).map(([a, v]) =>
-                  h('div', { title: ATTRIBUTE_TEXT[a] ?? a }, h('span', null, ATTRIBUTE_LABEL[a] ?? a), h('span', { class: 'pips' }, Array.from({ length: pipCount }, (_, i) => h('i', { class: i < v ? 'on' : '' })))),
+                  h('div', { title: attributeText(app.bundle, a) }, h('span', null, attributeName(app.bundle, a)), h('span', { class: 'pips' }, Array.from({ length: pipCount }, (_, i) => h('i', { class: i < v ? 'on' : '' })))),
                 ),
               ),
               // the race's one body fact, in words on the card (DECISIONS.md, 2026-10-23)
@@ -257,6 +286,7 @@ export function showTitle(ui: UI, kitFeet = false): Promise<void> {
             );
           }),
         );
+      };
       drawToggle();
       drawCards();
       let starting = false;

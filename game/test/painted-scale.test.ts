@@ -9,8 +9,8 @@ import { BODY_ART_PX } from '../src/contact';
 const refs = Object.keys(overlay as Record<string, unknown>);
 
 describe('the painted lands lay the cast\'s density over the bundle', () => {
-  test('the overlay names the figure, the walk sheets, the creatures, the props and the fig bush', () => {
-    for (const must of ['core/base-kit:chars/human_idle_front', 'core/base-kit:chars/human_down', 'core/base-kit:props/sign', 'core/base-kit:props/standing_stone', 'core/base-kit:props/tree_oak', 'core/base-kit:props/lantern_post', 'core/base-kit:props/dig_spot', 'core/base-kit:items/trowel', 'ceosisrael/base-kit:props/fig_bush']) {
+  test('the overlay names the figure, the walk sheets, the creatures, the props and the fig tree', () => {
+    for (const must of ['core/base-kit:chars/human_idle_front', 'core/base-kit:chars/human_down', 'core/base-kit:props/sign', 'core/base-kit:props/standing_stone', 'core/base-kit:props/tree_oak', 'core/base-kit:props/lantern_post', 'core/base-kit:props/dig_spot', 'core/base-kit:items/trowel', 'ceosisrael/base-kit:props/fig_tree']) {
       expect(refs.some((r) => r.endsWith(must.split(':')[1]!)), must).toBe(true);
     }
   });

@@ -41,7 +41,8 @@ describe('the clothing route', () => {
     // 19.12 on small cells (DECISIONS 2026-12-19): 4.9, 22.2 and 27.7, a tenth of a minute sooner than on the old cells (4.9, 22.3, 27.8) (the cause is not traced to a trip: the thresholds were set to the same room as before)
     // 21.12, Maru stands one tile west of his door's step (public #1521): the walks to him change by a step or two, the night's wait comes sooner, so 4.9, 21.4 and 26.9 passed; the active minutes below are the same
     // 22.12, the nodes behind painted crowns moved (public #1553): the walks to the bushes and logs change, so 4.8, 21.2 and 26.7 passed
-    expect([piece, kit, set].map((m) => tenth(m! * MIN))).toEqual([4.8, 21.2, 26.7]);
+    // 22.12, the town sign left the stair (#1722): 4.8, 22.1 and 27.5. No walk is longer: the opening ends 6.9 s sooner and the route waits for morning in whole game hours (50 s), so it sets out at 06:53, not 06:02, and books one hour more of night; a start 6.9 s later gives the old numbers
+    expect([piece, kit, set].map((m) => tenth(m! * MIN))).toEqual([4.8, 22.1, 27.5]);
     // and the same three as active play: passed minus the waits on nodes and the night, 4.1, 12.1 and 17.2 on the grid (4.1, 8.2 and 14.6 before it) on V1 (4.1, 8.3 and 14.8 on the first painted valley) at the pick c pace (3.6, 7.5 and 13.2 at the jog; 13.1 before the faster return of #963)
     const active = run.milestones.map((m) => tenth(m.at - m.split.wait - m.split.night));
     // 19.12 on small cells: 4.1, 11.7 and 16.8 (the kit a tenth sooner); 20.12 the kit's active minutes are 11.8 (the owner's yes, DECISIONS 2026-12-20: the second piece moves from 11.7 to 11.8)
@@ -62,6 +63,7 @@ describe('the clothing route', () => {
     // 47.4 on small cells (19.12, DECISIONS 2026-12-19; 47.5 on the old cells)
     // 21.12, Maru one tile west (public #1521): 45.7 passed
     // 22.12, the nodes behind painted crowns moved (public #1553): 45.4 passed
-    expect(Math.round(set.at / MIN * 10) / 10).toBe(45.4);
+    // 22.12, the town sign left the stair (#1722): 47.2 passed, the same whole-hour wait as in the test above (the later start waits 106 s more for the rubble to refill)
+    expect(Math.round(set.at / MIN * 10) / 10).toBe(47.2);
   }, 120_000);
 });

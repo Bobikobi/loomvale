@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, LEASH, WALK_TILES_PER_S, chase, moving, restAt, viewDir, walkCap, type Chaser, type MotionCard } from '../src/wild-motion';
+import { CARDS, LEAN_PACE, LEASH, WALK_TILES_PER_S, chase, leanOn, moving, restAt, viewDir, walkCap, type Chaser, type MotionCard } from '../src/wild-motion';
 
 const FRAME_MS = 1000 / 60;
 
@@ -221,5 +221,25 @@ describe("a walk is never drawn faster than the kind's paws hold the ground", ()
 
   it('with no cap the same body runs at the target speed (a run is not held to the paws)', () => {
     expect(leg('core/roe', 6, undefined).peak).toBeGreaterThan(walkCap('core/roe')! + 0.1);
+  });
+});
+
+describe('a body shifts to its place before the trunk', () => {
+  it('goes there at its own slow pace, stands on it, and comes back the same way; one first shown stands there at once', () => {
+    const lean = [-0.3, 0.4] as const;
+    expect(leanOn(undefined, lean, 0)).toEqual([-0.3, 0.4]);
+    let at: [number, number] = [0, 0];
+    let ms = 0;
+    for (; Math.hypot(lean[0] - at[0], lean[1] - at[1]) > 0; ms += 20) {
+      const next = leanOn(at, lean, 20);
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1])).toBeLessThanOrEqual((LEAN_PACE * 20) / 1000 + 1e-9);
+      at = next;
+      expect(ms).toBeLessThan(2000);
+    }
+    expect(at).toEqual([-0.3, 0.4]);
+    expect(ms).toBeGreaterThanOrEqual(500 / LEAN_PACE - 20);
+    expect(leanOn(at, [0, 0], 5000)).toEqual([0, 0]);
+    expect(leanOn(at, [0, 0], 0)).toEqual(at);
+    expect(LEAN_PACE).toBeLessThan(WALK_TILES_PER_S / 2);
   });
 });

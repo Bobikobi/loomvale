@@ -1,0 +1,153 @@
+{
+ "note": "The pine's own set for the felling: stump, sapling, young pine and log. The three that stand on the painted valley have no outline, like the painting's own pines; the bag's log has one, like every item. The reference pine is piece 439 of our own painting, the bush's leaves behind it taken off.",
+ "entries": [
+  {
+   "name": "pine_stump",
+   "ref": "props/stump",
+   "what": "stump of a felled pine",
+   "width": 16,
+   "height": 14,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood",
+    "skin"
+   ],
+   "outline": false,
+   "style_refs": [
+    "tools/kit-gen/pine-ref/pine-439.png"
+   ],
+   "subject": "stump",
+   "view": "three-quarter",
+   "detail": "a narrow round stump, nearly as tall as it is wide, reddish brown pine bark with a few deep vertical cracks; on top a clean pale cream cut seen from a little above as a flat ellipse, one darker ring and a small round darker middle; two very short roots at the foot; light from the upper left; no moss, no leaves, no axe, no ground"
+  },
+  {
+   "name": "pine_sapling",
+   "ref": "tools/kit-gen/pine-ref/pine-439.png",
+   "what": "pine sapling, a baby spruce about a year or two old",
+   "width": 18,
+   "height": 25,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "moss",
+    "teal",
+    "bark"
+   ],
+   "outline": false,
+   "subject": "pine",
+   "view": "three-quarter",
+   "seen": "a narrow spruce of the valley's own painting (our piece 439): dark blue-green needle boughs in five drooping tiers with light green tips, a short brown trunk",
+   "confirmed_by": "kit-hand lane, by eye 23.12",
+   "palette": "ramp-added",
+   "detail": "a tiny spruce of the same kind as the reference but much younger: one short upright leader at the tip, a small soft cone of three bushy tiers of drooping needle twigs, wider than a third of its height, light green fresh tips over dark blue-green needles, only a short bit of thin brown stem below reaching the bottom edge in the middle; no snow, no ground, no pot"
+  },
+  {
+   "name": "young_pine",
+   "ref": "tools/kit-gen/pine-ref/pine-439.png",
+   "what": "young pine, a half-grown spruce",
+   "width": 30,
+   "height": 45,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "green",
+    "moss",
+    "teal",
+    "bark"
+   ],
+   "outline": false,
+   "subject": "pine",
+   "view": "three-quarter",
+   "seen": "a narrow spruce of the valley's own painting (our piece 439): dark blue-green needle boughs in five drooping tiers with light green tips, a short brown trunk",
+   "confirmed_by": "kit-hand lane, by eye 23.12",
+   "palette": "ramp-added",
+   "detail": "the same kind of spruce as the reference, younger: four full bushy tiers of heavy drooping needle boughs that overlap, the lowest two thirds as wide as the tree is tall, dark blue-green inside and light green at the tips, lit from the upper left, a pointed leader, a short thin brown trunk showing under the lowest boughs and reaching the bottom edge in the middle; no snow, no cones, no ground, no shadow"
+  },
+  {
+   "name": "pine_log",
+   "ref": "items/log",
+   "what": "pine log, a cut length of pine trunk lying on its side",
+   "width": 64,
+   "height": 39,
+   "anchor": "center",
+   "style": "rich",
+   "ramps": [
+    "bark",
+    "wood",
+    "skin"
+   ],
+   "subject": "log",
+   "view": "side",
+   "detail": "the same size, pose and direction as the reference; reddish orange-brown pine bark broken into large flat scaly plates with dark cracks between them, two small round knots where branches were cut; the cut end on the right is clean and very pale cream wood with three thin round rings and a small round darker middle, one drop of amber resin at its edge; clearly redder bark and paler wood than the reference; no moss, no leaves"
+  },
+  {
+   "name": "pine_cut",
+   "ref": "items/log",
+   "what": "sawn end of a felled pine trunk",
+   "width": 16,
+   "height": 16,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood",
+    "skin"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  },
+  {
+   "name": "pine_cut_small",
+   "ref": "items/log",
+   "what": "sawn end of a felled pine trunk",
+   "width": 16,
+   "height": 16,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood",
+    "skin"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  },
+  {
+   "name": "oak_cut",
+   "ref": "props/log_fallen",
+   "what": "sawn end of a felled oak trunk",
+   "width": 32,
+   "height": 32,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  },
+  {
+   "name": "oak_cut_small",
+   "ref": "props/log_fallen",
+   "what": "sawn end of a felled oak trunk",
+   "width": 16,
+   "height": 16,
+   "style": "rich",
+   "palette": "snap",
+   "ramps": [
+    "bark",
+    "wood"
+   ],
+   "outline": false,
+   "subject": "cut-end",
+   "view": "three-quarter"
+  }
+ ]
+}

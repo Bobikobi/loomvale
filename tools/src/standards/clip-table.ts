@@ -1,5 +1,5 @@
 /**
- * The clip gates' inputs (public #1066, part 3b): `tools/standards/clip-numbers.json`, read once from the animation lanes' own `clip.json` files and the
+ * The clip gates' inputs (public #1066, part 3b): `standards/clip-numbers.json` of the private production record, read once from the animation lanes' own `clip.json` files and the
  * animation set's manifest on the machine that drew them, and kept as numbers so a standard can be rebuilt anywhere.
  *
  *   clips       a clip he saw on a hub card, by its picture's basename; numbers from the set's manifest;
@@ -9,7 +9,7 @@
  * The committed table is the base. A rebuild adds or updates the entries of the sources it finds and never drops one whose source is gone (a lane folder
  * retired or cleaned): the numbers are the only copy once the folder is deleted. An entry leaves only by `prune` (`pnpm verdict:backfill --prune-clip-numbers`).
  */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { clipNumbersPath, type ClipEntry, type ClipTable } from './adapters';
@@ -72,6 +72,19 @@ const numbersOfEntry = (e: ClipEntry): ClipNumbers => { const { from: _from, ...
 
 interface ManifestRow { clip: string; verdict: string; gates?: ClipJson; note?: string; flags_for_the_eye?: unknown[] }
 
+/**
+ * Every `.scratch/**\/clip.json` under the lanes' folder. A lane folder may be retired while `find` walks it: find then ends with 1 and names what is
+ * gone, and its list is still good (a missing source drops no entry). Any other complaint, and a lanes folder that is itself missing, is an error.
+ */
+export function laneClipFiles(lanes: string): string[] {
+  const r = spawnSync('find', [lanes, '-name', 'clip.json', '-path', '*/.scratch/*'], { encoding: 'utf8', maxBuffer: 64 << 20, env: { ...process.env, LC_ALL: 'C' } });
+  if (r.error) throw r.error;
+  const said = r.stderr.split('\n').filter((l) => l !== '');
+  const onlyGone = r.status === 1 && said.length > 0 && said.every((l) => l.endsWith(': No such file or directory')) && existsSync(lanes);
+  if (r.status !== 0 && !onlyGone) throw new Error(`find under ${lanes} failed (${r.status ?? r.signal}): ${said.slice(0, 5).join('; ')}`);
+  return r.stdout.split('\n').filter((l) => l !== '').sort();
+}
+
 export function buildClipTable(o: ClipTableOptions): ClipTable & { stats: { files: number; withGates: number; failing: number; distinct: number; kept: number } } {
   const table: ClipTable = { clips: {}, gate_fails: {}, eye_fails: {} };
   const manifest = JSON.parse(readFileSync(`${o.animSet}/manifest.json`, 'utf8')) as { rows: (ManifestRow | null)[] };
@@ -87,7 +100,7 @@ export function buildClipTable(o: ClipTableOptions): ClipTable & { stats: { file
       table.eye_fails[r.clip] = { ...entry, why: `the builder's eye refused it${typeof r.note === 'string' && r.note !== '' ? `: ${r.note.replace(/\s+/g, ' ').slice(0, 160)}` : ''}; every gate passed` };
     }
   }
-  const files = execFileSync('find', [o.lanes, '-name', 'clip.json', '-path', '*/.scratch/*'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter((l) => l !== '').sort();
+  const files = laneClipFiles(o.lanes);
   const seen = new Set<string>();
   let withGates = 0, failing = 0;
   for (const f of files) {
