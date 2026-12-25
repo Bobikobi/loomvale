@@ -23,6 +23,9 @@ export const SKIPS = 8;
 /** Sheets out at once, each counted until its last band is laid: decoded, a sheet is up to 4 MB. One more for a sheet of the first two ranks. */
 export const OUT = 2;
 
+/** How long the worker may take over one sheet, ms: past it the page's loader brings it, and the place goes to the next. A request that hangs would hold its place for good. */
+export const LATE_MS = 15_000;
+
 /** The order the sheets come in, by what they are for. */
 export const RANK = { figure: 0, pressed: 1, gait: 2, rest: 3 } as const;
 export type Rank = (typeof RANK)[keyof typeof RANK];
@@ -52,6 +55,9 @@ interface Job {
   /** waiting its turn, out with the worker, being laid, or with the page's loader */
   at: 'waiting' | 'out' | 'here' | 'page';
   id: number;
+  /** when it went out, and which press asked for it last (0: none) */
+  since: number;
+  press: number;
   made?: SheetMade;
   image?: HTMLImageElement;
   store?: BandStorage;
@@ -66,6 +72,7 @@ export class SheetQueue {
   private worker: { ask(a: SheetAsk): void } | undefined;
   private lost = false;
   private asks = 0;
+  private presses = 0;
   private skipped = 0;
   /** the uploads counted when this queue last looked: more than that is another's */
   private seen = bandsLaid.n;
@@ -77,15 +84,17 @@ export class SheetQueue {
     for (const [key, info] of sheets) {
       const known = this.jobs.get(key);
       if (known) known.rank = Math.min(known.rank, rank) as Rank;
-      else if (!this.port.textures.exists(key)) this.jobs.set(key, { key, info, rank, at: 'waiting', id: 0, next: 0 });
+      else if (!this.port.textures.exists(key)) this.jobs.set(key, { key, info, rank, at: 'waiting', id: 0, since: 0, press: 0, next: 0 });
     }
     this.send();
   }
 
-  /** The player asked for what this sheet shows: it goes ahead of everything but the sheets she stands and walks on. */
+  /** The player asked for what this sheet shows: it goes ahead of everything but the sheets she stands and walks on, the last press first. */
   press(key: string): void {
     const job = this.jobs.get(key);
-    if (!job || job.rank <= RANK.pressed) return;
+    if (!job || job.rank < RANK.pressed) return;
+    job.press = ++this.presses;
+    if (job.rank === RANK.pressed) return;
     job.rank = RANK.pressed;
     this.send();
   }
@@ -94,7 +103,12 @@ export class SheetQueue {
   keep(keys: Iterable<string>): void {
     const wanted = new Set(keys);
     this.waits = [];
-    for (const job of [...this.jobs.values()]) if (!wanted.has(job.key)) this.drop(job);
+    // all of them first: a place freed goes to a sheet that is wanted
+    for (const job of [...this.jobs.values()]) {
+      if (wanted.has(job.key)) continue;
+      this.free(job);
+      this.jobs.delete(job.key);
+    }
     this.send();
   }
 
@@ -107,8 +121,9 @@ export class SheetQueue {
   /** One frame's turn, after everything else of the frame has laid what it lays. */
   pump(): void {
     if (this.jobs.size === 0) return;
+    const now = this.port.now();
+    for (const job of [...this.jobs.values()]) if (job.at === 'out' && now - job.since > LATE_MS) this.byPage(job);
     const others = bandsLaid.n !== this.seen;
-    const t0 = this.port.now();
     let laid = 0;
     while (laid < (this.dark ? DARK_BANDS : 1)) {
       const job = this.first('here');
@@ -121,7 +136,7 @@ export class SheetQueue {
       }
       this.lay(job);
       laid++;
-      if (this.port.now() - t0 >= DARK_MS) break;
+      if (this.port.now() - now >= DARK_MS) break;
     }
     if (laid > 0) this.skipped = 0;
     this.seen = bandsLaid.n;
@@ -130,7 +145,7 @@ export class SheetQueue {
   /** The first sheet in line that stands `at` this. */
   private first(at: Job['at']): Job | undefined {
     let best: Job | undefined;
-    for (const job of this.jobs.values()) if (job.at === at && (!best || job.rank < best.rank)) best = job;
+    for (const job of this.jobs.values()) if (job.at === at && (!best || job.rank < best.rank || (job.rank === best.rank && job.press > best.press))) best = job;
     return best;
   }
 
@@ -149,6 +164,7 @@ export class SheetQueue {
       if (!this.worker) return this.gone();
       job.at = 'out';
       job.id = ++this.asks;
+      job.since = this.port.now();
       this.worker.ask({ id: job.id, url: job.info.url, rows: SHEET_BAND_ROWS });
     }
   }
@@ -205,8 +221,12 @@ export class SheetQueue {
     } catch (e) {
       // a throw here would end the frame and with it the game (step-guard.ts)
       console.warn(`sheet-queue: ${job.key} could not be laid by bands (${String(e)})`);
-      if (textures.exists(job.key)) this.drop(job);
-      else this.byPage(job);
+      // a sheet that threw as it joined has no cells yet: it leaves the textures with its storage, or it would stand there as an empty one for good
+      if (textures.exists(job.key)) {
+        textures.remove(job.key);
+        job.store = undefined;
+      }
+      this.byPage(job);
     }
   }
 

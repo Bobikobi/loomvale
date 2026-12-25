@@ -3632,7 +3632,10 @@ export class WorldScene extends Phaser.Scene {
 
   /** The race card picked on the title: her sheets come in while the player reads the cards. */
   askFigure(race: string, look: number): void {
-    this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
+    const own = figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search);
+    // the cards looked at before this one do not hold it up
+    this.sheets()?.keep(own);
+    this.askSheets(own);
   }
 
   /** Her sheets' own way in, a band a frame (sheet-queue.ts); undefined where the loader brings them. */

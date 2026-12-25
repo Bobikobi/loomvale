@@ -12,6 +12,7 @@ import { figureSheets } from '../src/figure-base';
 import { smoothKit } from '../src/kit-smooth';
 import { castFactor, castScaled } from '../src/painted-scale';
 import { WorldScene } from '../src/scenes/world';
+import { LATE_MS } from '../src/sheet-queue';
 import { bandsLaid } from '../src/tex-bands';
 import type { SheetAsk, SheetMade } from '../src/sheet-worker';
 
@@ -65,6 +66,7 @@ function page(webgl = true) {
     game,
     exists: (k: string) => made.has(k),
     get: (k: string) => made.get(k)!,
+    remove: (k: string) => { made.get(k)!.store.freed = true; made.delete(k); },
     getTextureKeys: () => [...made.keys()],
     on: (_e: string, f: (k: string) => void) => listeners.push(f),
     addGLTexture: (key: string, store: Store) => {
@@ -118,6 +120,7 @@ function page(webgl = true) {
   const load = { spritesheet: (k: string) => void loader.push(k), once: (_e: unknown, f: () => void) => void complete.push(f), isLoading: () => true, start: () => undefined };
   return {
     textures, stores, made, asked, closed, loader, load, game: game as never, answer,
+    joined: listeners,
     bandsLaidSoFar: () => stores.reduce((n, s) => n + s.bands, 0),
     whole: () => stores.reduce((n, s) => n + s.whole, 0),
     step: () => steps.forEach((f) => f()),
@@ -298,6 +301,49 @@ describe('what comes first', () => {
   });
 });
 
+describe('what holds nothing up', () => {
+  it('the card picked now does not wait for the cards looked at before it, and none of theirs is asked for as they are let go', () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    w.world.askFigure('core/human', 0);
+    w.world.askFigure('core/elf', 0);
+    const before = p.asked.length;
+    w.world.askFigure('core/skeleton', 0);
+    expect(before).toBe(6);
+    expect(p.asked.slice(before).map((a) => keyOf(a.url))).toEqual(figureSheets(b, player('core/skeleton'), '').slice(0, 3));
+  });
+
+  it('a request that hangs gives its place up and the loader brings that sheet; its late answer is let go', async () => {
+    const p = page();
+    const at = vi.spyOn(performance, 'now').mockReturnValue(0);
+    scene(p, 'core/human').bind();
+    const hung = p.asked.slice(0, 3);
+    at.mockReturnValue(LATE_MS);
+    p.step();
+    expect(p.loader).toEqual([]);
+    at.mockReturnValue(LATE_MS + 1);
+    p.step();
+    expect(p.loader).toEqual(hung.map((a) => keyOf(a.url)));
+    expect(p.asked.length).toBeGreaterThan(3);
+    await p.answer(hung[0]!);
+    expect(p.closed.n).toBe(p.closed.of);
+  });
+
+  it('the last verb pressed goes before the ones pressed earlier', async () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    w.bind();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const verbs = ['fell', 'quarry', 'strike'] as const;
+    for (const verb of verbs) w.world.playClip(verb);
+    const own = figureSheets(b, player('core/human'), '');
+    await p.run();
+    const order = p.asked.map((a) => keyOf(a.url));
+    const keys = verbs.map((v) => clipFor(sprites, v, 'core/human', 'down', 0)!.key);
+    expect(order.slice(own.length, own.length + 3)).toEqual([...keys].reverse());
+  });
+});
+
 describe('what waits for her sheets', () => {
   it('the foot contacts are read once every gait is here, not before', async () => {
     const p = page();
@@ -385,5 +431,21 @@ describe('where it cannot be done', () => {
     expect(p.loader).toEqual([keyOf(p.asked[0]!.url)]);
     expect(p.stores[0]!.freed).toBe(true);
     expect(p.closed.n).toBe(p.closed.of);
+  });
+
+  it('a throw as a sheet joins takes it out of the textures again, and the loader brings it', async () => {
+    const p = page();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let threw = '';
+    p.joined.push((key) => {
+      if (threw) return;
+      threw = key;
+      throw new Error('a listener');
+    });
+    scene(p, 'core/human').bind();
+    await p.run();
+    expect(p.made.has(threw)).toBe(false);
+    expect(p.loader).toEqual([threw]);
+    expect([...p.made.values()].some((t) => t.store.freed)).toBe(false);
   });
 });
