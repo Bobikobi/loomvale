@@ -51,6 +51,6 @@ describe('the edge at night', () => {
 
 describe("the trial's line", () => {
   test('is as wide as the address says, none under nothing, and the game has its own without the word', () => {
-    expect(['', '?racefx=1', '?fineline', '?fineline=1', '?fineline=0.5', '?fineline=none', '?fineline=lots'].map(fineLineOf)).toEqual([undefined, undefined, 1, 1, 0.5, -1, 1]);
+    expect(['', '?racefx=1', '?fineline', '?fineline=1', '?fineline=0.5', '?fineline=none', '?fineline=today', '?fineline=lots'].map(fineLineOf)).toEqual([undefined, undefined, 1, 1, 0.5, -1, 0, 1]);
   });
 });

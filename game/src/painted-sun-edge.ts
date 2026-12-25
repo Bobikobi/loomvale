@@ -28,11 +28,12 @@ export function edgeTint(ground: readonly [number, number, number], light: reado
   return packTint([0, 1, 2].map((c) => ground[c]! * line * (1 + (Math.min(1, light[c]!) - 1) * k)) as [number, number, number]);
 }
 
-/** The width of the trial's line in pixels of the figure's drawing, from the page's `fineline`: 1 when it is bare, under nothing for `none`, undefined (the game's own line) without it. */
+/** The width of the trial's line in pixels of the figure's drawing, from the page's `fineline`: 1 when it is bare, under nothing for `none`, 0 (the game's own line, whatever a trial gives the figure) for `today`, undefined without it. */
 export function fineLineOf(query: string): number | undefined {
   const v = new URLSearchParams(query).get('fineline');
   if (v === null) return undefined;
   if (v === 'none') return -1;
+  if (v === 'today') return 0;
   const wide = Number(v || 1);
   return wide > 0 && wide <= 2 ? wide : 1;
 }

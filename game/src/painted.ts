@@ -5729,14 +5729,15 @@ export class PaintedMount {
       this.edgeFoot = foot;
       this.edgeRgb = this.groundUnder(fx, fy);
     }
-    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.fineLine ? LINE_SOFT : this.edgeLine), this.fineLine ? this.fineLine * Math.abs(p.scaleY) : this.edgeFine ? Math.abs(p.scaleY) : undefined);
+    const wide = this.fineLine ?? (this.edgeFine ? 1 : 0);
+    this.layEdge(p, this.edge, this.edgeNow(this.edgeRgb, this.fineLine === undefined ? this.edgeLine : wide ? LINE_SOFT : undefined), wide ? wide * Math.abs(p.scaleY) : undefined);
   }
 
   /** another share of the ground's colour for the figure's own line (painted-sun-edge.ts LINE_SOFT); every figure's when left out */
   edgeLine?: number;
   /** the figure's own line is one pixel of its drawing wide, not the land's art pixel, which is 1.7 of them */
   edgeFine = false;
-  /** a still's switch: the softer line on every figure and townsperson, this many pixels of its drawing wide (`fineline=1`, `0.5`, or `none`), off by default */
+  /** a still's switch: the softer line on every figure and townsperson, this many pixels of its drawing wide (`fineline=1`, `0.5`, `none`, or `today` for the game's own line on an elf that shines too), off by default */
   private readonly fineLine = fineLineOf(window.location.search);
 
   /** The tint of an edge over this ground now: the dark line, in the night's light after dark. */
