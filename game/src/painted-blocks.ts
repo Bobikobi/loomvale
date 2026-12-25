@@ -17,7 +17,7 @@ export interface BlockLine {
   pts: [number, number][];
   /** join the last point to the first */
   closed?: boolean;
-  /** the radius of each round foot of the chain, art px (default 4); the spacing along the line is the radius, so the feet overlap */
+  /** the radius of each round foot of the chain, art px (default 4); the spacing along the line is `CHAIN_SPACING` radii, so the feet overlap */
   r?: number;
   /** a restore's id: the thing stands until that place is restored, then the line and the painted pieces named in `pieces` go together */
   until?: string;
@@ -33,6 +33,8 @@ export interface BlocksFile {
 }
 
 export const BLOCK_RADIUS = 4;
+/** How far apart the feet of a chain stand, in radii: at 2 they only touch, and a body met at a slant catches between them (tried 25.12). */
+export const CHAIN_SPACING = 1.5;
 
 /** The file as it holds once these places are restored: a thing that stood only until one of them is gone from it. */
 export function standingBlocks(file: BlocksFile | undefined, restored: readonly string[]): BlocksFile | undefined {
@@ -46,7 +48,7 @@ export function clearedPieces(file: BlocksFile | undefined, restored: readonly s
   return file.lines.flatMap((l) => (l.until !== undefined && restored.includes(l.until) ? (l.pieces ?? []) : []));
 }
 
-/** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `r` px at most. */
+/** The chain of round feet along one line, [x, y, r] in scene px: a foot at every point, and between them one every `CHAIN_SPACING` radii at most. */
 export function chainOf(line: BlockLine): [number, number, number][] {
   const r = line.r ?? BLOCK_RADIUS;
   const pts = line.closed ? [...line.pts, line.pts[0]!] : line.pts;
@@ -54,7 +56,7 @@ export function chainOf(line: BlockLine): [number, number, number][] {
   for (let i = 0; i + 1 < pts.length; i++) {
     const [ax, ay] = pts[i]!;
     const [bx, by] = pts[i + 1]!;
-    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / r));
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r * CHAIN_SPACING)));
     for (let k = 0; k < n; k++) out.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n, r]);
   }
   const last = pts[pts.length - 1]!;
