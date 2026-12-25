@@ -46,7 +46,8 @@ try {
   };
   for (const [hour, minute] of [['noon', 720], ['torch', 1350]] as const) for (const [name, bx, by, facing, node] of PLACES) {
     const at = `${bx / 64 - 0.5}, ${by / 64 - 0.5}`;
-    const put = `(() => { const g = window.__game, s = g.session; s.pos = [${at}]; s.state.player.at = [${at}]; s.facing = '${facing}'; s.state.player.bag['core/axe'] = 1; g.world.dropWork(); g.world.placePlayer(${at}); g.world.faceFrame(); window.__painted.setMinute(${minute}); return 1; })()`;
+    const tile = `${Math.floor(bx / 64)}, ${Math.floor(by / 64)}`;
+    const put = `(() => { const g = window.__game, s = g.session; s.pos = [${tile}]; s.state.player.at = [${tile}]; s.facing = '${facing}'; s.state.player.bag['core/axe'] = 1; g.world.dropWork(); g.world.placePlayer(${at}); g.world.faceFrame(); window.__painted.setMinute(${minute}); return 1; })()`;
     await page.eval(put);
     await step(6, 100);
     if (hour === 'torch') await page.eval(`(window.__game.world.lightLantern(), 1)`);
