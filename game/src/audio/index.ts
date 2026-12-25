@@ -19,6 +19,7 @@ import type { SfxId, SfxOptions } from './sfx';
 import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
 import { PiecePlayer } from './pieces-player';
 import { MUSIC_ON } from './music-on';
+import { steadyOn } from './steady-on';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
 import type { SoundStorage } from './storage';
@@ -291,7 +292,7 @@ function syncRequests(): void {
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
   audio.beds.setWeather(rainRequest, windRequest, shelterRequest, windStrengthRequest);
   audio.crackle.set(crackleRequest.level, crackleRequest.pan);
-  audio.hiss.set(hissRequest.level, hissRequest.pan);
+  audio.hiss.set(hissHeard(), hissRequest.pan);
   audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
   audio.walls.set(shelterRequest);
 }
@@ -490,7 +491,12 @@ function crackle(level: number, pan = 0): void {
 function hiss(level: number, pan = 0): void {
   loadPreference();
   hissRequest = { level: Math.max(0, Math.min(1, level)), pan };
-  if (graph && context?.state === 'running') graph.hiss.set(hissRequest.level, pan);
+  if (graph && context?.state === 'running') graph.hiss.set(hissHeard(), pan);
+}
+
+/** The rain's hiss on a fire as heard: silent while its sound is code. */
+function hissHeard(): number {
+  return steadyOn('rainOnFire') ? hissRequest.level : 0;
 }
 
 function hearth(level: number, pan = 0, cutoff?: number): void {

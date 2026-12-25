@@ -1,6 +1,7 @@
 /**
- * Place and weather beds share the ambience bus. Their loops start once.
+ * Place and weather beds share the ambience bus. Their loops start once, and only those whose switch is on (steady-on.ts).
  */
+import { steadyOn } from './steady-on';
 import { noiseBuffer } from './synth';
 
 export type BedId = 'fire' | 'stream' | 'prowl';
@@ -111,9 +112,9 @@ export class BedPlayer {
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }
-    this.buildFire(this.gains.get('fire')!);
-    this.buildStream(this.gains.get('stream')!);
-    this.buildProwl(this.gains.get('prowl')!);
+    if (steadyOn('fireHush')) this.buildFire(this.gains.get('fire')!);
+    if (steadyOn('river')) this.buildStream(this.gains.get('stream')!);
+    if (steadyOn('wolfBreath')) this.buildProwl(this.gains.get('prowl')!);
 
     const rain = context.createGain();
     const rainCutoff = context.createBiquadFilter();
@@ -129,10 +130,14 @@ export class BedPlayer {
     dripBand.type = 'bandpass';
     dripBand.frequency.value = 2_000;
     dripBand.Q.value = 3;
-    const drops = this.noise();
-    drops.connect(rainBody).connect(rainCutoff);
-    drops.connect(dripBand).connect(drip).connect(rainCutoff);
+    rainBody.connect(rainCutoff);
+    dripBand.connect(drip).connect(rainCutoff);
     rainCutoff.connect(rain).connect(destination);
+    if (steadyOn('rain')) {
+      const drops = this.noise();
+      drops.connect(rainBody);
+      drops.connect(dripBand);
+    }
     this.rainGain = rain.gain;
     this.rainCutoff = rainCutoff.frequency;
     this.dripGain = drip.gain;
@@ -143,7 +148,8 @@ export class BedPlayer {
     windBand.type = 'bandpass';
     windBand.frequency.value = 260;
     windBand.Q.value = 0.7;
-    this.noise().connect(windBand).connect(wind).connect(destination);
+    windBand.connect(wind).connect(destination);
+    if (steadyOn('wind')) this.noise().connect(windBand);
     this.windGain = wind.gain;
     this.windBand = windBand.frequency;
 

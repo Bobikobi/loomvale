@@ -2,6 +2,7 @@ import { seeded } from '../flicker';
 import { INDOOR_CUTOFF, INDOOR_THUNDER } from './beds';
 import { HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird, thunderKind } from './nature-schedule';
 import type { BirdCall, NatureFrame, ThunderKind, ThunderStrike } from './nature-schedule';
+import { steadyOn } from './steady-on';
 import { renderNatureVoice, renderThunderVoice } from './nature-voices';
 import type { NatureVoice } from './nature-voices';
 
@@ -160,8 +161,8 @@ export class NaturePlayer {
       this.play('frog', frogs, frame.water.pan, this.frogVoices, 0.88 + this.frogDraw() * 0.24);
     }
 
-    this.loop('insects', insectLevel(frame.minute, frame.warmMeadow, rain, frame.cover, sheltered), 0);
-    this.loop('leaves', leafLevel(wind, frame.grove.distance, sheltered), frame.grove.pan);
+    this.loop('insects', steadyOn('insects') ? insectLevel(frame.minute, frame.warmMeadow, rain, frame.cover, sheltered) : 0, 0);
+    this.loop('leaves', steadyOn('leaves') ? leafLevel(wind, frame.grove.distance, sheltered) : 0, frame.grove.pan);
   }
 
   updateThunder(strike: ThunderStrike | undefined, sheltered: boolean): void {

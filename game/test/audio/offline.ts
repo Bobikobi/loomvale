@@ -384,7 +384,7 @@ export function loudest(samples: Float32Array, rate: number): number {
 }
 
 /** Power in each bin of a Hann window, as the square a sine of that bin would have. */
-function spectrum(samples: Float32Array, from: number, size: number): Float64Array {
+export function spectrum(samples: Float32Array, from: number, size: number): Float64Array {
   const re = new Float64Array(size);
   const im = new Float64Array(size);
   for (let i = 0; i < size; i += 1) re[i] = samples[from + i]! * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
@@ -410,18 +410,23 @@ function spectrum(samples: Float32Array, from: number, size: number): Float64Arr
   return Float64Array.from({ length: size / 2 }, (_, i) => (8 * (re[i]! ** 2 + im[i]! ** 2)) / size ** 2);
 }
 
-/** Steady tones: a line `over` dB above the middle of its neighbours (6 to 40 Hz away on both sides), and above -70 dB, in every look for `seconds`. In Hz, the lowest first. */
-export function steadyTones(samples: Float32Array, rate: number, seconds = 3, over = 6): number[] {
+/**
+ * Steady tones: a line `over` dB above the middle of its neighbours (6 to 40 Hz away on both sides), and above -70 dB, in every look for `seconds`. In Hz, the lowest first.
+ * 12 dB is over what the game's own one second loop of noise reaches by chance (such a loop is itself a comb of weak lines).
+ */
+export function steadyTones(samples: Float32Array, rate: number, seconds = 3, over = 12): number[] {
   const size = 2 ** Math.round(Math.log2(rate * 0.6));
   const hop = size / 2;
   const hz = rate / size;
   const [near, far] = [Math.ceil(6 / hz), Math.ceil(40 / hz)];
   const needed = Math.ceil((seconds * rate - size) / hop) + 1;
   const runs = new Int32Array(size / 2);
+  const sum = new Float64Array(size / 2);
   const found = new Set<number>();
   for (let at = 0; at + size <= samples.length; at += hop) {
     const power = spectrum(samples, at, size);
     for (let i = Math.ceil(20 / hz); i < power.length - far; i += 1) {
+      sum[i]! += power[i]!;
       let line = power[i]! > 1e-7;
       if (line) {
         const around: number[] = [];
@@ -433,5 +438,12 @@ export function steadyTones(samples: Float32Array, rate: number, seconds = 3, ov
       if (runs[i]! >= needed) found.add(i);
     }
   }
-  return [...found].sort((a, b) => a - b).filter((i, k, all) => k === 0 || i - all[k - 1]! > 1).map((i) => Math.round(i * hz));
+  // one line covers a few bins side by side: the strongest names it
+  const lines: number[][] = [];
+  for (const i of [...found].sort((a, b) => a - b)) {
+    const last = lines.at(-1);
+    if (last && i - last.at(-1)! <= 2) last.push(i);
+    else lines.push([i]);
+  }
+  return lines.map((bins) => Math.round(bins.reduce((a, b) => (sum[b]! > sum[a]! ? b : a)) * hz));
 }

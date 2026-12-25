@@ -59,7 +59,7 @@ describe('the ear itself', () => {
     const heard = hear(6);
     // the hum was at -20 dB in the owner's files
     expect(loudest(heard, RATE)).toBeGreaterThan(-25);
-    expect(steadyTones(heard, RATE)[0]).toBeCloseTo(55, -0.5);
+    expect(Math.abs(steadyTones(heard, RATE)[0]! - 55)).toBeLessThan(2);
     hum.disconnect();
     const band = audio.createBiquadFilter();
     band.type = 'bandpass';
@@ -89,7 +89,7 @@ test('a night has no steady tone under it, and its crickets are heard', async ()
   expect(loudest(heard, RATE)).toBeGreaterThan(SILENT);
 });
 
-test('the river, a fire and a wolf near lay no steady tone under the night either', async () => {
+test('by the river, a fire and a wolf, in a strong wind and rain, no steady tone lies under the night either', async () => {
   const { sound, hear } = await game();
   sound.ambience('night');
   for (const id of BED_IDS) sound.bed(id, 1);
@@ -97,6 +97,19 @@ test('the river, a fire and a wolf near lay no steady tone under the night eithe
   sound.weather(0, 1, false, night(0), 1.2);
   hear(3);
   expect(steadyTones(hear(8), RATE)).toEqual([]);
+});
+
+test('by the river in rain and a strong wind nothing made of noise goes on: between two calls it is silent', async () => {
+  const { sound, hear } = await game();
+  sound.ambience('day');
+  sound.bed('stream', 1);
+  sound.weather(1, 1, false, { ...night(0, 12 * 60), grove: { distance: 1, pan: 0 } }, 1.2);
+  hear(3);
+  const heard = hear(6);
+  const span = RATE / 5;
+  const looks = Array.from({ length: Math.floor(heard.length / span) }, (_, i) => loudest(heard.subarray(i * span, (i + 1) * span), RATE)).sort((a, b) => a - b);
+  // most looks: a bird may sing in the others
+  expect(looks[looks.length >> 1]!).toBeLessThan(SILENT);
 });
 
 test("a room at rest is silent, whatever lies outside its door: the crickets, the stream, a fire, a wolf's breath, a light wind", async () => {

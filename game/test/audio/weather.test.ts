@@ -2,6 +2,9 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { INDOOR_CUTOFF, INDOOR_SHARE, windBedOf } from '../../src/audio/beds';
 
+// how each steady sound follows its cause, for the day a recording takes its place: here they all sound
+vi.mock('../../src/audio/steady-on', () => ({ steadyOn: () => true }));
+
 class FakeNode {
   readonly outputs: FakeNode[] = [];
 
