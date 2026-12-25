@@ -224,10 +224,11 @@ describe('the skeleton smoke', () => {
     const reach: number[] = [];
     for (const fps of [30, 60, 120]) {
       const f = new SmokeFlight(SMOKE);
-      let shade = links(f).map(() => 0);
+      // it appears with the body, so its first frame is where the count starts
+      let shade: number[] | undefined;
       const calm = (): void => {
         const now = links(f).map((i) => f.shade[i]!);
-        now.forEach((s, i) => expect(Math.abs(s - shade[i]!), `${fps} a second`).toBeLessThan(0.35 * (60 / fps)));
+        if (shade) now.forEach((s, i) => expect(Math.abs(s - shade![i]!), `${fps} a second`).toBeLessThan(0.35 * (60 / fps)));
         shade = now;
       };
       let at = go(f, 0.5 * fps, 0, 0, undefined, calm, fps);
