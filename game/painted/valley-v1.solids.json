@@ -139,6 +139,14 @@
   }
  ],
  "pieces": {
+  "40": {
+   "hash": "1e83126e03b2",
+   "reason": "an empty cut: bare heather and flowers"
+  },
+  "49": {
+   "hash": "96c07c4634b0",
+   "reason": "a plant: she walks through it"
+  },
   "65": {
    "hash": "1282a8ce61b9",
    "reason": "an empty cut: bare heather"
@@ -147,6 +155,10 @@
    "hash": "76423574f4dc",
    "reason": "an empty cut: bare paving"
   },
+  "79": {
+   "hash": "2886d7a62e64",
+   "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
+  },
   "89": {
    "hash": "c1424c18f53a",
    "reason": "an empty cut: bare grass"
@@ -154,6 +166,10 @@
   "100": {
    "hash": "89005ef206a7",
    "reason": "the stones and the wall round it keep her off: no sole reaches its foot"
+  },
+  "120": {
+   "hash": "3efb90a5a6ff",
+   "reason": "an empty cut: grass and flowers"
   },
   "126": {
    "hash": "3d0f0355f263",
@@ -187,6 +203,10 @@
    "hash": "8b44f5b185f7",
    "reason": "a plant: she walks through it"
   },
+  "176": {
+   "hash": "b28877bf0d1e",
+   "reason": "low rubble: stepped over"
+  },
   "215": {
    "hash": "e10ce596eb80",
    "reason": "the leaves of the bush or tree beside it, which has a foot of its own"
@@ -215,6 +235,18 @@
    "hash": "5adb797c9af5",
    "reason": "the ring of low stones where the camp lights its fire: stepped over"
   },
+  "331": {
+   "hash": "80a7d7022e46",
+   "reason": "two low loose stones: stepped over"
+  },
+  "333": {
+   "hash": "4631989aea6c",
+   "reason": "a plant: she walks through it"
+  },
+  "337": {
+   "hash": "be9df68306de",
+   "reason": "a plant: she walks through it"
+  },
   "401": {
    "hash": "aa4924da2c16",
    "reason": "a plant: she walks through it"
@@ -223,9 +255,17 @@
    "hash": "c17c029c9f08",
    "reason": "a plant: she walks through it"
   },
+  "475": {
+   "hash": "51b578f4c24d",
+   "reason": "a plant on the wall, and the wall has its line"
+  },
   "505": {
    "hash": "ce6a502bd3d6",
    "reason": "two low loose stones under a bush: stepped over, like the slabs round them"
+  },
+  "561": {
+   "hash": "4262c50fea0f",
+   "reason": "a row of stones one course high: stepped over"
   },
   "569": {
    "hash": "1c453672fefc",
@@ -234,6 +274,14 @@
   "570": {
    "hash": "0dd395507a18",
    "reason": "its wall and its fallen beams have their lines; the rest is an edging one stone high, stepped over"
+  },
+  "583": {
+   "hash": "96fe1ba1c8da",
+   "reason": "its big stone has its line; the small one under it is stepped over"
+  },
+  "593": {
+   "hash": "af5c27ba73bd",
+   "reason": "a row of stones one course high: stepped over"
   },
   "596": {
    "hash": "457fcbefd7af",

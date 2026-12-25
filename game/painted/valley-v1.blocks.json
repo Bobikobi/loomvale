@@ -785,6 +785,13 @@
       "pts": [[1649, 626], [1659, 626]]
     },
     {
+      "id": "rock-157",
+      "kind": "rock",
+      "height": 22,
+      "why": "The boulders on the meadow's bare earth, piece 157 (scene x1081-1116, y575-597).",
+      "pts": [[1089, 581], [1109, 581]]
+    },
+    {
       "id": "rock-145",
       "kind": "rock",
       "height": 24,
