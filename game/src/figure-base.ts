@@ -3,7 +3,7 @@
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, Gait, PublicState } from '@game/kernel';
-import { type ClipSprites, clipFor, gaitPose, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
+import { type ClipSprites, clipFor, gaitPose, hasCalmWalk, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { poseSheet, wornSetSheet } from './walking';
 
@@ -46,6 +46,11 @@ export function isBaseFigure(bundle: Bundle, state: PublicState, search: string)
   const race = bundle.races[state.player.race];
   if (state.player.look === 1 && race?.sprite_alt) return false;
   return walkLookSheet(bundle, state, search) === bareSheet(bundle, state.player);
+}
+
+/** Whether the figure as it shows has a calm walk of its own: the race's base figure, with the slow walk drawn from every side. */
+export function calmWalkDrawn(bundle: Bundle, state: PublicState, search: string): boolean {
+  return hasCalmWalk(bundle.sprites as ClipSprites, state.player.race) && isBaseFigure(bundle, state, search);
 }
 
 /** An idle for this exact look and view; B's stand while it is missing or loading, for the race's own sheet only. */

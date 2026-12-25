@@ -126,9 +126,6 @@ it('in the calm way the walk key and its chip give the brisk walk, and a new pac
   game.key(`Key${WALK_TOGGLE_KEY}`);
   expect(cue.hidden).toBe(false);
   expect(cue.textContent).toBe('Brisk walk');
-  app.controls.setCalmDrawn(false);
-  expect(cue.textContent).toBe('Slow walk');
-  app.controls.setCalmDrawn(true);
   app.controls.setWalkPace('brisk');
   expect(cue.hidden).toBe(true);
 });

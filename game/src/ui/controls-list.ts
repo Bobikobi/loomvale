@@ -1,5 +1,4 @@
 import { WALK_TOGGLE_KEY } from '../input';
-import type { WalkPace } from '../walkfeel';
 
 /** The Controls page of the menu, a row each: what the player does, and the keys and touch that do it. Every key of the game stands here (test/controls-list.test.ts). */
 export const CONTROLS: readonly (readonly [string, string])[] = [
@@ -22,7 +21,7 @@ const CALM_ROWS: Readonly<Record<string, readonly [string, string]>> = {
   Run: ['Brisk walk', `${WALK_TOGGLE_KEY} to toggle, and Shift then runs - Settings, Walk on a phone`],
 };
 
-/** The page's rows for the pace the player walks at. */
-export function controlsFor(pace: WalkPace | undefined): readonly (readonly [string, string])[] {
-  return pace === 'calm' ? CONTROLS.map((row) => CALM_ROWS[row[0]] ?? row) : CONTROLS;
+/** The page's rows, `calm` where she walks the calm way. */
+export function controlsFor(calm: boolean): readonly (readonly [string, string])[] {
+  return calm ? CONTROLS.map((row) => CALM_ROWS[row[0]] ?? row) : CONTROLS;
 }

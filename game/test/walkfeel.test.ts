@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { type Gait, noiseRadius } from '@game/kernel';
 
 import { hasCalmWalk } from '../src/clips';
+import { calmWalkDrawn } from '../src/figure-base';
 import { Controls, RUN_HOLD_MS, STICK_DEAD, STICK_FULL, WALK_TOGGLE_KEY, stickFrom } from '../src/input';
 import { RAMP_DOWN_MS, RAMP_UP_MS, RUN_DOWN_MS, RUN_ENTER, RUN_LEAVE, WALK_ENTER, SpeedRamp, reportedGait, stickGait, walkMode, walkPaceOf } from '../src/walkfeel';
 import type { GameSession } from '../src/session-surface';
@@ -517,7 +518,7 @@ describe('the calm way: the walk is what she does by herself', () => {
   });
 
   test('the brisk setting, a page with no choice, a figure with no calm walk and ?walk=old go as before', () => {
-    for (const set of [(c: Controls) => c.setWalkPace('brisk'), () => undefined, (c: Controls) => { c.setWalkPace('calm'); c.setCalmDrawn(false); }]) {
+    for (const set of [(c: Controls) => c.setWalkPace('brisk'), () => undefined, (c: Controls) => { c.setWalkPace('calm'); c.setCalmDrawn(() => false); }]) {
       const { c, key } = hands();
       set(c);
       key('keydown', 'ArrowRight');
@@ -540,17 +541,35 @@ describe('the calm way: the walk is what she does by herself', () => {
     const { c, key } = hands();
     key('keydown', 'ArrowRight');
     key('keydown', 'ShiftLeft');
-    expect(c.roomGait()).toBe('walk');
+    expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'walk' });
     c.setWalkPace('calm');
-    expect(c.roomGait()).toBe('walk');
+    expect(c.roomWalk().gait).toBe('walk');
     key('keyup', 'ShiftLeft');
-    expect(c.roomGait()).toBe('slow_walk');
+    expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'slow_walk' });
     expect(c.easyGait()).toBe('slow_walk');
+    // the stick fills the walk as it does outside, and the sneak toggle does not hold back a full push
+    c.setSneak(true);
+    c.setStick([0.5, 0]);
+    expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'slow_walk' });
+    c.setStick([0.2, 0]);
+    expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'slow_walk' });
+    c.setStick([1, 0]);
+    expect(c.roomWalk().gait).toBe('walk');
+    c.setWalkPace('brisk');
+    c.setStick([0.5, 0]);
+    expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'walk' });
   });
 
   test('only a race with the slow walk drawn from every side has the calm walk', () => {
     const { sprites } = loadBundle();
     expect(['core/human', 'core/elf', 'core/skeleton'].map((race) => hasCalmWalk(sprites, race))).toEqual([true, false, false]);
+  });
+
+  test('the other look of the race, drawn on its own sheets, goes the brisk way', () => {
+    const b = loadBundle();
+    const state = (race: string, look: number) => ({ player: { race, look, worn: {}, restored: [], bag: {}, attrs: {} } }) as unknown as Parameters<typeof calmWalkDrawn>[1];
+    expect(b.races['core/human']!.sprite_alt).toBeTruthy();
+    expect([state('core/human', 0), state('core/human', 1), state('core/elf', 0)].map((s) => calmWalkDrawn(b, s, ''))).toEqual([true, false, false]);
   });
 });
 

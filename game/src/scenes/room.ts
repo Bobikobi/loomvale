@@ -697,7 +697,7 @@ export class RoomScene extends Phaser.Scene {
   /** How much larger than the valley's own size this room draws people: a painted house's share, undefined in any other room. */
   private zoom: number | undefined;
 
-  /** the walk she goes in here (input.ts `roomGait`) */
+  /** the walk she goes in here (input.ts `roomWalk`) */
   private gait: 'walk' | 'slow_walk' = 'walk';
 
   /** What the room sounds like from where the player is (room-sound.ts). */
@@ -762,8 +762,10 @@ export class RoomScene extends Phaser.Scene {
 
   /** One frame of the free walk, and out through the door when the body is on its tile and pressing down. */
   private walk(s: GameSession, delta: number): void {
-    const input: [number, number] = this.canControl(s) ? app.controls.vector() : [0, 0];
-    if (input[0] !== 0 || input[1] !== 0) this.gait = app.controls.roomGait();
+    const asked = this.canControl(s) ? app.controls.roomWalk() : undefined;
+    const input: [number, number] = asked?.input ?? [0, 0];
+    // a stop is drawn in the walk it ends
+    if (asked && (input[0] !== 0 || input[1] !== 0)) this.gait = asked.gait;
     const stepMs = this.gait === 'slow_walk' ? gaitStepMs(this.b, s.state, 'slow_walk') : walkStepMs(this.b, s.state);
     const facing = facingFor(input, this.facing);
     const look = facing8For(input, agrees(this.look, this.facing) ? this.look : this.facing);

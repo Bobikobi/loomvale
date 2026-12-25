@@ -39,12 +39,11 @@ describe('the Controls page', () => {
   });
 
   test('in the calm way it says what goes faster, and names the same keys; a page with no choice of pace keeps the list', () => {
-    const calm = controlsFor('calm');
+    const calm = controlsFor(true);
     expect(calm.map(([k]) => k)).toEqual(CONTROLS.map(([k]) => ({ 'Slow walk': 'Go faster', Run: 'Brisk walk' })[k] ?? k));
     const of = (name: string) => calm.find(([k]) => k === name)![1];
     expect(says(of('Go faster'), 'Shift')).toBe(true);
     expect(says(of('Brisk walk'), WALK_TOGGLE_KEY)).toBe(true);
-    expect(controlsFor('brisk')).toBe(CONTROLS);
-    expect(controlsFor(undefined)).toBe(CONTROLS);
+    expect(controlsFor(false)).toBe(CONTROLS);
   });
 });

@@ -34,8 +34,8 @@ export interface Host {
   root: Root;
   /** the page named its ?rich= groups: the preset does not override them */
   richFromUrl: boolean;
-  /** hands the walk's pace to the controls; absent on a page that offers no choice of it (the 3D door) */
-  walk?: (pace: WalkPace) => void;
+  /** hands the walk's pace to the controls, and says whether the figure can walk calmly; absent on a page that offers no choice of it (the 3D door) */
+  walk?: { set: (pace: WalkPace) => void; canCalm: () => boolean };
 }
 
 export class SettingsApplier {
@@ -48,6 +48,12 @@ export class SettingsApplier {
   /** Whether this page offers the walk's pace. */
   get offersWalk(): boolean {
     return this.host.walk !== undefined;
+  }
+
+  /** What the walk's row says under its name. */
+  get walkHint(): string {
+    if (this.host.walk && !this.host.walk.canCalm()) return 'This figure has no calm walk yet and goes briskly';
+    return this.settings.walkPace === 'calm' ? 'Shift or a full push goes faster' : 'Shift or a full push runs';
   }
 
   /** Changes some fields: kept, then applied at once. */
@@ -74,6 +80,7 @@ export class SettingsApplier {
 
   private take(next: Settings, keep: boolean): Settings {
     const { perf, game, applyGraphics, storage, root, richFromUrl, walk } = this.host;
+    const pace = perf.settings.walkPace;
     perf.settings = next;
     if (keep) writeSettings(storage, next);
     if (game) applyCap(game, perf);
@@ -83,7 +90,8 @@ export class SettingsApplier {
     }
     if (!richFromUrl) Object.assign(RICH, richOf(perf.effective.quality, motionReduced(next, phoneAsksReducedMotion())));
     applyDisplay(root, next);
-    walk?.(next.walkPace);
+    // only a new choice: the pace a page's address names holds through every other change
+    if (next.walkPace !== pace) walk?.set(next.walkPace);
     return next;
   }
 }

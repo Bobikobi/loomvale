@@ -22,7 +22,7 @@ const REFRESH: readonly number[] = [0, 60, 90, 120, 144, 165, 240];
 const P95: readonly number[] = [0, 2, HIGH_P95_MS - 0.1, HIGH_P95_MS, 12, 40];
 
 const device = (o: Partial<Device> & Pick<Device, 'tier'>): Device => ({ headless: false, phone: false, refreshHz: 0, p50: 0, p95: 0, gpuClass: 'discrete', ...o });
-const setting = (frameCap: FrameCap): Settings => ({ quality: 'auto', frameCap, reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium' });
+const setting = (frameCap: FrameCap): Settings => ({ quality: 'auto', frameCap, reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium', walkPace: 'calm' });
 
 function* devices(phone: boolean, headless = false): Generator<Device> {
   for (const tier of TIERS) for (const refreshHz of REFRESH) for (const p95 of P95) yield device({ tier, refreshHz, p95, phone, headless, p50: p95 / 2 });

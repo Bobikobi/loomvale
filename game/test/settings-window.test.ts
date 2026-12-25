@@ -246,7 +246,7 @@ describe('settings survive a reload', () => {
     const storage = mem();
     const t = setup(storage);
     const chosen = {
-      quality: 'low', frameCap: 60, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'small',
+      quality: 'low', frameCap: 60, reducedMotion: true, textSize: 20, stickSide: 'right', buttonSize: 'small', walkPace: 'brisk',
     } as const;
     t.apply.set(chosen);
     expect(JSON.parse(storage.store[SETTINGS_KEY]!)).toEqual(chosen);
@@ -260,7 +260,7 @@ describe('settings survive a reload', () => {
     t.apply.reset();
     expect(t.storage.store[SETTINGS_KEY]).toBeUndefined();
     expect(t.apply.settings).toEqual({
-      quality: 'auto', frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium',
+      quality: 'auto', frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium', walkPace: 'calm',
     });
     expect(t.root.dataset.textSize).toBe('16');
     expect(t.root.dataset.stickSide).toBe('left');
@@ -293,7 +293,7 @@ describe('applied at once', () => {
   });
   it('reduced motion set by the player wins; unset, the phone decides', () => {
     const root: Root = { dataset: {} };
-    const base = { quality: 'auto', frameCap: 'auto', textSize: 16, stickSide: 'left', buttonSize: 'medium' } as const;
+    const base = { quality: 'auto', frameCap: 'auto', textSize: 16, stickSide: 'left', buttonSize: 'medium', walkPace: 'calm' } as const;
     applyDisplay(root, { ...base, reducedMotion: false }, false);
     expect(root.dataset.motion).toBe('full');
     applyDisplay(root, { ...base, reducedMotion: false }, true);
@@ -328,12 +328,15 @@ describe('the Controls section', () => {
     miniDom();
     const t = setup();
     const walk = vi.fn();
-    (t.apply as unknown as { host: { walk?: unknown } }).host.walk = walk;
+    (t.apply as unknown as { host: { walk?: unknown } }).host.walk = { set: walk, canCalm: () => true };
     const body = settingsBody(t.apply, undefined, undefined, false) as unknown as MiniElement;
     expect(elements(body).map((el) => el.textContent)).not.toContain('Stick side');
     expect(t.apply.settings.walkPace).toBe('calm');
     elements(body).find((el) => el.tagName === 'button' && el.textContent === 'Brisk')!.click();
     expect(walk).toHaveBeenCalledWith('brisk');
+    walk.mockClear();
+    t.apply.set({ textSize: 20 });
+    expect(walk).not.toHaveBeenCalled();
     expect(t.apply.settings.walkPace).toBe('brisk');
   });
 });

@@ -8,6 +8,7 @@ import { RICH } from './config';
 import { COUNTS_DOOR, startPerf } from './perf';
 import { applyDisplay } from './settings-apply';
 import { settingsStorage } from './settings';
+import { calmWalkDrawn } from './figure-base';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
 import { giveWayOnReturn, saveOnLeave } from './page-life';
@@ -47,6 +48,7 @@ async function mountTrial(): Promise<void> {
 const perf = startPerf(query, settingsStorage());
 applyDisplay(document.documentElement, perf.settings);
 app.controls.setWalkPace(walkPaceOf(query, perf.settings.walkPace));
+app.controls.setCalmDrawn(() => !app.session || calmWalkDrawn(app.bundle, app.session.state, query));
 app.controls.setHunted(() => (app.session?.state.player.chase ?? null) !== null);
 /** The title and, behind it, the game. */
 function start(): void {

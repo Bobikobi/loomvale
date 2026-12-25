@@ -94,8 +94,8 @@ export class Controls {
   private walkSwapped = false;
   /** the player's pace; undefined on a page that offers none (the 3D door), which keeps the brisk one */
   private pace: WalkPace | undefined;
-  /** whether the figure has a calm walk drawn: one that has none goes the brisk way */
-  private calmDrawn = true;
+  /** whether the figure as it shows has a calm walk drawn: one that has none goes the brisk way */
+  private calmDrawn: () => boolean = () => true;
   /** whether a wolf hunts her: then the fast gait of the calm way is the run */
   private isHunted: () => boolean = () => false;
   private walkCueHandlers = new Set<(cue: string) => void>();
@@ -162,8 +162,10 @@ export class Controls {
         this.running = false;
         return none;
       }
-      const { gait, share } = stickGait(length, this.running, this.sneaking, this.shift, this.fast(), this.calm);
-      this.running = gait === this.fast();
+      const calm = this.calm;
+      const fast = this.fast(calm);
+      const { gait, share } = stickGait(length, this.running, this.sneaking, this.shift, fast, calm);
+      this.running = gait === fast;
       return { dir: [this.stick[0] / length, this.stick[1] / length], share, gait };
     }
     this.running = false;
@@ -228,11 +230,9 @@ export class Controls {
     this.tellWalk();
   }
 
-  /** Whether the figure that walks has a calm walk of its own (clips.ts `hasCalmWalk`). */
-  setCalmDrawn(drawn: boolean): void {
-    if (drawn === this.calmDrawn) return;
-    this.calmDrawn = drawn;
-    this.tellWalk();
+  /** Who answers whether the figure as it shows has a calm walk of its own (figure-base.ts `calmWalkDrawn`). */
+  setCalmDrawn(fn: () => boolean): void {
+    this.calmDrawn = fn;
   }
 
   /** Who answers whether she is hunted (the running session, main.ts). */
@@ -240,19 +240,24 @@ export class Controls {
     this.isHunted = fn;
   }
 
-  /** The calm way is this player's own; `?walk=old` keeps the walk as it was. */
-  private get offersCalm(): boolean {
-    return this.pace === 'calm' && this.calmDrawn && this.mode !== 'old';
+  /** Whether the calm way can be had here: `?walk=old` keeps the walk as it was, and the figure needs its own sheets. */
+  get canCalm(): boolean {
+    return this.mode !== 'old' && this.calmDrawn();
+  }
+
+  /** The calm way is this player's own. */
+  get offersCalm(): boolean {
+    return this.pace === 'calm' && this.canCalm;
   }
 
   /** The calm way is on now. */
   private get calm(): boolean {
-    return this.offersCalm && !this.walkSwapped;
+    return !this.walkSwapped && this.offersCalm;
   }
 
   /** What Shift and the stick pushed fully give. */
-  private fast(): Gait {
-    return this.calm && !this.isHunted() ? 'walk' : 'run';
+  private fast(calm = this.calm): Gait {
+    return calm && !this.isHunted() ? 'walk' : 'run';
   }
 
   private keyGait(): Gait {
@@ -267,9 +272,18 @@ export class Controls {
     return this.walkSwapped && !this.offersCalm ? 'slow_walk' : 'walk';
   }
 
-  /** The walk indoors, where nobody runs or sneaks: the calm walk in the calm way until she is asked to hurry, else the normal pace. */
-  roomGait(): 'walk' | 'slow_walk' {
-    return this.calm && this.ask().gait !== this.fast() ? 'slow_walk' : 'walk';
+  /**
+   * The walk indoors, where nobody runs or sneaks: the input (its length the share of the pace) and the gait. In the calm way she walks calmly until Shift or a full push asks
+   * her to hurry, and the stick fills the walk as it does outside; else the normal pace at the push's own length.
+   */
+  roomWalk(): { input: [number, number]; gait: 'walk' | 'slow_walk' } {
+    const input = this.vector();
+    const length = Math.hypot(input[0], input[1]);
+    if (length === 0 || !this.calm) return { input, gait: 'walk' };
+    if (!this.stick) return { input, gait: this.shift ? 'walk' : 'slow_walk' };
+    const { gait, share } = stickGait(length, this.running, false, this.shift, 'walk', true);
+    this.running = gait === 'walk';
+    return { input: [(input[0] / length) * share, (input[1] / length) * share], gait: this.running ? 'walk' : 'slow_walk' };
   }
 
   /**

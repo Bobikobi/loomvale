@@ -109,7 +109,7 @@ export function settingsBody(
         }))] : [])]
         : []),
       ...(showControls || apply.offersWalk ? [h('h3', null, 'Controls')] : []),
-      ...(apply.offersWalk ? [row('Walk', s.walkPace === 'calm' ? 'Shift or a full push goes faster' : 'Shift or a full push runs', segmented('Walk', PACES, s.walkPace, (walkPace) => change({ walkPace })))] : []),
+      ...(apply.offersWalk ? [row('Walk', apply.walkHint, segmented('Walk', PACES, s.walkPace, (walkPace) => change({ walkPace })))] : []),
       ...(showControls ? [
         row('Stick side', null, segmented('Stick side', SIDES, s.stickSide, (stickSide) => change({ stickSide }))),
         row('Button size', null, segmented('Button size', BUTTON_SIZES, s.buttonSize, (buttonSize) => change({ buttonSize }))),

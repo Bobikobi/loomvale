@@ -1502,7 +1502,7 @@ export function openSettings(ui: UI): void {
     perf, game, storage: settingsStorage(), root: document.documentElement,
     richFromUrl: new URLSearchParams(location.search).has('rich'),
     applyGraphics: (effective) => app.world?.applyGraphics?.(effective),
-    ...(app.controls.walkPace === undefined ? {} : { walk: (pace) => app.controls.setWalkPace(pace) }),
+    ...(app.controls.walkPace === undefined ? {} : { walk: { set: (pace) => app.controls.setWalkPace(pace), canCalm: () => app.controls.canCalm } }),
   });
   p.body.replaceChildren(settingsBody(apply, app.sound, p.close));
 }
@@ -1513,7 +1513,7 @@ function openControls(ui: UI): void {
     h(
       'table',
       { class: 'keys' },
-      controlsFor(app.controls.walkPace).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      controlsFor(app.controls.offersCalm).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
     h('p', { class: 'muted' }, 'Stand next to something and press A. The bar shows what A will do.'),
   );
