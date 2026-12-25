@@ -2,8 +2,8 @@
  * Puddles that hold water (`?wet=1`), pure half: where the water lies in a low spot, what touched it, and what wet soles leave behind. painted-wet.ts draws it.
  *
  * The rule (wet-core.ts) says how full a low spot is; it knows nothing of the painting. Here the painting's own light stands in for the height the land does not have: the joints between
- * the stones are painted dark and a raised stone's top pale, so the water fills the joints first, joins round the stones, and sinks back the same way. The shader works that out per pixel
- * (`PUDDLE_GLSL`); `waterDepth` is its twin, so a drop, a foot, a bird or a leaf asks the same shape that is drawn.
+ * the stones are painted dark and a raised stone's top pale, so the water fills the joints first, joins round the stones, and sinks back the same way. The shader works that out per pixel, once a
+ * ground picture (`GROUND_GLSL`, painted-wet-ground.ts); `waterDepth` is its twin, so a drop, a foot, a bird or a leaf asks the same shape that is drawn.
  */
 import { footfallsBetween } from './audio/steps';
 import type { WaterMask } from './painted-kinds';
@@ -46,8 +46,29 @@ export const WIDE = [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5],
 export const COLOUR_WIDE = 0.4;
 
 const f1 = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-/** `noise` and `plateAt` (the ground's colour at a point) are the caller's; `near` and `wide` are the light of `softAt` and `wideAt`. `wet`: the low spot's water at the point, 0 to 1. */
-export const PUDDLE_GLSL = `
+/** the shader's value noise (`noise2` is its twin) */
+export const NOISE_GLSL = `
+float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+/** What the ground's fixed picture holds (painted-wet-ground.ts), a texel an art px: the height with the shore's wander in it in two bytes, the share of it that may hold water, and the painting's grain. */
+export const BAKED = { from: -0.2, span: 1.2, grain: 1 } as const;
+/** `t`: a texel of that picture */
+export const BAKED_GLSL = `
+float bakedHigh(vec4 t) { return (floor(t.r * 255.0 + 0.5) + t.g) / 255.0 * ${f1(BAKED.span)} + ${f1(BAKED.from)}; }
+float bakedGrain(vec4 t) { return (t.a - 128.0 / 255.0) / ${f1(BAKED.grain)}; }
+vec4 bake(float high, float open, float grain) {
+  float e = clamp((high - ${f1(BAKED.from)}) / ${f1(BAKED.span)}, 0.0, 1.0) * 255.0;
+  return vec4(floor(e) / 255.0, fract(e), open, clamp(grain * ${f1(BAKED.grain)} + 128.0 / 255.0, 0.0, 1.0));
+}
+`;
+/** `noise` (NOISE_GLSL) and `plateAt` (the ground's colour at a point) are the caller's; `near` and `wide` are the light of `softAt` and `wideAt`. */
+export const GROUND_GLSL = `
 vec3 softAt(vec2 p) {
   return ${NEAR.map(([x, y, w]) => `plateAt(p + vec2(${f1(x)}, ${f1(y)})) * ${w.toFixed(5)}`).join('\n    + ')};
 }
@@ -57,8 +78,9 @@ vec3 wideAt(vec2 p) {
 float groundHigh(float near, float wide) {
   return clamp((mix(wide, near, ${f1(GROUND.near)}) - ${f1(GROUND.lo)}) / ${f1(GROUND.span)}, 0.0, 1.0) * ${f1(GROUND.top)} + clamp((near - wide) * ${f1(GROUND.edge)}, ${f1(GROUND.sink)}, ${f1(GROUND.rise)});
 }
-float waterDepth(float wet, vec2 art, float high) {
-  return wet + (noise(art / 14.0 + 3.0) - 0.5) * ${f1(GROUND.wander)} - high;
+// how high the shore stands at a point: the water's depth is its low spot's water less this
+float shoreHigh(vec2 art, float high) {
+  return high - (noise(art / 14.0 + 3.0) - 0.5) * ${f1(GROUND.wander)};
 }
 `;
 

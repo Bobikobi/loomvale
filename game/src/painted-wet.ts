@@ -13,7 +13,8 @@ import { RICH } from './config';
 import type { CoverMasks } from './painted-cover';
 import { BEAT_MS, weatherAt, type RainDays } from './wet-core';
 import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPiece } from './painted-puddle';
-import { COLOUR_WIDE, PRINTS, PUDDLE_GLSL, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
+import { WetGround } from './painted-wet-ground';
+import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
 import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView } from './wet-view-core';
 
@@ -53,18 +54,16 @@ export const LOOK = {
 } as const;
 /** the sky a puddle throws back, before the hour's light: a pale cool blue */
 const SKY_RGB = [0.66, 0.78, 0.9] as const;
-const RECTS = 8;
 
 export const WET_FS = `
 precision highp float;
-uniform sampler2D uPlate;
+uniform sampler2D uGround; // the ground's height, its share that may hold water and its grain (painted-wet-ground.ts)
 uniform sampler2D uData;
 uniform sampler2D uWater;
 uniform vec4 uUnit;
-uniform vec3 uFlips; // plate stored flipped, water mask read, water mask's height in art px
+uniform vec2 uMask; // water mask read, its height in art px
 uniform vec2 uWaterSize;
 uniform vec3 uSky;
-uniform vec4 uDry[${RECTS}];
 uniform sampler2D uMirror;
 uniform sampler2D uHer;
 uniform vec4 uMirrorBox; // its place in art px (x, y, side), and 1 when there is one
@@ -77,19 +76,9 @@ uniform float uRingN;
 uniform vec4 uPanes[${PANES}]; // the lit windows in the mirror: middle and half size
 uniform float uLit[${PANES}];
 varying vec2 outTexCoord;
-float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${NOISE_GLSL}
 vec2 patchAtIndex(vec2 i) { return texture2D(uData, (mod(i, ${WET_TEX}.0) + 0.5) / ${WET_TEX}.0).rg; }
-vec3 plateAt(vec2 local) {
-  vec2 uv = clamp(local / uUnit.zw, 0.0, 1.0);
-  return texture2D(uPlate, vec2(uv.x, uFlips.x > 0.5 ? 1.0 - uv.y : uv.y)).rgb;
-}
-${PUDDLE_GLSL}
+${BAKED_GLSL}
 // a point of the mirror picture, its colour whole: what is drawn dark (an outline, a joint) weighs next to nothing, so the light beside it fills its place
 vec4 pieceAt(vec2 p) {
   vec2 m = (p - uMirrorBox.xy) / uMirrorBox.z;
@@ -114,30 +103,18 @@ void main () {
   vec2 wet = mix(mix(patchAtIndex(i), patchAtIndex(i + vec2(1.0, 0.0)), f.x), mix(patchAtIndex(i + vec2(0.0, 1.0)), patchAtIndex(i + vec2(1.0, 1.0)), f.x), f.y);
   gl_FragColor = vec4(0.0);
   if (wet.r + wet.g <= 0.004) return;
-  if (uFlips.y > 0.5 && texture2D(uWater, vec2(art.x / uWaterSize.x, (uFlips.z - art.y) / uWaterSize.y)).a > 0.5) return;
-  vec3 here = plateAt(local);
-  vec3 near = (here * 2.0 + plateAt(local + vec2(3.0, 0.0)) + plateAt(local - vec2(3.0, 0.0)) + plateAt(local + vec2(0.0, 3.0)) + plateAt(local - vec2(0.0, 3.0))) / 6.0;
-  float grain = dot(here - near, vec3(0.299, 0.587, 0.114));
+  if (uMask.x > 0.5 && texture2D(uWater, vec2(art.x / uWaterSize.x, (uMask.y - art.y) / uWaterSize.y)).a > 0.5) return;
+  vec4 ground = texture2D(uGround, vec2(local.x / uUnit.z, 1.0 - local.y / uUnit.w));
+  float grain = bakedGrain(ground);
   // a half-wet patch fills the low dark grain first
   float dark = clamp(wet.r - grain * 3.0 * wet.r * (1.0 - wet.r), 0.0, 1.0);
   float off = 1.0 - dark * ${LOOK.dark.toFixed(3)};
   gl_FragColor = vec4(vec3(0.0, 0.012, 0.035) * dark, 1.0 - off);
   if (wet.g <= 0.004) return;
-  // water: on stone and earth, never on what is painted green, on a stair, the bridge or the sand
-  // the painting's grass is often golden, red as high as green: it is told from stone and earth by how far green stands over both others
-  vec3 soft = softAt(local);
-  vec3 wide = wideAt(local);
-  vec3 hue = mix(soft, wide, ${COLOUR_WIDE.toFixed(2)});
-  float open = (1.0 - smoothstep(-0.06, 0.02, hue.g - hue.r)) * (1.0 - smoothstep(0.09, 0.16, 2.0 * hue.g - hue.r - hue.b));
-  for (int k = 0; k < ${RECTS}; k++) {
-    vec4 r = uDry[k];
-    vec2 d = max(r.xy - art, art - r.zw);
-    open *= smoothstep(-2.0, 8.0, max(d.x, d.y));
-  }
+  float open = ground.b;
   if (open <= 0.02) return;
-  vec3 luma = vec3(0.299, 0.587, 0.114);
   float has = smoothstep(0.0, 0.05, wet.g);
-  float depth = waterDepth(wet.g, art, groundHigh(dot(soft, luma), dot(wide, luma))) * has * open - (1.0 - has * open);
+  float depth = (wet.g - bakedHigh(ground)) * has * open - (1.0 - has * open);
   float pool = smoothstep(0.0, 0.035, depth);
   float rim = smoothstep(-0.18, -0.01, depth) * (1.0 - pool);
   off *= 1.0 - ${LOOK.rim.toFixed(3)} * rim;
@@ -310,6 +287,7 @@ export class PaintedWet {
   private ringCount = 0;
   private readonly soles = new WetSoles();
   private readonly ground = new GroundRead();
+  private readonly plates: WetGround;
   private readonly mirror: PuddleMirror;
   private readonly marks: PuddleMarks;
   private hers?: WetBody;
@@ -324,6 +302,9 @@ export class PaintedWet {
   private readonly restored = (): void => {
     this.window.forget(true);
     this.mirror.forget();
+    // the quads read the pictures that went with the context: both are made again
+    this.remake();
+    this.plates.clear();
   };
   private readonly shutdown = (): void => this.destroy();
 
@@ -335,6 +316,7 @@ export class PaintedWet {
     private readonly strengthOn: (day: number, x: number, y: number) => number | undefined,
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
   ) {
+    this.plates = new WetGround(scene);
     this.mirror = new PuddleMirror(scene);
     this.marks = new PuddleMarks(scene, origin, WET_DEPTH + 0.005, noCast);
     scene.game.renderer.on('restorewebgl', this.restored);
@@ -488,16 +470,21 @@ export class PaintedWet {
     this.light(now);
     this.units = now.units();
     this.touches(now, view);
+    this.plates.frame();
     const shown = new Set<string>();
     for (const u of this.units) {
-      shown.add(u.key);
       let had = this.quads.get(u.key);
       // a unit streamed out and back in has a new texture under the old name
       if (had && had.plate !== this.scene.textures.get(u.key)) {
         this.drop(had.q);
+        this.plates.drop(u.key);
+        this.quads.delete(u.key);
         had = undefined;
       }
-      (had?.q ?? this.quad(land, u)).setVisible(true);
+      const ground = this.plates.of(u, NO_PUDDLE[land.scene] ?? []);
+      if (!ground) continue;
+      shown.add(u.key);
+      (had?.q ?? this.quad(u, ground)).setVisible(true);
       this.quads.get(u.key)!.dress();
     }
     for (const [key, { q }] of this.quads) {
@@ -559,12 +546,9 @@ export class PaintedWet {
     for (let c = 0; c < 3; c++) this.sky[c] = k * SKY_RGB[c]! * (luma + (light[c]! - luma) * (0.4 + 0.6 * sun));
   }
 
-  private quad(land: WetLand, u: WetUnit): Phaser.GameObjects.Shader {
-    const dry = [...(NO_PUDDLE[land.scene] ?? [])];
-    const rects = Array.from({ length: RECTS }, (_, i) => [...(dry[i] ?? [-1e4, -1e4, -1e4, -1e4])]).flat();
-    const plate = this.scene.textures.get(u.key).source[0]!;
+  private quad(u: WetUnit, ground: string): Phaser.GameObjects.Shader {
     const key = (name: string): string => (this.scene.textures.exists(name) ? name : u.key);
-    const textures = [u.key, WET_KEY, this.water?.key ?? u.key, key(MIRROR_KEY), u.key];
+    const textures = [ground, WET_KEY, this.water?.key ?? u.key, key(MIRROR_KEY), u.key];
     let shown = u.key;
     const hasWater = !!this.water;
     const q = this.scene.add.shader(
@@ -573,14 +557,13 @@ export class PaintedWet {
         fragmentSource: WET_FS,
         setupUniforms: (set: (name: string, value: unknown) => void) => {
           const w = this.water;
-          set('uPlate', 0);
+          set('uGround', 0);
           set('uData', 1);
           set('uWater', 2);
           set('uUnit', [u.x, u.y, u.w, u.h]);
-          set('uFlips', [(plate.glTexture as unknown as { flipY?: boolean }).flipY ? 1 : 0, hasWater ? 1 : 0, w?.top ?? 0]);
+          set('uMask', [hasWater ? 1 : 0, w?.top ?? 0]);
           set('uWaterSize', [w?.w ?? 1, w?.h ?? 1]);
           set('uSky', this.sky);
-          set('uDry[0]', rects);
           set('uLight', this.hour);
           set('uRings[0]', this.rings.now);
           set('uRingN', this.ringCount);
@@ -639,6 +622,7 @@ export class PaintedWet {
     this.scene.game.renderer.off('restorewebgl', this.restored);
     this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdown);
     this.remake();
+    this.plates.destroy();
     this.mirror.destroy();
     this.marks.destroy();
     // the next one counts on a texture of zeros
