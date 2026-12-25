@@ -47,9 +47,19 @@ export class Walls {
   }
 }
 
-/** The wind bed at a gust 0..1: its gain and the pitch of its band (Hz). Inside a house half the gain, and the band stays low: a gust swells there and never whistles. */
-export function windBedOf(wind: number, sheltered: boolean): { gain: number; band: number } {
-  return sheltered ? { gain: wind * 0.16, band: 260 + wind * 420 } : { gain: wind * 0.32, band: 260 + wind * 940 };
+/** The wind is heard only when it is strong (the owner, 25.12): the gust under which the bed is silent, and the day's wind strength (air.ts: 1 is the valley's gust as drawn) from which it starts to be heard and is whole. */
+export const WIND_GUST_FLOOR = 0.7;
+export const WIND_DAY = { silent: 0.9, whole: 1.2 } as const;
+
+const share = (v: number): number => Math.max(0, Math.min(1, v));
+
+/**
+ * The wind bed at a gust 0..1 on a day of this wind strength: its gain and the pitch of its band (Hz). A calm or ordinary day is silent under any
+ * gust, and on a strong one only the top of a gust is heard, rising from nothing. Inside a house half the gain, and the band stays low: a gust swells there and never whistles.
+ */
+export function windBedOf(wind: number, sheltered: boolean, strength: number = WIND_DAY.whole): { gain: number; band: number } {
+  const heard = share((wind - WIND_GUST_FLOOR) / (1 - WIND_GUST_FLOOR)) * share((strength - WIND_DAY.silent) / (WIND_DAY.whole - WIND_DAY.silent));
+  return sheltered ? { gain: heard * 0.16, band: 260 + heard * 420 } : { gain: heard * 0.32, band: 260 + heard * 940 };
 }
 
 /** The rain bed's gain at a rain level 0..1 (the live intensity of the drops, or the day's level when nothing is fed): zero at zero, rising with it, half of it sheltered. */
@@ -72,8 +82,7 @@ export class BedPlayer {
   private readonly windBand: AudioParam;
   private rainLevel = 0;
   private fedAt = -1;
-  private windLevel = 0;
-  private windSheltered = false;
+  private windBed = { gain: 0, band: 260 };
   private sheltered = false;
   private nextDrip = 0;
   private pops: ReturnType<typeof setTimeout> | null = null;
@@ -169,18 +178,18 @@ export class BedPlayer {
     }
   }
 
-  setWeather(rain: number, wind: number, sheltered: boolean): void {
+  setWeather(rain: number, wind: number, sheltered: boolean, strength?: number): void {
     const now = this.context.currentTime;
     // a rain level fed this half second is the live one: the 250 ms call passes the day's level, which must not pull the gain back
     const fed = this.fedAt >= 0 && now - this.fedAt < FEED_FRESH;
     if (!fed) this.applyRain(rain, sheltered, WEATHER_GLIDE, now);
     else if (sheltered !== this.sheltered) this.applyRain(this.rainLevel, sheltered, RAIN_FEED_GLIDE, now);
-    if (wind !== this.windLevel || sheltered !== this.windSheltered) {
-      const bed = windBedOf(wind, sheltered);
+    const bed = windBedOf(wind, sheltered, strength);
+    // under the floor every gust makes the same silent bed: the glide is asked for only when the bed itself changes
+    if (bed.gain !== this.windBed.gain || bed.band !== this.windBed.band) {
       this.windGain.setTargetAtTime(bed.gain, now, WEATHER_GLIDE);
       this.windBand.setTargetAtTime(bed.band, now, WEATHER_GLIDE);
-      this.windLevel = wind;
-      this.windSheltered = sheltered;
+      this.windBed = bed;
     }
     // Briefly open the drip band on the rain loop.
     if (rain === 0) this.nextDrip = 0;
