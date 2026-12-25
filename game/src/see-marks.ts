@@ -28,6 +28,9 @@ export interface Stood<F> {
   readonly displayHeight: number;
   readonly frame: F;
 }
+/** From this opacity up a picture hides what is behind it. A plant out of its hours stands at 0.55 (world.ts refreshNodes): the figure is seen through it, so it is no cover. */
+export const COVERS = 0.75;
+
 export interface Mask { w: number; h: number; d: ArrayLike<number> }
 
 /**
@@ -36,7 +39,7 @@ export interface Mask { w: number; h: number; d: ArrayLike<number> }
  */
 export function markStanding<F>(body: Pick<HiddenBody, 'mark' | 'marked'>, pts: Points, box: PointBox, depth: number, standing: Iterable<Stood<F>>, read: (frame: F) => Mask | null | undefined): void {
   for (const s of standing) {
-    if (!(s.depth > depth) || !s.visible || s.alpha < 0.5) continue;
+    if (!(s.depth > depth) || !s.visible || s.alpha < COVERS) continue;
     const w = s.displayWidth;
     const h = s.displayHeight;
     const left = s.x - w * s.originX;
