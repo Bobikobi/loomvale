@@ -116,7 +116,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { figureDepth, propDepth } from '../prop-depth';
+import { airRow, figureDepth, propDepth } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -987,7 +987,7 @@ export class WorldScene extends Phaser.Scene {
    * shadow, travel the ground from the takeoff to the landing (`from` and `to`, art px; `tile` is the landing's). `gone` is how much of `ms`
    * it has flown, by the walk's own frame time. `runs`: it left from a walk or a run, so she lands where the arc ends and walks on (flight.ts).
    */
-  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean } | null = null;
+  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean; caps?: readonly [from: number, to: number]; row?: number } | null = null;
   /** the `busyUntil` of her last jump: past the landing it holds her next act and not her feet */
   private hopBusy = -1;
   /** the speed that jump left with, art px a ms; 0 from standing */
@@ -3685,18 +3685,34 @@ export class WorldScene extends Phaser.Scene {
    * Not rounded: a whole world unit is four art px, and a fence that near her feet is told apart.
    */
   private sortPlayer(): void {
-    const y = Math.round(this.body.y) * (T / ART_PX) + T / 2;
     // against a trunk from the north she stays under its foot (behindTrunk), and never under the body's own row
     const discs = this.session ? (this.kitFeet?.(this.session, app.painted?.trunkDiscs) ?? []) : [];
-    // in the air her soles are past nothing: a jump keeps the order of the feet alone
-    const soles = this.hop ? -Infinity : SOLE_DRAWN;
-    const trunk = behindTrunk(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN, soles);
-    // and before a thing she stands south of, also with another thing's foot beside her
-    const piece = beforePiece(this.body.x, this.body.y, discs, BODY_BOX.w / 2, FOOT_DRAWN, soles);
-    this.sortCap = Math.max(y, (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
+    const y = this.feetRow(this.body.y);
+    this.sortCap = this.capRow(this.body.x, this.body.y, discs);
+    const hop = this.hop;
+    if (hop) {
+      // in the air the row goes from the take-off's to the landing's and never back (prop-depth.ts airRow)
+      const feet = feetBelow(this.player);
+      hop.caps ??= [this.capRow(hop.from[0], hop.from[1], discs), this.capRow(hop.to[0], hop.to[1], discs)];
+      const from = hop.row ?? Math.min(this.feetRow(hop.from[1]) + feet, hop.caps[0]);
+      hop.row = airRow(from, Math.min(y + feet, this.sortCap), Math.min(this.feetRow(hop.to[1]) + feet, hop.caps[1]));
+      this.sortCap = hop.row;
+    }
     this.player.setDepth(figureDepth(y, feetBelow(this.player), this.sortCap));
     const row = footRow(this.body.x, this.body.y, this.player.depth / (T / ART_PX), discs, SOLE_DRAWN);
     this.footCut = row === undefined ? undefined : row * (T / ART_PX);
+  }
+
+  /** The scene's row of a body standing at `y` (art px): its place, not its soles. */
+  private feetRow(y: number): number {
+    return Math.round(y) * (T / ART_PX) + T / 2;
+  }
+
+  /** The scene's row that a body standing at (x, y), art px, may not sort past: a trunk's foot south of it, and still before a thing it stands south of, also with another thing's foot beside it. */
+  private capRow(x: number, y: number, discs: ReturnType<NonNullable<WorldScene['kitFeet']>>): number {
+    const trunk = behindTrunk(x, y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
+    const piece = beforePiece(x, y, discs, BODY_BOX.w / 2, FOOT_DRAWN, SOLE_DRAWN);
+    return Math.max(this.feetRow(y), (trunk + FOOT_DRAWN) * (T / ART_PX) - 1, piece * (T / ART_PX));
   }
 
   /**
@@ -4097,8 +4113,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** The frame of the clip under way, drawn last in the frame so it wins over the stance, the blink and the work pose; a clip over puts the stance back. */
   private drawClip(now: number): void {
-    // a body that walks is no longer in the clip: the walk draws it
-    if (this.body.moving && this.figure.active) this.figure.stop();
+    // a body that walks is no longer in the clip: the walk draws it. An action that holds her feet keeps its clip: pressed on the move, her body still counts as walking until the next frame's walk
+    if (this.body.moving && this.figure.active && !this.feetHeld()) this.figure.stop();
     // a turn on the spot is the player's answer too: the bite's clip gives way to it
     if (this.bitten && (this.figure.current !== this.bitten.found || this.session?.facing !== this.bitten.facing)) {
       const turned = this.figure.current === this.bitten.found;
@@ -5062,6 +5078,12 @@ export class WorldScene extends Phaser.Scene {
   /** As `canControl`, for her feet alone: what is left of a jump's own time once she has landed does not hold them. */
   private canStep(s: GameSession): boolean {
     return (!s.busy || s.state.player.busyUntil === this.hopBusy) && this.canSteer(s);
+  }
+
+  /** Whether an action holds her where she stands: she is busy, and not only with what is left of a jump she has landed from. */
+  private feetHeld(): boolean {
+    const s = this.session;
+    return s !== undefined && s.busy && s.state.player.busyUntil !== this.hopBusy;
   }
 
   private canSteer(s: GameSession): boolean {
