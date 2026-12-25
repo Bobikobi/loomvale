@@ -371,7 +371,7 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
 - **G32 Health is the one bar.** Hazards take health. Food, a first-aid kit
   and a night's sleep in town, at one's own burning camp or at another's as a
   guest with a deal give it back. Low health slows work. A hunt outrun to a
-  safe place gives back what its bites took, up to a share of the bar
+  safe place, or out of a den's reach (G34), gives back what its bites took, up to a share of the bar
   (`hazard.predator.refill_bp`, three quarters in the core); it never takes
   any, and health lost before the hunt is food's to give back. A hunt that
   ends at dawn, in a fall or at the last bell gives nothing back (DECISIONS.md,
@@ -410,7 +410,10 @@ The demo has no combat (G35); its danger is the hour, and what the player eats.
   a bad fruit eaten on the way means the basket is gone and the walk is made
   again.
 - **G34 A hazard is a rule, not a roll. Gear answers a place's condition; a predator is answered by a run.**
-  Each hazard acts by a rule the player can learn. A place's condition (cold,
+  Each hazard acts by a rule the player can learn. A predator that keeps its
+  den hunts only inside its reach: a step out ends the hunt, on wild ground
+  too (DECISIONS.md, 2026-12-24); one with a round runs after the player until
+  a safe place. A place's condition (cold,
   snow, the dark) is answered by gear: a garment, a torch (the owner, 25.10,
   "hard places, and gear answers them"; his pick of 12.11 on the torch card;
   amended 2026-11-12, DECISIONS.md the entry on the torch). A hunting hazard

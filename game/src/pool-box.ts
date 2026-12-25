@@ -2,13 +2,13 @@
  * A night light's box filled with less work (track #1204, the night's rest): the same texels as the whole loop (`fillBoxAll`), made by copying the box as it lies on open ground and
  * working out again only the texels that differ from it.
  *
- * Every texel of a box is its pool's level (the stamp's code) through the light's colour table, except where a standing piece stands (its facing share, or no light on a window's glass)
+ * Every texel of a box is its pool's level (the stamp's code) through the light's colour table, except on still water (the water's table), where a standing piece stands (its facing share, or no light on a window's glass)
  * and where a piece's shadow in this light lies (the share). On open ground a texel depends only on its code and the table, so the open-ground box is made once per stamp and table
  * and kept, shared by every box of that stamp and table (a flame's few steps, a street's like lamps: `PLAINS`, the last few made); a fill copies it and works out the pieces' texels and the shadows' texels one by one, exactly as the whole loop does (`boxTexel`). `clean` (a texel before
  * the shadow, read by her shadow's patch) is written where the whole loop writes it: 0 outside the pool, the texel where a share lies, nothing elsewhere.
  * `hold=oldbox` fills by the whole loop; a proof rig's `verifyKeep` fills by both and counts the boxes that differ (counters.boxWrong).
  */
-import { type Standing, bayerAt, facingShare, facingStep } from './standing';
+import { type Standing, WATER, bayerAt, facingShare, facingStep } from './standing';
 
 /** What a fill writes: the box's texels, and the shadows' share with the texels before it. `shareBox` bounds the texels where `share` is not 0 (end exclusive). */
 export interface BoxTexels {
@@ -24,6 +24,8 @@ export interface BoxInputs {
   size: number;
   stamp: Uint8Array;
   lut: Uint8Array;
+  /** the same table on still water (the mask's WATER); undefined lights water as any ground */
+  water?: Uint8Array;
   ux: Int8Array;
   uy: Int8Array;
   st: Standing | undefined;
@@ -44,6 +46,7 @@ export function boxTexel(b: BoxTexels, p: BoxInputs, x: number, y: number): void
     return;
   }
   let f = code / 255;
+  let lut = p.lut;
   const st = p.st;
   const sy = p.y0 + y;
   if (st !== undefined && sy >= 0 && sy < st.h) {
@@ -51,11 +54,11 @@ export function boxTexel(b: BoxTexels, p: BoxInputs, x: number, y: number): void
     if (sx >= 0 && sx < st.w) {
       const si = sy * st.w + sx;
       if (st.mask[si] === 2) f = 0;
+      else if (st.mask[si] === WATER) lut = p.water ?? lut;
       else if (st.mask[si]) f *= facingShare(facingStep(st.nx[si]!, st.ny[si]!, p.ux[i]! / 127, p.uy[i]! / 127, bayerAt(sx, sy)));
     }
   }
   const k = Math.round(f * 255) * 3;
-  const lut = p.lut;
   const r = lut[k]!;
   const g = lut[k + 1]!;
   const bl = lut[k + 2]!;
@@ -94,13 +97,19 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
-/** The open-ground box for a stamp and a table: each code's colour as the whole loop makes it with no piece and no shadow (f = code / 255, its 255ths rounded). */
-function plainOf(p: BoxInputs): Uint32Array {
+/** Each code's texel through a table as the whole loop makes it with no piece and no shadow (f = code / 255, its 255ths rounded). */
+function codesOf(lut: Uint8Array): Uint32Array {
   const col = new Uint32Array(256);
   for (let c = 1; c < 256; c++) {
     const k = Math.round((c / 255) * 255) * 3;
-    col[c] = (0xff000000 | (p.lut[k + 2]! << 16) | (p.lut[k + 1]! << 8) | p.lut[k]!) >>> 0;
+    col[c] = (0xff000000 | (lut[k + 2]! << 16) | (lut[k + 1]! << 8) | lut[k]!) >>> 0;
   }
+  return col;
+}
+
+/** The open-ground box for a stamp and a table. */
+function plainOf(p: BoxInputs): Uint32Array {
+  const col = codesOf(p.lut);
   const px = new Uint32Array(p.stamp.length);
   for (let i = 0; i < px.length; i++) px[i] = col[p.stamp[i]!]!;
   return px;
@@ -145,9 +154,17 @@ export function fillBoxQuick(b: BoxTexels, p: BoxInputs): void {
     const xa = Math.max(0, -p.x0);
     const xb = Math.min(size, st.w - p.x0);
     const mask = st.mask;
+    // water has no facing: its texel is its code through the water's table, looked up and not worked out (a box over the lake holds tens of thousands of them)
+    const wet = p.water && codesOf(p.water);
     for (let y = ya; y < yb; y++) {
       const row = (p.y0 + y) * st.w + p.x0;
-      for (let x = xa; x < xb; x++) if (mask[row + x]) boxTexel(b, p, x, y);
+      const at = y * size;
+      for (let x = xa; x < xb; x++) {
+        const m = mask[row + x]!;
+        if (m === 0) continue;
+        if (m !== WATER) boxTexel(b, p, x, y);
+        else if (wet) b.u32[at + x] = wet[p.stamp[at + x]!]!;
+      }
     }
   }
   const share = b.share;

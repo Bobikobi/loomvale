@@ -1,0 +1,5 @@
+## 2026-12-25 ✅ The grass knows a tree that stands on paving, by one list of the copies a painted land makes
+- **Seen:** when an oak was felled beside another, grass was drawn over the other's crown for about 1.5 s, while the trunk fell and lay.
+- **Why (proven):** an oak on paving wears a copy of its picture named `stone:...`, and the grass's list of what stands (`STANDING`, `LIES`) knew only `bark` and `cut` copies. Blades lifted in front of the lying trunk therefore lay over the crown behind them. In one running game: 55 blades over the crown; 0 once the grass was told that this oak stands; 116 when told no longer. The oak at 19,15 came to count as on paving in #1854.
+- **Chosen:** one pattern for every copy (`COPIED` in `nodedrawing.ts`), read by the family lookup and by the grass. A test reads the names from the lines that make them, so a new kind of copy that puts a word before a picture's key fails it until it is in the pattern.
+- **Retry when:** a copy is made whose name does not go before the kit's own ref. Model: Claude Opus 5.6. Link: the pull request of `fix/grass-knows-paved-oaks`.

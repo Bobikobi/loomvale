@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { Browser, byText, sleep, type Page, type Viewport } from './cdp';
 import { PHONE } from './viewports';
 import { TAKE_GROUND, carveIn, seedQuery } from './wakes';
-import { FreeWalk } from './walk';
+import { BEFORE_PELLS_DOOR, FreeWalk } from './walk';
 
 const GAME_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(GAME_DIR, 'dist');
@@ -27,9 +27,8 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** In a shop's room (scenes/room.ts): the tile in front of the counter, and the tile above the door. */
-const IN_FRONT_OF_COUNTER: readonly [number, number] = [3, 5];
-const ABOVE_DOOR: readonly [number, number] = [2, 7];
+/** In Pell's house (room-house.ts, cells of half a tile): the cell in front of the counter. */
+const IN_FRONT_OF_COUNTER: readonly [number, number] = [5, 8];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -190,7 +189,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   await page.waitFor(`!document.querySelector('.panel.shop') && !document.querySelector('.dialog')`, 'the shop to close', 5000);
 
   // down the runner and out through the door: the valley is back, the player on the step, facing out
-  await walk.holdTo(ABOVE_DOOR, 'the door');
+  await walk.holdTo(BEFORE_PELLS_DOOR, 'the runner before the door');
   await walk.leaveByDoor('the door to open');
   await page.waitFor(`!window.__game.world.room && !window.__game.world.entering`, 'the valley to come back', 5000);
   await sleep(400); // the valley fades in

@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, hourOf, isNight, newState, npcTile, pickRemark, step } from '@game/kernel';
-import { LEFT_OUTSIDE, homeMove, homeNow, homePace, onWay, wayAt, wayIn } from '../src/home-hours';
+import { LAMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn } from '../src/home-hours';
 import { doorOpensFor } from '../src/room-doors';
 import type { Sheets } from '../src/townsfolk';
 import { WALK_PACE } from '../src/townwalk';
@@ -131,6 +131,41 @@ describe('how he changes place', () => {
     expect(homePace('pell', sheets(['left', 'back']))).toBeUndefined();
     expect(homePace('nobody', sheets(['left', 'back', 'front']))).toBeUndefined();
     expect(homePace(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("the lamp in his window", () => {
+  const minute = () => Math.ceil(b.params.day_length_ms / 1440);
+  const lamp = (tick: number, inside: boolean, cameIn = -Infinity, key = true) => homeLamp(b, player(key), MARU, tick, inside, cameIn);
+
+  test('without his key his windows keep the hours every house has, by day and by night', () => {
+    for (const h of [3, 12, 18, 21]) expect(lamp(at(h), false, -Infinity, false)).toBeUndefined();
+  });
+
+  test('with it they are dark while he is out, the dusk included', () => {
+    for (const h of [12, 18, 19]) expect(lamp(at(h), false)).toBe(0);
+    expect(lamp(at(20) + 3000, false)).toBe(0);
+  });
+
+  test('light up a moment after he came in, in the steps of every house, and stay', () => {
+    const cameIn = at(20) + 2000;
+    expect(lamp(cameIn, true, cameIn)).toBe(0);
+    expect(lamp(cameIn + LAMP_MS - 1, true, cameIn)).toBe(0);
+    expect(lamp(cameIn + LAMP_MS, true, cameIn)).toBeCloseTo(1 / 3);
+    expect(lamp(cameIn + LAMP_MS + 2 * minute(), true, cameIn)).toBe(1);
+    expect(lamp(at(2, 1), true, cameIn)).toBe(1);
+  });
+
+  test('are lit at once where the clock jumped over his coming in', () => {
+    expect(lamp(at(22), true)).toBe(1);
+  });
+
+  test('go dark in the last minutes before 05:00, and stay dark if he is held at his door', () => {
+    const five = at(5, 1);
+    expect(lamp(five - 3 * minute(), true)).toBe(1);
+    expect(lamp(five - 1, true)).toBeCloseTo(1 / 3);
+    expect(lamp(five, true)).toBe(0);
+    expect(lamp(five + 5000, true)).toBe(0);
   });
 });
 

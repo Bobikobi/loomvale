@@ -280,6 +280,18 @@
         "x": 1,
         "y": 12,
         "last_content": "0.1.22"
+      },
+      {
+        "spot": 17,
+        "x": 23,
+        "y": 22,
+        "last_content": "0.1.22"
+      },
+      {
+        "spot": 13,
+        "x": 7,
+        "y": 28,
+        "last_content": "0.1.22"
       }
     ],
     "legend": {
@@ -1381,6 +1393,7 @@
         "solid": true,
         "hazard": {
           "kind": "predator",
+          "reach": 1,
           "window": [
             "night"
           ]
@@ -2709,8 +2722,8 @@
           "kind": "core/stone"
         },
         {
-          "x": 7,
-          "y": 28,
+          "x": 3,
+          "y": 27,
           "kind": "core/large-stone"
         },
         {
@@ -2729,7 +2742,7 @@
           "kind": "core/stone"
         },
         {
-          "x": 23,
+          "x": 29,
           "y": 22,
           "kind": "core/large-stone"
         },
@@ -2777,7 +2790,7 @@
             "fall_from": 550
           },
           "storm": {
-            "rain": 1000,
+            "from": 500,
             "share": 333
           },
           "night": {
@@ -2818,7 +2831,7 @@
             "deck": 900
           },
           "rain": {
-            "peak_min": 550
+            "peak_min": 300
           },
           "mist": {
             "after_rain": 250

@@ -20,12 +20,14 @@ describe('a walk of the valley by day', () => {
     const c = countFauna(bundle, 10);
     const full = c.windows.full;
     expect(full.all.mean).toBeGreaterThanOrEqual(8);
-    // the study's 8 to 12 was below the content already on develop (the painted valley, #955: 18.7 on a full frame with no laid spot, 19.4 with them), so the ceiling is today's: 20
-    expect(full.all.mean).toBeLessThanOrEqual(20);
+    // the study's 8 to 12 was below the content already there, so both ceilings are what the valley holds. It was 19.4 on a full frame when the
+    // spots were laid (28.11), with ceilings of 20 and 23. It is 20.11, and 23.26 on the phone with its ring, since 24.12 (#2013): an alarm with
+    // nothing behind it no longer empties the place, and birds land again. No spot was added. Over 21 or 24 the animals are laid too thickly
+    expect(full.all.mean).toBeLessThanOrEqual(21);
     expect(full.ambient.mean).toBeGreaterThanOrEqual(3);
     expect(full.huntable.mean).toBeGreaterThanOrEqual(3);
     expect(c.windows['phone+ring'].all.mean).toBeGreaterThanOrEqual(8);
-    expect(c.windows['phone+ring'].all.mean).toBeLessThanOrEqual(23);
+    expect(c.windows['phone+ring'].all.mean).toBeLessThanOrEqual(24);
     // awake_max 44 holds every animal of the wake range (43 on the painted valley): nothing in the window is left out
     expect(c.cut.full).toBe(0);
     expect(c.cut['phone+ring']).toBe(0);

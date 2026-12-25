@@ -24,7 +24,7 @@ function figure(frames: number, stride: boolean) {
   const body = { walked: 0, moving: false, frame() { /* the test moves it */ } };
   const room = Object.assign(Object.create(RoomScene.prototype) as object, {
     b: { sprites: { walk: info } } as unknown as Bundle, world: { playerFrame: () => ({ key: 'walk', flip: false }) }, textures: { exists: () => false },
-    player: { setFlipX() {}, setOrigin() {} }, body, facing: 'up', look: 'up', drawBody() {}, canControl: () => false, atDoor: () => false, facesCounter: () => false,
+    player: { setFlipX() {}, setOrigin() {} }, body, facing: 'up', look: 'up', drawBody() {}, canControl: () => false, atDoor: () => false,
   }) as unknown as { faceFrame(): void; walk(s: unknown, delta: number): void };
   const at = (walked: number) => { body.walked = walked; body.moving = true; room.walk({ state: {} }, 16); return shown.at(-1); };
   return { room, at };
@@ -80,4 +80,30 @@ test('lightning seen in a room does not stop the game at the next door: a closed
   // the next door: the valley names the room again and lights it in the same frame, a step before it is built
   expect(() => { room.setFlash(0); room.setFlash(0.6); }).not.toThrow();
   expect(made).toHaveLength(1);
+});
+
+test("everyone in a room is held under white by its fire at night, and drawn in full by day", () => {
+  const person = (x: number, y: number) => { const p = { x, y, tintTopLeft: 0xffffff, sets: 0, setTint: (t: number) => { p.tintTopLeft = t; p.sets++; } }; return p; };
+  const near = person(104, 64);
+  const keeper = person(100, 60);
+  const world = { darkness: 1 };
+  const room = Object.assign(Object.create(RoomScene.prototype) as object, {
+    world, player: near, host: keeper, zoom: 1, glowMost: 0.55, house: {}, b: { sprites: {} },
+    burns: { lights: [{ x: 115, y: 52, heart: 14, reach: 104 }], glows: [{ x: 115, y: 52, r: 36, add: [0.4, 0.34, 0.14] }], adds: false, held: [{ x: NaN, y: NaN, dark: NaN }, { x: NaN, y: NaN, dark: NaN }] },
+  }) as unknown as { holdSkin(): void };
+  Object.defineProperty(room, 'tall', { value: 24 });
+  room.holdSkin();
+  for (const p of [near, keeper]) expect(p.tintTopLeft & 0xff).toBeLessThan(0xf5);
+  // one that stands is not written again
+  room.holdSkin();
+  expect([near.sets, keeper.sets]).toEqual([1, 1]);
+  // and one that walks away is lit again
+  const by = near.tintTopLeft;
+  near.x = 40;
+  room.holdSkin();
+  expect(near.tintTopLeft).toBeGreaterThan(by);
+  expect(keeper.sets).toBe(1);
+  world.darkness = 0;
+  room.holdSkin();
+  expect([near.tintTopLeft, keeper.tintTopLeft]).toEqual([0xffffff, 0xffffff]);
 });

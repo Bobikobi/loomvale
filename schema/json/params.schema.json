@@ -3378,7 +3378,6 @@
           "description": "The jump and the fall (DECISIONS.md, 2026-11-22): up one level, down any height, across a one-tile gap of water; a little breath each; the fall hurts by its height, up to death. All integers; the first night is measured with jumps (G71).",
           "type": "object",
           "required": [
-            "first_minute_ms",
             "up_levels",
             "breath_cost",
             "breath_refill_per_s",
@@ -3388,33 +3387,6 @@
             "death_levels"
           ],
           "properties": {
-            "first_minute_ms": {
-              "additionalProperties": false,
-              "type": "object",
-              "required": [
-                "value",
-                "min",
-                "max",
-                "step"
-              ],
-              "properties": {
-                "value": {
-                  "type": "integer"
-                },
-                "min": {
-                  "type": "integer"
-                },
-                "max": {
-                  "type": "integer"
-                },
-                "step": {
-                  "minimum": 0,
-                  "description": "Largest change one decision may make.",
-                  "type": "integer"
-                }
-              },
-              "description": "Game milliseconds from the first wake (tick 0) in which a jump is refused: the legs are not ready (DECISIONS.md, 2026-11-22: the jump and the fall; the hop's rule of ANIMATION.md section 2)."
-            },
             "up_levels": {
               "additionalProperties": false,
               "type": "object",
@@ -4250,6 +4222,7 @@
             "bolt_max_tiles",
             "throw_ms",
             "strike_noise",
+            "work_noise",
             "fire_keep_day",
             "fire_keep_night",
             "town_keep_day",
@@ -4660,6 +4633,33 @@
                 }
               },
               "description": "Tiles within which a strike is heard (HUNTING section 4; COMBAT section 4.9)."
+            },
+            "work_noise": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "value",
+                "min",
+                "max",
+                "step"
+              ],
+              "properties": {
+                "value": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "max": {
+                  "type": "integer"
+                },
+                "step": {
+                  "minimum": 0,
+                  "description": "Largest change one decision may make.",
+                  "type": "integer"
+                }
+              },
+              "description": "Tiles within which a blow of an axe on a tree or a pick on a rock is heard, the animal's ear added (HUNTING section 4). Over a weapon's strike and always under 8, the noise that starts a flight: the trunk coming down makes that one."
             },
             "fire_keep_day": {
               "additionalProperties": false,

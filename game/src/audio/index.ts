@@ -7,7 +7,7 @@ import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
-import { THUNDER_RAIN, type NatureFrame } from './nature-schedule';
+import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
@@ -83,6 +83,8 @@ export interface SoundApi {
   unlock(): void;
   installUnlock(target?: EventTarget): void;
   music(id: SongId | null, fadeMs?: number): void;
+  /** How loud the music plays, a share 0..1 of its own level: it glides there in about 1.5 s. */
+  musicLevel(share: number): void;
   /** Play has begun (the session started): from now on a music file may be fetched; before it the synth plays. */
   playBegan(): void;
   /** Which instruments play the music: kept on the device, and a change crossfades without a reload. */
@@ -109,7 +111,7 @@ export interface SoundApi {
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
   /** Advances the strike shared by lighting and thunder, and returns this frame's extra light. */
-  storm(seed: number, tick: number, rain: number, sheltered: boolean, settings?: Settings): number;
+  storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
   readonly thunders: number;
   /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
@@ -138,6 +140,8 @@ let preferenceLoaded = false;
 let isMuted = false;
 let volume = 1;
 const MASTER_GAIN = 0.8;
+const MUSIC_GAIN = 0.45;
+let musicShare = 1;
 let wasUnlocked = false;
 let visibilityInstalled = false;
 let requestedSong: SongId | null = null;
@@ -206,7 +210,7 @@ function ensureGraph(): AudioGraph {
   const effects = audio.createGain();
   const ambience = audio.createGain();
   master.gain.value = audibleGain();
-  music.gain.value = 0.45;
+  music.gain.value = MUSIC_GAIN * musicShare;
   effects.gain.value = 0.8;
   ambience.gain.value = 0.5;
   compressor.threshold.value = -10;
@@ -346,6 +350,13 @@ function music(id: SongId | null, fadeMs = 1_000): void {
   syncRequests();
 }
 
+function musicLevel(share: number): void {
+  const next = Math.max(0, Math.min(1, share));
+  if (next === musicShare) return;
+  musicShare = next;
+  if (graph && context) graph.music.gain.setTargetAtTime(MUSIC_GAIN * next, context.currentTime, 0.5);
+}
+
 function jingle(id: JingleId): void {
   loadPreference();
   if (!context || context.state !== 'running' || isMuted || !graph) return;
@@ -456,17 +467,17 @@ function rain(level: number, sheltered: boolean): void {
   }
 }
 
-function storm(seed: number, tick: number, rain: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
+function storm(seed: number, tick: number, charge: number, sheltered: boolean, settings = AUTO_SETTINGS): number {
   if (globalThis.document?.hidden) {
     lightning.reset();
     return 0;
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, thunder } = lightning.update(seed, tick, rain, performance.now(), sheltered, reduced, audible !== undefined);
+  const { lift, thunder } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, audible !== undefined);
   audible?.updateThunder(thunder, sheltered);
   const next = lightning.nextStrike;
-  if (next && rain >= THUNDER_RAIN && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  if (next && charge >= THUNDER_CHARGE && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
   return lift;
 }
 
@@ -575,7 +586,7 @@ async function measure(id: keyof typeof songs, seconds: number): Promise<{ rms: 
   const musicBus = offline.createGain();
   const compressor = offline.createDynamicsCompressor();
   master.gain.value = 0.8;
-  musicBus.gain.value = 0.45;
+  musicBus.gain.value = MUSIC_GAIN;
   compressor.threshold.value = -10;
   compressor.ratio.value = 4;
   musicBus.connect(master).connect(compressor).connect(offline.destination);
@@ -595,6 +606,7 @@ export const sound: SoundApi = {
   unlock,
   installUnlock,
   music,
+  musicLevel,
   playBegan,
   get source() {
     loadPreference();

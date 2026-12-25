@@ -25,11 +25,11 @@ export const luma = (c: readonly number[]): number => 0.3 * c[0]! + 0.59 * c[1]!
 
 /**
  * The water keeps its hue family through the dark (V5c, L7). The night ambient is a deep blue, and a teal water under it turns blue (hue 224 against 176-183 by day). The water's own
- * multiplier takes the excess blue back off: each channel by (the weakest ambient channel / its own) to the power `pull`, so the water lit by the hour's ambient has the ambient's
- * brightness and not its colour. It runs by how far the ambient has fallen (nothing from a mean of `to`, full below `from`), so a day's water is not touched. Only the water layer
+ * multiplier takes a third of the excess blue back off (all of it until 22.12.2026: the night's river was a dark green beside its own navy shallows): each channel by (the weakest ambient channel / its own) to the power `pull`, so the night's water is the painting's navy and
+ * not a violet. It runs by how far the ambient has fallen (nothing from a mean of `to`, full below `from`), so a day's water is not touched. Only the water layer
  * reads it; the ground keeps the night's blue.
  */
-export const WATER_HOLD = { from: 0.25, to: 0.4, pull: 1.1 } as const;
+export const WATER_HOLD = { from: 0.25, to: 0.4, pull: 0.35 } as const;
 export function waterHold(amb: readonly [number, number, number]): [number, number, number] {
   const mean = (amb[0] + amb[1] + amb[2]) / 3;
   const w = 1 - smooth(WATER_HOLD.from, WATER_HOLD.to, mean);

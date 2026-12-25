@@ -25,6 +25,8 @@ import {
   hpCap,
   serialize,
   step,
+  stepRuleFor,
+  walkableFor,
 } from '@game/kernel';
 
 import { loadPixelBundle, mulberry32 } from '../../tools/test/helpers/world.js';
@@ -293,6 +295,79 @@ describe('a predator', () => {
     expect(late.state.player.hp).toBe(cap - cap / 4);
     // and in the town nothing bites, however long the player stays
     expect(move(b, late.state, [23, 7], NIGHT + 60_000).state.player.hp).toBe(cap - cap / 4);
+  });
+
+  // a wolf with no round keeps its den and is never drawn running, so it must not bite from where it is not
+  test('keeps its den: she passes it, walks far away, and it bites her no more', () => {
+    const den = base.map.props.find((p) => p.id === 'core/camp-wolf')!;
+    const b = world([den]);
+    const open = walkableFor(b, true);
+    const stepOpen = stepRuleFor(b);
+    const view = begin(b).player;
+    const off = (x: number, y: number) => Math.max(Math.abs(x - den.x), Math.abs(y - den.y));
+    const beside = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]): Tile => [den.x + dx, den.y + dy]);
+    const start = beside.find(([x, y]) => open(x, y, view) && !isSafe(b, begin(b), [x, y]))!;
+    // the shortest walk over wild ground from beside the den to a tile fifteen tiles off
+    const came = new Map<string, Tile | undefined>([[start.join(), undefined]]);
+    const queue: Tile[] = [start];
+    let end: Tile | undefined;
+    while (queue.length > 0 && !end) {
+      const [x, y] = queue.shift()!;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as Tile[]) {
+        if (came.has(`${nx},${ny}`) || !open(nx, ny, view) || !stepOpen(x, y, nx, ny) || isSafe(b, begin(b), [nx, ny])) continue;
+        came.set(`${nx},${ny}`, [x, y]);
+        queue.push([nx, ny]);
+        if (off(nx, ny) >= 15) end = [nx, ny];
+      }
+    }
+    expect(end).toBeDefined();
+    const path: Tile[] = [];
+    for (let at = end; at; at = came.get(at.join())) path.unshift(at);
+
+    let s = move(b, place(begin(b), start, NIGHT), start, NIGHT).state;
+    expect(s.player.chase).toMatchObject({ hazard: 'core/camp-wolf' });
+    let tick = NIGHT;
+    const told: GameEvent[] = [];
+    // a fall wakes her in the town, where no later report of this walk could stand: the walk ends there
+    const report = (at: Tile, after: number) => {
+      if (told.some((e) => e.e === 'fall')) return;
+      tick += after;
+      const r = move(b, s, at, tick);
+      s = r.state;
+      told.push(...r.events);
+    };
+    for (const at of path.slice(1)) report(at, 400);
+    for (let i = 0; i < 40; i++) report(end!, 1000);
+    expect(told.filter((e) => e.e === 'hurt' || e.e === 'fall')).toEqual([]);
+    expect(s.player.chase).toBeNull();
+    expect(s.player.hp).toBe(hpCap(b, s));
+  });
+
+  test('out of a den its hunt is over as an outrun one: what it took comes back once, and the walk goes on', () => {
+    const b = world([wolf(8, 22)]);
+    const cap = hpCap(b, begin(b));
+    const s = move(b, place(begin(b), at, NIGHT), at, NIGHT).state;
+    const bitten = move(b, s, at, NIGHT + 4500).state;
+    expect(bitten.player.hp).toBe(cap / 2);
+    const out = move(b, bitten, [4, 22], NIGHT + 4900);
+    expect(out.events).toContainEqual({ e: 'safe', id: 'test/wolf', bitten: true });
+    expect(out.state.player.chase).toBeNull();
+    expect(out.state.player.hp).toBe((cap * 3) / 4);
+    // wild ground: what was gathered on the way is not home yet
+    expect(out.state.player.outing).not.toBeNull();
+    const home = move(b, place(out.state, [21, 7], NIGHT + 5000), [22, 7], NIGHT + 5400);
+    expect(home.events.filter((e) => e.e === 'safe')).toEqual([]);
+    expect(home.state.player.hp).toBe((cap * 3) / 4);
+    expect(home.state.player.outing).toBeNull();
+  });
+
+  test('a predator with a round runs after her: its hunt holds outside its reach', () => {
+    const round: Prop = prop('test/roamer', 8, 22, { kind: 'predator', window: ['night'], reach: 3, round: [[8, 22], [9, 22], [9, 23], [8, 23]] });
+    const b = world([round]);
+    let s = place(begin(b), at, NIGHT);
+    s.player.chase = { hazard: 'test/roamer', since: NIGHT, bites: 0 };
+    s = move(b, s, [4, 22], NIGHT + 400).state;
+    expect(s.player.chase).toMatchObject({ hazard: 'test/roamer' });
   });
 
   test('stops at dawn: only the night counts, and a hunt that began just before it never bites', () => {

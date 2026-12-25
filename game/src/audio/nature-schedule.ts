@@ -105,8 +105,8 @@ export function leafLevel(wind: number, distance: number, sheltered: boolean): n
   return sheltered ? 0 : wind * falloff(distance, ...GROVE_RANGE);
 }
 
-/** Full-strength valley rain (1.0), including stronger regional rain such as the coast (1.2). */
-export const THUNDER_RAIN = 1;
+/** How charged the air is when it begins to thunder (air.ts `charge`, 0 to 1): inside a storm's own rain, never in a plain one, however hard it falls. The region cards' `storm.from`. */
+export const THUNDER_CHARGE = 0.5;
 export const NEAR_STRIKE_METRES = 900;
 export const STRIKE_DISTANCE = [450, 2_200] as const;
 /** How bright a flash is inside a house; how loud its thunder is there is `INDOOR_THUNDER` (beds.ts). */
@@ -127,8 +127,8 @@ export interface ThunderStrike {
 }
 
 /** Next strike strictly after `afterMs`. Jitter leaves room for sound travel within the 20–90s gap. */
-export function nextThunderStrike(seed: number, rain: number, afterMs: number): ThunderStrike | undefined {
-  if (rain < THUNDER_RAIN) return undefined;
+export function nextThunderStrike(seed: number, charge: number, afterMs: number): ThunderStrike | undefined {
+  if (charge < THUNDER_CHARGE) return undefined;
   const slot = Math.max(0, Math.floor(afterMs / STRIKE_SLOT_MS));
   const strikeIn = (index: number): ThunderStrike => {
     const strikeSeed = ((seed ^ 0x8394c715) + Math.imul(index, 0x9e3779b9)) >>> 0;
