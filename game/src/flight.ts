@@ -69,9 +69,9 @@ function lineFrom(from: Point, way: Point, open: Open, discs: readonly Disc[]): 
 export function planFlight(g: FlightGround, from: Point, way: Point, speed: number, air: number): Flight | undefined {
   const start = tileOf(from);
   const whole = speed * air;
-  // a small plant's foot is leaned past on a walk and flown over here; every other round foot stops the line
+  // a small plant's foot is leaned past on a walk and flown over here, and so is the water's drawn edge (`flat`), as the water is; every other round foot stops the line
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < OVER_WATER + ART_PX && Math.abs(d.y - from[1]) < OVER_WATER + ART_PX);
-  const stops = near.filter((d) => d.lean === undefined);
+  const stops = near.filter((d) => d.lean === undefined && !d.flat);
   const sky: Open = (x, y) => (x === start[0] && y === start[1]) || g.air(x, y);
   const open = lineFrom(from, way, sky, stops);
   const overIt = lineFrom(from, way, sky, []);
