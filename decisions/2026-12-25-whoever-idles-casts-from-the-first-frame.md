@@ -1,7 +1,0 @@
-## 2026-12-25 ✅ Whoever idles from a sheet casts from its first frame, so an idle lays no new paint of the shadows
-- **What was wrong:** the town's people play sheets of their own since #1751, eight frames a second, and were listed in the cast layer as `drawn`: cast from the frame they show. Every idle frame changed one shadow of the layer, and the layer is one canvas over the whole view, so all the standing shadows were painted and uploaded again.
-- **The rule:** everyone in the scene's `people` casts as a thing on a beat does (`rest`), from the first frame of the sheet they show. A turn or an action of their own is another sheet and lays one paint. While they walk they cast through their own image, as before, and are back on `rest` at their place.
-- **What it costs:** a person's shadow no longer follows the small movement of the idle.
-- **Test:** `game/test/idle-lays-no-shadow.test.ts`: two people, one of them of no known name, idle two seconds on the real cast layer; its `version` counts the paints. Also after a walk home and back.
-- **Found by:** a CPU profile of the played phone opening, standing in the town: `CastLayer.paint` held 59% of the main thread. The played proof before and after is still to come (open).
-- **Retry when:** a person needs a shadow that moves with them where they stand: give them their own image (`moving`), never the layer. **Model:** Claude Opus 5.6. **Link:** #1751, #1980.

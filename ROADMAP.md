@@ -4,20 +4,21 @@ Loomvale is a free pixel-art browser game that its players build together. You c
 
 This page says where the game stands, what comes next, and where help is most welcome. The full rules of play live in [docs/design/GAME_RULES.md](docs/design/GAME_RULES.md), and every design choice is logged in [DECISIONS.md](DECISIONS.md).
 
-## Where it stands (v0.1.22)
+## Where it stands (v0.1.23)
 
 Stage 1 is a playable demo. Progress is saved in your browser only. It will not move to an account later; stage 2a plans a title and a cosmetic item for demo players instead.
 
 What works today:
 
 - **Three races**, the human, the elf and the skeleton. Each wakes in a wake pocket the seed draws, with the pocket's own first task.
-- **An opening of about ten minutes.** The bridge is whole from the first frame; you fell a tree for the first fire, meet the town, help Elder Maru or Pell the trader, and find the way into the night ruins.
+- **An opening of about ten minutes.** The bridge is whole from the first frame; you fell a tree for the first fire, meet the town, help Elder Maru or Pell the trader, and find the way into the night ruins. A thick mist lies over the valley, clear only round your character.
 - **Gathering, digging, felling and cooking**, each with levels. There is also a day and night clock.
 - **Health and danger.** A countdown to dark, a pit and a wolf in the night ruins, and things that heal. A fall takes back only what the outing brought.
 - **The first maze:** the tangle south of the ruins.
+- **A living valley.** The same run of weather for every player, eight evenings, lit nights, and rooms in town to walk into.
 - **Crafting.** A workshop that climbs three tiers and tools that wear out or last. A craft can miss, and luck tilts it; a recipe above your level can be tried at a lower chance. The bag is squared paper of small cells in the Gear window, things at their own size, moved by drag, tap or keys, with Sort.
-- **Sound** with a mute control, plus walk and work animations.
-- **The 3D client remains served at [/play3d/](https://loomvale.vercel.app/play3d/), but its home-page door and new work are paused since 26.10.2026.**
+- **Sound** of the land, weather and work, with a volume slider and a mute control, plus walk and work animations. The music is off for now.
+- **The 3D client remains served at [/play3d/](https://loomvale.vercel.app/play3d/), but it is locked: it has no home-page door and no work is done on it.**
 - **For creators:** the template, `pnpm check` with readable errors, local play and checks (a fork's preview may need maintainer approval), a creators board with points, and a read-only MCP server so an AI tool can read the rules and check content from a clone.
 
 ## The stages
@@ -40,14 +41,14 @@ The order can change when play shows a better one, and every change is written i
 
 ## A 3D door
 
-The 3D client remains in the repository and `/play3d/` remains served, but its home-page door and new work are paused since 26.10.2026. It is not an open starter area today.
+The 3D client remains in the repository and `/play3d/` remains served, but it is locked until further notice: it has no home-page door and no work is done on it. It is not an open starter area today.
 
 ## Where help is most welcome
 
 - **Content:** a townsperson, a quest, a recipe or a treasure; a fruit, herb or place when an open call names a slot. Start with [Add a townsperson in 15 minutes](docs/creators/README.md).
 - **Pixel art:** 128x128 character frames and 128x128 work poses at 64 pixels per tile, in the kit's palette (the guide covers it).
 - **Reviewing:** every extension proposal needs three approvals once five creators have had an extension merged (until then, one approval, the owner's), and an approval earns points when that proposal is merged.
-- **3D (paused since 26.10.2026):** the client stays served, but new models and scenes are not open work.
+- **3D (locked):** the client stays served, but no work on it is open, new models and scenes included.
 - **Code:** read [CONTRIBUTING.md](CONTRIBUTING.md) and [the current standards](docs/STANDARDS.md) first. The simulation in `kernel/` stays pure and integer-only.
 
 To ask for something, open a "Request for the valley" issue. A request with enough votes becomes an open call, an invitation to every creator to build it.
