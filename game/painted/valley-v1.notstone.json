@@ -1,7 +1,7 @@
 {
  "format": 1,
  "scene": "valley-v1",
- "why": "A bridge, not a home for facts: pieces scene.json calls \"rock\" whose picture is no stone, by looking at every \"rock\" of 30 art px or taller on 22.12.2026 (a lower one cannot hide enough of a body to open the see-through window). Behind them the window stays round the whole body (see-waist.ts). The kind itself is not mended here because light, wind and shade read it too. When the land's next small bake gives these pieces their right kinds this file goes: game/test/see-waist.test.ts fails on any id here that is no longer a \"rock\". Named by picture id (valley-v1.pieces.json).",
+ "why": "A bridge, not a home for facts: pieces scene.json calls \"rock\" whose picture is no stone, by looking at every \"rock\" of 30 art px or taller on 22.12.2026 (a lower one cannot hide enough of a body to open the see-through window). A bush among them opens the window of leaves; behind the others it stays round the whole body (see-waist.ts). The kind itself is not mended here because light, wind and shade read it too. When the land's next small bake gives these pieces their right kinds this file goes: game/test/see-waist.test.ts fails on any id here that is no longer a \"rock\". Named by picture id (valley-v1.pieces.json).",
  "pieces": {
   "dc65d22681c3": "lamp post",
   "767dc5367b80": "lamp post",
