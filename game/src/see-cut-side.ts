@@ -30,7 +30,7 @@ export const CUT = { half: 11, tall: 52, in: 1, rows: 12 } as const;
 /**
  * The box of her body as she is drawn, in world units: `x` her middle, `sole` her DRAWN sole, `k` her size over the reference figure's, `art` px to the unit. Neither the row she sorts by nor the points sampled
  * on her sheet will do: beside a trunk that row lies over her soles (world.ts sortCap; 8 art px at the stump, 1196,1376), and the sheet's first frame is a step, with nearly no point on her left leg
- * (one, at the moss, 264,884). By those two the line was missed at both places.
+ * (one covered, where two were asked, at the moss, 264,884): the window stayed shut at both places. A jump's lift is not in it.
  */
 export function drawnBody(x: number, sole: number, k: number, art: number): PointBox {
   return { left: x - (CUT.half * k) / art, right: x + (CUT.half * k) / art, top: sole - (CUT.tall * k) / art, bottom: sole };

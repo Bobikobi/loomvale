@@ -100,7 +100,7 @@ describe('a piece cut along a square side', () => {
     expect(at(944, 1480)).toEqual(['6800b6377f8e']);
   });
 
-  test('1196,1376 and 264,884: the stump and the moss open; without the list they stay whole and their sides cut the body, and the points sampled on the sheet and the row she sorts by missed the line', () => {
+  test('1196,1376 and 264,884: the stump and the moss open; without the list they stay whole; from the row she sorts by at the stump the line is missed', () => {
     expect(at(1196, 1376)).toEqual(['ae0c9a7838a0']);
     expect(at(264, 884)).toEqual(['589dca75aba3']);
     for (const [x, y] of [[1196, 1376], [264, 884]] as const) expect(at(x, y, false)).toEqual([]);
