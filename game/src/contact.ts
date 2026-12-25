@@ -216,7 +216,7 @@ export function feetBelowAnchor(bottom: number, anchorRow: number): number {
  */
 export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; flat?: true }[], halfW: number, reach: number, soles: number): number {
   let row = Infinity;
-  for (const d of discs) if (!d.flat && !(d.front !== undefined && y + soles > d.front) && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.min(row, d.y);
+  for (const d of discs) if (!d.flat && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r && !(d.front !== undefined && y + soles > d.front)) row = Math.min(row, d.y);
   return row;
 }
 
@@ -227,7 +227,7 @@ export function behindTrunk(x: number, y: number, discs: readonly { x: number; y
  */
 export function beforePiece(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; sill?: Sill }[], halfW: number, reach: number, soles: number): number {
   let row = -Infinity;
-  for (const d of discs) if (d.front !== undefined && (y + soles > d.front || (d.sill && y > d.y)) && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r) row = Math.max(row, d.front);
+  for (const d of discs) if (d.front !== undefined && Math.abs(y - d.y) < reach && Math.abs(x - d.x) < halfW + d.r && (y + soles > d.front || (d.sill && y > d.y))) row = Math.max(row, d.front);
   return row;
 }
 
