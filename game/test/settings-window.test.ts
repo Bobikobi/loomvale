@@ -160,6 +160,7 @@ function mockWindows(): { ui: UI; root: MiniElement } {
     state: { player: { race: 'elf', looks: {}, worn: {}, quests: {}, journal: [] } },
   } as unknown as typeof app.session;
   app.perf = setup().perf;
+  app.controls = { walkPace: 'calm', canCalm: true, setWalkPace: () => undefined } as unknown as typeof app.controls;
   app.sound = sound;
   return { ui, root };
 }
