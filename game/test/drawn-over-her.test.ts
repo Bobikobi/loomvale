@@ -1,8 +1,9 @@
 /**
  * Whoever stands with her soles below a thing's drawn foot is drawn before it. Every place she can reach on the painted valley is walked, her sort row is worked out by the game's own rules
  * (`behindTrunk`, `beforePiece`), and a thing whose pixels cover her there although it stands north of her soles is a find. One cause is counted here: the pull of a NEIGHBOUR's foot. A foot
- * south of her body draws her row up to its own, for the tree she stands behind, and so puts her behind the other things there too.
- * Bad case: the two stone posts at the arch without a foot of their own.
+ * south of her body draws her row up to its own, for the tree she stands behind, and so puts her behind the other things there too. A thing that names its row (`front`) is before nobody
+ * whose soles are past it (contact.ts); what is left on the list are painted things that name none.
+ * Bad cases: the two stone posts at the arch without a foot of their own; a house's corner, two street lamps, a sign's board and a fire's ring with that rule off.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +17,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { beforePiece, behindTrunk } from '../src/contact';
 import { type FlightGround, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
-import { type BlocksFile, blockFeet, standingBlocks } from '../src/painted-blocks';
+import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } from '../src/painted-heights';
 import { groundMap, parseStands } from '../src/painted-stand';
 import type { StreamUnitMeta } from '../src/painted-stream';
@@ -46,15 +47,15 @@ const GREEN = /oak|pine|tree|bush|flower|reed|grass|fern|birch|willow|shrub|plan
 /** The things a neighbour's pull draws over her today, most of them at one to four places: a foot's width in a corner between two things. A painted thing is named by its picture's id (painted-pieces.ts), which stays when the land is cut again. */
 const KNOWN: readonly string[] = [
   'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b28877bf0d1e rock', 'af6a9f77d0ff terrace', '5e3810db742d bush', 'b496c80983de bush',
-  'ae7e7be4c14e pine', '8c44c9e53b4e pine', '01836339b7d7 oak', '2a86a1abd523 rock', '21d514131160 rock', '088a28a0ac6b oak', 'e01231185d22 rock', 'fe96e6834095 bush',
+  'ae7e7be4c14e pine', '8c44c9e53b4e pine', '01836339b7d7 oak', '2a86a1abd523 rock', '088a28a0ac6b oak', 'e01231185d22 rock', 'fe96e6834095 bush',
   '0a3f1871f1e6 bush', '609ca31b4558 bush', '64f30154408a ruin', 'c094cf6226f7 bush', '631bc3545271 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush', '1171afa2c011 bush',
-  '0dd395507a18 ruin', '3a5eb4f95d48 bush', 'e4d645d38815 pine', '5c9c54b21726 rock', '6a15227aab4d house', '04bfb7f4c92f rock', 'core/stag', '5e6387693c21 pine',
-  '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', '37395a1d9281 oak', 'b6ce350b6188 bush', '811750fa0c6a bush', '9d9d67f64a48 bush', 'd90244f13228 bush',
-  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '8156151fc07c rock', '99d16a821ea1 rock',
+  '0dd395507a18 ruin', 'e4d645d38815 pine', '5c9c54b21726 rock', '04bfb7f4c92f rock', '5e6387693c21 pine',
+  '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', 'b6ce350b6188 bush', '811750fa0c6a bush', 'd90244f13228 bush',
+  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
   '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 165;
+const PLACES = 145;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -126,7 +127,7 @@ async function paintedThings(): Promise<Thing[]> {
 }
 
 function kitThings(b: Bundle): Thing[] {
-  return b.map.props.filter((p) => !p.hazard && !/crossing_mark|campfire|berries_fallen/.test(p.sprite)).flatMap((p): Thing[] => {
+  return b.map.props.filter((p) => !p.hazard && !/crossing_mark|berries_fallen/.test(p.sprite)).flatMap((p): Thing[] => {
     const f = frameOf(b, p.sprite);
     const foot = readFoot(b)(p.sprite);
     if (!foot) return [];
@@ -163,13 +164,13 @@ beforeAll(async () => {
   painted = await paintedThings();
 }, 60_000);
 
-/** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at. */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED): { places: number; finds: Find[] } {
+/** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off, as in the air). */
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN): { places: number; finds: Find[] } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
   const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1)) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -188,7 +189,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
     queue.push([bx + STEP, by], [bx - STEP, by], [bx, by + STEP], [bx, by - STEP]);
     // the scene lies one tile up and left of the world
     const [x, soles, feet] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX, by + FOOT_DRAWN - ART_PX];
-    const cap = Math.max(feet, behindTrunk(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN) + FOOT_DRAWN - ART_PX - 4, beforePiece(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN) - ART_PX);
+    const cap = Math.max(feet, behindTrunk(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - ART_PX - 4, beforePiece(bx, by, around, BODY_BOX.w / 2, FOOT_DRAWN, past) - ART_PX);
     if (soles <= cap) continue;
     const row = cap + 1;
     const pulls = around.filter((d) => by < d.y && d.y - by < FOOT_DRAWN && Math.abs(bx - d.x) < BODY_BOX.w / 2 + d.r);
@@ -224,6 +225,23 @@ test('the two posts at the arch are not drawn over whoever stands in front of th
   expect(pulled(bundle, POSTS, []).finds.filter((f) => !f.own).length).toBeGreaterThan(1);
 }, 120_000);
 
+/** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */
+const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
+  ['6a15227aab4d house', 'the corner of the small house by the square', 227], ['8156151fc07c rock', 'the west street lamp', 250], ['21d514131160 rock', 'the east street lamp', 250], ['core/town-sign-board', 'the board of the town’s sign', 256],
+  ['core/ember-camp', 'the ring of the traveller’s fire', 960],
+];
+test('whoever has their soles past the row of the house, a street lamp, the sign or the fire is drawn before it, and with the rule off they are not', () => {
+  const ids = PAST.map(([id]) => id);
+  const covered = (past: number) => {
+    const { finds } = pulled(bundle, ids, FOOTED, past);
+    return PAST.map(([id, what, row]) => `${what}: ${finds.filter((f) => f.id === id && f.at[1] > row).length}`);
+  };
+  expect(covered(SOLE_DRAWN)).toEqual(PAST.map(([, what]) => `${what}: 0`));
+  const off = covered(-Infinity);
+  console.log(`with the rule off, ${off.join(', ')}`);
+  for (const line of off) expect(line).not.toMatch(/: 0$/);
+}, 120_000);
+
 test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
   const { places, finds } = pulled(bundle);
   expect(places).toBeGreaterThan(150_000);
@@ -232,6 +250,8 @@ test('a neighbour’s foot draws no thing over her but the ones known, and at no
   for (const f of others) count.set(f.id, (count.get(f.id) ?? 0) + 1);
   const fresh = [...count].filter(([id]) => !KNOWN.includes(id)).map(([id, n]) => `${id}: ${n} places, one at ${others.find((f) => f.id === id)!.at}`);
   expect(fresh, 'look at each: a foot of its own, or a name on the list').toEqual([]);
+  console.log(`${others.length} places at ${count.size} things`);
+  expect(KNOWN.filter((id) => !count.has(id)), 'mended: take the name off the list').toEqual([]);
   expect(others.length).toBeLessThanOrEqual(PLACES);
 }, 120_000);
 
