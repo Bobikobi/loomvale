@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type Bundle, type State, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 
 import { app } from '../src/app';
+import { ClipPlayer } from '../src/clips';
 import { planFlight } from '../src/flight';
 import { KeptPress } from '../src/kept-press';
 import { WorldScene } from '../src/scenes/world';
@@ -161,6 +162,42 @@ describe('a jump on the move', () => {
       expect(world.body.x, gait).toBeCloseTo(end, 6);
       expect(clips, gait).toEqual(['jump', 'land']);
     }
+  });
+
+  test.each([['run', 'right'], ['walk', 'right'], ['run', 'down'], ['walk', 'down'], ['run', 'up'], ['walk', 'up'], ['stand', 'right']] as const)('from a %s facing %s the jump\'s own clip is drawn in every frame she is in the air', async (gait, facing) => {
+    const world = rig(land(OPEN), [12 * ART_PX + 32, 12 * ART_PX + 32], facing);
+    const drawn: string[] = [];
+    const figure = new ClipPlayer();
+    const scene = Object.assign(world as unknown as object, {
+      figure, textures: { exists: () => true }, showPlayer: (key: string) => { drawn.push(key); }, faceFrame: () => { drawn.push('standing'); }, walkFrame: () => { drawn.push('walking'); },
+      playClip: (WorldScene.prototype as unknown as { playClip: unknown }).playClip,
+    }) as unknown as { drawClip(now: number): void; time: { now: number } };
+    const frame = (): string | undefined => {
+      drawn.length = 0;
+      world.frame();
+      scene.drawClip(scene.time.now);
+      return drawn.at(-1);
+    };
+    const way = { right: [1, 0], down: [0, 1], up: [0, -1] } as const;
+    hold(gait === 'stand' ? [0, 0] : way[facing], gait === 'run' ? 'run' : 'walk');
+    for (let i = 0; i < 30; i++) frame();
+    expect(world.body.moving, 'on the move before it').toBe(gait !== 'stand');
+    drawn.length = 0;
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(drawn.at(-1), 'the frame she leaves the ground').toMatch(/_jump_/);
+    let airborne = 0;
+    for (let i = 0; i < 40; i++) {
+      const last = frame();
+      if (!world.hop) break;
+      airborne++;
+      expect(figure.active, `frame ${i + 1} in the air`).toBe(true);
+      expect(last, `frame ${i + 1} in the air`).toMatch(/_jump_/);
+    }
+    expect(airborne).toBeGreaterThan(15);
+    // down again with the way still held, the walk draws her at once
+    if (gait !== 'stand') expect(frame()).toBe('walking');
   });
 
   test('on a walk a line of drawn feet is flown over within a hop only, never with the water behind it', () => {

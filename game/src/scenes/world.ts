@@ -7833,6 +7833,8 @@ export class WorldScene extends Phaser.Scene {
       const down = place;
       // a hop off a run keeps her speed too: a short way takes less time
       const ms = flight?.ms ?? (runs ? Math.min(air, Math.hypot(down[0] - off[0], down[1] - off[1]) / speed) : air);
+      // she is in the air now: a body that still counts as walking would have its walk drawn in place of the jump's clip (`drawClip`)
+      this.body.moving = false;
       if (!this.playClip('jump', ms, true)) this.faceFrame();
       this.hopBusy = s.state.player.busyUntil;
       this.hopSpeed = runs ? speed : 0;

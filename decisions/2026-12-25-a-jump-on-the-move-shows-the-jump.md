@@ -1,0 +1,5 @@
+## 2026-12-25 ✅ A jump out of a walk or a run is drawn as a jump: the body stops counting as walking before its clip starts
+- **What was wrong:** since the jump leaves from a moving body, the clip was started while `body.moving` was still true from the last walked frame. `drawClip` gives a walking body to the walk, so it stopped the clip in the frame it began, and a figure went over in a standing pose. From standing the clip played.
+- **The mend:** `jump` sets `body.moving` to false just before the clip starts, as `hopFrame` does in every frame of the air. The path, the speed in the air and the landing do not read it there and are unchanged.
+- **Test:** `game/test/jump-run.test.ts` plays the scene's own clip player: from a walk and from a run, to the side, down and up, every frame in the air is the jump's sheet. The six fail without the line; from standing it passed before too.
+- **Why it was missed:** the test of the kept run looked at places and at which clip was asked for, never at what was drawn. **Model:** Claude Opus 5.6.
