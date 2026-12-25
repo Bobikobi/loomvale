@@ -193,6 +193,7 @@ import { adopt, baseOf, densityOf, drawnDensity, drawScaled, feetBelow, feetBelo
 import { footOf, kitFeetOf, type Foot } from '../kit-feet';
 import { cameraZoom, deviceRatio, pixelRatio, wheelStep, worldToPage, zoomAtStep } from '../view';
 import { wordRow } from '../figure-cell';
+import { type StandingBody, standingBodyOf } from '../room-native';
 import { frameBoxShare } from '../painted-scale';
 import { AIR_PREFIX, glowsInPainted, keptInPainted, litInPainted, offTheGround } from '../idle-air';
 import { MADE_LIGHT_SPAN, madeLight } from '../made-light';
@@ -3766,11 +3767,11 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The bob of the walk's jog clip, art px (zero or negative, `feelJogBob`): the body lifts as the sheet's own head is highest and `FEEL.jogBob` at most, on a sheet whose head
-   * travels under `FEEL.jogBobBelow` art px by itself. Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
+   * travels under `FEEL.jogBobBelow` art px by itself and does not say it carries its own rise (`clip.bob` false). Distance-locked like the pose (the same stretched stride), so it stays in step with the feet; `?walk=old` has none.
    */
   private jogBob(k: string, info: ClipSprite): number {
     const c = info.clip;
-    if (!c || c.verb !== 'jog' || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
+    if (!c || c.verb !== 'jog' || c.bob === false || !this.body.moving || this.gaitNow !== 'walk' || this.walkOld()) return 0;
     const travel = c.travel_mpx;
     if (!travel) return 0;
     // a torch copy's first opaque row is the torch's tip, so the head is read from the sheet it was made from
@@ -3992,7 +3993,7 @@ export class WorldScene extends Phaser.Scene {
   private stoppedPhase(found: Found & { frame: number }, walked: number): number {
     const cellPx = found.poseTravel ?? 0;
     if (this.stopV0 > 0 && !this.stopPlan) {
-      const contacts = (this.contacts ??= new WalkContacts(this.textures)).of(found.key, found.frames);
+      const contacts = (this.contacts ??= new WalkContacts(this.textures)).of(found.key, found.frames, (this.b.sprites as ClipSprites)[found.key]?.clip?.sole);
       // the fall began a frame ago: what is left of it is the distance to plan the correction over
       const dist = stopRemaining(this.stopV0, this.ramp.speed * this.turnPace.groundShare, this.ramp.fallMs, this.frameMs);
       this.stopPlan = { from: this.body.walked, dist, corr: stopCorrection(contacts, found.frames, cellPx, walked + this.poseShift, dist) };
@@ -5336,6 +5337,13 @@ export class WorldScene extends Phaser.Scene {
     if (spot) this.effects.moment(m.id, spot, this.time.now, RICH.motion);
   }
 
+  /** Where the player's body stands in the sheet it shows and the way it faces, for a word over its hair. */
+  private bodyNow(): (StandingBody & { facing: Dir }) | undefined {
+    const s = this.session;
+    const body = s?.state.player.race ? standingBodyOf(this.b.sprites, s.state.player.race, this.player.texture.key) : undefined;
+    return s && body && { ...body, facing: s.facing };
+  }
+
   private fightWordHead({ struck, at }: FightOutcome, point: FightWordPoint): boolean {
     let figure: Phaser.GameObjects.Sprite | undefined;
     let head: { x: number; y: number } | undefined;
@@ -5353,7 +5361,7 @@ export class WorldScene extends Phaser.Scene {
     // A miss's tile is the swing's reach. Use the recipient's figure whenever it is drawn.
     const x = figure?.visible ? (head?.x ?? figure.x) : (at[0] + 0.5) * T;
     // from the frame's top edge, at the distance it had before the kit stood at its native sheets (painted-scale.ts frameBoxShare; 1 on the pixel ground)
-    const y = figure?.visible ? (head ? head.y - 4 : wordRow(figure, figure === this.player ? figure.frame.cutHeight : Infinity, frameBoxShare(figure.texture.key), () => standingRows(figure.texture))) : (at[1] - 0.5) * T;
+    const y = figure?.visible ? (head ? head.y - 4 : wordRow(figure, figure === this.player ? figure.frame.cutHeight : Infinity, frameBoxShare(figure.texture.key), () => standingRows(figure.texture), figure === this.player ? this.bodyNow() : undefined)) : (at[1] - 0.5) * T;
     const cam = this.cameras.main;
     worldToPage(cam.worldView, cam.zoom, pixelRatio(), x, y, point);
     return true;

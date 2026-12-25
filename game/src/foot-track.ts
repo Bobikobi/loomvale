@@ -8,6 +8,8 @@
 
 /** How far above its lowest row a sole may sit and still be on the ground, in sheet px. */
 export const FOOT_TOL = 1;
+/** How far from the row she stands on a sole may be in a pose a stop ends on, in sheet px (half an art px), on a sheet whose planted foot travels with the ground. */
+export const SOLE_TOL = 3;
 
 /** The lowest opaque row of the left and the right half of one cell, -1 for a half with no pixel. */
 export interface SoleRows {
@@ -49,9 +51,16 @@ export function feetDown(soles: readonly SoleRows[]): ('L' | 'R' | 'both' | 'non
   });
 }
 
-/** The contact cells of a sheet: those with both feet down; with none, those where the feet are nearest to it (the smallest gap to the ground). */
-export function contactCells(soles: readonly SoleRows[]): number[] {
+/**
+ * The contact cells of a sheet: those with both feet down; with none, those where the feet are nearest to it (the smallest gap to the ground). A sheet whose planted foot travels up or
+ * down the picture with the ground has no lowest row that is the ground: it names the row she stands on (kit `clip.sole`), and a stop ends where the lower foot is at that row.
+ */
+export function contactCells(soles: readonly SoleRows[], sole?: number): number[] {
   if (soles.length === 0) return [];
+  if (sole !== undefined) {
+    const at = soles.flatMap((s, i) => (Math.abs(Math.max(s.left, s.right) - sole) <= SOLE_TOL ? [i] : []));
+    if (at.length > 0) return at;
+  }
   const down = feetDown(soles);
   const both = down.flatMap((d, i) => (d === 'both' ? [i] : []));
   if (both.length > 0) return both;

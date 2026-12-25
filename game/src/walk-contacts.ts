@@ -16,24 +16,24 @@ type Textures = Pick<Phaser.Textures.TextureManager, 'exists' | 'getFrame'>;
 
 export class WalkContacts {
   private readonly cells = new Map<string, readonly number[]>();
-  private readonly waiting = new Map<string, number>();
+  private readonly waiting = new Map<string, readonly [frames: number, sole?: number]>();
   private draining = false;
 
   constructor(private readonly textures: Textures, private readonly idle: IdleRunner = idleSlice) {}
 
   /** The sheet's contact cells; read now if no idle slice came before the first stop. */
-  of(key: string, frames: number): readonly number[] {
+  of(key: string, frames: number, sole?: number): readonly number[] {
     const known = this.cells.get(key);
     if (known) return known;
     this.waiting.delete(key);
-    const made = contactCells(this.soles(key, frames));
+    const made = contactCells(this.soles(key, frames), sole);
     this.cells.set(key, made);
     return made;
   }
 
   /** Reads these sheets in idle time, one step a slice: first a sheet's alpha, in the next slice its cells. A sheet that is not loaded is passed over. */
-  ahead(sheets: Iterable<readonly [key: string, frames: number]>): void {
-    for (const [key, frames] of sheets) if (!this.cells.has(key)) this.waiting.set(key, frames);
+  ahead(sheets: Iterable<readonly [key: string, frames: number, sole?: number]>): void {
+    for (const [key, frames, sole] of sheets) if (!this.cells.has(key)) this.waiting.set(key, [frames, sole]);
     if (this.draining || this.waiting.size === 0) return;
     this.draining = true;
     this.idle(this.step, WAIT_MS);
@@ -42,11 +42,11 @@ export class WalkContacts {
   private readonly step = (slice: Slice): void => {
     const next = slice.timeRemaining() >= ROOM_MS ? this.waiting.entries().next().value : undefined;
     if (next) {
-      const [key, frames] = next;
+      const [key, [frames, sole]] = next;
       const image = this.textures.exists(key) ? this.imageOf(key) : undefined;
       if (!image) this.waiting.delete(key);
       else if (!alphaKnown(image)) sheetAlpha(image);
-      else this.of(key, frames);
+      else this.of(key, frames, sole);
     }
     if (this.waiting.size === 0) this.draining = false;
     else this.idle(this.step, WAIT_MS);

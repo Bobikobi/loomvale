@@ -1217,8 +1217,8 @@ export const FOOT_DRAWN = ART_PX / 2;
  * (the human's three views; `game/test/camp-feet.test.ts` holds every race seen from behind).
  */
 export const SOLE_DRAWN = FOOT_DRAWN + 12;
-/** How high (art px) a bare foot is drawn, seen from behind: a figure whose sole stands this far under a thing's lowest row has no foot on the thing. */
-export const FOOT_TALL = 9;
+/** How high (art px) a bare foot is drawn, seen from behind (the human woman's is 7, the old man's was 9): a figure whose sole stands this far under a thing's lowest row has no foot on the thing. */
+export const FOOT_TALL = 8;
 
 /**
  * A painted land's trunk discs in the world's art px, from its `feet` ([x, y, r] in scene px, at the painted trunk's foot) and the land's tile origin. Each disc is kept where the body's point stands

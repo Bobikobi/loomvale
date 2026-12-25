@@ -89,7 +89,7 @@ describe('the sheets the races walk on', () => {
         expect([info!.w, info!.h]).toEqual(settings.frame.size);
         expect(info!.stride?.anchor).toEqual(settings.frame.anchor);
         expect(info!.frames).toBeGreaterThanOrEqual(3);
-        expect(info!.frames).toBeLessThanOrEqual(16);
+        expect(info!.frames).toBeLessThanOrEqual(ref.includes('chars/human_') ? 17 : 16); // the human's side walk: 16 poses and the stand (2026-12-22)
       }
     }
   });

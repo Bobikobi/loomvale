@@ -76,7 +76,8 @@ function feetRowsOf(key: string, tex: Phaser.Textures.Texture): number {
   const anchor = info?.stride?.anchor ?? info?.clip?.anchor;
   if (!info || !anchor) return 0;
   const { bottom, h } = standingRows(tex);
-  return feetBelowAnchor(bottom, (anchor[1] / info.h) * h);
+  // a gait whose planted foot travels on the picture names the row she stands on: no one pose of it is her standing
+  return feetBelowAnchor(info.clip?.sole === undefined ? bottom : (info.clip.sole / info.h) * h, (anchor[1] / info.h) * h);
 }
 
 /**

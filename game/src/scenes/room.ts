@@ -649,7 +649,7 @@ export class RoomScene extends Phaser.Scene {
     }
     if (p.texture.key === found.key && Number(p.frame.name) === found.frame && p.flipX === found.flip) return true;
     const info = drawn(found.key);
-    const { scale, origin } = clipLay(info, standingRows(this.textures.get(found.key)).bottom, this.zoom);
+    const { scale, origin } = clipLay(info, info.clip?.sole ?? standingRows(this.textures.get(found.key)).bottom, this.zoom);
     retexAt(p, found.key, found.frame, scale).setOrigin(0.5, origin).setFlipX(found.flip);
     return true;
   }

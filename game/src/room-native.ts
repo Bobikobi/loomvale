@@ -5,6 +5,7 @@
  * `painted-scale.ts` keeps in `uiOriginals`, and loads that sheet under its own name beside the reduced one.
  */
 import type { SpriteInfo } from '@game/kernel';
+import { STAND_ROWS, TALL_ROWS } from './body-rows';
 import { type ClipSprites, clipFor } from './clips';
 import type { Dir } from './input';
 
@@ -20,6 +21,36 @@ export const HOME_PROPS: readonly string[] = ['maru_desk', 'maru_map', 'shelf', 
 /** How tall the player stands in a room, in art pixels: the native walk sheet in its clothes (the head's top to the soles, 140 screen pixels at 1080). */
 export const PLAYER_ROOM_ART_H = 70;
 
+/**
+ * How many rows tall a race's body stands in its clip sheets. Read from the race's own standing sheet from the front, whose rows the bundle measures (body-rows.ts). Undefined for a race
+ * with no such sheet.
+ */
+export function standRowsOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string): number | undefined {
+  const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
+  const rows = key === undefined ? undefined : STAND_ROWS[key];
+  return rows && rows[1] - rows[0] + 1;
+}
+
+/** The standing body of a race drawn smaller than the first drawing, in the rows of one of its sheets: how tall it stands, and the row its soles stand on. */
+export interface StandingBody { tall: number; sole: number }
+
+/**
+ * Where a race's body stands in the sheet `key`: as far under the sheet's ground point as it stands in the race's standing sheet from the front. So it is one place over the ground on every
+ * sheet, whatever a pose does with its feet (a gait's first picture may put a foot 6 rows lower, a knock 5),
+ * and at the size the sheet shows it (six knock-down sheets are still the first drawing, larger and shown smaller by their fit). Undefined for a race that fills the first drawing's rows and
+ * where a sheet names no ground point.
+ */
+export function standingBodyOf(sprites: Readonly<Record<string, SpriteInfo>>, race: string, key: string): StandingBody | undefined {
+  const idle = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
+  const rows = idle === undefined ? undefined : STAND_ROWS[idle];
+  const stand = idle === undefined ? undefined : (sprites as ClipSprites)[idle]?.clip;
+  const clip = (sprites as ClipSprites)[key]?.clip;
+  const tall = rows ? rows[1] - rows[0] + 1 : TALL_ROWS;
+  if (!rows || !stand || !clip || tall >= TALL_ROWS) return undefined;
+  const size = (stand.fit_permille ?? 1000) / (clip.fit_permille ?? 1000);
+  return { tall: tall * size, sole: clip.anchor[1] + (rows[1] - stand.anchor[1]) * size };
+}
+
 /** How far over a room's ground point the soles stand, world units: where the walk sheets, which have room below them, put them. */
 export const SOLE_UP = 6.75;
 
@@ -28,11 +59,11 @@ export function clipSole(h: number, scale: number, under: number): number {
   return (under + SOLE_UP / scale) / h;
 }
 
-/** The fit of a race's standing sheet from the front, as drawn: what the valley's sizes hold that race's height with. 1 for a race with no such sheet. */
+/** How tall a race stands in the valley, as a share of a body drawn 96 rows tall and shown as drawn: the rows its standing sheet from the front draws, at that sheet's fit. */
 function standFit(sprites: Readonly<Record<string, SpriteInfo>>, originals: ReadonlyMap<string, SpriteInfo>, race: string): number {
   const key = clipFor(sprites as ClipSprites, 'idle', race, 'down')?.key;
   const info = key === undefined ? undefined : ((originals.get(key) ?? sprites[key]) as ClipSprites[string] | undefined);
-  return (info?.clip?.fit_permille ?? 1000) / 1000;
+  return ((standRowsOf(sprites, race) ?? TALL_ROWS) / TALL_ROWS) * ((info?.clip?.fit_permille ?? 1000) / 1000);
 }
 
 /**
@@ -51,7 +82,7 @@ export function raceTall(sprites: Readonly<Record<string, SpriteInfo>>, original
 /**
  * How a clip sheet is laid in a room: its scale (world units a sheet pixel) and its origin. At the size the valley gives the race (`fit_permille`), the soles where the walk sheet's stood;
  * in a painted house `zoom` times that (`houseZoom`), the soles on the ground point. `bottom` is the lowest row of the sheet's standing frame (kitart.ts standingRows): the soles
- * stand on its lower edge, row 118 of 128 in the first drawing, wherever they are in a sheet with a cell of its own.
+ * stand on its lower edge, wherever they are in a sheet with a cell of its own. A gait that names its standing row (`clip.sole`) is laid by that row.
  */
 export function clipLay(info: { h: number; density: number; clip?: { fit_permille?: number } }, bottom: number, zoom?: number): { scale: number; origin: number } {
   const scale = (info.clip?.fit_permille ?? 1000) / 1000 / info.density;
