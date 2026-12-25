@@ -113,8 +113,7 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
  * to that on the same line and the same tile. A drawn foot in the tile's middle so takes only its own ground. The place is one she could walk to from here (over
  * water: with nothing but the water and its drawn edge between), or on from it to the tile's clear middle: a landing leaves her neither in a gap between feet nor
  * beyond a line that the hop to the middle does not cross. With no such place, or only one nearer than half a hop (she would twitch, not jump), the clear middle
- * itself, whatever stands on the way there. When that lies on something drawn, or a foot reaches it, a place ahead that only
- * a change of level parts from her comes before it; undefined with neither.
+ * itself, whatever stands on the way there; undefined when that lies on something drawn.
  */
 export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
@@ -136,22 +135,14 @@ export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'disc
     const far = Math.hypot(dx, dy);
     return far === 0 || lineFrom(at, [dx / far, dy / far], g.walk, stops)(far);
   };
-  /** the place on her own line nearest to a whole hop that `reached` lets her come to */
-  const place = (reached: (far: number, to: Point) => boolean): Point | undefined => {
-    for (let off = 0; off <= whole * (1 - SHORTEST); off += LOOK) {
-      for (const far of off === 0 ? [whole] : [whole - off, whole + off]) {
-        const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
-        const [x, y] = tileOf(to);
-        if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && reached(far, to)) return to;
-      }
+  for (let off = 0; off <= whole * (1 - SHORTEST); off += LOOK) {
+    for (const far of off === 0 ? [whole] : [whole - off, whole + off]) {
+      const to: Point = [from[0] + way[0] * far, from[1] + way[1] * far];
+      const [x, y] = tileOf(to);
+      if (far <= most && x === tile[0] && y === tile[1] && boxFree(to[0], to[1], g.walk, near) && !g.shut(to[0], to[1]) && (ahead(far) || on(to))) return to;
     }
-    return undefined;
-  };
-  const straight = place((far, to) => ahead(far) || on(to));
-  if (straight || (clear && boxFree(clear[0], clear[1], g.walk, near))) return straight ?? clear;
-  // a change of level stops a walk and never a jump (G68): how far up `tile` may lie was asked when it was aimed at. A tile asked from itself is asked for its ground alone
-  const overLevel: Open = (x, y) => (between?.(x, y) && g.air(x, y)) || g.walk(x, y, [x, y]);
-  return place(lineFrom(from, way, overLevel, between ? stops.filter((d) => !d.flat) : stops)) ?? clear;
+  }
+  return clear;
 }
 
 /** How far `at` (art px) lies from the middle of `tile`, in tiles. */
