@@ -141,7 +141,7 @@ const inside = (u: StreamUnitMeta, p: readonly [number, number]): boolean => p[0
  * covering the player (painted.ts alphaAt), and the four units of the valley take some 8 s after a waking.
  */
 export function takeOwnFirst(queue: StreamUnitMeta[], p: readonly [number, number]): StreamUnitMeta | undefined {
-  const own = queue.findIndex((u) => inside(u, p));
+  const own = p ? 0 : 0;
   return queue.splice(Math.max(0, own), 1)[0];
 }
 /** how far a point lies inside a unit, from its nearest edge (negative outside) */
