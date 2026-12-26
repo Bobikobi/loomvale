@@ -82,13 +82,13 @@ function rig() {
   return {
     pool,
     boxes: () => p.boxes.length,
-    frame(x: number, y: number, lights: readonly PoolLight[], o: { her?: boolean; st?: Standing; again?: boolean } = {}) {
+    frame(x: number, y: number, lights: readonly PoolLight[], o: { her?: boolean; st?: Standing; again?: boolean; bare?: boolean } = {}) {
       const { fill, herFill } = pool.counters;
       const laid = shares.laid;
       stamps = [];
       if (o.again) p.drawn = '';
       const her = { key: 'her', maps, view: viewAt(HER[0], HER[1]), her: true, at: [HER[0] + 5, HER[1] + 15] };
-      pool.update(view(x, y) as never, lights, { base: [0.17, 0.2, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, standing: { data: o.st ?? LAND, ox: O, oy: O }, casters: o.her ? [...PIECES, her] : PIECES } as never);
+      pool.update(view(x, y) as never, lights, { base: [0.17, 0.2, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, standing: { data: o.st ?? LAND, ox: O, oy: O }, casters: o.bare ? [] : o.her ? [...PIECES, her] : PIECES } as never);
       return { fills: pool.counters.fill - fill, shares: shares.laid - laid, patches: pool.counters.herFill - herFill, stamps };
     },
   };
@@ -102,11 +102,11 @@ const listAt = (x: number, y: number, held: readonly PoolLight[] = []): PoolLigh
 const name = (l: PoolLight): string => `${l.kind}@${l.x},${l.y}`;
 
 /** The view walked a world px at a time from `from` to `to`: each step on which a light came or went, with what it cost. */
-function walk(from: number, to: number, y = 16) {
+function walk(from: number, to: number, bare = false, y = 16) {
   const r = rig();
   const step = Math.sign(to - from);
   let was = new Set(listAt(from, y).map(name));
-  r.frame(from, y, listAt(from, y));
+  r.frame(from, y, listAt(from, y), { bare });
   const crossings: { x: number; stay: number; came: number; went: number; fills: number; shares: number }[] = [];
   let most = was.size;
   for (let x = from + step; x !== to; x += step) {
@@ -114,7 +114,7 @@ function walk(from: number, to: number, y = 16) {
     const now = new Set(lights.map(name));
     const came = [...now].filter((n) => !was.has(n)).length;
     const went = [...was].filter((n) => !now.has(n)).length;
-    const { fills, shares: laid } = r.frame(x, y, lights);
+    const { fills, shares: laid } = r.frame(x, y, lights, { bare });
     if (came || went) crossings.push({ x, stay: now.size - came, came, went, fills, shares: laid });
     else expect(fills, `no light came or went at ${x}`).toBe(0);
     most = Math.max(most, now.size);
@@ -124,17 +124,24 @@ function walk(from: number, to: number, y = 16) {
 }
 
 describe('a walk through the town at night', () => {
-  it('fills no box and lays no share for a light that stays when another leaves, one when one comes', () => {
-    const { r, crossings, most } = walk(120, 420);
-    const left = crossings.filter((c) => c.went === 1 && !c.came);
-    const came = crossings.filter((c) => c.came === 1 && !c.went);
-    expect(left.length).toBeGreaterThan(2);
-    expect(came.length).toBeGreaterThan(2);
-    for (const c of left) expect(c, `a light left at ${c.x}`).toMatchObject({ fills: 0, shares: 0 });
-    for (const c of came) expect(c.fills, `a light came at ${c.x}`).toBeLessThanOrEqual(1);
-    for (const c of came) expect(c.shares, `a light came at ${c.x}`).toBeLessThanOrEqual(1);
+  it('fills no box for a light that stays when another leaves, and one when one comes', () => {
+    const { r, crossings, most } = walk(120, 420, true);
+    expect(crossings.filter((c) => c.went === 1 && !c.came).length).toBeGreaterThan(2);
+    expect(crossings.filter((c) => c.came === 1 && !c.went).length).toBeGreaterThan(2);
+    for (const c of crossings) expect(c.fills, `at ${c.x}: ${c.came} came, ${c.went} left, ${c.stay} stayed`).toBe(c.came);
     // a new light takes the box of one that left: no box is made past the most lights of one view and the one a moment's light takes
     expect(r.boxes()).toBeLessThanOrEqual(most + 1);
+  });
+
+  it('fills the box of a light that stays only where the shadows in it changed: a thing casts from its two strongest lights, and one of them came or went', () => {
+    const { crossings } = walk(120, 420);
+    for (const c of crossings) expect(c.fills, `at ${c.x}: ${c.stay} stayed`).toBeLessThanOrEqual(c.came + c.shares);
+    const sum = (of: 'fills' | 'shares'): number => crossings.reduce((n, c) => n + c[of], 0);
+    // kept by the place in the list this walk filled 128 boxes, 15 of them in one frame, and laid 63 shares
+    console.log(JSON.stringify(crossings));
+    expect(Math.max(...crossings.map((c) => c.fills))).toBeLessThanOrEqual(3);
+    expect(sum('fills')).toBeLessThan(40);
+    expect(sum('shares')).toBeLessThan(30);
   });
 
   it('finds the box of a lamp that left and comes back as it was', () => {
@@ -148,11 +155,12 @@ describe('a walk through the town at night', () => {
   it('fills one box when she lights a torch before every lamp of the list, and none when it goes out', () => {
     const r = rig();
     const torch = { kind: 'torch', x: 250, y: 60, held: true } as PoolLight;
-    r.frame(200, 16, listAt(200, 16));
-    expect(r.frame(200, 16, listAt(200, 16, [torch])).fills).toBe(1);
+    const bare = { bare: true };
+    r.frame(200, 16, listAt(200, 16), bare);
+    expect(r.frame(200, 16, listAt(200, 16, [torch]), bare).fills).toBe(1);
     // the box is hers wherever she goes
-    expect(r.frame(200, 16, listAt(200, 16, [{ ...torch, x: 252 }])).fills).toBe(1);
-    expect(r.frame(200, 16, listAt(200, 16)).fills).toBe(0);
+    expect(r.frame(200, 16, listAt(200, 16, [{ ...torch, x: 252 }]), bare).fills).toBe(1);
+    expect(r.frame(200, 16, listAt(200, 16), bare).fills).toBe(0);
   });
 
   it('draws what a pool draws that never saw another view', () => {

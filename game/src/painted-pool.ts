@@ -832,9 +832,13 @@ export class PaintedPool {
     if (!b?.land || !st || b.land.st === st) return undefined;
     const c = this.size / 2;
     const { x, y } = b.land;
-    b.land.st = st;
     const under = b.card ? b.card.held : b.under;
-    if (under && sameLand(under, st, x - c, y - c)) return false;
+    if (under && sameLand(under, st, x - c, y - c)) {
+      b.land.st = st;
+      return false;
+    }
+    // no land it knows: its next laying fills it and copies the land anew
+    b.land = undefined;
     b.shown = '';
     return true;
   }
