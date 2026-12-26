@@ -321,7 +321,7 @@ describe('what comes first', () => {
     expect(verbs).toEqual(['run', 'run', 'run']);
     vi.spyOn(Math, 'random').mockReturnValue(0);
     w.world.playClip('fell');
-    await p.answer(p.asked[at++]!);
+    await p.answer(p.asked[at]!);
     bandsLaid.n++; // the land's
     const before = p.bandsLaidSoFar();
     p.step();

@@ -251,15 +251,13 @@ export function isGaitSheet(info: ClipSprite | undefined): boolean {
 }
 
 /** What must answer in her first moments, in this order: the run, the jump, and a blow she takes, which nobody presses and so nothing would bring forward. */
-const SOON: readonly ClipVerb[] = ['run', 'jump', 'hit'];
+const FIRST: readonly ClipVerb[] = ['run', 'jump', 'hit'];
 
-/** A race's clip sheets in the order they are fetched while she plays: `soon` (`SOON`, then the gaits), then the `rest`. */
-export function clipsInTurn(clips: readonly [string, ClipSprite][]): { soon: [string, ClipSprite][]; rest: [string, ClipSprite][] } {
-  const of = (verb: ClipVerb) => clips.filter(([, info]) => info.clip?.verb === verb);
-  const gaits = clips.filter(([, info]) => isGaitSheet(info) && !SOON.includes(info.clip!.verb));
-  const soon = [...SOON.flatMap(of), ...gaits];
-  const early = new Set(soon.map(([key]) => key));
-  return { soon, rest: clips.filter(([key]) => !early.has(key)) };
+/** A race's clip sheets in the order they are fetched while she plays: `FIRST`, the other gaits, the `rest`. */
+export function clipsInTurn(clips: readonly [string, ClipSprite][]): Record<'first' | 'gaits' | 'rest', [string, ClipSprite][]> {
+  const first = FIRST.flatMap((verb) => clips.filter(([, info]) => info.clip?.verb === verb));
+  const later = clips.filter(([, info]) => !info.clip || !FIRST.includes(info.clip.verb));
+  return { first, gaits: later.filter(([, info]) => isGaitSheet(info)), rest: later.filter(([, info]) => !isGaitSheet(info)) };
 }
 
 /**
