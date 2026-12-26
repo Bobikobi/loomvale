@@ -537,12 +537,33 @@ export function loopFrame(elapsed: number, c: Pick<Found, 'frames' | 'frame_ms' 
 export { loopFrame as creatureFrame };
 
 /**
- * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is more beside it than
- * above or below it, nothing otherwise (a tie, or the wolf standing on the player, included): only the side view of the bite is drawn, so
- * the code lunge plays then.
+ * The side a wolf leaps to when the player is `dx`, `dy` away (world units, y down): left or right when the player is at least as far beside
+ * it as above or below it, so on an exact diagonal it bites in the side view, the one its heading shows there (predator.ts `fourWay` gives a
+ * tie to the side too). Nothing when the player is more above or below, or the wolf stands on them: only the side view of the bite is
+ * drawn, so the code lunge plays then.
  */
 export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
-  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+  return dx !== 0 && Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : undefined;
+}
+
+/**
+ * Whether a hunting wolf bites from beside the player: `dy` is its feet minus theirs in world px. It comes to their side from up to a
+ * tile off their row, a diagonal's whole tile included when the side sheet plays there (`sheet`), and once beside (`was`) it stays while it is
+ * less than a tile off.
+ */
+export function besideNow(dy: number, tile: number, sheet: boolean, was: boolean): boolean {
+  return sheet ? Math.abs(dy) <= tile : was && Math.abs(dy) < tile;
+}
+
+/**
+ * The push that brings a wolf beside the player to its contact place (`dx`, `dy`: its feet minus theirs), world px: on the side it is on, `rest` from their middle and on their
+ * row, so from all four diagonals it ends where it ends from that side. It is drawn in over the last 8 px of a tile and a half, never nearer than `rest`.
+ */
+export function besideStand(dx: number, dy: number, rest: number, tile: number, heading: readonly [number, number]): [number, number] {
+  const sign = dx !== 0 ? Math.sign(dx) : heading[0] !== 0 ? -Math.sign(heading[0]) : 1;
+  const near = Math.min(1, Math.max(0, (tile * 1.5 - Math.abs(dx)) / 8));
+  const f = Math.max(rest, Math.abs(dx) - Math.max(0, tile - rest) * near);
+  return [sign * f - dx, -dy * near];
 }
 
 /** How long a creature's drawn root motion takes to ease out, in ms, once the creature backs off from where the leap landed. */

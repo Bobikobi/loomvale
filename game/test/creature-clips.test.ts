@@ -5,12 +5,12 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, hazardsOf } from '@game/kernel';
-import { BACK_PX_S, ROOT_EASE_MS, WalkWatch, biteStand, easeBack, creatureClipFor, creatureFrame, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
-import { leapAt, timingOf } from '../src/bite-plan';
+import { BACK_PX_S, ROOT_EASE_MS, WalkWatch, besideNow, besideStand, biteStand, easeBack, creatureClipFor, creatureFrame, creatureOf, creaturePoint, creatureSheets, creatureX, leapSide, rootHeld, rootShift, viewOfHeading, type CreatureSprites } from '../src/clips';
+import { leapAt, restBeside, timingOf } from '../src/bite-plan';
 import type { Dir } from '../src/input';
 import { wildSheet } from '../src/wild-view';
 import { readFileSync } from 'node:fs';
-import { wolfGlowShown } from '../src/predator';
+import { denHeading, wolfGlowShown } from '../src/predator';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -258,13 +258,32 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     expect(rootShift({ root_dx: 0, flip: true }, 0.25)).toBeCloseTo(0, 9);
   });
 
-  test('the wolf leaps to the side the player is on, and keeps the code lunge for a player above, below, level with it or under it', () => {
+  test('the wolf leaps to the side the player is on, and keeps the code lunge for a player above, below or under it', () => {
     expect(leapSide(-16, 0)).toBe('left');
     expect(leapSide(16, 3)).toBe('right');
     expect(leapSide(2, -16)).toBeUndefined();
     expect(leapSide(0, 16)).toBeUndefined();
-    expect(leapSide(8, 8)).toBeUndefined();
     expect(leapSide(0, 0)).toBeUndefined();
+  });
+
+  test('on each of the four diagonals the bite is the side view the wolf\'s heading shows, and its contact place is beside her on her row', () => {
+    const T = 16;
+    const rest = restBeside(0.25 * (50 / 67));
+    for (const [dx, dy] of [[-T, -T], [T, -T], [-T, T], [T, T]] as const) {
+      // `dx`, `dy`: the wolf's feet minus hers, so she is the other way
+      const seen = viewOfHeading(denHeading([dx / T, dy / T], 'down', [0, 0]))!.dir;
+      expect(leapSide(-dx, -dy), `${dx},${dy}`).toBe(seen);
+      expect(besideNow(dy, T, true, false)).toBe(true);
+      const [px, py] = besideStand(dx, dy, rest, T, [0, 0]);
+      expect(dx + px).toBeCloseTo(Math.sign(dx) * rest, 9);
+      expect(dy + py).toBeCloseTo(0, 9);
+      // it is there before the paws leave the ground: the way at the wolf's own speed against the shortest crouch
+      const tell = timingOf(creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!).tell[0];
+      expect((Math.hypot(px, py) / BACK_PX_S) * 1000).toBeLessThan(tell);
+    }
+    // more above or below than beside: the code's snap, a tile off as before
+    expect(leapSide(-T, -T - 1)).toBeUndefined();
+    expect(besideNow(T, T, false, true)).toBe(false);
   });
 
   test('the shift holds while the wolf stands and eases out over the ease time once it walks', () => {
