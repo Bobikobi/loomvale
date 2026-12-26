@@ -16,7 +16,6 @@ const [EFFECT, AMBIENT] = [0.8 * 0.8, 0.5 * 0.8];
 
 /** Sounds that fail today, each with its reason. Take a name off when its sound is mended; never add one. */
 const OWED: Readonly<Record<string, string>> = {
-  'fire of the place': '58% of it in 2-5 kHz, where 26 recordings of a real fire have 0 to 34%: it goes when the recorded fire the owner picked on 26.12 comes',
 };
 
 let owed = 0;
@@ -65,7 +64,7 @@ async function sounds(): Promise<Sound[]> {
   const { STEP_VOICES, STEP_BODIES, renderStep, stepSeconds } = await import('../../src/audio/steps');
   const { BedPlayer } = await import('../../src/audio/beds');
   const { AmbiencePlayer } = await import('../../src/audio/ambience');
-  const { Crackle, hissBuffers } = await import('../../src/audio/crackle');
+  const { RainHiss, hissBuffers } = await import('../../src/audio/rain-hiss');
   const { MusicPlayer } = await import('../../src/audio/player');
   const { jingles } = await import('../../src/audio/songs');
   type StepVoice = Parameters<typeof renderStep>[2];
@@ -86,14 +85,11 @@ async function sounds(): Promise<Sound[]> {
     })),
     { name: 'night crickets', seconds: 20, skip: 2, gain: AMBIENT, build: (context, out) => new AmbiencePlayer(context, out).play('night') },
     { name: 'sign creak', seconds: 1, gain: AMBIENT, build: (context, out) => new SignCreak(context, out).play(1, 0, 0) },
-    { name: 'fire crackle', seconds: 8, skip: 2, gain: AMBIENT, build: (context, out) => new Crackle(context, out).set(1) },
-    { name: 'fire of the place', seconds: 8, skip: 2, gain: AMBIENT, build: bed((b) => b.set('fire', 1)) },
     { name: 'wolf near: twigs and pads', seconds: 12, skip: 2, gain: AMBIENT, build: bed((b) => b.set('prowl', 1)) },
     steady('river', 'river', bed((b) => b.set('stream', 1))),
     steady('rain', 'rain', bed((b) => b.setWeather(1, 0, false))),
     steady('strong wind', 'wind', bed((b) => b.setWeather(0, 1, false, 1.2))),
-    steady('rain on a fire', 'rainOnFire', (context, out) => new Crackle(context, out, hissBuffers, 0.5).set(1)),
-    steady('hush under a fire', 'fireHush', bed((b) => b.set('fire', 1))),
+    steady('rain on a fire', 'rainOnFire', (context, out) => new RainHiss(context, out, hissBuffers, 0.5).set(1)),
     steady('breath of a wolf', 'wolfBreath', bed((b) => b.set('prowl', 1))),
   ];
 }
@@ -154,11 +150,11 @@ test('it fails on what the owner heard: the river, the rain, the wind, the hum o
 });
 
 /** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts). */
-const MAKERS = ['ambience.ts', 'beds.ts', 'crackle.ts', 'nature-player.ts', 'pieces-player.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'voices.ts'];
+const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'rain-hiss.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'voices.ts'];
 
 test('every place bed is in the list above', async () => {
   const { BED_IDS } = await import('../../src/audio/beds');
-  expect([...BED_IDS]).toEqual(['fire', 'stream', 'prowl']);
+  expect([...BED_IDS]).toEqual(['stream', 'prowl']);
 });
 
 test('a sound made in a new file is not missed: it comes into the list above first', () => {

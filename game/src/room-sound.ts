@@ -21,10 +21,10 @@ export interface FireVoice {
   cutoff?: number;
 }
 
-/** By what the fire burns in (house-room.ts `fire.on`): an open hearth is bright. A fire in anything else is silent, a stove's
- * too: through its iron the noise the crackle is made of was no fire but a rustle of wind, so it waits for a fire's own sound. */
+/** By what the fire burns in (house-room.ts `fire.on`): an open hearth is bright, a stove's fire dull behind its iron. A fire in anything else is silent. */
 export const FIRE_VOICE: Readonly<Record<string, FireVoice>> = {
   stone_hearth: { near: 0.9, far: 0.2 },
+  iron_stove: { near: 0.5, far: 0.12, cutoff: 700 },
 };
 /** Beside the fire (the first cell one can stand on), and the far end of a room. */
 export const HEARTH_RANGE = [20, 120] as const;

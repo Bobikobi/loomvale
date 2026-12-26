@@ -1251,6 +1251,7 @@ export class WorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.HIDDEN, pauseFireAnswers);
       sound.crackle(0);
+      sound.bed('fire', 0);
       sound.hiss(0);
       sound.weather(0, 0, false);
       sound.musicLevel(1);
@@ -4465,6 +4466,7 @@ export class WorldScene extends Phaser.Scene {
     if (!s || !s.started) {
       app.painted?.stepAirAndRain?.(time);
       sound.crackle(0);
+      sound.bed('fire', 0);
       sound.hiss(0);
       this.attract(delta);
       return;

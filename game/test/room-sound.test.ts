@@ -32,8 +32,7 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   const fire = flameLights(d)[0]!;
   const spots = [...houseReach(house)].map(soles).sort((a, b) => Math.hypot(a[0] - fire.x, a[1] - fire.y) - Math.hypot(b[0] - fire.x, b[1] - fire.y));
 
-  // a stove is silent until a fire has a sound of its own; every other fire has a voice
-  test.skipIf(d.fire.on === 'iron_stove')('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
+  test('is heard from every place one can stand, louder as one comes near, and from its own side', () => {
     expect(FIRE_VOICE[d.fire.on]).toBeDefined();
     let last = 2;
     for (const [x, y] of spots) {
@@ -62,9 +61,9 @@ describe.each(sheets)('the fire of $house.sheet', ({ house, d }) => {
   });
 });
 
-test("Maru's hearth is heard, and a fire in something with no voice is silent: the shop's stove, for now", () => {
+test("Maru's hearth is heard, and a stove's is dull, and a fire in something with no voice is silent", () => {
   expect(hearthHeard(maru.d, 60, 80)!.cutoff).toBeUndefined();
-  expect(FIRE_VOICE.iron_stove).toBeUndefined();
+  expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'iron_stove' } }, 60, 80)!.cutoff).toBeLessThan(1_000);
   expect(hearthHeard({ ...maru.d, fire: { ...maru.d.fire, on: 'nothing' } }, 60, 80)).toBeUndefined();
 });
 

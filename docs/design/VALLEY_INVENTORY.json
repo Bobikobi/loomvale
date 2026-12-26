@@ -7305,8 +7305,8 @@
       "where": "-",
       "state": "n/a",
       "frames": null,
-      "note": "a bed that follows the player's distance",
-      "source": "game/src/audio/beds.ts",
+      "note": "a recording that follows the player's distance",
+      "source": "game/src/audio/fire.ts",
       "sheet": null
     },
     {
