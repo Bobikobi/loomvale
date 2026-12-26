@@ -244,8 +244,8 @@
       "height": 18,
       "closed": true,
       "r": 3,
-      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867).",
-      "pts": [[1337, 850], [1355, 835], [1385, 828], [1410, 835], [1423, 855], [1395, 866], [1360, 862]]
+      "why": "Heap with a lying column south of the long wall (x1337-1423, y825-867). Its near edge lies above the column's end, so whoever comes from the road stops with the soles right before it.",
+      "pts": [[1337, 846], [1355, 835], [1385, 828], [1410, 835], [1423, 848], [1395, 851], [1360, 851]]
     },
     {
       "id": "hall-s-wall",
