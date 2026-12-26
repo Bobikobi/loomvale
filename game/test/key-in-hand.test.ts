@@ -92,6 +92,19 @@ describe('Esc', () => {
     expect(heading()).toBe(0);
   });
 
+  it('with the pocket map open takes back a throw first, then closes the map, then opens the menu', async () => {
+    const { calls, heading } = await world(true);
+    const map = page.root.querySelectorAll('button').find((b) => b.getAttribute('id') === 'hud-minimap')!;
+    map.hidden = false;
+    page.key('Escape');
+    expect([calls.throwCancel.mock.calls.length, map.hidden, heading()]).toEqual([1, false, 0]);
+    calls.throwCancel.mockReturnValue(false);
+    page.key('Escape');
+    expect([map.hidden, heading()]).toEqual([true, 0]);
+    page.key('Escape');
+    expect(heading()).toBe(1);
+  });
+
   it.each(['KeyX', 'Backspace'])('%s still throws, and still closes a window', async (code) => {
     const { ui, calls, heading } = await world();
     page.key(code);

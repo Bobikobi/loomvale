@@ -221,16 +221,6 @@ export class UI {
       this.clearTouchControls();
       if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
     });
-    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it does not open the menu too
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.code !== 'Escape' || this.hudMap.hidden || this.layers.length > 0) return;
-        e.stopImmediatePropagation();
-        this.closeMinimap();
-      },
-      true,
-    );
     this.tracker.addEventListener('click', () => this.panel(() => openJournal(this, 'tasks')));
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyP' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -402,9 +392,16 @@ export class UI {
     else if (b === 'b') app.world?.throwPress?.();
     else if (b === 'bag') this.panel(() => openBag(this));
     else if (b === 'journal') this.panel(() => openJournal(this));
-    // Esc takes back a throw that is being aimed; with none it is the menu's key
-    else if (b === 'menu' || (b === 'esc' && !app.world?.throwCancel?.())) this.panel(() => openMenu(this));
+    else if (b === 'menu') this.panel(() => openMenu(this));
+    else if (b === 'esc') this.escape();
     return true;
+  }
+
+  /** Esc with no window open, one thing a press: it takes back a throw under way, else closes an open pocket chart, else opens the menu. */
+  private escape(): void {
+    if (app.world?.throwCancel?.()) return;
+    if (!this.hudMap.hidden) this.closeMinimap();
+    else this.panel(() => openMenu(this));
   }
 
   /** A button's key or touch rose: only the throw's charge reads it (B released throws at the power reached). */

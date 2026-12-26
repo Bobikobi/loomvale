@@ -398,7 +398,7 @@ class Player {
     } finally {
       // the window closes with its own tab on the phone (the controls lie under it: stones.ts does the same), with Escape on the keyboard; the walk must not start under an open window
       if (this.touch) await this.page.tap('.window-menu .window-entry', 'Gear');
-      else await this.page.press('Escape');
+      else if (await this.page.eval<boolean>(`!!document.querySelector('#ui > .layer')`)) await this.page.press('Escape');
       await this.page.waitFor(`!document.querySelector('#ui > .layer')`, 'the bag window to close', 5000);
     }
     console.log(`[${this.name}] made room for ${what}: bag ${(await this.bagRoom()).text}`);
