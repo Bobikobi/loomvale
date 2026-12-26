@@ -8138,7 +8138,8 @@ export class WorldScene extends Phaser.Scene {
         const picture = { ...thrown, size } as const;
         const leaving = at ? { ...picture, hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T } } : picture;
         layer.fly(leaving, this.time.now, (tile, sank) => {
-          if (sank) {
+          // a stone that strikes an animal is spent, and has no resting tile either: it came down on dry land
+          if (sank && !struck) {
             if (size === 'large') sound.sfx('boulderplop', { heard: this.heardAt((tile[0] + 0.5) * T, (tile[1] + 0.5) * T, 'self') });
             else sound.sfx('stoneplop', { heard: this.heardAt((tile[0] + 0.5) * T, (tile[1] + 0.5) * T, 'self') });
             this.splashAt(tile);
