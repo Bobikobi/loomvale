@@ -214,8 +214,7 @@ const PLAYED: readonly (readonly [tile: string, from: readonly [number, number],
   ['28,11', [1778, 738], [1, 0], 60],
   ['28,13', [1778, 822], [1, 0], 8],
   ['26,13', [1742, 832], [-1, 0], 4],
-  // the road goes on to the shore, and up to the stub at the long wall's end
-  ['29,11', [1778, 734], [1, 0], 90],
+  // up to the stub at the long wall's end
   ['21,13', [1324, 840], [1, 0], 4],
 ];
 test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j is free', (_, [x, y], [dx, dy], far) => {

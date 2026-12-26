@@ -77,7 +77,7 @@ const shut = (x: number, y: number): boolean => inBlock(mid(x), mid(y));
 const ringOf = (x: number, y: number): string | undefined => closed[rings.findIndex((ring) => insidePolygon(...feetOf(mid(x), mid(y)), ring))]?.id;
 
 const FACING: readonly (readonly [Facing, number, number])[] = [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['up', 0, -1]];
-/** The seven tiles the map lets her stand on whose middle lies inside a closed line, with the line (23.12; the house's and the river's 24.12, the stone ring's two 25.12). */
+/** The eight tiles the map lets her stand on whose middle lies inside a closed line, with the line (23.12; the house's and the river's 24.12, the stone ring's two 25.12). */
 const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   // the bridge's south tile: its middle is in the drawn river since the water has an edge (24.12)
   [8, 7, 'water-1'],
@@ -86,6 +86,8 @@ const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   [22, 10, 'ruin-ring-pocket'],
   [22, 11, 'ruin-ring'],
   [25, 8, 'ruin-alcove'],
+  // the floor between the hall's columns; the heap lies before its south wall (26.12)
+  [26, 13, 'hall-heap'],
   [31, 13, 'scarecrow-ring'],
 ];
 
@@ -235,7 +237,7 @@ const undrawn = (file: BlocksFile, found: readonly Refusal[]): string[] => {
 };
 
 describe('a jump from standing comes down on free ground', () => {
-  test('the tiles she can stand on whose middle lies inside a closed line are these seven', () => {
+  test('the tiles she can stand on whose middle lies inside a closed line are these eight', () => {
     const inside = blocked.flatMap(([x, y]) => { const line = ringOf(x, y); return line === undefined ? [] : [[x, y, line] as const]; });
     expect(inside.sort((a, b) => a[0] - b[0])).toEqual(INSIDE);
     // the rest lie on the feet of a fence, a wall or a heap: 32 tiles in all by the map's ground and props on 23.12
