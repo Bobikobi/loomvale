@@ -6632,7 +6632,7 @@
     {
       "id": "core/ruins-wolf",
       "kind": "prop",
-      "where": "14,24",
+      "where": "24,28",
       "state": "drawn clip",
       "frames": 13,
       "note": "hazard predator; core/base-kit:props/hazard_wolf; drawn from 7 sheets of core/wolf, this still is the fallback",
