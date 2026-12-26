@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, type State, findSlot, newState, step } from '@game/kernel';
 
 import { T } from '../src/config';
-import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, moteAt, moteBeside, moteFind, moteInk, motePocket } from '../src/mist';
+import { MIST, MIST_MEND_PER_S, MIST_RGB, type Clear, firstTaskDone, mistChanged, mistClears, mistDensity, mistFill, mistPixels, mistRadius, mistStep, FIND_LIES, MOTE_ART_PX, moteBeside, moteInk } from '../src/mist';
 import { ART_PX } from '../src/walking';
 import overlay from '../src/generated/cast-scale.json';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -196,33 +196,8 @@ describe('the pocket and its first push (criterion 3)', () => {
   });
 });
 
-describe("the north meadow's mote", () => {
-  test('at the wake it stands at the pocket edge, on the line to the glint (11,19)', () => {
-    const wake = b.pockets['core/north-meadow']!.wake;
-    const m = moteAt([wake.x, wake.y], [11, 19], 5);
-    expect(Math.hypot(m.x - (wake.x + 0.5), m.y - (wake.y + 0.5))).toBeCloseTo(5, 6);
-    const ang = (p: { x: number; y: number }) => Math.atan2(p.y - (wake.y + 0.5), p.x - (wake.x + 0.5));
-    expect(ang(m)).toBeCloseTo(ang({ x: 11.5, y: 19.5 }), 6);
-  });
-
-  test('it goes with the character and rests on the find once it is within reach', () => {
-    expect(moteAt([9, 14], [11, 19], 5)).not.toEqual({ x: 11.5, y: 19.5 });
-    expect(moteAt([10, 17], [11, 19], 5)).toEqual({ x: 11.5, y: 19.5 });
-  });
-
-  const AXE = moteBeside('core/base-kit:items/axe');
-
-  test('on a painted land it stands beside the find from the moment the find is within reach, and gets there without a jump', () => {
-    const at = (d: number) => moteAt([11 - d, 19], [11, 19], 5, AXE);
-    for (const d of [5, 3, 1, 0]) {
-      expect(at(d).x).toBeCloseTo(11.5 + AXE[0]);
-      expect(at(d).y).toBeCloseTo(19.5 + AXE[1]);
-    }
-    expect(at(7).y).toBe(19.5);
-    for (let d = 7; d > 0; d -= 0.05) expect(Math.hypot(at(d).x - at(d - 0.05).x, at(d).y - at(d - 0.05).y)).toBeLessThan(0.08);
-  });
-
-  test('the painted mote is a star of 15 art px: a white heart, a ring of gold, four arms one pixel wide that fade', () => {
+describe('the star over a tool on a painted land', () => {
+  test('it is a star of 15 art px: a white heart, a ring of gold, four arms one pixel wide that fade', () => {
     const r = (MOTE_ART_PX - 1) / 2;
     expect([moteInk(0, 0), moteInk(1, 1), moteInk(2, 1), moteInk(2, 2).alpha]).toEqual([{ gold: false, alpha: 1 }, { gold: false, alpha: 1 }, { gold: true, alpha: 1 }, 0]);
     for (let d = 3; d <= r; d++) {
@@ -264,61 +239,6 @@ describe("the north meadow's mote", () => {
     }
   });
 
-  describe('which find it leads to', () => {
-    const spots = () => Object.keys(b.instances).filter((id) => b.instances[id]!.kind === 'treasure');
-    const spotOf = (source: string) => spots().find((id) => b.instances[id]!.source === source)!;
-    const from = (pocket: string) => [b.pockets[pocket]!.wake.x, b.pockets[pocket]!.wake.y] as const;
-    const pick = (pocket: string, dark: boolean, o: { at?: readonly [number, number]; taken?: string; order?: string[] } = {}) => {
-      const s = started(pocket);
-      const state: State = o.taken === undefined ? s : { ...s, nodes: { ...s.nodes, [o.taken]: { ...s.nodes[o.taken], readyAt: 0, draws: 1 } as State['nodes'][string] } };
-      return moteFind(b, state, mistClears(b, state), o.at ?? from(pocket), dark, o.order ?? spots(), () => true);
-    };
-
-    test('only the north meadow has a mote: a find of its own lies outside its clear circle', () => {
-      expect(POCKETS.filter((p) => motePocket(b, p))).toEqual(['core/north-meadow']);
-    });
-
-    test('at the north meadow: the glint in the mist by day, the staff at her feet by dark, whatever order the finds come in', () => {
-      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
-      for (const order of [spots(), spots().reverse()]) {
-        expect(pick('core/north-meadow', false, { order })).toEqual({ id: glint, clear: false });
-        expect(pick('core/north-meadow', true, { order })).toEqual({ id: staff, clear: true });
-        expect(pick('core/north-meadow', true, { order, taken: staff })).toEqual({ id: glint, clear: false });
-      }
-    });
-
-    test('by dark the nearer of the two wins, and a find out of her sight is not marked', () => {
-      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
-      const at = b.instances[glint]!;
-      expect(pick('core/north-meadow', true, { at: [at.x, at.y - 1] })).toEqual({ id: glint, clear: false });
-      expect(pick('core/north-meadow', true, { at: [b.instances[staff]!.x + 9, b.instances[staff]!.y], taken: glint })).toBeUndefined();
-    });
-
-    test('with two finds in the mist, by dark the nearer of them is weighed against the one in the clear', () => {
-      const [glint, staff] = [spotOf('core/bridge-glint'), spotOf('core/meadow-staff')];
-      const g = b.instances[glint]!;
-      const st = b.instances[staff]!;
-      const two = { ...b, instances: { ...b.instances, far: { ...g, x: g.x, y: g.y + 6 } } } as Bundle;
-      const s = started('core/north-meadow');
-      const at = [st.x, st.y + Math.ceil((g.y - st.y) / 2) + 1] as const;
-      expect(Math.hypot(g.x - at[0], g.y - at[1])).toBeLessThan(Math.hypot(st.x - at[0], st.y - at[1]));
-      expect(moteFind(two, s, mistClears(two, s), at, true, ['far', staff, glint], () => true)).toEqual({ id: glint, clear: false });
-    });
-
-    test.each(['core/west-bank', 'core/slid-bank'])('%s: no mote by day or by dark, as drawn', (p) => {
-      expect([pick(p, false), pick(p, true)]).toEqual([undefined, undefined]);
-    });
-
-    test('a find in the clear has its star beside it from any distance', () => {
-      expect(moteAt([4, 3], [8, 3], Infinity, moteBeside(undefined))).toEqual({ x: 8.5 + moteBeside(undefined)[0], y: 3.5 + moteBeside(undefined)[1] });
-    });
-  });
-
-  test('the glint hides in solid mist at wake, so the mote is its only sign', () => {
-    const f = frame('core/north-meadow');
-    const { width, height } = b.map;
-    expect(mistDensity(f.clears, width, height, 11.5, 19.5)).toBe(1);
-  });
 });
 
 /** The bundle with a restore that draws the mist back, as the old bridge did until the owner's word of 21.12.2026: the valley's mist stays until its quests end, so no content does it now. */

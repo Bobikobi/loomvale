@@ -34,7 +34,7 @@ export const B6_ROWS: readonly Row[] = [
   { id: 'B6.2', name: 'Ground (its script: the pages and the stream)', budget_ms: 3.0, clocks: [{ obj: 'W.chunks', fn: 'update' }, { obj: 'W.stream', fn: 'update' }] },
   { id: 'B6.3', name: 'Light (its script: the hour\'s shade, the pools, the cast shadows)', budget_ms: 2.0, clocks: [{ obj: 'W.light', fn: 'update' }, { obj: 'W.cast', fn: 'update' }, { obj: 'P', fn: 'copyShade' }, { obj: 'P', fn: 'copyShadeUnits' }, { obj: 'P', fn: 'stepCover' }] },
   { id: 'B6.4', name: 'Wind', budget_ms: 1.0, clocks: [{ obj: 'W.maskSway', fn: 'update' }, { obj: 'P', fn: 'stepWind' }, { obj: 'P', fn: 'stepGrass' }] },
-  { id: 'B6.5', name: 'Effects', budget_ms: 1.5, clocks: [{ obj: 'W.effects', fn: 'update' }, { obj: 'W', fn: 'drawMist' }, { obj: 'W', fn: 'placeMote' }, { obj: 'W', fn: 'placeSmoke' }] },
+  { id: 'B6.5', name: 'Effects', budget_ms: 1.5, clocks: [{ obj: 'W.effects', fn: 'update' }, { obj: 'W', fn: 'drawMist' }, { obj: 'W', fn: 'placeToolStars' }, { obj: 'W', fn: 'placeSmoke' }] },
 ];
 
 /** The rows the page's clocks do not see, each with the reason it prints NOT MEASURED. */
