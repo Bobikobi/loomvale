@@ -79,6 +79,8 @@ const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   [15, 27, 'rock-603'],
   [22, 10, 'ruin-ring-pocket'],
   [22, 11, 'ruin-ring'],
+  // open since 26.12: the heap lies on the middle of its tile, and the ground before it is bare
+  [22, 13, 'ruin-heap-front'],
   [25, 8, 'ruin-alcove'],
   [31, 13, 'scarecrow-ring'],
 ];
@@ -122,7 +124,7 @@ const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACIN
 };
 
 describe('a jump from standing comes down on free ground', () => {
-  test('the tiles she can stand on whose middle lies inside a closed line are these seven', () => {
+  test('the tiles she can stand on whose middle lies inside a closed line are these eight', () => {
     const inside = blocked.flatMap(([x, y]) => { const line = ringOf(x, y); return line === undefined ? [] : [[x, y, line] as const]; });
     expect(inside.sort((a, b) => a[0] - b[0])).toEqual(INSIDE);
     // the rest lie on the feet of a fence, a wall or a heap: 32 tiles in all by the map's ground and props on 23.12
