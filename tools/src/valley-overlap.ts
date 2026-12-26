@@ -1,7 +1,7 @@
 /**
  * What `pnpm check` says about two standing trees drawn on one footprint in the painted valley, and about a prop that stands on water: a `!`
  * line (a warning, never an error) per finding, from DATA and not from a screen (the manager's ruling of 2026-12-07, after a dead tree was
- * seen drawn over a green tree's trunk below the town wall: `dead_tree` 18,8 one tile under the oak slot `core/lone-oak-8` 18,7).
+ * seen drawn over a green tree's trunk below the town wall: `dead_tree` 18,13 one tile under the oak slot `core/lone-oak-8` 18,12).
  *
  * Read: the scene's object index (`objects`: the plate's baked oaks, pines and snags, with their picture boxes, and `cells`, '~' water),
  * the woods (`game/painted/valley-v1.woods.json`) and the map (`content/core/map.json`: tree props, and the single-tile oak slots, where the

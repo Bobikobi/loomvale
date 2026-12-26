@@ -27,7 +27,7 @@ const DIST = resolve(process.env.WALK_DIST ?? join(GAME_DIR, 'dist'));
 const OUT = resolve(process.argv[2] ?? join(GAME_DIR, '..', '.scratch', 'west-stutter'));
 
 /** The lap: down the west bank beside the river, across the meadow and back up, by turning points (a route between two is found by the engine's own rule; the river keeps the east side out of reach). */
-const LAP: [number, number][] = [[11, 8], [11, 26], [5, 26], [5, 8]];
+const LAP: [number, number][] = [[11, 13], [11, 31], [5, 31], [5, 13]];
 
 /** The route from the feet's tile to `goal` over open tiles (four ways, the engine's own rule), as the tiles where it turns. */
 const ROUTE = (goal: [number, number]): string => `(() => {
@@ -100,7 +100,7 @@ async function walkOne(local: { url: string }, preset: string, cpu: number, secs
     await (walk as unknown as { install(): Promise<void> }).install();
     // the walk starts at the lap's first tile, as a player who has gone there
     if (!(await go(page, walk, LAP[0]!))) {
-      const info = await page.eval<string>(`(() => { const w = window.__walk, b = window.__game.world.body; return JSON.stringify({ tile: [Math.floor(b.x / 64), Math.floor(b.y / 64)], open: [[11, 14], [11, 16], [10, 14], [12, 15]].map(([x, y]) => w.open(x, y)) }); })()`);
+      const info = await page.eval<string>(`(() => { const w = window.__walk, b = window.__game.world.body; return JSON.stringify({ tile: [Math.floor(b.x / 64), Math.floor(b.y / 64)], open: [[11, 19], [11, 21], [10, 19], [12, 20]].map(([x, y]) => w.open(x, y)) }); })()`);
       throw new Error(`no route to the lap start: ${info}`);
     }
     const first = (process.env.WALK_FIRST ?? '').split(',').map(Number);

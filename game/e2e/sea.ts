@@ -30,10 +30,10 @@ const TYPES: Record<string, string> = {
 
 const BAY = 'core/bay-crossing';
 /**
- * Where the player boards: beside the jetty (a passage is offered on or beside it), on 2,28, since on the jetty itself the reed bank's
- * nodes on two diagonals (2,26 and 4,26) take the A button before the boat does.
+ * Where the player boards: beside the jetty (a passage is offered on or beside it), on 2,33, since on the jetty itself the reed bank's
+ * nodes on two diagonals (2,31 and 4,31) take the A button before the boat does.
  */
-const BOARD = [2, 28];
+const BOARD = [2, 33];
 const GATE = 'core/a-coin-for-maru';
 
 function serve(): Promise<{ server: Server; url: string }> {
