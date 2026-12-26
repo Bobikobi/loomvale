@@ -14,7 +14,8 @@ import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
 import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
-import { startRecipes } from './step';
+import type { OpeningUpload } from './patch';
+import { startRecipes, type Action, type Tile } from './step';
 
 /**
  * The state as today's content can play it: what still exists is kept, what left the content is dropped,
@@ -222,6 +223,118 @@ function remapTileBetween(
   return clamp(share(nearAt[0], old.x, old.w, now.x, now.w) + (x - nearAt[0]), share(nearAt[1], old.y, old.h, now.y, now.h) + (y - nearAt[1]));
 }
 
+/** The steps between frame `from` and today's map, in order; none for a state of today's frame, or of a later one (a server rolled back). A missing step is left out. */
+function stepsSince(bundle: Bundle, from: number): FrameStep[] {
+  const map = bundle.map;
+  const frame = mapFrame(bundle);
+  const byFrame = new Map<number, FrameStep>((map.earlier ?? []).map((step) => [step.frame, step]));
+  byFrame.set(frame, { frame, width: map.width, height: map.height, moved: map.moved, remap: map.remap, slots: map.slots });
+  const passed: FrameStep[] = [];
+  for (let n = from + 1; n <= frame; n++) {
+    const step = byFrame.get(n);
+    if (step?.moved || step?.remap) passed.push(step);
+  }
+  return passed;
+}
+
+/** A tile one `moved` step on, before the edge of that step's frame is asked. */
+function movedBy(step: FrameStep, at: readonly [number, number]): Tile {
+  return [at[0] + (step.moved?.dx ?? 0), at[1] + (step.moved?.dy ?? 0)];
+}
+
+/** The tile held inside the step's frame. */
+function heldIn(step: FrameStep, [x, y]: readonly [number, number]): Tile {
+  return [Math.min(step.width - 1, Math.max(0, x)), Math.min(step.height - 1, Math.max(0, y))];
+}
+
+/** The action of one kind, and the fields of it that hold two whole numbers. */
+type OfKind<A, K> = A extends { t: infer T } ? (K extends T ? A : never) : never;
+type PairField<A> = { [F in keyof A]-?: NonNullable<A[F]> extends Tile ? F : never }[keyof A];
+
+/**
+ * What each pair of numbers of an action is: a `tile` of the map, the `way` a throw is aimed (a tile too, but only the direction to it is read, so
+ * it may lie past the edge), or a `cell` of the bag. A new action, or a new pair in one, does not compile until it is named here.
+ */
+const PAIRS: { [K in Action['t']]: { [F in PairField<OfKind<Action, K>>]: 'tile' | 'way' | 'cell' } } = {
+  start: {},
+  carve: {},
+  gather: { at: 'tile' },
+  dig: { at: 'tile' },
+  search: { at: 'tile' },
+  sleep: { at: 'tile' },
+  take: { at: 'tile' },
+  set_snare: { tile: 'tile', at: 'tile' },
+  check_snare: { tile: 'tile', at: 'tile' },
+  craft: { at: 'tile' },
+  eat: {},
+  treat: { at: 'tile' },
+  feed: { at: 'tile' },
+  kindle: { fire: 'tile', at: 'tile' },
+  buy: { at: 'tile' },
+  sell: { at: 'tile' },
+  restore: { at: 'tile' },
+  build: { at: 'tile' },
+  accept: { at: 'tile' },
+  turnin: { at: 'tile' },
+  visit: { at: 'tile' },
+  learn: {},
+  spend: {},
+  learn_node: { at: 'tile' },
+  equip: { at: 'tile' },
+  unequip: { at: 'tile' },
+  wear: {},
+  unwear: {},
+  drop: { at: 'tile' },
+  arrange: { from: 'cell', to: 'cell' },
+  sort: {},
+  pickup: { at: 'tile' },
+  takepack: { at: 'tile' },
+  takepackitem: { at: 'tile' },
+  lift: { at: 'tile' },
+  setdown: { at: 'tile' },
+  push: { at: 'tile', target: 'tile' },
+  throw: { at: 'tile', aim: 'way', stands: 'tile' },
+  dress: { at: 'tile' },
+  board: { at: 'tile' },
+  sail: {},
+  answer: {},
+  move: { at: 'tile' },
+  jump: { at: 'tile' },
+};
+
+/**
+ * A log of played steps from map frame `from` (absent reads as 1), its tiles carried to today's as `moveTiles` carries a state's, so the steps play
+ * again on the map that moved. Only a map moved whole (`moved`) keeps a log playable: with a `remap` between, or a tile the edge would hold back, or
+ * a step that does not read, the answer is undefined, and the caller leaves the log as it was: the replay refuses it with its reason. Pure.
+ */
+export function carryLog(bundle: Bundle, from: number | undefined, log: OpeningUpload['log']): OpeningUpload['log'] | undefined {
+  const steps = stepsSince(bundle, from ?? 1);
+  if (steps.length === 0) return log;
+  if (steps.some((step) => step.remap)) return undefined;
+  const out: OpeningUpload['log'] = [];
+  for (const entry of log) {
+    // the log is read from a browser's storage: any shape may stand here
+    const action = entry?.a as unknown as Record<string, unknown> | null | undefined;
+    if (typeof action !== 'object' || action === null || typeof action.t !== 'string' || !Object.keys(PAIRS).includes(action.t)) return undefined;
+    const carried = { ...action };
+    for (const [field, what] of Object.entries(PAIRS[action.t as Action['t']])) {
+      const pair = action[field];
+      if (what === 'cell' || pair === undefined) continue;
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isSafeInteger)) return undefined;
+      let tile = pair as Tile;
+      for (const step of steps) {
+        const next = movedBy(step, tile);
+        const held = heldIn(step, next);
+        if (what === 'tile' && (held[0] !== next[0] || held[1] !== next[1])) return undefined;
+        tile = next;
+      }
+      carried[field] = tile;
+    }
+    out.push({ ...entry, a: carried as unknown as Action });
+  }
+  return out;
+}
+
 /**
  * A state of an earlier map frame has its tiles carried through every later frame into today's, once: the player, the
  * fire they kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
@@ -236,23 +349,13 @@ function moveTiles(bundle: Bundle, state: State): void {
   if (frame <= 1) return;
   const from = state.frame ?? 1;
   if (from >= frame) return;
-  const map = bundle.map;
-  const byFrame = new Map<number, FrameStep>((map.earlier ?? []).map((step) => [step.frame, step]));
-  byFrame.set(frame, { frame, width: map.width, height: map.height, moved: map.moved, remap: map.remap, slots: map.slots });
-  const passed: FrameStep[] = [];
-  for (let n = from + 1; n <= frame; n++) {
-    const step = byFrame.get(n);
-    if (step?.moved || step?.remap) passed.push(step);
-  }
+  const passed = stepsSince(bundle, from);
   state.frame = frame;
   if (passed.length === 0) return;
   const parts = passed.map((step) =>
     step.remap
       ? (at: [number, number]): [number, number] => remapTileBetween(step.remap!.slots, step.slots ?? [], step.width, step.height, at)
-      : (at: [number, number]): [number, number] => [
-          Math.min(step.width - 1, Math.max(0, at[0] + step.moved!.dx)),
-          Math.min(step.height - 1, Math.max(0, at[1] + step.moved!.dy)),
-        ],
+      : (at: [number, number]): [number, number] => heldIn(step, movedBy(step, at)),
   );
   const shift = (at: [number, number]): [number, number] => parts.reduce((tile, carry) => carry(tile), at);
   const hasRemap = passed.some((step) => step.remap !== undefined);
