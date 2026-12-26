@@ -1,0 +1,136 @@
+{
+  "id": "feat-sound-owed-20261226T210040-aab0",
+  "kind": "stills",
+  "ref": "feat/sound-owed",
+  "sha": "589e9b3b3245c9cf46c7491356eb9b0b8fb72aa8",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "noon",
+        "at": [
+          18,
+          3
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "night",
+        "at": [
+          18,
+          3
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "camp-fire",
+        "at": [
+          13,
+          11
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "fire": [
+          13,
+          14
+        ],
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "woods-lantern",
+        "at": [
+          14,
+          10
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "lantern",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "rain",
+        "at": [
+          18,
+          3
+        ],
+        "hour": "13:00",
+        "sky": "rain",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "down",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [],
+        "hold": [],
+        "moving": false
+      }
+    ],
+    "beside": {
+      "ref": "develop",
+      "sha": "e1679d1af95e5460f837fb5f51c67fdb7ca325b1"
+    }
+  }
+}
