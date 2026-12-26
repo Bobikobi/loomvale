@@ -410,7 +410,8 @@ describe('a jump on the run obeys the same map as a step', () => {
     const diag = Math.SQRT1_2;
     let whole = 0;
     let made = 0;
-    for (let y = 1; y < base.map.height - 1; y += 2) for (let x = 1; x < base.map.width - 1; x += 2) {
+    // every second row of the painted ground, from its first: the rows on top that wait for their paint shift the map by an odd number
+    for (let y = OY; y < base.map.height - 1; y += 2) for (let x = 1; x < base.map.width - 1; x += 2) {
       const from = [mid(x) + 9, mid(y) - 5] as const;
       if (!stands(x, y) || !boxFree(from[0], from[1], walk, land) || inBlock(from[0], from[1])) continue;
       for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {

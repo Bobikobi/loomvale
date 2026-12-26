@@ -8,6 +8,7 @@ import { PaintedMount } from '../src/painted';
 import { type Pieces, parsePieces } from '../src/painted-pieces';
 import { type Stands, parseStands } from '../src/painted-stand';
 import { leanOf } from '../src/painted-wind';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 // painted.ts extends Phaser classes at load; none of them runs here
 vi.mock('phaser', () => {
@@ -46,8 +47,8 @@ test('a read trunk end stays in front of the oak that grows on it: a lower row l
   for (const i of [547, 556, 558, 559, 560, 567]) {
     const [, x, y, w, , foot] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
     for (const oak of oaks) {
-      // a tile is 64 art px, the land begins one tile in, and a kit tree stands on its tile's lower edge
-      const [ox, row] = [oak.x * 64 - 32, oak.y * 64];
+      // a tile is 64 art px, the land begins one tile in and below the rows that wait for their paint, and a kit tree stands on its tile's lower edge
+      const [ox, row] = [oak.x * 64 - 32, (oak.y - PAINTED_TOP_ROWS) * 64];
       if (ox < x || ox > x + w || row > foot || row < y) continue;
       met++;
       for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i} and ${oak.id}`).toBeGreaterThanOrEqual(row);
@@ -58,6 +59,6 @@ test('a read trunk end stays in front of the oak that grows on it: a lower row l
   const oak = oaks.find((s) => s.x === 15 && s.y === 28)!;
   for (const i of [556, 558, 559]) {
     const [, , y] = crowns.find(([name]) => name.endsWith(`#${i}`))!;
-    for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i}`).toBeGreaterThanOrEqual(oak.y * 64);
+    for (const p of stands.pieces[pictureIds.pieces[i]!]!.parts!) expect(y + p.ground, `piece ${i}`).toBeGreaterThanOrEqual((oak.y - PAINTED_TOP_ROWS) * 64);
   }
 });
