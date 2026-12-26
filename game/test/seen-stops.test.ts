@@ -66,6 +66,11 @@ const BARE_TILES: readonly string[] = [
   '35,19', '5,20', '16,20', '38,20', '4,21', '39,21', '4,22', '11,22', '27,22', '4,23', '36,23', '37,23', '5,24', '13,24', '35,24', '6,25',
   '9,25', '36,25', '37,25', '6,26', '7,26', '8,26', '9,26', '38,26', '18,27', '38,27', '39,28',
 ];
+/**
+ * The dens whose wolf is drawn at night alone. The kernel keeps such a tile shut by day as well, so it stops a walk with no wolf to be seen: it is judged like bare ground. It comes off
+ * when a den's tile is open while its wolf is away; a den that moves is red here until its new tile is named.
+ */
+const DAY_DENS: readonly string[] = ['14,16', '15,20'];
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
 
@@ -137,8 +142,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   }
   const by = (x: number, y: number): readonly Disc[] => near.get(cell(Math.floor(x / 64), Math.floor(y / 64))) ?? [];
   const free = (x: number, y: number): boolean => boxFree(x, y, open, by(x, y));
-  // a kit thing that stands on its tile is seen there; a trunk of the land is seen at its foot
-  const things = new Set(b.map.props.filter((p) => p.solid).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
+  // a kit thing that stands on its tile is seen there, but a wolf of the night is not drawn by day; a trunk of the land is seen at its foot
+  const things = new Set(b.map.props.filter((p) => p.solid && !p.hazard?.window?.every((w) => w === 'night')).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
   const measuredNot = lines.filter((l) => PAINTED_IN.includes(l.id)).flatMap(chainOf);
   const trunk = [...scene.feet, ...trees];
   const seen = (x: number, y: number): boolean => {
@@ -186,8 +191,8 @@ beforeAll(() => { ground = walked(); }, 240_000);
 
 test('no shut tile stops a walk on bare ground but the ones named, and that list only shrinks', () => {
   const now = ground.bare;
-  expect(now.filter((id) => !BARE_TILES.includes(id)), 'a new stop on bare ground: draw what stops there, or open the tile').toEqual([]);
-  expect(BARE_TILES.filter((id) => !now.includes(id)), 'mended: take the tile off the list').toEqual([]);
+  expect(now.filter((id) => !BARE_TILES.includes(id) && !DAY_DENS.includes(id)), 'a new stop on bare ground: draw what stops there, or open the tile').toEqual([]);
+  expect([...BARE_TILES, ...DAY_DENS].filter((id) => !now.includes(id)), 'mended: take the tile off the list').toEqual([]);
 });
 
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
