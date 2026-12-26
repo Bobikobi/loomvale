@@ -6694,7 +6694,7 @@ export class PaintedMount {
 
   /**
    * What stands over a thing drawn at `depth`, asked over `pts` (world px): the painting's pieces, the woods' trees and the kit's `kit`. Undefined where they hide less than a
-   * third of the points; `leaves` where walls and stones alone hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall).
+   * third of the points; `leaves` where walls and stones alone (no grown kind, bushes and crowns are leaves) hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall).
    */
   coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[]): { depth: number; leaves: boolean } | undefined {
     const under = new Set<number>();
@@ -6722,7 +6722,7 @@ export class PaintedMount {
         const lx = s.flipX ? ow - 1 - across : across;
         if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
         mark(q, s.depth);
-        if (o && !ROOTED.has(o.kind)) solid.add(q);
+        if (o && !GROWN.has(o.kind)) solid.add(q);
       });
     }
     return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;
