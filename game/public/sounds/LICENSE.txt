@@ -1,4 +1,4 @@
-Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-2 and thunder-close-3 are held 3 dB lower.
+Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set. The tallest spikes of thunder-close-1, thunder-close-2 and thunder-close-3 are held 2, 4 and 3 dB lower.
 
 fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
 thunder-tear.mp3: "14May2008ClosestLightningStrike.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/53505/ - CC BY 3.0

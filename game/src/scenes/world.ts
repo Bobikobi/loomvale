@@ -4998,7 +4998,9 @@ export class WorldScene extends Phaser.Scene {
     if (!this.session) return;
     const x = hit.x * T + T / 2;
     const y = hit.y * T + T / 2;
-    sound.sfx(look.sfx, { heard: this.heardAt(x, y, 'world') });
+    // a cue comes once, on the edge of a square reach: heard by the square's own distance, so one at a corner is not silent
+    const heard = this.heardAt(x, y, 'world');
+    sound.sfx(look.sfx, { heard: { ...heard, tiles: Math.max(Math.abs(heard.dx!), Math.abs(y - this.player.y) / T) } });
     const depth = look.over ? DEPTH.motes + 1 : DEPTH.flat;
     if (hit.cue === 'birds_lift') this.liftBirds(x, y, look.ms, depth);
     else this.ripple(x, y + 3, look.ms, depth);
