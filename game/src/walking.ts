@@ -37,7 +37,7 @@ export function canEnter(
   return kitFeet || !nodeStands(b, nodeAt, s, x, y);
 }
 
-/** A ready node closes a tile to the pixel walk and to jump landings. */
+/** A ready node closes a tile to the pixel walk and to its jump landings; on painted ground (`kitFeet`) it is a foot inside the tile. */
 function nodeStands(b: Bundle, nodeAt: ReadonlyMap<string, string>, s: Pick<GameSession, 'tick' | 'state'>, x: number, y: number): boolean {
   const node = nodeAt.get(`${x},${y}`);
   return !!node && b.instances[node]?.kind === 'resource' && (s.state.nodes[node]?.readyAt ?? 0) <= s.tick;
@@ -85,6 +85,7 @@ export function throwAim(b: Bundle, s: Pick<GameSession, 'pos' | 'facing'>, look
  * foot can stand there, else two when the tile between is a gap of water. The line and the heights are the kernel's own
  * `jumpRule` (the very function `step` and G71's walk read), so the client never aims at a landing the kernel refuses by shape;
  * breath and the rest are the kernel's to answer. Undefined when there is nothing to land on.
+ * With `kitFeet` a ready node does not close its tile, as in `canEnter`: the kernel lets a jump land there.
  * Where on the tile she comes down, clear of the painted land's drawn lines, is `hopLanding`'s (flight.ts).
  */
 export function jumpTarget(
@@ -92,13 +93,14 @@ export function jumpTarget(
   walkable: Walkable,
   nodeAt: ReadonlyMap<string, string>,
   s: Pick<GameSession, 'pos' | 'tick' | 'state' | 'facing'>,
+  kitFeet = false,
 ): Tile | undefined {
   const rule = jumpRule(b);
   const [dx, dy] = DIRS[s.facing];
   for (const len of [1, 2]) {
     const to: Tile = [s.pos[0] + dx * len, s.pos[1] + dy * len];
     if (!rule([s.pos[0], s.pos[1]], to).ok) continue;
-    if (!walkable(to[0], to[1], s.state.player) || nodeStands(b, nodeAt, s, to[0], to[1])) continue;
+    if (!walkable(to[0], to[1], s.state.player) || (!kitFeet && nodeStands(b, nodeAt, s, to[0], to[1]))) continue;
     return to;
   }
   return undefined;
