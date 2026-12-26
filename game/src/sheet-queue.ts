@@ -95,10 +95,10 @@ export class SheetQueue {
     this.send();
   }
 
-  /** The player asked for what this sheet shows: it goes ahead of everything but the sheets she stands and walks on, the last press first. */
-  press(key: string): void {
+  /** The player asked for what this sheet shows: it goes ahead of everything but the sheets she stands and walks on, the last press first. `held`: said again every frame while she does it (a walk, a stone carried), so it counts once and never overtakes a press that came after it. */
+  press(key: string, held = false): void {
     const job = this.jobs.get(key);
-    if (!job || job.rank < RANK.pressed) return;
+    if (!job || job.rank < RANK.pressed || (held && job.press > 0)) return;
     job.press = ++this.presses;
     job.rank = RANK.pressed;
     this.send();
@@ -228,7 +228,6 @@ export class SheetQueue {
       for (let i = 0; i < cells; i++) tex.add(i, 0, (i % cols) * job.info.w, Math.floor(i / cols) * job.info.h, job.info.w, job.info.h);
       // the sampling the join asked for (kit-smooth.ts, at the ADD event) reached the texture alone: its uploads are off during the join
       filterStorage(r, store, tex.source[0]!.scaleMode === Phaser.Textures.FilterMode.LINEAR);
-      this.drop(job);
     } catch (e) {
       // a throw here would end the frame and with it the game (step-guard.ts)
       console.warn(`sheet-queue: ${job.key} could not be laid by bands (${String(e)})`);
@@ -237,8 +236,9 @@ export class SheetQueue {
         textures.remove(job.key);
         job.store = undefined;
       }
-      this.byPage(job);
+      return this.byPage(job);
     }
+    this.drop(job);
   }
 
   /** Lets go of what the job holds. */
@@ -270,7 +270,14 @@ export class SheetQueue {
     const ready = this.waits.filter((w) => !w.keys.some((k) => this.jobs.has(k)));
     if (ready.length === 0) return;
     this.waits = this.waits.filter((w) => !ready.includes(w));
-    for (const w of ready) w.then();
+    for (const w of ready) {
+      try {
+        w.then();
+      } catch (e) {
+        // the sheets are in all the same, and a throw would end the frame (step-guard.ts)
+        console.warn(`sheet-queue: a reader of her sheets failed (${String(e)})`);
+      }
+    }
   }
 }
 
