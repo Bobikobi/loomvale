@@ -8,6 +8,7 @@
 import type * as Phaser from 'phaser';
 import { T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
+import { NIGHT_LAYERS } from './light';
 import { MIST, MIST_CLEAR } from './mist-form';
 import { ART_PX } from './walking';
 
@@ -16,13 +17,19 @@ import { ART_PX } from './walking';
  * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night. `through`: the share of the halo that shows through a tree's leaves,
  * whole up to `full` and gone `leaves` tiles past it.
  */
-export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, cool: [0.75, 0.88, 1] } as const;
+export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, lift: 0.5 } as const;
 
 /** frames before the first halo is laid: the waking's own frames are full */
 const WAKING = 30;
 
 /** how often, at most, a thing's cover is asked again, ms; and over all things one is asked a frame at most */
 const ASK = 500;
+
+/**
+ * Where the halo lies from `HALO.lift` of the night on: over the pool of her light, which lifts whatever lies under it far enough to make every ink read yellow, and under the
+ * painted fog. It stands over the trees there too, so a thing a tree hides is given its share of the halo and no more.
+ */
+const OVER_NIGHT = NIGHT_LAYERS.pool + 0.45;
 
 /** screen px a world px at the painted zoom: the halo's texel is one screen px */
 const PX = (PAINTED_SCREEN_PX_PER_ART_PX * ART_PX) / T;
@@ -71,11 +78,6 @@ export const nearness = (tiles: number): number => 1 - smooth(HALO.full, HALO.go
 export function mistSeen(dx: number, dy: number): number {
   const away = Math.hypot(dx, (dy - MIST.hole.middle / 64) * MIST.hole.tall);
   return 1 - smooth(MIST_CLEAR, MIST.hole.to, away);
-}
-
-/** The ink as it is laid at this much night: cooled, so her warm light and the lit ground round it do not make one rarity read as another. */
-export function nightInk(ink: number, night: number): number {
-  return [16, 8, 0].reduce((out, shift, c) => out | (Math.round(((ink >> shift) & 255) * (1 - night * (1 - HALO.cool[c]!))) << shift), 0);
 }
 
 /** How far she is from a thing, tiles: from where it is drawn, or from where the key takes it when that is nearer. */
@@ -152,6 +154,7 @@ export function haloBand(solid: Uint8Array, w: number, h: number, wide: number):
 interface Layer {
   halo: Phaser.GameObjects.Image;
   alpha: number;
+  depth?: number;
 }
 
 interface Shown {
@@ -164,8 +167,6 @@ interface Shown {
   asked: number;
   key: string;
   ink: number;
-  /** the night its layers are cooled to, in eighths */
-  night: number;
   frame: number;
 }
 
@@ -199,20 +200,16 @@ export class GroundHalos {
       if (!entry) continue;
       entry.frame = this.frames;
       const far = howFar(at, her, reach);
-      if (!asked && sky.cover && strength > 0 && far <= HALO.full + HALO.leaves && sky.now - entry.asked >= ASK) {
+      const lifted = sky.night >= HALO.lift;
+      // by night the halo lies over the trees, so one that hides its thing is asked for as far as the halo shows at all
+      if (!asked && sky.cover && strength > 0 && far <= (lifted ? HALO.gone : HALO.full + HALO.leaves) && sky.now - entry.asked >= ASK) {
         asked = true;
         this.ask(entry, image, sky);
       }
-      const night = Math.round(sky.night * 8) / 8;
-      if (night !== entry.night) {
-        entry.night = night;
-        const tint = nightInk(entry.ink, night);
-        entry.under.halo.setTint(tint);
-        entry.over?.halo.setTint(tint);
-      }
       const full = strength * image.alpha * HALO.alpha;
-      this.show(entry.under, full, image, image.depth - 0.05);
-      if (entry.over) this.show(entry.over, entry.cover === undefined ? 0 : full * throughShare(far), image, entry.over.halo.depth);
+      const hidden = entry.cover !== undefined;
+      this.show(entry.under, lifted && hidden ? full * throughShare(far) : full, image, lifted ? OVER_NIGHT : image.depth - 0.05);
+      if (entry.over) this.show(entry.over, !lifted && hidden ? full * throughShare(far) : 0, image, (entry.cover ?? 0) + 0.01);
     }
     for (const [image, entry] of this.shown) {
       if (entry.frame === this.frames) continue;
@@ -231,15 +228,15 @@ export class GroundHalos {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);
     if (entry.cover === undefined) return;
-    entry.over ??= this.layer(image, entry.key, nightInk(entry.ink, entry.night));
-    entry.over.halo.setDepth(entry.cover + 0.01);
+    entry.over ??= this.layer(image, entry.key, entry.ink);
   }
 
   /** Sets a layer only when its strength has moved by a step that can be seen. */
   private show(layer: Layer, strength: number, image: Phaser.GameObjects.Image, depth: number): void {
     const alpha = Math.round(strength * 64) / 64;
-    if (alpha === layer.alpha) return;
+    if (alpha === layer.alpha && (alpha === 0 || depth === layer.depth)) return;
     layer.alpha = alpha;
+    layer.depth = depth;
     layer.halo.setAlpha(alpha);
     if (alpha > 0) layer.halo.setPosition(image.x, image.y).setRotation(image.rotation).setDepth(depth);
   }
@@ -252,7 +249,7 @@ export class GroundHalos {
     const key = this.bake(image);
     if (!key) return undefined;
     const ink = this.ink(this.forced ?? rarity ?? 'common');
-    const entry: Shown = { under: this.layer(image, key, ink), asked: -ASK, key, ink, night: 0, frame: this.frames };
+    const entry: Shown = { under: this.layer(image, key, ink), asked: -ASK, key, ink, frame: this.frames };
     this.shown.set(image, entry);
     if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
     image.once('destroy', () => {

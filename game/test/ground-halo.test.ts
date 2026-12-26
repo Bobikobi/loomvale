@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { GroundHalos, HALO, coverPoints, nightInk, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
+const { GroundHalos, HALO, coverPoints, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 
 const N = 31;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
@@ -137,14 +137,20 @@ describe('the second halo over a tree', () => {
     run(30);
     expect(over().every((a) => a > 0)).toBe(true);
     expect(made.length).toBe(4);
+    // by night the halo itself lies over her light's pool, and a hidden thing gets the share alone there
+    const night = (frames: number): void => {
+      for (let i = 0; i < frames; i++) halos.frame(things, her, { ...sky(1, 1), now: (now += 20), cover: () => tree });
+    };
+    night(1);
+    expect(made[0]!.depth).toBeGreaterThan(9600);
+    expect(made[0]!.depth).toBeLessThan(9600.5);
+    expect(made[0]!.alpha).toBeCloseTo(HALO.alpha * HALO.through, 1);
+    expect(over()).toEqual([0, 0]);
+    tree = undefined;
+    night(30);
+    expect(made[0]!.alpha).toBeCloseTo(HALO.alpha, 1);
+    run(1);
+    expect(made[0]!.depth).toBeCloseTo(2.95, 5);
     vi.unstubAllGlobals();
-  });
-});
-
-describe('the ink by night', () => {
-  test('it is the ink itself by day and cooler at night, blue kept', () => {
-    expect(nightInk(0xffffff, 0)).toBe(0xffffff);
-    expect(nightInk(0xffffff, 1)).toBe(0xbfe0ff);
-    expect(nightInk(0xffe83a, 1)).toBe(0xbfcc3a);
   });
 });

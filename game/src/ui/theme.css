@@ -45,6 +45,7 @@
   --ui-rarity-legendary: #eda83a;
   /* the halo round a thing on the ground, where its mark needs another ink than the text: lighter than grass, and a yellow her torch's orange is not */
   --halo-uncommon: #86ff9e;
+  --halo-rare: #55aaff;
   --halo-legendary: #ffe83a;
 
   /* a word that warns or lacks, a word that is met (on the black: 9.6:1, 9.4:1) */
