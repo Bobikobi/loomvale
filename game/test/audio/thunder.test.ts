@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 
 import { NEAREST, nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
 import { BLOW_NEAR, BLOW_TOP, PACE, pickTake, RAIN_UNDER, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
+import { LightningClock } from '../../src/lightning';
 
 const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, leadMs: distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0, pan: 0.3 });
 const row = (file: string, weight: ThunderTake['weight'], lead?: number): ThunderTake => ({ file, weight, gain: 1, lead });
@@ -123,6 +124,34 @@ test('the files are asked for once when a storm is charged, and a strike before 
   const names = started.map((s) => (s.buffer as { name: string }).name);
   expect(names).toHaveLength(4);
   names.forEach((name, i) => { if (i > 0) expect(name).not.toBe(names[i - 1]); });
+});
+
+test('ten minutes of a storm, frame by frame: no thunder comes twice in a row, and reduced motion takes the light alone', async () => {
+  const play = async (seed: number, reduced: boolean) => {
+    const { started, context, sound } = stage(undefined, [...THUNDER_TAKES]);
+    sound.near();
+    await settled();
+    const clock = new LightningClock();
+    let lit = 0;
+    for (let ms = 0; ms < 600_000; ms += 1_000 / 30) {
+      context.currentTime = ms / 1_000;
+      const { lift, struck } = clock.update(seed, 7_000_000 + ms, THUNDER_CHARGE, ms, false, reduced);
+      if (lift > 0) lit += 1;
+      if (struck) sound.strike(struck);
+    }
+    return { lit, heard: started.map((s) => ({ take: (s.buffer as { name: string }).name, at: s.at })) };
+  };
+  for (const seed of [1, 7, 12, 1_318, 40_507]) {
+    const storm = await play(seed, false);
+    expect(storm.heard.length).toBeGreaterThan(8);
+    expect(storm.lit).toBeGreaterThan(0);
+    const inOrder = [...storm.heard].sort((a, b) => a.at - b.at);
+    for (const order of [storm.heard, inOrder]) expect(order.filter(({ take }, i) => take === order[i - 1]?.take), `storm ${seed}`).toEqual([]);
+    // the owner's setting for less motion: no flash and no flicker, and every thunder where it was
+    const still = await play(seed, true);
+    expect(still.lit).toBe(0);
+    expect(still.heard).toEqual(storm.heard);
+  }
 });
 
 test('a file that will not come is asked for again a minute later, and the other plays meanwhile', async () => {
