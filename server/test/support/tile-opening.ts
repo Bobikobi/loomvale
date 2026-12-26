@@ -1,9 +1,10 @@
 /**
  * An opening that uses every kind of tile a step can name, for the tests of a map that moved inside a larger one (`map.moved`): a walk, a gather,
- * a fire of one's own (`kindle`), a snare set and looked at, stones thrown at small game and at open ground, and a bag arranged. The script reads
+ * a fire of one's own (`kindle`), a snare set and looked at, and looked at again with its catch, a stone lifted from its spot, stones thrown at small
+ * game and at open ground, and a bag arranged. The script reads
  * its places off the world it is played in, so it plays on any map with a bush, a meadow and small game in reach of the wake.
  */
-import { makeWalkable, step, widenSeed, type Action, type Bundle, type Seed, type Tile } from '@game/kernel';
+import { makeWalkable, snarePrey, step, widenSeed, type Action, type Bundle, type Seed, type Tile } from '@game/kernel';
 
 import { seedFor } from '../../../tools/test/helpers/world.js';
 import { LocalPhone } from './phone.js';
@@ -76,7 +77,7 @@ async function takeGame(phone: LocalPhone): Promise<void> {
 export async function playTiles(phone: LocalPhone): Promise<void> {
   await phone.act({ t: 'start', race: 'core/human', name: 'Tess', look: 0 }, 0);
   await actFrom(phone, (at) => SIDES.map(([dx, dy]) => ({ t: 'kindle' as const, fire: [at[0] + dx, at[1] + dy] as Tile, at })));
-  const snared = await actFrom(phone, (at) => SIDES.map(([dx, dy]) => ({ t: 'set_snare' as const, tile: [at[0] + dx, at[1] + dy] as Tile, at })));
+  const snared = await actFrom(phone, (at) => SIDES.map(([dx, dy]) => ({ t: 'set_snare' as const, tile: [at[0] + dx, at[1] + dy] as Tile, at })).filter(({ tile }) => snarePrey(phone.bundle, tile) !== undefined));
   if (snared.t !== 'set_snare') throw new Error('No snare was set.');
   await phone.act({ ...snared, t: 'check_snare' });
   for (let i = 0; i < 3; i++) await takeGame(phone);
@@ -84,7 +85,13 @@ export async function playTiles(phone: LocalPhone): Promise<void> {
   await actFrom(phone, (at) => SIDES.map(([dx, dy]) => ({ t: 'throw' as const, at, aim: [at[0] + 3 * dx, at[1] + 3 * dy] as Tile, kind: STONE, power: 500 })), (events) => events.some((event) => event.e === 'stone_thrown' && 'at' in event && event.at !== null));
   const herbs = Object.keys(phone.bundle.instances).find((id) => id.startsWith('core/bank-herbs#'))!;
   await phone.gather(herbs);
+  const lying = phone.bundle.map.stones?.spots ?? [];
+  await actFrom(phone, (at) => lying.filter((spot) => spot.kind === STONE && spot.x === at[0] && spot.y === at[1]).map((spot) => ({ t: 'lift' as const, kind: spot.kind, at })));
   await arrangeOnce(phone);
+  // the next day the snare holds what the animals near its tile are
+  await phone.walkNear({ x: snared.tile[0], y: snared.tile[1], w: 1, h: 1 });
+  const caught = await phone.act({ t: 'check_snare', tile: snared.tile, at: phone.state.player.at }, phone.state.tick + phone.bundle.params.day_length_ms);
+  if (!caught.some((event) => event.e === 'take_prey')) throw new Error('The snare caught nothing.');
 }
 
 /** Move the bag's first thing to the first cell that takes it. */

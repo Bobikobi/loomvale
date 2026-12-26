@@ -19,6 +19,7 @@ import {
   type State,
   adaptState,
   appears,
+  carryLog,
   dayOf,
   groundSpots,
   hourOf,
@@ -333,6 +334,8 @@ export class Session implements GameSession {
     stampDemo();
     const stoodAt = state.player.at.join();
     // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
+    // read before the adapt stamps today's: the log below still names the tiles of this frame
+    const frame = state.frame;
     const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists
@@ -356,9 +359,10 @@ export class Session implements GameSession {
     // an opening kept before kernel 0.20 holds a 32-bit seed and was played under the old draw: no replay can
     // land on it now, so it is let go and the sign-up starts the account fresh, as it would have anyway.
     // A release that changed the content is no reason to let it go: the server plays the log under its own content
-    // and starts the account fresh, with its reason, when that does not land on the phone's state (DECISIONS 2026-12-20)
+    // and starts the account fresh, with its reason, when that does not land on the phone's state (DECISIONS 2026-12-20).
+    // Where the release moved the whole map, the log's tiles move with the state's; a log no shift carries stays as it was
     if (kept && isSeed(kept.seed) && Array.isArray(kept.log)) {
-      session.opening = { seed: kept.seed, log: kept.log, full: kept.full === true };
+      session.opening = { seed: kept.seed, log: carryLog(bundle, frame, kept.log) ?? kept.log, full: kept.full === true };
     }
     const walkable = makeWalkable(bundle, kitFeet);
     const [x, y] = file.pos;

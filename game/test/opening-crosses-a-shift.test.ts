@@ -63,7 +63,7 @@ const down = (tile: unknown): [number, number] => [(tile as number[])[0]! + DOWN
 describe('a guest who played before the map grew and signs up after it', () => {
   test('the script names every kind of tile a step has here', () => {
     const kinds = new Set(played.log.map(({ a }) => a.t));
-    for (const kind of ['move', 'gather', 'kindle', 'throw', 'set_snare', 'check_snare', 'arrange'] as const) expect(kinds, kind).toContain(kind);
+    for (const kind of ['move', 'gather', 'kindle', 'throw', 'set_snare', 'check_snare', 'lift', 'arrange'] as const) expect(kinds, kind).toContain(kind);
     expect(Object.keys(played.state.player.preySeats ?? {}).length, 'a hare taken comes back at another seat').toBeGreaterThan(0);
     const same = takeOpening(before, savedGame().openingUpload(), SECRET, 0);
     expect(same.kept, same.kept ? '' : same.problem).toBe(true);
