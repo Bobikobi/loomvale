@@ -41,6 +41,7 @@ function rig() {
     remove: (key: string) => void shown.delete(key),
     createCanvas: (key: string) => ({
       setFilter: () => undefined,
+      has: () => true,
       refresh: () => undefined,
       getContext: () => ({
         createImageData: (w: number, h: number): Img => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),

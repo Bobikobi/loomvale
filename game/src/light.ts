@@ -73,6 +73,14 @@ export function poolGroundDistance(x: number, y: number, c: number): number {
   return Math.hypot(x + 0.5 - c, (y + 0.5 - c) / SQUASH);
 }
 
+/**
+ * Half the width and half the height, art px, of the part of a square centred on a pool that its light can lie in, for the full radius `R`: past R no kind holds any (poolGroundLevel, momentLevel), and
+ * down the ground it ends at SQUASH of that (poolGroundDistance). One texel more on every side, always dark, so a picture of this part read between its texels ends as the whole square does.
+ */
+export function poolLitHalf(R: number): readonly [number, number] {
+  return [Math.ceil(R) + 1, Math.ceil(R * SQUASH) + 1];
+}
+
 /** The share of the core's light the pool holds at texel (x, y) of a square centred on texel `c`: the ground's smooth curve (poolGroundLevel) at its ground distance, 0 outside. `R` the full radius, art px. */
 export function paintedPoolTexel(x: number, y: number, c: number, R: number = poolRadiusArt()): number {
   return poolGroundLevel(poolGroundDistance(x, y, c), R);

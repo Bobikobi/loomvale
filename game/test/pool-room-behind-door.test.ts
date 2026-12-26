@@ -29,6 +29,7 @@ function rig() {
     remove: () => undefined,
     createCanvas: () => ({
       setFilter: () => undefined,
+      has: () => true,
       refresh: () => undefined,
       getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }), putImageData: () => undefined, clearRect: () => undefined }),
     }),
