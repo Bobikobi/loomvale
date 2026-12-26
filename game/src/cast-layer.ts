@@ -25,6 +25,7 @@ import * as Phaser from 'phaser';
 import { shadowAtLift } from './bite-plan';
 
 import { ownShadowAt } from './free-place';
+import { inViews, spriteInViews } from './in-view';
 import { type CastBox, type Mask, type Rest, type Shadow, type Sun, type SunTable, type BandDraw, BandPainter, FALLOFF, SHADOW, bandOf, clipCastless, cutOfSolid, downsampleAlpha, dropOf, footRows, maskOfAlpha, mirrorMask, shadowBox, shadowOf, solidOfRgba, sunAt, sunKey } from './cast';
 import { bodyLight, litSide } from './light';
 import { followKit } from './kit-smooth';
@@ -639,6 +640,12 @@ export class CastLayer {
       const box = shadowBox(shadow);
       // on a painted land the own shadow is laid in its bands of height (L15), with room round it for the softest band's edge
       const pad = this.multiply ? bandMargin(this.multiply.blur) : 0;
+      // no new picture while neither the body nor its shadow is in a view (a long evening shadow arrives first): asked again every frame, so it is made on the frame either comes in
+      if (!this.ownInViews(caster, caster.ground ? 0 : shadow.base, box, pad, left, feet)) {
+        const hidden = this.owns.get(caster);
+        if (hidden) this.hideOwn(hidden);
+        return;
+      }
       this.dropTexture(key);
       const tex = cardCanvas(this.scene, key, box.w + 2 * pad, box.h + 2 * pad);
       tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -688,6 +695,17 @@ export class CastLayer {
     own.image.setPosition(leftEdge + sx, topEdge + sy).setScale(scale * up.size).setAlpha((this.multiply ? keep : alpha) * up.strength).setVisible(true);
     if (this.multiply) own.image.setBlendMode(Phaser.BlendModes.MULTIPLY).setTint(tint ?? this.multiply.tint);
     own.contact.setPosition(x, y).setVisible((!this.multiply || (this.smallContact && isSmallBird(caster.image.texture.key))) && (caster.lift ?? 0) <= 0);
+  }
+
+  private ownInViews(caster: Caster, base: number, box: { x: number; y: number; w: number; h: number }, pad: number, left: number, feet: number): boolean {
+    const cameras = this.scene.cameras.cameras;
+    if (spriteInViews(cameras, caster.image)) return true;
+    const scale = 1 / this.density;
+    const at = ownShadowAt(left, feet, base, this.density, this.scene.cameras.main.zoom);
+    const x = at.x + (box.x - pad) * scale, y = at.y + (box.y - pad) * scale;
+    // a lifted caster's shadow is drawn in toward its ground point (shadowAtLift), so that point is part of where it can lie
+    const [gx, gy] = caster.ground ? [caster.ground[0], caster.ground[1] - (caster.rise ?? 0)] : [x, y];
+    return inViews(cameras, Math.min(x, gx), Math.min(y, gy), Math.max(x + (box.w + 2 * pad) * scale, gx), Math.max(y + (box.h + 2 * pad) * scale, gy));
   }
 
   private hideOwn(own: Own): void {

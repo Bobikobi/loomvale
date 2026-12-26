@@ -53,6 +53,7 @@ import { PaintedCuts, platedSheet, platedUnits, readCuts, wearsCut, type CutsLoa
 import { PaintedWoods, WOODS_KEY, readWoods, woodsFeet, type WoodsLoad } from './painted-woods';
 import * as Phaser from 'phaser';
 import { cutFromPainted, idleEmitter, keptInPainted } from './idle-air';
+import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { type GroundKinds, type WaterMask, kindAt, onSteps, parseGround, restOn } from './painted-kinds';
@@ -7028,6 +7029,8 @@ export class PaintedMount {
     this.cutStats.frames++;
     const [ox, oy] = this.origin;
     for (const [s, e] of edges) {
+      // outside every view nothing is made or sent: a mask it has is kept as it was, and the rows are read on the frame it comes in
+      if (!spriteInViews(w.cameras.cameras, s)) continue;
       const fw = s.width;
       const fh = s.height;
       let m = this.creatureCuts.get(s);
