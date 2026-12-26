@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
 
 import { NEAREST, nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
-import { PACE, pickTake, REACH_METRES, reachOf, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
+import { PACE, pickTake, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
 
 const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, leadMs: distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0, pan: 0.3 });
 const row = (file: string, weight: ThunderTake['weight'], lead?: number): ThunderTake => ({ file, weight, gain: 1, lead });
@@ -12,13 +12,14 @@ const TEAR = THUNDER_TAKES[0]!;
 
 /** Every strike of a storm without an end, with the take it draws. */
 function storm(seed: number, strikes: number) {
-  let last: ThunderTake | undefined;
+  let heard: ThunderTake[] = [];
   let after = 0;
   return Array.from({ length: strikes }, () => {
     const at = nextThunderStrike(seed, THUNDER_CHARGE, after)!;
     after = at.atMs;
-    last = pickTake(at, THUNDER_TAKES, last)!;
-    return { at, take: last };
+    const take = pickTake(at, THUNDER_TAKES, heard)!;
+    heard = [take, ...heard].slice(0, REST);
+    return { at, take };
   });
 }
 
@@ -31,6 +32,9 @@ test('a long storm has variety: every take plays, none twice in a row, none too 
     expect(count(file), file).toBeLessThan(600 * 0.4);
   }
   long.forEach(({ take }, i) => { if (i > 0) expect(take).not.toBe(long[i - 1]!.take); });
+  // and hardly ever one of the three before it
+  const soon = long.filter(({ take }, i) => long.slice(Math.max(0, i - REST), i).some((b) => b.take === take)).length;
+  expect(soon / long.length).toBeLessThan(0.02);
   // the gaps between two thunders, and between two of the nearest, are spread wide
   const spread = (at: number[]) => {
     const gaps = at.slice(1).map((v, i) => v - at[i]!);
@@ -68,8 +72,8 @@ test('the reaches cover every strike there is, and every one has more than one t
 test('with one take of a reach another follows it, and a lone take is all there is', () => {
   const [near, far] = [row('n', { close: 1 }), row('f', { far: 1 })];
   expect(pickTake(strike(700), [near, far])).toBe(near);
-  expect(pickTake(strike(700), [near, far], near)).toBe(far);
-  expect(pickTake(strike(2_000), [near], near)).toBe(near);
+  expect(pickTake(strike(700), [near, far], [near])).toBe(far);
+  expect(pickTake(strike(2_000), [near], [near])).toBe(near);
   expect(pickTake(strike(2_000), [])).toBeUndefined();
 });
 

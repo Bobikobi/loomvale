@@ -42,21 +42,25 @@ export const FAR_SHARE = 0.55;
 /** The highs the air leaves of the farthest strike and of the nearest, Hz: a near take that stands in for a far one rolls low. */
 export const AIR_CUTOFF = [900, 14_000] as const;
 /** How far a take's pace may wander (its pitch and its length together), and the share of it after which its roll dies away. */
-export const PACE = [0.92, 1.08] as const;
+export const PACE = [0.88, 1.12] as const;
 export const ROLL_SHARE = [0.6, 1] as const;
 const ROLL_FADE = 0.8;
 /** After a file that would not come, the wait to the next try, s. */
 const RETRY = 60;
 
-/** The take of a strike: drawn by weight among those of its reach but the last heard; with none of its reach, any other; and the last again only when it is all there is. */
-export function pickTake<T extends Pick<ThunderTake, 'weight'>>(strike: ThunderStrike, takes: readonly T[], last?: T): T | undefined {
+/** So many of the thunders heard last do not come again: with eight takes, a storm of ten minutes has room for it. */
+export const REST = 3;
+
+/** The take of a strike: drawn by weight among those of its reach but the ones `heard` last (the latest first); if they are all it has, the one heard longest ago may come again, and never the last while there is any other. */
+export function pickTake<T extends Pick<ThunderTake, 'weight'>>(strike: ThunderStrike, takes: readonly T[], heard: readonly T[] = []): T | undefined {
   const reach = reachOf(strike.distanceMetres);
-  const fresh = takes.filter((take) => take !== last);
-  const own = fresh.filter((take) => (take.weight[reach] ?? 0) > 0);
-  const choices = own.length > 0 ? own : fresh;
+  let choices: readonly T[] = [];
+  for (let rest = Math.min(REST, heard.length); rest > 0 && choices.length === 0; rest -= 1) choices = takes.filter((take) => (take.weight[reach] ?? 0) > 0 && !heard.slice(0, rest).includes(take));
+  if (choices.length === 0) choices = takes.filter((take) => (take.weight[reach] ?? 0) > 0 && take !== heard[0]);
+  if (choices.length === 0) choices = takes.filter((take) => take !== heard[0]);
   const weigh = (take: T) => take.weight[reach] ?? 1;
   let left = seeded(strike.seed ^ 0xec6b25ad)() * choices.reduce((sum, take) => sum + weigh(take), 0);
-  return choices.find((take) => (left -= weigh(take)) < 0) ?? choices.at(-1) ?? last;
+  return choices.find((take) => (left -= weigh(take)) < 0) ?? choices.at(-1) ?? takes[0];
 }
 
 /** How a strike shapes its take: the level and the highs left (Hz) by its distance, the pace and the length of the roll by its own seed. */
@@ -76,7 +80,7 @@ export class ThunderSound {
   private readonly loaded: Loaded[] = [];
   private readonly retryAt = new Map<ThunderTake, number>();
   private readonly waiting = new Map<AudioBufferSourceNode, number>();
-  private last: Loaded | undefined;
+  private heard: readonly Loaded[] = [];
 
   constructor(
     private readonly context: BaseAudioContext,
@@ -103,9 +107,9 @@ export class ThunderSound {
 
   /** The strike flashes now: its blow is laid where its sound arrives, and what crackles before it starts that much sooner, with the first faint flicker for the nearest. */
   strike(strike: ThunderStrike): void {
-    const take = pickTake(strike, this.loaded, this.last);
+    const take = pickTake(strike, this.loaded, this.heard);
     if (!take) return;
-    this.last = take;
+    this.heard = [take, ...this.heard].slice(0, REST);
     const { level, cutoff, rate, roll } = thunderShape(strike);
     const source = this.context.createBufferSource();
     const air = this.context.createBiquadFilter();
