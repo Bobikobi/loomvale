@@ -207,6 +207,12 @@ export class GroundHalos {
     }
   }
 
+  /** temporary, for the trial's stills alone: what one thing's halo holds */
+  tell(image: Phaser.GameObjects.Image): string {
+    const e = this.shown.get(image);
+    return `thing ${image.x},${image.y} a=${image.alpha.toFixed(2)} v=${image.visible} d=${image.depth} | under ${e ? e.under.alpha.toFixed(3) : 'none'} | cover ${e?.cover} | over ${e?.over ? `${e.over.alpha.toFixed(3)}@${e.over.halo.depth}` : 'none'} | frames ${this.frames}`;
+  }
+
   private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);

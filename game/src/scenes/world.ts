@@ -5809,6 +5809,12 @@ export class WorldScene extends Phaser.Scene {
         return painted.treeOver(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, trees);
       },
     });
+    if (new URLSearchParams(window.location.search).has('haloat')) {
+      const d = document.getElementById('halotell') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'halotell' }));
+      d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
+      const axe = this.digs.get('core/bank-axe');
+      d.textContent = `${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
+    }
   }
 
   /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots. */
