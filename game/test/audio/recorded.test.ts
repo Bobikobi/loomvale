@@ -103,11 +103,12 @@ test('a file that would not come is asked for again a minute later', async () =>
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
-test('a step is the made one until the recording has come, then the recording alone; an elf is softer, shorter and higher, a skeleton keeps its click', async () => {
+test('a step is silent until its recording has come, bones too, then the recording alone; an elf is softer, shorter and higher, a skeleton keeps its click', async () => {
   const { player, made, context, audio, nodes } = rig();
   const stone = player('step-stone');
   const step = (race: string) => { made.length = 0; playStep(audio, {} as AudioNode, 'stone', 3, false, 1.5, { id: 'player', race }, stone); return [...made]; };
-  expect(step('core/human')).toMatchObject([{ at: 1.5, from: undefined }]);
+  expect(step('core/human')).toEqual([]);
+  expect(step('core/skeleton')).toEqual([]);
   await vi.waitFor(() => expect(stone.play({} as AudioNode)).toBe(true));
   context.createBuffer.mockClear();
   const [human, ...more] = step('core/human');

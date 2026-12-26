@@ -200,7 +200,7 @@ import { boxesMeet, figureBox, labelBox, type Box } from '../signature';
 import { LabelLayer, pageScale } from '../label-layer';
 import { RING, type RingAt, TargetRings, liftAt } from '../target-ring';
 import { ROOM, queueRoomSheets, type RoomScene } from './room';
-import { doorOpensFor, doorTileOf, doorsOf } from '../room-doors';
+import { doorOpensFor, doorTileOf, doorsOf, nearDoor } from '../room-doors';
 
 /** px from the view's edge that the smoke marker keeps, so its column fits above the base. */
 const SMOKE_INSET = 30;
@@ -5477,6 +5477,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.enterMaze(s);
     this.refreshNodes();
+    // the boards behind a door are asked for on the way to it, so the first step in a room is heard
+    if (nearDoor(this.doors.keys(), x, y)) sound.near('step-wood');
   }
 
   /** A step into a maze from outside shows it from above first (NEXT 9); never while a hunt runs. */
@@ -8265,6 +8267,8 @@ export class WorldScene extends Phaser.Scene {
     app.ui.setPrompt('');
     this.rings.hide();
     sound.sfx('latch');
+    // for a game that opens on the doorstep
+    sound.near('step-wood');
     this.entering = true;
     const at = doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     if (at) this.doorOpen = { door: [at[0], at[1]], step: [at[0], at[1] + 1] };

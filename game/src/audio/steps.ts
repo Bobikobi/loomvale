@@ -170,12 +170,12 @@ export function playStep(
   const level = Math.max(0, Math.min(1, body.level ?? 1));
   if (!(level > 0)) return;
   const own = recordedStep(voice, running, body.race);
-  const real = recording?.play(destination, { ...own, gain: own.gain * level, pan: body.pan, at }) ?? false;
-  if (real && !stepBody(body.race).click) return;
+  // a step whose recording has not come yet is silent: the made step is another sound, and a walk that opened on it was heard to change
+  if (recording && !(recording.play(destination, { ...own, gain: own.gain * level, pan: body.pan, at }) && stepBody(body.race).click)) return;
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.ceil(stepSeconds(voice, body.race) * rate), rate);
   const samples = buffer.getChannelData(0);
-  renderStep(samples, rate, voice, seed, running, body.race, real);
+  renderStep(samples, rate, voice, seed, running, body.race, Boolean(recording));
   if (level < 1) {
     for (let i = 0; i < samples.length; i += 1) samples[i] = samples[i]! * level;
   }
