@@ -239,8 +239,11 @@ export const RUN_CYCLE_FALLBACK_PX = 320;
 /** The sneak clip is the same kind of loop (6 poses of a low creep): a cycle shorter than the walk's, read off the picture by eye. */
 export const SNEAK_CYCLE_OVER_WALK = 0.7;
 
-/** The run is twice the walk's pace (`gait.run_div` 2): a run with no sheet of its own lays the jog's poses by half the distance walked, so they come at the jog's rate. */
-const JOG_RATE_IN_RUN = 0.5;
+/**
+ * The walk's pace over her run's (`gait.run_permille`): a run with no sheet of its own lays the jog's poses by this share of the distance walked, so they come at the jog's rate.
+ * Half in the game; the run trial (run-trial.ts) sets its own.
+ */
+export const JOG_RATE = { inRun: 0.5 };
 
 const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
 const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
@@ -291,8 +294,8 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   if (!base) return undefined;
   // the walk's own poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`); no other gait is touched
   const found = gait === 'walk' && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
-  // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
-  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
+  // a run on the jog's poses plays them at the jog's own rate (half the distance, `JOG_RATE`), not at twice the poses a second the gate measured for the jog
+  if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE.inRun, found.poseTravel * found.frames, found.frames) };
   if (gait !== 'run' && gait !== 'sneak') return undefined;
   const overWalk = gait === 'run' ? RUN_CYCLE_OVER_WALK : SNEAK_CYCLE_OVER_WALK;
   const cycle = (walkCycle ?? RUN_CYCLE_FALLBACK_PX / RUN_CYCLE_OVER_WALK) * overWalk;

@@ -178,3 +178,30 @@ test('a jump from standing by the side of her tile crosses a stream whose far mi
   // a wall in that row is no water
   expect(hopLanding({ ...ground, air: (_: number, y: number) => y !== 1 }, [96, 20], [0, 1], [1, 2])).toBeUndefined();
 });
+
+test('the run trial (`?run=1.5`): her slower run clears every bank too, and how much quicker than her run she goes over the water', () => {
+  const walkMs = gaitStepMs(base, state, 'walk');
+  const RUNS = { today: PACES.run, trial: ART_PX / Math.floor((walkMs * 1000) / 1500) };
+  const told = Object.entries(RUNS).map(([name, speed]) => {
+    const shares: number[] = [];
+    const banks = new Set<string>();
+    /** the banks a jump clears at no more than her own run */
+    const unaided = new Set<string>();
+    for (const [x, y, , dx, dy] of BANKS) for (let ox = 4; ox < ART_PX; ox += 8) for (let oy = 4; oy < ART_PX; oy += 8) {
+      const from = [x * ART_PX + ox, y * ART_PX + oy] as const;
+      if (!free(...from)) continue;
+      const f = planFlight(groundOf(near(...from)), from, [dx, dy], speed, air);
+      if (!f || (f.tile[0] - x) * dx + (f.tile[1] - y) * dy < 2) continue;
+      const share = Math.hypot(f.to[0] - from[0], f.to[1] - from[1]) / f.ms / speed;
+      shares.push(share);
+      banks.add(`${x},${y}`);
+      if (share < 1.001) unaided.add(`${x},${y}`);
+    }
+    return { name, banks: banks.size, unaided: unaided.size, presses: shares.length, quicker: shares.filter((v) => v > 1.1).length, most: Number(Math.max(...shares).toFixed(2)) };
+  });
+  // the far bank is reached in the same 400 ms by going quicker in the air: at the trial's run two presses of three do, and three banks cannot be crossed without it
+  expect(told).toEqual([
+    { name: 'today', banks: 10, unaided: 10, presses: 215, quicker: 1, most: 1.11 },
+    { name: 'trial', banks: 10, unaided: 7, presses: 217, quicker: 140, most: 1.49 },
+  ]);
+});

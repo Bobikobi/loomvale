@@ -59,14 +59,14 @@ export const GAITS = ['walk', 'run', 'sneak', 'slow_walk'] as const;
 export type Gait = (typeof GAITS)[number];
 
 /**
- * Milliseconds a tile at a gait: the pace the load allows (`walkStepMs`) divided by `gait.run_div` for a run, times
+ * Milliseconds a tile at a gait: the pace the load allows (`walkStepMs`) over `gait.run_permille` thousandths for a run, rounded down, times
  * `gait.sneak_mul` for a sneak. The slow walk uses the ratio of the two light-load step times, rounded down.
  */
 export function gaitStepMs(bundle: Bundle, state: PublicState, gait: Gait): number {
   const ms = walkStepMs(bundle, state);
-  const { gait: { run_div, sneak_mul }, load } = bundle.params;
+  const { gait: { run_permille, sneak_mul }, load } = bundle.params;
   switch (gait) {
-    case 'run': return idiv(ms, run_div);
+    case 'run': return mulDiv(ms, 1000, run_permille);
     case 'sneak': return ms * sneak_mul;
     case 'slow_walk': return mulDiv(ms, load.slow_walk_step_ms, load.light_step_ms);
     case 'walk': return ms;
@@ -75,7 +75,7 @@ export function gaitStepMs(bundle: Bundle, state: PublicState, gait: Gait): numb
 
 /** The least any player takes for a tile: the lightest load at a run. What a check that does not know the load allows. */
 export function fastestStepMs(bundle: Bundle): number {
-  return idiv(bundle.params.load.light_step_ms, bundle.params.gait.run_div);
+  return mulDiv(bundle.params.load.light_step_ms, 1000, bundle.params.gait.run_permille);
 }
 
 /** Tiles within which a creature that listens turns its head at the player: the shared noise table, by gait or standing still. */
