@@ -15,7 +15,6 @@ import type { Bundle } from '../bundle';
 import { idiv } from '../num';
 import { drawBasisPoints, type Seed } from '../rng';
 import type { PublicState } from '../state';
-import { gridOrigin } from '../world';
 import { anchorId } from './den';
 
 type Spot = NonNullable<Bundle['map']['creatures']>['spots'][number];
@@ -71,9 +70,7 @@ export function drawSeat(bundle: Bundle, state: PublicState, seed: Seed, index: 
   if (others.length === 0) return from;
   const fewest = Math.min(...others.map((i) => lives.get(i) ?? 0));
   const pool = others.filter((i) => (lives.get(i) ?? 0) === fewest);
-  // keyed by the home's tile as the ground counts it (`gridOrigin`), so an old log draws the seat it drew before the map moved
-  const [ox, oy] = gridOrigin(bundle.map);
-  const pick = pool[idiv(drawBasisPoints(seed, `preyseat:${anchorId(home.kind, home.x - ox, home.y - oy)}`, salt) * pool.length, 10_000)]!;
+  const pick = pool[idiv(drawBasisPoints(seed, `preyseat:${anchorId(home.kind, home.x, home.y)}`, salt) * pool.length, 10_000)]!;
   const seats = (state.player.preySeats ??= {});
   const homeKey = anchorId(home.kind, home.x, home.y);
   if (pick === index) delete seats[homeKey];

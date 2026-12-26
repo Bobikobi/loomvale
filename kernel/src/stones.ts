@@ -6,7 +6,7 @@ import type { Bundle } from './bundle';
 import { idiv, mulDiv } from './num';
 import { groundKey, type PublicState, type StoneState } from './state';
 import { walkableFor, type Tile } from './step';
-import { gridOrigin, levelAt, tagAt } from './world';
+import { levelAt, tagAt } from './world';
 
 /** Spots are kept in map order: a spot's index is its identity. */
 export function stoneSpots(bundle: Bundle): NonNullable<Bundle['map']['stones']>['spots'] {
@@ -31,11 +31,10 @@ export function throwKind(bundle: Bundle, state: PublicState, requested?: string
   return requested === undefined ? Object.keys(state.player.bag).sort().find(canThrow) : canThrow(requested) ? requested : undefined;
 }
 
-/** The square of the map's grid a tile is in: the unit of the per-area cap. The grid stands on the ground, not on the map's corner (`gridOrigin`): a row added above it is a square of its own. */
+/** The square of the map's grid a tile is in: the unit of the per-area cap. */
 export function areaKey(bundle: Bundle, x: number, y: number): string {
   const side = bundle.params.stones.area_tiles;
-  const [ox, oy] = gridOrigin(bundle.map);
-  return `${idiv(x - ox, side)},${idiv(y - oy, side)}`;
+  return `${idiv(x, side)},${idiv(y, side)}`;
 }
 
 /** The tile of a `groundKey`. */
