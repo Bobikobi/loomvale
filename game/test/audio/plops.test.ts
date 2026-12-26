@@ -16,7 +16,7 @@ function rig(answer: () => Promise<Response> = async () => new Response(new Arra
   let level = { gain: { value: 0 } };
   const context = {
     currentTime: 0,
-    decodeAudioData: async () => ({ duration: 14.15 }),
+    decodeAudioData: async () => ({ duration: 17.45 }),
     createGain: () => (level = node({ gain: { value: 0 } })),
     createStereoPanner: () => node({ pan: { value: 0 } }),
     createBiquadFilter: () => node({ type: '', frequency: { value: 0 } }),
@@ -32,13 +32,13 @@ function rig(answer: () => Promise<Response> = async () => new Response(new Arra
   return { made, context, fetcher, nodes: () => left, plops: new PlopSound(context as unknown as BaseAudioContext, {} as AudioNode, fetcher as unknown as typeof fetch) };
 }
 
-test('twelve takes lie in the file, a tenth of a second of silence between any two', () => {
-  expect(KINDS.map((id) => PLOP_TAKES[id].takes.length)).toEqual([4, 3, 3, 2, 2]);
-  expect(spans).toHaveLength(12);
+test('fourteen takes lie in the file, a tenth of a second of silence between any two', () => {
+  expect(KINDS.map((id) => PLOP_TAKES[id].takes.length)).toEqual([4, 5, 3, 2, 2]);
+  expect(spans).toHaveLength(14);
   spans.slice(1).forEach(([from], i) => expect(from - spans[i]![0] - spans[i]![1], `before ${from}`).toBeGreaterThan(0.099));
   const file = fileURLToPath(new URL(`../../public/${PLOP_FILE}`, import.meta.url));
-  // 96 kbit a second: the file is as long as its last take needs
-  expect((statSync(file).size * 8) / 96_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.1);
+  // 80 kbit a second: the file is as long as its last take needs
+  expect((statSync(file).size * 8) / 80_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.1);
   expect(statSync(file).size).toBeLessThan(200_000);
   expect(readFileSync(fileURLToPath(new URL('../../public/sounds/LICENSE.txt', import.meta.url)), 'utf8')).toMatch(/plops\.mp3[\s\S]*sforsman[\s\S]*CC BY 3\.0/);
 });
@@ -46,7 +46,7 @@ test('twelve takes lie in the file, a tenth of a second of silence between any t
 test('a stone and a fish never share a take, and the float is a small stone', () => {
   const starts = (id: PlopId) => PLOP_TAKES[id].takes.map(([from]) => from);
   const kinds = ['stoneplop', 'boulderplop', 'fishrise', 'fishout'] as const;
-  expect(new Set(kinds.flatMap(starts)).size).toBe(12);
+  expect(new Set(kinds.flatMap(starts)).size).toBe(14);
   expect(starts('stoneplop')).toEqual(expect.arrayContaining(starts('floatplop')));
   expect(PLOP_TAKES.floatplop.gain).toBeLessThan(PLOP_TAKES.stoneplop.gain);
 });
