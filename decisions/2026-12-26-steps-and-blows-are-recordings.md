@@ -5,4 +5,4 @@ Stone, earth, grass, wood and leaf litter each have eight takes of real footstep
 - **The foot:** the valley sounded a step every half tile of ground, whatever was drawn. It is now laid by the sheet on screen, two steps in one round of its poses, as the rooms do (`gaitPose` `cycle`, `WorldScene.hearSteps`), in every race, gait and view.
 - **One sound per blow:** every blow on a tree is the axe; a standing tree (its resource has `growth`) breaks and creaks as it goes over and hits on the frame it lands, and a lying log only cracks and drops. The made crack of a splitting stone stays.
 - **Left as it was:** a step in water has no approved recording yet. Snow steps are approved and not shipped: no ground of the game is snow.
-- **Retry when:** a ground of snow is laid, or a recording for a step in water is approved. Model: Claude Opus 5.6. Records: chat:2026-12-26:7588bffd66, chat:2026-12-26:8e7d018663.
+- **Retry when:** a ground of snow is laid, or a recording for a step in water is approved. Model: Claude Opus 5.6. Records: chat:2026-12-26:7588bffd66, chat:2026-12-26:8e7d018663, chat:2026-12-26:4da8c28de1.
