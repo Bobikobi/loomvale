@@ -6,6 +6,7 @@ import { FireFile, FireSound } from './fire';
 import { isPlop, PlopSound } from './plops';
 import { RainSound } from './rain';
 import { hissBuffers, RainHiss } from './rain-hiss';
+import { isRecorded, type RecordedId, Recordings } from './recorded';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -16,7 +17,7 @@ import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
-import { footfallsBetween, playStep, stepVoiceAt, type StepEmitter, type StepGround, type StepPosition } from './steps';
+import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
 import { gapAllows, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
@@ -80,6 +81,7 @@ interface AudioGraph {
   /** the valley's one fire: the nearest burning one or the camp's, the louder of the two */
   fire: FireSound;
   plops: PlopSound;
+  recordings: Recordings;
   hiss: RainHiss;
   rain: RainSound;
   hearth: FireSound;
@@ -104,10 +106,12 @@ export interface SoundApi {
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
   /** A stone is thrown or a line is cast: asks for the recorded plops, so they are here when it lands. */
   plopsNear(): void;
+  /** These are about to be heard: their recordings are asked for, so they are here in time. */
+  near(...ids: RecordedId[]): void;
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
-  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter): void;
+  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle?: number): void;
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
@@ -248,6 +252,7 @@ function ensureGraph(): AudioGraph {
     beds: new BedPlayer(audio, ambience, walls.steady),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
+    recordings: new Recordings(audio),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile),
     // the rain is heard in a house too, through its walls (the owner, 26.12)
@@ -395,7 +400,8 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   if (!context || context.state !== 'running' || isMuted || !graph) return;
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
-  if (!isPlop(id) || !graph.plops.play(id, shaped)) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
+  const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
+  if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;
@@ -403,6 +409,16 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
 
 function plopsNear(): void {
   if (!isMuted && context?.state === 'running') graph?.plops.near();
+}
+
+function near(...ids: RecordedId[]): void {
+  if (isMuted || context?.state !== 'running') return;
+  for (const id of ids) graph?.recordings.of(id).near();
+}
+
+function stepRecording(voice: StepVoice) {
+  const id = STEP_RECORDING[voice];
+  return id && graph?.recordings.of(id);
 }
 
 function prepareSignCreaks(count: number): void {
@@ -417,11 +433,11 @@ function signCreak(board: number, gain: number, pan: number, cents: number): voi
 }
 
 function footsteps(
-  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter,
+  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle = tilePx,
 ): void {
   if (to.walked <= from.walked || !context || context.state !== 'running' || isMuted || !graph) return;
   if (typeof document !== 'undefined' && document.hidden) return;
-  const contacts = footfallsBetween(from.walked, to.walked, tilePx);
+  const contacts = footfallsBetween(from.walked, to.walked, cycle);
   if (!contacts.length) return;
   // Each body has its own variation, derived from distance without keeping per-body audio state.
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
@@ -432,8 +448,8 @@ function footsteps(
     const y = Math.floor((from.y + (to.y - from.y) * along) / tilePx);
     const voice = stepVoiceAt(ground, restored, x, y);
     if (voice === 'none') continue;
-    const contact = Math.round(walked / (tilePx / 2));
-    playStep(context, graph.effects, voice, seed + contact, running, at, body);
+    const contact = Math.round(walked / (cycle / 2));
+    playStep(context, graph.effects, voice, seed + contact, running, at, body, stepRecording(voice));
     // A slow frame can deliver two contacts together. Give each its own onset.
     at += running ? 0.03 : 0.04;
   }
@@ -444,7 +460,7 @@ function boards(contacts: readonly { contact: number; level: number }[], body: S
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
   let at = context.currentTime;
   for (const { contact, level } of contacts) {
-    playStep(context, graph.effects, 'wood', seed + contact, false, at, { ...body, level });
+    playStep(context, graph.effects, 'wood', seed + contact, false, at, { ...body, level }, stepRecording('wood'));
     at += 0.04;
   }
 }
@@ -648,6 +664,7 @@ export const sound: SoundApi = {
   jingle,
   sfx,
   plopsNear,
+  near,
   prepareSignCreaks,
   signCreak,
   footsteps,

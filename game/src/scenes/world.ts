@@ -578,6 +578,9 @@ const GAZE_ASK_MS = 250;
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
 
+/** What a walked frame hands to the sound of her steps, kept and written over: it makes no object of its own. */
+const STEPS = { from: { x: 0, y: 0, walked: 0 }, to: { x: 0, y: 0, walked: 0 }, body: { id: 'player', race: '', level: 1 } };
+
 export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
@@ -3774,6 +3777,10 @@ export class WorldScene extends Phaser.Scene {
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
 
+  /** the walk on screen: the art px of one round of its poses (two steps) and how far they run ahead of the distance walked. A footstep is heard by it (`hearSteps`) */
+  private strideCycle = 2 * ART_PX;
+  private strideAhead = 0;
+
   /** the walk pose last shown, for `holdPose` */
   private poseSeen: PoseSeen | undefined;
 
@@ -3970,6 +3977,8 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     this.poseNow = undefined;
+    // an older sheet moves a leg a tile
+    this.strides(2 * ART_PX, 0);
     if (this.gaitNow === 'still') this.poseSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
@@ -3991,11 +4000,15 @@ export class WorldScene extends Phaser.Scene {
           this.poseSeen = held.seen;
         } else this.poseSeen = undefined;
         if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
+        this.strides(found.cycle, walked - this.body.walked);
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
     }
-    if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
+    if (info?.stride) {
+      this.strides((info.stride.travel_mpx * (info.frames - 1)) / 1000, 0);
+      return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
+    }
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
@@ -5235,7 +5248,7 @@ export class WorldScene extends Phaser.Scene {
       this.paceX = (this.body.x - x) / delta;
       this.paceY = (this.body.y - y) / delta;
     }
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
+    const pressed = gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div);
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
@@ -5258,8 +5271,30 @@ export class WorldScene extends Phaser.Scene {
     this.gaitNow = this.body.moving ? gait : 'still';
     if (!this.body.moving && !was && !turned && !moved) return;
     this.drawBody();
-    if (this.body.moving) this.walkFrame();
-    else this.faceFrame();
+    if (!this.body.moving) return this.faceFrame();
+    const { strideCycle: cycle, strideAhead: ahead } = this;
+    this.walkFrame();
+    // the same walk goes on from the pose it showed; another sheet (a turn, another gait) is taken up where its own poses stand
+    this.hearSteps(s, x, y, walked + (cycle === this.strideCycle ? ahead : this.strideAhead), pressed, gait);
+  }
+
+  private strides(cycle: number, ahead: number): void {
+    this.strideCycle = cycle;
+    this.strideAhead = ahead;
+  }
+
+  /** This frame's footsteps from (x, y), each as the walk on screen sets a foot down: twice in one round of its poses, whatever the race, the gait and the view. `walked`: where its poses stood. */
+  private hearSteps(s: GameSession, x: number, y: number, walked: number, running: boolean, gait: Gait): void {
+    const { from, to, body } = STEPS;
+    from.x = x;
+    from.y = y;
+    from.walked = walked;
+    to.x = this.body.x;
+    to.y = this.body.y;
+    to.walked = this.body.walked + this.strideAhead;
+    body.race = s.state.player.race;
+    body.level = gait === 'sneak' ? SNEAK_STEP_LEVEL : 1;
+    sound.footsteps(this.b, s.state.player.restored, from, to, ART_PX, running, body, this.strideCycle);
   }
 
   /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a critical blow. Motion only. */
@@ -7440,6 +7475,8 @@ export class WorldScene extends Phaser.Scene {
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
+    if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch'] as const));
+    else if (w.kind === 'dig') sound.near('shovel');
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
     w.bitten = false;
@@ -7569,9 +7606,7 @@ export class WorldScene extends Phaser.Scene {
     if ((w.kind === 'fell' || w.kind === 'mine') && this.session) this.wild?.blow([inst.x, inst.y], this.session.tick);
     // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
     if (w.kind === 'fell') {
-      // the wood starts to give: a crack under the blows past the middle
-      if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.25 + 0.5 * progress });
-      else sound.sfx('thud', { heard, gain: BLOW_GAIN.thud });
+      sound.sfx('axe', { heard });
       this.burst('fx-chip', x, y, 6);
       if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
@@ -7585,7 +7620,7 @@ export class WorldScene extends Phaser.Scene {
       sound.sfx('pluck', { heard, gain: 0.7 });
       this.burst('fx-leaf', x, y - 2, 4);
     } else {
-      sound.sfx('dig', { heard, gain: BLOW_GAIN.dig });
+      sound.sfx('shovel', { heard });
       this.burst('fx-dirt', x, y, 6);
     }
     if (!img) return;
@@ -7616,14 +7651,21 @@ export class WorldScene extends Phaser.Scene {
     if (this.session) this.wild?.noise(tile, this.session.tick);
   }
 
+  /** Whether what is felled stood as a tree: its kind grows up from a sapling; a lying log does not. */
+  private isTree(id: string): boolean {
+    return resourceOf(this.b, id)?.growth !== undefined;
+  }
+
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
   private fall(ghost: Phaser.GameObjects.Sprite, dir: Dir, id: string): void {
     const inst = placedAt(this.b, id)!;
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.9) * T;
-    sound.sfx('crack', { gain: 0.9, heard: this.heardAt(x, y, 'self', 'fall') });
+    // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
+    const tree = this.isTree(id);
+    sound.sfx(tree ? 'treebreak' : 'branch', { heard: this.heardAt(x, y, 'self', 'fall') });
     const land = (): void => {
-      sound.sfx('thud', { heard: this.heardAt(x, y, 'self', 'fall') });
+      sound.sfx(tree ? 'treehit' : 'thud', { heard: this.heardAt(x, y, 'self', 'fall') });
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
@@ -7866,6 +7908,7 @@ export class WorldScene extends Phaser.Scene {
     if (moving && walk && cycle && poses > 0) {
       // one stride of the walk is one cycle of the carry, however many poses each has
       frame = poseFrame(this.body.walked, (walk.travel_mpx * (cycle - 1)) / poses / 1000, found.frames, this.paceMs);
+      this.strides((walk.travel_mpx * (cycle - 1)) / 1000, 0);
     }
     this.showPlayer(found.key, frame, found.flip);
     return true;

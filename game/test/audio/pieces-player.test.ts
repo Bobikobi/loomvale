@@ -176,6 +176,11 @@ test('a footfall entering water starts a water contact', async () => {
   const ground = { map: { ground: ['.w'], legend: { '.': { tag: 'meadow' }, w: { tag: 'water' } } }, restores: {} } as unknown as StepGround;
   sound.footsteps(ground, [], { x: 58, y: 32, walked: 26 }, { x: 72, y: 32, walked: 40 }, 64, false, { id: 'player', race: 'core/human' });
   expect(makeBuffer).toHaveBeenCalledExactlyOnceWith(1, Math.ceil(stepSeconds('water') * context.sampleRate), context.sampleRate);
+  // laid by the round of the walk on screen: a foot at 50 of 100, none in the next 14
+  sound.footsteps(ground, [], { x: 72, y: 32, walked: 40 }, { x: 86, y: 32, walked: 54 }, 64, false, { id: 'player', race: 'core/human' }, 100);
+  expect(makeBuffer).toHaveBeenCalledTimes(2);
+  sound.footsteps(ground, [], { x: 86, y: 32, walked: 54 }, { x: 100, y: 32, walked: 68 }, 64, false, { id: 'player', race: 'core/human' }, 100);
+  expect(makeBuffer).toHaveBeenCalledTimes(2);
 });
 
 describe('the files and play', () => {

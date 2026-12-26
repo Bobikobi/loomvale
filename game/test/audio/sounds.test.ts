@@ -156,8 +156,8 @@ test('it fails on what the owner heard: the river, the rain, the wind, the hum o
   expect(passed).toEqual(['breath of a wolf']);
 });
 
-/** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts), and the fire's, the plops', the rain's and the thunder's, which are recordings the owner has heard. */
-const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'plops.ts', 'rain-hiss.ts', 'rain.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'thunder.ts', 'voices.ts'];
+/** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts), and the fire's, the plops', the rain's, the thunder's and those of takes.ts, which are recordings the owner has heard. */
+const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'plops.ts', 'rain-hiss.ts', 'rain.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'takes.ts', 'thunder.ts', 'voices.ts'];
 
 test('every place bed is in the list above', async () => {
   const { BED_IDS } = await import('../../src/audio/beds');
