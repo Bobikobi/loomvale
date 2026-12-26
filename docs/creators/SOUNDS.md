@@ -34,6 +34,8 @@ One row for one thing, whatever the number of its drawings: `props/fig_tree` cov
 | `acted` | hit, opened, picked, lifted, stepped on | whatever the game lets the player do something to |
 | `falls` | it falls or lands | a felled tree, a dropped item |
 
+A lamp, a candle or a lantern answers for a moment (lit, put out, touched), never for a sound that lasts while it burns: a sound that lasts waits for a real recording (DECISIONS, 2026-12-26).
+
 A moment the game cannot produce for a kind is not asked. A kind with no moment at all still needs its row.
 
 ## An answer
