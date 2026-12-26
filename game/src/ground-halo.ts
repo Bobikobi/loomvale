@@ -101,12 +101,12 @@ export function coverPoints(x: number, y: number, w: number, h: number): [number
 }
 
 /**
- * How much of the halo of an open thing is drawn over the night's pool, the rest under it: by the night's own course, and none where her picture covers the thing (from a little
- * over her body's point to 0.65 tiles under it), where it would be drawn across her. Smooth in both, so a halo never jumps as she walks past.
+ * How much of the halo of an open thing is drawn over the night's pool, the rest under it: by the night's own course, and none where her picture covers the thing (from a
+ * quarter tile over her body's point to 0.7 tiles under it: her sole stands 0.6 tiles under that point), where it would be drawn across her. Smooth in both, so a halo never jumps as she walks past.
  */
 export function liftShare(thing: Spot, her: Spot, night: number): number {
   const north = her.y - thing.y;
-  const covered = (1 - smooth(0.45, 0.75, Math.abs(thing.x - her.x))) * smooth(-0.9, -0.65, north) * (1 - smooth(0.45, 0.75, north));
+  const covered = (1 - smooth(0.45, 0.75, Math.abs(thing.x - her.x))) * smooth(-0.95, -0.7, north) * (1 - smooth(0.25, 0.55, north));
   return smooth(0.25, 0.75, night) * (1 - covered);
 }
 

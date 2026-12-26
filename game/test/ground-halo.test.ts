@@ -185,10 +185,10 @@ describe('the second halo over a tree', () => {
   });
 
   test('walking past a thing by night, the halo passes over and under without a jump', () => {
-    let last = liftShare({ x: her.x - 1.5, y: her.y - 0.3 }, her, 1);
+    let last = liftShare({ x: her.x - 1.5, y: her.y - 0.1 }, her, 1);
     let least = last;
     for (let dx = -1.5; dx <= 1.5; dx += 0.05) {
-      const now = liftShare({ x: her.x + dx, y: her.y - 0.3 }, her, 1);
+      const now = liftShare({ x: her.x + dx, y: her.y - 0.1 }, her, 1);
       expect(Math.abs(now - last)).toBeLessThan(0.3);
       least = Math.min(least, (last = now));
     }
