@@ -3,12 +3,14 @@ import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
 import { FireFile, FireSound } from './fire';
+import { RainSound } from './rain';
 import { hissBuffers, RainHiss } from './rain-hiss';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
 import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
+import { rainAnswer } from '../air';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
@@ -77,6 +79,7 @@ interface AudioGraph {
   /** the valley's one fire: the nearest burning one or the camp's, the louder of the two */
   fire: FireSound;
   hiss: RainHiss;
+  rain: RainSound;
   hearth: FireSound;
   walls: Walls;
   nature: NaturePlayer;
@@ -108,7 +111,7 @@ export interface SoundApi {
   bed(id: BedId, level: number, pan?: number, highs?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
-  /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. */
+  /** Feeds the rain the level of the drops every frame (0..1): the sound then rises and falls with them. */
   rain(level: number, sheltered: boolean): void;
   /** Ends the feed: the day's level (`day`) drives the bed again. */
   rainOff(day: number): void;
@@ -242,6 +245,8 @@ function ensureGraph(): AudioGraph {
     fire: new FireSound(audio, walls.steady, fireFile),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile),
+    // the rain is heard in a house too, through its walls (the owner, 26.12)
+    rain: new RainSound(audio, walls.calls),
     walls,
     nature: new NaturePlayer(audio, ambience, walls.calls),
     analyser,
@@ -295,7 +300,8 @@ function syncRequests(): void {
     appliedAmbience = requestedAmbience;
   }
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
-  audio.beds.setWeather(rainRequest, windRequest, shelterRequest, windStrengthRequest);
+  audio.beds.setWind(windRequest, shelterRequest, windStrengthRequest);
+  audio.rain.day(rainPlayed());
   setFire(audio);
   audio.hiss.set(hissHeard(), hissRequest.pan);
   audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
@@ -456,6 +462,10 @@ function setFire(audio: AudioGraph): void {
   audio.fire.set(level, pan, highs);
 }
 
+/** A muted game plays no rain, so it fetches none. */
+const rainPlayed = (): number => (isMuted ? 0 : rainRequest);
+
+/** `rain`: its strength on the one scale it is drawn by, 0 to the downpour's 1 (rain-scale.ts). */
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
   if (!nature) lightning.reset();
   rainRequest = Math.max(0, Math.min(1, rain));
@@ -463,9 +473,10 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   shelterRequest = sheltered;
   windStrengthRequest = windStrength;
   if (graph && context?.state === 'running') {
-    graph.beds.setWeather(rainRequest, windRequest, sheltered, windStrength);
+    graph.beds.setWind(windRequest, sheltered, windStrength);
+    graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
-    if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+    if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
     graph.ambiencePlayer.hush(graph.nature.wolfNear);
   }
 }
@@ -473,14 +484,14 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
 /** The feed from the drops ends: the bed is the day's level again (`day`), for the next weather call and for a graph built before it. */
 function rainOff(day: number): void {
   rainRequest = Math.max(0, Math.min(1, day));
-  graph?.beds.endRain();
+  graph?.rain.endFeed();
 }
 
 function rain(level: number, sheltered: boolean): void {
   rainRequest = Math.max(0, Math.min(1, level));
   shelterRequest = sheltered;
   if (graph && context?.state === 'running') {
-    graph.beds.setRain(rainRequest, sheltered);
+    graph.rain.feed(rainPlayed());
     graph.walls.set(sheltered);
   }
 }

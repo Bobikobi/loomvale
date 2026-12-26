@@ -224,6 +224,7 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '',
     '- The fire: cut from [fire in fireplace close1](https://freesound.org/people/kyles/sounds/454016/) by kyles - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
     '- The thunder, each cut from its recording: [14May2008ClosestLightningStrike](https://freesound.org/people/csengeri/sounds/53505/) and [thunder20010505](https://freesound.org/people/csengeri/sounds/27074/) by csengeri, [Very close lightning](https://freesound.org/people/JoniHeinonen/sounds/169155/) by JoniHeinonen and [Sharp Clap of Thunder](https://freesound.org/people/lonemonk/sounds/239489/) by lonemonk - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); [Thunder](https://freesound.org/people/Xythe/sounds/37299/) by Xythe, [thunder boom](https://freesound.org/people/cognito%20perceptu/sounds/347855/) by cognito perceptu, [Distant Thunder Clap, Gentle](https://freesound.org/people/mikala_oidua/sounds/347562/) by mikala_oidua and [Distant Thunder](https://freesound.org/people/sarson/sounds/195522/) by sarson - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '- The rain: cut from [Rain In An English Garden](https://freesound.org/people/Leafs67/sounds/379340/) by Leafs67, [Regn som droppar](https://freesound.org/people/Ryding/sounds/96728/) by Ryding and [Heavy rain](https://freesound.org/people/macdaddyno1/sounds/320063/) by macdaddyno1 - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
     '',
   );
   return lines.join('\n');

@@ -346,7 +346,7 @@ interface WorldShape extends Phaser.Scene {
   /** the rain's strength now, 0 on a dry day, in a room or with motion off, and the mark a drop leaves at a world point (world.ts) */
   rainAir(): number;
   /** the level of the drops told to the rain sound each frame, -1 when none fall (world.ts) */
-  hearRain(level: number): void;
+  hearRain(level: number, strength?: number): void;
   rainKindAt(x: number, y: number): import('./rain').Landing | undefined;
   /** the night pool's lights as laid last frame (world.ts) */
   rainLights(): readonly import('./painted-rain').RainLight[];
@@ -5853,7 +5853,8 @@ export class PaintedMount {
     this.rain.step({ time, view, rain: level, windX: this.wind.x, gust, darkness: w.darkness, lights: w.rainLights() });
     // and the rain's sound follows the live intensity of the drops, this frame's value, so the two start and stop together
     // with motion off the drops ease out on a rainy day and the sound is the day's, not theirs (the setting is about what moves, not what is heard)
-    w.hearRain(RICH.motion ? this.rain.heard : -1);
+    if (RICH.motion) w.hearRain(this.rain.heard, this.rain.wet);
+    else w.hearRain(-1);
   }
 
   /** The painted pieces and, after them, the woods' trees by the place they stand in: none of them ever moves, and a swaying one's box holds its widest frame. */
