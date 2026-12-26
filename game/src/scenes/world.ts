@@ -727,7 +727,7 @@ export class WorldScene extends Phaser.Scene {
   private rainNow = -1;
   /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
   private rainHeard = -1;
-  private rainDrops = -1;
+  private rainStrength = -1;
   private rainHeardAt = -1e9;
   /** the ambience bed the player's region card asks now; unset so the next shade asks again */
   private bedNow: string | undefined;
@@ -4314,7 +4314,7 @@ export class WorldScene extends Phaser.Scene {
    */
   hearRain(level: number, strength = level): void {
     this.rainHeard = level;
-    this.rainDrops = strength;
+    this.rainStrength = strength;
     this.rainHeardAt = this.time.now;
     if (level >= 0) sound.rain(strength, this.room !== undefined);
     else sound.rainOff(this.rainNow);
@@ -4506,7 +4506,7 @@ export class WorldScene extends Phaser.Scene {
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainDrops : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       this.showSignatures(s);
       this.hearPlace(s);
     }
