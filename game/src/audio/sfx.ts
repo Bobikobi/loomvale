@@ -6,6 +6,8 @@ export const SFX_IDS = [
   'hammer', 'sizzle', 'coin', 'pickup', 'ui', 'back', 'miss', 'good', 'perfect',
   'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'wings', 'plop',
   'journal', 'howl', 'snarl', 'latch', 'bag',
+  // recordings (recorded.ts); the made sound here stands in until the file has come
+  'axe', 'branch', 'shovel', 'treebreak', 'treehit',
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
@@ -29,6 +31,10 @@ const BASE_GAIN: Partial<Record<SfxId, number>> = {
   snap: 0.55,
   douse: 0.55,
   sizzle: 0.55,
+  axe: 0.6,
+  branch: 0.9,
+  shovel: 0.7,
+  treebreak: 0.9,
 };
 
 /** Build and start one effect, returning its audible duration in seconds. */
@@ -55,13 +61,18 @@ export function playSfx(
 
   switch (id) {
     case 'strike': return strike(context, output, when, detune);
-    case 'crack': return crack(context, output, when, detune);
+    case 'crack':
+    case 'branch':
+    case 'treebreak': return crack(context, output, when, detune);
     case 'snap': return snap(context, output, when);
     case 'tug': return tug(context, output, when, detune);
     case 'rustle': return rustle(context, output, when);
     case 'pluck': return pluck(context, output, when, detune);
-    case 'dig': return dig(context, output, when, detune);
-    case 'thud': return thud(context, output, when, detune);
+    case 'dig':
+    case 'shovel': return dig(context, output, when, detune);
+    case 'thud':
+    case 'axe':
+    case 'treehit': return thud(context, output, when, detune);
     case 'hammer': return hammer(context, output, when, detune);
     case 'sizzle': return sizzle(context, output, when);
     case 'douse': return douse(context, output, when);
