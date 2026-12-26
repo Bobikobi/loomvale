@@ -1158,31 +1158,42 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const logs0 = await me.bag('core/log');
     await me.walkTo({ x: oak.x, y: oak.y, w: 1, h: 1 }, oak.id);
     await me.expectPrompt(/^Fell tree/, oak.id);
+    // the tree is down in three seconds and a loaded machine spends more than that on one step (3.5 s on a rented card, 25.12). So from the frame the bag
+    // shows the first log, the game's own clock stands until she is away: the next unit cannot end however long the step takes. The walk runs on the frame's time, not this clock.
+    await page.eval(`(() => {
+      const s = window.__game.session;
+      const advance = s.advance;
+      s.advance = (dt) => { if ((s.shown.player.bag['core/log'] ?? 0) <= ${logs0}) advance.call(s, dt); };
+      window.__e2eClockOn = () => { s.advance = advance; };
+    })()`);
     await me.a();
-    const pressed = Date.now();
     await me.expectWorking('the first swings');
-    // a step away: the work stops, what was cut stays, the tree stands for the rest. The step goes out as the first log lands (`shown`: the state already books a log while it is
-    // still being cut, and a step takes that one back), with no fixed wait, picture or level-up window before it: the tree is down in three seconds
-    await page.waitFor(`(window.__game.session.shown.player.bag['core/log'] ?? 0) > ${logs0}`, 'the first log to land', 3000, false);
+    // a step away: the work stops, what was cut stays, the tree stands for the rest
+    await page.waitFor(`(window.__game.session.shown.player.bag['core/log'] ?? 0) > ${logs0}`, 'the first log to land', 10_000, false);
     const facing = (await me.state()).facing;
     const away = [OPPOSITE[facing], ...(Object.keys(VEC) as Dir[]).filter((d) => d !== facing && d !== OPPOSITE[facing])];
     let left = false;
     for (const d of away) {
       const here = (await me.state()).pos;
       const open = await page.eval<boolean>(`__game.world.canWalk(__game.session, ${here[0] + VEC[d][0]}, ${here[1] + VEC[d][1]})`);
-      if (open && (await me.step(d, true))) {
+      // work that a step does not stop holds the body, so the step itself times out: say what is wrong, not where the walk stuck
+      const moved = open && (await me.step(d, true).catch(async (e: Error) => {
+        throw (await page.eval<boolean>('__e2e.working()')) ? new Error('the work went on after a step away', { cause: e }) : e;
+      }));
+      if (moved) {
         left = true;
         break;
       }
     }
-    if (!left) throw new Error('no free tile to step away to from the tree');
-    const awayMs = Date.now() - pressed;
     if (await page.eval<boolean>('__e2e.working()')) throw new Error('the work went on after a step away');
+    if (!left) throw new Error('no free tile to step away to from the tree');
+    const heldAt = await page.eval<number>('(window.__e2eClockOn(), window.__game.session.tick)');
     await me.snap('stepped-away');
     // what was cut before the step stays in the bag (the tree is not given in one lump), and the tree is not all down
     const kept = (await me.bag('core/log')) - logs0;
-    if (kept < 1 || kept >= 3) throw new Error(`a step away left ${kept} logs of a tree that holds 3: she stood a tile away ${awayMs} ms after the press; a log lands about each second`);
-    await sleep(1500);
+    if (kept < 1 || kept >= 3) throw new Error(`a step away left ${kept} logs of a tree that holds 3`);
+    // longer than a unit of the tree, in the game's own time
+    await page.waitFor(`window.__game.session.tick >= ${heldAt + 1500}`, 'the clock to run on after the step', 30_000, false);
     if ((await me.bag('core/log')) - logs0 !== kept) throw new Error('logs kept coming after a step away');
     if (!(await page.eval<{ id: string; ready: boolean }[]>('__e2e.nodes("core/oak-trees")')).find((n) => n.ready && n.id === oak.id)) throw new Error('the tree is not ready after a step away');
     log(`a step away stopped the felling: ${kept} logs kept, the tree still standing`);
