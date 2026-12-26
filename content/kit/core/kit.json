@@ -883,8 +883,8 @@
           "bark"
         ],
         "source": {
-          "spec": "tools/kit-gen/angle-ref.json",
-          "manifest": "tools/kit-gen/angle-ref.manifest.jsonl:2"
+          "spec": "tools/kit-gen/pit-in-the-ground.json",
+          "manifest": "tools/kit-gen/pit-in-the-ground.manifest.jsonl:1"
         },
         "scale": 0.34
       },

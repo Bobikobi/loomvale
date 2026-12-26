@@ -1,0 +1,14 @@
+{
+  "note": "The pit as a part of the ground (the owner, 26.12.2026). Drawn into a crop of our own painted ground at 23,11, then cut out by what differs from that ground; no outside picture. outline is false because a hole in the ground is not a thing standing on it: a line round it makes it a ring laid on the grass.",
+  "entries": [
+    {
+      "name": "hazard_pit",
+      "what": "a hole where the turf has fallen in",
+      "seen": "a ragged dark hole in the grass, a short wall of broken earth on its far side, none on its near side, two broken stones and a few crumbs at the edge",
+      "confirmed_by": "the manager, order of 26.12.2026",
+      "palette": "fits",
+      "outline": false,
+      "grid": "64x64"
+    }
+  ]
+}
