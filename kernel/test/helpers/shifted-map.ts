@@ -49,6 +49,10 @@ export function shiftedMap(world: Bundle, by: { dx: number; dy: number }, earlie
     for (const tile of row.route ?? []) moveTile(tile);
   }
   for (const rows of [map.stones?.spots, map.retired_fires, map.moved_nodes, map.moved_props, map.moved_stones, map.regions]) for (const row of rows ?? []) move(row);
+  for (const row of map.moved_people ?? []) {
+    move(row);
+    if (row.door) moveTile(row.door);
+  }
   if (map.plan) {
     for (const region of map.plan.regions ?? []) for (const cell of region.cells) moveTile(cell);
     for (const path of map.plan.paths ?? []) for (const tile of path.via) moveTile(tile);
