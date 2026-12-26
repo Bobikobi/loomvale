@@ -28,5 +28,12 @@ treebreak.mp3 and treehit.mp3: a tree that falls, built from several recordings,
   a trunk split by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354097/ , 354098/ and 354104/ , and boughs that break, 354099/
   a crack by Diramus, https://freesound.org/people/Diramus/sounds/351422/
   a heavy fall on the ground, "dogfall01.wav" by KFerentchak, https://freesound.org/people/KFerentchak/sounds/235929/
+latch.mp3: "DoorClose.wav" by Hotlavaman, https://freesound.org/people/Hotlavaman/sounds/108671/
+  "Door open and close interior x3" by peridactyloptrix, https://freesound.org/people/peridactyloptrix/sounds/195849/
+  "small_door_open_close.wav" by j1987, https://freesound.org/people/j1987/sounds/72676/
+  "Creak 12.wav" by jameswrowles, https://freesound.org/people/jameswrowles/sounds/323553/
+  "Door opening and closing with creaking - Tascam DR1 Stereo.wav" by evsecrets, https://freesound.org/people/evsecrets/sounds/337153/
+bag.mp3: "clothes into rucksack and zip up 001.WAV" and "002.WAV" by uwesoundboiz, https://freesound.org/people/uwesoundboiz/sounds/60380/ and 60381/
+cloth.mp3: "Vårjacka.wav" and "Skinnjacka.wav" by Ryding, https://freesound.org/people/Ryding/sounds/97171/ and 97167/
 
 CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/

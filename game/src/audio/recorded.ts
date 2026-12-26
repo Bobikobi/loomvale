@@ -15,6 +15,12 @@ export const RECORDED = {
   treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },
   /** the trunk lands: its hit is a hundredth of a second into the take, its boughs follow; the take of the same number as the break before it */
   treehit: { file: 'sounds/treehit.mp3', gain: 0.4275, pace: 0.05, takes: [[0.1, 1.809], [2.05, 1.516], [3.7, 2]] },
+  /** clothes pushed into a full bag */
+  bag: { file: 'sounds/bag.mp3', gain: 0.1962, pace: 0.05, takes: [[0.1, 1.2], [1.45, 0.976], [2.55, 1.204], [3.9, 1.147]] },
+  /** a piece of clothing goes on or comes off */
+  cloth: { file: 'sounds/cloth.mp3', gain: 0.2013, pace: 0.05, takes: [[0.1, 1.2], [1.45, 1.199], [2.75, 1.135]] },
+  /** a house door: three that shut, and two that creak on their way */
+  latch: { file: 'sounds/latch.mp3', gain: 0.2677, pace: 0.04, takes: [[0.1, 0.7], [0.9, 0.89], [1.9, 0.854], [2.9, 3.179], [6.2, 3.974]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);

@@ -71,7 +71,7 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
  * Effects that belong to the one who caused them: a coin, a pickup, a page of the journal, a press. Another
  * player's are never heard (CR-113): their chop is in the world, their purse is not.
  */
-export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag']);
+export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'cloth']);
 
 /** Inside this many tiles a cause is heard whole. */
 export const NEAR_TILES = 4;

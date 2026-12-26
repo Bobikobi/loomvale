@@ -7766,6 +7766,7 @@ export class WorldScene extends Phaser.Scene {
     if (label !== this.prompt) {
       this.prompt = label;
       app.ui.setPrompt(label);
+      if (t && this.doors.has(key(...t.tile))) sound.near('latch');
     }
     this.drawRings(s, t);
   }

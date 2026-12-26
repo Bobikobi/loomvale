@@ -44,7 +44,8 @@ test.each(KINDS)('%s: its takes lie apart inside its file, and its source is nam
   const { size } = statSync(at(file));
   // 64 kbit a second
   expect((size * 8) / 64_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.05);
-  expect(size).toBeLessThan(50_000);
+  // two of the doors creak for three and four seconds
+  expect(size).toBeLessThan(id === 'latch' ? 85_000 : 50_000);
   expect(readFileSync(at('sounds/LICENSE.txt'), 'utf8')).toContain(file.slice('sounds/'.length));
 });
 

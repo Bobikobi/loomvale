@@ -7,7 +7,7 @@ export const SFX_IDS = [
   'step', 'whisper', 'bell', 'click', 'voice', 'growl', 'safe', 'wings', 'plop',
   'journal', 'howl', 'snarl', 'latch', 'bag',
   // recordings (recorded.ts); the made sound here stands in until the file has come
-  'axe', 'branch', 'shovel', 'treebreak', 'treehit',
+  'axe', 'branch', 'shovel', 'treebreak', 'treehit', 'cloth',
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
@@ -35,6 +35,7 @@ const BASE_GAIN: Partial<Record<SfxId, number>> = {
   branch: 0.9,
   shovel: 0.7,
   treebreak: 0.9,
+  cloth: 0.5,
 };
 
 /** Build and start one effect, returning its audible duration in seconds. */
@@ -96,7 +97,8 @@ export function playSfx(
     case 'wings': return wings(context, output, when);
     case 'plop': return plop(context, output, when, detune);
     case 'latch': return latch(context, output, when, detune);
-    case 'bag': return bagRustle(context, output, when);
+    case 'bag':
+    case 'cloth': return bagRustle(context, output, when);
   }
 }
 

@@ -139,7 +139,7 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 **A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
-**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): five grounds, the axe, a breaking branch, a falling tree and the shovel, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: a ground at the first step on it, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins. Until it has come the sound made by code stands in. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops. A step in water, a log's drop and the splitting stone are still made by code.
+**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): five grounds, the axe, a breaking branch, a falling tree, the shovel, a house door, clothes and a full bag, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: a ground at the first step on it, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins, a door when its label shows, clothes and the bag when the gear window opens. Until it has come the sound made by code stands in. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops. A step in water, a log's drop and the splitting stone are still made by code.
 
 ### 1.5 The moments that had none (22.12)
 
@@ -147,10 +147,11 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 |---|---|---|
 | Gear, Skills, Journal, Map or Settings opens; a tab changes; a button or a race card of the title | `ui` | gain 0.3 |
 | One of those windows closes | `back` | gain 0.3 |
-| A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
+| A house door, in and out | `latch`, five recordings of a door (26.12) in place of `step` | as approved |
 | A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
 | The float goes under | `tug`, then the catch's `plop` | whole |
-| The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
+| The bag becomes full, or something finds no room in it | `bag`, four recordings of clothes going into a bag (26.12) in place of `back`; once per filling, never at a step | as approved |
+| She puts a piece of clothing on or takes one off | `cloth`, three recordings of a jacket (26.12); a jewel and what a hand holds are silent | as approved |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
 
