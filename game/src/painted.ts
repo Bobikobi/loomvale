@@ -1235,7 +1235,7 @@ export class PaintedMount {
   private haloCut?: Phaser.GameObjects.Sprite;
   /** the preview: the valley stays the start and a way is cut from its east lane into the scene (`link`), and the first minute is the device's own (`clock=device`) */
   readonly link: boolean;
-  /** the valley as the painted land (V5, private #44, `base=1`): the bundle's own map IS the scene's cells with one ring round them, so the scene sits at tile (1, 1) and nothing is glued on; the session starts where the content says */
+  /** the valley as the painted land (V5, private #44, `base=1`): the bundle's own map holds the scene's cells with one ring round them and reserved shut rows above; nothing is glued on; the session starts where the content says */
   readonly baseMode: boolean;
   /** the land's pictures fetched from the moment the scene was read (early-fetch.ts); the boot scene adds them as textures */
   readonly early = new EarlyImages(BROWSER_EARLY);

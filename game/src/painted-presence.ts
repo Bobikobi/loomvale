@@ -1,5 +1,6 @@
 // What a query asks of the painted mount's presence options; no engine import, so a test can read it (painted.ts re-exports both).
 import { type GroundCircleLook, circleOf } from './ground-circle';
+import { PAINTED_TOP_ROWS } from './map-shift';
 
 /** The query of the private preview: the block the private block builder made (the private preview puts its scene folder at painted/preview-block), the way out of the valley, the device's hour, the phone camera `zoom=auto` (the engine's own default stays the fixed 3 until the owner rules), (the page's own query comes first and wins: URLSearchParams.get reads the first). */
 export const PREVIEW_QUERY = '?painted=preview-block&link=1&clock=device&seethrough=1&zoom=auto';
@@ -27,8 +28,8 @@ export function zoomOf(search: string): { auto: boolean; value: number } {
   return { auto: false, value: Number.isFinite(n) && n > 0 ? n : 0 };
 }
 
-/** The valley as the painted land (`base=1`): the map is the content's own, one ring round the scene's cells, so the scene lies at tile (1, 1). A map of another size is refused. */
+/** The valley as the painted land (`base=1`): one ring surrounds the scene, below the reserved shut rows. A map of another size is refused. */
 export function baseOf<M extends { width: number; ground: readonly string[] }>(raw: M, scene: { cols: number; rows: number }): { map: M; x0: number; y0: number } {
-  if (raw.width !== scene.cols + 2 || raw.ground.length !== scene.rows + 2) throw new Error(`painted base: the map is ${raw.width} x ${raw.ground.length}, the scene ${scene.cols} x ${scene.rows} needs ${scene.cols + 2} x ${scene.rows + 2}`);
-  return { map: raw, x0: 1, y0: 1 };
+  if (raw.width !== scene.cols + 2 || raw.ground.length !== scene.rows + 2 + PAINTED_TOP_ROWS) throw new Error(`painted base: the map is ${raw.width} x ${raw.ground.length}, the scene ${scene.cols} x ${scene.rows} needs ${scene.cols + 2} x ${scene.rows + 2 + PAINTED_TOP_ROWS}`);
+  return { map: raw, x0: 1, y0: 1 + PAINTED_TOP_ROWS };
 }

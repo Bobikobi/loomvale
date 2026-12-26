@@ -41,6 +41,7 @@ import { LEGACY_SAVE_KEY, REVIEW_KEY, SAVE_KEY } from './config';
 import type { ActResult, Facing, GameSession, LogEntry, SessionEvents } from './session-surface';
 import { s1 } from './net/s1';
 import { STALL_SLOT, canPlaceStall, chunkKey, slotContent } from './places';
+import { paintedTopRows } from './map-shift';
 import { STEP_ENDS } from './work';
 
 /**
@@ -188,7 +189,9 @@ export class Session implements GameSession {
    */
   seeAt(): void {
     const [x, y] = this.pos;
-    this.seenChunks.add(chunkKey(x, y));
+    // Saved chunk keys are counted from the painted land, so reserved rows do
+    // not make an old save reveal a different 8 x 8 square.
+    this.seenChunks.add(chunkKey(x, y, paintedTopRows(this.bundle.map)));
     for (const slot of this.bundle.map.slots) if (inRect(x, y, slot)) this.seen.add(slot.id);
   }
 

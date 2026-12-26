@@ -68,8 +68,8 @@ export interface MapPlace {
   stall: boolean;
 }
 
-export function chunkKey(x: number, y: number): string {
-  return `${Math.floor(x / MAP_CHUNK)},${Math.floor(y / MAP_CHUNK)}`;
+export function chunkKey(x: number, y: number, topRows = 0): string {
+  return `${Math.floor(x / MAP_CHUNK)},${Math.floor((y - topRows) / MAP_CHUNK)}`;
 }
 
 /**

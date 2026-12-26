@@ -15,6 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Bundle } from '@game/kernel';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import { type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
@@ -119,8 +120,8 @@ export function shelterTrees(land: WildGround, pieces: readonly Cover[], covers:
 
 const read = <T>(repo: string, file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
 
-/** The map's tile of a tree: the land lies at (1, 1), as `footOf` has it. */
-const tileOf = (t: ShelterTree): string => t.cell.map((v) => v + 1).join(',');
+/** The map's tile of a tree: the land lies below the reserved rows, as `footOf` has it. */
+const tileOf = (t: ShelterTree): string => `${t.cell[0] + 1},${t.cell[1] + 1 + PAINTED_TOP_ROWS}`;
 
 /** Every row of the file stands as it was read: from the shapes of today, before the props and nodes of today. */
 export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
