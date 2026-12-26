@@ -3,3 +3,36 @@ fire.mp3: a burning fire
 Cut from "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/
 Released under the Creative Commons Zero 1.0 public domain dedication:
 https://creativecommons.org/publicdomain/zero/1.0/
+
+The files below are takes cut from the named recordings, faded and their levels set. CC0 1.0 unless said otherwise.
+
+step-stone.mp3: "paving_17c_boots_run.wav" by sturmankin, https://freesound.org/people/sturmankin/sounds/273116/
+step-earth.mp3: "soil_17c_boots_run.wav" by sturmankin, https://freesound.org/people/sturmankin/sounds/278930/
+step-grass.mp3: "grass footsteps fast.mp3" by DSOADigital, https://freesound.org/people/DSOADigital/sounds/362249/
+step-wood.mp3: "Footsteps On Wood" by JordanWoodland, https://freesound.org/people/JordanWoodland/sounds/407450/
+step-leaves.mp3: "feet in the leaves" by 13F_Panska_Petruzelova_Anna, https://freesound.org/people/13F_Panska_Petruzelova_Anna/sounds/379175/
+  "CrunchingThroughLeaves.wav" by ahill86, https://freesound.org/people/ahill86/sounds/207125/
+  "Walking through leaves" by markbolden, https://freesound.org/people/markbolden/sounds/421791/
+axe.mp3: "woodcutter.wav" by vikend_ratnik, https://freesound.org/people/vikend_ratnik/sounds/265035/
+  "Chopping wood.wav" by 14FPanskaSilovsky_Petr, https://freesound.org/people/14FPanskaSilovsky_Petr/sounds/419928/
+  "Axe Chopping.wav" by yadronoff, https://freesound.org/people/yadronoff/sounds/320376/ - CC BY 3.0
+  "Chopping Wood 01" by Jagadamba, https://freesound.org/people/Jagadamba/sounds/258040/ - CC BY 3.0
+branch.mp3: "pile of boughs and branches breaks, close up, H6.wav" by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354099/
+  "wood breaking.aiff" by SoundCollectah, https://freesound.org/people/SoundCollectah/sounds/109359/
+  "Crack of branch 3.wav" and "Crack_of_branch.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/164472/ and 144890/
+  "Tree Branch breaking_1.wav" by speedygonzo, https://freesound.org/people/speedygonzo/sounds/257652/ - CC BY 3.0
+shovel.mp3: built from two recordings, not one recording of a shovel: a thump on soil by kessir, https://freesound.org/people/kessir/sounds/386007/
+  and steps on gravel and dirt by monte32, https://freesound.org/people/monte32/sounds/353799/
+treebreak.mp3: a tree that breaks and creaks, built from several recordings, not one recording of a tree:
+  "tree_creak_06.wav" by Department64, https://freesound.org/people/Department64/sounds/95264/
+  a trunk and boughs that split, by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354097/ , 354098/ and 354104/
+  a crack by Diramus, https://freesound.org/people/Diramus/sounds/351422/
+treehit.mp3: a tree that lands, built from several recordings, a heavy pole dropped on grass over a tree that falls:
+  "Thud-dry.wav" by juskiddink, https://freesound.org/people/juskiddink/sounds/108617/ - CC BY 3.0
+  "Falling logs 01" by Jagadamba, https://freesound.org/people/Jagadamba/sounds/258042/ - CC BY 3.0
+  "R22-44-Tree Falls and Hits Ground" and "R22-33-Tree Falls and Hits Ground", https://archive.org/details/Red_Library_Nature_Rain
+  "R16-01-Structure Falling", https://archive.org/details/Red_Library_Crashes
+  "G26-24-Tree Crashes", https://archive.org/details/GOLD_TAPE_26_Crashes
+  (these four: USC Sound Effect Archive, maker unknown, CC0 1.0 as the archive declares)
+
+CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
