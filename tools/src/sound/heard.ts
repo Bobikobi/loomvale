@@ -2,6 +2,8 @@
  * What the game really plays for each drawn kind, read from the code and the content, so `pnpm check` can refuse an answer nothing plays.
  * Two sources: data (a node's work, a map fire, a bowl of fire, the ground under a step) and call sites, the lines of the game that play a
  * sound for one thing, each found again by its text. A voice switched off in `steady-on.ts` is not heard.
+ * A sound of a place (a fire, a creak) is also to be asked for its distance row once `game/src/audio/distance.ts` is in the game (#2126): that
+ * question belongs here, beside the word that answers for the thing.
  *
  * What this cannot see: that the line still runs, that the sound reaches the ear (gain, distance, a muted place), that it sounds like the
  * thing, and a call site that plays for another thing than the one it names.
