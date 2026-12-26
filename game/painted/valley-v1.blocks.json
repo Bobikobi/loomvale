@@ -150,6 +150,14 @@
       "pts": [[1510, 527], [1518, 527]]
     },
     {
+      "id": "ruin-block-loose",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 6,
+      "why": "The loose block in the grass by the hall's east wall (x1755-1771, y630-647).",
+      "pts": [[1760, 643], [1766, 643]]
+    },
+    {
       "id": "ruin-corner-se",
       "kind": "ruin wall",
       "height": 16,
