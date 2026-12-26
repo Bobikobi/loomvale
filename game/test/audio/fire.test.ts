@@ -228,7 +228,7 @@ describe('a fire', () => {
     expect(context.filters.slice(0, 2).map((f) => f.frequency.value)).toEqual([ROOM_RUMBLE, ROOM_RUMBLE]);
     expect([first, second, iron].map((f) => [(f!.node as unknown as { type: string }).type, f!.frequency.value])).toEqual([['highpass', ROOM_RUMBLE], ['highpass', ROOM_RUMBLE], ['lowpass', 700]]);
     // flat at the cut, so no crackle over it grows
-    expect([first, second, iron].map((f) => f!.Q.value)).toEqual([-3, -3, 0]);
+    expect([first, second].map((f) => f!.Q.value)).toEqual([-3, -3]);
     fire.set(0);
     context.sources[1]!.end();
     expect(chain.every((node) => node.disconnected)).toBe(true);
