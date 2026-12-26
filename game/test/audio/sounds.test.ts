@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { SteadySound } from '../../src/audio/steady-on';
-import { listen, verdict, type Heard } from './ear';
+import { BARS, listen, verdict, type Heard } from './ear';
 import { Offline } from './offline';
 
 const RATE = 44_100;
@@ -87,8 +87,7 @@ async function sounds(): Promise<Sound[]> {
     { name: 'sign creak', seconds: 1, gain: AMBIENT, build: (context, out) => new SignCreak(context, out).play(1, 0, 0) },
     { name: 'wolf near: twigs and pads', seconds: 12, skip: 2, gain: AMBIENT, build: bed((b) => b.set('prowl', 1)) },
     steady('river', 'river', bed((b) => b.set('stream', 1))),
-    steady('rain', 'rain', bed((b) => b.setWeather(1, 0, false))),
-    steady('strong wind', 'wind', bed((b) => b.setWeather(0, 1, false, 1.2))),
+    steady('strong wind', 'wind', bed((b) => b.setWind(1, false, 1.2))),
     steady('rain on a fire', 'rainOnFire', (context, out) => new RainHiss(context, out, hissBuffers, 0.5).set(1)),
     steady('breath of a wolf', 'wolfBreath', bed((b) => b.set('prowl', 1))),
   ];
@@ -128,6 +127,13 @@ test('it fails on what the owner heard: the river, the rain, the wind, the hum o
     for (const f of hz) { const o = context.createOscillator(); o.setPeriodicWave(wavePeriodic(context)); o.frequency.value = f; o.connect(level); o.start(); }
   };
   const old: Sound[] = [
+    { name: 'rain made by code, to 26.12', seconds: 6, gain: AMBIENT, build: (context, out) => {
+      const [body, top] = [context.createBiquadFilter(), context.createBiquadFilter()];
+      body.type = 'highpass'; body.frequency.value = 450;
+      top.type = 'lowpass'; top.frequency.value = 3_800;
+      const source = context.createBufferSource();
+      source.buffer = noiseBuffer(context); source.loop = true; source.connect(body).connect(top).connect(out); source.start();
+    } },
     { name: 'hum of the night, to 26.12', seconds: 6, gain: AMBIENT, build: (context, out) => tones(context, out, [55, 55.4], 0.25) },
     { name: 'hum of the ruins, to 26.12', seconds: 6, gain: AMBIENT, build: (context, out) => {
       tones(context, out, [41, 43.5], 0.3);
@@ -139,18 +145,22 @@ test('it fails on what the owner heard: the river, the rain, the wind, the hum o
   ];
   const rows: string[] = [];
   const passed: string[] = [];
+  const rained: string[] = [];
   for (const sound of [...(await sounds()).filter((s) => s.steady), ...old]) {
     const h = listen(render(sound), RATE);
     rows.push(line(sound.name, h));
     if (verdict(h).mark === 'GOOD') passed.push(sound.name);
+    if (verdict(h, BARS.rainLife).mark === 'GOOD') rained.push(sound.name);
   }
   console.info(rows.join('\n'));
+  // the rain's own lower bar still refuses the water made by code
+  for (const name of ['rain made by code, to 26.12', 'rain on a fire', 'river']) expect(rained, name).not.toContain(name);
   // a wolf's breath swells and sinks, so it is not still: it is off as noise by the owner's word, not by these numbers
   expect(passed).toEqual(['breath of a wolf']);
 });
 
-/** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts). */
-const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'rain-hiss.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'voices.ts'];
+/** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts), and the fire's and the rain's, which are recordings the owner has heard. */
+const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'rain-hiss.ts', 'rain.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'voices.ts'];
 
 test('every place bed is in the list above', async () => {
   const { BED_IDS } = await import('../../src/audio/beds');
@@ -163,4 +173,15 @@ test('a sound made in a new file is not missed: it comes into the list above fir
     .filter((file) => file.endsWith('.ts') && !file.startsWith('play3d') && /createOscillator|createBufferSource/.test(readFileSync(root + file, 'utf8')))
     .map((file) => file.replace(/^audio\//, '')).sort();
   expect(makers).toEqual(MAKERS);
+});
+
+test.each(['light', 'stormy', 'heavy'])('the %s rain passes by the rain\'s own bar', (name) => {
+  // six seconds of the rain, 16 kHz, 16 bit, cut from the loop with no fades
+  const file = readFileSync(fileURLToPath(new URL(`./fixtures/rain-${name}.wav`, import.meta.url)));
+  const rate = file.readUInt32LE(24);
+  const data = file.indexOf('data') + 8;
+  const samples = Float32Array.from({ length: (file.length - data) >> 1 }, (_, i) => file.readInt16LE(data + 2 * i) / 32_768);
+  const h = listen(samples, rate);
+  console.info(line(`the ${name} rain`, h));
+  expect(verdict(h, BARS.rainLife).mark).toBe('GOOD');
 });
