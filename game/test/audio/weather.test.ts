@@ -251,7 +251,8 @@ test('the rain is the recording for its strength, follows the drops, and is hear
   sound.weather(0.5, 0, false);
   const voice = context.gains.at(-1)!;
   expect(context.sources.at(-1)!.loop).toBe(true);
-  const calls = voice.outputs[0] as FakeGain;
+  // first the way that gives way under a near blow (thunder.ts), then the walls
+  const calls = (voice.outputs[0] as FakeGain).outputs[0] as FakeGain;
   expect((calls.outputs[0] as FakeFilter).outputs).toEqual(windOut.outputs);
   // the drops ease off: the day's level, asked every 250 ms, does not pull the sound back up
   context.currentTime += 5;

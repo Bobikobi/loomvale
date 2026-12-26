@@ -179,7 +179,7 @@ import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
 import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
-import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
+import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
@@ -4014,8 +4014,9 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     if (info?.stride) {
-      this.strides((info.stride.travel_mpx * (info.frames - 1)) / 1000, 0);
-      return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
+      const travel = info.stride.travel_mpx / 1000;
+      this.strides(travel * (info.frames - 1), poseAhead(travel, this.paceMs));
+      return this.faceFrame(undefined, poseFrame(this.body.walked, travel, info.frames, this.paceMs));
     }
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
@@ -7631,13 +7632,13 @@ export class WorldScene extends Phaser.Scene {
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
     // the axe and the pick are heard by the animals near them; a trowel and a hand are not
     if ((w.kind === 'fell' || w.kind === 'mine') && this.session) this.wild?.blow([inst.x, inst.y], this.session.tick);
-    // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
+    // one sound per blow (SOUND.md section 1.3)
     if (w.kind === 'fell') {
       sound.sfx('axe', { heard });
       this.burst('fx-chip', x, y, 6);
       if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
-      // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
+      // past the middle the crack is the blow, as the stone starts to give, more chips each time
       if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.2 + 0.4 * progress });
       else sound.sfx('strike', { heard, gain: BLOW_GAIN.strike });
       this.burst('fx-dust', x, y, 5);
@@ -7690,9 +7691,14 @@ export class WorldScene extends Phaser.Scene {
     const y = (inst.y + 0.9) * T;
     // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
     const tree = this.isTree(id);
-    sound.sfx(tree ? 'treebreak' : 'branch', { heard: this.heardAt(x, y, 'self', 'fall') });
+    const heard = this.heardAt(x, y, 'self', 'fall');
+    if (tree) sound.sfx('treebreak', { heard });
+    else sound.sfx('branch', { heard });
     const land = (): void => {
-      sound.sfx(tree ? 'treehit' : 'thud', { heard: this.heardAt(x, y, 'self', 'fall') });
+      // asked again: she may have walked on while it fell
+      const landed = { heard: this.heardAt(x, y, 'self', 'fall') };
+      if (tree) sound.sfx('treehit', landed);
+      else sound.sfx('thud', landed);
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
@@ -7934,8 +7940,9 @@ export class WorldScene extends Phaser.Scene {
     const cycle = this.b.sprites[this.playerFrame(s.facing, 'walk', this.lookOf(s)).key]?.frames;
     if (moving && walk && cycle && poses > 0) {
       // one stride of the walk is one cycle of the carry, however many poses each has
-      frame = poseFrame(this.body.walked, (walk.travel_mpx * (cycle - 1)) / poses / 1000, found.frames, this.paceMs);
-      this.strides((walk.travel_mpx * (cycle - 1)) / 1000, 0);
+      const round = (walk.travel_mpx * (cycle - 1)) / 1000;
+      frame = poseFrame(this.body.walked, round / poses, found.frames, this.paceMs);
+      this.strides(round, poseAhead(round / poses, this.paceMs));
     }
     this.showPlayer(found.key, frame, found.flip);
     return true;

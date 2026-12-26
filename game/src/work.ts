@@ -167,6 +167,11 @@ export function poseFrame(walked: number, travel: number, frames: number, stepMs
   return (Math.floor(Math.max(0, walked) / (travel * every) + 0.5) * every) % poses;
 }
 
+/** How far, in art pixels, `poseFrame` shows its poses ahead of the distance walked: half the way between two shown. */
+export function poseAhead(travel: number, stepMs?: number): number {
+  return (travel * poseEvery(travel, stepMs)) / 2;
+}
+
 /** The frame of a body at rest: the last of a stride sheet, `fallback` for a time-based one. */
 export function standingFrame(info: StrideInfo | undefined, fallback: number): number {
   return info?.stride ? info.frames - 1 : fallback;
