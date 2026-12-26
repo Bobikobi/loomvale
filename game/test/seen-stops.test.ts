@@ -178,9 +178,9 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     }
   }
   const at = (id: string): number => { const [x, y] = id.split(',').map(Number); return y! * 1000 + x!; };
-  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free };
+  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free, why: (x: number, y: number) => ({ box: boxFree(x, y, open, []), discs: by(x, y).filter((d) => Math.hypot(d.x - x, d.y - y) < 26).map((d) => [Math.round(d.x), Math.round(d.y), Math.round(d.r * 10) / 10]) }) } as never;
 }
-let ground: ReturnType<typeof walked>;
+let ground: ReturnType<typeof walked> & { why?: (x: number, y: number) => unknown };
 beforeAll(() => { ground = walked(); }, 240_000);
 
 test('no shut tile stops a walk on bare ground but the ones named, and that list only shrinks', () => {
@@ -200,4 +200,19 @@ test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j i
   let gone = 0;
   while (gone <= far && ground.free(x + dx * (gone + 2), y + dy * (gone + 2))) gone += 2;
   expect(gone).toBeGreaterThanOrEqual(far);
+});
+
+test('probe of the three passages', () => {
+  const out: string[] = [];
+  const line = (x: number, y: number, dx: number, dy: number, most = 90): void => {
+    let n = 0; while (n < most && ground.free(x + dx * (n + 2), y + dy * (n + 2))) n += 2;
+    const [ex, ey] = [x + dx * n, y + dy * n];
+    out.push(`${x},${y} ${ground.reached(Math.round(x / 4) * 4, Math.round(y / 4) * 4) ? 'reached' : 'NOT'} way ${dx},${dy}: ${n} px, to ${ex},${ey}${n < most ? ' stopped by ' + JSON.stringify(ground.why!(ex + dx * 2, ey + dy * 2)) : ''}`);
+  };
+  for (let x = 2112; x <= 2176; x += 6) line(x, 1190, 0, -1);
+  line(2124, 1160, 0, -1); line(2124, 1160, -1, 0); line(2124, 1160, 1, 0);
+  for (let x = 2180; x <= 2240; x += 6) line(x, 1256, 0, -1);
+  line(2225, 1223, 0, -1); line(2225, 1223, -1, 0); line(2225, 1223, 1, 0);
+  for (let x = 846; x <= 890; x += 8) line(x, 580, 0, 1);
+  console.log('PROBE\n' + out.join('\n'));
 });
