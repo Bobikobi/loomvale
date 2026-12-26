@@ -153,6 +153,7 @@ import { passageAt } from '../sea';
 import { BIRDS, CUE_LOOK, cueGain } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
+import { Blooms } from '../bloom';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -788,6 +789,7 @@ export class WorldScene extends Phaser.Scene {
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
+  private blooms!: Blooms;
   private empty: Slot[] = [];
   private eyeSpots: [number, number][] = [];
   private eyes = new Set<Phaser.GameObjects.Image>();
@@ -2432,6 +2434,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNodes(): void {
+    // a new one with the scene: a plant met again simply stands as the hour has it
+    this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     for (const [id, inst] of Object.entries(this.b.instances)) {
       const cx = inst.x * T + T / 2;
       const bottom = (inst.y + 1) * T;
@@ -4281,9 +4285,21 @@ export class WorldScene extends Phaser.Scene {
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
-      const ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
-      if (img.texture.key !== ref) retex(img, ref);
-      img.setAlpha(!look.flat && ready && !inHours ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
+      let ref = app.painted?.skinOf(look.sprite, img.x, img.y) ?? look.sprite;
+      // a plant with a sheet of hours closes (bloom.ts) where another is only see-through; gathered, it looks as any other
+      const sheet = r.hours ? r.sprite_hours : undefined;
+      let frame: number | undefined;
+      if (sheet) {
+        const frames = this.b.sprites[sheet]?.frames ?? 1;
+        const inst = this.b.instances[id]!;
+        const at = this.blooms.frame(id, inHours, frames, inst.x, inst.y, (next) => {
+          if (this.ready(s, id) && !this.held.has(id)) retex(img, sheet, next);
+        });
+        // open and still, it is the drawing itself
+        if (ready && at < frames - 1) [ref, frame] = [sheet, at];
+      }
+      if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
