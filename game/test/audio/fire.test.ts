@@ -84,7 +84,7 @@ class FakeSource extends FakeNode {
 class FakeContext {
   state = 'running';
   currentTime = 10;
-  readonly filters: { type: string; frequency: FakeParam; node: FakeNode }[] = [];
+  readonly filters: { type: string; frequency: FakeParam; Q: FakeParam; node: FakeNode }[] = [];
   readonly recording = new FakeBuffer(8000 * 40, 8000);
   readonly sampleRate = 8000;
   readonly gains: FakeGain[] = [];
@@ -111,8 +111,8 @@ class FakeContext {
   }
 
   createBiquadFilter(): FakeNode {
-    const node = Object.assign(new FakeNode(), { type: '', frequency: new FakeParam() });
-    this.filters.push({ type: 'lowpass', frequency: node.frequency, node });
+    const node = Object.assign(new FakeNode(), { type: '', frequency: new FakeParam(), Q: new FakeParam() });
+    this.filters.push({ type: 'lowpass', frequency: node.frequency, Q: node.Q, node });
     return node;
   }
 
@@ -226,6 +226,8 @@ describe('a fire', () => {
     expect(chain).toEqual([first!.node, second!.node, iron!.node, context.panners[1]]);
     expect(context.filters.slice(0, 2).map((f) => f.frequency.value)).toEqual([ROOM_RUMBLE, ROOM_RUMBLE]);
     expect([first, second, iron].map((f) => [(f!.node as unknown as { type: string }).type, f!.frequency.value])).toEqual([['highpass', ROOM_RUMBLE], ['highpass', ROOM_RUMBLE], ['lowpass', 700]]);
+    // flat at the cut, so no crackle over it grows
+    expect([first, second, iron].map((f) => f!.Q.value)).toEqual([-3, -3, 0]);
     fire.set(0);
     context.sources[1]!.end();
     expect(chain.every((node) => node.disconnected)).toBe(true);

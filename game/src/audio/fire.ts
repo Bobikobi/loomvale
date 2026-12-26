@@ -21,6 +21,8 @@ export const FIRE_TOP = 2.5;
  */
 export const ROOM_RUMBLE = 180;
 const RUMBLE_CUTS = 2;
+/** Each filter's edge, dB: flat, for the browser's own (1) lifts what lies just over the cut, and the small crackles came out up to 3 dB louder. */
+const RUMBLE_EDGE = -3;
 /** The snaps against the bed's own (they lie in the file at its level); OPEN, for the owner's ear. */
 export const POP_GAIN = 2;
 /** The silence between two snaps, s, and how far a snap's level (a share) and side wander. */
@@ -120,13 +122,14 @@ export class FireSound {
     const bed = this.context.createBufferSource();
     gain.gain.value = 0;
     const filters: BiquadFilterNode[] = [];
-    const filter = (type: BiquadFilterType, hz: number) => {
+    const filter = (type: BiquadFilterType, hz: number, edge?: number) => {
       const node = this.context.createBiquadFilter();
       node.type = type;
       node.frequency.value = hz;
+      if (edge !== undefined) node.Q.value = edge;
       filters.push(node);
     };
-    if (this.rumble !== undefined) for (let i = 0; i < RUMBLE_CUTS; i += 1) filter('highpass', this.rumble);
+    if (this.rumble !== undefined) for (let i = 0; i < RUMBLE_CUTS; i += 1) filter('highpass', this.rumble, RUMBLE_EDGE);
     if (cutoff !== undefined) filter('lowpass', cutoff);
     let end: AudioNode = gain;
     for (const node of filters) end = end.connect(node);
