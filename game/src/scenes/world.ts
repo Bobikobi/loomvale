@@ -70,6 +70,7 @@ import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
+import { RANK, type SheetQueue, sheetQueue } from '../sheet-queue';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
@@ -176,7 +177,7 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseFrame, standingFrame, strideFrame } from '../work';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
@@ -3601,6 +3602,7 @@ export class WorldScene extends Phaser.Scene {
     this.wakeHeld = undefined;
     if (this.figureHere(s)) return this.wakeLight();
     this.wakeHeld = this.time.now;
+    this.sheetsInDark(true);
     this.cameras.main.fadeOut(1, 27, 26, 46);
   }
 
@@ -3617,6 +3619,7 @@ export class WorldScene extends Phaser.Scene {
 
   private wakeLight(): void {
     performance.mark('wake:light');
+    this.sheetsInDark(false);
     if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
     else this.cameras.main.resetFX();
   }
@@ -3628,12 +3631,32 @@ export class WorldScene extends Phaser.Scene {
 
   /** The race card picked on the title: her sheets come in while the player reads the cards. */
   askFigure(race: string, look: number): void {
-    this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
+    const own = figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search);
+    // the cards looked at before this one do not hold it up; a game that runs keeps what it waits for (the title's sign-in probe may answer after Continue began it)
+    if (!this.session) this.sheets()?.keep(own);
+    this.askSheets(own);
   }
 
-  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. */
+  /** Her sheets' own way in, a band a frame (sheet-queue.ts); undefined where the loader brings them. */
+  private sheets(): SheetQueue | undefined {
+    return sheetQueue(this.textures, (key, info, done) => {
+      this.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
+      this.load.once(Phaser.Loader.Events.COMPLETE, done);
+      if (!this.load.isLoading()) this.load.start();
+    });
+  }
+
+  /** Whether the waking is dark and waits for her sheets; the pixel ground never waits (`figureHere`). */
+  private sheetsInDark(dark: boolean): void {
+    const sheets = app.painted && this.sheets();
+    if (sheets) sheets.dark = dark;
+  }
+
+  /** Asks for the sheets that are not here yet, ahead of whatever is asked for next. */
   private askSheets(refs: readonly string[]): void {
     const missing = refs.filter((ref) => !this.textures.exists(ref));
+    const sheets = this.sheets();
+    if (sheets) return sheets.ask(missing.map((ref) => [ref, this.b.sprites[ref]!]), RANK.figure);
     for (const ref of missing) {
       const info = this.b.sprites[ref]!;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
@@ -3991,6 +4014,7 @@ export class WorldScene extends Phaser.Scene {
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
+      if (found) this.pressSheet(this.gaitNow, found.key, true);
     }
     if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
     const walked = this.body.walked / ART_PX;
@@ -4039,19 +4063,41 @@ export class WorldScene extends Phaser.Scene {
   private loadClips(race: string | undefined): void {
     if (!race) return;
     const readContacts = () => (this.contacts ??= new WalkContacts(this.textures)).ahead(gaitSheets(this.b.sprites as ClipSprites, race));
+    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
+    const torchCopies = () => {
+      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+    };
+    const clips = raceClips(this.b.sprites as ClipSprites, race);
+    const sheets = this.sheets();
+    if (sheets) {
+      const own = app.painted && this.session ? figureSheets(this.b, this.session.state, window.location.search) : [];
+      const all = [...own, ...clips.map(([ref]) => ref)];
+      // another race's sheets, still on their way from the title's cards or the last game, are not waited for
+      sheets.keep(all);
+      const turn = clipsInTurn(clips);
+      // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
+      sheets.ask(turn.first, RANK.pressed);
+      sheets.ask(turn.gaits, RANK.gait);
+      sheets.ask(turn.rest, RANK.rest);
+      sheets.whenIn(gaitSheets(this.b.sprites as ClipSprites, race).map(([ref]) => ref), readContacts);
+      sheets.whenIn(all, torchCopies);
+      return;
+    }
     let queued = 0;
-    for (const [ref, info] of raceClips(this.b.sprites as ClipSprites, race)) {
+    for (const [ref, info] of clips) {
       if (this.textures.exists(ref)) continue;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
       queued++;
     }
     if (queued === 0) return readContacts();
     this.load.once(Phaser.Loader.Events.COMPLETE, readContacts);
-    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
-    });
+    this.load.once(Phaser.Loader.Events.COMPLETE, torchCopies);
     if (!this.load.isLoading()) this.load.start();
+  }
+
+  /** What the player does now shows this sheet: where it is still on its way it goes ahead of the ones nobody asked for. Standing idle asks for nothing; `held` as in `SheetQueue.press`. */
+  private pressSheet(doing: string, key: string, held = false): void {
+    if (doing !== 'idle' && !this.textures.exists(key)) this.sheets()?.press(key, held);
   }
 
   /**
@@ -4069,7 +4115,9 @@ export class WorldScene extends Phaser.Scene {
     const look = work ? walkLookSheet(this.b, s.state, window.location.search) : undefined;
     const named = look ? clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll, look) : undefined;
     const found = named && this.textures.exists(named.key) ? named : clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll);
+    if (named && !this.textures.exists(named.key)) this.pressSheet(verb, named.key);
     if (!found || !this.textures.exists(found.key)) {
+      if (found) this.pressSheet(verb, found.key);
       this.figure.stop(); // a sheet still on the way keeps today's motion, as with no clip
       this.workTool?.hide();
       if (DEFERRED_CLIPS.has(verb)) {
@@ -4103,6 +4151,7 @@ export class WorldScene extends Phaser.Scene {
     const work = this.auto !== null && verb === VERB_OF_AUTO[this.auto.kind];
     if (playing && !work && verb !== 'idle') return;
     const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
+    if (found) this.pressSheet('hit', found.key);
     if (!found || !this.textures.exists(found.key)) return;
     if (this.auto) this.figure.cover(found, this.time.now);
     else this.figure.start(found, this.time.now);
@@ -7857,6 +7906,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s || !this.holdsLarge()) return false;
     const found = clipFor(this.b.sprites as ClipSprites, 'carry', s.state.player.race, s.facing);
+    if (found) this.pressSheet('carry', found.key, true);
     if (!found || !this.textures.exists(found.key)) return false;
     const poses = found.frames - 1;
     let frame = poses;
