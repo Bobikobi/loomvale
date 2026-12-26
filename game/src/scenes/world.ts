@@ -7795,7 +7795,7 @@ export class WorldScene extends Phaser.Scene {
     // with no flight in it, the hop of a standing jump, from where her body is
     const start = [this.body.x, this.body.y] as const;
     const speed = Math.hypot(this.paceX, this.paceY);
-    const to = flight?.tile ?? jumpTarget(this.b, this.walkable, this.nodeAt, s);
+    const to = flight?.tile ?? jumpTarget(this.b, this.walkable, this.nodeAt, s, this.kitFeet !== undefined);
     // from standing she comes down straight ahead of her body, where that is free ground
     const place = flight?.to ?? (to && hopLanding(this.landingGround(s), start, DIRS[s.facing], to));
     if (!to || !place) {
