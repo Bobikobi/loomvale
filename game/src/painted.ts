@@ -6706,6 +6706,20 @@ export class PaintedMount {
     };
     const box = pointBox(pts);
     for (const spr of kit) markStanding({ mark: (k: number) => mark(k, spr.depth), marked: () => false }, pts, box, depth, [spr], this.readMask);
+    // a piece drawn row by row (painted-stand-draw.ts) keeps its own sprite under her: what stands in front are its rectangles, asked for on their own
+    const [ox, oy] = this.origin;
+    const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
+    for (const { o, spr } of this.stand?.shown() ?? []) {
+      if (!spr.visible || spr.alpha <= 0) continue;
+      const at = this.stand!.depthOf(o.i) ?? spr.depth;
+      const grown = GROWN.has((spr.getData('kind') as string | undefined) ?? '');
+      this.stand!.covered(o.i, land, depth, {
+        mark: (k) => {
+          mark(k, at);
+          if (!grown) solid.add(k);
+        },
+      });
+    }
     const woods = this.woods?.sprites ?? [];
     for (let k = 0; k < this.sprites.length + woods.length; k++) {
       const o = k < this.sprites.length ? this.spriteObj[k]! : undefined;

@@ -101,8 +101,8 @@ export function coverPoints(x: number, y: number, w: number, h: number): [number
 }
 
 /**
- * How much of the halo of an open thing is drawn over the night's pool, the rest under it: by the night's own course, and none where her picture covers the thing (from a
- * quarter tile over her body's point to 0.7 tiles under it: her sole stands 0.6 tiles under that point), where it would be drawn across her. Smooth in both, so a halo never jumps as she walks past.
+ * How much of the halo of an open thing is drawn over the night's pool: by the night's own course, and none where her picture covers the thing (from a quarter tile over her
+ * body's point to 0.7 tiles under it: her sole stands 0.6 tiles under that point), where it would be drawn across her. Smooth in both, so a halo never jumps as she walks past.
  */
 export function liftShare(thing: Spot, her: Spot, night: number): number {
   const north = her.y - thing.y;
@@ -231,10 +231,12 @@ export class GroundHalos {
       }
       const full = strength * image.alpha * HALO.alpha;
       const cover = entry.cover;
-      // it is lifted only once it has been asked about; a hidden thing keeps its own halo under what hides it
+      // By night the pool lifts whatever lies under it until every ink reads yellow, so there the under layer goes out: the halo shows over the pool or not at all. It is
+      // lifted only once it has been asked about.
+      const dark = smooth(0.25, 0.75, sky.night);
       const lift = cover || (sky.cover && entry.asked < 0) ? 0 : up;
       const top = cover ? (cover.leaves ? full * throughShare(far) : 0) : full * lift;
-      this.show(entry.under, full * (1 - lift), image, image.depth - 0.05);
+      this.show(entry.under, full * (1 - dark), image, image.depth - 0.05);
       if (top > 0) entry.over ??= this.layer(image, entry.key, entry.ink);
       if (entry.over) this.show(entry.over, top, image, cover && up < 0.5 ? cover.depth + 0.01 : OVER_NIGHT);
     }

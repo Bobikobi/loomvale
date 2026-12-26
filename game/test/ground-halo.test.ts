@@ -201,4 +201,24 @@ describe('the second halo over a tree', () => {
   test('an ink is read in either length, as the build writes it', () => {
     expect([tintOf(' #5af'), tintOf('#55aaff'), tintOf('#86ff9e'), tintOf(''), tintOf('rgb(1,2,3)')]).toEqual([0x55aaff, 0x55aaff, 0x86ff9e, 0xffffff, 0xffffff]);
   });
+
+  test('by night a thing her picture covers wears none, and by day it wears its own under her', () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
+    const made: ReturnType<typeof picture>[] = [];
+    const scene = { textures: { exists: () => true }, add: { image: () => (made.push(picture(0, 0)), made.at(-1)!) } };
+    const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
+    const image = picture(her.x * 16, her.y * 16);
+    image.alpha = 1;
+    const things = [{ image: image as unknown as Parameters<typeof halos.frame>[0][number]['image'] }];
+    let now = 0;
+    const run = (night: number): void => {
+      for (let i = 0; i < 40; i++) halos.frame(things, her, { ...sky(night, 1), now: (now += 20), cover: () => undefined });
+    };
+    run(0);
+    expect(made[0]!.alpha).toBeCloseTo(HALO.alpha, 1);
+    run(1);
+    expect(made.map((m) => m.alpha)).toEqual(made.map(() => 0));
+    vi.unstubAllGlobals();
+  });
 });
