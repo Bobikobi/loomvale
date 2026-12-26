@@ -40,6 +40,7 @@
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
+ *   steps_per_cycle              the steps one cycle of the sheet holds. A figure's or a townsperson's lines that count steps need it unless the `--sheet` cells say it; no default
  *   stride_art_px                ground covered by the planted foot in one cycle: a number, or one per foot
  *   planted_drift_art_px_per_s   how fast a planted foot moves over the ground, every direction, sideways included:
  *                                0 for a foot that stays put; the worst foot's number, or one per foot. Measured on
@@ -90,7 +91,7 @@ import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
 import { footfalls } from './clip-gate-footfalls.js';
-import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, stepsPerCycle } from './clip-gate-steps.js';
+import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, countProblem, stepsPerCycle } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
@@ -464,7 +465,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     const step = steps !== undefined && positive(ground) ? ground / steps : undefined;
     const round = (v: number, d: number): number => Number(v.toFixed(d));
     checks.push({ id: 'cadence', pass: (perCycle === undefined && !counted) || (step !== undefined && steps !== undefined), info: true,
-      value: perCycle === undefined ? NO_STEP_COUNT : step === undefined || steps === undefined ? 'missing' : {
+      value: perCycle === undefined ? (counted ? NO_STEP_COUNT : 'no steps_per_cycle named: no cadence') : step === undefined || steps === undefined ? 'missing' : {
         cycle_ms: cycle, steps_per_cycle: perCycle, steps_per_s: round(steps, 2), step_art_px: round(step, 1),
         standing_height_art_px: height ?? 'not named', ...(height === undefined ? {} : { step_share_of_height: round(step / height, 3) }),
       },
@@ -1006,7 +1007,8 @@ export function main(argv: string[]): number {
   // a figure's or a townsperson's steps a cycle are read from its cells; a meta that names none is judged by them
   const counts = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
   const read = counts && steps.sheet && !derived ? footfalls(steps.sheet, steps.cellWidth, view.view) : undefined;
-  const filled = meta && read && stepsPerCycle(meta) === undefined ? { ...meta, steps_per_cycle: read.count } : meta;
+  const stands = meta && read && meta.steps_per_cycle === undefined && countProblem(meta, steps.sheet!.width / (steps.cellWidth ?? steps.sheet!.height)) === undefined;
+  const filled = stands ? { ...meta, steps_per_cycle: read.count } : meta;
   const checks = derived ? derived.checks : [
     ...checkMeta(filled, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells), ...(counts ? { count: { view: view.view } } : {}) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
     ...compared, ...checkClip(info), ...(feel?.checks ?? []),

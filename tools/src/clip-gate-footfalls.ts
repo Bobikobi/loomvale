@@ -64,7 +64,8 @@ function fromSide(cells: readonly Pixel[][]): Footfalls | undefined {
   for (const band of BANDS) {
     const wide = low(band).map((c) => (c.length === 0 ? 0 : Math.max(...c.map((p) => p.x)) - Math.min(...c.map((p) => p.x)) + 1));
     const [narrow, broad] = [Math.min(...wide), Math.max(...wide)];
-    if (narrow >= CLOSED * broad) return undefined;
+    // an empty band is a picture with both feet in the air, not legs that closed
+    if (narrow === 0 || narrow >= CLOSED * broad) return undefined;
     for (const share of APART) readings.push(stretches(wide.map((w) => w > narrow + (broad - narrow) * share)));
   }
   const count = readings[0]!.length;
@@ -83,8 +84,11 @@ function fromSide(cells: readonly Pixel[][]): Footfalls | undefined {
   return { count, pictures: contacts, ...(lit ? { note: 'the near leg leads in every contact' } : {}) };
 }
 
-function fromFront(cells: readonly Pixel[][], size: number, k: number): Footfalls | undefined {
-  const lowest = cells.map((c) => [0, 1].map((half) => c.reduce((low, p) => ((p.x < size / 2) === (half === 0) ? Math.max(low, p.y) : low), -1)) as [number, number]);
+function fromFront(cells: readonly Pixel[][], k: number): Footfalls | undefined {
+  // the halves are cut at the figure's own middle over the whole sheet: it need not stand in the middle of its cell
+  const xs = cells.flatMap((c) => c.map((p) => p.x));
+  const middle = (xs.reduce((a, b) => Math.min(a, b)) + xs.reduce((a, b) => Math.max(a, b)) + 1) / 2;
+  const lowest = cells.map((c) => [0, 1].map((half) => c.reduce((low, p) => ((p.x < middle) === (half === 0) ? Math.max(low, p.y) : low), -1)) as [number, number]);
   const read = (slack: number): number[][] => {
     const leads = lowest.flatMap(([l, r], i) => (Math.abs(l - r) > slack ? [{ i, left: l > r }] : []));
     return leads.filter((f, n) => f.left !== leads[(n + leads.length - 1) % leads.length]!.left).map((f) => [f.i]);
@@ -97,5 +101,5 @@ function fromFront(cells: readonly Pixel[][], size: number, k: number): Footfall
 export function footfalls(png: PNG, size = png.height, view?: string): Footfalls | undefined {
   const cells = pictures(png, size);
   if (cells.length === 0 || cells.some((c) => c.length === 0)) return undefined;
-  return view === 'front' || view === 'back' ? fromFront(cells, size, png.height / 128) : fromSide(cells);
+  return view === 'front' || view === 'back' ? fromFront(cells, png.height / 128) : fromSide(cells);
 }

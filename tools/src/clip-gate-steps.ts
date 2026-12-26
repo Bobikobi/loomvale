@@ -231,7 +231,7 @@ const over0 = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 /** The steps the meta says one cycle holds. Never a default: a sheet of three or four footfalls counted as two reads a wrong step length. */
 export const stepsPerCycle = (meta: { steps_per_cycle?: unknown } | undefined): number | undefined => (over0(meta?.steps_per_cycle) ? meta.steps_per_cycle : undefined);
-export const NO_STEP_COUNT = 'the meta must give steps_per_cycle: the steps one cycle of the sheet holds (the cells did not say)';
+export const NO_STEP_COUNT = 'the meta must give steps_per_cycle: the steps one cycle of the sheet holds';
 
 /** Reads every planted foot of the take's steady sideways stretches. Throws when the log or the sheet cannot be read together. */
 export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPerCycle: number): StepSlip {
@@ -360,14 +360,22 @@ function besideToday(ours: StepSlip, today: StepsToday, cells: readonly Cell[], 
 
 /** What the command line gives: the sheet's pixels (or why there are none) and the log's text. */
 export interface StepInputs { sheet?: PNG; cellWidth?: number; log?: string }
+/** Why the cells may not be read for this meta: the sheet is another take's, or the count named is no count. */
+export function countProblem(meta: StepMeta, pictures: number): string | undefined {
+  if (over0(meta.poses) && meta.poses !== pictures) return `the meta names ${meta.poses} poses, the sheet has ${pictures} pictures`;
+  if (meta.steps_per_cycle !== undefined && !over0(meta.steps_per_cycle)) return `steps_per_cycle is ${JSON.stringify(meta.steps_per_cycle)}: a positive number is wanted`;
+  return undefined;
+}
+
 /**
  * The `footfalls` line: the count read from the cells beside the one the meta names, as `steps_per_cycle` and as the steps a second of its own `compare` block over
  * `cycle_ms`. Both numbers are printed when they differ. Cells that give no reading leave the meta's count to stand.
  */
-function footfallsLine(read: Footfalls | undefined, meta: StepMeta): Check {
+function footfallsLine(read: Footfalls | undefined, meta: StepMeta, wrong: string | undefined): Check {
   const id = 'footfalls';
   const bar = `the steps one cycle of the sheet holds, read from its cells, is the meta's steps_per_cycle and its compare.ours.steps_per_s over cycle_ms (within ${PACE_TOLERANCE * 100}%)`;
   const source = 'the order of 2026-12-26, tools/src/clip-gate-footfalls.ts';
+  if (wrong !== undefined) return { id, pass: false, value: wrong, bar, source };
   if (!read) return { id, pass: true, info: true, value: 'not read from the cells', bar, source };
   const ours = (meta.compare as { ours?: { steps_per_s?: unknown } } | undefined)?.ours?.steps_per_s;
   const cycle = over0(meta.cycle_ms) ? meta.cycle_ms : undefined;
@@ -432,9 +440,11 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
   }
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: string): void => void checks.push({ id, pass, value, bar, source });
-  const read = count && cells ? footfalls(sheet!, cellWidth, count.view) : undefined;
-  if (count && cells) checks.push(footfallsLine(read, meta));
-  const perCycle = stepsPerCycle(meta) ?? read?.count;
+  const wrong = count && cells ? countProblem(meta, cells.length) : undefined;
+  const read = count && cells && wrong === undefined ? footfalls(sheet!, cellWidth, count.view) : undefined;
+  if (count && cells) checks.push(footfallsLine(read, meta, wrong));
+  // the cells stand in only for a count the meta leaves out, never for a wrong one
+  const perCycle = meta.steps_per_cycle === undefined ? read?.count : stepsPerCycle(meta);
   if (slip) {
     if (!cells) add('step-slip', false, unread, slipBar);
     else if (log === undefined) add('step-slip', false, 'no --steps: the log of a 60 frames a second take', slipBar);

@@ -321,12 +321,25 @@ describe('footfalls: the steps one cycle of the sheet holds, read from its cells
   const [side, back] = [png('jog-side-cells'), png('jog-back-cells')];
   /** What film c's meta says: no count, but 4.69 steps a second over a 426.9 ms cycle, which is two. */
   const meta = { poses: 5, cycle_ms: 426.9, ground_speed_art_px_per_s: 123.08, compare: { ours: { steps_per_s: 4.69 } } };
-  const feet = (sheet: PNG, over: object = {}, view = 'side'): Check => checkSteps({ sheet }, { slip: false, meta: { ...meta, ...over }, count: { view } }).find((c) => c.id === 'footfalls')!;
+  const feet = (sheet: PNG, over: object = {}, view = 'side'): Check => checkSteps({ sheet }, { slip: false, meta: { ...meta, poses: sheet.width / sheet.height, ...over }, count: { view } }).find((c) => c.id === 'footfalls')!;
 
   test('the back sheet holds four steps, and a meta that says two fails with both numbers', () => {
     expect(feet(back, {}, 'back')).toMatchObject({ pass: false, value: { cells: 4, steps_per_cycle: 'not named', cells_steps_per_s: 9.37, compare_steps_per_s: 4.69, pictures: expect.any(Array) } });
     expect(feet(back, { steps_per_cycle: 2, compare: undefined }, 'back')).toMatchObject({ pass: false, value: { cells: 4, steps_per_cycle: 2 } });
     expect(feet(back, { steps_per_cycle: 4, compare: undefined }, 'back')).toMatchObject({ pass: true });
+  });
+
+  test('a figure that stands off the middle of its cell is read the same', () => {
+    const shifted = new PNG({ width: back.width, height: back.height });
+    for (let n = 0; n < 8; n++) PNG.bitblt(back, shifted, n * 128, 0, 108, 128, n * 128 + 20, 0);
+    expect(feet(shifted, { steps_per_cycle: 4, compare: undefined }, 'back')).toMatchObject({ pass: true, value: { cells: 4 } });
+  });
+
+  test("another take's sheet and a count that is no number are refused, and lend no count", () => {
+    expect(feet(back, { poses: 5 }, 'back')).toMatchObject({ pass: false, value: 'the meta names 5 poses, the sheet has 8 pictures' });
+    expect(feet(side, { steps_per_cycle: '4' })).toMatchObject({ pass: false, value: expect.stringContaining('a positive number') });
+    const log = JSON.stringify({ rows: take() });
+    expect(checkSteps({ sheet: side, log }, { meta: { steps_per_cycle: 0 }, count: {} }).find((c) => c.id === 'step-slip')).toMatchObject({ pass: false, value: expect.stringContaining('steps_per_cycle') });
   });
 
   test('the side sheet holds two: the landing drawn over two pictures is one step, and the near leg is named', () => {
