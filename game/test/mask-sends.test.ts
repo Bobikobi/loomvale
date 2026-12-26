@@ -9,7 +9,7 @@ import { PaintedMount } from '../src/painted';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  const soft = (o: object): unknown => new Proxy(o, { get: (t, k) => (k === 'then' ? undefined : ((t as Record<string | symbol, unknown>)[k] ?? any)), has: () => true });
+  const soft = (o: object): Record<string | symbol, unknown> => new Proxy(o as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
   class Image { setPosition() { return this; } setAlpha() { return this; } destroy() {} }
   const GameObjects = soft({ Image });
   return soft({ default: soft({ GameObjects }), GameObjects });
@@ -108,7 +108,10 @@ describe('a new own shadow', () => {
     const textures = { exists: () => false, remove() {}, addCanvas: () => { added.push(painted); return { setFilter() {}, getContext: () => ctx, refresh: () => { refreshed++; } }; } };
     const l = Object.create(CastLayer.prototype) as Record<string, unknown>;
     Object.assign(l, {
-      scene: { textures, add: { image: chain, graphics: chain }, cameras: { main: { zoom: 4 } } }, sun: SUN_TODAY, density: 4, multiply: { tint: 0xffffff, blur: 1.8 }, flat: false,
+      scene: {
+        textures, cameras: { main: { zoom: 4 } },
+        add: { image: () => ({ width: 8, height: 8, setOrigin() { return this; }, setDepth() { return this; }, setTexture() { return this; }, setPosition() { return this; }, setScale() { return this; }, setAlpha() { return this; }, setVisible() { return this; }, setBlendMode() { return this; }, setTint() { return this; } }), graphics: chain },
+      }, sun: SUN_TODAY, density: 4, multiply: { tint: 0xffffff, blur: 1.8 }, flat: false,
       owns: new Map(), ownTex: new Map(), shadowsSun: 's', ownMade: 0, smallBands: { paint: (_d: unknown, w: number, h: number) => new Float32Array(w * h).fill(1) },
     });
     const caster = { image: { x: 120, y: 70, texture: { key: 'core/base-kit:creatures/sparrow_hop' } }, layer: 'standing' } as unknown as Caster;

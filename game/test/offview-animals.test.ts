@@ -9,7 +9,7 @@ import { PaintedMount } from '../src/painted';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
-  const soft = (o: object): unknown => new Proxy(o, { get: (t, k) => (k === 'then' ? undefined : ((t as Record<string | symbol, unknown>)[k] ?? any)), has: () => true });
+  const soft = (o: object): Record<string | symbol, unknown> => new Proxy(o as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
   class Image { setPosition() { return this; } setAlpha() { return this; } destroy() {} }
   const GameObjects = soft({ Image });
   return soft({ default: soft({ GameObjects }), GameObjects });
