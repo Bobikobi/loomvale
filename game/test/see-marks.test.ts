@@ -50,6 +50,11 @@ describe('she is hidden by what is drawn over her, where she is drawn', () => {
     expect(hidden(0, crown(0, 60, { alpha: 0.1 }))).toBe(false);
   });
 
+  test('a plant out of its hours, shown at 0.55, is seen through and hides nobody; one gathered and grown back covers', () => {
+    expect(hidden(0, crown(0, 60, { alpha: 0.55 }))).toBe(false);
+    expect(hidden(0, crown(0, 60, { alpha: 1 }))).toBe(true);
+  });
+
   test('a plant out of her reach has no pixel read, and one in reach has', () => {
     let reads = 0;
     const read = (m: Mask): Mask => { reads++; return m; };

@@ -10,7 +10,7 @@ import { app } from './app';
 import { hiddenRows } from './grass-rise';
 import { deepAt } from './grass-trial';
 import type { CasterCover } from './pool-casters';
-import { alphaKnown, maskOfSheet, sheetAlpha } from './sheet-alpha';
+import type { FrameMask, FrameMasks } from './frame-masks';
 
 import { offTheGround } from './idle-air';
 import { familyOf } from './nodedrawing';
@@ -210,7 +210,6 @@ export class PaintedBlades {
   private occSig = '';
   private occV = 0;
   private readonly occOf = new WeakMap<object, { sig: string; occ: Occluder | null }>();
-  private readonly alphaOf = new Map<string, { w: number; h: number; d: Uint8Array; sat?: Int32Array } | null>();
   /** the rectangle `placed` asks each sprite's bounds into, one for all */
   private readonly box = new Phaser.Geom.Rectangle();
   private thingsAt = -1e9;
@@ -228,7 +227,7 @@ export class PaintedBlades {
   private sown = false;
   private readonly logFeet = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number, number][]>();
 
-  constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost) {}
+  constructor(private readonly load: BladesLoad, private readonly art: number, private readonly host: BladesHost, private readonly masks: FrameMasks) {}
 
   /** Grow the meadow with threads from now on; false (and the blades stay) where the renderer cannot. */
   sow(threads: PaintedThreads): boolean {
@@ -659,34 +658,9 @@ export class PaintedBlades {
     return out;
   }
 
-  /** A frame's alpha as a mask (alpha over 16: a faint rim px is drawn too), read once per frame. */
-  maskOf(f: Phaser.Textures.Frame): { w: number; h: number; d: Uint8Array } | null {
-    const img = f.source.image as CanvasImageSource | undefined;
-    const key = `${f.texture.key}|${f.name}`;
-    const had = this.alphaOf.get(key);
-    if (had !== undefined) return had;
-    let out: { w: number; h: number; d: Uint8Array } | null = null;
-    // a sheet another pass has read already (sheet-alpha.ts) costs no read of its own
-    const sheet = img && alphaKnown(img) ? sheetAlpha(img) : null;
-    const cut = sheet && maskOfSheet(sheet, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 16);
-    if (cut) {
-      out = { w: f.cutWidth, h: f.cutHeight, d: cut };
-      this.alphaOf.set(key, out);
-      return out;
-    }
-    const c = document.createElement('canvas');
-    c.width = f.cutWidth;
-    c.height = f.cutHeight;
-    const x = img ? c.getContext('2d', { willReadFrequently: true }) : null;
-    if (x && img) {
-      x.drawImage(img, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
-      const px = x.getImageData(0, 0, c.width, c.height).data;
-      const d = new Uint8Array(c.width * c.height);
-      for (let q = 0; q < d.length; q++) d[q] = (px[q * 4 + 3] ?? 0) > 16 ? 1 : 0;
-      out = { w: c.width, h: c.height, d };
-    }
-    this.alphaOf.set(key, out);
-    return out;
+  /** A frame's alpha as a mask, read once per frame (frame-masks.ts). */
+  maskOf(f: Phaser.Textures.Frame): FrameMask | null {
+    return this.masks.of(f);
   }
 
   /** A placed sprite's silhouette above its foot band in scene px, kept while the sprite stands as it did (a swaying tree is read at its first frame). */
