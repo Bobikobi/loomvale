@@ -9,6 +9,7 @@ import type * as Phaser from 'phaser';
 import { RICH } from './config';
 import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './counters';
 import { FrameHistogram, FrameTimer, canvasClassOf, measureRefresh, readDevice, type Device } from './device';
+import { watchFrameTime } from './frame-time';
 import { s1 } from './net/s1';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
@@ -54,6 +55,7 @@ export const FRAMES_SENT_AT = 1800;
  */
 export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean = () => true): void {
   applyCap(game, perf);
+  watchFrameTime(game);
   let frames = 0;
   const seen = new FrameHistogram();
   document.addEventListener('visibilitychange', () => seen.skip());
