@@ -81,6 +81,7 @@ function shadows(view = VIEW) {
     paint() {},
   });
   return {
+    why: () => JSON.stringify({ owns: (l.owns as Map<unknown, unknown>).size, made: l.ownMade, counters: l.counters, cam: { ...cam, worldView: undefined }, at: [image.x, image.y], shear: l.shadowsSun, shadows: (l.shadows as Map<unknown, unknown>).size, area: { ...area } }),
     made, sends, image, images,
     at: (minute: number, x: number, y: number) => { image.x = x; image.y = y; l.update(minute, cam.worldView as never); },
     /** the own shadow's box in the world, as it was last laid */
@@ -107,7 +108,7 @@ describe('a new own shadow', () => {
       for (let x = -60; x <= 330; x += 15) for (let y = -60; y <= 250; y += 15) {
         const wide = shadows({ x: -1000, y: -1000, width: 3000, height: 3000 });
         wide.at(minute, x, y);
-        expect(wide.made, `the reference at ${x},${y}`).toHaveLength(1);
+        expect(wide.made, `the reference at ${x},${y}: ${wide.why()}`).toHaveLength(1);
         const fall = wide.box();
         const l = shadows();
         l.at(minute, x, y);
