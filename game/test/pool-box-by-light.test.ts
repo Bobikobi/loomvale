@@ -1,0 +1,140 @@
+/**
+ * A light keeps its own box of the night pool while another light enters or leaves the view (painted-pool.ts orderBoxes). The scene lists only the lights whose pools reach the view
+ * (light.ts lampLights), so a lamp that leaves moves every light after it one place up the list; a box kept by its place in the list was then filled again for every one of them, in one frame.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import emittersFile from '../painted/valley-v1.emitters.json';
+import piecesFile from '../painted/valley-v1.pieces.json';
+import { lampLights, paintedLamps, windowLights } from '../src/light';
+import { lampHeads, parseEmitters } from '../src/painted-emitters';
+import { parsePieces } from '../src/painted-pieces';
+import { PaintedPool, type PoolLight } from '../src/painted-pool';
+import type { Standing } from '../src/standing';
+import { PLACED, TYPED_PANES } from './valley-lamps';
+
+const shares = vi.hoisted(() => ({ laid: 0 }));
+vi.mock('phaser', () => {
+  const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
+  return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
+});
+vi.mock('../src/pool-box', async (real) => {
+  const m = await real<typeof import('../src/pool-box')>();
+  return { ...m, layShare: (...a: Parameters<typeof m.layShare>) => (shares.laid++, m.layShare(...a)) };
+});
+
+/** The valley's corner, world px, and the town as it stands by night: its lamps at their posts, and its glass panes, each pool a step under its pane. */
+const O = 16;
+const LAMPS = paintedLamps(lampHeads(parseEmitters(emittersFile, 'valley-v1'), parsePieces(piecesFile, 'valley-v1'), PLACED), O, O);
+const PANES = TYPED_PANES.map(([x, y, w, h]) => ({ x: O + (x + w / 2) / 4, y: O + (y + h + 40) / 4, head: 12 }));
+const NIGHT = 21 * 60;
+
+/** The land, art px, with a wall under every third lamp. */
+const [W, H] = [2400, 1400];
+function land(walls = true): Standing {
+  const st: Standing = { w: W, h: H, mask: new Uint8Array(W * H), nx: new Int8Array(W * H), ny: new Int8Array(W * H), water: true };
+  if (walls) for (const l of LAMPS) for (let y = 0; y < 30; y++) for (let x = 0; x < 40; x++) st.mask[(Math.round((l.y - O) * 4) - 60 + y) * W + Math.round((l.x - O) * 4) + 10 + x] = 1;
+  return st;
+}
+const LAND = land();
+
+type Img = { data: Uint8ClampedArray; width: number; height: number };
+const SW = 40;
+const SH = 60;
+const maps = { aw: SW, ah: SH, nw: SW, nh: SH, alpha: new Uint8Array(SW * SH).fill(255), normal: new Uint8ClampedArray(SW * SH * 4).map((_, i) => 100 + ((i * 7) % 90)) };
+const viewAt = (x: number, y: number) => ({ bx: x, by: y, bw: SW / 4, bh: SH / 4, cutX: 0, cutY: 0, cutW: SW, cutH: SH, flipX: false, footY: y + SH / 4 });
+/** a thing that stands by every lamp, so each lamp's box holds a shadow */
+const PIECES = LAMPS.map((l, k) => ({ key: `piece${k}`, maps, view: viewAt(l.x + 12, l.y - 12), steady: true, rest: 'standing' }));
+
+/** A pool on stub canvases (its boxes filled by the processor): each frame gives what it stamped, how many boxes it filled and how many shares and patches of her shadow it laid. */
+function rig() {
+  const shown = new Map<string, Img>();
+  let stamps: string[] = [];
+  const map: Record<string, unknown> = new Proxy({}, {
+    get: (_t, k) => (k === 'stamp'
+      ? (key: string, _f: unknown, x: number, y: number) => {
+        const img = shown.get(key);
+        let h = 2166136261;
+        if (img) {
+          const u32 = new Uint32Array(img.data.buffer);
+          for (let i = 0; i < u32.length; i++) if (u32[i] !== 0 && u32[i] !== 0xffffffff) for (const part of [i % img.width, Math.floor(i / img.width), u32[i]!]) h = Math.imul(h ^ part, 16777619) >>> 0;
+        }
+        stamps.push(`${x},${y}:${h}`);
+        return map;
+      }
+      : () => map),
+  });
+  const textures = {
+    exists: (key: string) => shown.has(key),
+    remove: (key: string) => void shown.delete(key),
+    createCanvas: (key: string) => ({
+      setFilter: () => undefined,
+      refresh: () => undefined,
+      getContext: () => ({
+        createImageData: (w: number, h: number): Img => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+        putImageData: (img: Img) => shown.set(key, { ...img, data: img.data.slice() }),
+        clearRect: () => undefined,
+      }),
+    }),
+  };
+  const pool = new PaintedPool({ renderer: { getMaxTextureSize: () => 16384 }, cameras: { main: { zoom: 8 } }, add: { renderTexture: () => map, image: () => map }, textures } as never, 1);
+  const p = pool as unknown as { map: unknown; images: unknown[]; blends: unknown; drawn: string; boxes: unknown[] };
+  Object.assign(p, { map, images: [map], blends: { gain: 1, max: 2 } });
+  return {
+    pool,
+    boxes: () => p.boxes.length,
+    frame(x: number, y: number, lights: readonly PoolLight[], o: { her?: boolean; st?: Standing; again?: boolean } = {}) {
+      const { fill, herFill } = pool.counters;
+      const laid = shares.laid;
+      stamps = [];
+      if (o.again) p.drawn = '';
+      const her = { key: 'her', maps, view: viewAt(HER[0], HER[1]), her: true, at: [HER[0] + 5, HER[1] + 15] };
+      pool.update(view(x, y) as never, lights, { base: [0.17, 0.2, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, standing: { data: o.st ?? LAND, ox: O, oy: O }, casters: o.her ? [...PIECES, her] : PIECES } as never);
+      return { fills: pool.counters.fill - fill, shares: shares.laid - laid, patches: pool.counters.herFill - herFill, stamps };
+    },
+  };
+}
+/** her place, by the lamps in the middle of the town */
+const HER = [276, 66] as const;
+/** the game's view, world px: 640 x 360 art px */
+const view = (x: number, y: number) => ({ x, y, width: 160, height: 90 });
+/** The lights of a view in the order the scene lists them (world.ts placeLantern): what she holds, the lamps, the windows. */
+const listAt = (x: number, y: number, held: readonly PoolLight[] = []): PoolLight[] => [...held, ...lampLights(LAMPS, NIGHT, view(x, y)), ...windowLights(PANES, NIGHT, view(x, y))];
+const name = (l: PoolLight): string => `${l.kind}@${l.x},${l.y}`;
+
+/** The view walked a world px at a time from `from` to `to`: each step on which a light came or went, with what it cost. */
+function walk(from: number, to: number, y = 16) {
+  const r = rig();
+  const step = Math.sign(to - from);
+  let was = new Set(listAt(from, y).map(name));
+  r.frame(from, y, listAt(from, y));
+  const crossings: { x: number; stay: number; came: number; went: number; fills: number; shares: number }[] = [];
+  let most = was.size;
+  for (let x = from + step; x !== to; x += step) {
+    const lights = listAt(x, y);
+    const now = new Set(lights.map(name));
+    const came = [...now].filter((n) => !was.has(n)).length;
+    const went = [...was].filter((n) => !now.has(n)).length;
+    const { fills, shares: laid } = r.frame(x, y, lights);
+    if (came || went) crossings.push({ x, stay: now.size - came, came, went, fills, shares: laid });
+    else expect(fills, `no light came or went at ${x}`).toBe(0);
+    most = Math.max(most, now.size);
+    was = now;
+  }
+  return { r, crossings, most };
+}
+
+describe('a walk through the town at night', () => {
+  it('fills no box and lays no share for a light that stays when another leaves, one when one comes', () => {
+    const { r, crossings, most } = walk(120, 420);
+    const left = crossings.filter((c) => c.went === 1 && !c.came);
+    const came = crossings.filter((c) => c.came === 1 && !c.went);
+    console.log(JSON.stringify(crossings));
+    expect(left.length).toBeGreaterThan(2);
+    expect(came.length).toBeGreaterThan(2);
+    for (const c of left) expect(c, `a light left at ${c.x}`).toMatchObject({ fills: 0, shares: 0 });
+    for (const c of came) expect(c.fills, `a light came at ${c.x}`).toBeLessThanOrEqual(1);
+    for (const c of came) expect(c.shares, `a light came at ${c.x}`).toBeLessThanOrEqual(1);
+    // a new light takes the box of one that left: no box is made past the most lights of one view and the one a moment's light takes
+    expect(r.boxes()).toBeLessThanOrEqual(most + 1);
+  });
+});
