@@ -1,0 +1,95 @@
+{
+  "id": "trial-ground-things-20261226T212025-0b48",
+  "kind": "stills",
+  "ref": "trial/ground-things",
+  "sha": "c5a802177945e5bb17436d144a0ddd5d50904166",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "crown1-noon",
+        "at": [
+          25,
+          16
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit",
+          "haloat=24.16"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "crown35-noon",
+        "at": [
+          27,
+          16
+        ],
+        "body": [
+          27.99,
+          16.5
+        ],
+        "hour": "13:00",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "none",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit",
+          "haloat=24.16"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "crown1-night",
+        "at": [
+          25,
+          16
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "torch",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "left",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit",
+          "haloat=24.16"
+        ],
+        "hold": [],
+        "moving": false
+      }
+    ]
+  }
+}
