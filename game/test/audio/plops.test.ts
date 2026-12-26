@@ -84,7 +84,13 @@ test('the file is asked for once, the caller stands in until it is here, and not
 test('a file that would not come is asked for again a minute later', async () => {
   const { plops, fetcher, context } = rig(async () => new Response(null, { status: 404 }));
   plops.near();
-  await vi.waitFor(() => { context.currentTime = 61; plops.near(); expect(fetcher).toHaveBeenCalledTimes(2); });
+  await new Promise((done) => setTimeout(done));
+  context.currentTime = 59;
+  plops.near();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  context.currentTime = 60;
+  plops.near();
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
 test('each is whole beside the player, softer on the way and silent past its reach', () => {
