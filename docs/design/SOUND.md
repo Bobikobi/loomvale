@@ -169,6 +169,10 @@ The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 
 The numbers refuse what is known to be bad. They do not say that a sound is pleasant: two fire recordings that passed by number were heard as wind, because the low end under 200 Hz swelled. A recording is also listened to, and the owner's ear decides. The bars for steps, cloth, water and calls still rest on the game's own sounds, and move when real recordings of those are measured.
 
+### 1.7 Every drawn thing answers (26.12)
+
+The owner, 26.12: what is drawn is checked for a sound before it goes in. Each kind of drawing has a row in its kit's `sounds.json` ([SOUNDS.md](../creators/SOUNDS.md)): a sound the game plays for it, or `silent` with a reason. `pnpm check` holds the rows to the code (`tools/src/sound/heard.ts`), and what is silent today waits by name in `tools/src/sound/owed.ts`, a list that only gets shorter. A new recording answers its row and takes the name off.
+
 ## 2. The listens
 
 Three one-minute samples of the valley song by day as the town theme, each testing one named difference against A. All three have the same day ambience under them (the wind of `audio/ambience.ts` and four bird calls at fixed times inside its 8 to 20 s spacing), go through the game's own buses and compressor (music 0.45, ambience 0.5, master 0.8), and were rendered offline at 44.1 kHz in headless Chromium, peak-normalised to -1 dBFS and encoded as Ogg Vorbis at 96 kbps (about 570 KB each). The scores and the render script are not in the repository; the scores of B are written out in 2.2.

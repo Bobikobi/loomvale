@@ -3529,6 +3529,26 @@ export const SchoolFile = record('school', 'school', SchoolBody);
 /** A story file is core-only: the generator's input, never in the bundle (the chunks it writes are). */
 export const StoryFile = record('story', 'story', StoryBody);
 
+/**
+ * What each drawn kind of a kit sounds like (docs/creators/SOUNDS.md). A kind is `<family>/<name>` with its drawings' variant and facing suffixes left off. A moment holds the name of a
+ * sound the game plays for the kind, or `silent: <why>`; `silent` alone says it for the whole kind; `same` takes another kind's row. `pnpm check` holds every drawn kind to it.
+ */
+const SoundWord = Type.String({ minLength: 1, maxLength: 200, description: 'A sound the game plays for this kind (for example "sfx:pluck" or "fire"), or "silent: <why>".' });
+const SoundKindKey = '^(creatures|props|items|tiles|moves|bodies|painted|rooms)/[a-z0-9_-]{1,64}$';
+export const SoundRow = Type.Object(
+  {
+    lives: Type.Optional(SoundWord),
+    moves: Type.Optional(SoundWord),
+    acted: Type.Optional(SoundWord),
+    falls: Type.Optional(SoundWord),
+    silent: Type.Optional(Type.String({ minLength: 1, maxLength: 200, description: 'Why nothing about this kind makes a sound.' })),
+    same: Type.Optional(Type.String({ pattern: SoundKindKey, description: 'Another kind whose row this one takes.' })),
+  },
+  { additionalProperties: false },
+);
+const SoundsBody = Type.Record(Type.String({ pattern: SoundKindKey }), SoundRow, { additionalProperties: false });
+export const SoundsFile = record('sounds', 'sounds', SoundsBody);
+
 export const CREATOR_TYPES = ['resource', 'treasure', 'recipe', 'template', 'npc', 'quest', 'expedition', 'passage', 'restore', 'camp', 'race', 'items', 'creator', 'reaction', 'set'] as const;
 export const CORE_ONLY_TYPES = ['shop', 'profession', 'params', 'kit', 'map', 'pocket', 'school', 'story'] as const;
 
@@ -3555,6 +3575,7 @@ export const ExtensionFile = Type.Union([
   PocketFile,
   SchoolFile,
   StoryFile,
+  SoundsFile,
 ]);
 
 export type ClipInfo = Static<typeof ClipBody>;
@@ -3621,6 +3642,8 @@ export type TreeTint = (typeof TREE_TINTS)[number];
 export type SchoolFile = Static<typeof SchoolFile>;
 export type Story = Static<typeof StoryBody>;
 export type StoryFile = Static<typeof StoryFile>;
+export type SoundRow = Static<typeof SoundRow>;
+export type SoundsFile = Static<typeof SoundsFile>;
 export type StoryWorld = (typeof STORY_WORLDS)[number];
 export type Side = (typeof SIDES)[number];
 export type Profession = Static<typeof ProfessionBody>;
@@ -3683,6 +3706,7 @@ export const SCHEMAS = {
   pocket: PocketFile,
   school: SchoolFile,
   story: StoryFile,
+  sounds: SoundsFile,
 } as const;
 
 export { validateFile, type SchemaIssue } from './validate';

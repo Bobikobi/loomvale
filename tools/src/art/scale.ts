@@ -39,6 +39,8 @@ export function knownShort(): Record<string, string> {
 /** An issue of the check that the content tests may ignore: advisory counts (the family floor of F5 among them, the one line `families.pieces`, at level warning only: an error is never advisory; and a home whose owner's walk is still being drawn, `npc.home`, a warning only for those WALK_AWAITED names), and a scale line of a known-short sprite. */
 export function isAdvisory(i: { where: string; level?: string }): boolean {
   if (i.where.startsWith('art.scale.')) return i.where.slice('art.scale.'.length) in knownShort();
+  // a creator's kit with a drawing not yet answered for its sound is warned, not refused (tools/src/sound)
+  if (i.where.startsWith('sounds.')) return i.level === 'warning';
   return i.where.startsWith('map.richness') || i.where.startsWith('quests.hand.') || i.where.startsWith('art.') || ((i.where === 'families.pieces' || i.where === 'npc.home') && i.level === 'warning');
 }
 

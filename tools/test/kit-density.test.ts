@@ -133,6 +133,11 @@ describe('density in a kit', () => {
   kit.kit.sprites['tiles/dense_forgot'] = { file: 'tiles/dense_forgot.png', w: 64, h: 64 };
   kit.kit.sprites['tiles/dense_small'] = { file: 'tiles/dense_item_wrong.png', w: 16, h: 16, density: 4 };
   writeFileSync(kitPath, JSON.stringify(kit, null, 2));
+  // the new drawing answers for its sound (tools/src/sound), so the errors read for it are the grid's own
+  const soundsPath = join(root, 'kit', 'core', 'sounds.json');
+  const sounds = JSON.parse(readFileSync(soundsPath, 'utf8')) as { sounds: Record<string, unknown> };
+  sounds.sounds['tiles/dense_ok'] = { silent: 'a test tile nobody walks on' };
+  writeFileSync(soundsPath, JSON.stringify(sounds, null, 2));
 
   const result = runCheck(root);
   const errors = result.issues.filter((i) => i.level === 'error').map((i) => `${i.where}: ${i.message}`);

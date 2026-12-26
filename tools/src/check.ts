@@ -40,6 +40,7 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { checkSound } from './sound/check';
 import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
@@ -129,6 +130,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkDrift(b));
     issues.push(...checkRetiredWords());
     issues.push(...checkKits(assembled));
+    // nothing drawn enters before it is asked what it sounds like; the painted lands, the rooms and the waiting list are the repo's own
+    issues.push(...checkSound(files, assembled, root === undefined));
     issues.push(...checkColors(assembled));
     issues.push(...checkInk(assembled));
     issues.push(...checkSideReach(assembled));
