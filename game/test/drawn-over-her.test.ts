@@ -55,10 +55,12 @@ const KNOWN: readonly string[] = [
   '0dd395507a18 ruin', 'e4d645d38815 pine', '5c9c54b21726 rock', '04bfb7f4c92f rock', '5e6387693c21 pine',
   '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', 'b6ce350b6188 bush', '811750fa0c6a bush', 'd90244f13228 bush',
   'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
+  // the hall's east wall, over the arm of whoever stands behind the loose block beside it (26.12)
+  'a10c0da12af2 ruin',
   '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 145;
+const PLACES = 154;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {

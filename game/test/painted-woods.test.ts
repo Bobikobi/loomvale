@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PaintedWoods, readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData, type WoodsLoad } from '../src/painted-woods';
+import { windowSort } from '../src/see-waist';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
 vi.mock('phaser', () => {
@@ -66,6 +67,43 @@ describe('the valley\'s woods file', () => {
     expect(by('mid')).toBeGreaterThan(0);
     expect(by('old')).toBeGreaterThan(0);
     expect(by('old')).toBeLessThan(by('mid'));
+  });
+});
+
+describe('the stones laid again from the plate', () => {
+  const stones = data.stones ?? [];
+
+  it('lie on the sheet beside the trees, no two frames over one another, and each sorts over its lowest row', () => {
+    expect(stones.map((s) => s.id)).toEqual(['arch-fall', 'nook-w', 'nook-c', 'nook-e']);
+    const frames = [...data.trees, ...stones];
+    for (const s of stones) {
+      expect(s.sx + s.w).toBeLessThanOrEqual(data.sheet.w);
+      expect(s.sy + s.h).toBeLessThanOrEqual(data.sheet.h);
+      expect(s.fy).toBeLessThan(s.h);
+      for (const o of frames) if (o !== s) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
+    }
+    // the sheet stays inside one 1024 x 128 texture
+    expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 128);
+  });
+
+  it('stop nobody by a trunk of their own', () => {
+    expect(woodsFeet(data)).toHaveLength(data.trees.length);
+  });
+
+  it('leave the picture with the restore that clears them, and stay without it', () => {
+    const woods = new PaintedWoods({ data } as WoodsLoad, 4);
+    const shown: boolean[] = [];
+    const pieces = [...data.trees, ...stones];
+    // the sprites as build() makes them, without the engine
+    Object.assign(woods, { sprites: pieces.map((_, k) => ({ setVisible: (v: boolean) => void (shown[k] = v) })), feetOf: pieces });
+    const lit = (): boolean => true;
+    woods.step(lit, new Set());
+    expect(shown.every((v) => v)).toBe(true);
+    woods.step(lit, new Set(['arch-fall']));
+    expect(pieces.filter((_, k) => !shown[k]).map((p) => p.id)).toEqual(['arch-fall']);
+    // behind stones the window is stone's, behind a tree it is leaves'
+    expect(woods.sprites.map((s) => windowSort(woods.windowKind(s)))).toEqual(pieces.map((p) => (stones.includes(p as (typeof stones)[number]) ? 'waist' : 'leaves')));
+    expect(woods.sprites.map((s) => woods.lies(s))).toEqual(pieces.map((p) => stones.includes(p as (typeof stones)[number])));
   });
 });
 

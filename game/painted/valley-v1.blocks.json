@@ -116,6 +116,15 @@
       "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 569], [1475, 568], [1445, 577], [1422, 572]]
     },
     {
+      "id": "ruin-arch-fall",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way",
+      "pieces": ["arch-fall"],
+      "why": "The stones that fell from the arch over the end of the red road (x1411-1545, y579-692; the land's own stones laid again, valley-v1.woods.json): the two tiles under them (map 23,10 and 24,10) open only with the arch, and nothing was drawn where the player stops. The line lies just inside them; at the west it runs down to the broken ring and at the short standing stone it dips, so no wedge between two feet holds a player. It goes, drawing and line, when the arch way opens.",
+      "pts": [[1412, 676], [1408, 700], [1424, 688], [1478, 672], [1492, 672], [1501, 680], [1508, 668], [1540, 668]]
+    },
+    {
       "id": "ruin-heap-slab",
       "kind": "heap",
       "height": 20,
@@ -139,6 +148,14 @@
       "r": 8,
       "why": "East pillar of the broken arch (x1500-1527), standing behind the rubble: its foot row is where the drawn stone ends (y 533). The way between the two pillars stays open (x1441-1500).",
       "pts": [[1510, 527], [1518, 527]]
+    },
+    {
+      "id": "ruin-block-loose",
+      "kind": "ruin wall",
+      "height": 14,
+      "r": 6,
+      "why": "The loose block in the grass by the hall's east wall (x1755-1771, y630-647).",
+      "pts": [[1760, 643], [1766, 643]]
     },
     {
       "id": "ruin-corner-se",
@@ -203,7 +220,7 @@
       "height": 20,
       "r": 8,
       "why": "The long wall with plinths (x1272-1487, y805-825).",
-      "pts": [[1272, 815], [1487, 815]]
+      "pts": [[1277, 815], [1487, 815]]
     },
     {
       "id": "ruin-col-1305",
@@ -259,9 +276,9 @@
       "id": "hall-e-wall",
       "kind": "ruin wall",
       "height": 22,
-      "r": 7,
+      "r": 11,
       "why": "East wall of the hall (x1730-1750, y723-823).",
-      "pts": [[1743, 725], [1743, 813]]
+      "pts": [[1741, 729], [1741, 809]]
     },
     {
       "id": "hall-niche",
@@ -285,7 +302,7 @@
       "height": 30,
       "r": 7,
       "why": "Column B of the hall.",
-      "pts": [[1651, 800], [1653, 800]]
+      "pts": [[1646, 800], [1658, 800]]
     },
     {
       "id": "hall-col-c",

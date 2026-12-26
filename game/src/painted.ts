@@ -1970,7 +1970,7 @@ export class PaintedMount {
       this.mist = new PaintedMist(w, { width: scene.width, height: scene.height, time: () => this.fogTime, walker: () => [w.body.x - this.x0 * 64, w.body.y - this.y0 * 64], lit: () => !this.tiles || (this.settled() && !!(this.stream?.standingLit() || this.stream?.nearLit())), coming: () => (this.alphaUnit ? [this.alphaUnit, ...this.alphaQueue] : this.alphaQueue).map((u) => this.tiles!.units.findIndex((v) => v.ux === u.ux && v.uy === u.uy)), hold: this.hold }, scene.objects);
       if (this.tiles) this.mist.units(this.mistUnits(this.tiles));
       this.layMist(this.mist);
-      this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
+      this.woods?.boxes().forEach((b) => (b.lies ? this.mist!.stones(`woods:${b.id}`, b, this.cleared.has(b.id) ? undefined : b.a) : this.mist!.tree(`woods:${b.id}`, b, b.a)));
     }
     if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
     if (this.tiles) {
@@ -2588,11 +2588,12 @@ export class PaintedMount {
   }
 
   /** The woods' trees and the sheet's maps, for the night's pool to light them as it lights the plate's pieces (painted-woods.ts maps); none on a land without woods. */
-  woodsCasters(): { sprites: readonly Phaser.GameObjects.Sprite[]; maps: SheetMaps } | undefined {
+  woodsCasters(): { sprites: readonly Phaser.GameObjects.Sprite[]; maps: SheetMaps; lies: (s: Phaser.GameObjects.GameObject) => boolean } | undefined {
     // `hold=nowoodspool` is a measure's lever: the before of the woods' pairs, the trees left to the ground's light
     if (this.hold.has('nowoodspool')) return undefined;
     const maps = this.woods?.maps();
-    return this.woods && maps ? { sprites: this.woods.sprites, maps } : undefined;
+    const { woods } = this;
+    return woods && maps ? { sprites: woods.sprites, maps, lies: (s) => woods.lies(s) } : undefined;
   }
 
   /** Whether a piece of the land is built or lies there, no plant (painted-wind.ts GROWN): the night's pool lights it whole. */
@@ -2665,6 +2666,9 @@ export class PaintedMount {
     this.layBlocks();
     if ([...this.cleared].join() === had) return;
     this.showPieces();
+    // the woods' stones that go with a restore leave the mist's map and the answers about what stands over a point too
+    this.woods?.boxes().forEach((b) => b.lies && this.mist?.stones(`woods:${b.id}`, b, this.cleared.has(b.id) ? undefined : b.a));
+    this.piecesVersion++;
     // the lamps' light on standing faces: the whole mask again, without what went (or with it, for a new game)
     this.standingFull = true;
     this.standingStale = true;
@@ -4826,7 +4830,7 @@ export class PaintedMount {
         const less = this.leanFor(this.spriteObj[k]!) === 0 ? this.castlessOf(this.spriteObj[k]!.i).castless : undefined;
         if (less) made.castless = less;
       });
-      this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn'));
+      this.woods?.sprites.forEach((spr) => cast.add(spr, 'standing', 'drawn', false, this.woods!.lies(spr) ? 'lying' : 'standing'));
       if (this.animal) cast.add(this.animal, 'standing', 'moving');
       cast.weaken = (wx, wy) => this.coverShadeOf((wx - this.x0 * T) * ART, (wy - this.y0 * T) * ART);
     }
@@ -6672,14 +6676,14 @@ export class PaintedMount {
    * points sampled on the figure's drawn silhouette is thinned round the figure's middle only (SEE_LOCAL: a soft round mask on the sprite), and comes back whole when
    * the figure leaves. It opens only while what stands before her hides her (see-hidden.ts): a crown over her legs stays whole. Ten pieces with a square cut side open also when that side crosses her (see-cut-side.ts). One way for every object; read from the objects' own sheet, so a crown's empty corner never thins it.
    */
-  /** The woods' trees show once the ground under their foot is in (a streamed land's unit comes in as the player nears it). */
+  /** The woods' trees and stones show once the ground under their foot is in, and until a restore clears them (a streamed land's unit comes in as the player nears it). */
   private stepWoods(): void {
     const stream = this.stream;
     this.woods?.step((sx, sy) => {
       if (!stream) return true;
       const u = stream.unitAt([sx, sy]);
       return !!u && stream.isLit(u);
-    });
+    }, this.cleared);
   }
 
   /** A piece's depth, and its mesh's (a bush sinks under her and comes back: the sprite and the mesh sort the same). */
@@ -6748,7 +6752,7 @@ export class PaintedMount {
       if (!m) {
         if (want === 0) continue;
         // a piece cut along a square side keeps the window over the whole body: one ending at the waist would leave the straight side cutting the legs
-        m = this.addSeeMask(s, o && this.cutSides.has(o.i) ? 'body' : windowSort(o?.kind, o === undefined ? undefined : this.notStone.get(o.i)));
+        m = this.addSeeMask(s, o && this.cutSides.has(o.i) ? 'body' : windowSort(o ? o.kind : this.woods!.windowKind(s), o === undefined ? undefined : this.notStone.get(o.i)));
         if (!m) continue;
         m.drawn = !!cut;
       }

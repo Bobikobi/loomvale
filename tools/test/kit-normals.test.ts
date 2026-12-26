@@ -205,10 +205,10 @@ describe("the woods' trees carry a normal map (#1204 step 4c: the plate's pieces
 
   test('each tree is its own frame: a tree is lit from its own outline, and the sheet between the trees is flat', () => {
     const sheet = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.png')));
-    const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
+    const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as Record<'trees' | 'stones', { sx: number; sy: number; w: number; h: number; kind?: string }[]>;
     const map = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods_n.png')));
     expect([map.width, map.height]).toEqual([sheet.width, sheet.height]);
-    expect(map.data.equals(normalRects(sheet, data.trees, 'painted:valley-v1.woods').data)).toBe(true);
+    expect(map.data.equals(normalRects(sheet, [...data.trees, ...data.stones], 'painted:valley-v1.woods').data)).toBe(true);
     // a tree's left edge turns left and its right edge right
     const t = data.trees[1]!;
     const row = t.sy + Math.floor(t.h / 2);
@@ -349,6 +349,8 @@ describe('a crown of leaves carries no dome', () => {
       expect(reliefOf(key, fig), key).toBe(NORMALS);
       expect(domeProblem(key, fig, fix('fig-domed_n')), key).toBeUndefined();
     }
+    // the stones on the woods' sheet are stones, whatever its trees wait for
+    expect(reliefOf('painted:valley-v1.woods#props/rubble', fig)).toBe(LEAF_RELIEF);
     for (const key of ['x/kit:props/tree_oak', 'core/base-kit:props/tree_oak_b', 'core/base-kit:props/bush_berry', 'painted:valley-v1.cuts#props/bush_berry']) {
       expect(domeProblem(key, fig, fix('fig-domed_n')), key).toContain('dome');
     }
