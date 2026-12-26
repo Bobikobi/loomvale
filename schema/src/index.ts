@@ -2992,7 +2992,7 @@ const AirDials = Type.Object(
       fall_from: Dial(0, 1000, 'The cloud from which the sun begins to weaken.'),
     }),
     storm: Dials('Which rain is a storm.', {
-      rain: Dial(0, 2000, 'The rain it takes to thunder.'),
+      from: Dial(0, 1000, 'How charged the air is when it begins to thunder; a storm\'s charge builds with its rain and peaks at 1000. The game does not read it from a card yet: it thunders from 500 everywhere.'),
       share: Dial(0, 1000, 'The share of rain days that carry a storm.'),
     }),
     night: Dials('How dark the night is.', {
