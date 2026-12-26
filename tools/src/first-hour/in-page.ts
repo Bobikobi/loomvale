@@ -5,7 +5,7 @@ export const WATCH = `(() => {
   const g = window.__game, R = window.__fh = { f: [], acts: [], keys: [] }, T = 64;
   const vis = (e) => { if (!e || e.hidden) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return c.visibility !== 'hidden' && c.display !== 'none' && Number(c.opacity) > 0.05 && r.height > 0; };
   const text = (q) => { const e = document.querySelector(q); return vis(e) ? e.textContent.trim().replace(/\\s+/g, ' ').slice(0, 160) : ''; };
-  addEventListener('keydown', (e) => { if (!e.repeat) (['Space', 'KeyE', 'KeyZ', 'Enter'].includes(e.code) ? R.acts : R.keys).push(performance.now()); }, true);
+  addEventListener('keydown', (e) => { if (!e.repeat) (['Space', 'KeyE', 'KeyZ', 'Enter'].includes(e.code) ? R.acts : /^Shift/.test(e.code) ? [] : R.keys).push(performance.now()); }, true);
   let last = 0;
   const look = () => {
     requestAnimationFrame(look);
@@ -17,7 +17,7 @@ export const WATCH = `(() => {
     const box = text('.dialog') || (document.querySelector('#ui > .layer') ? 'a window' : ''), toast = text('.toasts'), prompt = text('.prompt'), task = text('#hud-tracker');
     let foe = -1;
     for (const h of w.threats(s)) if (h.out) { const d = Math.hypot(h.at[0] - me[0], h.at[1] - me[1]); if (foe < 0 || d < foe) foe = d; }
-    R.f.push({ t, can: !!w.canControl(s), box: !!box, work: !!s.busy, words: !!task, spark: JSON.parse(w.glintKey || '[]').some((q) => inView(q.x + 0.5, q.y + 0.5)),
+    R.f.push({ t, can: !!w.canControl(s), box: !!box, away: !!(w.room || w.entering || (w.peek && w.peek.active)), work: !!s.busy, words: !!task, spark: JSON.parse(w.glintKey || '[]').some((q) => inView(q.x + 0.5, q.y + 0.5)),
       hunt: !!p.chase, points: [...document.querySelectorAll('[data-points="safe"]')].some(vis), hp: p.hp, foe, at: [...s.pos],
       seen: [box, toast, prompt, p.hp, p.gold, JSON.stringify(p.bag), !!w.figure?.active, !!s.busy].join('|'), says: [box, toast, prompt, task].filter(Boolean).join(' / ') });
   };
@@ -37,6 +37,9 @@ export const NEXT = (tried: string[], pick: number) => `(() => {
   const path = []; for (let c = end; prev.get(c + ''); c = prev.get(c + '')) path.unshift(c);
   return { path, face, goal };
 })()`;
+
+/** What decides whether a refused press may answer now: the kinds of things in the bag, and the task's words however faded. */
+export const HAS = `JSON.stringify([Object.entries(window.__game.session.state.player.bag).filter(([, n]) => n > 0).map(([k]) => k).sort(), document.querySelector('#hud-tracker .tracker-title')?.textContent ?? ''])`;
 
 /** The browser driver has no Shift key, so a run is held from inside the page. */
 export const SHIFT = (type: 'keydown' | 'keyup') => `window.dispatchEvent(new KeyboardEvent('${type}', { code: 'ShiftLeft', key: 'Shift', bubbles: true, cancelable: true }))`;

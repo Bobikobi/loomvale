@@ -7,6 +7,7 @@ export interface Frame {
   /** ms of the page's clock */ t: number;
   /** she can be moved */ can: boolean;
   /** a box is open */ box: boolean;
+  /** she is in a house, on her way through its door, or a look over the maze runs: the valley's rules wait */ away: boolean;
   /** she does a work the player asked for (a chop, a dig) */ work: boolean;
   /** the task's words are on the screen */ words: boolean;
   /** a spark of the task is inside the view */ spark: boolean;
@@ -23,7 +24,7 @@ export type Bars = Record<string, { bar: number; is: string }>;
 export interface Moment { /** seconds after she was first free */ s: number; tile: readonly [number, number]; says: string }
 export interface Line { name: string; value: number; bar: number; red: boolean; at: Moment[] }
 /** A red somebody already mends: it stays quiet up to `upTo` (for a share: down to it), and speaks again when it is worse. */
-export interface Known { name: string; upTo: number; /** who mends it, and in which pull request */ by: string }
+export interface Known { name: string; upTo: number; /** the waking place it was read at; none is every place */ place?: string; /** who mends it, and in which pull request */ by: string }
 
 /** The stretches of frames that hold `on`, as [from, to] in ms. */
 export function stretches(f: readonly Frame[], on: (x: Frame) => boolean): [number, number][] {
@@ -35,6 +36,22 @@ export function stretches(f: readonly Frame[], on: (x: Frame) => boolean): [numb
   }
   if (from !== undefined) out.push([from, f.at(-1)!.t]);
   return out;
+}
+
+/**
+ * The most ms that `on` lasted without its opposite, and when that began. A frame that `waits` stops the clock and does not set it back:
+ * twenty-five seconds before a box and twenty-five after it are fifty.
+ */
+export function longest(f: readonly Frame[], on: (x: Frame) => boolean, waits: (x: Frame) => boolean): { ms: number; from: number } {
+  let best = { ms: 0, from: f[0]?.t ?? 0 }, ms = 0, from: number | undefined;
+  for (const [i, x] of f.slice(0, -1).entries()) {
+    if (waits(x)) continue;
+    if (!on(x)) { ms = 0; from = undefined; continue; }
+    from ??= x.t;
+    ms += f[i + 1]!.t - x.t;
+    if (ms > best.ms) best = { ms, from };
+  }
+  return best;
 }
 
 /** How many different tiles she stood on. */
@@ -54,9 +71,9 @@ export function judge(run: Run, bars: Bars): Line[] {
   if (free < 0) throw new Error('she was never free to move: the run has no verdict');
   const t0 = f[free]!.t, play = f.slice(free);
   const long = (s: [number, number][]) => s.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a), [0, 0] as [number, number]);
-  // a box holds the clock of a missing goal: she reads, she does not look for a way
-  const gone = long(stretches(play, (x) => !x.words && !x.spark && !x.box));
-  const held = long(stretches(play, (x) => !x.can && !x.box && !x.work));
+  // a box or a house stops the clock of a missing goal: there she reads or trades, she does not look for a way
+  const gone = longest(play, (x) => !x.words && !x.spark, (x) => x.box || x.away);
+  const held = long(stretches(play, (x) => !x.can && !x.box && !x.work && !x.away));
   const fell = deaths(f);
   // the box she wakes to after a death is the death's own
   const boxes = stretches(play, (x) => x.box).filter(([a]) => !fell.some((d) => Math.abs(a - d) < 5000)).filter(([a]) => ![...acts, ...keys].some((k) => k <= a && a - k < 400));
@@ -74,26 +91,26 @@ export function judge(run: Run, bars: Bars): Line[] {
     }) };
   };
   const out = [
-    row('goal_gone_max_s', Math.round((gone[1] - gone[0]) / 1000), [gone[0]]),
+    row('goal_gone_max_s', Math.round(gone.ms / 1000), [gone.from]),
     row('press_unanswered', deaf.length, deaf),
     row('box_unasked', boxes.length, boxes.map(([a]) => a)),
     row('hands_held_max_ms', Math.round(held[1] - held[0]), [held[0]]),
     row('bite_unseen', bites.length, bites.map((x) => x.t)),
   ];
-  // no hunt met is no answer, never a pass: the caller prints it as missing
-  if (hunt.length > 0) out.push(row('hunt_pointed_share', +(hunt.filter((x) => x.points).length / hunt.length).toFixed(2), [hunt[0]!.t], true));
+  // rounded down, so that only a hunt pointed at all the way reads 1; no hunt met is no answer, never a pass: the caller prints it as missing
+  if (hunt.length > 0) out.push(row('hunt_pointed_share', Math.floor((hunt.filter((x) => x.points).length / hunt.length) * 100) / 100, [hunt[0]!.t], true));
   return out;
 }
 
 /** The printed page and whether the run shouts: only at a red nobody holds, or one that grew worse than what is held. */
-export function report(place: string, lines: readonly Line[], known: readonly Known[], bars: Bars): { text: string; loud: boolean } {
+export function report(place: string, title: string, lines: readonly Line[], known: readonly Known[], bars: Bars): { text: string; loud: boolean } {
   let loud = false;
-  const out = [place];
+  const out = [`${place}, ${title}`];
   for (const name of Object.keys(bars).filter((n) => n !== '_')) {
     const l = lines.find((x) => x.name === name);
     if (!l) { out.push(`  NO ANSWER  ${name}: the run met no case of it`); continue; }
     if (!l.red) { out.push(`  ok         ${name} ${l.value} (bar ${l.bar})`); continue; }
-    const k = known.find((x) => x.name === name);
+    const k = known.find((x) => x.name === name && (x.place === undefined || x.place === place));
     const held = k !== undefined && (name.endsWith('_share') ? l.value >= k.upTo : l.value <= k.upTo);
     if (!held) loud = true;
     out.push(`  ${held ? 'known red ' : 'RED       '} ${name} ${l.value} (bar ${l.bar}): ${bars[name]!.is}${k ? `; ${k.by}${held ? '' : `, held up to ${k.upTo}`}` : ''}`);

@@ -1,5 +1,6 @@
 [
-  {"name": "goal_gone_max_s", "upTo": 265, "by": "player-told, #2114 (a part of it: the task line's 6 s)"},
-  {"name": "bite_unseen", "upTo": 1, "by": "walk-way, #2140 and #2141 (the hidden pit); take this line out once both are in"},
+  {"name": "goal_gone_max_s", "place": "core/west-bank", "upTo": 353, "by": "player-told, #2114 (a part of it: the task line's 6 s)"},
+  {"name": "goal_gone_max_s", "place": "core/slid-bank", "upTo": 866, "by": "player-told, #2114 (a part of it: the task line's 6 s)"},
+  {"name": "bite_unseen", "place": "core/west-bank", "upTo": 1, "by": "walk-way, #2140 and #2141 (the hidden pit); take this line out once both are in"},
   {"name": "hunt_pointed_share", "upTo": 0, "by": "manager, no lane yet"}
 ]
