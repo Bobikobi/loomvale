@@ -5818,7 +5818,9 @@ export class WorldScene extends Phaser.Scene {
     if (moved) {
       const d = document.getElementById('halotell') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'halotell' }));
       d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
-      d.textContent = this.halos.tell(moved);
+      const hx = this.body.x / ART_PX;
+      const hy = this.body.y / ART_PX;
+      d.textContent = `her ${hx.toFixed(2)},${hy.toFixed(2)} night ${this.night.toFixed(2)} mist ${painted.mistOn} held ${held.map((l) => `${(l.x / T).toFixed(2)},${(l.y / T).toFixed(2)} s${l.strength.toFixed(2)}`)} level ${poolLevelAt(moved.x, moved.y, held, this.night, POOL_ART).toFixed(3)} | ${this.halos.tell(moved)}`;
     }
   }
 
