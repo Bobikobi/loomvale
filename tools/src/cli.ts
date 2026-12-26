@@ -223,6 +223,7 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '## Sounds',
     '',
     '- The fire: cut from [fire in fireplace close1](https://freesound.org/people/kyles/sounds/454016/) by kyles - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '- The rain: cut from [Rain In An English Garden](https://freesound.org/people/Leafs67/sounds/379340/) by Leafs67, [Regn som droppar](https://freesound.org/people/Ryding/sounds/96728/) by Ryding and [Heavy rain](https://freesound.org/people/macdaddyno1/sounds/320063/) by macdaddyno1 - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
     '',
   );
   return lines.join('\n');

@@ -1,0 +1,155 @@
+/**
+ * The rain: three real recordings (the owner's picks of 26.12), a light one, a storm's and a very heavy one, that cross into each other with the strength of the rain that is drawn. One is never the
+ * other turned up. A file is asked for when its rain is first due, and never in the first seconds of a game; the browser decodes it off the main thread, and until it has come its rain is silent.
+ * A dry sky holds no node, and a while after the rain the recordings are let go.
+ */
+
+/** From light to very heavy: each file at the level it has beside the others, and the strength 0..1 at which it is heard alone. */
+export const RAINS = [
+  { file: 'sounds/rain-light.mp3', at: 0.1 },
+  { file: 'sounds/rain-stormy.mp3', at: 0.5 },
+  { file: 'sounds/rain-heavy.mp3', at: 0.9 },
+] as const;
+/** Where the loop lies in each file, s; the file goes on past both ends with the loop's own other end, as the fire's does (fire.ts). */
+export const RAIN_LOOP = { from: 0.25, to: 40.25 } as const;
+/** The ambience bus (0.5) and the master (0.8) taken back, so the rain is as loud as in the files the owner heard. */
+export const RAIN_TOP = 2.5;
+
+/** No file is asked for in the first seconds of the sound, s; after one that would not come, the wait to the next try; and how long after the rain the recordings are kept. */
+export const RAIN_FIRST = 8;
+const RETRY = 60;
+export const RAIN_KEPT = 60;
+/** The time constant of the day's own change of level, s. */
+const DAY_GLIDE = 0.4;
+/** the glide of a level fed every frame (the drops' live intensity): about one frame, so the sound starts and stops with the drops */
+export const RAIN_FEED_GLIDE = 0.03;
+/** how long a per-frame feed counts as live (s of the audio clock): after it, the 250 ms weather call drives the rain again */
+const FEED_FRESH = 0.5;
+/** A recording that joins a rain already falling comes in over this long, s. */
+const JOIN = 0.7;
+/** A layer nobody hears any more stops after this, s. */
+const STOP_AFTER = 2;
+
+/** How much of each recording a rain of this strength has: equal in power all the way, so it swells without a dip, and nothing at 0. */
+export function rainMix(level: number): number[] {
+  const l = Math.max(0, Math.min(1, level));
+  const mix = RAINS.map(() => 0);
+  const over = RAINS.findIndex(({ at }) => l < at);
+  if (over === 0) mix[0] = l / RAINS[0].at;
+  else if (over < 0) mix[RAINS.length - 1] = 1;
+  else {
+    const [from, to] = [RAINS[over - 1]!.at, RAINS[over]!.at];
+    const way = ((l - from) / (to - from)) * (Math.PI / 2);
+    mix[over - 1] = Math.cos(way);
+    mix[over] = Math.sin(way);
+  }
+  return mix;
+}
+
+interface Layer {
+  buffer: AudioBuffer | null;
+  askFrom: number;
+  voice: { source: AudioBufferSourceNode; gain: GainNode; joined: number } | null;
+}
+
+export class RainSound {
+  private readonly layers: Layer[] = RAINS.map(() => ({ buffer: null, askFrom: RAIN_FIRST, voice: null }));
+  private level = 0;
+  private fedAt = -Infinity;
+  private wetAt = -Infinity;
+
+  /** `destination`: the way into a house of what happens outside (beds.ts `Walls`), for the rain is heard through the roof. */
+  constructor(
+    private readonly context: BaseAudioContext,
+    private readonly destination: AudioNode,
+    private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
+    private readonly draw: () => number = Math.random,
+  ) {}
+
+  /** The strength of the drops, every frame. */
+  feed(level: number): void {
+    this.fedAt = this.context.currentTime;
+    this.set(level, RAIN_FEED_GLIDE);
+  }
+
+  /** The feed ends: the day's strength drives the rain again. */
+  endFeed(): void {
+    this.fedAt = -Infinity;
+  }
+
+  /** The day's strength, a few times a second; while the drops are fed it is their target and not what is heard. */
+  day(level: number): void {
+    if (this.context.currentTime - this.fedAt >= FEED_FRESH) this.set(level, DAY_GLIDE);
+  }
+
+  private set(level: number, glide: number): void {
+    const now = this.context.currentTime;
+    const clamped = Math.max(0, Math.min(1, level));
+    if (clamped > 0) this.wetAt = now;
+    else if (this.level === 0) {
+      if (now - this.wetAt > RAIN_KEPT) for (const layer of this.layers) layer.buffer = null;
+      return;
+    }
+    const changed = clamped !== this.level;
+    this.level = clamped;
+    const mix = rainMix(clamped);
+    this.layers.forEach((layer, i) => {
+      const share = mix[i]!;
+      if (share === 0) {
+        this.stop(layer, now, glide);
+        return;
+      }
+      if (!layer.buffer) this.ask(layer, RAINS[i]!.file, now);
+      else if (!layer.voice) this.start(layer, layer.buffer, share, now);
+      // a recording still coming in keeps its slow rise
+      else if (changed || layer.voice.joined > 0) {
+        const joining = now < layer.voice.joined;
+        if (!joining) layer.voice.joined = 0;
+        layer.voice.gain.gain.setTargetAtTime(share * RAIN_TOP, now, joining ? JOIN : glide);
+      }
+    });
+  }
+
+  private ask(layer: Layer, file: string, now: number): void {
+    if (now < layer.askFrom) return;
+    layer.askFrom = Infinity;
+    this.load(file).then((buffer) => {
+      layer.buffer = buffer;
+      layer.askFrom = 0;
+    }, () => {
+      layer.askFrom = this.context.currentTime + RETRY;
+    });
+  }
+
+  private async load(file: string): Promise<AudioBuffer> {
+    const answer = await this.fetcher(file);
+    if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
+    return this.context.decodeAudioData(await answer.arrayBuffer());
+  }
+
+  private start(layer: Layer, buffer: AudioBuffer, share: number, now: number): void {
+    const source = this.context.createBufferSource();
+    const gain = this.context.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(share * RAIN_TOP, now, JOIN);
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = RAIN_LOOP.from;
+    source.loopEnd = RAIN_LOOP.to;
+    source.connect(gain).connect(this.destination);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(now, RAIN_LOOP.from + this.draw() * (RAIN_LOOP.to - RAIN_LOOP.from));
+    layer.voice = { source, gain, joined: now + 3 * JOIN };
+  }
+
+  private stop(layer: Layer, now: number, glide: number): void {
+    const { voice } = layer;
+    if (!voice) return;
+    layer.voice = null;
+    voice.gain.gain.setTargetAtTime(0, now, glide);
+    voice.source.stop(now + STOP_AFTER);
+  }
+}

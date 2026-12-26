@@ -3,3 +3,12 @@ fire.mp3: a burning fire
 Cut from "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/
 Released under the Creative Commons Zero 1.0 public domain dedication:
 https://creativecommons.org/publicdomain/zero/1.0/
+
+rain-light.mp3, rain-stormy.mp3, rain-heavy.mp3: rain, from light to very heavy
+
+Cut, filtered, layered and looped, their level set, from:
+"Rain In An English Garden" by Leafs67, https://freesound.org/people/Leafs67/sounds/379340/ (all three)
+"Regn som droppar.wav" by Ryding, https://freesound.org/people/Ryding/sounds/96728/ (the light one)
+"Heavy rain" by macdaddyno1, https://freesound.org/people/macdaddyno1/sounds/320063/ (the heavy one)
+Each released under the Creative Commons Zero 1.0 public domain dedication:
+https://creativecommons.org/publicdomain/zero/1.0/
