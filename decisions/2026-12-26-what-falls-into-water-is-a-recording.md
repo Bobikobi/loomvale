@@ -4,4 +4,5 @@ A small stone has four takes, a large one three, a rising fish three and a fish 
 
 - **Source:** freesound recordings by Adam_N, jamesabels and morganveilleux (CC0) and by sforsman (CC BY 3.0), named in `game/public/sounds/LICENSE.txt`; the owner approved all twelve on 26.12.
 - **Distances:** a small stone and a fish are gone at 7 tiles, a large stone at 14, the float at 5.
+- **Two named exceptions to the sound watch:** the rising fish of freesound 166981 (72% of its energy in 2 to 5 kHz) and 166963 (52%); the bar is 50% and does not move. The owner approved both by ear on 26.12, 01:47. The other ten pass.
 - **Retry when:** a new thing falls into water (a body, a boat's landing). Model: Claude Opus 5.6. Record: chat:2026-12-26:10b9e796f1.
