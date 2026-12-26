@@ -250,6 +250,18 @@ export function isGaitSheet(info: ClipSprite | undefined): boolean {
   return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
 }
 
+/** What must answer in her first moments, in this order: the run, the jump, and a blow she takes, which nobody presses and so nothing would bring forward. */
+const SOON: readonly ClipVerb[] = ['run', 'jump', 'hit'];
+
+/** A race's clip sheets in the order they are fetched while she plays: `soon` (`SOON`, then the gaits), then the `rest`. */
+export function clipsInTurn(clips: readonly [string, ClipSprite][]): { soon: [string, ClipSprite][]; rest: [string, ClipSprite][] } {
+  const of = (verb: ClipVerb) => clips.filter(([, info]) => info.clip?.verb === verb);
+  const gaits = clips.filter(([, info]) => isGaitSheet(info) && !SOON.includes(info.clip!.verb));
+  const soon = [...SOON.flatMap(of), ...gaits];
+  const early = new Set(soon.map(([key]) => key));
+  return { soon, rest: clips.filter(([key]) => !early.has(key)) };
+}
+
 /**
  * How much further apart the walk's poses are laid than the clip's measured stride (walk-feel-mends, track #1418, DECISIONS 2026-12-16). The pose is the nearest to the distance
  * walked, so the legs never skate. At 50 art px the side jog lays a pose for 10.3 art px and the planted foot sweeps 10.4 between its stance poses (read from the sole pixels of
