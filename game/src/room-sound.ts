@@ -1,6 +1,6 @@
 /**
- * What a room itself sounds like: its fire, louder as the player comes near and never quite gone inside four walls, and the player's steps on its boards. What sounds outside comes
- * through the walls (audio/beds.ts `Walls`). Measures are room units (house-room.ts), at the player's soles. No voice of its own: the fire is the valley's crackle, a step the valley's wood.
+ * What a room itself sounds like: its fire, louder as the player comes near and never quite gone inside four walls, and the player's steps on its boards. What happens outside comes
+ * through the walls, what lies there steadily does not (audio/beds.ts `Walls`). Measures are room units (house-room.ts), at the player's soles. No voice of its own: the fire is the valley's crackle, a step the valley's wood.
  */
 import type { SpriteInfo } from '@game/kernel';
 import { sound } from './audio';

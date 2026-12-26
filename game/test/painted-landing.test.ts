@@ -6,13 +6,14 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, type Tile, flightRule, gaitStepMs, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { type FlightGround, hopLanding, planFlight } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
-import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
+import { type BlocksFile, blockFeet, chainOf, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
 import type { Facing, GameSession } from '../src/session-surface';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, nearestClearTile, segmentFree, stepOutTile, trunkDiscsOf } from '../src/walking';
 import { CONTENT_DIR } from '../../tools/src/load';
@@ -21,7 +22,12 @@ import { loadBundle } from '../../tools/test/helpers/world';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
-const scene = JSON.parse(readFileSync(join(HERE, '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as { feet: [number, number, number][] };
+const scene = JSON.parse(readFileSync(join(HERE, '..', 'public', 'painted', 'valley-v1', 'scene.json'), 'utf8')) as {
+  feet: [number, number, number][];
+  objects: { kind: string; x0: number; y0: number; w: number; h: number }[];
+  /** the objects' sheets: where each piece is packed, `[unit, x, y]`, and each unit's alpha, one byte a px */
+  tiles: { units: { alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] };
+};
 const O = 1; // the painted valley's map is the content's own, one ring round the scene: scene px (x, y) is world art px (x + 64, y + 64)
 const closed = blocks.lines.filter((l) => l.closed);
 const rings = closedRings(blocks);
@@ -115,10 +121,117 @@ const walkRule = (): Open => {
 };
 const tileOf = (x: number, y: number): Tile => [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
 /** Where a jump from standing sets her body down (world.ts `jump`): `hopLanding` on the painted valley's lines and trunks. */
-const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACING)[number]): readonly [number, number] | undefined => {
+const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACING)[number], on: Land = today): readonly [number, number] | undefined => {
   const to = aim(tileOf(x, y), facing);
   if (!to) return undefined;
-  return hopLanding({ air: (tx, ty) => stands(tx, ty) || isGap(base, tx, ty), walk, shut: inBlock, discs: near(x, y) }, [x, y], [dx, dy], to);
+  return hopLanding({ air: (tx, ty) => stands(tx, ty) || isGap(base, tx, ty), walk, shut: on.inBlock, discs: on.near(x, y) }, [x, y], [dx, dy], to);
+};
+
+/** A land of drawn lines: today's, or one with a line more. */
+interface Land { file: BlocksFile; near: (x: number, y: number) => Disc[]; inBlock: (x: number, y: number) => boolean }
+const today: Land = { file: blocks, near, inBlock };
+const landWith = (file: BlocksFile): Land => {
+  const about = nearOf([...landDiscs(O, O)(file, [scene, () => scene.feet]), ...posts]);
+  const feet = nearOf(trunkDiscsOf(blockFeet(file), O, O));
+  const shutBy = closedRings(file);
+  return {
+    file,
+    near: about,
+    inBlock: (x, y) => shutBy.some((ring) => insidePolygon(...feetOf(x, y), ring)) || feet(x, y).some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS),
+  };
+};
+
+/** A jump from standing that is refused although the ground a tile ahead is free, with what stands on the way there. */
+interface Refusal {
+  press: string;
+  aimed: Tile;
+  /** the ids of the foot lines on the way, and the trunks and posts by number */
+  lines: string[];
+  others: string[];
+}
+/** The feet of a land by what they belong to. */
+const namedFeet = (file: BlocksFile): { line?: string; other?: string; d: Disc }[] => [
+  ...file.lines.flatMap((l) => trunkDiscsOf(blockFeet({ ...file, lines: [l] }), O, O).map((d) => ({ line: l.id, d }))),
+  ...trunkDiscsOf(scene.feet, O, O).map((d, i) => ({ other: `foot ${i}`, d })),
+  ...posts.map((d, i) => ({ other: `post ${i}`, d })),
+];
+/** Tells what stands on the way of a refused jump, looked at every 4 px of it. */
+const wayOf = (file: BlocksFile) => {
+  const all = namedFeet(file);
+  return (x: number, y: number, [facing, dx, dy]: (typeof FACING)[number], aimed: Tile): Refusal => {
+    const close = all.filter(({ d }) => Math.abs(d.x - x) < 2 * ART_PX && Math.abs(d.y - y) < 2 * ART_PX);
+    const met = new Set<{ line?: string; other?: string }>();
+    const lines = new Set<string>();
+    for (let far = 4; far <= ART_PX; far += 4) {
+      const [px, py] = [x + dx * far, y + dy * far];
+      for (const f of close) if (Math.hypot(px - f.d.x, py - f.d.y) < f.d.r + FOOT_RADIUS) met.add(f);
+      for (const l of file.lines) if (l.closed && insidePolygon(...feetOf(px, py), l.pts)) lines.add(l.id);
+    }
+    for (const f of met) if (f.line !== undefined) lines.add(f.line);
+    return { press: `${x},${y} ${facing}`, aimed, lines: [...lines].sort(), others: [...new Set([...met].flatMap((f) => f.other ?? []))].sort() };
+  };
+};
+/** Every refused jump whose place lies in a box of tiles. */
+const refusalsOf = (on: Land, [x0, y0, x1, y1]: readonly [number, number, number, number]): Refusal[] => {
+  const walk = walkRule();
+  const free = (x: number, y: number) => boxFree(x, y, walk, on.near(x, y)) && !on.inBlock(x, y);
+  const why = wayOf(on.file);
+  const found: Refusal[] = [];
+  for (let y = y0 * ART_PX + 8; y < y1 * ART_PX; y += 16) for (let x = x0 * ART_PX + 8; x < x1 * ART_PX; x += 16) {
+    const at = tileOf(x, y);
+    if (!stands(at[0], at[1]) || !free(x, y)) continue;
+    for (const way of FACING) {
+      const ahead = [x + way[1] * ART_PX, y + way[2] * ART_PX] as const;
+      if (!stands(...tileOf(...ahead)) || !free(...ahead) || lands(walk, x, y, way, on)) continue;
+      const aimed = aim(at, way[0]) ?? tileOf(...ahead);
+      found.push(why(x, y, way, aimed));
+    }
+  }
+  return found;
+};
+const wholeLand = (): Refusal[] => refusalsOf(today, [1, 1, base.map.width - 1, base.map.height - 1]);
+
+/** The drawn px of the land's cut pieces, in scene px, without the leaves: a crown has no foot, its trunk has the scene's own. */
+const drawnPieces = (): { id: number; x0: number; y0: number; x1: number; y1: number; px: [number, number][] }[] => {
+  const sheets = scene.tiles.units.map((u) => ({ wide: u.layers.find((l) => l.name === 'objects')!.w, alpha: inflateSync(readFileSync(join(HERE, '..', 'public', 'painted', 'valley-v1', u.alpha))) }));
+  return scene.objects.flatMap((o, id) => {
+    if (/oak|pine|bush/.test(o.kind)) return [];
+    const [unit, sx, sy] = scene.tiles.pieces[id]!;
+    const { wide, alpha } = sheets[unit]!;
+    const px: [number, number][] = [];
+    for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) if (alpha[(sy + y) * wide + sx + x]! > 127) px.push([o.x0 + x, o.y0 + y]);
+    return px.length ? [{ id, x0: o.x0, y0: o.y0, x1: o.x0 + o.w, y1: o.y0 + o.h, px }] : [];
+  });
+};
+/** How far a line's farthest foot lies from the drawn px of its piece: the piece that comes nearest to all of its feet. */
+const gapOf = (pieces: ReturnType<typeof drawnPieces>, line: BlocksFile['lines'][number]): { gap: number; piece: number } => {
+  const feet = chainOf(line);
+  let best = { gap: Infinity, piece: -1 };
+  for (const p of pieces) {
+    let worst = 0;
+    for (const [x, y] of feet) {
+      if (worst >= best.gap) break;
+      const box = Math.hypot(Math.max(p.x0 - x, 0, x - p.x1), Math.max(p.y0 - y, 0, y - p.y1));
+      let near = box >= best.gap ? box : Infinity;
+      if (near === Infinity) for (const [px, py] of p.px) near = Math.min(near, Math.hypot(px - x, py - y));
+      worst = Math.max(worst, near);
+    }
+    if (worst < best.gap) best = { gap: worst, piece: p.id };
+  }
+  return best;
+};
+/** The farthest a foot of today's lines lies from the drawing of its own piece, scene px: `ruin-hole-heap` from piece 242, 13.8; the next is `stall-91` from piece 91, 11.6. */
+const OWN_GAP = 13.9;
+/** The lines painted into the ground picture have no piece: each was looked at, and is named with its place in `valley-v1.solids.json`, which holds to the ground pictures it was read from (painted-solids.test.ts). */
+const painted = new Set((JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.solids.json'), 'utf8')) as { ground: { line?: string }[] }).ground.flatMap((g) => g.line ?? []));
+/** The refusing lines that lie at nothing drawn. */
+const undrawn = (file: BlocksFile, found: readonly Refusal[]): string[] => {
+  const pieces = drawnPieces();
+  const refusing = new Set(found.flatMap((r) => r.lines));
+  const own = file.lines.filter((l) => refusing.has(l.id) && !painted.has(l.id)).map((l) => ({ id: l.id, ...gapOf(pieces, l) }));
+  own.sort((a, b) => b.gap - a.gap);
+  console.log(`${refusing.size} lines refuse a jump, ${refusing.size - own.length} of them painted into the ground; farthest from their piece: ${own.slice(0, 4).map((l) => `${l.id} ${l.gap.toFixed(1)} px from piece ${l.piece}`).join(', ')}`);
+  return own.filter((l) => l.gap > OWN_GAP).map((l) => `${l.id}: ${l.gap.toFixed(1)} px from piece ${l.piece}`);
 };
 
 describe('a jump from standing comes down on free ground', () => {
@@ -146,7 +259,7 @@ describe('a jump from standing comes down on free ground', () => {
     expect(way[1] ? to[1] - y : to[0] - x, 'on her own line').toBe(0);
   });
 
-  test('from every free place, four ways: never into a line, never to ground cut off that the hop to the middle did not reach, and free ground ahead is refused only past something drawn', () => {
+  test('from every free place, four ways: never into a line, never to ground cut off that the hop to the middle did not reach', () => {
     const walk = walkRule();
     const free = (x: number, y: number) => boxFree(x, y, walk, near(x, y)) && !inBlock(x, y);
     // the ground her walk joins together, in points 8 art px apart: two places in one piece can be walked between
@@ -184,7 +297,6 @@ describe('a jump from standing comes down on free ground', () => {
     let places = 0;
     let refusedBefore = 0;
     const from = new Set<string>();
-    const refused: string[] = [];
     const into: string[] = [];
     const cutOff: string[] = [];
     for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
@@ -203,7 +315,6 @@ describe('a jump from standing comes down on free ground', () => {
         const ahead = [x + way[1] * ART_PX, y + way[2] * ART_PX] as const;
         if (!stands(...tileOf(...ahead)) || !free(...ahead)) continue;
         if (!before) { refusedBefore++; from.add(`${x},${y}`); }
-        if (!to) refused.push(press);
       }
     }
     expect(into).toEqual([]);
@@ -212,9 +323,42 @@ describe('a jump from standing comes down on free ground', () => {
     expect(places).toBeGreaterThan(9000);
     expect(from.size).toBeGreaterThan(750);
     expect(refusedBefore).toBeGreaterThan(800);
-    // what is left lies past something drawn, on a tile whose middle is drawn on too: 217 on 25.12, 86 of them because the free ground lies nearer than half a hop
-    expect(refused.length).toBeLessThanOrEqual(217);
   }, 120_000);
+
+  describe('free ground a tile ahead is refused', () => {
+    let found: Refusal[];
+    beforeAll(() => { found = wholeLand(); }, 120_000);
+    const unseen = (all: readonly Refusal[]) => all.filter((r) => !r.lines.length && !r.others.length);
+
+    test('with nothing drawn on the way at five places and no more; past a log, a rock, a wall or a trunk it is right play, and only counted', () => {
+      const by = new Map<string, number>();
+      for (const r of found) for (const id of [...r.lines, ...(r.others.length ? ['a trunk or a post'] : [])]) by.set(id, (by.get(id) ?? 0) + 1);
+      console.log(`${found.length} jumps refused, ${unseen(found).length} with nothing drawn on the way: ${unseen(found).map((r) => `${r.press} to tile ${r.aimed.join()}`).join('; ')}`);
+      console.log(`what stands on the way of the others: ${[...by].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(', ')}`);
+      // each of the five aims at a tile one level up (24,22, 36,9 and 38,10) whose middle is drawn on: with that tile a level lower none of them is refused (measured 26.12). The number only goes down
+      expect(unseen(found).length).toBeLessThanOrEqual(5);
+    });
+
+    test('a line that refuses a jump lies at the drawing of its own piece, or is named as painted into the ground', () => {
+      expect(found.length).toBeGreaterThan(100);
+      expect(undrawn(blocks, found), 'lay the line on its thing; one that has no piece is looked at and named in valley-v1.solids.json').toEqual([]);
+    }, 120_000);
+
+    test('a line laid on bare ground is found, whatever the count', () => {
+      // tile 31,23 is open meadow: no piece within 60 px, no foot within 90; the line runs across its middle
+      const [tx, ty] = [31, 23];
+      const [x, y] = feetOf(mid(tx), mid(ty));
+      const file: BlocksFile = { ...blocks, lines: [...blocks.lines, { id: 'laid-on-nothing', kind: 'fence', height: 20, pts: [[x - 24, y], [x + 24, y]] }] };
+      const box = [tx - 2, ty - 2, tx + 3, ty + 3] as const;
+      const before = refusalsOf(today, box);
+      const after = refusalsOf(landWith(file), box);
+      console.log(`round tile ${tx},${ty}: ${before.length} jumps refused, ${after.length} with the line laid on nothing`);
+      expect(before.flatMap((r) => r.lines)).not.toContain('laid-on-nothing');
+      expect(after.flatMap((r) => r.lines)).toContain('laid-on-nothing');
+      expect(unseen(after).length, 'the count of the unseen does not see it').toBe(unseen(before).length);
+      expect(undrawn(file, after).join()).toMatch(/^laid-on-nothing: /);
+    }, 120_000);
+  });
 
   describe('on bare ground with one thing on it', () => {
     const flat: Open = () => true;

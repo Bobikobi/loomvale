@@ -508,7 +508,7 @@ async function run(page: Page, url: string): Promise<void> {
     const own = (await me.own())!;
     await page.eval(`__tend.setTick(${own.until - Math.round(own.log * left)})`);
     await page.waitFor(`__tend.stage() === ${JSON.stringify(stage)}`, `the ${stage} flame`, 5000);
-    // the embers open the night's one warning (G31): it is read, then closed, so the stage itself is captured
+    // the embers open the fire's own warning (G31): it is read, then closed, so the stage itself is captured
     if (stage === 'embers') {
       await page.waitFor(`__tend.warnings() === 1`, 'the running-low warning once', 10_000);
       await me.clearPlainDialog();
@@ -540,10 +540,10 @@ async function run(page: Page, url: string): Promise<void> {
   await page.eval('__game.sound.setMuted(false)');
 
   // a build during a chase is refused and keeps the logs; a chase that reaches the ring ends there.
-  // Stepping out of the fire's light after dark opens the night's one warning (G31): the player closes it.
+  // Stepping out of the fire's light after dark lights the torch and opens no box (G31).
   await me.place(OUTSIDE);
-  await sleep(600);
-  await me.clearPlainDialog();
+  await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit outside the fire', 5000);
+  if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened out of the fire light');
   await page.eval('__tend.chase(true)');
   const chaseLogs = await me.logs();
   const chased = await me.build();
@@ -598,7 +598,7 @@ async function run(page: Page, url: string): Promise<void> {
   await page.waitFor('__tend.look() && __tend.look().burning', 'the reloaded fire to burn', 5000);
 
   await me.setHour(22);
-  // dark with the fire out opens the night's one warning (G31): the player closes it
+  // the fire's own box (running low) may stand here and is closed; dark itself opens none (G31, proved in stealth.ts and above)
   await sleep(600);
   await me.clearPlainDialog();
   await page.waitFor(`__tend.stage() === 'out'`, 'the unfed fire to go out', 5000);
