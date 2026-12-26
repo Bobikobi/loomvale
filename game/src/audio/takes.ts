@@ -1,6 +1,6 @@
 /**
  * A kind of sound that is a few real recordings: its takes lie in one file, one is drawn each time, never the same one twice in a row, a little higher or lower. The file is asked for
- * once, when the kind is first near the player; until it has come `play` says no and the caller stands in for it.
+ * once, when the kind is first near the player; until it has come `play` says no, and the caller stands in for it or stays silent.
  */
 export interface TakeSet {
   /** under game/public, an mp3: every browser decodes it, where an older Safari has no ogg */

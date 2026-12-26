@@ -1,4 +1,4 @@
-/** Quiet contacts for the surfaces the valley walker crosses: real footsteps (recorded.ts), and until their file has come, and in water, contacts made by code. */
+/** Quiet contacts for the surfaces the valley walker crosses: real footsteps (recorded.ts), silent until their file has come; in water, and for a caller that names no walk, contacts made by code. */
 import { findSlot, inRect, type Bundle } from '@game/kernel';
 import type { RecordedId } from './recorded';
 import type { TakePlayer } from './takes';

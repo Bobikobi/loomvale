@@ -1,4 +1,4 @@
-/** The kinds that are recordings: takes in a file, never one twice in a row, asked for once, and the made sound only until the file has come. A recorded step keeps the body of each race. */
+/** The kinds that are recordings: takes in a file, never one twice in a row, asked for once, and until the file has come a blow is the made sound and a step is silent. A recorded step keeps the body of each race. */
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
