@@ -15,8 +15,8 @@ export const RECORDED = {
   shovel: { file: 'sounds/shovel.mp3', gain: 0.1441, pace: 0.05, takes: [[0.1, 0.763], [1, 0.793], [1.9, 0.753], [2.8, 0.769], [3.7, 0.757]] },
   /** a tree starts to go: the trunk breaks, and creaks on its way down; as long as the fall */
   treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },
-  /** the trunk lands: its hit is a hundredth of a second into the take, its boughs follow; the take of the same number as the break before it */
-  treehit: { file: 'sounds/treehit.mp3', gain: 0.4275, pace: 0.05, takes: [[0.1, 1.809], [2.05, 1.516], [3.7, 2]] },
+  /** the trunk lands: its hit opens the take, its boughs follow; the take of the same number as the break before it */
+  treehit: { file: 'sounds/treehit.mp3', gain: 0.7649, pace: 0.05, takes: [[0.1, 1.75], [1.95, 1.6], [3.65, 1.8]] },
   /** a wolf far off; the telegraph asks for it at half its level (`howl_pct`) */
   howl: { file: 'sounds/howl.mp3', gain: 0.398, pace: 0.03, takes: [[0.1, 5.358], [5.6, 5.561], [11.3, 2.157]] },
   /** a wolf about to leap, asked for at 0.8 */
