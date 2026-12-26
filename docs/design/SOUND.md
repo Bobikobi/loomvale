@@ -139,6 +139,8 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 **A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
+**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): five grounds, the axe, a breaking branch and the shovel, five to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: a ground at the first step on it, the axe and the branch when a felling begins, the shovel when a dig begins. Until it has come the sound made by code stands in. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe, and the branch is heard as the tree goes over. A step in water, the trunk's landing and the splitting stone are still made by code.
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |

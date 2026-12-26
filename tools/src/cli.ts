@@ -223,6 +223,10 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '## Sounds',
     '',
     '- The fire: cut from [fire in fireplace close1](https://freesound.org/people/kyles/sounds/454016/) by kyles - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '- Steps: cut from [paving](https://freesound.org/people/sturmankin/sounds/273116/) and [soil](https://freesound.org/people/sturmankin/sounds/278930/) by sturmankin, [grass footsteps fast](https://freesound.org/people/DSOADigital/sounds/362249/) by DSOADigital, [Footsteps On Wood](https://freesound.org/people/JordanWoodland/sounds/407450/) by JordanWoodland, and leaves by [13F_Panska_Petruzelova_Anna](https://freesound.org/people/13F_Panska_Petruzelova_Anna/sounds/379175/), [ahill86](https://freesound.org/people/ahill86/sounds/207125/) and [markbolden](https://freesound.org/people/markbolden/sounds/421791/) - CC0 1.0.',
+    '- The axe: cut, faded, its level set, from [Axe Chopping](https://freesound.org/people/yadronoff/sounds/320376/) by yadronoff and [Chopping Wood 01](https://freesound.org/people/Jagadamba/sounds/258040/) by Jagadamba - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); and from [woodcutter](https://freesound.org/people/vikend_ratnik/sounds/265035/) by vikend_ratnik and [Chopping wood](https://freesound.org/people/14FPanskaSilovsky_Petr/sounds/419928/) by 14FPanskaSilovsky_Petr - CC0 1.0.',
+    '- A breaking branch: cut, faded, its level set, from [Tree Branch breaking_1](https://freesound.org/people/speedygonzo/sounds/257652/) by speedygonzo - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); and from recordings by [Bini_trns](https://freesound.org/people/Bini_trns/sounds/354099/), [SoundCollectah](https://freesound.org/people/SoundCollectah/sounds/109359/) and [Adam_N](https://freesound.org/people/Adam_N/sounds/164472/) - CC0 1.0.',
+    '- The shovel: built from a thump on soil by [kessir](https://freesound.org/people/kessir/sounds/386007/) and steps on gravel by [monte32](https://freesound.org/people/monte32/sounds/353799/) - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
     '',
   );
   return lines.join('\n');
