@@ -49,13 +49,15 @@ export function rainMix(level: number): number[] {
 interface Layer {
   buffer: AudioBuffer | null;
   askFrom: number;
+  /** it came just now and has not been heard yet */
+  fresh: boolean;
   /** when it was last due */
   dueAt: number;
   voice: { source: AudioBufferSourceNode; gain: GainNode } | null;
 }
 
 export class RainSound {
-  private readonly layers: Layer[] = RAINS.map(() => ({ buffer: null, askFrom: RAIN_FIRST, dueAt: -Infinity, voice: null }));
+  private readonly layers: Layer[] = RAINS.map(() => ({ buffer: null, askFrom: RAIN_FIRST, fresh: false, dueAt: -Infinity, voice: null }));
   private fedAt = -Infinity;
   /** until then a recording is coming in, and every layer moves slowly with it */
   private joined = -Infinity;
@@ -97,7 +99,7 @@ export class RainSound {
       if (mix[i]! > 0) {
         layer.dueAt = now;
         if (!layer.buffer) this.ask(layer, RAINS[i]!.file, now);
-        else if (!layer.voice) coming = true;
+        else if (layer.fresh) coming = true;
       } else if (now - layer.dueAt > RAIN_KEPT && !layer.voice) layer.buffer = null;
     });
     if (coming) this.joined = now + 3 * JOIN;
@@ -106,7 +108,7 @@ export class RainSound {
     this.layers.forEach((layer, i) => {
       const share = shares[i]!;
       if (share === 0) this.stop(layer, now, slow);
-      else if (!layer.voice) this.start(layer, layer.buffer!, share, now);
+      else if (!layer.voice) this.start(layer, layer.buffer!, share, now, slow);
       else layer.voice.gain.gain.setTargetAtTime(share * RAIN_TOP, now, slow);
     });
     this.settled = now >= this.joined && this.layers.every((layer, i) => !!layer.voice === !!layer.buffer && !!layer.voice === (mix[i]! > 0));
@@ -129,6 +131,7 @@ export class RainSound {
     layer.askFrom = Infinity;
     this.load(file).then((buffer) => {
       layer.buffer = buffer;
+      layer.fresh = true;
       layer.askFrom = 0;
     }, () => {
       layer.askFrom = this.context.currentTime + RETRY;
@@ -141,11 +144,11 @@ export class RainSound {
     return this.context.decodeAudioData(await answer.arrayBuffer());
   }
 
-  private start(layer: Layer, buffer: AudioBuffer, share: number, now: number): void {
+  private start(layer: Layer, buffer: AudioBuffer, share: number, now: number, glide: number): void {
     const source = this.context.createBufferSource();
     const gain = this.context.createGain();
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(share * RAIN_TOP, now, JOIN);
+    gain.gain.setTargetAtTime(share * RAIN_TOP, now, glide);
     source.buffer = buffer;
     source.loop = true;
     source.loopStart = RAIN_LOOP.from;
@@ -157,6 +160,7 @@ export class RainSound {
     };
     source.start(now, RAIN_LOOP.from + this.draw() * (RAIN_LOOP.to - RAIN_LOOP.from));
     layer.voice = { source, gain };
+    layer.fresh = false;
   }
 
   private stop(layer: Layer, now: number, glide: number): void {
