@@ -29,6 +29,7 @@ import { steadyOn } from './steady-on';
 import { readSource, writeSource, type MusicSource } from './source';
 import { SONG_OF, type MusicState } from './state';
 import type { SoundStorage } from './storage';
+import { giveWay, growlOver, isGrowl } from './threat';
 
 /** The music by state's pieces, by their song ids: the valley's tune is the routine, the chase is a fight (state.ts). */
 export type SongId = 'valley' | 'night' | 'hunting' | 'chase' | 'near-death';
@@ -85,6 +86,8 @@ interface AudioGraph {
   recordings: Recordings;
   hiss: RainHiss;
   rain: RainSound;
+  /** the rain's level under a growl (threat.ts) */
+  rainUnder: GainNode;
   hearth: FireSound;
   walls: Walls;
   nature: NaturePlayer;
@@ -248,6 +251,9 @@ function ensureGraph(): AudioGraph {
   const fireFile = new FireFile(audio);
   const recordings = new Recordings(audio);
   const nature = new NaturePlayer(audio, ambience, walls.calls, recordings);
+  // the rain's way passes two levels: this one gives way to a growl, the next (nature-player.ts) to a near thunder
+  const rainUnder = audio.createGain();
+  rainUnder.connect(nature.rainWay);
   graph = {
     master,
     music,
@@ -263,7 +269,8 @@ function ensureGraph(): AudioGraph {
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile),
     // the rain is heard in a house too, through its walls (the owner, 26.12)
-    rain: new RainSound(audio, nature.rainWay),
+    rain: new RainSound(audio, rainUnder),
+    rainUnder,
     walls,
     nature,
     analyser,
@@ -419,8 +426,11 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   if (!context || context.state !== 'running' || isMuted || !graph) return;
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
+  const growls = isGrowl(id);
+  if (growls) shaped.gain *= growlOver(graph.rain.strength);
   const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
   if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
+  if (growls && own && isRecorded(id)) giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts);
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;

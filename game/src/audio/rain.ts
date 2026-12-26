@@ -79,6 +79,11 @@ export class RainSound {
     this.set(level, RAIN_FEED_GLIDE);
   }
 
+  /** How strong the rain is that is heard now, 0..1. */
+  get strength(): number {
+    return this.level;
+  }
+
   /** The feed ends: the day's strength drives the rain again. */
   endFeed(): void {
     this.fedAt = -Infinity;

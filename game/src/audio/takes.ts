@@ -54,6 +54,8 @@ export class TakePlayer {
   private buffer: AudioBuffer | null = null;
   private askFrom = 0;
   private last: number | undefined;
+  /** how long the take played last sounds, s */
+  lasts = 0;
 
   constructor(
     private readonly context: BaseAudioContext,
@@ -93,6 +95,7 @@ export class TakePlayer {
     const pace = rate * (1 + (this.draw() * 2 - 1) * this.set.pace);
     source.buffer = this.buffer;
     source.playbackRate.value = pace;
+    this.lasts = (seconds * share) / pace;
     const loud = Math.max(0, gain) * this.set.gain;
     level.gain.value = loud;
     if (share < 1) {
