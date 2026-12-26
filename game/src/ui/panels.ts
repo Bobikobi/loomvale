@@ -1514,7 +1514,7 @@ function openControls(ui: UI): void {
       { class: 'keys' },
       CONTROLS.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
-    h('p', { class: 'muted' }, 'Stand next to something and press A. The bar shows what A will do.'),
+    h('p', { class: 'muted' }, 'Stand next to something and press Space, or A on a phone. The bar shows what it will do.'),
   );
 }
 

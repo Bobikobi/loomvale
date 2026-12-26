@@ -116,7 +116,7 @@ class Door {
   state(): Promise<{ pos: [number, number]; moving: boolean; prompt: string }> {
     return this.page.eval(`(() => {
       const s = window.__game.session, w = window.__game.world, p = document.querySelector('.prompt');
-      return { pos: [...s.pos], moving: !!w.body.moving, prompt: p && !p.hidden ? p.textContent.slice(1).trim() : '' };
+      return { pos: [...s.pos], moving: !!w.body.moving, prompt: p && !p.hidden ? p.lastChild.textContent.trim() : '' };
     })()`);
   }
 
@@ -332,7 +332,7 @@ async function run(browser: Browser, base: string, viewport: Viewport, name: str
     if (!target) throw new Error(`no way to reach any of ${targets.map((t) => t.id).join(', ')}`);
     const had = await page.eval<number>(`window.__game.session.state.player.bag[${JSON.stringify(target.item)}] ?? 0`);
     const bagBefore = await page.eval<number>(`Object.values(window.__game.session.state.player.bag).reduce((a, n) => a + n, 0)`);
-    const st = await page.waitFor<{ prompt: string }>(`(() => { const p = document.querySelector('.prompt'); return p && !p.hidden && p.textContent.trim().length > 1 ? { prompt: p.textContent.slice(1).trim() } : null; })()`, 'a prompt at the node', 4000);
+    const st = await page.waitFor<{ prompt: string }>(`(() => { const p = document.querySelector('.prompt'); return p && !p.hidden && p.textContent.trim().length > 1 ? { prompt: p.lastChild.textContent.trim() } : null; })()`, 'a prompt at the node', 4000);
     check(/^(Gather|Pick|Fell|Dig|Strike|Snap|Mine)/i.test(st.prompt), `the prompt names the work: "${st.prompt}"`);
     await me.snap('node3d');
     await me.a();
@@ -359,9 +359,9 @@ async function run(browser: Browser, base: string, viewport: Viewport, name: str
       await me.walkTo({ x: tree.x, y: tree.y, w: 1, h: 1 }, tree.id);
       // the button must name the felling: beside the tree another thing within a step can take A first
       const felling = await page
-        .waitFor<string>(`(() => { const p = document.querySelector('.prompt'); return p && !p.hidden && /^Fell/i.test(p.textContent.slice(1).trim()) ? p.textContent.slice(1).trim() : ''; })()`, 'a prompt at the tree', 4000)
+        .waitFor<string>(`(() => { const p = document.querySelector('.prompt'); return p && !p.hidden && /^Fell/i.test(p.lastChild.textContent.trim()) ? p.lastChild.textContent.trim() : ''; })()`, 'a prompt at the tree', 4000)
         .catch(async () => {
-          throw new Error(`beside ${tree.id} at ${tree.x},${tree.y} the button reads "${await page.eval<string>(`(() => { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent.slice(1).trim() : ''; })()`)}", standing on ${(await page.eval<number[]>('[...window.__game.session.pos]')).join(',')}`);
+          throw new Error(`beside ${tree.id} at ${tree.x},${tree.y} the button reads "${await page.eval<string>(`(() => { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.lastChild.textContent.trim() : ''; })()`)}", standing on ${(await page.eval<number[]>('[...window.__game.session.pos]')).join(',')}`);
         });
       check(true, `the prompt names the felling: "${felling}"`);
       await me.a();

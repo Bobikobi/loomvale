@@ -422,9 +422,9 @@ describe('the old walk (?walk=old)', () => {
     press('ArrowRight', 'range');
     expect(c.ask().dir).toEqual([0, 0]);
     press('Escape', 'range');
-    expect(pressed).toEqual(['b']);
+    expect(pressed).toEqual(['esc']);
     press('Escape', 'text');
-    expect(pressed).toEqual(['b']);
+    expect(pressed).toEqual(['esc']);
   });
 
   test('T toggles slow keyboard walking, with Shift and sneak taking priority', () => {
