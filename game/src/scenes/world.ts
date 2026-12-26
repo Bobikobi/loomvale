@@ -65,7 +65,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
-import type { DistanceId } from '../audio/distance';
+import { DISTANCES, type DistanceId } from '../audio/distance';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
@@ -5587,7 +5587,11 @@ export class WorldScene extends Phaser.Scene {
   private hearThreats(s: GameSession): void {
     if (!this.telegraph) return;
     const dusk = isNight(this.b, s.tick) ? lastDusk(this.b, s.tick) : null;
-    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), this.threats(s), s.state.player.chase?.hazard ?? null);
+    const threats = this.threats(s);
+    const hunter = nearestHunter(this.hearingSpot(), threats);
+    if (hunter < DISTANCES.threat.gone) sound.near('growl', 'snarl');
+    if (dusk !== null && hunter < DISTANCES.howl.gone) sound.near('howl');
+    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), threats, s.state.player.chase?.hazard ?? null);
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;

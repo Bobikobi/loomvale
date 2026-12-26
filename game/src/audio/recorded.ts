@@ -22,7 +22,7 @@ export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);
 
 /** The voices of the land and its animals. */
-export type VoiceId = Exclude<NatureVoice, 'insects' | 'leaves'> | WildVoice | 'woodpecker' | 'purr';
+export type VoiceId = Exclude<NatureVoice, 'insects' | 'leaves'> | WildVoice | 'songbird' | 'woodpecker' | 'cricket' | 'purr';
 /** Their recordings, each added here once the owner has approved it, with no other change. Until then the owl, the frogs and the birds in the trees are made by code, and any other voice is silent. */
 export const VOICES: Partial<Record<VoiceId, TakeSet>> = {};
 

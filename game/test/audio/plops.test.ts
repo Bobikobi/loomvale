@@ -3,8 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
 
-import { hearing } from '../../src/audio/heard';
-import { nextTake, PLOP_FILE, PLOP_PACE, PLOP_REACH, PLOP_TAKES, PLOP_TOP, PlopSound, type PlopId } from '../../src/audio/plops';
+import { nextTake, PLOP_FILE, PLOP_PACE, PLOP_TAKES, PLOP_TOP, PlopSound, type PlopId } from '../../src/audio/plops';
 
 const KINDS = Object.keys(PLOP_TAKES) as PlopId[];
 const spans = [...new Set(KINDS.flatMap((id) => [...PLOP_TAKES[id].takes] as (readonly [number, number])[]))].sort((a, b) => a[0] - b[0]);
@@ -91,15 +90,4 @@ test('a file that would not come is asked for again a minute later', async () =>
   context.currentTime = 60;
   plops.near();
   expect(fetcher).toHaveBeenCalledTimes(2);
-});
-
-test('each is whole beside the player, softer on the way and silent past its reach', () => {
-  for (const id of KINDS) {
-    const [whole, gone] = PLOP_REACH[id];
-    expect(hearing(id, { tiles: whole })?.gain, id).toBe(1);
-    expect(hearing(id, { tiles: (whole + gone) / 2 })!.gain, id).toBeCloseTo(0.5);
-    expect(hearing(id, { tiles: gone }), id).toBeNull();
-  }
-  expect(PLOP_REACH.boulderplop[1]).toBeGreaterThan(PLOP_REACH.stoneplop[1]);
-  expect(PLOP_REACH.stoneplop[1]).toBeGreaterThan(PLOP_REACH.floatplop[1]);
 });

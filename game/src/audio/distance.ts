@@ -44,7 +44,7 @@ export const DISTANCES = {
   float: { whole: 1, gone: 5, why: 'a cork on still water' },
   bowl: { whole: 1, gone: 5, why: 'a flame, no logs' },
   body: { whole: 1, gone: 5, why: 'steps, cloth, a stem' },
-  purr: { whole: 0.7, gone: 3, why: 'a small cat, asleep' },
+  purr: { whole: 1, gone: 3, why: 'a small cat, asleep' },
 } as const satisfies Record<string, SoundRow>;
 export type DistanceId = keyof typeof DISTANCES;
 

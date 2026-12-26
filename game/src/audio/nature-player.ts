@@ -239,7 +239,9 @@ export class NaturePlayer {
 
   /** The recording of a voice where it has one; the sound made by code until its file has come, and where there is none. */
   private play(voice: VoiceId, level: number, pan: number, destination: AudioNode, rate = 1, highs?: number): void {
-    if (this.recordings?.voice(voice)?.play(destination, { gain: level, pan, lowpass: highs })) return;
+    // three songs made by code stand for one kind, whose recordings are songs of their own
+    const id = voice === 'whistle' || voice === 'trill' || voice === 'chip' ? 'songbird' : voice;
+    if (this.recordings?.voice(id)?.play(destination, { gain: level, pan, lowpass: highs })) return;
     if (!isMade(voice)) return;
     const nodes = this.makeVoice(voice, destination, highs);
     nodes.gain.gain.value = level;

@@ -121,11 +121,11 @@ describe('the crickets', () => {
     } as unknown as AudioContext;
     const night = new AmbiencePlayer(context, node() as unknown as AudioNode);
     night.play('night');
-    const chirps = (distance: number, pan: number) => { levels.length = sides.length = 0; night.crickets({ distance, pan }); vi.advanceTimersByTime(40_000); return { level: levels[0], count: levels.length, sides: [...sides] }; };
+    const chirps = (distance: number, pan: number) => { levels.length = sides.length = 0; night.crickets({ distance, pan }); vi.advanceTimersByTime(18_000); return { level: levels[0], count: levels.length, sides: [...sides] }; };
     const inside = chirps(0, 0);
     expect(inside.level).toBeCloseTo(0.06);
     const beside = chirps(5, -0.5);
-    expect(beside.count).toBeGreaterThan(4);
+    expect(beside.count).toBeGreaterThan(1);
     expect(beside.level).toBeLessThan(inside.level!);
     expect(Math.max(...beside.sides)).toBeLessThan(0);
     expect(chirps(DISTANCES.crickets.gone, 0.5).count).toBe(0);

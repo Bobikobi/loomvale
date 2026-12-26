@@ -1,6 +1,7 @@
 /** The night's own calls, the crickets and the ruins' bell, on cancellable timers. Nothing sounds between them: the night has no tone under it (the owner, 26.12). */
 import { DISTANCES, carried } from './distance';
 import { HUSH_FADE, RETURN_FADE, type NearbyGround } from './nature-schedule';
+import type { Recordings } from './recorded';
 import { playSfx } from './sfx';
 
 export type AmbienceKind = 'day' | 'night';
@@ -24,6 +25,7 @@ export class AmbiencePlayer {
     private readonly destination: AudioNode,
     /** where the bell goes, which is heard in a house too (beds.ts `Walls`) */
     private readonly calls: AudioNode = destination,
+    private readonly recordings?: Recordings,
   ) {}
 
   play(kind: AmbienceKind | null): void {
@@ -61,7 +63,7 @@ export class AmbiencePlayer {
     this.active?.crickets.gain.setTargetAtTime(on ? 0 : 1, this.context.currentTime, on ? HUSH_FADE : RETURN_FADE);
   }
 
-  /** Where the nearest meadow lies: the next chirp comes from there, softer the farther it is. A chirp is over in a quarter second, so none is cut as she walks. */
+  /** Where the nearest meadow lies: the next chirp comes from there, softer the farther it is. */
   crickets(meadow: NearbyGround): void {
     this.meadow = meadow;
   }
@@ -69,15 +71,18 @@ export class AmbiencePlayer {
   private startNight(bed: Bed): void {
     const crickets = (): void => {
       if (bed.stopped) return;
-      this.later(bed, crickets, randomBetween(2, 6));
       const { level, highs } = carried(DISTANCES.crickets, this.meadow.distance);
-      if (level <= 0) return;
+      // in the grass they are all around her; from beside it they keep to its side
+      const around = 0.9 - Math.abs(this.meadow.pan);
+      const side = this.meadow.pan + (Math.random() * 2 - 1) * around;
+      const own = level > 0 && this.recordings?.voice('cricket')?.play(bed.crickets, { gain: level, pan: side, lowpass: highs });
+      // a recorded chirp goes on for three seconds, and silence stands between two
+      this.later(bed, crickets, own ? randomBetween(5, 14) : randomBetween(2, 6));
+      if (level <= 0 || own) return;
       const at = this.context.currentTime + 0.02;
       const panner = this.context.createStereoPanner();
       const cricketGain = this.context.createGain();
-      // in the grass they are all around her; from beside it they keep to its side
-      const around = 0.9 - Math.abs(this.meadow.pan);
-      panner.pan.value = this.meadow.pan + (Math.random() * 2 - 1) * around;
+      panner.pan.value = side;
       cricketGain.gain.value = 0.06 * level;
       if (highs === undefined) panner.connect(cricketGain);
       else {

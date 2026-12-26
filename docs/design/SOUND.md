@@ -136,7 +136,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a hare running | 1 | 6 | light paws in the grass |
 | a stone fire bowl | 1 | 5 | a flame, no logs |
 | steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
-| the cat in the shop | 0.7 | 3 | a small cat, asleep |
+| the cat in the shop | 1 | 3 | a small cat, asleep |
 
 - **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
 - **Highs**: they go little by little, from 14 kHz where the sound stops being whole to 1.2 kHz where it is gone. The edge of the view changes nothing.
