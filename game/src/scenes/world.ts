@@ -75,7 +75,7 @@ import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
 import { catchTorch, lainOf } from '../lain';
-import { GroundHalos, type HaloThing, coverPoints, haloStrength } from '../ground-halo';
+import { GroundHalos, type HaloThing, coverPoints } from '../ground-halo';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -2496,7 +2496,7 @@ export class WorldScene extends Phaser.Scene {
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     // the trial's stills alone: `haloat=x.y` lays the bank's axe on another tile, where a crown hides it
     const [ax, ay] = (new URLSearchParams(window.location.search).get('haloat') ?? '').split('.').map(Number);
-    if (this.halos && ax && ay) this.b.instances['core/bank-axe'] = { ...this.b.instances['core/bank-axe']!, x: ax, y: ay };
+    if (this.halos && ax && ay) this.b.instances['core/bank-axe#0'] = { ...this.b.instances['core/bank-axe#0']!, x: ax, y: ay };
     for (const [id, inst] of Object.entries(this.b.instances)) {
       const cx = inst.x * T + T / 2;
       const bottom = (inst.y + 1) * T;
@@ -5798,10 +5798,9 @@ export class WorldScene extends Phaser.Scene {
     }
     // the light she holds alone, listed once a frame and by night only
     const held = this.night > 0 ? (this.pool?.lastLights.filter((l) => l.held) ?? []) : [];
-    // the trial's stills alone: the moved axe stands far from where she woke, so it is shown and listed here
-    const moved = new URLSearchParams(window.location.search).has('haloat') ? this.digs.get('core/bank-axe') : undefined;
+    // the trial's stills alone: the moved axe stands far from where she woke, so it is shown here
+    const moved = new URLSearchParams(window.location.search).has('haloat') ? this.digs.get('core/bank-axe#0') : undefined;
     moved?.setAlpha(1);
-    if (moved && !things.some((t) => t.image === moved)) things.push({ image: moved });
     this.halos.frame(things, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, {
       night: this.night,
       mist: painted.mistOn,
@@ -5813,16 +5812,10 @@ export class WorldScene extends Phaser.Scene {
         return painted.treeOver(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, trees);
       },
     });
-    if (new URLSearchParams(window.location.search).has('haloat')) {
+    if (moved) {
       const d = document.getElementById('halotell') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'halotell' }));
-      d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px;max-width:1800px;white-space:pre-wrap';
-      const axe = this.digs.get('core/bank-axe');
-      // the stills stand her far from where she woke, so the find has not faded in yet
-      const was = axe?.alpha;
-      const first = things[0]?.image;
-      const s0 = first ? haloStrength({ x: first.x / T, y: first.y / T }, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, { night: this.night, mist: painted.mistOn, now: 0, levelAt: () => 0 }) : -1;
-      axe?.setAlpha(1);
-      d.textContent = `first ${first?.x},${first?.y} ${first?.texture.key} pocket ${s.state.player.pocket} tools ${toolsLying(this.b, s.state).map((t) => t.id).join(' ')} was ${was?.toFixed(3)} same ${first === axe} s ${s0.toFixed(2)} night ${this.night.toFixed(2)} mist ${painted.mistOn} | ${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
+      d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
+      d.textContent = this.halos.tell(moved);
     }
   }
 
