@@ -11,6 +11,11 @@ export interface SheetAsk {
   rows: number;
 }
 
+/** The ask with this id is not wanted any more. */
+export interface SheetDrop {
+  drop: number;
+}
+
 export interface SheetMade {
   id: number;
   /** none of the rest where the file could not be had or cut */
@@ -20,12 +25,17 @@ export interface SheetMade {
   h: number;
 }
 
+/** The fetches under way, by the ask's id: one the page gives up on is stopped, so the page's loader does not fetch the same file beside it. */
+const under = new Map<number, AbortController>();
+
 async function make({ id, url, rows }: SheetAsk): Promise<SheetMade> {
   const none: SheetMade = { id, w: 0, h: 0 };
   const bands: Band[] = [];
   let whole: ImageBitmap | undefined;
+  const stop = new AbortController();
+  under.set(id, stop);
   try {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: stop.signal });
     if (!r.ok) return none;
     const file = await r.blob();
     whole = await createImageBitmap(file);
@@ -40,10 +50,12 @@ async function make({ id, url, rows }: SheetAsk): Promise<SheetMade> {
     for (const b of bands) b.bitmap.close();
     return none;
   } finally {
+    under.delete(id);
     whole?.close();
   }
 }
 
-self.onmessage = (e: MessageEvent<SheetAsk>): void => {
+self.onmessage = (e: MessageEvent<SheetAsk | SheetDrop>): void => {
+  if ('drop' in e.data) return under.get(e.data.drop)?.abort();
   void make(e.data).then((made) => self.postMessage(made, { transfer: (made.bands ?? []).map((b) => b.bitmap) }));
 };

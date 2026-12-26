@@ -3632,8 +3632,8 @@ export class WorldScene extends Phaser.Scene {
   /** The race card picked on the title: her sheets come in while the player reads the cards. */
   askFigure(race: string, look: number): void {
     const own = figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search);
-    // the cards looked at before this one do not hold it up
-    this.sheets()?.keep(own);
+    // the cards looked at before this one do not hold it up; a game that runs keeps what it waits for (the title's sign-in probe may answer after Continue began it)
+    if (!this.session) this.sheets()?.keep(own);
     this.askSheets(own);
   }
 
