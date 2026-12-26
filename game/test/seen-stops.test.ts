@@ -191,7 +191,9 @@ test('no shut tile stops a walk on bare ground but the ones named, and that list
 
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
 const PLAYED: readonly (readonly [tile: string, from: readonly [number, number], way: readonly [number, number], far: number])[] = [
-  ['13,9', [872, 564], [-1, 1], 24],
+  // round the log's west end and on down, and under the log from side to side
+  ['13,9', [828, 548], [0, 1], 40],
+  ['13,9', [880, 584], [-1, 0], 44],
 ];
 test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j is free', (_, [x, y], [dx, dy], far) => {
   expect(ground.reached(x, y), 'the place is on the walk').toBe(true);
