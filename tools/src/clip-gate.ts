@@ -9,6 +9,8 @@
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
  * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, or up to its own number for a sheet a decision entry names (`clip-gate-known.ts`), and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * `footfalls` (a figure or a townsperson with `--sheet`): the steps one cycle holds, read from the cells (`clip-gate-footfalls.ts`), printed with their pictures and held to
+ * `steps_per_cycle` and to `compare.ours.steps_per_s`; a meta that names no count is judged by the cells, and with neither the lines that count steps fail.
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
  * `--joints <joints.json>` (a front walk of more than 30 drawings a second): `{ sheet_sha256, cells: [{ hands: [[x, y], [x, y]], feet: [[x, y], [x, y]] }] }`, one entry a cell of `--sheet`, its pixels. With it
@@ -38,6 +40,7 @@
  *   elev_deg, art_px_scale       the render's camera pitch; art pixels per sheet pixel
  *   pace_ms_per_tile             the pace the clip walks at
  *   poses, cycle_ms              the walk cycle
+ *   steps_per_cycle              the steps one cycle of the sheet holds. A figure's or a townsperson's lines that count steps need it unless the `--sheet` cells say it; no default
  *   stride_art_px                ground covered by the planted foot in one cycle: a number, or one per foot
  *   planted_drift_art_px_per_s   how fast a planted foot moves over the ground, every direction, sideways included:
  *                                0 for a foot that stays put; the worst foot's number, or one per foot. Measured on
@@ -87,15 +90,14 @@ import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
-import { checkSteps, type StepInputs } from './clip-gate-steps.js';
+import { footfalls } from './clip-gate-footfalls.js';
+import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, countProblem, stepsPerCycle } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
 export const CAMERA_DEG = (Math.asin(SQUASH) * 180) / Math.PI;
-/** How far a clip's pace may sit from the game's, as a share (the order of 2026-12-08). */
-const PACE_TOLERANCE = 0.02;
 /** The most the planted foot's speed may differ from the ground speed, as a share: the manager's ruling of 2026-12-08, to recalibrate after five real clips (DECISIONS). */
 const SLIP_MAX = 0.1;
 /**
@@ -170,7 +172,7 @@ export interface ClipMeta extends SeenMeta {
   compare?: string | MotionComparison | SubjectComparison;
   /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
-  /** Steps in one cycle; two (left and right) when absent. */
+  /** Steps in one cycle of the sheet. No default: a figure's or a townsperson's lines that count steps fail without it. */
   steps_per_cycle?: number;
   /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
   standing_height_art_px?: number;
@@ -392,10 +394,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   checks.push(...checkPosesPerSecond(posesPerS, { body, view, poses }, drawings, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:')));
 
   if (body?.startsWith(TOWNSPERSON)) {
-    const steps = positive(cycle) ? ((positive(meta.steps_per_cycle) ? meta.steps_per_cycle : 2) * 1000) / cycle : undefined;
+    const perCycle = stepsPerCycle(meta);
+    const steps = positive(cycle) && perCycle !== undefined ? (perCycle * 1000) / cycle : undefined;
     const { min, max } = TOWNSPERSON_STEPS_PER_S;
-    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), steps === undefined ? undefined : Number(steps.toFixed(2)),
-      `${min} to ${max} steps a second (two steps a cycle unless the meta says otherwise), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
+    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), perCycle === undefined ? NO_STEP_COUNT : steps === undefined ? undefined : Number(steps.toFixed(2)),
+      `${min} to ${max} steps a second (steps_per_cycle over cycle_ms), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
   }
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
@@ -454,13 +457,15 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (meta.flight !== undefined) checks.push(...checkFlight(meta.flight));
 
   if (inPlace && !flying) {
-    const perCycle = meta.steps_per_cycle ?? 2;
-    const steps = positive(cycle) && positive(perCycle) ? (perCycle * 1000) / cycle : undefined;
+    const perCycle = stepsPerCycle(meta);
+    const steps = positive(cycle) && perCycle !== undefined ? (perCycle * 1000) / cycle : undefined;
+    // an animal's clip with no count prints no cadence and is not refused: only a figure's or a townsperson's steps are judged
+    const counted = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
     const height = positive(meta.standing_height_art_px) ? meta.standing_height_art_px : body?.startsWith('figure-') ? FIGURE_ART_H : undefined;
     const step = steps !== undefined && positive(ground) ? ground / steps : undefined;
     const round = (v: number, d: number): number => Number(v.toFixed(d));
-    checks.push({ id: 'cadence', pass: step !== undefined && steps !== undefined, info: true,
-      value: step === undefined || steps === undefined ? 'missing' : {
+    checks.push({ id: 'cadence', pass: (perCycle === undefined && !counted) || (step !== undefined && steps !== undefined), info: true,
+      value: perCycle === undefined ? (counted ? NO_STEP_COUNT : 'no steps_per_cycle named: no cadence') : step === undefined || steps === undefined ? 'missing' : {
         cycle_ms: cycle, steps_per_cycle: perCycle, steps_per_s: round(steps, 2), step_art_px: round(step, 1),
         standing_height_art_px: height ?? 'not named', ...(height === undefined ? {} : { step_share_of_height: round(step / height, 3) }),
       },
@@ -999,8 +1004,13 @@ export function main(argv: string[]): number {
   const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
+  // a figure's or a townsperson's steps a cycle are read from its cells; a meta that names none is judged by them
+  const counts = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
+  const read = counts && steps.sheet && !derived ? footfalls(steps.sheet, steps.cellWidth, view.view) : undefined;
+  const stands = meta && read && meta.steps_per_cycle === undefined && countProblem(meta, steps.sheet!.width / (steps.cellWidth ?? steps.sheet!.height)) === undefined;
+  const filled = stands ? { ...meta, steps_per_cycle: read.count } : meta;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...checkMeta(filled, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells), ...(counts ? { count: { view: view.view } } : {}) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
     ...compared, ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
