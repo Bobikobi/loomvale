@@ -45,11 +45,12 @@ export class FishingView {
     this.over = scene.add.graphics().setDepth(depths.over);
   }
 
-  /** The cast moved on: a new stage starts its own clock; the same stage asked again changes nothing. */
-  phase(node: string, phase: FishPhase, now: number): void {
-    if (this.cast?.node === node && this.cast.phase === phase) return;
+  /** The cast moved on: a new stage starts its own clock; the same stage asked again changes nothing. True when the float comes down on the water with it. */
+  phase(node: string, phase: FishPhase, now: number): boolean {
+    if (this.cast?.node === node && this.cast.phase === phase) return false;
     const ring = this.cast?.phase === 'cast' && phase === 'wait';
     this.cast = { node, phase, since: now, ringAt: ring ? now : (this.cast?.ringAt ?? -1e9) };
+    return ring;
   }
 
   /** Whether a cast is on now. */

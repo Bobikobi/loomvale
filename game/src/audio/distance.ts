@@ -20,6 +20,7 @@ export const DISTANCES = {
   threat: { whole: 4, gone: 24, why: 'a warning, kept as was' },
   bigFire: { whole: 2, gone: 14, why: 'logs, a camp around it' },
   frogs: { whole: 2, gone: 13, why: 'small but shrill, many' },
+  boulder: { whole: 2, gone: 14, why: 'a large stone into water' },
   bite: { whole: 2, gone: 12, why: 'jaws snapping shut, sharp' },
   wings: { whole: 2, gone: 12, why: 'three birds at once' },
   landing: { whole: 2, gone: 10, why: 'paws on soft ground' },
@@ -30,6 +31,7 @@ export const DISTANCES = {
   whisper: { whole: 1.5, gone: 8, why: 'a secret, found close' },
   fish: { whole: 1.5, gone: 7, why: 'one plop in water' },
   sign: { whole: 1.5, gone: 6, why: 'a board on its hook' },
+  float: { whole: 1, gone: 5, why: 'a cork on still water' },
   bowl: { whole: 1, gone: 5, why: 'a flame, no logs' },
   body: { whole: 1, gone: 5, why: 'steps, cloth, a stem' },
 } as const satisfies Record<string, SoundRow>;
@@ -53,6 +55,7 @@ export const NO_PLACE = {
 export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   strike: 'work', crack: 'work', hammer: 'work', thud: 'work', snap: 'bite', dig: 'dig', tug: 'body', rustle: 'body', pluck: 'body', step: 'body', bag: 'body',
   douse: 'smallFire', sizzle: 'smallFire', bell: 'bell', howl: 'howl', growl: 'threat', snarl: 'threat', whisper: 'whisper', wings: 'wings', plop: 'fish', latch: 'door',
+  stoneplop: 'fish', boulderplop: 'boulder', fishrise: 'fish', fishout: 'fish', floatplop: 'float',
   coin: null, pickup: null, ui: null, back: null, miss: null, good: null, perfect: null, click: null, voice: null, safe: null, journal: null,
 };
 

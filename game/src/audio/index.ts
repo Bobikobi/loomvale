@@ -3,6 +3,7 @@ import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
 import { FireFile, FireSound } from './fire';
+import { isPlop, PlopSound } from './plops';
 import { RainSound } from './rain';
 import { hissBuffers, RainHiss } from './rain-hiss';
 import type { BedId } from './beds';
@@ -78,6 +79,7 @@ interface AudioGraph {
   beds: BedPlayer;
   /** the valley's one fire: the nearest burning one or the camp's, the louder of the two */
   fire: FireSound;
+  plops: PlopSound;
   hiss: RainHiss;
   rain: RainSound;
   hearth: FireSound;
@@ -100,6 +102,8 @@ export interface SoundApi {
   jingle(id: JingleId): void;
   /** Plays an effect; `heard` says whose cause it is and how far, and the level follows (SOUND.md section 1.4). */
   sfx(id: SfxId, opts?: SfxOptions & { heard?: Heard }): void;
+  /** A stone is thrown or a line is cast: asks for the recorded plops, so they are here when it lands. */
+  plopsNear(): void;
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
@@ -243,6 +247,7 @@ function ensureGraph(): AudioGraph {
     ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls),
     beds: new BedPlayer(audio, ambience, walls.steady),
     fire: new FireSound(audio, walls.steady, fireFile),
+    plops: new PlopSound(audio, effects),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile),
     // the rain is heard in a house too, through its walls (the owner, 26.12)
@@ -389,16 +394,15 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   lastSounded[id] = now;
   if (!context || context.state !== 'running' || isMuted || !graph) return;
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
-  playSfx(context, graph.effects, id, context.currentTime, {
-    ...rest,
-    pan: how.pan ?? rest.pan,
-    gain: (rest.gain ?? 1) * how.gain,
-    lowpass,
-    detune: rest.detune ?? Math.random() * 80 - 40,
-  });
+  const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
+  if (!isPlop(id) || !graph.plops.play(id, shaped)) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;
+}
+
+function plopsNear(): void {
+  if (!isMuted && context?.state === 'running') graph?.plops.near();
 }
 
 function prepareSignCreaks(count: number): void {
@@ -643,6 +647,7 @@ export const sound: SoundApi = {
   setSource,
   jingle,
   sfx,
+  plopsNear,
   prepareSignCreaks,
   signCreak,
   footsteps,

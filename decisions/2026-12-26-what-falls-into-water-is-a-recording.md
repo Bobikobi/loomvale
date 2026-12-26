@@ -1,0 +1,7 @@
+## 2026-12-26 ✅ What falls into water is a recording, a set for each kind, and a stone that sinks has no footstep under it
+
+A small stone has four takes, a large one three, a rising fish three and a fish drawn out two; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. All lie in one file, asked for at the first throw or cast; until it has come the plop made by code stands in, and a boat keeps that one.
+
+- **Source:** freesound recordings by Adam_N, jamesabels and morganveilleux (CC0) and by sforsman (CC BY 3.0), named in `game/public/sounds/LICENSE.txt`; the owner approved all twelve on 26.12.
+- **Distances:** a small stone and a fish are gone at 7 tiles, a large stone at 14, the float at 5.
+- **Retry when:** a new thing falls into water (a body, a boat's landing). Model: Claude Opus 5.6.
