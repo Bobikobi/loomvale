@@ -505,6 +505,7 @@ export function normalRects(src: PNG, rects: readonly { sx: number; sy: number; 
   const out = new PNG({ width: src.width, height: src.height });
   for (let i = 0; i < src.width * src.height; i++) out.data.set([128, 128, 255, 255], i * 4);
   for (const r of rects) {
+    if (FLAT_PROPS.test(r.kind ?? '')) continue; // a pit is no dome: it is lit as the ground it is in
     const piece = pieceOf(src, r);
     const n = normalFrame(piece.data, r.w, r.h, key ? reliefOf(`${key}#${r.kind ?? ''}`, piece) : NORMALS);
     for (let y = 0; y < r.h; y++) {
