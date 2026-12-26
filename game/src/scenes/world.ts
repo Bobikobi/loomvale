@@ -142,6 +142,7 @@ import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne
 import { FightOn, facingStep } from '../fight-on';
 import { blowOf, crouchHeld, lightest, sheetPoint, sinking, streakAlpha, streakRuns, strikeOf, windingUp } from '../fight-feel';
 import { hitstopMs } from '../feel';
+import { frameTime } from '../frame-time';
 import { aliveWith, newMind, personOf, sheetPath, step as stepPerson, type Mind, type PersonSpec, type Sheets, type View } from '../townsfolk';
 import { TILE_ART_PX, WALK_PACE, walkerAt, type WalkPace } from '../townwalk';
 import { JUMP_MS, LEFT_OUTSIDE, homeLamp, homeMove, homeNow, homePace, onWay, wayAt, wayIn, type Point } from '../home-hours';
@@ -4474,7 +4475,8 @@ export class WorldScene extends Phaser.Scene {
     // the world keeps the wall clock, as the 3D door does. Phaser's delta is not it: for 120 frames after the game starts
     // or the page regains focus it is held to 16.7 ms, and a frame over 200 ms counts as an older, shorter one. A desktop
     // view under software GL draws ~9 frames a second, so the world crawled at a sixth of its speed (DECISIONS.md, 2026-10-18)
-    const real = this.holdWake(s) ? 0 : Math.min(LONGEST_FRAME_MS, this.game.loop.rawDelta);
+    // A capped game step includes the time from screen callbacks that did not draw.
+    const real = this.holdWake(s) ? 0 : Math.min(LONGEST_FRAME_MS, frameTime(this.game.loop));
     s.advance(real);
     app.painted?.afterAdvance(s.tick);
     this.fightFrame(s);
@@ -6206,7 +6208,7 @@ export class WorldScene extends Phaser.Scene {
       const hunting = chase !== null && chase.hazard === rule?.id;
       if (hunting && bangAt(since)) alarmed = h;
       // a menu holds the kernel's clock, so the drawn bite waits with it
-      if (h.art && s.paused) holdBite(h.art, this.game.loop.rawDelta);
+      if (h.art && s.paused) holdBite(h.art, frameTime(this.game.loop));
       if (hunting && h.art) this.planBite(h, s, now);
       else if (h.art) {
         dropUnstarted(h.art, now);
