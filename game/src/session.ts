@@ -333,9 +333,9 @@ export class Session implements GameSession {
     }
     stampDemo();
     const stoodAt = state.player.at.join();
-    // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
     // read before the adapt stamps today's: the log below still names the tiles of this frame
     const frame = state.frame;
+    // a kernel from before the world had one sky asks for it too: its day keeps the weather it has (sky.ts)
     const adapted = state.content !== bundle.tag || kernelBefore(state.kernel, ONE_SKY_KERNEL);
     if (adapted) {
       // a new version of the world was published: keep what still exists

@@ -227,14 +227,10 @@ function remapTileBetween(
 function stepsSince(bundle: Bundle, from: number): FrameStep[] {
   const map = bundle.map;
   const frame = mapFrame(bundle);
-  const byFrame = new Map<number, FrameStep>((map.earlier ?? []).map((step) => [step.frame, step]));
-  byFrame.set(frame, { frame, width: map.width, height: map.height, moved: map.moved, remap: map.remap, slots: map.slots });
-  const passed: FrameStep[] = [];
-  for (let n = from + 1; n <= frame; n++) {
-    const step = byFrame.get(n);
-    if (step?.moved || step?.remap) passed.push(step);
-  }
-  return passed;
+  const own: FrameStep = { frame, width: map.width, height: map.height, moved: map.moved, remap: map.remap, slots: map.slots };
+  // picked from the map's own steps, not by counting up from `from`: a save comes from a browser's storage, and any number may stand in it
+  const earlier: FrameStep[] = (map.earlier ?? []).filter((step) => step.frame < frame).sort((a, b) => a.frame - b.frame);
+  return [...earlier, own].filter((step) => step.frame > from && (step.moved || step.remap));
 }
 
 /** A tile one `moved` step on, before the edge of that step's frame is asked. */
