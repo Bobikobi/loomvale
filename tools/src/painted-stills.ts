@@ -268,6 +268,8 @@ async function take(page: Page, s: Still): Promise<{ png: Buffer; facts: Facts }
   // the game lights her lantern by itself once, at dark on open ground; a scene that asks for her light does not wait for it
   await page.eval(burns(s) ? '(window.__game.world.lightLantern(), 1)' : PUT_OUT);
   if (burns(s) && !(await page.eval<boolean>('window.__game.world.lanternFor !== undefined'))) throw new NotTaken(`${s.name} did not take: no light of hers burns at ${s.at.join(',')} at ${s.hour} (never by day, in the town or in a camp's safe round)`);
+  // PROBE: the rig closed the boxes with Enter; a phone's player has a finger down
+  await page.eval(`(innerWidth < 900 && window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' })), 1)`);
   const pieces = await settle(page, s, before);
   if (pieces > 0) console.log(`${s.name}: the night light is in; painted pieces read on this page so far: ${pieces}`);
   // in one go: a frame between the two would move the beats on
