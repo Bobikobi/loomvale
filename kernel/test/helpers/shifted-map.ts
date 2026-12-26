@@ -42,6 +42,7 @@ export function shiftedMap(world: Bundle, by: { dx: number; dy: number }, earlie
   for (const row of map.props) {
     move(row);
     if (row.portal) move(row.portal);
+    for (const tile of row.hazard?.round ?? []) moveTile(tile);
   }
   for (const row of map.creatures?.spots ?? []) {
     move(row);
