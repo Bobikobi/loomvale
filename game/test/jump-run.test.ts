@@ -96,7 +96,7 @@ function rig(b: Bundle, at: readonly [number, number], facing: 'up' | 'down' | '
 
 const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const;
 /** The keys held: a way and its gait, or none. */
-function hold(way: readonly [number, number], gait: 'run' | 'walk'): void {
+function hold(way: readonly [number, number], gait: 'run' | 'walk' | 'slow_walk'): void {
   const length = Math.hypot(way[0], way[1]) || 1;
   const dir: [number, number] = [way[0] / length, way[1] / length];
   app.controls = { mode: 'standard', vector: () => dir, ask: () => ({ dir, share: way[0] || way[1] ? 1 : 0, gait }) } as unknown as typeof app.controls;
@@ -316,6 +316,66 @@ describe('a jump on the move', () => {
     for (let i = 0; i < 40 && world.hop; i++) world.frame();
     expect(world.session.state.player.at).toEqual([12, 8]);
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe('a jump out of the calm walk', () => {
+  /** Her tile once down, from a jump `into` art px into tile 11 at the full pace of a gait, on `b`. */
+  async function lands(b: Bundle, into: number, gait: 'walk' | 'slow_walk'): Promise<{ tile: readonly number[]; x: number }> {
+    const world = rig(b, [11 * ART_PX + into, 8 * ART_PX + 32], 'right');
+    hold([1, 0], gait);
+    Object.assign(world, { paceX: ART_PX / gaitStepMs(b, world.session.state, gait), paceY: 0, paceSlow: gait === 'slow_walk' });
+    world.body.moving = true;
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    hold([0, 0], gait);
+    for (let i = 0; i < 60; i++) world.frame();
+    expect(world.session.state.player.at).toEqual(world.body.tile());
+    return { tile: world.body.tile(), x: world.body.x };
+  }
+
+  const LEDGE = (): Bundle => land(OPEN, OPEN.map((r) => `${'0'.repeat(12)}${'1'.repeat(r.length - 12)}`));
+  const GAP = (): Bundle => land(OPEN.map((r) => `${r.slice(0, 12)}~${r.slice(13)}`));
+  test.each([['open ground', () => land(OPEN)], ['a ledge of one level ahead', LEDGE], ['a gap one tile wide ahead', GAP]] as const)('%s: from anywhere on the tile she lands where the normal pace lands her', async (_what, make) => {
+    const b = make();
+    for (const into of [0, 4, 8, 15, 20, 32, 40, 48, 56, 63]) expect(await lands(b, into, 'slow_walk'), `${into} px into the tile`).toEqual(await lands(b, into, 'walk'));
+  });
+
+  test('pressed 0, 15 and 48 px into the tile she is up the ledge and over the gap wherever the normal pace is', async () => {
+    const [ledge, gap] = [LEDGE(), GAP()];
+    for (const into of [0, 15, 48]) {
+      // at the tile's very edge the arc ends six px past the ledge's face, where her feet have no room: neither pace climbs there
+      expect((await lands(ledge, into, 'slow_walk')).tile, `the ledge, ${into} px in`).toEqual(into === 0 ? (await lands(ledge, into, 'walk')).tile : [12, 8]);
+      if ((await lands(gap, into, 'walk')).tile[0] === 13) expect((await lands(gap, into, 'slow_walk')).tile, `the gap, ${into} px in`).toEqual([13, 8]);
+    }
+    expect((await lands(gap, 48, 'slow_walk')).tile).toEqual([13, 8]);
+  });
+
+  test.each([['over open ground', () => land(OPEN), 0.35], ['over water', GAP, 1.5]] as const)('%s her speed has no step in it, from ten pictures before the jump to ten after', async (_what, make, most) => {
+    const b = make();
+    const world = rig(b, [9 * ART_PX + 40, 8 * ART_PX + 32], 'right');
+    hold([1, 0], 'slow_walk');
+    const steps: number[] = [];
+    const frame = (): void => {
+      const x = world.body.x;
+      world.frame();
+      steps.push(world.body.x - x);
+    };
+    while (world.body.x < 11 * ART_PX + 40) frame();
+    const before = steps.length;
+    world.jump();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(world.hop).toBeTruthy();
+    while (world.hop) frame();
+    const after = steps.length;
+    for (let i = 0; i < 10; i++) frame();
+    const seen = steps.slice(before - 10, after + 10);
+    console.log(_what, 'px a picture:', seen.slice(0, 10).map((v) => v.toFixed(2)).join(' '), '|', seen.slice(10, -10).map((v) => v.toFixed(2)).join(' '), '|', seen.slice(-10).map((v) => v.toFixed(2)).join(' '));
+    const own = (ART_PX / gaitStepMs(b, world.session.state, 'slow_walk')) * FRAME;
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(own * 0.98);
+    expect(Math.max(...seen.slice(1).map((v, i) => Math.abs(v - seen[i]!)))).toBeLessThanOrEqual(most);
   });
 });
 

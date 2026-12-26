@@ -8,6 +8,7 @@
  */
 import type { Rich } from './config';
 import type { Device } from './device';
+import { WALK_PACES, type WalkPace } from './walkfeel';
 
 export const SETTINGS_KEY = 'openfold.settings.1';
 
@@ -34,10 +35,12 @@ export interface Settings {
   textSize: TextSize;
   stickSide: StickSide;
   buttonSize: ButtonSize;
+  /** how she goes with nothing asked but a direction */
+  walkPace: WalkPace;
 }
 
 export const AUTO_SETTINGS: Readonly<Settings> = {
-  quality: 'auto', frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium',
+  quality: 'auto', frameCap: 'auto', reducedMotion: false, textSize: 16, stickSide: 'left', buttonSize: 'medium', walkPace: 'calm',
 };
 
 export interface Effective {
@@ -88,6 +91,7 @@ export function readSettings(storage: SettingsStorage | null | undefined): Setti
       textSize: TEXT_SIZES.find((t) => t === o.textSize) ?? 16,
       stickSide: STICK_SIDES.find((v) => v === o.stickSide) ?? 'left',
       buttonSize: BUTTON_SIZES.find((v) => v === o.buttonSize) ?? 'medium',
+      walkPace: WALK_PACES.find((v) => v === o.walkPace) ?? 'calm',
     };
   } catch {
     return { ...AUTO_SETTINGS };

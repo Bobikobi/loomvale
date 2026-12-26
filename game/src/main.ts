@@ -8,6 +8,7 @@ import { RICH } from './config';
 import { COUNTS_DOOR, startPerf } from './perf';
 import { applyDisplay } from './settings-apply';
 import { settingsStorage } from './settings';
+import { calmWalkDrawn } from './figure-base';
 import { Controls } from './input';
 import { kitAtlasOf } from './kit-atlas';
 import { giveWayOnReturn, saveOnLeave } from './page-life';
@@ -15,6 +16,7 @@ import { Session } from './session';
 import { paintedOff, paintedQuery } from './trial';
 import { hasWebGL } from './ui/notice';
 import { UI } from './ui/ui';
+import { walkPaceOf } from './walkfeel';
 import './style.css';
 
 // the boot's steps as marks a measure reads (game/e2e/stream.ts): where a phone's first minute goes
@@ -45,6 +47,9 @@ async function mountTrial(): Promise<void> {
 }
 const perf = startPerf(query, settingsStorage());
 applyDisplay(document.documentElement, perf.settings);
+app.controls.setWalkPace(walkPaceOf(query, perf.settings.walkPace));
+app.controls.setCalmDrawn(() => !app.session || calmWalkDrawn(app.bundle, app.session.state, query));
+app.controls.setHunted(() => (app.session?.state.player.chase ?? null) !== null);
 /** The title and, behind it, the game. */
 function start(): void {
   // the title first: it draws from the bundle alone, so it goes up before the engine is fetched; the engine and the world follow

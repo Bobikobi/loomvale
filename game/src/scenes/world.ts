@@ -804,7 +804,7 @@ export class WorldScene extends Phaser.Scene {
   /** the room door that is open now (painted-doors.ts): from the push into it until she has come out and stepped off the doorstep */
   private doorOpen: { door: [number, number]; step: [number, number] } | undefined;
   /** her last steps into a room door: to the middle of the drawn opening, in body px, at the walk's pace; `done` starts the fade into the room */
-  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number } | undefined;
+  private doorWalk: { x: number; y: number; done: () => void; total?: number; rate?: number; gait?: Gait } | undefined;
   private nodeAt = new Map<string, string>();
   /** nodes a reaction makes appear (docs/design/REACTIONS.md): hidden until their condition holds */
   private appearing = new Set<string>();
@@ -984,7 +984,7 @@ export class WorldScene extends Phaser.Scene {
    * shadow, travel the ground from the takeoff to the landing (`from` and `to`, art px; `tile` is the landing's). `gone` is how much of `ms`
    * it has flown, by the walk's own frame time. `runs`: it left from a walk or a run, so she lands where the arc ends and walks on (flight.ts).
    */
-  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; peak: number; harm: number; runs: boolean; caps?: readonly [from: number, to: number]; row?: number } | null = null;
+  private hop: { from: readonly [number, number]; to: readonly [number, number]; tile: [number, number]; gone: number; ms: number; own?: number; peak: number; harm: number; runs: boolean; caps?: readonly [from: number, to: number]; row?: number } | null = null;
   /** the `busyUntil` of her last jump: past the landing it holds her next act and not her feet */
   private hopBusy = -1;
   /** the speed that jump left with, art px a ms; 0 from standing */
@@ -992,6 +992,8 @@ export class WorldScene extends Phaser.Scene {
   /** how fast her body went over the ground in the last walked frame, art px a ms on each axis: a jump keeps it */
   private paceX = 0;
   private paceY = 0;
+  /** that frame was the slow walk's: a jump out of it reaches as far as one out of the normal walk (`flight`) */
+  private paceSlow = false;
   /** a jump asked of the kernel and not answered yet (a server answers later): the hop's wait stands from now */
   private hopAsked = false;
   /** the last act, jump or throw pressed while her hands were busy (kept-press.ts) */
@@ -3980,9 +3982,9 @@ export class WorldScene extends Phaser.Scene {
       if (first?.poseTravel && this.textures.exists(first.key)) walked = this.stoppedPhase(first, walked);
       const found = walked === this.body.walked ? first : gaitPose(this.b.sprites as ClipSprites, this.gaitNow, race, s.facing, walked, cycle, stretch);
       if (found && this.textures.exists(found.key) && this.figureIsClipFigure(s)) {
-        // the walk's pose stays on screen at least its sheet's hold, MIN_POSE_HOLD_MS for a sheet that names none (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose; a slow walk holds only by a sheet that names a hold
+        // the walk's pose stays on screen at least its sheet's hold, MIN_POSE_HOLD_MS for a sheet that names none (a late frame carries the body several poses on); not under `?walk=old`, not while a stop's correction picks the pose; a slow walk with a sheet of its own holds only by a hold that sheet names
         let frame = found.frame;
-        if ((this.gaitNow === 'walk' || (this.gaitNow === 'slow_walk' && found.holdMs !== undefined)) && !this.walkOld() && walked === this.body.walked) {
+        if ((this.gaitNow === 'walk' || (this.gaitNow === 'slow_walk' && (found.holdMs !== undefined || (this.b.sprites as ClipSprites)[found.key]?.clip?.verb === 'jog'))) && !this.walkOld() && walked === this.body.walked) {
           const held = holdPose(this.poseSeen, found, this.time.now);
           frame = held.frame;
           this.poseSeen = held.seen;
@@ -5234,6 +5236,7 @@ export class WorldScene extends Phaser.Scene {
     if (delta >= 1) {
       this.paceX = (this.body.x - x) / delta;
       this.paceY = (this.body.y - y) / delta;
+      this.paceSlow = gait === 'slow_walk';
     }
     sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     for (const tile of tiles) {
@@ -7777,8 +7780,10 @@ export class WorldScene extends Phaser.Scene {
     const from = [this.body.x, this.body.y] as const;
     const way = [this.paceX / speed, this.paceY / speed] as const;
     const facing = DIRS[s.facing];
-    const flight = planFlight(ground, from, way, speed, air);
-    return flight || way[0] * facing[0] + way[1] * facing[1] > 0.999 ? flight : planFlight(ground, from, facing, speed, air);
+    // how far a jump goes belongs to the land, not to the pace (GAME_RULES G68, G71): out of the slow walk it goes as far as out of the normal one
+    const reach = speed * air * (this.paceSlow ? gaitStepMs(this.b, s.state, 'slow_walk') / gaitStepMs(this.b, s.state, 'walk') : 1);
+    const flight = planFlight(ground, from, way, speed, air, reach);
+    return flight || way[0] * facing[0] + way[1] * facing[1] > 0.999 ? flight : planFlight(ground, from, facing, speed, air, reach);
   }
 
   /**
@@ -7834,7 +7839,7 @@ export class WorldScene extends Phaser.Scene {
       } else if (!this.playClip('jump', ms, true)) this.faceFrame();
       this.hopBusy = s.state.player.busyUntil;
       this.hopSpeed = runs ? speed : 0;
-      this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };
+      this.hop = { from: off, to: down, tile: [to[0], to[1]], gone: 0, ms, own: flight?.own, peak: ((lands.across ? 26 : 18) * ms) / air, harm: lands.harm, runs };
       // the feet leave the ground: a little of it kicked back where they stood
       this.playMoment({ id: 'jump-off', at: { on: 'tile', tile: from, off: offMiddle(off, from) } });
     });
@@ -8275,7 +8280,8 @@ export class WorldScene extends Phaser.Scene {
     const w = this.doorWalk!;
     if (w.total === undefined) {
       w.total = Math.abs(w.x - this.body.x) + Math.abs(w.y - this.body.y);
-      const walk = (w.total * gaitStepMs(this.b, s.state, 'walk')) / ART_PX;
+      w.gait = app.controls.doorGait();
+      const walk = (w.total * gaitStepMs(this.b, s.state, w.gait)) / ART_PX;
       w.rate = w.total / Math.max(walk, OPEN_MS + DOOR_BEAT_MS);
     }
     let reach = ((w.rate ?? 0) * delta);
@@ -8310,7 +8316,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.body.walked += (w.rate ?? 0) * delta;
     this.body.moving = true;
-    this.gaitNow = 'walk';
+    this.gaitNow = w.gait ?? 'walk';
     this.drawBody();
     this.walkFrame();
   }

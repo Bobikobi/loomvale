@@ -191,8 +191,11 @@ export class UI {
   constructor(root: HTMLElement) {
     this.root = root;
     this.hud = h('div', { class: 'hud', hidden: true });
-    this.slowWalkCue = h('span', { class: 'chip hud-slow-walk', hidden: true }, 'Slow walk');
-    app.controls.onSlowWalkChange((on) => { this.slowWalkCue.hidden = !on; });
+    this.slowWalkCue = h('span', { class: 'chip hud-slow-walk', hidden: true });
+    app.controls.onWalkCue((cue) => {
+      this.slowWalkCue.hidden = cue === '';
+      if (cue) this.slowWalkCue.textContent = cue;
+    });
     this.tracker = h('div', { id: 'hud-tracker', class: 'tracker', hidden: true });
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     this.levelUpText = document.createTextNode('');

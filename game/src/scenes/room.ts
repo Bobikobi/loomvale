@@ -11,7 +11,7 @@
  * walks the room as they walk the valley: the same free body (walking.ts).
  */
 import * as Phaser from 'phaser';
-import { type Bundle, type SpriteInfo, minuteOfDay, walkStepMs } from '@game/kernel';
+import { type Bundle, type SpriteInfo, gaitStepMs, minuteOfDay, walkStepMs } from '@game/kernel';
 import { app } from '../app';
 import { sound } from '../audio';
 import { uiOriginals } from '../cast-scale-ui';
@@ -680,7 +680,7 @@ export class RoomScene extends Phaser.Scene {
     const sprites = this.b.sprites as Record<string, ClipSprite>;
     const drawn = (key: string): ClipSprite => (uiOriginals.get(key) as ClipSprite | undefined) ?? sprites[key]!;
     const walked = this.body.walked * nativeStep(this.b.sprites, uiOriginals, s.state.player.race, this.facing, this.zoom);
-    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
+    const found = roomFigure(this.b, s.state, this.facing, window.location.search, (key) => this.textures.exists(key), { moving: this.body.moving, walked, gait: this.gait, now: RICH.motion ? this.time.now - this.stoodFrom : 0 });
     if (!found) return false;
     const p = this.player;
     if (!this.body.moving && (p.texture.key !== found.key || p.flipX !== found.flip)) {
@@ -696,6 +696,9 @@ export class RoomScene extends Phaser.Scene {
 
   /** How much larger than the valley's own size this room draws people: a painted house's share, undefined in any other room. */
   private zoom: number | undefined;
+
+  /** the walk she goes in here (input.ts `roomWalk`) */
+  private gait: 'walk' | 'slow_walk' = 'walk';
 
   /** What the room sounds like from where the player is (room-sound.ts). */
   private ear: RoomSound | undefined;
@@ -759,14 +762,18 @@ export class RoomScene extends Phaser.Scene {
 
   /** One frame of the free walk, and out through the door when the body is on its tile and pressing down. */
   private walk(s: GameSession, delta: number): void {
-    const input: [number, number] = this.canControl(s) ? app.controls.vector() : [0, 0];
+    const asked = this.canControl(s) ? app.controls.roomWalk() : undefined;
+    const input: [number, number] = asked?.input ?? [0, 0];
+    // a stop is drawn in the walk it ends
+    if (asked && (input[0] !== 0 || input[1] !== 0)) this.gait = asked.gait;
+    const stepMs = this.gait === 'slow_walk' ? gaitStepMs(this.b, s.state, 'slow_walk') : walkStepMs(this.b, s.state);
     const facing = facingFor(input, this.facing);
     const look = facing8For(input, agrees(this.look, this.facing) ? this.look : this.facing);
     const turned = facing !== this.facing || look !== this.look;
     this.facing = facing;
     this.look = agrees(look, facing) ? look : facing;
     const { moving: was, walked: before } = this.body;
-    this.body.frame(input, delta, walkStepMs(this.b, s.state), (x, y) => this.canWalk(x, y));
+    this.body.frame(input, delta, stepMs, (x, y) => this.canWalk(x, y));
     if (input[1] > 0 && this.atDoor()) {
       // the cellar's door tile is the foot of the stairs up: it takes the player back to the house, not to the street
       if (this.cellar) this.stairs(false);
@@ -787,7 +794,7 @@ export class RoomScene extends Phaser.Scene {
     // in a house the walk sheet is drawn up to the height of the house's people, and its stride with it
     const drawn = this.house && this.textures.exists(sheet) ? (standTall(standingRows(this.textures.get(sheet)), this.tall * 4)?.scale ?? 1) : 1;
     const travel = info?.stride && (info.stride.travel_mpx * drawn) / 1000;
-    this.faceFrame(travel ? poseFrame(this.body.walked, travel, info!.frames, walkStepMs(this.b, s.state)) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
+    this.faceFrame(travel ? poseFrame(this.body.walked, travel, info!.frames, stepMs) : strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
     this.hearSteps(s, before, travel && travel * (info!.frames - 1));
   }
 
@@ -796,7 +803,7 @@ export class RoomScene extends Phaser.Scene {
     if (!this.ear) return;
     const race = s.state.player.race;
     const step = nativeStep(this.b.sprites, uiOriginals, race, this.facing, this.zoom);
-    this.ear.walked(before, this.body.walked, walkCycle(this.b.sprites, race, this.facing, this.player.texture.key, step, stride), this.player.x, this.player.y, race);
+    this.ear.walked(before, this.body.walked, walkCycle(this.b.sprites, race, this.facing, this.player.texture.key, step, stride, this.gait), this.player.x, this.player.y, race);
   }
 
   /** The tile in front of the player. */

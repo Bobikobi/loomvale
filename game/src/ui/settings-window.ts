@@ -3,7 +3,7 @@
  * control or a switch. Every press goes through SettingsApplier (settings-apply.ts), so it is applied and kept at
  * once; the window only draws the record and what Auto resolved to. The sound API keeps the mute, master
  * volume and the music's instruments on the device.
- * Controls appears with the touch controls and chooses which side the stick uses and how large the controls draw.
+ * Controls chooses how she walks, and with the touch controls which side the stick uses and how large the controls draw.
  */
 import type { SettingsApplier } from '../settings-apply';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../settings';
 import { MUSIC_ON } from '../audio/music-on';
 import { SOURCE_LABEL, type MusicSource } from '../audio/source';
+import type { WalkPace } from '../walkfeel';
 import { button, h } from './dom';
 
 interface Choice<T> {
@@ -53,6 +54,8 @@ const SIDES: readonly Choice<StickSide>[] = [{ value: 'left', label: 'Left' }, {
 const BUTTON_SIZES: readonly Choice<ButtonSize>[] = [
   { value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' },
 ];
+
+const PACES: readonly Choice<WalkPace>[] = [{ value: 'calm', label: 'Calm' }, { value: 'brisk', label: 'Brisk' }];
 
 export interface SoundSwitch {
   readonly muted: boolean;
@@ -105,8 +108,9 @@ export function settingsBody(
           draw();
         }))] : [])]
         : []),
+      ...(showControls || apply.offersWalk ? [h('h3', null, 'Controls')] : []),
+      ...(apply.offersWalk ? [row('Walk', apply.walkHint, segmented('Walk', PACES, s.walkPace, (walkPace) => change({ walkPace })))] : []),
       ...(showControls ? [
-        h('h3', null, 'Controls'),
         row('Stick side', null, segmented('Stick side', SIDES, s.stickSide, (stickSide) => change({ stickSide }))),
         row('Button size', null, segmented('Button size', BUTTON_SIZES, s.buttonSize, (buttonSize) => change({ buttonSize }))),
       ] : []),
