@@ -86,7 +86,7 @@ describe('which drawing a thing wears', () => {
   });
 
   test('the pick is the tile\'s, not the list\'s order, and a thing moved off its tile still has a drawing', () => {
-    const back = cutPicks(data, [...placed].reverse(), X0, Y0, 64);
+    const back = cutPicks(data, [...placed].reverse(), X0, Y0, 64, firstRow(b.map));
     for (const s of spots) expect(cutAt(data, back, s.kind, s.x, s.y)).toBe(cutAt(data, picks, s.kind, s.x, s.y));
     expect(data.pieces[cutAt(data, picks, 'props/bush_berry', -5, -5)!]!.kind).toBe('props/bush_berry');
     expect(cutAt(data, picks, 'props/nothing', 1, 1)).toBeUndefined();

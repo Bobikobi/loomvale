@@ -14,6 +14,10 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import type { StreamUnitMeta } from '../src/painted-stream';
 import { ART_PX, type Disc, type Open, SOLE_DRAWN, boxFree, trunkDiscsOf } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
+
+/** the world row the scene's first row lies on, px */
+const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAND = join(GAME, 'public', 'painted', 'valley-v1');
@@ -24,7 +28,7 @@ const blocks = read<BlocksFile>(GAME, 'painted', 'valley-v1.blocks.json');
 const bundle = loadBundle();
 const walkable = makeWalkable(bundle, true);
 const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] });
-const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...trees, ...blockFeet({ ...blocks, lines })], 1, 1);
+const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...trees, ...blockFeet({ ...blocks, lines })], 1, 1 + PAINTED_TOP_ROWS);
 
 /** the square of ground read round a sole, px each way */
 const ROUND = 8;
@@ -81,7 +85,7 @@ test('no sole stands in drawn water; without the reeds’ line it does, and with
   const water = await painted();
   const wet = (lines: BlocksFile['lines']): string[] => {
     const reached = walked(land(lines));
-    return water.filter(([x, y]) => reached.has(key(x + ART_PX, y - SOLE_DRAWN + ART_PX))).map(String);
+    return water.filter(([x, y]) => reached.has(key(x + ART_PX, y - SOLE_DRAWN + TOP))).map(String);
   };
   expect(wet(blocks.lines).sort(), 'look at these places: a thing of water colour, or water that needs a line').toEqual([...IN_THE_WASH].sort());
   expect(wet(blocks.lines.filter((l) => l.id !== 'reeds-river')).length).toBeGreaterThan(30);

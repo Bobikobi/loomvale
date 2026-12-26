@@ -12,6 +12,10 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, type Disc, FOOT_DRAWN, type Open, SOLE_DRAWN, Walker, boxFree, trunkDiscsOf } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
+
+/** the world row the scene's first row lies on, px */
+const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, '..', ...p), 'utf8')) as T;
@@ -22,7 +26,7 @@ const walkable = makeWalkable(loadBundle(), true);
 const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] });
 type P = [number, number];
 const DIRS: P[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...woods, ...blockFeet({ ...blocks, lines })], 1, 1);
+const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...woods, ...blockFeet({ ...blocks, lines })], 1, 1 + PAINTED_TOP_ROWS);
 /** a body that takes over the outline already made of its land, as in painted-blocks.test.ts */
 const outlines = new Map<readonly Disc[], unknown>();
 const walkerOn = (discs: readonly Disc[]): Walker => {
@@ -35,7 +39,7 @@ const walkerOn = (discs: readonly Disc[]): Walker => {
   return w as unknown as Walker;
 };
 /** her body's point for feet drawn at scene px (x, y) */
-const body = (x: number, y: number): P => [x + ART_PX, y - FOOT_DRAWN + ART_PX];
+const body = (x: number, y: number): P => [x + ART_PX, y - FOOT_DRAWN + TOP];
 const all = land(blocks.lines);
 
 /** Where a held walk from body (x, y) stands still, as drawn feet, or undefined when it comes `far` px on in its direction. */
@@ -48,7 +52,7 @@ function stop(discs: readonly Disc[], x: number, y: number, dir: P, far: number)
     const [px, py] = [w.x, w.y];
     w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, discs);
     still = Math.hypot(w.x - px, w.y - py) < 0.05 ? still + 1 : 0;
-    if (still >= 12) return [w.x - ART_PX, w.y + FOOT_DRAWN - ART_PX];
+    if (still >= 12) return [w.x - ART_PX, w.y + FOOT_DRAWN - TOP];
     if (((w.x - x) * dir[0] + (w.y - y) * dir[1]) / l > far) return undefined;
   }
   return undefined;
@@ -101,7 +105,7 @@ test('only the six named lines among rock and other feet have no free ground to 
 test('no sole stands in the water the reeds of the river’s north bank are painted in, and without their line it does', () => {
   const soles = (discs: readonly Disc[]): number => {
     let n = 0;
-    for (let x = 364; x <= 472; x += 4) for (let y = 912; y <= 936; y += 4) if (boxFree(x + ART_PX, y - SOLE_DRAWN + ART_PX, open, discs)) n++;
+    for (let x = 364; x <= 472; x += 4) for (let y = 912; y <= 936; y += 4) if (boxFree(x + ART_PX, y - SOLE_DRAWN + TOP, open, discs)) n++;
     return n;
   };
   expect(soles(land(blocks.lines.filter((l) => l.id !== 'reeds-river')))).toBeGreaterThan(20);

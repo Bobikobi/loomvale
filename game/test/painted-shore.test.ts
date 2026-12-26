@@ -16,6 +16,10 @@ import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, SOLE_DRAWN, type Disc, type Open, Walker, boxFree, stepOutTile, trunkDiscsOf } from '../src/walking';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
+
+/** the world row the scene's first row lies on, px */
+const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(HERE, ...p), 'utf8')) as T;
@@ -35,7 +39,7 @@ const walkable = makeWalkable(b, true);
 const view = { restored: ['core/old-bridge'], camp: [] };
 const open: Open = (x, y) => walkable(x, y, view);
 const trees: [number, number, number][] = woods.trees.map((t) => [t.x, t.y - 1, t.r]);
-const discsOf = (file: BlocksFile): Disc[] => trunkDiscsOf([...scene.feet, ...trees, ...blockFeet(file)], 1, 1);
+const discsOf = (file: BlocksFile): Disc[] => trunkDiscsOf([...scene.feet, ...trees, ...blockFeet(file)], 1, 1 + PAINTED_TOP_ROWS);
 const discs = discsOf(blocks);
 /** the land as it was: no water's edge and no parapet (the kit pieces' own feet are left out here; with them a corner of bank behind a tree, tile 10,21, is given up too) */
 const before = discsOf({ ...blocks, lines: blocks.lines.filter((l) => !isShore(l) && l.kind !== 'parapet') });
@@ -52,7 +56,7 @@ function depth(x: number, y: number, field = wet): number {
   for (let dy = -64; dy <= 64; dy += 2) for (let dx = -64; dx <= 64; dx += 2) if (!at(x + dx, y + dy)) least = Math.min(least, Math.hypot(dx, dy));
   return least;
 }
-const soleDepth = ([x, y]: P): number => depth(x - ART_PX, y + SOLE_DRAWN - ART_PX);
+const soleDepth = ([x, y]: P): number => depth(x - ART_PX, y + SOLE_DRAWN - TOP);
 
 /** Every place of an 8 px grid she can walk to from the wake. */
 function reach(land: readonly Disc[]): P[] {
@@ -81,8 +85,8 @@ function reach(land: readonly Disc[]): P[] {
 const tilesOf = (places: readonly P[]): Set<string> => new Set(places.map(([x, y]) => `${Math.floor(x / ART_PX)},${Math.floor(y / ART_PX)}`));
 const [was, now] = [reach(before), reach(discs)];
 const rings = closedRings(blocks);
-const lines = trunkDiscsOf(blockFeet(blocks), 1, 1);
-const shut = (x: number, y: number): boolean => rings.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - ART_PX, r))
+const lines = trunkDiscsOf(blockFeet(blocks), 1, 1 + PAINTED_TOP_ROWS);
+const shut = (x: number, y: number): boolean => rings.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - TOP, r))
   || lines.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
 
 describe("the water's edge", () => {
@@ -110,12 +114,12 @@ describe('a sole in the drawn water', () => {
     const over = now.filter((p) => soleDepth(p) > WET_MAX);
     expect(over.map((p) => `${p}: ${soleDepth(p).toFixed(1)}`)).toEqual([]);
     expect([field.width, field.height]).toEqual([alpha.w, alpha.h]);
-    expect(now.filter(([x, y]) => depth(x - ART_PX, y + SOLE_DRAWN - ART_PX, shipped) > WET_MAX)).toEqual([]);
+    expect(now.filter(([x, y]) => depth(x - ART_PX, y + SOLE_DRAWN - TOP, shipped) > WET_MAX)).toEqual([]);
     expect(Math.max(...was.map(soleDepth))).toBeGreaterThan(40);
   }, 60_000);
 
   test('nor does a held walk take her there, from any bank', () => {
-    const starts = now.filter(([x, y]) => (x / 8) % 2 === 0 && (y / 8) % 2 === 0 && depth(x - ART_PX, y + SOLE_DRAWN - ART_PX + 24) + depth(x - ART_PX + 24, y + SOLE_DRAWN - ART_PX) + depth(x - ART_PX - 24, y + SOLE_DRAWN - ART_PX) + depth(x - ART_PX, y + SOLE_DRAWN - ART_PX - 24) > 0);
+    const starts = now.filter(([x, y]) => (x / 8) % 2 === 0 && (y / 8) % 2 === 0 && depth(x - ART_PX, y + SOLE_DRAWN - TOP + 24) + depth(x - ART_PX + 24, y + SOLE_DRAWN - TOP) + depth(x - ART_PX - 24, y + SOLE_DRAWN - TOP) + depth(x - ART_PX, y + SOLE_DRAWN - TOP - 24) > 0);
     expect(starts.length).toBeGreaterThan(100);
     const bad: string[] = [];
     const made = new Walker() as unknown as { outline: unknown; learn(d: readonly Disc[]): void };
@@ -135,7 +139,7 @@ describe('a sole in the drawn water', () => {
 describe('what stays in reach', () => {
   test('every person, find, slot and prop beside a tile she reached before still is, and the bridge gives up its two south tiles', () => {
     const [a, c] = [tilesOf(was), tilesOf(now)];
-    expect([...a].filter((t) => !c.has(t)).sort()).toEqual(['8,7', '9,7']);
+    expect([...a].filter((t) => !c.has(t)).sort()).toEqual(['8,12', '9,12']);
     const things: [string, number, number, number, number][] = [
       ...Object.entries(b.instances).map(([id, i]) => [id, i.x, i.y, 1, 1] as [string, number, number, number, number]),
       ...Object.keys(b.npcs).flatMap((id) => { const t = npcTile(b, id); return t ? [[id, t[0], t[1], 1, 1] as [string, number, number, number, number]] : []; }),
@@ -157,20 +161,20 @@ describe('what stays in reach', () => {
     });
     const kept = new Set(faces(tilesOf(now)));
     const lost = faces(tilesOf(was)).filter((f) => !kept.has(f));
-    expect(lost.sort()).toEqual(['8,7>8,8', '9,7>9,8']);
+    expect(lost.sort()).toEqual(['8,12>8,13', '9,12>9,13']);
   });
 
   test('the bridge is crossed both ways by a held walk from the path, and never left over its south side', () => {
     for (const [dir, x0, goal] of [[1, 5, 11], [-1, 11, 6]] as const) for (let y = 400; y <= 440; y += 4) {
       const w = new Walker();
-      [w.x, w.y] = [x0 * ART_PX + 32, y];
+      [w.x, w.y] = [x0 * ART_PX + 32, y + PAINTED_TOP_ROWS * ART_PX];
       let f = 0;
       for (; f < 300 && (w.x - goal * ART_PX) * dir < 0; f++) w.frame([dir, 0], 1000 / 60, LIGHT_STEP_MS, open, discs);
       expect(f, `from ${y}, ${dir > 0 ? 'east' : 'west'}: at ${w.x.toFixed(0)},${w.y.toFixed(0)}`).toBeLessThan(300);
       // turn south in the middle of the deck: the parapet holds her
-      [w.x, w.y] = [8 * ART_PX + 64, 6 * ART_PX + 12];
+      [w.x, w.y] = [8 * ART_PX + 64, (6 + PAINTED_TOP_ROWS) * ART_PX + 12];
       for (f = 0; f < 120; f++) w.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, open, discs);
-      expect(w.y + SOLE_DRAWN - ART_PX).toBeLessThan(400);
+      expect(w.y + SOLE_DRAWN - TOP).toBeLessThan(400);
     }
   });
 
@@ -188,7 +192,7 @@ describe('what stays in reach', () => {
     ['the bank beside the bridge’s north-east end', [10, 5], [-1, 1]],
   ] as const)('from %s %j, holding %j brings her over the bridge', (_place, [tx, ty], dir) => {
     for (const [dx, dy] of [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]] as const) {
-      const [x, y] = [tx * ART_PX + 32 + dx, ty * ART_PX + 32 + dy];
+      const [x, y] = [tx * ART_PX + 32 + dx, (ty + PAINTED_TOP_ROWS) * ART_PX + 32 + dy];
       if (!boxFree(x, y, open, discs)) {
         expect([dx, dy], 'the middle itself is free').not.toEqual([0, 0]);
         continue;
@@ -204,7 +208,7 @@ describe('what stays in reach', () => {
 
   // the starts painted-blocks.test.ts leaves unjudged at the south parapet (its AT_THE_RIVER), as drawn feet
   test.each([[399, 396], [541, 372]])('nobody is trapped at the bridge: from feet at %i,%i a held direction walks out to open ground', (fx, fy) => {
-    const [x, y] = [fx + ART_PX, fy - FOOT_DRAWN + ART_PX];
+    const [x, y] = [fx + ART_PX, fy - FOOT_DRAWN + TOP];
     expect(boxFree(x, y, open, discs)).toBe(true);
     const out = ([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const).filter((dir) => {
       const w = new Walker();
@@ -221,11 +225,11 @@ describe('what stays in reach', () => {
 
   test('a save on a tile whose middle the edge takes is set down beside it, at most two steps off', () => {
     const middle = (t: string): P => t.split(',').map((n) => Number(n) * ART_PX + ART_PX / 2) as P;
-    const added = trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }), 1, 1);
+    const added = trunkDiscsOf(blockFeet({ ...blocks, lines: blocks.lines.filter((l) => isShore(l) || l.kind === 'parapet') }), 1, 1 + PAINTED_TOP_ROWS);
     const pools = closedRings({ ...blocks, lines: blocks.lines.filter(isShore) });
     const water = [...tilesOf(was)].filter((t) => {
       const [x, y] = middle(t);
-      return boxFree(x, y, open, before) && (pools.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - ART_PX, r)) || added.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS));
+      return boxFree(x, y, open, before) && (pools.some((r) => insidePolygon(x - ART_PX, y + FOOT_DRAWN - TOP, r)) || added.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS));
     });
     expect(water.length).toBeGreaterThan(5);
     for (const t of water) {
@@ -243,7 +247,7 @@ test('the edge is made of round feet, never of the face kind the box slides alon
 });
 
 test('nobody is drawn behind the water: its edge gives no row to stand behind, a parapet does', () => {
-  const kind = (k: string): Disc[] => landDiscs(1, 1)({ ...blocks, lines: blocks.lines.filter((l) => l.kind === k) });
+  const kind = (k: string): Disc[] => landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...blocks, lines: blocks.lines.filter((l) => l.kind === k) });
   const behind = (feet: Disc[]): number => feet.filter((d) => behindTrunk(d.x, d.y - 16, feet, 14, FOOT_DRAWN, SOLE_DRAWN) < Infinity).length;
   expect(behind(kind('water'))).toBe(0);
   expect(behind(kind('parapet'))).toBeGreaterThan(50);

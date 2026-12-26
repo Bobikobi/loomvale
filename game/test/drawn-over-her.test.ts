@@ -23,6 +23,10 @@ import { type PieceHeight, footRowAt, heightOf, inFrontOfLine, parseHeights } fr
 import { groundMap, parseStands } from '../src/painted-stand';
 import type { StreamUnitMeta } from '../src/painted-stream';
 import { ART_PX, BODY_BOX, type Disc, FOOT_DRAWN, type Open, FOOT_RADIUS, SOLE_DRAWN, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
+
+/** the world row the scene's first row lies on, px */
+const TOP = (1 + PAINTED_TOP_ROWS) * ART_PX;
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAND = join(GAME, 'public', 'painted', 'valley-v1');
@@ -135,7 +139,7 @@ function kitThings(b: Bundle): Thing[] {
     const foot = readFoot(b)(p.sprite);
     if (!foot) return [];
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
-    const bottom = (p.y + (p.h ?? 1) - 1) * ART_PX;
+    const bottom = (p.y + (p.h ?? 1)) * ART_PX - TOP;
     return [{
       id: p.id ?? `${p.sprite} ${p.x},${p.y}`, x0: Math.round((p.x + (p.w ?? 1) / 2 - 1) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true,
       footAt: () => undefined,
@@ -169,7 +173,7 @@ beforeAll(async () => {
 
 /** The row her own may not pass at a body point, on the scene's rows, by the game's own rules (`sortPlayer`): she sorts by her soles, or by this where it is less. */
 const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number })[], past: number): number =>
-  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past)) - ART_PX;
+  Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past)) - TOP;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
 function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN): { places: number; finds: Find[] } {
@@ -177,7 +181,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
   const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
-  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
@@ -195,7 +199,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
     places++;
     queue.push([bx + STEP, by], [bx - STEP, by], [bx, by + STEP], [bx, by - STEP]);
     // the scene lies one tile up and left of the world
-    const [x, soles] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX];
+    const [x, soles] = [bx - ART_PX, by + SOLE_DRAWN - TOP];
     const cap = capAt(bx, by, around, past);
     if (soles <= cap) continue;
     const row = cap + 1;
@@ -214,7 +218,7 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
       const own = pulls.some((d) => {
         const dx = d.x - ART_PX;
         if (dx < t.x0 - 4 || dx > t.x0 + t.w + 4) return false;
-        return t.kit ? d.front !== undefined && Math.abs(d.front - ART_PX - t.foot) < 12 : Math.abs(d.y + FOOT_DRAWN - ART_PX - t.foot) <= 14;
+        return t.kit ? d.front !== undefined && Math.abs(d.front - TOP - t.foot) < 12 : Math.abs(d.y + FOOT_DRAWN - TOP - t.foot) <= 14;
       });
       finds.push({ id: t.id, at: [x, soles], under: soles - t.foot, own });
     }
@@ -262,11 +266,11 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
   const under = (x: number, y: number) => feet(x, y, state.player);
   const s = { pos: [0, 0] as [number, number], tick: 0, state };
   const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
-  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state } as never, landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
+  const discs = kitFeetOf(bundle, readFoot(bundle), {}, FOOTED)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const FAR = 3 * ART_PX;
   const out = { flights: 0, back: [] as string[], twice: [] as string[], crossed: 0 };
   for (const t of [...painted, ...kitThings(bundle)].filter((q) => ids.includes(q.id))) {
-    const [cx, cy] = [t.x0 + t.w / 2 + ART_PX, t.foot + ART_PX - SOLE_DRAWN];
+    const [cx, cy] = [t.x0 + t.w / 2 + ART_PX, t.foot + TOP - SOLE_DRAWN];
     const around = discs.filter((d) => Math.abs(d.x - cx) < t.w / 2 + 2 * FAR && Math.abs(d.y - cy) < 2 * FAR);
     const ground: FlightGround = { rule: flightRule(bundle, under), air: (x, y) => under(x, y) || isGap(bundle, x, y), walk, land: (x, y) => tile(x, y, state.player), shut: () => false, discs: around };
     const row = Math.max(...Array.from({ length: t.w * t.h }, (_, i) => (t.solid(i % t.w, Math.floor(i / t.w)) ? t.row(i % t.w, Math.floor(i / t.w)) : -1)));
@@ -275,7 +279,7 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
       for (let px = Math.max(0, Math.ceil(x - HALF - t.x0)); px <= Math.min(t.w - 1, x + HALF - t.x0); px++) for (let py = Math.max(0, Math.ceil(soles - TALL - t.y0)); py < Math.min(t.h, soles - t.y0); py++) if (t.solid(px, py) && ++n >= COVERED) return true;
       return false;
     };
-    const rowAt = (x: number, y: number, past = SOLE_DRAWN): number => Math.min(y + SOLE_DRAWN - ART_PX, capAt(x, y, around, past));
+    const rowAt = (x: number, y: number, past = SOLE_DRAWN): number => Math.min(y + SOLE_DRAWN - TOP, capAt(x, y, around, past));
     const before = (at: number): boolean => at + 1 >= row;
     for (const gait of ['walk', 'run'] as const) {
       const speed = ART_PX / gaitStepMs(bundle, state, gait);
@@ -298,14 +302,14 @@ function jumps(ids: readonly string[], held: boolean): { flights: number; back: 
             // the drawing rides the arc, 18 art px high at its top
             if (now !== was) {
               changes++;
-              seen ||= touches(bx - ART_PX, by + SOLE_DRAWN - ART_PX - 18 * 4 * k * (1 - k));
+              seen ||= touches(bx - ART_PX, by + SOLE_DRAWN - TOP - 18 * 4 * k * (1 - k));
             }
             was = now;
             if (landed) break;
           }
           // an end on the row itself lies on neither side
-          if (!seen || [y, f.to[1]].some((v) => Math.abs(v + SOLE_DRAWN - ART_PX - row) < ON_ROW_ITSELF)) continue;
-          const sides = [y, f.to[1]].map((v) => v + SOLE_DRAWN - ART_PX > row - 1);
+          if (!seen || [y, f.to[1]].some((v) => Math.abs(v + SOLE_DRAWN - TOP - row) < ON_ROW_ITSELF)) continue;
+          const sides = [y, f.to[1]].map((v) => v + SOLE_DRAWN - TOP > row - 1);
           const at = `${t.id}: ${gait} from ${x},${y} by ${dx},${dy} to ${f.to.map(Math.round)}, ${changes} changes`;
           if (sides[0] !== sides[1]) {
             out.crossed++;
