@@ -139,6 +139,8 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 **A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
+**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one three, a fish that rises three and a fish drawn out two; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one. Heard whole and gone at, in tiles: a small stone 1.5 and 7, a large one 2 and 14, a fish 1.5 and 7, the float 1 and 5.
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |
@@ -147,7 +149,7 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | One of those windows closes | `back` | gain 0.3 |
 | A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
 | A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
-| The float goes under | `tug`, then the catch's `plop` | whole |
+| The float goes under | `tug`, then the catch's `fishout` | whole |
 | The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |

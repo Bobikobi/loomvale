@@ -3,7 +3,9 @@
  * cues of one step, the gap that keeps a repeated cause from stacking, and the level by the cause's distance
  * from the player's own character. Pure: no audio graph, so the rules are tested on their own.
  */
+import { isPlop, PLOP_REACH } from './plops';
 import type { SfxId } from './sfx';
+import { falloff } from './spatial';
 
 export type JingleId = 'level' | 'quest' | 'found';
 
@@ -94,7 +96,8 @@ export function distanceGain(tiles: number): number {
 /** How an effect is heard: null when it is silent by rule, else the share of its level and a low-pass if any. */
 export function hearing(id: SfxId, heard: Heard = {}): { gain: number; lowpass?: number } | null {
   if (heard.owner === 'other' && OWN_ONLY.has(id)) return null;
-  const gain = distanceGain(heard.tiles ?? 0) * (heard.offscreen ? OFFSCREEN_GAIN : 1);
+  const tiles = heard.tiles ?? 0;
+  const gain = (isPlop(id) ? falloff(tiles, ...PLOP_REACH[id]) : distanceGain(tiles)) * (heard.offscreen ? OFFSCREEN_GAIN : 1);
   if (gain <= 0) return null;
   return heard.offscreen ? { gain, lowpass: OFFSCREEN_LOWPASS } : { gain };
 }
