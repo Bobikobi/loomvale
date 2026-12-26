@@ -84,11 +84,18 @@ for (const [x, y, n] of walls.runs) drawn.fill(1, y * scene.width + x, y * scene
 /** the plate's own things alone, for the heaps as they were */
 const plate = drawn.slice();
 // the land's own stones laid again beside its trees (painted-woods.ts)
-const woods = painted<{ stones: { x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }>('woods');
+const woods = painted<{ stones: { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }>('woods');
 const stoneSheet = readPng(join(GAME, 'painted', 'valley-v1.woods.png'));
-for (const s of woods.stones) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-  if (stoneSheet.data[((s.sy + y) * stoneSheet.width + s.sx + x) * 4 + 3]! > 127) drawn[(Math.round(s.y - s.fy) + y) * scene.width + Math.round(s.x - s.fx) + x] = 1;
-}
+const lay = (s: (typeof woods.stones)[number], on: Uint8Array): void => {
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    if (stoneSheet.data[((s.sy + y) * stoneSheet.width + s.sx + x) * 4 + 3]! > 127) on[(Math.round(s.y - s.fy) + y) * scene.width + Math.round(s.x - s.fx) + x] = 1;
+  }
+};
+for (const s of woods.stones) lay(s, drawn);
+/** the same without the stones that go with a restore: what a line that stays is held to */
+const stays = plate.slice();
+const going = new Set(lines.filter((l) => l.until).flatMap((l) => l.pieces ?? []));
+for (const s of woods.stones) if (!going.has(s.id)) lay(s, stays);
 const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
   for (let py = Math.floor(y - FAR); py <= y + SOLES + FAR; py++) for (let px = Math.floor(x - FAR); px <= x + FAR; px++) {
     if (px < 0 || py < 0 || px >= scene.width || py >= scene.height || !on[py * scene.width + px]) continue;
@@ -96,7 +103,7 @@ const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
   }
   return false;
 };
-const unseen = (line: BlockLine, on = drawn): string[] => chainOf(line).filter(([x, y]) => !seenBy(x, y, on)).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
+const unseen = (line: BlockLine, on = line.until ? drawn : stays): string[] => chainOf(line).filter(([x, y]) => !seenBy(x, y, on)).map(([x, y]) => `${Math.round(x)},${Math.round(y)}`);
 
 test('every foot of a drawn foot line lies within 8 px of something drawn', () => {
   const over = Object.fromEntries(lines.filter((l) => !PAINTED_IN.includes(l.id)).map((l) => [l.id, unseen(l)] as const).filter(([, at]) => at.length > 0));

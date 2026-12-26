@@ -349,6 +349,8 @@ describe('a crown of leaves carries no dome', () => {
       expect(reliefOf(key, fig), key).toBe(NORMALS);
       expect(domeProblem(key, fig, fix('fig-domed_n')), key).toBeUndefined();
     }
+    // the stones on the woods' sheet are stones, whatever its trees wait for
+    expect(reliefOf('painted:valley-v1.woods#props/rubble', fig)).toBe(LEAF_RELIEF);
     for (const key of ['x/kit:props/tree_oak', 'core/base-kit:props/tree_oak_b', 'core/base-kit:props/bush_berry', 'painted:valley-v1.cuts#props/bush_berry']) {
       expect(domeProblem(key, fig, fix('fig-domed_n')), key).toContain('dome');
     }

@@ -6752,7 +6752,7 @@ export class PaintedMount {
       if (!m) {
         if (want === 0) continue;
         // a piece cut along a square side keeps the window over the whole body: one ending at the waist would leave the straight side cutting the legs
-        m = this.addSeeMask(s, o && this.cutSides.has(o.i) ? 'body' : windowSort(o?.kind, o === undefined ? undefined : this.notStone.get(o.i)));
+        m = this.addSeeMask(s, o && this.cutSides.has(o.i) ? 'body' : windowSort(o ? o.kind : this.woods!.windowKind(s), o === undefined ? undefined : this.notStone.get(o.i)));
         if (!m) continue;
         m.drawn = !!cut;
       }

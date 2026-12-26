@@ -206,6 +206,11 @@ export class PaintedWoods {
     return this.sprites.indexOf(s as Phaser.GameObjects.Sprite) >= this.load.data.trees.length;
   }
 
+  /** The kind the window before the player reads (see-waist.ts windowSort): the land's own word for its fallen stones, none for a tree. */
+  windowKind(s: Phaser.GameObjects.GameObject): string | undefined {
+    return this.lies(s) ? 'ruin' : undefined;
+  }
+
   /** Each one's name in the mist's map, whether it lies, its box in scene px and its alpha, for what lies round them (the valley's mist). */
   boxes(): { id: string; lies: boolean; x: number; y: number; w: number; h: number; a: Uint8Array }[] {
     return this.sprites.map((s, k) => {

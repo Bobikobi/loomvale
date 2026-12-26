@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PaintedWoods, readWoods, shadeBox, shadeBoxAt, woodsFeet, type WoodsData, type WoodsLoad } from '../src/painted-woods';
+import { windowSort } from '../src/see-waist';
 
 // painted-woods.ts takes Phaser's classes and constants at load; none of them runs here
 vi.mock('phaser', () => {
@@ -100,6 +101,8 @@ describe('the stones laid again from the plate', () => {
     expect(shown.every((v) => v)).toBe(true);
     woods.step(lit, new Set(['arch-fall']));
     expect(pieces.filter((_, k) => !shown[k]).map((p) => p.id)).toEqual(['arch-fall']);
+    // behind stones the window is stone's, behind a tree it is leaves'
+    expect(woods.sprites.map((s) => windowSort(woods.windowKind(s)))).toEqual(pieces.map((p) => (stones.includes(p as (typeof stones)[number]) ? 'waist' : 'leaves')));
     expect(woods.sprites.map((s) => woods.lies(s))).toEqual(pieces.map((p) => stones.includes(p as (typeof stones)[number])));
   });
 });

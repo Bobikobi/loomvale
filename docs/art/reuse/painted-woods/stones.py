@@ -1,5 +1,5 @@
 """Cuts fallen stones out of the valley's own painted plate and adds them to the woods sheet as its `stones` (game/painted/valley-v1.woods.png and .woods.json).
-python3 stones.py PLATE_DIR OUT_DIR   (PLATE_DIR: a built painted land, as woodlib.py reads it; OUT_DIR: game/painted). Run after pack.py, which writes the trees alone.
+python3 stones.py PLATE_DIR OUT_DIR   (PLATE_DIR: a built painted land, as woodlib.py reads it; OUT_DIR: game/painted). Run after pack.py and after apart.py --write, which write the trees alone.
 No drawing, no model, no recolour, no scaling: every pixel is the plate's own, a single stone of a heap or a small heap whole. `road` is one picture of many stones (the fall
 that closes the road before the broken arch until it is mended); the three others lie west of the stone ring for good."""
 import json, sys
@@ -62,6 +62,7 @@ if __name__ == '__main__':
     data = json.load(open(f'{folder}/valley-v1.woods.json'))
     was = np.array(Image.open(f'{folder}/valley-v1.woods.png').convert('RGBA'))
     sheet = np.zeros((SHEET_H, was.shape[1], 4), np.uint8); trees = max(t['sy'] + t['h'] for t in data['trees']); sheet[:trees] = was[:trees]
+    if any(t['sx'] + t['w'] > FREE_X for t in data['trees']): raise SystemExit(f'a tree of the sheet reaches past column {FREE_X}: move FREE_X')
     sheet[:, FREE_X:] = 0
     laid = [(cut(plate, k), x, b) for k, x, b in sorted(ROAD, key=lambda s: s[2])]
     x0 = min(x for _, x, _ in laid); y0 = min(b - g.shape[0] for g, _, b in laid); x1 = max(x + g.shape[1] for g, x, _ in laid); y1 = max(b for _, _, b in laid)
