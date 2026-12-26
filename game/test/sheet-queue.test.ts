@@ -89,10 +89,11 @@ function page(webgl = true) {
   };
   game.textures = textures;
   const asked: SheetAsk[] = [];
+  const dropped: number[] = [];
   const workers: { onmessage?: (e: { data: SheetMade }) => void; onerror?: () => void; dead?: boolean }[] = [];
   vi.stubGlobal('Worker', class {
     constructor() { workers.push(this as (typeof workers)[number]); }
-    postMessage(a: SheetAsk) { asked.push(a); }
+    postMessage(a: SheetAsk | { drop: number }) { if ('drop' in a) dropped.push(a.drop); else asked.push(a); }
     terminate() { (this as { dead?: boolean }).dead = true; }
   });
   vi.stubGlobal('createImageBitmap', () => undefined);
@@ -120,7 +121,7 @@ function page(webgl = true) {
   let complete: (() => void)[] = [];
   const load = { spritesheet: (k: string) => void loader.push(k), once: (_e: unknown, f: () => void) => void complete.push(f), isLoading: () => true, start: () => undefined };
   return {
-    textures, stores, made, asked, closed, loader, load, game: game as never, answer,
+    textures, stores, made, asked, dropped, closed, loader, load, game: game as never, answer,
     joined: listeners,
     bandsLaidSoFar: () => stores.reduce((n, s) => n + s.bands, 0),
     whole: () => stores.reduce((n, s) => n + s.whole, 0),
@@ -155,7 +156,7 @@ function bounded(): () => void {
 function scene(p: Page, race: string) {
   const contacts: string[][] = [];
   const own: Record<string, unknown> = {
-    b, unbind: [], look: 'down', time: { now: 100 }, textures: p.textures, load: p.load, torchHeld: false,
+    session: undefined, b, unbind: [], look: 'down', time: { now: 100 }, textures: p.textures, load: p.load, torchHeld: false,
     contacts: { ahead: (s: Iterable<readonly [string, number]>) => void contacts.push([...s].map(([k]) => k)) },
     cameras: { main: { startFollow: () => undefined, fadeOut: () => undefined, fadeIn: () => undefined, resetFX: () => undefined } },
     player: { setVisible: () => undefined, texture: { key: '' }, frame: { name: '0' }, flipX: false },
@@ -341,6 +342,16 @@ describe('what holds nothing up', () => {
     expect(p.asked.slice(before).map((a) => keyOf(a.url))).toEqual(figureSheets(b, player('core/skeleton'), '').slice(0, 3));
   });
 
+  it('a title that names her once the game runs takes none of the sheets still to come', async () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    w.bind();
+    const own = figureSheets(b, player('core/human'), '');
+    w.world.askFigure('core/human', 0);
+    await p.run();
+    expect(p.asked.length).toBeGreaterThan(own.length);
+  });
+
   it('a request that hangs gives its place up and the loader brings that sheet; its late answer is let go', async () => {
     const p = page();
     const at = vi.spyOn(performance, 'now').mockReturnValue(0);
@@ -353,6 +364,8 @@ describe('what holds nothing up', () => {
     p.step();
     expect(p.loader).toEqual(hung.map((a) => keyOf(a.url)));
     expect(p.asked.length).toBeGreaterThan(3);
+    // the worker stops fetching what the loader fetches now
+    expect(p.dropped).toEqual(hung.map((a) => a.id));
     await p.answer(hung[0]!);
     expect(p.closed.n).toBe(p.closed.of);
   });
