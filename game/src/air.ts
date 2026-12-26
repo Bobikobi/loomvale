@@ -361,7 +361,7 @@ export function steadyCard(base: RegionCardDef | undefined, own: RegionCardDef |
 /** Where the rain as it was approved stands on the air's one scale of 0 to 1; above it the rain grows to a downpour. A rain that is held, or has no plan, stands here. */
 export const FULL_RAIN = 0.65;
 
-/** What answers the rain and is not its painted drawing (its sound, a fire, a window's streaks, the butterflies): whole from the approved rain on, so a downpour above it takes nothing from them. */
+/** What answers the rain and is not its painted drawing (a fire, a window's streaks, the butterflies): whole from the approved rain on, so a downpour above it takes nothing from them. */
 export const rainAnswer = (rain: number): number => clamp(rain / FULL_RAIN);
 
 /** Whether a storm over a region thunders: only where the whole rain falls, as it always was. */

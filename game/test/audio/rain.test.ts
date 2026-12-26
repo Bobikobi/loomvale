@@ -56,18 +56,18 @@ test('only the recordings that are due are fetched, once, and not in the first s
 
 test('the drops lead: the sound follows each frame, and the day\'s level waits until the feed ends', async () => {
   const { context, rain, come, gains } = stage();
-  await come(0.5);
+  await come(0.3);
   context.currentTime += 5;
   rain.day(0.5);
-  const level = () => gains[0]!.gain.setTargetAtTime.mock.lastCall!;
+  const level = () => gains[1]!.gain.setTargetAtTime.mock.lastCall!;
   expect(level()[0]).toBeCloseTo(RAIN_TOP);
   rain.feed(0.4);
   expect(level()[0]).toBeCloseTo(rainMix(0.4)[1]! * RAIN_TOP);
   expect(level()[2]).toBeLessThanOrEqual(0.05);
-  const calls = gains[0]!.gain.setTargetAtTime.mock.calls.length;
+  const calls = gains[1]!.gain.setTargetAtTime.mock.calls.length;
   context.currentTime += 0.25;
   rain.day(0.5);
-  expect(gains[0]!.gain.setTargetAtTime.mock.calls).toHaveLength(calls);
+  expect(gains[1]!.gain.setTargetAtTime.mock.calls).toHaveLength(calls);
   rain.endFeed();
   rain.day(0.5);
   expect(level()[0]).toBeCloseTo(RAIN_TOP);
@@ -105,15 +105,39 @@ test('when the rain ends its sources stop, and after a while the recordings are 
   expect(files).toHaveLength(2);
 });
 
-test('a file that does not come leaves the others falling, and is asked for again after a minute', async () => {
-  const { context, come, files, sources } = stage((file) => file === RAINS[1].file);
-  await come(0.3);
-  await come(0.3);
-  expect(files).toHaveLength(2);
-  expect(sources).toHaveLength(1);
-  context.currentTime += 61;
-  await come(0.3);
+test('in a long steady rain the recording it left is let go, and the same level asks for nothing more', async () => {
+  const { context, rain, come, files, gains } = stage();
+  await come(0.05);
+  await come(0.5);
+  expect(files).toEqual([RAINS[0].file, RAINS[1].file]);
+  context.currentTime += RAIN_KEPT + 1;
+  rain.day(0.5);
+  const calls = gains[1]!.gain.setTargetAtTime.mock.calls.length;
+  for (let i = 0; i < 5; i += 1) rain.day(0.5);
+  expect(gains[1]!.gain.setTargetAtTime.mock.calls).toHaveLength(calls);
+  // back to a light rain: its file is asked for again
+  await come(0.05);
   expect(files).toEqual([RAINS[0].file, RAINS[1].file, RAINS[0].file]);
+});
+
+test('while a recording that is due does not come the nearest one falls in its place, and it is asked for again after a minute', async () => {
+  let here = false;
+  const { context, rain, come, files, sources, gains } = stage((file) => here || file === RAINS[1].file);
+  await come(0.5);
+  await come(1);
+  expect(files).toEqual([RAINS[1].file, RAINS[2].file]);
+  context.currentTime += 5;
+  rain.day(1);
+  expect(sources[0]!.stop).not.toHaveBeenCalled();
+  expect(gains[0]!.gain.setTargetAtTime.mock.lastCall![0]).toBeCloseTo(RAIN_TOP);
+  here = true;
+  context.currentTime += 61;
+  await come(1);
+  expect(files).toEqual([RAINS[1].file, RAINS[2].file, RAINS[2].file]);
+  // the two change places at one pace
+  const [out, into] = [gains[0]!, gains[1]!].map((g) => g.gain.setTargetAtTime.mock.lastCall!);
+  expect([out![0], into![0]]).toEqual([0, RAIN_TOP]);
+  expect(out![2]).toBe(into![2]);
 });
 
 test('its files are there, under 1.5 MB in all, each with its licence line', () => {

@@ -727,6 +727,7 @@ export class WorldScene extends Phaser.Scene {
   private rainNow = -1;
   /** the live intensity of the painted rain's drops, 0..1, this frame's (painted.ts stepRain), or -1 when nothing feeds it: the rain's sound follows it */
   private rainHeard = -1;
+  private rainDrops = -1;
   private rainHeardAt = -1e9;
   /** the ambience bed the player's region card asks now; unset so the next shade asks again */
   private bedNow: string | undefined;
@@ -1253,6 +1254,7 @@ export class WorldScene extends Phaser.Scene {
       sound.crackle(0);
       sound.bed('fire', 0);
       sound.hiss(0);
+      sound.rainOff(0);
       sound.weather(0, 0, false);
       sound.musicLevel(1);
       this.fightWords.clear();
@@ -3508,6 +3510,7 @@ export class WorldScene extends Phaser.Scene {
     this.resetFireAnswerClocks();
     this.fireside = undefined;
     if (!session.started) {
+      sound.rainOff(0);
       sound.weather(0, 0, false);
       sound.musicLevel(1);
     }
@@ -4307,13 +4310,14 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The painted page tells the level of its drops each frame (-1: none, the day's level is heard): the rain bed follows the same eased level the drops are drawn by,
-   * so the sound and the drops rise and fall together. A level not told for half a second (the page stopped stepping) is dropped.
+   * so the sound and the drops rise and fall together. `strength` is that rain on the scale the drops are drawn by, up to the downpour: what the rain sounds like. A level not told for half a second (the page stopped stepping) is dropped.
    */
-  hearRain(level: number): void {
+  hearRain(level: number, strength = level): void {
     this.rainHeard = level;
+    this.rainDrops = strength;
     this.rainHeardAt = this.time.now;
-    if (level >= 0) sound.rain(level, this.room !== undefined);
-    else sound.rainOff(rainAnswer(this.rainNow));
+    if (level >= 0) sound.rain(strength, this.room !== undefined);
+    else sound.rainOff(this.rainNow);
   }
 
   /**
@@ -4502,7 +4506,7 @@ export class WorldScene extends Phaser.Scene {
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
-      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainHeard : rainAnswer(this.rainNow), wind, this.room !== undefined, nature, this.air.windStrength);
+      sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainDrops : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
       this.showSignatures(s);
       this.hearPlace(s);
     }

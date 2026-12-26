@@ -10,6 +10,7 @@ import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
 import { NaturePlayer } from './nature-player';
 import { THUNDER_CHARGE, type NatureFrame } from './nature-schedule';
+import { rainAnswer } from '../air';
 import { LightningClock } from '../lightning';
 import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } from '../settings';
 import { jingles, songs } from './songs';
@@ -301,7 +302,7 @@ function syncRequests(): void {
   }
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
   audio.beds.setWind(windRequest, shelterRequest, windStrengthRequest);
-  audio.rain.day(rainRequest);
+  audio.rain.day(rainPlayed());
   setFire(audio);
   audio.hiss.set(hissHeard(), hissRequest.pan);
   audio.hearth.set(hearthRequest.level, hearthRequest.pan, hearthRequest.cutoff);
@@ -461,6 +462,10 @@ function setFire(audio: AudioGraph): void {
   audio.fire.set(level, pan);
 }
 
+/** A muted game plays no rain, so it fetches none. */
+const rainPlayed = (): number => (isMuted ? 0 : rainRequest);
+
+/** `rain`: its strength on the one scale it is drawn by, 0 to the downpour's 1 (rain-scale.ts). */
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
   if (!nature) lightning.reset();
   rainRequest = Math.max(0, Math.min(1, rain));
@@ -469,9 +474,9 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   windStrengthRequest = windStrength;
   if (graph && context?.state === 'running') {
     graph.beds.setWind(windRequest, sheltered, windStrength);
-    graph.rain.day(rainRequest);
+    graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
-    if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainRequest, windRequest, sheltered);
+    if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
     graph.ambiencePlayer.hush(graph.nature.wolfNear);
   }
 }
@@ -486,7 +491,7 @@ function rain(level: number, sheltered: boolean): void {
   rainRequest = Math.max(0, Math.min(1, level));
   shelterRequest = sheltered;
   if (graph && context?.state === 'running') {
-    graph.rain.feed(rainRequest);
+    graph.rain.feed(rainPlayed());
     graph.walls.set(sheltered);
   }
 }

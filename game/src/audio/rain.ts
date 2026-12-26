@@ -1,10 +1,10 @@
 /**
  * The rain: three real recordings (the owner's picks of 26.12), a light one, a storm's and a very heavy one, that cross into each other with the strength of the rain that is drawn. One is never the
  * other turned up. A file is asked for when its rain is first due, and never in the first seconds of a game; the browser decodes it off the main thread, and until it has come its rain is silent.
- * A dry sky holds no node, and a while after the rain the recordings are let go.
+ * A dry sky holds no node, and a recording not due for a while is let go.
  */
 
-/** From light to very heavy: each file at the level it has beside the others, and the strength 0..1 at which it is heard alone. */
+/** From light to very heavy: each file at the level it has beside the others, and where on the scale of the drawn rain (rain-scale.ts: 0.65 is an ordinary full rain, 1 the downpour) it is heard alone. */
 export const RAINS = [
   { file: 'sounds/rain-light.mp3', at: 0.1 },
   { file: 'sounds/rain-stormy.mp3', at: 0.5 },
@@ -15,7 +15,7 @@ export const RAIN_LOOP = { from: 0.25, to: 40.25 } as const;
 /** The ambience bus (0.5) and the master (0.8) taken back, so the rain is as loud as in the files the owner heard. */
 export const RAIN_TOP = 2.5;
 
-/** No file is asked for in the first seconds of the sound, s; after one that would not come, the wait to the next try; and how long after the rain the recordings are kept. */
+/** No file is asked for in the first seconds of the sound, s; after one that would not come, the wait to the next try; and how long a recording is kept after it was last due. */
 export const RAIN_FIRST = 8;
 const RETRY = 60;
 export const RAIN_KEPT = 60;
@@ -28,7 +28,7 @@ const FEED_FRESH = 0.5;
 /** A recording that joins a rain already falling comes in over this long, s. */
 const JOIN = 0.7;
 /** A layer nobody hears any more stops after this, s. */
-const STOP_AFTER = 2;
+const STOP_AFTER = 4;
 
 /** How much of each recording a rain of this strength has: equal in power all the way, so it swells without a dip, and nothing at 0. */
 export function rainMix(level: number): number[] {
@@ -49,14 +49,19 @@ export function rainMix(level: number): number[] {
 interface Layer {
   buffer: AudioBuffer | null;
   askFrom: number;
-  voice: { source: AudioBufferSourceNode; gain: GainNode; joined: number } | null;
+  /** when it was last due */
+  dueAt: number;
+  voice: { source: AudioBufferSourceNode; gain: GainNode } | null;
 }
 
 export class RainSound {
-  private readonly layers: Layer[] = RAINS.map(() => ({ buffer: null, askFrom: RAIN_FIRST, voice: null }));
-  private level = 0;
+  private readonly layers: Layer[] = RAINS.map(() => ({ buffer: null, askFrom: RAIN_FIRST, dueAt: -Infinity, voice: null }));
   private fedAt = -Infinity;
-  private wetAt = -Infinity;
+  /** until then a recording is coming in, and every layer moves slowly with it */
+  private joined = -Infinity;
+  private level = 0;
+  /** every recording that is due plays at its share and no other is held: the same level again asks for nothing */
+  private settled = true;
 
   /** `destination`: the way into a house of what happens outside (beds.ts `Walls`), for the rain is heard through the roof. */
   constructor(
@@ -83,31 +88,40 @@ export class RainSound {
   }
 
   private set(level: number, glide: number): void {
+    if (level === this.level && this.settled) return;
+    this.level = level;
     const now = this.context.currentTime;
-    const clamped = Math.max(0, Math.min(1, level));
-    if (clamped > 0) this.wetAt = now;
-    else if (this.level === 0) {
-      if (now - this.wetAt > RAIN_KEPT) for (const layer of this.layers) layer.buffer = null;
-      return;
-    }
-    const changed = clamped !== this.level;
-    this.level = clamped;
-    const mix = rainMix(clamped);
+    const mix = rainMix(level);
+    let coming = false;
     this.layers.forEach((layer, i) => {
-      const share = mix[i]!;
-      if (share === 0) {
-        this.stop(layer, now, glide);
-        return;
-      }
-      if (!layer.buffer) this.ask(layer, RAINS[i]!.file, now);
-      else if (!layer.voice) this.start(layer, layer.buffer, share, now);
-      // a recording still coming in keeps its slow rise
-      else if (changed || layer.voice.joined > 0) {
-        const joining = now < layer.voice.joined;
-        if (!joining) layer.voice.joined = 0;
-        layer.voice.gain.gain.setTargetAtTime(share * RAIN_TOP, now, joining ? JOIN : glide);
-      }
+      if (mix[i]! > 0) {
+        layer.dueAt = now;
+        if (!layer.buffer) this.ask(layer, RAINS[i]!.file, now);
+        else if (!layer.voice) coming = true;
+      } else if (now - layer.dueAt > RAIN_KEPT && !layer.voice) layer.buffer = null;
     });
+    if (coming) this.joined = now + 3 * JOIN;
+    const shares = this.standIn(mix);
+    const slow = level > 0 && now < this.joined ? JOIN : glide;
+    this.layers.forEach((layer, i) => {
+      const share = shares[i]!;
+      if (share === 0) this.stop(layer, now, slow);
+      else if (!layer.voice) this.start(layer, layer.buffer!, share, now);
+      else layer.voice.gain.gain.setTargetAtTime(share * RAIN_TOP, now, slow);
+    });
+    this.settled = now >= this.joined && this.layers.every((layer, i) => !!layer.voice === !!layer.buffer && !!layer.voice === (mix[i]! > 0));
+  }
+
+  /** While a recording that is due has not come, the nearest that is here takes its share, so no falling rain goes silent for a file. */
+  private standIn(mix: readonly number[]): number[] {
+    const power = mix.map(() => 0);
+    mix.forEach((share, i) => {
+      if (share === 0) return;
+      let to = -1;
+      this.layers.forEach((layer, k) => { if (layer.buffer && (to < 0 || Math.abs(k - i) < Math.abs(to - i))) to = k; });
+      if (to >= 0) power[to]! += share * share;
+    });
+    return power.map(Math.sqrt);
   }
 
   private ask(layer: Layer, file: string, now: number): void {
@@ -142,13 +156,14 @@ export class RainSound {
       gain.disconnect();
     };
     source.start(now, RAIN_LOOP.from + this.draw() * (RAIN_LOOP.to - RAIN_LOOP.from));
-    layer.voice = { source, gain, joined: now + 3 * JOIN };
+    layer.voice = { source, gain };
   }
 
   private stop(layer: Layer, now: number, glide: number): void {
     const { voice } = layer;
     if (!voice) return;
     layer.voice = null;
+    layer.dueAt = now;
     voice.gain.gain.setTargetAtTime(0, now, glide);
     voice.source.stop(now + STOP_AFTER);
   }

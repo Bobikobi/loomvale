@@ -265,9 +265,19 @@ test('the rain is the recording for its strength, follows the drops, and is hear
   sound.weather(0.5, 0, true);
   expect(voice.gain.targets.length).toBeGreaterThan(fed);
   expect(calls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
-  // the world closes
-  sound.weather(0, 0, false);
+  // muted, none plays; heard again, it is there at once
+  sound.setMuted(true);
+  sound.weather(0.5, 0, false);
   expect(voice.gain.targets.at(-1)!.value).toBe(0);
+  sound.setMuted(false);
+  sound.weather(0.5, 0, false);
+  const again = context.gains.at(-1)!;
+  expect(again.gain.targets.at(-1)!.value).toBeGreaterThan(0);
+  // the world closes with the drops still falling
+  sound.rain(0.5, false);
+  sound.rainOff(0);
+  sound.weather(0, 0, false);
+  expect(again.gain.targets.at(-1)!.value).toBe(0);
 });
 
 test('what lies steadily outside is shut out of a house: the crickets, the stream, a prowl and a fire; what happens there comes in dull', async () => {
