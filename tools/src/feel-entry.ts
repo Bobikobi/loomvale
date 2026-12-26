@@ -10,6 +10,8 @@
  * many bytes, from what kind of picture), every framebuffer call of a millisecond or more, the browser's own list of long frames with the scripts in them, the game's marks (`boot:title`,
  * `wake`, `wake:light`) and the clicks. Nothing in the game changes.
  *
+ * With a line (`--line 150,20`, slow-line.ts) the build comes as over a network, and only the new game is recorded: Continue would find the files in the browser's cache.
+ *
  * The report names each picture that stood longer than 50 ms and what was inside it. The bar counts from `wake:light`: from there she can move.
  */
 import { loadavg } from 'node:os';
@@ -20,6 +22,7 @@ import { DESKTOP_1080 } from '../../game/e2e/viewports';
 import { seedQuery } from '../../game/e2e/wakes';
 import { msProof, pct, powerSource, withheld } from './feel-counters';
 import { SKY_QUERY } from './feel-scenes';
+import { type Line, lineWords, serveSlow } from './slow-line';
 
 /** A picture on the screen longer than this is a stop, ms. */
 export const STOP_MS = 50;
@@ -289,16 +292,18 @@ export interface EntryLog {
 }
 
 /** One run: a cold browser, a new game, then Continue on its save. Each log is handed to `keep` as its entry ends, so a fault in the second leaves the first. */
-export async function recordEntry(o: { dist: string; label: string; hold?: string; profile?: boolean }, keep: (log: EntryLog, profile?: unknown) => void): Promise<void> {
+export async function recordEntry(o: { dist: string; label: string; hold?: string; profile?: boolean; line?: Line }, keep: (log: EntryLog, profile?: unknown) => void): Promise<void> {
   const power = powerSource();
-  const local = await serve(resolve(o.dist));
+  const slow = o.line ? await serveSlow(resolve(o.dist), o.line) : undefined;
+  const local = slow ? undefined : await serve(resolve(o.dist));
+  const root = slow?.url ?? local!.url;
   let browser: Browser | undefined;
   try {
-    browser = await Browser.launch();
+    browser = await Browser.launch(slow?.flags);
     const page = await browser.newPage(DESKTOP_1080);
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: ENTRY_RECORDER });
-    const url = `${local.url}?debug${seedQuery('core/west-bank')}${SKY_QUERY}${o.hold ? `&hold=${o.hold}` : ''}`;
-    for (const kind of ENTRY_KINDS) {
+    const url = `${root}?debug${seedQuery('core/west-bank')}${SKY_QUERY}${o.hold ? `&hold=${o.hold}` : ''}`;
+    for (const kind of slow ? (['new'] as const) : ENTRY_KINDS) {
       const before = loadavg()[0]!;
       await open(page, url);
       if (o.profile) {
@@ -324,11 +329,12 @@ export async function recordEntry(o: { dist: string; label: string; hold?: strin
       if (report.stepped === null) throw new EntryFault(`${kind}: she never moved, so the log is of a standing valley`);
       // a machine that got busy during the entry proves no milliseconds either
       const load = Number(Math.max(before, loadavg()[0]!).toFixed(2));
-      keep({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(local.url.length), recorded_at: new Date().toISOString(), ...(o.profile ? { profiled: true } : {}) } }, profile);
-      console.log([`[${o.label}] ${kind}${o.hold ? `, hold=${o.hold}` : ''} (${renderer}, power ${power})`, ...(o.profile ? ['under the profiler: the milliseconds are longer than a plain run\'s'] : []), ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
+      keep({ kind, load_avg: load, power, report, capture, meta: { renderer, dist: resolve(o.dist), url: url.slice(root.length), recorded_at: new Date().toISOString(), ...(o.line ? { line: { ...o.line, how: lineWords(o.line) } } : {}), ...(o.profile ? { profiled: true } : {}) } }, profile);
+      console.log([`[${o.label}] ${kind}${o.hold ? `, hold=${o.hold}` : ''} (${renderer}, power ${power})`, ...(o.line ? [`the line: ${lineWords(o.line)}`] : []), ...(o.profile ? ['under the profiler: the milliseconds are longer than a plain run\'s'] : []), ...(software ? ["software renderer: the milliseconds are no measure of a player's"] : []), ...entryLines(report, load)].join('\n  '));
     }
   } finally {
     if (browser) await browser.close();
-    await new Promise<void>((ok) => local.server.close(() => ok()));
+    await slow?.close();
+    if (local) await new Promise<void>((ok) => local.server.close(() => ok()));
   }
 }

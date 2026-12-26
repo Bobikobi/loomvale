@@ -39,6 +39,7 @@ import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-
 import { B6_CLOCKS, B6_READ, type GpuTimer } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
 import { recordEntry } from './feel-entry';
+import { type Line, parseLine } from './slow-line';
 import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
 export type Key = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
@@ -725,6 +726,8 @@ interface Args {
   hold?: string;
   /** an entry's CPU profile beside its log (`.cpuprofile`, Chrome's own format): which function a stop is made of */
   profile?: boolean;
+  /** an entry over a network's wait and rate (slow-line.ts) */
+  line?: Line;
 }
 
 export function parseArgs(argv: readonly string[]): Args | string {
@@ -744,11 +747,15 @@ export function parseArgs(argv: readonly string[]): Args | string {
     else if (k === '--clouds') a.clouds = true;
     else if (k === '--entry') a.entry = true;
     else if (k === '--profile') a.profile = true;
-    else if (k === '--hold' && v && /^[\w,]+$/.test(v)) a.hold = argv[++i]!;
-    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry [--hold LEVER,...] [--profile]))`;
+    else if (k === '--line' && v && parseLine(v)) {
+      a.line = parseLine(v)!;
+      i++;
+    } else if (k === '--hold' && v && /^[\w,]+$/.test(v)) a.hold = argv[++i]!;
+    else return `bad use: ${k}${v ? ` ${v}` : ''} (usage: pnpm feel:record [--out FILE] [--dist DIR] [--runs N] ([--scene ${SCENE_NAMES.join('|')}] [--clouds] | --entry [--hold LEVER,...] [--profile] [--line MS,MBIT]))`;
   }
   if (a.entry && (a.clouds || named)) return 'bad use: --entry records the first seconds of a game, which have no --scene and no --clouds';
   if (a.profile && !a.entry) return 'bad use: --profile goes with --entry';
+  if (a.line && !a.entry) return 'bad use: --line goes with --entry';
   if (a.hold && !a.entry) return 'bad use: --hold goes with --entry (pnpm feel:split holds the levers of the route)';
   return a;
 }
@@ -769,7 +776,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   for (let n = 1; n <= a.runs; n++) {
     try {
       if (a.entry) {
-        await recordEntry({ dist: a.dist, label: `entry #${n}`, hold: a.hold, profile: a.profile }, (log, profile) => {
+        await recordEntry({ dist: a.dist, label: `entry #${n}`, hold: a.hold, profile: a.profile, line: a.line }, (log, profile) => {
           const file = a.out.replace(/(\.json)?$/, `-${log.kind}${a.runs === 1 ? '' : `-${n}`}.json`);
           writeFileSync(file, JSON.stringify(log));
           if (profile) writeFileSync(file.replace(/\.json$/, '.cpuprofile'), JSON.stringify(profile));
