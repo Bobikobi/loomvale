@@ -113,7 +113,8 @@ describe('the second halo over a tree', () => {
       image.alpha = 1;
       return { image: image as unknown as Parameters<typeof halos.frame>[0][number]['image'] };
     });
-    let tree: number | undefined = 40;
+    const oak = { depth: 40, leaves: true };
+    let tree: { depth: number; leaves: boolean } | undefined = oak;
     let asks = 0;
     let now = 0;
     const run = (frames: number): void => {
@@ -133,7 +134,7 @@ describe('the second halo over a tree', () => {
     run(30);
     expect(over()).toEqual([0, 0]);
     expect(made[0]!.alpha).toBeGreaterThan(0);
-    tree = 40;
+    tree = oak;
     run(30);
     expect(over().every((a) => a > 0)).toBe(true);
     expect(made.length).toBe(4);
@@ -151,6 +152,39 @@ describe('the second halo over a tree', () => {
     expect(made[0]!.alpha).toBeCloseTo(HALO.alpha, 1);
     run(1);
     expect(made[0]!.depth).toBeCloseTo(2.95, 5);
+    // a wall or a stone lets nothing through, by day or lifted
+    tree = { depth: 40, leaves: false };
+    run(60);
+    expect(over()).toEqual([0, 0]);
+    night(1);
+    expect(made[0]!.alpha).toBe(0);
+    vi.unstubAllGlobals();
+  });
+
+  test('lifted, a halo waits for its first answer, and a thing just behind her is not lifted', () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
+    const made: ReturnType<typeof picture>[] = [];
+    const scene = { textures: { exists: () => true }, add: { image: () => (made.push(picture(0, 0)), made.at(-1)!) } };
+    const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
+    const thing = (x: number, y: number) => {
+      const image = picture(x * 16, y * 16);
+      image.alpha = 1;
+      return { image: image as unknown as Parameters<typeof halos.frame>[0][number]['image'] };
+    };
+    // two tiles and more off by day, a thing is laid and not asked about
+    const two = [thing(her.x + 2.2, her.y), thing(her.x - 2.2, her.y)];
+    let now = 0;
+    const run = (things: typeof two, night: number): void => halos.frame(things, her, { ...sky(night, 1), now: (now += 20), cover: () => undefined });
+    for (let i = 0; i < 33; i++) run(two, 0);
+    run(two, 1);
+    // by night one is asked a frame: the other stays dark until its turn
+    expect([made[0]!.alpha > 0, made[1]!.alpha]).toEqual([true, 0]);
+    run(two, 1);
+    expect(made[1]!.alpha).toBeGreaterThan(0);
+    const behind = [thing(her.x, her.y - 1)];
+    run(behind, 1);
+    expect(made.at(-1)!.depth).toBeCloseTo(2.95, 5);
     vi.unstubAllGlobals();
   });
 });

@@ -50,6 +50,12 @@ export interface HaloThing {
   passing?: boolean;
 }
 
+/** What hides a thing: the depth of the frontmost picture over it, and whether it is leaves and trunk alone (a halo shows through those) or a wall or stone. */
+export interface Cover {
+  depth: number;
+  leaves: boolean;
+}
+
 export interface HaloSky {
   /** 0 by day, 1 at night */
   night: number;
@@ -59,8 +65,8 @@ export interface HaloSky {
   levelAt(x: number, y: number): number;
   /** the clock, ms */
   now: number;
-  /** the depth of the tree's crown or trunk that hides a thing now (a tree is felled, another grows); undefined where none does */
-  cover?(image: Phaser.GameObjects.Image): number | undefined;
+  /** what stands over a thing now (a tree is felled, another grows); undefined where nothing hides it */
+  cover?(image: Phaser.GameObjects.Image): Cover | undefined;
 }
 
 const smooth = (from: number, to: number, v: number): number => {
@@ -162,8 +168,8 @@ interface Shown {
   under: Layer;
   /** over the tree that hides the thing, made when one first does */
   over?: Layer;
-  /** that tree's depth, by the last ask */
-  cover?: number;
+  /** what hides it, by the last ask */
+  cover?: Cover;
   asked: number;
   key: string;
   ink: number;
@@ -200,16 +206,20 @@ export class GroundHalos {
       if (!entry) continue;
       entry.frame = this.frames;
       const far = howFar(at, her, reach);
-      const lifted = sky.night >= HALO.lift;
-      // by night the halo lies over the trees, so one that hides its thing is asked for as far as the halo shows at all
+      // a thing just behind her is under her body: a halo lifted over it would be drawn across her
+      const behindHer = at.y < her.y && her.y - at.y < 1.5 && Math.abs(at.x - her.x) < 0.6;
+      const lifted = sky.night >= HALO.lift && !behindHer;
+      // lifted, the halo lies over whatever stands on the land, so what hides its thing is asked for as far as the halo shows at all
       if (!asked && sky.cover && strength > 0 && far <= (lifted ? HALO.gone : HALO.full + HALO.leaves) && sky.now - entry.asked >= ASK) {
         asked = true;
         this.ask(entry, image, sky);
       }
       const full = strength * image.alpha * HALO.alpha;
-      const hidden = entry.cover !== undefined;
-      this.show(entry.under, lifted && hidden ? full * throughShare(far) : full, image, lifted ? OVER_NIGHT : image.depth - 0.05);
-      if (entry.over) this.show(entry.over, !lifted && hidden ? full * throughShare(far) : 0, image, (entry.cover ?? 0) + 0.01);
+      const through = entry.cover?.leaves ? full * throughShare(far) : 0;
+      // and it waits, lifted, for its first answer
+      const open = sky.cover && entry.asked < 0 ? 0 : entry.cover ? through : full;
+      this.show(entry.under, lifted ? open : full, image, lifted ? OVER_NIGHT : image.depth - 0.05);
+      if (entry.over) this.show(entry.over, lifted ? 0 : through, image, (entry.cover?.depth ?? 0) + 0.01);
     }
     for (const [image, entry] of this.shown) {
       if (entry.frame === this.frames) continue;
@@ -227,7 +237,7 @@ export class GroundHalos {
   private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);
-    if (entry.cover === undefined) return;
+    if (!entry.cover?.leaves) return;
     entry.over ??= this.layer(image, entry.key, entry.ink);
   }
 

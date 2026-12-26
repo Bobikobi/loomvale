@@ -2492,6 +2492,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNodes(): void {
+    this.haloTrees = undefined;
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     // the trial's stills alone: `haloat=x.y` lays the bank's axe on another tile, where a crown hides it
@@ -5787,6 +5788,8 @@ export class WorldScene extends Phaser.Scene {
     this.showStar(this.mote, want, time);
   }
 
+  private haloTrees?: { of: number; list: Phaser.GameObjects.Sprite[] };
+
   /** The halo of each start's tool that lies as an object and of each dropped thing, as near as she is and as far as she sees it. */
   private placeHalos(s: GameSession): void {
     const painted = app.painted;
@@ -5807,9 +5810,9 @@ export class WorldScene extends Phaser.Scene {
       levelAt: (x, y) => poolLevelAt(x, y, held, this.night, POOL_ART),
       now: this.time.now,
       cover: (image) => {
-        // the kit's trees are what an axe fells
-        const trees = [...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : []));
-        return painted.treeOver(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, trees);
+        // the kit's trees are what an axe fells; a felled one is the same sprite showing its stump, so the list holds until a node is added
+        if (this.haloTrees?.of !== this.nodes.size) this.haloTrees = { of: this.nodes.size, list: [...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : [])) };
+        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloTrees.list);
       },
     });
     if (moved) {

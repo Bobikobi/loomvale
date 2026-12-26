@@ -6693,11 +6693,12 @@ export class PaintedMount {
   }
 
   /**
-   * The depth of the frontmost tree's crown or trunk standing over a thing drawn at `depth`, asked over `pts` (world px): the painting's trees, the woods' and the kit's `kit`.
-   * Undefined where they hide less than a third of the points. Asked once a thing, for the halo that shows through leaves (ground-halo.ts).
+   * What stands over a thing drawn at `depth`, asked over `pts` (world px): the painting's pieces, the woods' trees and the kit's `kit`. Undefined where they hide less than a
+   * third of the points; `leaves` where walls and stones alone hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall).
    */
-  treeOver(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[]): number | undefined {
+  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[]): { depth: number; leaves: boolean } | undefined {
     const under = new Set<number>();
+    const solid = new Set<number>();
     let front = -Infinity;
     const mark = (k: number, at: number): void => {
       under.add(k);
@@ -6709,7 +6710,7 @@ export class PaintedMount {
     for (let k = 0; k < this.sprites.length + woods.length; k++) {
       const o = k < this.sprites.length ? this.spriteObj[k]! : undefined;
       const s = o ? this.sprites[k]! : woods[k - this.sprites.length]!;
-      if ((o && !ROOTED.has(o.kind)) || !s.visible || s.alpha <= 0 || s.depth <= depth) continue;
+      if (!s.visible || s.alpha <= 0 || s.depth <= depth) continue;
       const [ow, oh] = o ? [o.w, o.h] : this.woods!.sizeOf(s);
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
@@ -6719,10 +6720,12 @@ export class PaintedMount {
         const down = Math.floor((py - top) * ART);
         if (across < 0 || down < 0 || across >= ow || down >= oh) return;
         const lx = s.flipX ? ow - 1 - across : across;
-        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) > 0) mark(q, s.depth);
+        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
+        mark(q, s.depth);
+        if (o && !ROOTED.has(o.kind)) solid.add(q);
       });
     }
-    return under.size * 3 >= pts.length ? front : undefined;
+    return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;
   }
 
   private stepSeeThrough(delta: number): void {
