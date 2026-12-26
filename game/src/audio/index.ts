@@ -2,7 +2,7 @@
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
-import { FireFile, FireSound } from './fire';
+import { FireFile, FireSound, ROOM_RUMBLE } from './fire';
 import { hissBuffers, RainHiss } from './rain-hiss';
 import { isRecorded, type RecordedId, Recordings } from './recorded';
 import type { BedId } from './beds';
@@ -247,7 +247,7 @@ function ensureGraph(): AudioGraph {
     fire: new FireSound(audio, walls.steady, fireFile),
     recordings: new Recordings(audio),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
-    hearth: new FireSound(audio, ambience, fireFile),
+    hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
     walls,
     nature: new NaturePlayer(audio, ambience, walls.calls),
     analyser,
