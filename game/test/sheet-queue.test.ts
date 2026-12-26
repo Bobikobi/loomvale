@@ -305,6 +305,30 @@ describe('what comes first', () => {
     expect(p.made.has(pressed)).toBe(true);
   });
 
+  it('the run, the jump and a blow she takes stand like a pressed verb: three out at a time, a band in every frame, the land\'s or not; a verb really pressed still goes before them', async () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    w.bind();
+    const own = figureSheets(b, player('core/human'), '');
+    let at = 0;
+    const wait = bounded();
+    while (own.some((k) => !p.made.has(k))) {
+      wait();
+      while (at < p.asked.length) await p.answer(p.asked[at++]!);
+      p.step();
+    }
+    const verbs = p.asked.slice(own.length).map((a) => sprites[keyOf(a.url)]!.clip!.verb);
+    expect(verbs).toEqual(['run', 'run', 'run']);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    w.world.playClip('fell');
+    await p.answer(p.asked[at++]!);
+    bandsLaid.n++; // the land's
+    const before = p.bandsLaidSoFar();
+    p.step();
+    expect(p.bandsLaidSoFar() - before).toBe(1);
+    expect(keyOf(p.asked.at(-1)!.url)).toBe(clipFor(sprites, 'fell', 'core/human', 'down', 0)!.key);
+  });
+
   it('the rest leaves a frame to the land\'s own upload, eight running at the most', async () => {
     const p = page();
     scene(p, 'core/human').bind();
@@ -312,6 +336,13 @@ describe('what comes first', () => {
     let at = 0;
     const wait = bounded();
     while (own.some((k) => !p.made.has(k))) {
+      wait();
+      while (at < p.asked.length) await p.answer(p.asked[at++]!);
+      p.step();
+    }
+    // the run, the jump and the blow leave no frame: past them, the rest does
+    const first = raceClips(sprites, 'core/human').filter(([, info]) => ['run', 'jump', 'hit'].includes(info.clip!.verb)).map(([k]) => k);
+    while (first.some((k) => !p.made.has(k))) {
       wait();
       while (at < p.asked.length) await p.answer(p.asked[at++]!);
       p.step();
