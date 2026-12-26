@@ -242,7 +242,11 @@ export const SNEAK_CYCLE_OVER_WALK = 0.7;
 /** The run is twice the walk's pace (`gait.run_div` 2): a run with no sheet of its own lays the jog's poses by half the distance walked, so they come at the jog's rate. */
 const JOG_RATE_IN_RUN = 0.5;
 
-const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'slow_walk', run: 'run', sneak: 'sneak' };
+/**
+ * The sheet each gait is drawn from. The slow walk is on the jog's for now (2026-12-26): the human's own slow walk sheet takes 9.6 short steps a second at that pace. A figure with a new
+ * slow walk of its own: set this row's `slow_walk` back to 'slow_walk', and nothing else.
+ */
+export const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'jog', run: 'run', sneak: 'sneak' };
 const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
 
 /** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
@@ -299,7 +303,7 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   return { ...found, frame: runFrame(walked, cycle, found.frames) };
 }
 
-/** Whether a race has its calm walk drawn from every side. One that has none would go the slow pace on its jog. */
+/** Whether a race goes the calm way: it has a slow walk drawn from every side, also while that sheet is not the one shown (`GAIT_VERB`). */
 export function hasCalmWalk(sprites: ClipSprites, race: string): boolean {
   return (['left', 'down', 'up'] as const).every((dir) => clipFor(sprites, 'slow_walk', race, dir) !== undefined);
 }

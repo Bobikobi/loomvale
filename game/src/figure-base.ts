@@ -3,7 +3,7 @@
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, Gait, PublicState } from '@game/kernel';
-import { type ClipSprites, clipFor, gaitPose, hasCalmWalk, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
+import { type ClipSprites, GAIT_VERB, clipFor, gaitPose, hasCalmWalk, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { poseSheet, wornSetSheet } from './walking';
 
@@ -79,8 +79,8 @@ const FACINGS: readonly Dir[] = ['down', 'left', 'right', 'up'];
  */
 export function figureSheets(bundle: Bundle, state: PublicState, search: string): string[] {
   const keys = FACINGS.map((dir) => restSheet(bundle, state, dir, search, (key) => key in bundle.sprites)?.key);
-  // both walks: the calm one she sets off in, where the race has it, and the normal pace
-  if (isBaseFigure(bundle, state, search)) for (const verb of ['slow_walk', 'jog'] as const) keys.push(...FACINGS.map((dir) => clipFor(bundle.sprites as ClipSprites, verb, state.player.race, dir)?.key));
+  // both walks: the calm one she sets off in, and the normal pace
+  if (isBaseFigure(bundle, state, search)) for (const verb of [GAIT_VERB.slow_walk, GAIT_VERB.walk]) keys.push(...FACINGS.map((dir) => clipFor(bundle.sprites as ClipSprites, verb, state.player.race, dir)?.key));
   return [...new Set(keys.filter((key) => key !== undefined))];
 }
 

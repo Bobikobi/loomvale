@@ -280,7 +280,7 @@ describe('the packed kit', () => {
     real = a.bundle!.sprites as ClipSprites;
   });
 
-  test.each([['walk', 'jog', 19.75], ['slow_walk', 'slow_walk', 12.5]] as const)(
+  test.each([['walk', 'jog', 19.75], ['slow_walk', 'jog', 19.75]] as const)(
     '%s draws the B body %s in each view and advances by distance',
     (gait, verb, rawTravel) => {
       for (const view of CLIP_VIEWS) {

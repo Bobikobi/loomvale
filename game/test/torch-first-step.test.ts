@@ -175,9 +175,8 @@ describe('by torch, after waking', () => {
   test('a walk whose map is late on the line keeps the lit stand, a tenth of a second at most', () => {
     const w = night('core/human');
     const stand = w.stand('down');
-    // the calm walk is the one she sets off in, so its maps are asked for before the normal pace's
     const walk = w.walk('slow_walk', 'left');
-    line = (url) => (url.includes('_slow_walk_') ? 34 : 3);
+    line = (url) => (url.includes('_jog_') ? 34 : 3);
     w.show(stand, 30);
     const late = w.show(walk, 12);
     expect(unlit(late)).toEqual([]);
