@@ -101,6 +101,7 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
       // a whole kind waits (a room's object): it has no row, or it is stale
       if (waiting.includes(kind)) {
         if (row) say(kind, `has its answer now: take "${kind}" off SOUND_OWED in ${OWED_FILE}`);
+        else if (plays.size > 0) say(kind, `has its sound now: write its row in ${kit.file} and take "${kind}" off SOUND_OWED in ${OWED_FILE}`);
         continue;
       }
       if (row?.silent !== undefined) {
@@ -128,7 +129,7 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
           if (reasonOf(answer).length < 8) say(kind, `is "silent" for ${m} without a reason in words: write "silent: <why>"`);
           else if (words) say(kind, `is not silent when it ${m}: the game plays ${[...words].join(' or ')} for it`);
         } else if (!SOUND_WORDS.includes(answer)) {
-          say(kind, `names "${answer}" for ${m}, which is no sound of the game: an effect of game/src/audio/sfx.ts as "sfx:<id>", or one of fire, steps, step:<ground>, creak (${HOW})`);
+          say(kind, `names "${answer}" for ${m}, which is no sound of the game: an effect of game/src/audio/sfx.ts as "sfx:<id>", or one of fire, steps, step:<ground>, creak, stream, leaves (${HOW})`);
         } else if (!words?.has(answer)) {
           say(kind, `names "${answer}" for ${m}, and no code plays it for this kind (tools/src/sound/heard.ts; a voice switched off in steady-on.ts is not heard)${words ? `: it plays ${[...words].join(' or ')}` : ''}`);
         }
@@ -207,11 +208,29 @@ export function soundInput(files: readonly Loaded[], a: Assembled, whole: boolea
   return { input: { kits, painted, rooms: whole ? roomKinds(repo) : [], owed: SOUND_OWED, heard, whole }, lost };
 }
 
+/** What a merge of the tables would hide: a kind answered twice by one creator, and a sounds file with no kit to answer for. */
+export function tableProblems(files: readonly Loaded[], kits: readonly string[]): Issue[] {
+  const issues: Issue[] = [];
+  const seen = new Set<string>();
+  for (const f of files) {
+    if ((f.data as { type: string }).type !== 'sounds') continue;
+    const { creator, sounds } = f.data as unknown as SoundsFile;
+    const file = toRepoPath(f.abs);
+    const level = creator === 'core' ? 'error' : 'warning';
+    if (!kits.some((id) => id.startsWith(`${creator}/`))) issues.push({ file, where: 'sounds', message: `answers for "${creator}", which has no kit: put it beside the kit.json it answers for`, level });
+    for (const kind of Object.keys(sounds)) {
+      if (seen.has(`${creator}|${kind}`)) issues.push({ file, where: `sounds.${kind}`, message: `${kind} is answered twice by "${creator}": keep one row`, level });
+      seen.add(`${creator}|${kind}`);
+    }
+  }
+  return issues;
+}
+
 /** The check as `pnpm check` runs it. */
 export function checkSound(files: readonly Loaded[], a: Assembled, whole: boolean, repo = REPO_ROOT): Issue[] {
   if (!a.bundle) return [];
   const { input, lost } = soundInput(files, a, whole, repo);
-  const issues = soundProblems(input);
+  const issues = [...soundProblems(input), ...tableProblems(files, Object.keys(a.kits))];
   for (const site of lost) {
     issues.push({ file: 'tools/src/sound/heard.ts', where: `SITES.${site}`, message: 'the line of the game that played this sound is gone or moved: name the line that plays it now, or take the way out', level: 'error' });
   }

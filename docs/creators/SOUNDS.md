@@ -40,7 +40,7 @@ A moment the game cannot produce for a kind is not asked. A kind with no moment 
 
 ## An answer
 
-- A sound the game plays for this kind: an effect of `game/src/audio/sfx.ts` as `sfx:<id>`, or `fire` (the fire's recording), `steps` (a body's footsteps), `step:<ground>` (the step on a ground), `creak` (a hanging sign). Naming a sound no code plays for the kind is refused.
+- A sound the game plays for this kind: an effect of `game/src/audio/sfx.ts` as `sfx:<id>`, or `fire` (the fire's recording), `steps` (a body's footsteps), `step:<ground>` (the step on a ground), `creak` (a hanging sign), and `stream` and `leaves` once those voices are switched on. Naming a sound no code plays for the kind is refused.
 - `"silent: <why>"` for one moment, or `"silent": "<why>"` for the whole kind, with the reason in words.
 - `"same": "items/fig"`: the whole row of another kind, of your kit or the core's.
 

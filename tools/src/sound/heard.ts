@@ -36,7 +36,8 @@ const SOUNDSCAPE = 'game/src/soundscape.ts';
 const sfx = (id: SfxId): string => `sound\\.sfx\\('${id}'`;
 const line = (file: string, text: string): Site => ({ file, has: new RegExp(text) });
 const cue = (event: string, id: SfxId): Site => line(FEEDBACK, `\\b${event}: \\{ sfx: '${id}'`);
-const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kind}'\\)[\\s\\S]{0,600}?${sfx(id)}`);
+// inside its own branch of the blow: the search stops at the next `} else`, so another work's same effect does not stand in
+const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kind}'\\) \\{(?:(?!\\} else)[\\s\\S])*?${sfx(id)}`);
 
 export const SITES = {
   pickup: cue('gain', 'pickup'),
@@ -53,21 +54,21 @@ export const SITES = {
   mineCrack: blow('mine', 'crack'),
   pick: blow('pick', 'pluck'),
   dig: line(WORLD, `sound\\.sfx\\('dig', \\{ pan, gain: BLOW_GAIN\\.dig`),
-  tug: line(WORLD, sfx('tug')),
-  catch: line(WORLD, sfx('plop')),
+  tug: line(WORLD, `w\\.bitten = true;\\s*sound\\.sfx\\('tug'\\)`),
+  catch: line(WORLD, `w\\.kind === 'fish' && !leaving[^\\n]*\\{\\s*sound\\.sfx\\('plop'`),
   fishRise: line('game/src/cues.ts', `fish_rise: \\{ sfx: 'plop'`),
-  hammer: line(WORLD, sfx('hammer')),
-  latch: line(WORLD, sfx('latch')),
+  hammer: line(WORLD, `this\\.busyBlows = blows;\\s*sound\\.sfx\\('hammer'`),
+  latch: line(WORLD, `private enter\\(npcId: string\\)[\\s\\S]{0,300}?sound\\.sfx\\('latch'\\)`),
   setStone: line(WORLD, `t: 'setdown'[\\s\\S]{0,200}?${sfx('step')}`),
-  liftStone: line(WORLD, sfx('pickup')),
+  liftStone: line(WORLD, `t: 'lift'[\\s\\S]{0,300}?sound\\.sfx\\('pickup'\\)`),
   jump: line(WORLD, `e\\.e === 'jump'\\)[\\s\\S]{0,600}?${sfx('step')}`),
   footsteps: line(WORLD, `sound\\.footsteps\\(`),
   boards: line('game/src/room-sound.ts', `sound\\.boards\\(`),
   ruinSand: line(WORLD, `tile\\.tag === 'ruin' && baseName\\(tile\\.sprite\\) === 'sand'`),
   howl: line('game/src/telegraph.ts', `predator: \\{ far: 'howl'`),
-  snarl: line(WORLD, sfx('snarl')),
-  bite: line(WORLD, sfx('snap')),
-  paws: line(WORLD, sfx('thud')),
+  snarl: line(WORLD, `winding && !art\\.winding\\) sound\\.sfx\\('snarl'`),
+  bite: line(WORLD, `for \\(const bite of fresh\\)[^\\n]*sound\\.sfx\\('snap'`),
+  paws: line(WORLD, `leap\\.landed = true;\\s*sound\\.sfx\\('thud'`),
   playerBlow: line(FIGHT, `id: 'rustle'[\\s\\S]{0,200}?id: 'thud'[\\s\\S]{0,200}?id: 'crack'`),
   guarded: line(FIGHT, `'fight_guard' \\? \\{ id: 'strike'`),
   voice: line('game/src/ui/dialog.ts', sfx('voice')),
@@ -215,6 +216,25 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   for (const id of ['stone_hearth', 'iron_stove']) add(BASE_KIT, `rooms/${id}`, 'lives', 'fire', 'hearth');
   // she steps out across the sill and the door's latch plays
   add(BASE_KIT, 'rooms/door_sill', 'acted', 'sfx:latch', 'roomLeave');
+
+  // a move, a core body and a core creature sound the same whoever drew the sheet: a creator's kit hears what the core's does
+  for (const kit of kits) {
+    if (kit.id === BASE_KIT) continue;
+    for (const [name, sprite] of Object.entries(kit.sprites)) {
+      const creature = sprite.creature_clip?.creature ?? sprite.still_of;
+      const race = sprite.clip?.race;
+      for (const kind of kindsOfSprite(name, sprite)) {
+        const shared = kind.startsWith('moves/') || (kind.startsWith('bodies/') && (race === undefined || race.startsWith('core/'))) || (kind.startsWith('creatures/') && creature?.startsWith('core/'));
+        if (!shared) continue;
+        for (const [moment, words] of heard.get(heardKey(BASE_KIT, kind)) ?? []) {
+          const key = heardKey(kit.id, kind);
+          const row = heard.get(key) ?? new Map<Moment, Set<string>>();
+          heard.set(key, row);
+          row.set(moment, new Set([...(row.get(moment) ?? []), ...words]));
+        }
+      }
+    }
+  }
 
   return { heard, lost };
 }

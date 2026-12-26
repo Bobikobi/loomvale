@@ -5,8 +5,8 @@ import { assemble } from '../src/assemble';
 import { readBoard } from '../src/board';
 import { RATCHETS, readList } from '../src/decisions/ratchets';
 import { loadAll, REPO_ROOT } from '../src/load';
-import { checkSound, soundInput, soundProblems, type SoundInput, type SoundKit } from '../src/sound/check';
-import { BASE_KIT, heardKey, SITES, type SiteName } from '../src/sound/heard';
+import { checkSound, soundInput, soundProblems, tableProblems, type SoundInput, type SoundKit } from '../src/sound/check';
+import { BASE_KIT, heardKey, heardOf, SITES, type SiteName } from '../src/sound/heard';
 import { SOUND_OWED } from '../src/sound/owed';
 
 const { files } = loadAll();
@@ -100,9 +100,40 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(found).toEqual([expect.objectContaining({ level: 'warning', message: expect.stringContaining('items/shell is drawn and has no sound answer') })]);
   });
 
+  it('asks for the row when a waiting thing gets its sound', () => {
+    const heard = new Map(input.heard).set(heardKey(BASE_KIT, 'rooms/candle'), new Map([['lives' as const, new Set(['fire'])]]));
+    expect(soundProblems({ ...input, heard }).map((i) => i.message)).toEqual([expect.stringContaining('rooms/candle has its sound now')]);
+  });
+
+  it('lets a creator’s drawing of a core move and body answer with what the game plays for it', () => {
+    const sprites = { 'chars/human_miller_dig_front': { clip: { race: 'core/human', verb: 'dig' } } };
+    const { heard } = heardOf({ bundle: assembled.bundle!, kits: [...input.kits, { id: 'someone/kit', sprites }], painted: input.painted, source: (file) => readFileSync(join(REPO_ROOT, file), 'utf8') });
+    const mine: SoundKit = { id: 'someone/kit', file: 'content/kit/someone/sounds.json', sprites, table: { 'moves/dig': { moves: 'sfx:dig' }, 'bodies/human': { moves: 'steps' } } };
+    expect(soundProblems({ ...input, heard, kits: [...input.kits, mine] }).filter((i) => i.file === mine.file)).toEqual([]);
+  });
+
+  it('refuses a kind answered twice and a sounds file beside no kit', () => {
+    const table = files.find((f) => (f.data as { id: string }).id === 'core/sounds')!;
+    expect(tableProblems([table], [BASE_KIT])).toEqual([]);
+    expect(tableProblems([table, table], [BASE_KIT]).length).toBeGreaterThan(0);
+    expect(tableProblems([table], []).map((i) => i.message)).toEqual([expect.stringContaining('has no kit')]);
+  });
+
   it('keeps every line of the game it reads alive: a line that is gone is an error', () => {
     for (const name of Object.keys(SITES) as SiteName[]) expect(SITES[name].has.test(readFileSync(join(REPO_ROOT, SITES[name].file), 'utf8')), name).toBe(true);
     expect(checkSound(files, assembled, true)).toEqual(soundProblems(input));
+  });
+
+  it('is not satisfied by another call of the same effect: each line it reads is its own', () => {
+    const world = readFileSync(join(REPO_ROOT, SITES.paws.file), 'utf8');
+    const own: [SiteName, RegExp][] = [
+      ['paws', /sound\.sfx\('thud', \{ gain: 0\.5/], ['bite', /for \(const bite of fresh\)[^\n]*/], ['latch', /this\.rings\.hide\(\);\s*sound\.sfx\('latch'\);/],
+      ['fellCrack', /sound\.sfx\('crack', \{ pan, gain: 0\.25[^\n]*/], ['mineCrack', /sound\.sfx\('crack', \{ pan, gain: 0\.2 [^\n]*/],
+    ];
+    for (const [site, call] of own) {
+      expect(call.test(world), site).toBe(true);
+      expect(SITES[site].has.test(world.replace(call, '')), site).toBe(false);
+    }
   });
 
   it('holds the waiting list to what it was: it only gets shorter', () => {
