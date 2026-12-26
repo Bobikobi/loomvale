@@ -66,7 +66,7 @@ describe('Esc', () => {
   const world = async (aimed = false) => {
     const { ui } = openGame(bundle);
     await vi.advanceTimersByTimeAsync(0); // the title is closed
-    const calls = { throwPress: vi.fn(), throwRelease: vi.fn(), throwCancel: vi.fn(() => aimed), dropWork: vi.fn() };
+    const calls = { throwPress: vi.fn(), throwRelease: vi.fn(), throwCancel: vi.fn(() => aimed), dropWork: vi.fn(), screenOf: () => ({ x: 0, y: 0 }) };
     app.world = calls as unknown as typeof app.world;
     const heading = () => page.root.querySelectorAll('.layer').length;
     return { ui, calls, heading };
