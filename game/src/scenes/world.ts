@@ -128,6 +128,7 @@ import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
 import { FrameCounters, countersWanted } from '../counters';
+import { HOLE_NIGHT, nightPit } from '../pit-rim';
 import { DRAWN_EYE, DRAWN_EYE_AT, headLowAt, GLOW_SUB, type Run, type Spot, WOLF_EYES, bangAt, denFacing, denHeading, denMarks, flareAt, glowPixels, huntGround, wolfDrawn, wolfDrawnAt, wolfGlowShown } from '../predator';
 import { SUCCESS_LIGHT, edgeAlpha, joltOf, shakeIntensity } from '../jolt';
 import { CHIMNEY_SMOKE, DRIFT_TEXTURE, Drifters, driftOn } from '../drift';
@@ -897,6 +898,8 @@ export class WorldScene extends Phaser.Scene {
   private hazards: {
     spr: Phaser.GameObjects.Sprite;
     kind: string;
+    /** a pit's own picture, the one it shows by day */
+    day?: string;
     rule?: Hazard;
     eyes?: Phaser.GameObjects.Image;
     halo?: Phaser.GameObjects.Image;
@@ -1834,6 +1837,7 @@ export class WorldScene extends Phaser.Scene {
         if (p.hazard.kind !== 'predator') this.noCast.add(spr);
         this.hazards.push({
           spr, kind: p.hazard.kind, rule, eyes, gaze, halo, flare, marks,
+          ...(p.hazard.kind === 'pit' ? { day: p.sprite } : {}),
           ...(creature ? { creature, home: { x: cx, y: bottom }, art: { watch: new WalkWatch(), dir: denFacing(p.hazard), rest: denFacing(p.hazard), verb: 'idle' as const, start: 0 } } : {}),
         });
         continue;
@@ -6155,7 +6159,7 @@ export class WorldScene extends Phaser.Scene {
   /**
    * By day a hazard shows and can be walked around: the wolf sleeps, the trap
    * and the pit are plain to see. At night the wolf is awake and the pit and
-   * the trap are lost in the dark (G30). The hour is the kernel's, not the shade's.
+   * the trap are lost in the dark (G30), all but the pit's broken rim (pit-rim.ts). The hour is the kernel's, not the shade's.
    */
   private showHazards(s: GameSession): void {
     const night = isNight(this.b, s.tick);
@@ -6174,7 +6178,10 @@ export class WorldScene extends Phaser.Scene {
         halo?.setVisible(lit);
         if (h.art && !lit) h.gaze?.setVisible(false);
       } else {
-        spr.setAlpha(night ? 0.12 : 1);
+        // the pit's broken rim stays: its night picture holds the hole's own share, so the sprite is drawn whole
+        const dark = night && kind === 'pit' && h.day ? nightPit(this.textures, h.day) : undefined;
+        if (h.day && spr.texture.key !== (dark ?? h.day)) spr.setTexture(dark ?? h.day);
+        spr.setAlpha(night && !dark ? HOLE_NIGHT : 1);
       }
     }
   }
