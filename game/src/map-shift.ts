@@ -1,12 +1,25 @@
+import { gridOrigin, type Bundle } from '@game/kernel';
+
 /**
- * Rows reserved above the painted valley. The change that paints and opens these
- * rows sets this one value to 0; authored scene coordinates then need no offset.
+ * Shut rows above the painted valley: ground the map has and the painting does not reach yet. The change that paints and opens them sets
+ * this one number to 0.
  */
 export const PAINTED_TOP_ROWS = 5;
 
-/** Reserved rows belong only to the current 41 x 35 frame, not to made-up or generated maps. */
-export function paintedTopRows(map: { width: number; height: number; frame?: number }): number {
-  return map.width === 41 && map.height === 35 && map.frame === 3 ? PAINTED_TOP_ROWS : 0;
+type Sized = { width: number; height: number; frame?: number };
+
+/** The shut rows on top of this map that no chart shows: the shipped valley's from frame 3 on, none on a made-up or an older map. */
+export function paintedTopRows(map: Sized): number {
+  return map.width === 41 && map.height === 35 && (map.frame ?? 1) >= 3 ? PAINTED_TOP_ROWS : 0;
+}
+
+/**
+ * The row the map's ground began at before rows were put on top of it (kernel world.ts `gridOrigin`). Unlike the number above it stays when the
+ * rows are painted, until a map is redrawn (`remap`): what a save keeps by row (the squares of the chart walked) and what a tile's own number picks (a mirror, a lean, a delay)
+ * is counted from here, so neither changed when the map grew.
+ */
+export function firstRow(map: Pick<Bundle['map'], 'moved' | 'remap' | 'earlier'>): number {
+  return gridOrigin(map)[1];
 }
 
 /** The part of a map shown on the player's chart, and its source-to-chart row. */

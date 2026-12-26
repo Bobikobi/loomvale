@@ -79,6 +79,7 @@ import { restoreArtShown, slotCovered } from '../restore-art';
 import { TORCH_FLAME_FRAMES, TORCH_FLAME_MS, TORCH_PREFIX, torchAhead, torchCopy, torchFlameAt, torchPump, torchWork, untorched } from '../held-torch';
 import { type FigureCover, FigureMask } from '../figure-mask';
 import { FrameAlpha, NormalMaps, sheetKeyOf } from '../normal-maps';
+import { firstRow } from '../map-shift';
 import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
@@ -1842,12 +1843,12 @@ export class WorldScene extends Phaser.Scene {
         this.buildFire(p.id, p, cx, bottom);
       } else if (!app.painted?.paints(p.id)) {
         // (a prop the painting holds keeps its tile, its words and its id below; only the drawing and its light are the picture's)
-        const look = !p.solid && p.w === 1 && p.h === 1 && TUFTS.includes(name) ? plantLook(p.x, p.y) : undefined;
+        const look = !p.solid && p.w === 1 && p.h === 1 && TUFTS.includes(name) ? plantLook(p.x, p.y - firstRow(this.b.map)) : undefined;
         // a tuft stands a little off its tile's foot, and sorts by where it is drawn
         const foot = look ? bottom + look.dy : bottom;
-        const img = this.standing(p.sprite, look ? cx + look.dx : cx, foot, hash(p.x, p.y));
+        const img = this.standing(p.sprite, look ? cx + look.dx : cx, foot, hash(p.x, p.y - firstRow(this.b.map)));
         if (look) img.setFlipX(look.flip).setAngle(look.angle);
-        else img.setFlipX(mirroredAt(name, p.x, p.y));
+        else img.setFlipX(mirroredAt(name, p.x, p.y - firstRow(this.b.map)));
         const pivot = this.b.sprites[p.sprite]?.sign_pivot;
         img.setDepth(propDepth(name, p.solid, foot, DEPTH.flat));
         if (pivot) this.signBoards.add(img, pivot, p.id ?? `${this.b.map.id}:${p.sign ?? p.sprite}@${p.x},${p.y}`);
@@ -1855,7 +1856,7 @@ export class WorldScene extends Phaser.Scene {
         const lamps = lampsOf(p.sprite);
         for (const lamp of lamps) this.addLamp(lampPoint(lamp, this.b.sprites[p.sprite]!, cx, bottom, img.flipX));
         if (lamps.length > 0) this.lampPosts.push(img);
-        const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y), RICH.motion);
+        const bowl = burnBowl(img, () => this.effects.make('campfire', img.x, img.y, img.depth), hash(p.x, p.y - firstRow(this.b.map)), RICH.motion);
         if (bowl) this.bowls.push(bowl);
         // the buildings the player uses light their windows (STYLE 5): a house with a shop's sign at its wall
         if (this.light && name === 'house_small' && this.shopAt(p)) this.lightWindow(img, bottom);
@@ -2489,10 +2490,10 @@ export class WorldScene extends Phaser.Scene {
         if (!r) continue;
         const standing = drawingAt(this.b, id)!;
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
-        const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y));
+        const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y - firstRow(this.b.map)));
         this.nodes.set(id, spr);
         const animated = [standing, emptyOf(r, standing)].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
-        if (RICH.motion && animated) this.cycles.push(this.sway(spr, hash(inst.x, inst.y)));
+        if (RICH.motion && animated) this.cycles.push(this.sway(spr, hash(inst.x, inst.y - firstRow(this.b.map))));
       } else {
         const t = this.b.treasures[inst.source];
         // a find picked up by hand lies half-buried, and the senses lead to it
@@ -2508,7 +2509,7 @@ export class WorldScene extends Phaser.Scene {
     for (const slot of appearSlots(this.b).values()) {
       const picture = pictures.get(slot.id) ?? slot.def.sprite;
       const bottom = (slot.y + 1) * T;
-      const spr = kitSprite(this, slot.x * T + T / 2, bottom, picture).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(picture), slot.x, slot.y)).setAlpha(0);
+      const spr = kitSprite(this, slot.x * T + T / 2, bottom, picture).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(picture), slot.x, slot.y - firstRow(this.b.map))).setAlpha(0);
       layOnGround(spr);
       this.nodes.set(slot.id, spr);
       this.appearing.add(slot.id);
@@ -4415,7 +4416,7 @@ export class WorldScene extends Phaser.Scene {
       if (sheet) {
         const frames = this.b.sprites[sheet]?.frames ?? 1;
         const inst = this.b.instances[id]!;
-        const at = this.blooms.frame(id, inHours, frames, inst.x, inst.y, (next) => {
+        const at = this.blooms.frame(id, inHours, frames, inst.x, inst.y - firstRow(this.b.map), (next) => {
           if (this.ready(s, id) && !this.held.has(id)) retex(img, sheet, next);
         });
         // open and still, it is the drawing itself

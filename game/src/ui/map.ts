@@ -5,7 +5,7 @@
  * beside it carries the names a small screen cannot fit.
  */
 import { inRect, tagAt, type Bundle, type Slot } from '@game/kernel';
-import { chartFrame, paintedTopRows } from '../map-shift';
+import { chartFrame, firstRow, paintedTopRows } from '../map-shift';
 import { MAP_CHUNK, PLACE_KIND, STALL_SLOT, chunkKey, mapPlaces, type MapPlace, type MapRegion } from '../places';
 
 const INK = '#1b1a2e';
@@ -158,7 +158,8 @@ export function mapSvg(b: Bundle, o: MapDraw): string {
 
   // the ground shown: the 8x8 chunks walked, and the whole of every region and named area entered (G66)
   const areas = b.map.slots.filter((slot) => slot.kind === 'area' && slot.label !== undefined && o.seen.has(slot.id));
-  const lit = (x: number, y: number) => o.chunks.has(chunkKey(x, y, topRows)) || enteredSource.some((r) => inRect(x, y, r)) || areas.some((slot) => inRect(x, y, slot));
+  const first = firstRow(b.map);
+  const lit = (x: number, y: number) => o.chunks.has(chunkKey(x, y, first)) || enteredSource.some((r) => inRect(x, y, r)) || areas.some((slot) => inRect(x, y, slot));
   parts.push(`<g shape-rendering="crispEdges">${groundPaths(b, S, topRows, H, lit)}</g>`);
 
   // the few built things a chart would mark: a roof, a well, a trader's awning
@@ -293,11 +294,12 @@ function miniSvg(b: Bundle, o: MapDraw): string {
     const at = chunkAt(key);
     if (!at) continue;
     const [cx, cy] = at;
-    if (cx < 0 || cy < 0 || cx * MAP_CHUNK >= W || cy * MAP_CHUNK >= H) continue;
-    const tag = tagAt(b.map, cx * MAP_CHUNK + 4, cy * MAP_CHUNK + 4 + topRows);
+    const top = frame.row(cy * MAP_CHUNK + firstRow(b.map));
+    if (cx < 0 || top < 0 || cx * MAP_CHUNK >= W || top >= H) continue;
+    const tag = tagAt(b.map, cx * MAP_CHUNK + 4, top + topRows + 4);
     const fill = tag ? (TERRAIN[tag] ?? '#c99a5e') : '#c99a5e';
     parts.push(
-      `<rect x="${cx * MAP_CHUNK * S}" y="${cy * MAP_CHUNK * S}" width="${Math.min(MAP_CHUNK, W - cx * MAP_CHUNK) * S}" height="${Math.min(MAP_CHUNK, H - cy * MAP_CHUNK) * S}" fill="${fill}" opacity=".5"/>`,
+      `<rect x="${cx * MAP_CHUNK * S}" y="${top * S}" width="${Math.min(MAP_CHUNK, W - cx * MAP_CHUNK) * S}" height="${Math.min(MAP_CHUNK, H - top) * S}" fill="${fill}" opacity=".5"/>`,
     );
   }
   parts.push('</g>');

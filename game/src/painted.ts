@@ -38,6 +38,7 @@ import type { Hearth } from './kit-feet';
 import { ART_PX, type Disc, FOOT_DRAWN, FOOT_RADIUS, trunkDiscsOf } from './walking';
 import { PaintedBark, barkSetOf } from './painted-bark';
 import { whereItShows } from './fog-skip';
+import { firstRow } from './map-shift';
 import { mistDayAt, mistOver, mistTonesAt } from './mist-form';
 import { type MistUnit, PaintedMist } from './painted-mist';
 import { FOG_FLAT_LEVER, FootRows, ROWS_LEVER, WATER_STALE_LEVER, flatFog, groundLit } from './hold-rows';
@@ -1972,7 +1973,7 @@ export class PaintedMount {
       this.layMist(this.mist);
       this.woods?.boxes().forEach((b, k) => this.mist!.tree(`woods:${k}`, b, b.a));
     }
-    if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART });
+    if (!this.hold.has('cloud')) this.cloudShade = new CloudShade(w, w.noCast, { x, y, w: scene.width / ART, h: scene.height / ART }, [0, firstRow(this.bundle.map) * T]);
     if (this.tiles) {
       this.buildStream(x, y, cull);
       return;

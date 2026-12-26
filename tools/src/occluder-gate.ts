@@ -9,11 +9,12 @@
  * test carries (none today), and `pnpm check` prints a `!` line for each prop that has any, on every land with a standing list.
  *
  * A prop is drawn on a painted land from its native sheet at the kit's factor (tools/src/kit/cast-scale.ts: the one factor, or the height a hand-cut object is cut to),
- * sampled here nearest-neighbour on the art pixels it covers; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1).
+ * sampled here nearest-neighbour on the art pixels it covers; it stands at the middle of its tiles' bottom edge, and its foot is the last opaque row. The scene's cell (cx, cy) is map tile (cx + 1, cy + 1 + PAINTED_TOP_ROWS).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import { CONTENT_DIR, REPO_ROOT, type Issue } from './load';
 import { CAST_SCALE, cutHeightOf, opaqueHeight } from './kit/cast-scale';
 
@@ -65,7 +66,7 @@ export function checkProp(p: Prop, png: PNG, strips: readonly Rect[], standing: 
   const { w: W, h: H } = drawnSize(png.width, png.height, ratio);
   const alpha = (x: number, y: number): number => src[(Math.min(png.height - 1, Math.floor(y / ratio)) * png.width + Math.min(png.width - 1, Math.floor(x / ratio))) * 4 + 3] ?? 0;
   const left = Math.round(((p.x - 1) + p.w / 2) * ART_PX - W / 2);
-  const top = Math.round((p.y - 1 + p.h) * ART_PX - H);
+  const top = Math.round((p.y - 1 - PAINTED_TOP_ROWS + p.h) * ART_PX - H);
   let foot = -1;
   for (let y = H - 1; y >= 0 && foot < 0; y--) for (let x = 0; x < W; x++) if (alpha(x, y) === 255) { foot = top + y; break; }
   let covered = 0;

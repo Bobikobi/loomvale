@@ -162,7 +162,6 @@ export class CloudShade {
   private readonly out = new Uint8ClampedArray(SHADE_TEX * SHADE_TEX * 4);
   private rows = 0;
   private baked = false;
-  private off: [number, number] = [0, 0];
   private readonly images: Phaser.GameObjects.Image[] = [];
 
   constructor(
@@ -170,6 +169,8 @@ export class CloudShade {
     private readonly noCast: Set<Phaser.GameObjects.GameObject>,
     /** the land's rectangle in world units */
     private readonly rect: { x: number; y: number; w: number; h: number },
+    /** where the patch's corner lies before the wind has moved it, in world units */
+    private off: [number, number] = [0, 0],
   ) {}
 
   /** One frame: bake a little more of the patch while it is unbaked, then drift it on the wind and fade it with the sun. `elev` is the hour's sun height. */
