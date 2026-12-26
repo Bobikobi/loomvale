@@ -1,7 +1,7 @@
 /** The log of played steps on a map that moved (`carryLog`), and the draws and grids that count tiles from the ground, not from the map's corner (`gridOrigin`). */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Action, type Bundle, areaKey, carryLog, drawSeat, gridOrigin, layoutInstances, looseInArea, newState, publicState, seatOf, widenSeed, whyNoRoom } from '../src';
+import { type Action, type Bundle, adaptState, anchorsOf, areaKey, carryLog, drawSeat, gridOrigin, hourOf, layoutInstances, looseInArea, newState, publicState, reactionHolds, seatOf, widenSeed, whyNoRoom } from '../src';
 import { paintedBundle } from './helpers/painted-frame';
 import { shiftedMap } from './helpers/shifted-map';
 
@@ -76,6 +76,16 @@ describe('a log carried over a map that moved', () => {
       expect(carryLog(three, 2, [broken] as unknown as Log), JSON.stringify(broken)).toBeUndefined();
     }
   });
+
+  test('a save that names a frame that never was is read at once: the steps are looked up, not counted to', () => {
+    const was = log({ t: 'move', at: [6, 7] });
+    const saved = newState(three, widenSeed(5));
+    const started = performance.now();
+    expect(carryLog(three, -1e9, was)).toBeUndefined();
+    expect(adaptState(three, { ...saved, frame: -1e9 })).toEqual(adaptState(three, { ...saved, frame: 1 }));
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(carryLog(three, 1e9, was)).toBe(was);
+  }, 180_000);
 });
 
 describe('what counts from the ground', () => {
@@ -135,5 +145,30 @@ describe('what counts from the ground', () => {
         expect(seatOf(three, b, i)!.y).toBe(seatOf(two, a, i)!.y + 5);
       }
     }
+  });
+
+  test('a sign on the water shows on the same water on the same day', () => {
+    const fish = two.reactions['core/fish-at-dusk']!;
+    const was = anchorsOf(two, fish);
+    const now = new Map(anchorsOf(three, fish).map((a) => [`${a.x},${a.y}`, a]));
+    const [a, b] = [newState(two, widenSeed(5)), newState(three, widenSeed(5))];
+    const day = two.params.day_length_ms;
+    const dusk = Array.from({ length: 24 }, (_, h) => (h * day) / 24).find((tick) => hourOf(two, tick) === 19)!;
+    let shown = 0;
+    for (const old of was) {
+      const moved = now.get(`${old.x},${old.y + 5}`)!;
+      for (let d = 0; d < 4; d++) {
+        const holds = reactionHolds(two, a, fish, old, dusk + d * day, [old.x, old.y]);
+        if (holds) shown++;
+        expect(reactionHolds(three, b, fish, moved, dusk + d * day, [moved.x, moved.y]), `${old.id} on day ${d}`).toBe(holds);
+      }
+    }
+    expect(shown).toBeGreaterThan(0);
+  });
+
+  test('the made map moves a predator\'s round with its den', () => {
+    const rounds = (b: Bundle) => b.map.props.flatMap((p) => p.hazard?.round ?? []);
+    expect(rounds(two).length).toBeGreaterThan(0);
+    expect(rounds(three)).toEqual(rounds(two).map(([x, y]) => [x, y! + 5]));
   });
 });
