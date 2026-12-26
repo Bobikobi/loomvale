@@ -15,7 +15,9 @@ import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { beforePiece, behindTrunk } from '../src/contact';
-import { airRow } from '../src/prop-depth';
+import { drawingAt } from '../src/nodedrawing';
+import { mirroredAt } from '../src/plantlook';
+import { airRow, resourceRow } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, landDiscs, standingBlocks } from '../src/painted-blocks';
@@ -55,10 +57,10 @@ const KNOWN: readonly string[] = [
   '0dd395507a18 ruin', 'e4d645d38815 pine', '5c9c54b21726 rock', '04bfb7f4c92f rock', '5e6387693c21 pine',
   '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', 'b6ce350b6188 bush', '811750fa0c6a bush', 'd90244f13228 bush',
   'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
-  '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
+  '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush', '89d80a75b9ce oak',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 145;
+const PLACES = 147;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -145,6 +147,25 @@ function kitThings(b: Bundle): Thing[] {
   });
 }
 
+/** The trees to fell as they stand, each sorting by the row the game gives it (`resourceRow`). */
+function treesToFell(b: Bundle): Thing[] {
+  return Object.entries(b.instances).flatMap(([id, inst]): Thing[] => {
+    const r = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
+    const ref = r?.solid ? drawingAt(b, id)! : undefined;
+    const foot = ref && readFoot(b)(ref);
+    if (!r || !ref || !foot) return [];
+    const f = frameOf(b, ref);
+    const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
+    const bottom = inst.y * ART_PX;
+    const flip = mirroredAt(r.sprite.split('/').pop()!, inst.x, inst.y);
+    const row = resourceRow(true, bottom, foot.below);
+    return [{
+      id, x0: Math.round((inst.x - 0.5) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true, footAt: () => undefined, row: () => row,
+      solid: (px, py) => f.data[(Math.floor(py / f.scale) * f.w + Math.floor((flip ? w - 1 - px : px) / f.scale)) * 4 + 3]! >= 128,
+    }];
+  });
+}
+
 const cell = (x: number, y: number): number => Math.floor(x / ART_PX) * 1000 + Math.floor(y / ART_PX);
 function bucket<T>(items: readonly T[], box: (t: T) => [number, number, number, number]): (x: number, y: number) => readonly T[] {
   const map = new Map<number, T[]>();
@@ -172,14 +193,14 @@ const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number 
   Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past)) - ART_PX;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN): { places: number; finds: Find[] } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN, stand?: readonly Thing[]): { places: number; finds: Find[] } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
   const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
   const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
-  const things = [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
+  const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
   const beside = bucket(things, (t) => [t.x0 - HALF, t.y0, t.x0 + t.w + HALF, t.y0 + t.h + TALL]);
   const seen = new Set<number>();
   const queue: [number, number][] = [[(b.map.spawn.x + 0.5) * ART_PX, (b.map.spawn.y + 0.5) * ART_PX]];
@@ -197,8 +218,9 @@ function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] =
     // the scene lies one tile up and left of the world
     const [x, soles] = [bx - ART_PX, by + SOLE_DRAWN - ART_PX];
     const cap = capAt(bx, by, around, past);
-    if (soles <= cap) continue;
-    const row = cap + 1;
+    // of the trees to fell (`stand`) also where nothing holds her: her own soles are her row there
+    if (soles <= cap && !stand) continue;
+    const row = Math.min(soles, cap) + 1;
     const pulls = around.filter((d) => by < d.y && d.y - by < FOOT_DRAWN && Math.abs(bx - d.x) < BODY_BOX.w / 2 + d.r);
     for (const t of beside(x, soles)) {
       if (t.line && t.foot + 1 > row - 2.6 && inFrontOfLine(t.line, Math.max(0, x - t.x0 - 16), Math.min(t.w, x - t.x0 + 16), Math.floor(row - 1 - t.y0))) continue;
@@ -230,6 +252,17 @@ test('the two posts at the arch are not drawn over whoever stands in front of th
   expect(now.filter((f) => !f.own), 'drawn over her by a neighbour’s foot').toEqual([]);
   expect(now.filter((f) => f.under > BESIDE), 'held behind the post by its own foot further than beside it').toEqual([]);
   expect(pulled(bundle, POSTS, []).finds.filter((f) => !f.own).length).toBeGreaterThan(1);
+}, 120_000);
+
+test('a tree to fell is not drawn over whoever has their soles past its drawn foot', () => {
+  const trees = treesToFell(bundle);
+  expect(trees.length).toBeGreaterThan(10);
+  const { finds } = pulled(bundle, undefined, FOOTED, SOLE_DRAWN, trees);
+  const at = new Map<string, string[]>();
+  for (const f of finds) at.set(f.id, [...(at.get(f.id) ?? []), `${f.at}+${f.under.toFixed(0)}`]);
+  console.log(`trees to fell drawn over her with her soles past their foot: ${finds.length} places at ${at.size} of ${trees.length}; ${[...at].map(([id, l]) => `${id} ${l.length} ${l.slice(0, 4).join(' ')}`).join('; ')}`);
+  // the one left: a painted trunk beside core/oak-trees#12 holds her row up there, as with the things in KNOWN
+  expect(finds.length).toBeLessThanOrEqual(1);
 }, 120_000);
 
 /** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */
