@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CastLayer, type Caster } from '../src/cast-layer';
-import { SUN_TODAY, sunAt } from '../src/cast';
+import { SUN_TODAY } from '../src/cast';
 import { PaintedMount } from '../src/painted';
 
 vi.mock('phaser', () => {
@@ -20,15 +20,18 @@ afterEach(() => vi.unstubAllGlobals());
 const VIEW = { x: 0, y: 0, width: 240, height: 135 };
 const camera = () => ({ worldView: { ...VIEW }, scrollX: -360, scrollY: -202.5, width: 960, height: 540, zoomX: 4, zoomY: 4, zoom: 4 });
 type Box = { x: number; y: number; w: number; h: number };
-const meets = (b: Box, margin: number): boolean => b.x + b.w >= VIEW.x - margin && b.x <= VIEW.x + VIEW.width + margin && b.y + b.h >= VIEW.y - margin && b.y <= VIEW.y + VIEW.height + margin;
+const meets = (b: Box, margin: number, view = VIEW): boolean => b.x + b.w >= view.x - margin && b.x <= view.x + view.width + margin && b.y + b.h >= view.y - margin && b.y <= view.y + view.height + margin;
 
 const W = 40, H = 64, DENSITY = 4;
-const frame = (name: string) => ({ name, cutWidth: W, cutHeight: H, cutX: 0, cutY: 0, source: { image: {} } });
+const frame = (name: string, h = H) => ({ name, cutWidth: W, cutHeight: h, cutX: 0, cutY: 0, source: { image: {} } });
 
-/** A cast layer with one walking sparrow, and what was made for it. */
-function shadows(view = VIEW) {
+/**
+ * A cast layer with one walking sparrow, and what was made for it. With `all` the view is not asked, so a shadow is made for every caster the layer itself reaches (its canvas: the
+ * view out to the next 64 px step, and 8 px more): the reference for what would be there without the new check. `h` is the sparrow's height in art px.
+ */
+function shadows(view = VIEW, { all = false, h = H } = {}) {
   const made: { key: string; painted: boolean }[] = [];
-  const sends = { add: 0 };
+  const sends = { add: 0, refresh: 0 };
   vi.stubGlobal('document', {
     createElement: () => {
       let painted = false;
@@ -57,20 +60,19 @@ function shadows(view = VIEW) {
   const textures = {
     exists: () => false,
     remove() {},
-    addImage: (key: string, el: { width: number; height: number; painted: boolean }) => {
+    addCanvas: (key: string, el: { width: number; height: number; painted: boolean; getContext: () => unknown }) => {
       sends.add++;
       made.push({ key, painted: el.painted });
       sizes.set(key, { width: el.width, height: el.height });
-      return { setFilter() {} };
+      return { setFilter() {}, getContext: el.getContext, refresh: () => { sends.refresh++; } };
     },
   };
-  const image = { visible: true, alpha: 1, x: 120, y: 70, originX: 0.5, originY: 1, displayWidth: W / DENSITY, displayHeight: H / DENSITY, flipX: false, texture: { key: 'core/base-kit:creatures/sparrow_hop', get: () => frame('1'), has: () => false }, frame: frame('1'), getData: () => undefined };
+  const image = { visible: true, alpha: 1, x: 120, y: 70, originX: 0.5, originY: 1, displayWidth: W / DENSITY, displayHeight: h / DENSITY, flipX: false, texture: { key: 'core/base-kit:creatures/sparrow_hop', get: () => frame('1', h), has: () => false }, frame: frame('1', h), getData: () => undefined };
   const caster = { image, layer: 'standing', mode: 'moving', enabled: true, body: false, rest: 'standing' } as unknown as Caster;
   const plane = () => ({ key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', keys: [], liftKey: '', at: { x: 0, y: 0 } });
   const area = { x: 0, y: 0, right: 0, bottom: 0, setTo(x: number, y: number, w: number, h: number) { Object.assign(this, { x, y, right: x + w, bottom: y + h }); return this; } };
   const cam = { ...camera(), worldView: { ...view }, scrollX: view.x + view.width / 2 - 480, scrollY: view.y + view.height / 2 - 270, width: view.width * 4, height: view.height * 4 };
   if (view !== VIEW) { cam.scrollX = view.x + view.width / 2 - cam.width / 2; cam.scrollY = view.y + view.height / 2 - cam.height / 2; }
-  const calls: string[] = [];
   const l = Object.create(CastLayer.prototype) as CastLayer & Record<string, unknown>;
   Object.assign(l, {
     scene: { add, textures, cameras: { main: cam, cameras: [cam] } }, casters: [caster], sun: SUN_TODAY, density: DENSITY, densityOf: () => DENSITY, flat: false, multiply: { tint: 0xffffff, blur: 1.8 },
@@ -78,18 +80,18 @@ function shadows(view = VIEW) {
     draws: { under: [], standing: [] }, movedPlanes: { under: false, standing: false }, areaRect: area, ownMade: 0,
     counters: { passed: 0, nightSuns: 0, reachChecked: 0, reachWrong: 0, laid: 0 }, verify: false, fit: { caster: undefined, frame: undefined, density: 1, width: 0, height: 0, left: 0, feet: 0 },
     smallBands: { paint: (_d: unknown, w: number, h: number) => new Float32Array(w * h).fill(1) },
-    solidOf: (_s: unknown, f: { name: string }) => Uint8Array.from({ length: W * H }, (_, i) => (Math.floor(i / W) < H - 3 && Math.abs((i % W) - W / 2) < 4 + Number(f.name) ? 1 : 0)),
+    solidOf: (_s: unknown, f: { name: string }) => Uint8Array.from({ length: W * h }, (_, i) => (Math.floor(i / W) < h - 3 && Math.abs((i % W) - W / 2) < 4 + Number(f.name) ? 1 : 0)),
     paint() {},
+    ...(all ? { ownInViews: () => true } : {}),
   });
   return {
-    why: () => JSON.stringify({ calls, owns: (l.owns as Map<unknown, unknown>).size, made: l.ownMade, counters: l.counters, cam: { ...cam, worldView: undefined }, at: [image.x, image.y], shear: l.shadowsSun, shadows: (l.shadows as Map<unknown, unknown>).size, area: { ...area } }),
     made, sends, image, images,
-    at: (minute: number, x: number, y: number) => { image.x = x; image.y = y; calls.push(`m${minute} up${String(sunAt(SUN_TODAY, minute).up)} upd${String(l.update === CastLayer.prototype.update)}`); l.update(minute, cam.worldView as never); calls.push('done'); },
+    at: (minute: number, x: number, y: number) => { image.x = x; image.y = y; l.update(minute, cam.worldView as never); },
     /** the own shadow's box in the world, as it was last laid */
     box: (): Box => { const i = images[0]!; return { x: i.x, y: i.y, w: i.width * i.scale, h: i.height * i.scale }; },
   };
 }
-const body = (x: number, y: number): Box => ({ x: x - W / DENSITY / 2, y: y - H / DENSITY, w: W / DENSITY, h: H / DENSITY });
+const body = (x: number, y: number, h = H): Box => ({ x: x - W / DENSITY / 2, y: y - h / DENSITY, w: W / DENSITY, h: h / DENSITY });
 
 /** a step a frame, world px: a running animal makes 1.3 at 60 frames a second, so this is six times its pace */
 const STEP = 8;
@@ -103,38 +105,41 @@ const EDGES = (['left', 'right', 'top', 'bottom'] as const).map((edge) => {
 
 describe('a new own shadow', () => {
   it('is made only while the sparrow or its shadow is in the view, at noon and at evening', () => {
-    let made = 0, not = 0, shadowOnly = 0;
-    for (const minute of [720, 1110]) {
-      // a view so wide that everything is in it tells where each shadow falls
+    let made = 0, not = 0;
+    for (const minute of [720, 1060]) {
       for (let x = -60; x <= 330; x += 15) for (let y = -60; y <= 250; y += 15) {
-        const wide = shadows({ x: -1000, y: -1000, width: 3000, height: 3000 });
-        wide.at(minute, x, y);
-        expect(wide.made, `the reference at ${x},${y}: ${wide.why()}`).toHaveLength(1);
-        const fall = wide.box();
+        const ref = shadows(VIEW, { all: true });
+        ref.at(minute, x, y);
         const l = shadows();
         l.at(minute, x, y);
+        // past the layer's own canvas nothing casts, with or without the check
+        if (!ref.made.length) {
+          expect(l.made, `past the canvas at ${minute}, ${x},${y}`).toHaveLength(0);
+          continue;
+        }
+        const fall = ref.box();
         const seen = meets(body(x, y), 0) || meets(fall, 0);
         const far = !meets(body(x, y), 48) && !meets(fall, 48);
         if (seen) expect(l.made, `seen at ${minute}, ${x},${y}`).toHaveLength(1);
         if (far) expect(l.made, `far at ${minute}, ${x},${y}`).toHaveLength(0);
         if (seen) made++;
         if (far) not++;
-        if (seen && !meets(body(x, y), 0)) shadowOnly++;
       }
     }
-    // the walk must hold all three cases
-    expect(Math.min(made, not, shadowOnly)).toBeGreaterThan(0);
+    expect(Math.min(made, not)).toBeGreaterThan(0);
   });
 
   it('is made when only its shadow is in the view: a long evening shadow arrives before the body', () => {
+    // a tall caster and a view that starts inside a 64 px step, so the canvas reaches past its left edge far enough for the body to be well out while the shadow is in
+    const view = { x: 56, y: 0, width: 240, height: 135 }, h = 128;
     let found = 0;
-    for (let x = -60; x <= 300; x += 10) for (let y = -60; y <= 210; y += 10) {
-      if (meets(body(x, y), 16)) continue;
-      const wide = shadows({ x: -1000, y: -1000, width: 3000, height: 3000 });
-      wide.at(1110, x, y);
-      if (!meets(wide.box(), 0)) continue;
-      const l = shadows();
-      l.at(1110, x, y);
+    for (let x = -10; x <= 56; x += 3) for (let y = 30; y <= 130; y += 10) {
+      if (meets(body(x, y, h), 16, view)) continue;
+      const ref = shadows(view, { all: true, h });
+      ref.at(1060, x, y);
+      if (!ref.made.length || !meets(ref.box(), 0, view)) continue;
+      const l = shadows(view, { h });
+      l.at(1060, x, y);
       expect(l.made, `${x},${y}`).toHaveLength(1);
       expect(l.images[0]!.visible).toBe(true);
       found++;
@@ -143,18 +148,18 @@ describe('a new own shadow', () => {
   });
 
   it('comes in from each edge at a run and is never late, at noon and at evening', () => {
-    for (const minute of [720, 1110]) for (const { edge, at } of EDGES) {
+    for (const minute of [720, 1060]) for (const { edge, at } of EDGES) {
       const l = shadows();
       let seen = 0;
       for (const [i, [x, y]] of at.entries()) {
         // a new picture of the walk at every step, so each step in view owes a new shadow
         l.image.frame = frame(String(1 + i / 100));
-        const wide = shadows({ x: -1000, y: -1000, width: 3000, height: 3000 });
-        wide.image.frame = l.image.frame;
-        wide.at(minute, x, y);
+        const ref = shadows(VIEW, { all: true });
+        ref.image.frame = l.image.frame;
+        ref.at(minute, x, y);
         const before = l.made.length;
         l.at(minute, x, y);
-        if (!meets(body(x, y), 0) && !meets(wide.box(), 0)) continue;
+        if (!ref.made.length || (!meets(body(x, y), 0) && !meets(ref.box(), 0))) continue;
         seen++;
         expect(l.made.length, `${edge} at ${minute}, step ${i}`).toBe(before + 1);
         expect(l.images[0]!.visible, `${edge} at ${minute}, step ${i}`).toBe(true);
