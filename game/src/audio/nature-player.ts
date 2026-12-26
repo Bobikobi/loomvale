@@ -181,6 +181,11 @@ export class NaturePlayer {
     if (strike) this.thunderTakes.strike(strike);
   }
 
+  /** The clock jumped: a thunder still on its way does not come. */
+  dropThunder(): void {
+    this.thunderTakes.drop();
+  }
+
   /** A storm is charged: its thunder's files are asked for before the first strike. */
   stormNear(): void {
     this.thunderTakes.near();

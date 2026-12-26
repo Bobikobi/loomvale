@@ -1,7 +1,7 @@
 /** Sound by position: the falloff never rises with distance, a voice keeps its pitch, the places sound where they stand. */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, campTile, newState, OWN_FIRE, walkableFor } from '@game/kernel';
+import { type Bundle, campTile, newState, OWN_FIRE } from '@game/kernel';
 import { falloff, voicePitch } from '../src/audio/spatial';
 import { DISTANCES, carried } from '../src/audio/distance';
 import { brooks, soundscape } from '../src/soundscape';
@@ -70,12 +70,17 @@ describe('soundscape', () => {
     expect(brooks(block(0, 0, 10, 3))).toHaveLength(0);
     // a river with one more tile at its bank
     expect(brooks([...block(0, 0, 4, 6), { x: 4, y: 3 }])).toHaveLength(0);
+    // its narrows, however long, and a pool one tile off its bank; a brook farther off stands
+    expect(brooks([...block(0, 0, 4, 6), ...block(1, 6, 1, 8), { x: 5, y: 3 }])).toHaveLength(0);
+    expect(brooks([...block(0, 0, 4, 6), ...block(9, 0, 1, 6)])).toHaveLength(6);
   });
 
   test('the wide river is silent beside it, and a brook is heard by its row', () => {
     const state = newState(b, 1);
     const wet = [...b.map.ground].flatMap((row, y) => [...row].flatMap((c, x) => (b.map.legend[c]?.tag === 'water' ? [{ x, y }] : [])));
     const thin = brooks(wet);
+    // on the map only the small pond in the east is no river: neither the water at the bridge nor what lies by the lake
+    expect(thin.every((t) => t.x >= 29)).toBe(true);
     const river = wet.find((w) => thin.every((t) => Math.hypot(t.x - w.x, t.y - w.y) > DISTANCES.brook.gone))!;
     expect(river).toBeDefined();
     expect(soundscape(b, state, 0, river.x + 0.5, river.y + 0.5).stream.level).toBe(0);

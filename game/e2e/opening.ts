@@ -1025,7 +1025,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const clicks = ((await me.sound()).asked.click ?? 0) - clicks0;
     if (clicks !== me.talkPresses) throw new Error(`${me.talkPresses} presses of A on the intro made ${clicks} clicks, not one each`);
     log(`dialogue click: ${clicks} clicks for ${me.talkPresses} advances`);
-    const atBridge = await me.bedWhen('stream', (l) => l > 0.3, 'the stream heard from the riverbank where the player wakes');
+    // the river is wide and calm: it has no sound (DECISIONS 2026-12-26, one distance table)
+    await me.bedWhen('stream', (l) => l === 0, 'the wide river silent on the riverbank where the player wakes');
     await me.snap('wake');
     log('woke up by the river');
 
@@ -1263,12 +1264,10 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if ((await me.quest('core/into-town')) !== 'done') throw new Error('into-town is not done');
     if (!town.some((l) => l.includes('Whom you help first'))) throw new Error(`no word of whom to help first: ${town.join(' / ')}`);
     log('reached the town: Maru and Pell could use a hand');
-    // 4b criterion: each source is quieter the farther you stand from it. The feet walk freely (NEXT 22) and
-    // rest anywhere inside the square's tile, so the fire's edge (12 tiles) can fall a hair inside it (a level of
-    // 0.0000015 on CI, 23.10): out of earshot is under a thousandth, 60 dB down, not an exact zero
-    const inTown = await me.bedWhen('fire', (l) => l < 0.001, 'the fire out of earshot in town');
+    // 4b criterion: each source is quieter the farther you stand from it. The square is 12 to 14 tiles from the
+    // camp and a big fire is gone at 14 (audio/distance.ts), so in town a last trace of it may be left: 26 dB down or more
+    const inTown = await me.bedWhen('fire', (l) => l < 0.05, 'the fire all but gone in town');
     if (!(atFire.fire! > inTown.fire!)) throw new Error('the fire is not quieter in town');
-    await me.bedWhen('stream', (l) => l < atBridge.stream!, 'the stream quieter than at the bridge');
     log(`beds in town: ${JSON.stringify(inTown)}; fire ${atFire.fire} -> ${inTown.fire}`);
 
     // 7. whom to help first: the phone helps Maru (his bells, for his old trowel), the desktop helps Pell (her herbs, for a recipe and coin)

@@ -95,10 +95,11 @@ export class LightningClock {
     this.upcoming = this.active = undefined;
   }
 
-  /** This frame's light, and the strike that falls in it: its sound is laid ahead from here (audio/thunder.ts), to arrive when `rolls` grows. */
-  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean): { lift: number; struck?: ThunderStrike } {
+  /** This frame's light, and the strike that falls in it: its sound is laid ahead from here (audio/thunder.ts), to arrive when `rolls` grows. `cut`: the clock jumped away from a strike under way, whose thunder must not come. */
+  update(seed: number, tick: number, charge: number, now: number, sheltered: boolean, reducedMotion: boolean): { lift: number; struck?: ThunderStrike; cut?: boolean } {
     const previous = this.tick;
     const continuous = this.seed === seed && previous !== undefined && tick >= previous && tick - previous <= MAX_CONTINUOUS_STEP_MS;
+    const cut = (!continuous && this.active !== undefined) || undefined;
     if (!continuous) this.reset();
     this.seed = seed;
     this.tick = tick;
@@ -117,7 +118,7 @@ export class LightningClock {
       }
     }
     const active = this.active;
-    if (!active) return { lift: 0 };
+    if (!active) return { lift: 0, cut };
     if (reducedMotion) active.flash = false;
     const { strike, strokes, started } = active;
     const strikeTime = strike.atMs + (now - started);
@@ -129,8 +130,8 @@ export class LightningClock {
     const last = strokes.at(-1)!;
     if (active.rolled && strikeTime >= strike.atMs + last.offsetMs + last.durationMs) {
       this.active = undefined;
-      return { lift: 0, struck };
+      return { lift: 0, struck, cut };
     }
-    return { lift: active.flash ? flashAt(strike, strikeTime, sheltered, false, strokes) : 0, struck };
+    return { lift: active.flash ? flashAt(strike, strikeTime, sheltered, false, strokes) : 0, struck, cut };
   }
 }

@@ -492,7 +492,8 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, struck } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  const { lift, struck, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  if (cut) graph?.nature.dropThunder();
   audible?.updateThunder(struck, sheltered);
   if (charge >= THUNDER_CHARGE) audible?.stormNear();
   return lift;

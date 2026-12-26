@@ -230,6 +230,15 @@ describe('lightning', () => {
     expect(clock.rolls).toBe(1);
   });
 
+  test('a jump of the clock says that the strike under way is cut, so its thunder does not come', () => {
+    const clock = new LightningClock();
+    const frame = (delta: number, now: number) => clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false);
+    expect(frame(-1, 0).cut).toBeFalsy();
+    expect(frame(0, 1).cut).toBeFalsy();
+    expect(frame(3_600_000, 2).cut).toBe(true);
+    expect(frame(7_200_000, 3).cut).toBeFalsy();
+  });
+
   test('clock resets cannot fit a second strike inside the same flash window', () => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number) =>

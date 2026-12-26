@@ -51,16 +51,15 @@ const RETRY = 60;
 /** So many of the thunders heard last do not come again: with eight takes, a storm of ten minutes has room for it. */
 export const REST = 3;
 
-/** The take of a strike: drawn by weight among those of its reach but the ones `heard` last (the latest first); if they are all it has, the one heard longest ago may come again, and never the last while there is any other. */
+/** The take of a strike: drawn by weight among those of its reach but the ones `heard` last (the latest first); if they are all it has, the one heard longest ago may come again, but never the last. None is left while the files are still coming: that strike is silent, for a take of another reach would be a wrong thunder. */
 export function pickTake<T extends Pick<ThunderTake, 'weight'>>(strike: ThunderStrike, takes: readonly T[], heard: readonly T[] = []): T | undefined {
   const reach = reachOf(strike.distanceMetres);
+  const weigh = (take: T) => take.weight[reach] ?? 0;
+  const own = takes.filter((take) => weigh(take) > 0 && take !== heard[0]);
   let choices: readonly T[] = [];
-  for (let rest = Math.min(REST, heard.length); rest > 0 && choices.length === 0; rest -= 1) choices = takes.filter((take) => (take.weight[reach] ?? 0) > 0 && !heard.slice(0, rest).includes(take));
-  if (choices.length === 0) choices = takes.filter((take) => (take.weight[reach] ?? 0) > 0 && take !== heard[0]);
-  if (choices.length === 0) choices = takes.filter((take) => take !== heard[0]);
-  const weigh = (take: T) => take.weight[reach] ?? 1;
+  for (let rest = Math.min(REST, heard.length); rest >= 0 && choices.length === 0; rest -= 1) choices = own.filter((take) => !heard.slice(0, rest).includes(take));
   let left = seeded(strike.seed ^ 0xec6b25ad)() * choices.reduce((sum, take) => sum + weigh(take), 0);
-  return choices.find((take) => (left -= weigh(take)) < 0) ?? choices.at(-1) ?? takes[0];
+  return choices.find((take) => (left -= weigh(take)) < 0) ?? choices.at(-1);
 }
 
 /** How a strike shapes its take: the level and the highs left (Hz) by its distance, the pace and the length of the roll by its own seed. */

@@ -69,11 +69,11 @@ test('the reaches cover every strike there is, and every one has more than one t
   for (const reach of THUNDER_REACH) expect(THUNDER_TAKES.filter((take) => take.weight[reach]).length, reach).toBeGreaterThan(1);
 });
 
-test('with one take of a reach another follows it, and a lone take is all there is', () => {
+test('while the files are still coming a strike with no take of its reach, or only the one just heard, is silent', () => {
   const [near, far] = [row('n', { close: 1 }), row('f', { far: 1 })];
   expect(pickTake(strike(700), [near, far])).toBe(near);
-  expect(pickTake(strike(700), [near, far], [near])).toBe(far);
-  expect(pickTake(strike(2_000), [near], [near])).toBe(near);
+  expect(pickTake(strike(700), [near, far], [near])).toBeUndefined();
+  expect(pickTake(strike(2_000), [near])).toBeUndefined();
   expect(pickTake(strike(2_000), [])).toBeUndefined();
 });
 
@@ -93,7 +93,7 @@ test('the farther a strike, the quieter and duller, and its own seed sets its pa
 });
 
 /** A context whose every node keeps what it was given; the sources started are the thunders heard. */
-function stage(answer: (file: string) => boolean = () => true, takes = [row('n', { close: 1 }), row('f', { far: 1 })]) {
+function stage(answer: (file: string) => boolean = () => true, takes = [row('n', { close: 1 }), row('f', { close: 1 })]) {
   const started: { buffer: unknown; at: number; playbackRate: { value: number }; stop: ReturnType<typeof vi.fn> }[] = [];
   const node = () => ({ connect: (to: unknown) => to, disconnect: vi.fn(), frequency: { value: 0 }, gain: { value: 0, setTargetAtTime: vi.fn() }, pan: { value: 0 }, playbackRate: { value: 1 } });
   const context = {
@@ -120,7 +120,9 @@ test('the files are asked for once when a storm is charged, and a strike before 
   sound.near();
   expect(fetcher.mock.calls.map(([file]) => file)).toEqual(['n', 'f']);
   for (let i = 0; i < 4; i += 1) sound.strike(strike(600));
-  expect(started.map((s) => (s.buffer as { name: string }).name)).toEqual(['n', 'f', 'n', 'f']);
+  const names = started.map((s) => (s.buffer as { name: string }).name);
+  expect(names).toHaveLength(4);
+  names.forEach((name, i) => { if (i > 0) expect(name).not.toBe(names[i - 1]); });
 });
 
 test('a file that will not come is asked for again a minute later, and the other plays meanwhile', async () => {
@@ -128,8 +130,7 @@ test('a file that will not come is asked for again a minute later, and the other
   sound.near();
   await settled();
   sound.strike(strike(600));
-  sound.strike(strike(600));
-  expect(started.map((s) => (s.buffer as { name: string }).name)).toEqual(['f', 'f']);
+  expect(started.map((s) => (s.buffer as { name: string }).name)).toEqual(['f']);
   context.currentTime = 59;
   sound.near();
   expect(fetcher).toHaveBeenCalledTimes(2);
@@ -154,7 +155,7 @@ test('the blow comes when the sound of the strike does, and what crackles before
 });
 
 test('a thunder still on its way does not come once the storm is left, and one that sounds plays out', async () => {
-  const { started, context, sound } = stage();
+  const { started, context, sound } = stage(undefined, [row('n', { close: 1 }), row('f', { far: 1 })]);
   sound.near();
   await settled();
   sound.strike(strike(700));

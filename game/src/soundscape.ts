@@ -36,18 +36,26 @@ interface GroundSpots {
   grove: Spot[];
 }
 
-/** The water no wider than a brook: a tile that neither lies in a square of water wider than one nor touches it, so a river's bank is the river. */
+/** The water no wider than a brook: a stretch of water that is wider anywhere is a river all along, with its narrows and the pools beside it. */
 export function brooks(water: readonly Spot[]): Spot[] {
   const key = (x: number, y: number): string => `${x},${y}`;
-  const wet = new Set(water.map((w) => key(w.x, w.y)));
-  const wide = new Set<string>();
+  const thin = new Map(water.map((w) => [key(w.x, w.y), w]));
   const side = BROOK_WIDTH + 1;
-  for (const { x, y } of water) {
-    let full = true;
-    for (let i = 0; full && i < side * side; i += 1) full = wet.has(key(x + (i % side), y + Math.floor(i / side)));
-    if (full) for (let dy = -1; dy <= side; dy += 1) for (let dx = -1; dx <= side; dx += 1) wide.add(key(x + dx, y + dy));
+  const river = water.filter(({ x, y }) => {
+    for (let i = 0; i < side * side; i += 1) if (!thin.has(key(x + (i % side), y + Math.floor(i / side)))) return false;
+    return true;
+  });
+  for (const { x, y } of river) thin.delete(key(x, y));
+  // from its wide places to all the water that hangs together with it, over a tile of ground too; `river` grows as it is walked
+  for (const { x, y } of river) {
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        const near = thin.get(key(x + dx, y + dy));
+        if (near && thin.delete(key(near.x, near.y))) river.push(near);
+      }
+    }
   }
-  return water.filter((w) => !wide.has(key(w.x, w.y)));
+  return [...thin.values()];
 }
 
 /** What `row` leaves of a sound `dx`, `dy` tiles from the player. */
