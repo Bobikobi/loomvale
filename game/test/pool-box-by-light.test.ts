@@ -33,8 +33,12 @@ const [W, H] = [2400, 1400];
 function land(walls = true): Standing {
   const st: Standing = { w: W, h: H, mask: new Uint8Array(W * H), nx: new Int8Array(W * H), ny: new Int8Array(W * H), water: true };
   if (walls) for (const l of LAMPS) for (let y = 0; y < 30; y++) for (let x = 0; x < 40; x++) st.mask[(Math.round((l.y - O) * 4) - 60 + y) * W + Math.round((l.x - O) * 4) + 10 + x] = 1;
+  // and one where her shadow lies
+  if (walls) for (let y = -40; y < 40; y++) for (let x = -60; x < 60; x++) st.mask[(Math.round((HER[1] + 15 - O) * 4) + y) * W + Math.round((HER[0] + 5 - O) * 4) + x] = 1;
   return st;
 }
+/** her place, by the lamps in the middle of the town */
+const HER = [276, 66] as const;
 const LAND = land();
 
 type Img = { data: Uint8ClampedArray; width: number; height: number };
@@ -93,8 +97,6 @@ function rig() {
     },
   };
 }
-/** her place, by the lamps in the middle of the town */
-const HER = [276, 66] as const;
 /** the game's view, world px: 640 x 360 art px */
 const view = (x: number, y: number) => ({ x, y, width: 160, height: 90 });
 /** The lights of a view in the order the scene lists them (world.ts placeLantern): what she holds, the lamps, the windows. */
@@ -138,10 +140,9 @@ describe('a walk through the town at night', () => {
     for (const c of crossings) expect(c.fills, `at ${c.x}: ${c.stay} stayed`).toBeLessThanOrEqual(c.came + c.shares);
     const sum = (of: 'fills' | 'shares'): number => crossings.reduce((n, c) => n + c[of], 0);
     // kept by the place in the list this walk filled 128 boxes, 15 of them in one frame, and laid 63 shares
-    console.log(JSON.stringify(crossings));
-    expect(Math.max(...crossings.map((c) => c.fills))).toBeLessThanOrEqual(3);
-    expect(sum('fills')).toBeLessThan(40);
-    expect(sum('shares')).toBeLessThan(30);
+    expect(Math.max(...crossings.map((c) => c.fills))).toBeLessThanOrEqual(2);
+    expect(sum('fills')).toBeLessThanOrEqual(13);
+    expect(sum('shares')).toBeLessThanOrEqual(10);
   });
 
   it('finds the box of a lamp that left and comes back as it was', () => {
@@ -193,20 +194,19 @@ describe('her shadow by a lamp', () => {
 
 describe('a land whose pieces came after the lamps were lit', () => {
   const bare = land(false);
-  /** the lamps of a view that have a wall under their box */
-  const settle = (r: ReturnType<typeof rig>, lights: readonly PoolLight[], frames: number, st = LAND): number[] => Array.from({ length: frames }, () => r.frame(200, 16, lights, { st }).fills);
+  const settle = (r: ReturnType<typeof rig>, lights: readonly PoolLight[], frames: number, st = LAND): number[] => Array.from({ length: frames }, () => r.frame(200, 16, lights, { st, her: true }).fills);
 
   it('fills the boxes it changed again, one a frame, though no light comes or goes, and then rests', () => {
     const r = rig();
     const lights = listAt(200, 16);
-    r.frame(200, 16, lights, { st: bare });
+    r.frame(200, 16, lights, { st: bare, her: true });
     const fills = settle(r, lights, 2 * lights.length);
     expect(Math.max(...fills)).toBe(1);
     expect(fills.reduce((a, b) => a + b, 0)).toBeGreaterThan(2);
     expect(fills.slice(lights.length)).toEqual(lights.map(() => 0));
     const fresh = rig();
     settle(fresh, lights, 12);
-    const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true }).stamps;
+    const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true, her: true }).stamps;
     expect(again(r)).toEqual(again(fresh));
     // the same land in a new field asks for nothing
     expect(settle(r, lights, lights.length, land())).toEqual(lights.map(() => 0));
@@ -215,12 +215,12 @@ describe('a land whose pieces came after the lamps were lit', () => {
   it('is found by a lamp that was out of view when they came', () => {
     const r = rig();
     const lights = listAt(200, 16);
-    r.frame(200, 16, lights, { st: bare });
+    r.frame(200, 16, lights, { st: bare, her: true });
     settle(r, lights.slice(1), 12);
     settle(r, lights, 3);
     const fresh = rig();
     settle(fresh, lights, 12);
-    const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true }).stamps;
+    const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true, her: true }).stamps;
     for (let i = 0; i < 8; i++) again(r);
     expect(again(r)).toEqual(again(fresh));
   });

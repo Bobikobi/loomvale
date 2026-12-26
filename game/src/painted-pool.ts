@@ -409,6 +409,8 @@ interface Box extends BoxTexels {
   land?: { st: Standing; x: number; y: number };
   /** a copy of the land under it as it was filled; a box of the card keeps its own (BoxCard.held) */
   under?: Standing;
+  /** how often it was filled again for a land that changed (soak): `shown` is the same then, and her shadow's patch over it is made of its texels */
+  soaks: number;
 }
 
 /** Whether box `b` was last laid for light `l`: the same kind at the same place; the one she holds is the same light wherever she goes. */
@@ -582,7 +584,7 @@ export class PaintedPool {
     const card = this.boxCard();
     const tex0 = card && this.targetOf(key, this.size, this.size);
     if (card && tex0) {
-      b = { tex: tex0, key, card: card.card(), u32: new Uint32Array(0), shown: '', at: [0, 0] };
+      b = { tex: tex0, key, card: card.card(), u32: new Uint32Array(0), shown: '', at: [0, 0], soaks: 0 };
       this.boxes[i] = b;
       return b;
     }
@@ -591,7 +593,7 @@ export class PaintedPool {
     // the ground's light is read between its texels when the map lays it at screen resolution: a smooth slope, no art-pixel blocks (night-pool-smooth, the owner 14.12)
     tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
     const img = tex.getContext().createImageData(this.size, this.size);
-    b = { tex, key, img, u32: new Uint32Array(img.data.buffer), shown: '', at: [0, 0] };
+    b = { tex, key, img, u32: new Uint32Array(img.data.buffer), shown: '', at: [0, 0], soaks: 0 };
     this.boxes[i] = b;
     return b;
   }
@@ -824,7 +826,7 @@ export class PaintedPool {
   /**
    * Whether the land under box `k` is another than the one it was filled from: a unit of the land came since, or its still water was read (painted.ts standingSlices makes a new field for
    * both). The box is then filled again at its next laying, or a steady lamp would keep the ground's colours on a wall or on the water. undefined when there was nothing to compare: the
-   * field is the one it knows. Each new field is compared once, 0.1 ms a box, and nearly always the land under a box is the same in it.
+   * field is the one it knows. Each new field is compared once a box, and nearly always the land under a box is the same in it.
    */
   private soak(k: number, standing: PoolWorld['standing']): boolean | undefined {
     const b = this.boxes[k];
@@ -839,6 +841,7 @@ export class PaintedPool {
     }
     // no land it knows: its next laying fills it and copies the land anew
     b.land = undefined;
+    b.soaks++;
     b.shown = '';
     return true;
   }
@@ -1499,7 +1502,7 @@ export class PaintedPool {
         x1 = Math.max(x1, sh.x + sh.w);
         y1 = Math.max(y1, sh.y + sh.h);
       }
-      const under = boxes.map((b) => (b.at[0] - half < x1 && b.at[0] + half > x0 && b.at[1] - half < y1 && b.at[1] + half > y0 ? `${b.key}:${b.shown}@${b.at.join(',')}` : '')).filter((t) => t).join('|');
+      const under = boxes.map((b) => (b.at[0] - half < x1 && b.at[0] + half > x0 && b.at[1] - half < y1 && b.at[1] + half > y0 ? `${b.key}.${b.soaks}:${b.shown}@${b.at.join(',')}` : '')).filter((t) => t).join('|');
       // by the light's own box and not its place in the list: a light that came or went elsewhere lays no shadow again
       const shown = `${dx},${dy};${idx.map((i) => `${boxes[land[i]!.li]!.key}:${land[i]!.key}`).join('+')};${under}`;
       let t = this.herTex[g];
