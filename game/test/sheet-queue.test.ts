@@ -347,6 +347,32 @@ describe('what comes first', () => {
     expect(p.asked.slice(own.length + 3).map((a) => keyOf(a.url))).toEqual([clipFor(sprites, 'jump', 'core/human', 'down', 0)!.key]);
   });
 
+  it('what she does frame after frame (a walk, a stone carried) counts as pressed once: a jump pressed after it goes first', async () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    const hold = w.world as unknown as { pressSheet(doing: string, key: string, held?: boolean): void };
+    w.bind();
+    const own = figureSheets(b, player('core/human'), '');
+    let at = 0;
+    const wait = bounded();
+    while (own.some((k) => !p.made.has(k))) {
+      wait();
+      while (at < p.asked.length) await p.answer(p.asked[at++]!);
+      p.step();
+    }
+    const [carry, sneak] = (['carry', 'sneak'] as const).map((verb) => clipFor(sprites, verb, 'core/human', 'down', 0)!.key);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    // the fourth place is the carry's, so the two after it wait
+    hold.pressSheet('carry', carry!, true);
+    hold.pressSheet('sneak', sneak!, true);
+    w.world.playClip('jump');
+    for (let i = 0; i < 3; i++) hold.pressSheet('sneak', sneak!, true);
+    const out = p.asked.length;
+    await p.answer(p.asked[at]!);
+    p.step();
+    expect(keyOf(p.asked[out]!.url)).toBe(clipFor(sprites, 'jump', 'core/human', 'down', 0)!.key);
+  });
+
   it('the rest leaves a frame to the land\'s own upload, eight running at the most', async () => {
     const p = page();
     scene(p, 'core/human').bind();
@@ -514,6 +540,18 @@ describe('where it cannot be done', () => {
     scene(p, 'core/human').bind();
     p.die();
     expect(new Set(p.loader)).toEqual(new Set([...figureSheets(b, player('core/human'), ''), ...clipsOf('core/human')]));
+  });
+
+  it('a reader that throws once the sheets are in costs no sheet and no frame', async () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    (w.world as unknown as { contacts: unknown }).contacts = { ahead: () => { throw new Error('no pixels'); } };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    w.bind();
+    await p.run();
+    expect(warn).toHaveBeenCalled();
+    expect(p.loader).toEqual([]);
+    expect(clipsOf('core/human').filter((k) => !p.made.has(k))).toEqual([]);
   });
 
   it('a band that throws ends neither the frame nor the sheet: its storage is let go and the loader brings it', async () => {
