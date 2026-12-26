@@ -61,6 +61,7 @@ import { button, h, sprite } from './dom';
 import { markMore } from './more-below';
 import { treeScreen, type TreeMemo } from './tree';
 import { mapSvg, placeKind } from './map';
+import { cardArrived, cardLeaving } from './window-motion';
 import { bagwinBag, BAG_ITEM, WORN_SLOT, fillSlot, ghostFor, phoneView } from './bagwin';
 import type { Layer, UI } from './ui';
 
@@ -342,6 +343,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     if (anchor) anchor.removeAttribute('aria-expanded');
     anchor = undefined;
     pinned = false;
+    cardLeaving(el);
     el.hidden = true;
   };
   const position = (at: HTMLElement) => {
@@ -383,6 +385,7 @@ function itemPlaque(ui: UI, p: Panel, s: GameSession, render: () => void) {
     el.dataset.rarity = app.bundle.items[id]?.rarity ?? 'common';
     el.replaceChildren(itemDetail(ui, p, s, id, render, worn));
     el.hidden = false;
+    cardArrived(el);
     position(at);
   };
   return { show, leave, clear, isPinned: () => pinned };
