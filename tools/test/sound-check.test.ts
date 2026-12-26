@@ -89,6 +89,12 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(errors({ table: { 'props/gazebo': { silent: 'a thing nobody drew' } } })[0]).toContain('draws no such kind');
   });
 
+  it('holds a copy of the content to its rows alone: what the game plays is read off the repo’s own map', () => {
+    expect(soundProblems({ ...input, heard: new Map(), whole: false }).filter((i) => i.level === 'error')).toEqual([]);
+    const copy = { ...input, heard: new Map(), whole: false, kits: input.kits.map((k) => (k === core ? { ...core, sprites: { ...core.sprites, 'props/bird_bath': {} } } : k)) };
+    expect(soundProblems(copy).filter((i) => i.level === 'error').map((i) => i.message)).toEqual([expect.stringContaining('props/bird_bath is drawn')]);
+  });
+
   it('asks a new object of a painted room', () => {
     const found = soundProblems({ ...input, rooms: [...input.rooms, 'rooms/music_box'] }).map((i) => i.message);
     expect(found.filter((m) => m.startsWith('rooms/'))).toEqual([expect.stringContaining('rooms/music_box is drawn and has no sound answer')]);

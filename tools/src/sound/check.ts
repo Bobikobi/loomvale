@@ -91,7 +91,8 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
     for (const kind of asked.keys()) names.add(kind);
 
     for (const [kind, base] of asked) {
-      const plays = heard.get(heardKey(kit.id, kind)) ?? new Map<Moment, Set<string>>();
+      // what the game plays is read off the repo's own map and content: a copy or a world of its own places things elsewhere, so there only the rows are held
+      const plays = (whole ? heard.get(heardKey(kit.id, kind)) : undefined) ?? new Map<Moment, Set<string>>();
       const { row, broken } = resolve(kind, kit, core);
       if (broken) {
         say(kind, broken);
@@ -130,7 +131,7 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
           else if (words) say(kind, `is not silent when it ${m}: the game plays ${[...words].join(' or ')} for it`);
         } else if (!SOUND_WORDS.includes(answer)) {
           say(kind, `names "${answer}" for ${m}, which is no sound of the game: an effect of game/src/audio/sfx.ts as "sfx:<id>", or one of fire, steps, step:<ground>, creak, stream, leaves (${HOW})`);
-        } else if (!words?.has(answer)) {
+        } else if (whole && !words?.has(answer)) {
           say(kind, `names "${answer}" for ${m}, and no code plays it for this kind (tools/src/sound/heard.ts; a voice switched off in steady-on.ts is not heard)${words ? `: it plays ${[...words].join(' or ')}` : ''}`);
         }
       }
