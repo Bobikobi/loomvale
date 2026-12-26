@@ -33,8 +33,8 @@ export const WALK_MS = 8_000;
 export type EntryKind = 'new' | 'continue';
 export const ENTRY_KINDS: readonly EntryKind[] = ['new', 'continue'];
 
-/** One noted call: when it began (page ms), how long it held the main thread, what it was, its bytes, the kind of picture an upload came from, and whether that very picture had gone up before. */
-export type EntryCall = [at: number, ms: number, what: 'upload' | 'storage' | 'read' | 'framebuffer', bytes: number, from: string, again?: 1];
+/** One noted call: when it began (page ms), how long it held the main thread, what it was, its bytes, the kind of picture an upload came from; for a picture that had gone up before, a 1 and its name (its file, or its size where it has none). */
+export type EntryCall = [at: number, ms: number, what: 'upload' | 'storage' | 'read' | 'framebuffer', bytes: number, from: string, again?: 1, name?: string];
 
 /** A long frame as the browser lists it, with its scripts: who called, the function, the file, when and how long. */
 export interface LongFrame {
@@ -205,10 +205,12 @@ export const ENTRY_RECORDER = `(() => {
   // a decoded picture never changes, so one that goes up again went up for nothing; a canvas is painted between its uploads
   const again = (s) => { if (!(s instanceof HTMLImageElement || s instanceof ImageBitmap)) return 0; if (seen.has(s)) return 1; seen.add(s); return 0; };
   const last = (a) => a[a.length - 1];
+  // a picture from the loader has a blob's address, which says nothing
+  const nameOf = (s) => (/^(blob|data):/.test(s.src || 'blob:') ? s.width + 'x' + s.height : s.src.split('?')[0].split('/').slice(-3).join('/'));
   const area = (s) => (s ? (s.width || s.videoWidth || 0) * (s.height || s.videoHeight || 0) * 4 : 0);
   const note = (at, what, bytes, from, twice) => {
     const ms = performance.now() - at;
-    if (!R.stop && (what === 'framebuffer' ? ms >= 1 : bytes >= ${NOTE_BYTES})) R.calls.push(twice ? [at, ms, what, bytes, from, 1] : [at, ms, what, bytes, from]);
+    if (!R.stop && (what === 'framebuffer' ? ms >= 1 : bytes >= ${NOTE_BYTES})) R.calls.push(twice ? [at, ms, what, bytes, from, 1, twice] : [at, ms, what, bytes, from]);
   };
   const wrap = (type, name, what, size) => {
     const proto = window[type] && window[type].prototype;
@@ -219,7 +221,7 @@ export const ENTRY_RECORDER = `(() => {
       const r = orig.apply(this, arguments);
       const [bytes, from] = size(arguments);
       const is = typeof what === 'function' ? what(arguments) : what;
-      note(at, is, bytes, from, is === 'upload' ? again(last(arguments)) : 0);
+      note(at, is, bytes, from, is === 'upload' && again(last(arguments)) ? nameOf(last(arguments)) : 0);
       return r;
     };
   };
