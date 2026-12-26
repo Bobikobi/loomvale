@@ -288,13 +288,15 @@ describe('the packed kit', () => {
         expect(found.key).toBe(`core/base-kit:chars/human_${verb}_${view}`);
         expect(found.frame).toBe(0);
         const side = gaitPose(real, gait, HUMAN, 'left', 0)!;
-        // the walk's poses are laid WALK_POSE_STRETCH further apart than the sheet's measured stride (walk-feel-mends); `?walk=old` (stretch 1) lays them at the measure; no other gait is stretched
-        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * (gait === 'walk' ? WALK_POSE_STRETCH : 1), 6);
+        // the jog sheet's poses are laid WALK_POSE_STRETCH further apart than its measured stride (walk-feel-mends), the slow walk's too while it shows that sheet; `?walk=old` (stretch 1) lays them at the measure
+        expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * WALK_POSE_STRETCH, 6);
         expect(gaitPose(real, gait, HUMAN, 'left', 0, undefined, 1)!.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
         expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
       }
+      // Shift changes the pace and never the pose: both are laid on one cycle
+      for (const px of [0, 33, 700, 2000]) expect(gaitPose(real, gait, HUMAN, 'left', px)!.frame).toBe(gaitPose(real, 'walk', HUMAN, 'left', px)!.frame);
       const right = gaitPose(real, gait, HUMAN, 'right', 0)!;
       expect(right.key).toBe(gaitPose(real, gait, HUMAN, 'left', 0)?.key);
       expect(right.flip).toBe(true);

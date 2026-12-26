@@ -555,6 +555,11 @@ describe('the calm way: the walk is what she does by herself', () => {
     expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'slow_walk' });
     c.setStick([1, 0]);
     expect(c.roomWalk().gait).toBe('walk');
+    // a thumb lifted ends the hurry: the next push below the edge is calm again
+    c.setStick(null);
+    c.roomWalk();
+    c.setStick([0.75, 0]);
+    expect(c.roomWalk().gait).toBe('slow_walk');
     c.setWalkPace('brisk');
     c.setStick([0.5, 0]);
     expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'walk' });

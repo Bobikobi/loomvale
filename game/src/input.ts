@@ -279,7 +279,10 @@ export class Controls {
   roomWalk(): { input: [number, number]; gait: 'walk' | 'slow_walk' } {
     const input = this.vector();
     const length = Math.hypot(input[0], input[1]);
-    if (length === 0 || !this.calm) return { input, gait: 'walk' };
+    if (length === 0 || !this.calm) {
+      this.running = false;
+      return { input, gait: 'walk' };
+    }
     if (!this.stick) return { input, gait: this.shift ? 'walk' : 'slow_walk' };
     const { gait, share } = stickGait(length, this.running, false, this.shift, 'walk', true);
     this.running = gait === 'walk';

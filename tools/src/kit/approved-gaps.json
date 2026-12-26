@@ -13,8 +13,5 @@
  "core/base-kit:chars/human_reed-walker_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
  "core/base-kit:chars/skeleton_reed-walker_down": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
  "core/base-kit:chars/skeleton_reed-walker_left": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
- "core/base-kit:chars/skeleton_reed-walker_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)",
- "core/base-kit:chars/human_slow_walk_front": "Kept as a draft since 2026-12-26: at the calm pace it takes 9.6 short steps a second, so the slow walk shows the jog's sheet until a new figure brings its own (clips.ts GAIT_VERB)",
- "core/base-kit:chars/human_slow_walk_left": "Kept as a draft since 2026-12-26: at the calm pace it takes 9.6 short steps a second, so the slow walk shows the jog's sheet until a new figure brings its own (clips.ts GAIT_VERB)",
- "core/base-kit:chars/human_slow_walk_back": "Kept as a draft since 2026-12-26: at the calm pace it takes 9.6 short steps a second, so the slow walk shows the jog's sheet until a new figure brings its own (clips.ts GAIT_VERB)"
+ "core/base-kit:chars/skeleton_reed-walker_up": "a worn set is drawn whole only behind ?sets=1 (game/src/walking.ts), and clothing on the figure waits until after the valley stage (DECISIONS 2026-12-14)"
 }

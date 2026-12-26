@@ -293,8 +293,9 @@ export function gaitPose(sprites: ClipSprites, gait: Gait, race: string, dir: Di
   const own = clipFor(sprites, GAIT_VERB[gait], race, dir);
   const base = own ?? (gait === 'walk' ? undefined : clipFor(sprites, GAIT_VERB.walk, race, dir));
   if (!base) return undefined;
-  // the walk's own poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`); no other gait is touched
-  const found = gait === 'walk' && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
+  // the jog sheet's poses are laid a little further apart than the foot's measured sweep (`WALK_POSE_STRETCH`), at the normal pace and the slow walk alike: one cycle, so Shift never jumps the legs. A run and a sneak on it are not touched
+  const walks = gait === 'walk' || (gait === 'slow_walk' && sprites[base.key]?.clip?.verb === GAIT_VERB.walk);
+  const found = walks && base.poseTravel !== undefined && stretch !== 1 ? { ...base, poseTravel: base.poseTravel * stretch } : base;
   // a run on the jog's poses plays them at the jog's own rate (half the distance), not at twice the poses a second the gate measured for the jog
   if (found.poseTravel !== undefined) return { ...found, frame: runFrame(own || gait !== 'run' ? walked : walked * JOG_RATE_IN_RUN, found.poseTravel * found.frames, found.frames) };
   if (gait !== 'run' && gait !== 'sneak') return undefined;
