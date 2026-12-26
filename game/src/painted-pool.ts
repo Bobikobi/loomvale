@@ -411,6 +411,8 @@ interface Box extends BoxTexels {
   under?: Standing;
   /** how often it was filled again for a land that changed (soak): `shown` is the same then, and her shadow's patch over it is made of its texels */
   soaks: number;
+  /** its light left the view: when it comes back, the land under it is compared at once and not in its turn (update) */
+  away?: boolean;
 }
 
 /** Whether box `b` was last laid for light `l`: the same kind at the same place; the one she holds is the same light wherever she goes. */
@@ -608,7 +610,10 @@ export class PaintedPool {
     for (let k = 0; k < n; k++) this.boxFor(k);
     let same = true;
     for (let k = 0; k < n && same; k++) same = holdsLight(this.boxes[k]!, lights[k]!);
-    if (same) return;
+    if (same) {
+      for (let k = n; k < this.boxes.length; k++) this.boxes[k]!.away = true;
+      return;
+    }
     const rest = this.boxes.slice();
     const own = lights.map((l) => {
       const i = rest.findIndex((b) => holdsLight(b, l));
@@ -617,12 +622,21 @@ export class PaintedPool {
     const out = own.map((had, k) => {
       const b = had ?? rest.pop()!;
       const l = lights[k]!;
+      if (!had) {
+        b.away = false;
+        // the land of the light it held says nothing of this one's: it is filled at its laying and asks for no compare before
+        if (b.land) {
+          b.land = undefined;
+          b.shown = '';
+        }
+      }
       b.kind = l.kind;
       b.held = l.held === true;
       b.wx = Math.round(l.x * ART);
       b.wy = Math.round(l.y * ART);
       return b;
     });
+    for (const b of rest) b.away = true;
     this.boxes = [...out, ...rest];
   }
 
@@ -831,6 +845,7 @@ export class PaintedPool {
   private soak(k: number, standing: PoolWorld['standing']): boolean | undefined {
     const b = this.boxes[k];
     const st = standing?.data;
+    if (b) b.away = false;
     if (!b?.land || !st || b.land.st === st) return undefined;
     const c = this.size / 2;
     const { x, y } = b.land;
@@ -893,9 +908,10 @@ export class PaintedPool {
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
       const gain = poolGain(world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? world.noon : undefined);
-      this.soak(k, standing);
+      const looked = this.soak(k, standing) !== undefined;
       this.layBox(k, l, rows[k]!.radius, gain, world.base, world.noon, shades.filter((e) => e.li === k), standing, landOx, landOy);
-      if (spent()) return false;
+      // a compare is done once for each new field, so it may end the frame's work as a fill does
+      if (spent() || (looked && performance.now() - t0 >= ms)) return false;
     }
     return true;
   }
@@ -972,9 +988,18 @@ export class PaintedPool {
     const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
     // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
     this.orderBoxes(lights);
-    // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing
-    let soaked: boolean | undefined;
-    if (faceOn) for (let k = 0; k < lights.length && soaked === undefined; k++) soaked = this.soak(k, world.standing);
+    // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing. A light that comes back into
+    // view is compared in that same frame, or it would be seen with its old land until its turn
+    let soaked = false;
+    let looked = false;
+    if (faceOn) {
+      for (let k = 0; k < lights.length; k++) {
+        if (looked && !this.boxes[k]!.away) continue;
+        const wet = this.soak(k, world.standing);
+        if (wet !== undefined) looked = true;
+        if (wet) soaked = true;
+      }
+    }
     if (key === this.drawn && !soaked) {
       // a frame with nothing to draw makes the box a moment's light will take (`prepare` did, unless the page began at night or more lights came)
       if (!brief && !this.boxes[lights.length]) this.boxFor(lights.length);
