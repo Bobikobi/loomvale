@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CastLayer, type Caster } from '../src/cast-layer';
-import { SUN_TODAY } from '../src/cast';
+import { SUN_TODAY, sunAt } from '../src/cast';
 import { PaintedMount } from '../src/painted';
 
 vi.mock('phaser', () => {
@@ -70,6 +70,7 @@ function shadows(view = VIEW) {
   const area = { x: 0, y: 0, right: 0, bottom: 0, setTo(x: number, y: number, w: number, h: number) { Object.assign(this, { x, y, right: x + w, bottom: y + h }); return this; } };
   const cam = { ...camera(), worldView: { ...view }, scrollX: view.x + view.width / 2 - 480, scrollY: view.y + view.height / 2 - 270, width: view.width * 4, height: view.height * 4 };
   if (view !== VIEW) { cam.scrollX = view.x + view.width / 2 - cam.width / 2; cam.scrollY = view.y + view.height / 2 - cam.height / 2; }
+  const calls: string[] = [];
   const l = Object.create(CastLayer.prototype) as CastLayer & Record<string, unknown>;
   Object.assign(l, {
     scene: { add, textures, cameras: { main: cam, cameras: [cam] } }, casters: [caster], sun: SUN_TODAY, density: DENSITY, densityOf: () => DENSITY, flat: false, multiply: { tint: 0xffffff, blur: 1.8 },
@@ -81,9 +82,9 @@ function shadows(view = VIEW) {
     paint() {},
   });
   return {
-    why: () => JSON.stringify({ owns: (l.owns as Map<unknown, unknown>).size, made: l.ownMade, counters: l.counters, cam: { ...cam, worldView: undefined }, at: [image.x, image.y], shear: l.shadowsSun, shadows: (l.shadows as Map<unknown, unknown>).size, area: { ...area } }),
+    why: () => JSON.stringify({ calls, owns: (l.owns as Map<unknown, unknown>).size, made: l.ownMade, counters: l.counters, cam: { ...cam, worldView: undefined }, at: [image.x, image.y], shear: l.shadowsSun, shadows: (l.shadows as Map<unknown, unknown>).size, area: { ...area } }),
     made, sends, image, images,
-    at: (minute: number, x: number, y: number) => { image.x = x; image.y = y; l.update(minute, cam.worldView as never); },
+    at: (minute: number, x: number, y: number) => { image.x = x; image.y = y; calls.push(`m${minute} up${String(sunAt(SUN_TODAY, minute).up)} upd${String(l.update === CastLayer.prototype.update)}`); l.update(minute, cam.worldView as never); calls.push('done'); },
     /** the own shadow's box in the world, as it was last laid */
     box: (): Box => { const i = images[0]!; return { x: i.x, y: i.y, w: i.width * i.scale, h: i.height * i.scale }; },
   };
