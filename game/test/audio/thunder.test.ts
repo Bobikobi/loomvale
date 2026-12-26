@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
 
 import { NEAREST, nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
-import { PACE, pickTake, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
+import { BLOW_NEAR, BLOW_TOP, PACE, pickTake, RAIN_UNDER, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
 
 const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, leadMs: distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0, pan: 0.3 });
 const row = (file: string, weight: ThunderTake['weight'], lead?: number): ThunderTake => ({ file, weight, gain: 1, lead });
@@ -93,7 +93,7 @@ test('the farther a strike, the quieter and duller, and its own seed sets its pa
 });
 
 /** A context whose every node keeps what it was given; the sources started are the thunders heard. */
-function stage(answer: (file: string) => boolean = () => true, takes = [row('n', { close: 1 }), row('f', { close: 1 })]) {
+function stage(answer: (file: string) => boolean = () => true, takes = [row('n', { close: 1 }), row('f', { close: 1 })], rain?: AudioParam) {
   const started: { buffer: unknown; at: number; playbackRate: { value: number }; stop: ReturnType<typeof vi.fn> }[] = [];
   const node = () => ({ connect: (to: unknown) => to, disconnect: vi.fn(), frequency: { value: 0 }, gain: { value: 0, setTargetAtTime: vi.fn() }, pan: { value: 0 }, playbackRate: { value: 1 } });
   const context = {
@@ -103,7 +103,7 @@ function stage(answer: (file: string) => boolean = () => true, takes = [row('n',
     decodeAudioData: (name: unknown) => Promise.resolve({ name, duration: 12 }),
   };
   const fetcher = vi.fn((file: string) => Promise.resolve({ ok: answer(file), status: 404, arrayBuffer: () => Promise.resolve(file) }));
-  const sound = new ThunderSound(context as unknown as BaseAudioContext, {} as AudioNode, fetcher as unknown as typeof fetch, takes);
+  const sound = new ThunderSound(context as unknown as BaseAudioContext, {} as AudioNode, fetcher as unknown as typeof fetch, takes, rain);
   return { started, context, fetcher, sound };
 }
 const settled = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
@@ -164,6 +164,48 @@ test('a thunder still on its way does not come once the storm is left, and one t
   const stops = started.map((s) => s.stop.mock.calls.length);
   sound.drop();
   expect(started.map((s, i) => s.stop.mock.calls.length - stops[i]!)).toEqual([0, 1]);
+});
+
+test('the rain gives way under a near blow, by how near it is, and comes back slowly', async () => {
+  const moves: [number, number, number][] = [];
+  const cancelled: number[] = [];
+  const rain = { setTargetAtTime: (...move: [number, number, number]) => { moves.push(move); }, cancelScheduledValues: (at: number) => { cancelled.push(at); } };
+  const { context, sound } = stage(undefined, [row('tear', { nearest: 1 }, 1.3), row('n', { close: 1 }), row('m', { near: 1 }), row('f', { far: 1 })], rain as unknown as AudioParam);
+  sound.near();
+  await settled();
+  context.currentTime = 100;
+  sound.strike(strike(54));
+  // with the blow and not with the crackle before it
+  const blow = 100 + 1.3 + 54 / 343;
+  expect(moves).toHaveLength(2);
+  expect(moves[0]![0]).toBeCloseTo(RAIN_UNDER.left);
+  expect(moves[0]![1]).toBeGreaterThanOrEqual(blow - 0.001);
+  expect(moves[0]![1]).toBeLessThan(blow + 0.2);
+  // nearly all the way down within a tenth of a second, and back over two to three
+  expect(Math.exp(-0.1 / moves[0]![2])).toBeLessThan(0.05);
+  expect(moves[1]).toEqual([1, moves[0]![1] + RAIN_UNDER.hold, RAIN_UNDER.back]);
+  expect(3 * RAIN_UNDER.back).toBeGreaterThanOrEqual(2);
+  expect(3 * RAIN_UNDER.back).toBeLessThanOrEqual(3);
+  // from 800 m on the rain does not move
+  sound.strike(strike(BLOW_NEAR.gone));
+  sound.strike(strike(2_000));
+  expect(moves).toHaveLength(2);
+  // a thunder that never comes leaves the rain as it was
+  sound.strike(strike(700));
+  sound.drop();
+  expect(cancelled).toEqual([100]);
+  expect(moves.at(-1)).toEqual([1, 100, RAIN_UNDER.back]);
+});
+
+test('the nearer the blow, the louder it is and the less rain is left under it', () => {
+  const shapes = [50, 150, 300, 500, 700, 800, 1_500].map((m) => thunderShape(strike(m)));
+  shapes.forEach((shape, i) => {
+    if (i === 0) return;
+    expect(shape.level).toBeLessThanOrEqual(shapes[i - 1]!.level);
+    expect(shape.rain).toBeGreaterThanOrEqual(shapes[i - 1]!.rain);
+  });
+  expect(shapes[0]!.level / shapes[5]!.level).toBeGreaterThan(BLOW_TOP);
+  expect(shapes.map(({ rain }) => rain).filter((left) => left === 1)).toHaveLength(2);
 });
 
 test('every take has its file, small, and its licence line', () => {

@@ -18,7 +18,7 @@ export interface ThunderTake {
   file: string;
   /** How often a strike of each reach draws it, against the other takes of that reach; a reach not named never does, while it has another. */
   weight: Partial<Record<ThunderReach, number>>;
-  /** Its own level, so the takes of a reach strike equally hard: the loudest tenth of a second of the file, brought to -11.5 dB (nearest), -15 (close), -16 (near) and -18 (far). */
+  /** Its own level, so the takes of a reach strike equally hard: the loudest tenth of a second of the file, brought to -11.5 dB (nearest), -15 (close), -16 (near) and -18 (far); close-2 and close-3, whose blows have the tallest spikes, 1 and 2 dB lower, so none clips at `BLOW_TOP`. */
   gain: number;
   /** How long it crackles before its blow, s: the blow comes when the sound of the strike does, and the crackle leads up to it. */
   lead?: number;
@@ -28,8 +28,8 @@ export interface ThunderTake {
 export const THUNDER_TAKES: readonly ThunderTake[] = [
   { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.61, lead: 1.3 },
   { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.69 },
-  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.98 },
-  { file: 'sounds/thunder-close-3.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1.17 },
+  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.88 },
+  { file: 'sounds/thunder-close-3.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.9 },
   { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 0.97 },
   { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 0.68 },
   { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 1.05 },
@@ -41,6 +41,12 @@ export const THUNDER_TOP = 2.5;
 export const FAR_SHARE = 0.55;
 /** The highs the air leaves of the farthest strike and of the nearest, Hz: a near take that stands in for a far one rolls low. */
 export const AIR_CUTOFF = [900, 14_000] as const;
+/** A blow this near is far louder than any rain: up to `whole` metres all of it holds, from `gone` on nothing does. */
+export const BLOW_NEAR = { whole: 150, gone: 800 } as const;
+/** How many times louder the nearest blow is than its take beside the others (6 dB). */
+export const BLOW_TOP = 2;
+/** The rain under the nearest blow: the share of it left (-9 dB), how fast it gives way, how long it stays down, and how slowly it comes back (time constants, s), so nobody hears it pump. */
+export const RAIN_UNDER = { left: 0.355, fall: 0.03, hold: 0.7, back: 0.8 } as const;
 /** How far a take's pace may wander (its pitch and its length together), and the share of it after which its roll dies away. */
 export const PACE = [0.88, 1.12] as const;
 export const ROLL_SHARE = [0.6, 1] as const;
@@ -62,13 +68,14 @@ export function pickTake<T extends Pick<ThunderTake, 'weight'>>(strike: ThunderS
   return choices.find((take) => (left -= weigh(take)) < 0) ?? choices.at(-1);
 }
 
-/** How a strike shapes its take: the level and the highs left (Hz) by its distance, the pace and the length of the roll by its own seed. */
-export function thunderShape(strike: ThunderStrike): { level: number; cutoff: number; rate: number; roll: number } {
+/** How a strike shapes its take: the level, the highs left (Hz) and the share of the rain left under its blow by its distance, the pace and the length of the roll by its own seed. */
+export function thunderShape(strike: ThunderStrike): { level: number; cutoff: number; rate: number; roll: number; rain: number } {
   const near = falloff(strike.distanceMetres, ...STRIKE_DISTANCE);
   const draw = seeded(strike.seed ^ 0x3fd158b5);
   const within = ([from, to]: readonly [number, number]) => from + draw() * (to - from);
   const [dull, bright] = AIR_CUTOFF;
-  return { level: THUNDER_TOP * (FAR_SHARE + (1 - FAR_SHARE) * near), cutoff: dull * (bright / dull) ** near, rate: within(PACE), roll: within(ROLL_SHARE) };
+  const blow = falloff(strike.distanceMetres, BLOW_NEAR.whole, BLOW_NEAR.gone);
+  return { level: THUNDER_TOP * (FAR_SHARE + (1 - FAR_SHARE) * near) * BLOW_TOP ** blow, rain: RAIN_UNDER.left ** blow, cutoff: dull * (bright / dull) ** near, rate: within(PACE), roll: within(ROLL_SHARE) };
 }
 
 interface Loaded extends ThunderTake {
@@ -81,11 +88,13 @@ export class ThunderSound {
   private readonly waiting = new Map<AudioBufferSourceNode, number>();
   private heard: readonly Loaded[] = [];
 
+  /** `rain`: the level of the way the rain takes, which gives way under a near blow. */
   constructor(
     private readonly context: BaseAudioContext,
     private readonly destination: AudioNode,
     private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
     private readonly takes: readonly ThunderTake[] = THUNDER_TAKES,
+    private readonly rain?: AudioParam,
   ) {}
 
   /** A storm is charged: asks once for every file, and after a while again for one that would not come. */
@@ -109,7 +118,7 @@ export class ThunderSound {
     const take = pickTake(strike, this.loaded, this.heard);
     if (!take) return;
     this.heard = [take, ...this.heard].slice(0, REST);
-    const { level, cutoff, rate, roll } = thunderShape(strike);
+    const { level, cutoff, rate, roll, rain } = thunderShape(strike);
     const source = this.context.createBufferSource();
     const air = this.context.createBiquadFilter();
     const gain = this.context.createGain();
@@ -125,18 +134,25 @@ export class ThunderSound {
       this.waiting.delete(source);
       for (const node of [source, air, gain, pan]) node.disconnect();
     };
-    const at = this.context.currentTime + Math.max(0, (strike.leadMs + thunderDelayMs(strike.distanceMetres)) / 1_000 - (take.lead ?? 0) / rate);
+    const crackle = (take.lead ?? 0) / rate;
+    const at = this.context.currentTime + Math.max(0, (strike.leadMs + thunderDelayMs(strike.distanceMetres)) / 1_000 - crackle);
     const fade = at + roll * take.buffer.duration / rate;
     gain.gain.setTargetAtTime(0, fade, ROLL_FADE);
     this.waiting.set(source, at);
     source.start(at);
     source.stop(fade + ROLL_FADE * 6);
+    if (rain < 1) {
+      this.rain?.setTargetAtTime(rain, at + crackle, RAIN_UNDER.fall);
+      this.rain?.setTargetAtTime(1, at + crackle + RAIN_UNDER.hold, RAIN_UNDER.back);
+    }
   }
 
-  /** The storm is left (a reset, a mute): a thunder still on its way does not come. */
+  /** The storm is left (a reset, a mute): a thunder still on its way does not come, and the rain does not give way to it. */
   drop(): void {
     const now = this.context.currentTime;
     for (const [source, at] of this.waiting) if (at > now) source.stop();
     this.waiting.clear();
+    this.rain?.cancelScheduledValues(now);
+    this.rain?.setTargetAtTime(1, now, RAIN_UNDER.back);
   }
 }

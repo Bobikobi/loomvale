@@ -50,6 +50,8 @@ export class NaturePlayer {
   private readonly frogVoices: GainNode;
   private readonly hush = new NightHush();
   private hushed = { frogs: false, wolf: false };
+  /** the way the rain takes into the mix, and into a house: it gives way under a near blow (thunder.ts) */
+  readonly rainWay: GainNode;
   private readonly thunder: GainNode;
   /** the walls between the thunder and a player inside a house: open to the top outside */
   private readonly thunderWalls: BiquadFilterNode;
@@ -68,7 +70,7 @@ export class NaturePlayer {
   private thunderSheltered: boolean | undefined;
   private active = false;
 
-  /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one. */
+  /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one, and the rain's. */
   constructor(private readonly context: AudioContext, destination: AudioNode, calls: AudioNode = destination) {
     this.outdoors = context.createGain();
     this.thunder = context.createGain();
@@ -84,7 +86,9 @@ export class NaturePlayer {
     this.thunderWalls.type = 'lowpass';
     this.thunderWalls.frequency.value = context.sampleRate / 2;
     this.thunder.connect(this.thunderWalls).connect(destination);
-    this.thunderTakes = new ThunderSound(context, this.thunder);
+    this.rainWay = context.createGain();
+    this.rainWay.connect(calls);
+    this.thunderTakes = new ThunderSound(context, this.thunder, undefined, undefined, this.rainWay.gain);
   }
 
   update(frame: NatureFrame | undefined, rain: number, wind: number, sheltered: boolean): void {
