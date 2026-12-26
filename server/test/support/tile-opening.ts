@@ -11,11 +11,12 @@ import { LocalPhone } from './phone.js';
 const STONE = 'core/stone';
 const SIDES: readonly Tile[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-/** The world given, with what the script uses in the human's first outfit: an opening may hold only what its own steps gave it. */
+/** The world given, with what the script uses in the human's first outfit (an opening may hold only what its own steps gave it), the stones cut small so the bag takes them all. */
 export function outfitted(world: Bundle): Bundle {
   const races = structuredClone(world.races);
-  races['core/human']!.outfit = [{ item: STONE, qty: 4 }, { item: 'core/snare', qty: 1 }, ...world.camps['core/campfire']!.inputs];
-  return { ...world, races, tag: `${world.tag}+outfitted` };
+  races['core/human']!.outfit = [...world.camps['core/campfire']!.inputs, { item: STONE, qty: 4 }, { item: 'core/snare', qty: 1 }];
+  const items = { ...world.items, [STONE]: { ...world.items[STONE]!, size: [1, 1] as [number, number] } };
+  return { ...world, races, items, tag: `${world.tag}+outfitted` };
 }
 
 /** A key that wakes on the west bank, where the script's places are. */
@@ -24,11 +25,15 @@ export function westBankKey(world: Bundle): { number: number; seed: Seed } {
   return { number, seed: widenSeed(number) };
 }
 
+/** The last answer of `tried`, for the message of a script that finds no place. */
+let refused = '';
+
 /** Whether the phone's own kernel would take this step from `at`, now, and what it would tell. */
 function tried(phone: LocalPhone, at: Tile, action: Action) {
   const state = structuredClone(phone.state);
   state.player.at = [at[0], at[1]];
   const result = step(phone.bundle, state, action, Math.max(state.tick, state.player.busyUntil));
+  if (!result.ok) refused = result.error;
   return result.ok ? result.events : undefined;
 }
 
@@ -54,7 +59,7 @@ async function actFrom(phone: LocalPhone, make: (at: Tile) => Action[], wanted: 
       return action;
     }
   }
-  throw new Error(`No tile near ${px},${py} for ${JSON.stringify(make([px, py])[0])}.`);
+  throw new Error(`No tile near ${px},${py} for ${JSON.stringify(make([px, py])[0])}: ${refused}`);
 }
 
 /** Take small game with a thrown stone: the first spot in reach of any tile near by. */
