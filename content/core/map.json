@@ -1370,6 +1370,7 @@
         "x": 22,
         "y": 6
       },
+      { "id": "core/rig-pit-heath", "sprite": "core/base-kit:props/hazard_pit", "x": 31, "y": 24, "w": 1, "h": 1, "solid": false },
       {
         "id": "core/doorstep-pit",
         "sprite": "core/base-kit:props/hazard_pit",
@@ -1511,24 +1512,6 @@
         "id": "core/knight",
         "x": 19,
         "y": 12
-      },
-      {
-        "sprite": "core/base-kit:props/lantern_post_stone",
-        "w": 1,
-        "h": 1,
-        "solid": false,
-        "id": "core/arch-bowl-west",
-        "x": 21,
-        "y": 11
-      },
-      {
-        "sprite": "core/base-kit:props/lantern_post_stone_b",
-        "w": 1,
-        "h": 1,
-        "solid": false,
-        "id": "core/arch-bowl-east",
-        "x": 22,
-        "y": 11
       },
       {
         "sprite": "core/base-kit:props/town_fire_low_cold",
