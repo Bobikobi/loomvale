@@ -103,7 +103,7 @@ describe('step-slip: a planted foot against the step', () => {
   });
 
   test('a missing or foreign input fails and says which', () => {
-    const line = (inputs: Parameters<typeof checkSteps>[0], meta = {}): Check => checkSteps(inputs, { meta }).find((c) => c.id === 'step-slip')!;
+    const line = (inputs: Parameters<typeof checkSteps>[0], meta = {}): Check => checkSteps(inputs, { meta: { steps_per_cycle: 2, ...meta } }).find((c) => c.id === 'step-slip')!;
     const log = JSON.stringify({ rows: take() });
     expect(line({})).toMatchObject({ pass: false, value: expect.stringContaining('no --sheet') });
     expect(line({ sheet: run })).toMatchObject({ pass: false, value: expect.stringContaining('no --steps') });
