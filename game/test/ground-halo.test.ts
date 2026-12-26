@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { HALO, haloBand, haloStrength, mistSeen, nearness } = await import('../src/ground-halo');
+const { HALO, coverPoints, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 
 const N = 31;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
@@ -20,6 +20,10 @@ describe('the band', () => {
     for (let x = 19; x <= 26; x++) expect(at15(x)).toBeLessThan(at15(x - 1));
     expect(at15(26)).toBeGreaterThan(0);
     expect(at15(27)).toBe(0);
+  });
+
+  test('it is empty on the thing itself', () => {
+    expect([at15(15), at15(17), band[13 * N + 13]]).toEqual([0, 0, 0]);
   });
 
   test('it follows the outline on every side and is no disc', () => {
@@ -60,5 +64,22 @@ describe('the strength', () => {
     expect(haloStrength(at(2.9), her, sky(), at(1))).toBe(1);
     expect(haloStrength(at(1), her, sky(), at(2.9))).toBe(1);
     expect(haloStrength(at(2.9), her, sky(), at(3))).toBeLessThan(0.1);
+  });
+});
+
+describe('behind a tree', () => {
+  test('the halo shows through the leaves only when she is close, and never whole', () => {
+    expect(throughShare(1)).toBe(HALO.through);
+    expect(HALO.through).toBeLessThan(1);
+    expect(throughShare(HALO.full + HALO.leaves)).toBe(0);
+    expect(throughShare(3.5)).toBe(0);
+    expect(howFar(at(2.9), her, at(1))).toBeCloseTo(1, 5);
+  });
+
+  test('the tree is asked about the middle of the picture', () => {
+    const pts = coverPoints(100, 50, 20, 8);
+    expect(pts).toHaveLength(15);
+    expect([Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))]).toEqual([94, 106]);
+    expect([Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]).toEqual([48, 52]);
   });
 });

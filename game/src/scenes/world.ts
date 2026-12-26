@@ -75,7 +75,7 @@ import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
 import { catchTorch, lainOf } from '../lain';
-import { GroundHalos, type HaloThing } from '../ground-halo';
+import { GroundHalos, type HaloThing, coverPoints } from '../ground-halo';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -2494,6 +2494,9 @@ export class WorldScene extends Phaser.Scene {
   private buildNodes(): void {
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
+    // the trial's stills alone: `haloat=x,y` lays the bank's axe on another tile, where a crown hides it
+    const [ax, ay] = (new URLSearchParams(window.location.search).get('haloat') ?? '').split(',').map(Number);
+    if (this.halos && ax && ay) this.b.instances['core/bank-axe'] = { ...this.b.instances['core/bank-axe']!, x: ax, y: ay };
     for (const [id, inst] of Object.entries(this.b.instances)) {
       const cx = inst.x * T + T / 2;
       const bottom = (inst.y + 1) * T;
@@ -5799,6 +5802,11 @@ export class WorldScene extends Phaser.Scene {
       night: this.night,
       mist: painted.mistOn,
       levelAt: (x, y) => poolLevelAt(x, y, held, this.night, POOL_ART),
+      cover: (image) => {
+        // the kit's trees are what an axe fells
+        const trees = [...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : []));
+        return painted.treeOver(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, trees);
+      },
     });
   }
 

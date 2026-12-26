@@ -1,7 +1,8 @@
 /**
  * The halo of a thing that lies on the ground (the owner, 26.12; behind `?groundthings=` as lain.ts is): one soft band that hugs the thing's own outline, in the colour of its
  * rarity (`--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
- * covers or darkens the thing (a tree, a wall, a bank of mist, the night) does the same to it, and it is no lamp in the light map. One white picture a thing's picture and size,
+ * covers or darkens the thing (a tree, a wall, a bank of mist, the night) does the same to it, and it is no lamp in the light map. One exception (the owner, 26.12): where a tree's
+ * crown or trunk hides the thing and she is close, the halo alone shows through the leaves, soft, and the thing stays behind them. One white picture a thing's picture and size,
  * baked from its own silhouette when she first comes near (one a frame at most); the rarity is its tint alone.
  */
 import type * as Phaser from 'phaser';
@@ -12,9 +13,10 @@ import { ART_PX } from './walking';
 
 /**
  * `wide`: the band, art px. `alpha`: at the outline, at its strongest. `full` and `gone`: tiles from her, centre to centre; the key takes a thing from any of the eight tiles round
- * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night.
+ * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night. `through`: the share of the halo that shows through a tree's leaves,
+ * whole up to `full` and gone `leaves` tiles past it.
  */
-export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25 } as const;
+export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5 } as const;
 
 /** frames before the first picture is baked: the waking's own frames are full */
 const WAKING = 30;
@@ -45,6 +47,8 @@ export interface HaloSky {
   mist: boolean;
   /** how much the light she holds lights a point (world px), 0 to 1 */
   levelAt(x: number, y: number): number;
+  /** the depth of the tree's crown or trunk that hides a thing, asked once when its halo is laid; undefined where none does */
+  cover?(image: Phaser.GameObjects.Image): number | undefined;
 }
 
 const smooth = (from: number, to: number, v: number): number => {
@@ -64,12 +68,25 @@ export function mistSeen(dx: number, dy: number): number {
   return 1 - smooth(MIST_CLEAR, MIST.hole.to, away);
 }
 
+/** How far she is from a thing, tiles: from where it is drawn, or from where the key takes it when that is nearer. */
+export function howFar(thing: Spot, her: Spot, reach?: Spot): number {
+  const to = Math.hypot(thing.x - her.x, thing.y - her.y);
+  return reach ? Math.min(to, Math.hypot(reach.x - her.x, reach.y - her.y)) : to;
+}
+
+/** How much of the halo shows through leaves that hide its thing, at `tiles` from her: soft when she is close, none from a little farther on. */
+export const throughShare = (tiles: number): number => HALO.through * (1 - smooth(HALO.full, HALO.full + HALO.leaves, tiles));
+
+/** The points asked whether a tree hides a thing: three rows of five over the middle of its picture, world px. */
+export function coverPoints(x: number, y: number, w: number, h: number): [number, number][] {
+  return [-0.25, 0, 0.25].flatMap((down) => [-0.3, -0.15, 0, 0.15, 0.3].map((across): [number, number] => [x + across * w, y + down * h]));
+}
+
 /** How much of the halo shows, 0 to 1: nearness, times what she can see of the thing through the mist and in the dark. */
 export function haloStrength(thing: Spot, her: Spot, sky: HaloSky, reach?: Spot): number {
   const dx = thing.x - her.x;
   const dy = thing.y - her.y;
-  const to = Math.hypot(dx, dy);
-  const near = nearness(reach ? Math.min(to, Math.hypot(reach.x - her.x, reach.y - her.y)) : to);
+  const near = nearness(howFar(thing, her, reach));
   if (near === 0) return 0;
   const clear = sky.mist ? mistSeen(dx, dy) : 1;
   if (clear === 0) return 0;
@@ -78,7 +95,7 @@ export function haloStrength(thing: Spot, her: Spot, sky: HaloSky, reach?: Spot)
 }
 
 /**
- * The band round a silhouette, alpha 0 to 255 a texel: whole on the thing and against its outline, falling to nothing `wide` texels out. Distances are a two-pass chamfer's
+ * The band round a silhouette, alpha 0 to 255 a texel: empty on the thing itself (so a halo seen through leaves shows no thing), whole against its outline, falling to nothing `wide` texels out. Distances are a two-pass chamfer's
  * (1 straight, the root of 2 across).
  */
 export function haloBand(solid: Uint8Array, w: number, h: number, wide: number): Uint8ClampedArray {
@@ -117,14 +134,21 @@ export function haloBand(solid: Uint8Array, w: number, h: number, wide: number):
   const out = new Uint8ClampedArray(solid.length);
   for (let k = 0; k < out.length; k++) {
     const d = dist[k]!;
-    out[k] = d <= 1 ? 255 : d > wide ? 0 : Math.round(255 * ((wide + 1 - d) / wide) ** 1.5);
+    out[k] = d === 0 || d > wide ? 0 : d <= 1 ? 255 : Math.round(255 * ((wide + 1 - d) / wide) ** 1.5);
   }
   return out;
 }
 
-interface Shown {
+interface Layer {
   halo: Phaser.GameObjects.Image;
   alpha: number;
+}
+
+interface Shown {
+  /** under the thing */
+  under: Layer;
+  /** over the tree that hides the thing, where one does */
+  over?: Layer & { depth: number };
   frame: number;
 }
 
@@ -147,33 +171,45 @@ export class GroundHalos {
     this.frames++;
     this.baked = false;
     for (const thing of things) {
-      const { image } = thing;
-      const strength = image.visible && image.alpha > 0 ? haloStrength({ x: image.x / T, y: image.y / T }, her, sky, thing.reach) : 0;
+      const { image, reach } = thing;
+      const at = { x: image.x / T, y: image.y / T };
+      const strength = image.visible && image.alpha > 0 ? haloStrength(at, her, sky, reach) : 0;
       let entry = this.shown.get(image);
-      if (!entry && strength > 0 && !this.baked && this.frames > WAKING) entry = this.lay(thing);
+      if (!entry && strength > 0 && !this.baked && this.frames > WAKING) entry = this.lay(thing, sky);
       if (!entry) continue;
       entry.frame = this.frames;
-      this.show(entry, Math.round(strength * image.alpha * HALO.alpha * 64) / 64, image);
+      const full = strength * image.alpha * HALO.alpha;
+      this.show(entry.under, full, image, image.depth - 0.05);
+      if (entry.over) this.show(entry.over, strength > 0 ? full * throughShare(howFar(at, her, reach)) : 0, image, entry.over.depth);
     }
-    for (const [image, entry] of this.shown) if (entry.frame !== this.frames) this.show(entry, 0, image);
+    for (const [image, entry] of this.shown) {
+      if (entry.frame === this.frames) continue;
+      this.show(entry.under, 0, image, 0);
+      if (entry.over) this.show(entry.over, 0, image, 0);
+    }
   }
 
-  private show(entry: Shown, alpha: number, image: Phaser.GameObjects.Image): void {
-    if (alpha === entry.alpha) return;
-    entry.alpha = alpha;
-    entry.halo.setAlpha(alpha);
-    if (alpha > 0) entry.halo.setPosition(image.x, image.y).setRotation(image.rotation).setDepth(image.depth - 0.05);
+  /** Sets a layer only when its strength has moved by a step that can be seen. */
+  private show(layer: Layer, strength: number, image: Phaser.GameObjects.Image, depth: number): void {
+    const alpha = Math.round(strength * 64) / 64;
+    if (alpha === layer.alpha) return;
+    layer.alpha = alpha;
+    layer.halo.setAlpha(alpha);
+    if (alpha > 0) layer.halo.setPosition(image.x, image.y).setRotation(image.rotation).setDepth(depth);
   }
 
-  private lay({ image, rarity, passing }: HaloThing): Shown | undefined {
+  private lay({ image, rarity, passing }: HaloThing, sky: HaloSky): Shown | undefined {
     const key = this.bake(image);
     if (!key) return undefined;
-    const halo = this.scene.add.image(image.x, image.y, key).setScale(1 / PX).setTint(this.tint(this.forced ?? rarity ?? 'common')).setAlpha(0);
-    const entry = { halo, alpha: 0, frame: this.frames };
+    const tint = this.tint(this.forced ?? rarity ?? 'common');
+    const layer = (): Layer => ({ halo: this.scene.add.image(image.x, image.y, key).setScale(1 / PX).setTint(tint).setAlpha(0), alpha: 0 });
+    const depth = sky.cover?.(image);
+    const entry: Shown = { under: layer(), over: depth === undefined ? undefined : { ...layer(), depth: depth + 0.01 }, frame: this.frames };
     this.shown.set(image, entry);
     if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
     image.once('destroy', () => {
-      halo.destroy();
+      entry.under.halo.destroy();
+      entry.over?.halo.destroy();
       this.shown.delete(image);
       if (!passing) return;
       const left = this.worn.get(key)! - 1;

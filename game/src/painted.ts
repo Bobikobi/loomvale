@@ -6692,6 +6692,39 @@ export class PaintedMount {
     this.meshes.get(spr)?.setDepth(d);
   }
 
+  /**
+   * The depth of the frontmost tree's crown or trunk standing over a thing drawn at `depth`, asked over `pts` (world px): the painting's trees, the woods' and the kit's `kit`.
+   * Undefined where they hide less than a third of the points. Asked once a thing, for the halo that shows through leaves (ground-halo.ts).
+   */
+  treeOver(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[]): number | undefined {
+    const under = new Set<number>();
+    let front = -Infinity;
+    const mark = (k: number, at: number): void => {
+      under.add(k);
+      front = Math.max(front, at);
+    };
+    const box = pointBox(pts);
+    for (const spr of kit) markStanding({ mark: (k: number) => mark(k, spr.depth), marked: () => false }, pts, box, depth, [spr], this.readMask);
+    const woods = this.woods?.sprites ?? [];
+    for (let k = 0; k < this.sprites.length + woods.length; k++) {
+      const o = k < this.sprites.length ? this.spriteObj[k]! : undefined;
+      const s = o ? this.sprites[k]! : woods[k - this.sprites.length]!;
+      if ((o && !ROOTED.has(o.kind)) || !s.visible || s.alpha <= 0 || s.depth <= depth) continue;
+      const [ow, oh] = o ? [o.w, o.h] : this.woods!.sizeOf(s);
+      const left = s.x - s.displayWidth * s.originX;
+      const top = s.y - s.displayHeight * s.originY;
+      if (!boxReaches(box, left, top, ow, oh, ART)) continue;
+      pts.forEach(([px, py], q) => {
+        const across = Math.floor((px - left) * ART);
+        const down = Math.floor((py - top) * ART);
+        if (across < 0 || down < 0 || across >= ow || down >= oh) return;
+        const lx = s.flipX ? ow - 1 - across : across;
+        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) > 0) mark(q, s.depth);
+      });
+    }
+    return under.size * 3 >= pts.length ? front : undefined;
+  }
+
   private stepSeeThrough(delta: number): void {
     this.seeAmount = 0;
     const sprites = this.sprites;
