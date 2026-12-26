@@ -217,7 +217,8 @@ describe('a fire', () => {
 
   test('in a room its rumble is cut twice over, before the iron takes the highs, and the filters go with the voice', async () => {
     const { context, bus, fire } = await burning(ROOM_RUMBLE);
-    // the first voice was made in the open air of the room, the second behind iron
+    // the first voice is an open hearth's, the second a stove's
+    fire.set(0.5);
     fire.set(0);
     fire.set(0.5, 0, 700);
     const chain: FakeNode[] = [];
