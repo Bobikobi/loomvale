@@ -49,16 +49,16 @@ const GREEN = /oak|pine|tree|bush|flower|reed|grass|fern|birch|willow|shrub|plan
 
 /** The things a neighbour's pull draws over her today, most of them at one to four places: a foot's width in a corner between two things. A painted thing is named by its picture's id (painted-pieces.ts), which stays when the land is cut again. */
 const KNOWN: readonly string[] = [
-  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b28877bf0d1e rock', 'af6a9f77d0ff terrace', '5e3810db742d bush', 'b496c80983de bush',
-  'ae7e7be4c14e pine', '8c44c9e53b4e pine', '01836339b7d7 oak', '2a86a1abd523 rock', '088a28a0ac6b oak', 'e01231185d22 rock', 'fe96e6834095 bush',
-  '0a3f1871f1e6 bush', '609ca31b4558 bush', '64f30154408a ruin', 'c094cf6226f7 bush', '631bc3545271 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush', '1171afa2c011 bush',
-  '0dd395507a18 ruin', 'e4d645d38815 pine', '5c9c54b21726 rock', '04bfb7f4c92f rock', '5e6387693c21 pine',
-  '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', 'b6ce350b6188 bush', '811750fa0c6a bush', 'd90244f13228 bush',
-  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
-  '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
+  'core/town-sign-board', 'bf4c46782006 rock', '4a68e83e3149 bush', 'b28877bf0d1e rock', 'b496c80983de bush',
+  '2a86a1abd523 rock', 'e01231185d22 rock', 'fe96e6834095 bush',
+  '64f30154408a ruin', 'c094cf6226f7 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush',
+  '0dd395507a18 ruin', '5c9c54b21726 rock', '04bfb7f4c92f rock',
+  '4ccd47cacfe1 ruin',
+  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
+  'a6b152951221 rock',
 ];
 /** the places in all, of about 166,700 */
-const PLACES = 145;
+const PLACES = 77;
 
 interface Piece { kind: string; x0: number; y0: number; w: number; h: number; fy: number; masspart?: boolean }
 interface Thing {
@@ -327,8 +327,25 @@ test('the row held between the take-off and the landing mends what the feet alon
   expect(now.twice).toEqual([]);
 }, 240_000);
 
+/** Held there by a neighbour the trunk rule does not reach: a rock's drawn line (c9b0, 5345), or a kit oak or plant, whose row is its tile's lower edge and not its drawn foot. */
+const BY_A_NEIGHBOUR: readonly string[] = ['a915e8fd5744 bush', '32abe981eeda bush', 'c9b080a6017e bush', '5345f076efef oak', 'f242fee9197b bush', '9d08d6b4f419 oak'];
+/** the whole land walked with nothing left out, once for the two tests that read it */
+let whole: ReturnType<typeof pulled> | undefined;
+const wholeLand = (): ReturnType<typeof pulled> => (whole ??= pulled(bundle));
+
+/** Close beside a trunk her body can be north of its circle with her soles past its foot; the tree was drawn over her there, as at the small oak at tile 25,15. Up to 4 px past it a second trunk right in front may still hold her. */
+test('beside a painted trunk whoever has their soles past its foot is drawn before the tree', () => {
+  const held = wholeLand().finds.filter((f) => f.own && f.under > 4 && /^[0-9a-f]{12} (oak|pine|snag|bush)$/.test(f.id));
+  const count = new Map<string, number>();
+  for (const f of held) count.set(f.id, (count.get(f.id) ?? 0) + 1);
+  console.log(`behind their own trunk with the soles past its foot: ${held.length} places at ${count.size} things; ${[...count].slice(0, 30).map(([id, n]) => `${id} ${n} ${held.find((f) => f.id === id)!.at}`).join('; ')}`);
+  expect([...count.keys()].filter((id) => !BY_A_NEIGHBOUR.includes(id)), 'behind a tree by its own trunk').toEqual([]);
+  expect(BY_A_NEIGHBOUR.filter((id) => !count.has(id)), 'mended: take the name off the list').toEqual([]);
+  expect(held.length).toBeLessThanOrEqual(20);
+}, 120_000);
+
 test('a neighbour’s foot draws no thing over her but the ones known, and at no more places', () => {
-  const { places, finds } = pulled(bundle);
+  const { places, finds } = wholeLand();
   expect(places).toBeGreaterThan(150_000);
   const others = finds.filter((f) => !f.own);
   const count = new Map<string, number>();
