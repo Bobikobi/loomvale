@@ -979,15 +979,16 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
  * protected kind is never dressed; a grade is a plain good's twin; and no good of the hunt is sold.
  */
 /**
- * A map of a later frame says how a save of the frame before is carried (kernel/src/adapt.ts): by one shift (`moved`) or slot by
- * slot (`remap`), never both, and a remap names each old slot once, by an id that is still a slot today (a slot that left the
- * map carries nothing, so naming it is a mistake to catch here, not a tile lost quietly on the phone).
+ * A map of a later frame says how every earlier save is carried (kernel/src/adapt.ts): the ordered `earlier` steps,
+ * then today's one shift (`moved`) or slot-by-slot carry (`remap`). A remap names each source and target slot once,
+ * and a source id must still be a target in that step (a slot that left the map carries nothing, so naming it is a
+ * mistake to catch here, not a tile lost quietly on the phone).
  */
 export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
   const issues: Issue[] = [];
   const file = origin[b.map.id] ?? 'content';
   const err = (where: string, message: string) => issues.push({ file, where, message, level: 'error' });
-  const { frame, moved, remap } = b.map;
+  const { frame, moved, remap, earlier } = b.map;
   if (moved && remap) err('map.remap', 'a map carries saves by `moved` or by `remap`, not both');
   if ((moved || remap) && (frame ?? 1) <= 1) err(remap ? 'map.remap' : 'map.moved', 'only a map of frame 2 or more carries saves: raise `frame` with it');
   const today = new Set(b.map.slots.map((s) => s.id));
@@ -997,6 +998,72 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
     seen.add(s.id);
     if (!today.has(s.id)) err(`map.remap.slots.${i}.id`, `"${s.id}" is no slot of today's map, so nothing saved in it can be carried`);
   });
+  const now = frame ?? 1;
+  if (now >= 2 || earlier) {
+    if (now >= 2 && !moved && !remap) err('map', `a map of frame ${frame} needs a \`moved\` or \`remap\` step into today's frame`);
+    const frames = new Set<number>();
+    let previous = 1;
+    for (const [i, step] of (earlier ?? []).entries()) {
+      const where = `map.earlier.${i}`;
+      if (step.frame < 2) err(`${where}.frame`, 'an earlier step starts at frame 2, not frame 1');
+      if (step.frame >= now) err(`${where}.frame`, `frame ${step.frame} is not earlier than today's frame ${now}`);
+      if (frames.has(step.frame)) err(`${where}.frame`, `frame ${step.frame} is listed twice: each earlier frame has one step`);
+      else frames.add(step.frame);
+      if (step.frame < previous) err(`${where}.frame`, `earlier steps ascend by frame: ${step.frame} comes after ${previous}`);
+      previous = step.frame;
+
+      if (step.moved && step.remap) err(where, 'an earlier step carries saves by `moved` or by `remap`, not both');
+      else if (!step.moved && !step.remap) err(where, 'an earlier step needs `moved` or `remap` to carry saves');
+
+      if (step.moved && step.slots) err(`${where}.slots`, 'a moved step has no slots: its whole frame shifts together');
+      if (step.remap) {
+        if (!step.slots) err(`${where}.slots`, 'a remap step needs the slots of its own frame as targets');
+        const fromSeen = new Set<string>();
+        step.remap.slots.forEach((slot, n) => {
+          if (fromSeen.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is listed twice in this earlier remap`);
+          fromSeen.add(slot.id);
+        });
+        const targets = new Set<string>();
+        (step.slots ?? []).forEach((slot, n) => {
+          if (targets.has(slot.id)) err(`${where}.slots.${n}.id`, `"${slot.id}" is listed twice in this earlier frame's slots`);
+          targets.add(slot.id);
+        });
+        step.remap.slots.forEach((slot, n) => {
+          if (!targets.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is no slot of frame ${step.frame}, so nothing saved in it can be carried`);
+        });
+        (step.slots ?? []).forEach((slot, n) => {
+          if (slot.x + slot.w > step.width || slot.y + slot.h > step.height) err(`${where}.slots.${n}`, `"${slot.id}" reaches outside frame ${step.frame} (${step.width}x${step.height})`);
+        });
+        // the next remap lists the same ground, moved by the steps between: the two may not disagree. Where only moves follow, today's
+        // slots stand in for it loosely, since a slot may have been given a new place: slots copied from today without the move are caught
+        let n = i + 1;
+        let dx = 0;
+        let dy = 0;
+        while (earlier![n]?.moved) {
+          dx += earlier![n]!.moved!.dx;
+          dy += earlier![n]!.moved!.dy;
+          n++;
+        }
+        const into = earlier![n]?.frame ?? now;
+        const source = earlier![n]?.remap ?? (n === earlier!.length ? remap : undefined);
+        if (n === earlier!.length && moved) {
+          dx += moved.dx;
+          dy += moved.dy;
+          const last = new Map(b.map.slots.map((s) => [s.id, s]));
+          const at = (ox: number, oy: number) => (step.slots ?? []).filter((s) => last.get(s.id)?.x === s.x + ox && last.get(s.id)?.y === s.y + oy).length;
+          if ((dx !== 0 || dy !== 0) && at(0, 0) > at(dx, dy)) err(`${where}.slots`, `these are today's slots, already moved by ${dx},${dy}: give them where they lay in frame ${step.frame}`);
+        }
+        const later = new Map((source?.slots ?? []).map((s) => [s.id, s]));
+        (step.slots ?? []).forEach((slot, k) => {
+          const same = later.get(slot.id);
+          if (into > step.frame && same && (same.x !== slot.x + dx || same.y !== slot.y + dy || same.w !== slot.w || same.h !== slot.h)) {
+            err(`${where}.slots.${k}`, `"${slot.id}" lies elsewhere in the remap into frame ${into}: both name where it lay in frame ${step.frame}`);
+          }
+        });
+      }
+    }
+    for (let n = 2; n < now; n++) if (!frames.has(n)) err('map.earlier', `no earlier step carries saves into frame ${n}`);
+  }
   return issues;
 }
 
