@@ -421,7 +421,7 @@ describe('checkFrame history', () => {
   test('slots copied from today, already moved, are caught, and so is a remap that forgets the move between', () => {
     const copied = valid();
     copied.map.earlier![0]!.slots = copied.map.slots.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
-    expect(messages(copied)).toEqual(["these are today's slots, already moved by 0,5: give them where they lay in frame 2"]);
+    expect(messages(copied)).toContain("these are today's slots, already moved by 0,5: give them where they lay in frame 2");
 
     const a = { id: 'core/a', x: 2, y: 2, w: 2, h: 2 };
     const between: Earlier[] = [

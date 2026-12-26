@@ -1056,7 +1056,7 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
         const later = new Map((source?.slots ?? []).map((s) => [s.id, s]));
         (step.slots ?? []).forEach((slot, k) => {
           const same = later.get(slot.id);
-          if (same && (same.x !== slot.x + dx || same.y !== slot.y + dy || same.w !== slot.w || same.h !== slot.h)) {
+          if (into > step.frame && same && (same.x !== slot.x + dx || same.y !== slot.y + dy || same.w !== slot.w || same.h !== slot.h)) {
             err(`${where}.slots.${k}`, `"${slot.id}" lies elsewhere in the remap into frame ${into}: both name where it lay in frame ${step.frame}`);
           }
         });
