@@ -169,6 +169,23 @@ type BandGL = {
 };
 /** The part of the engine's mask filter the see-through masks reach: the picture it draws the mask into (a texture and a framebuffer it makes on its first draw), and whether it draws it again. */
 type MaskCtl = { _dynamicTexture: Phaser.Textures.DynamicTexture | null; autoUpdate: boolean; needsUpdate: boolean };
+/** The grass masks' filters have `autoUpdate` off and are drawn only when told: when the canvas was sent or its place on the filter moved (`changed`), or when the filter's picture is another one or another size than last seen. A sprite not drawn keeps the flag. */
+function tellMask(ctrl: unknown, changed: boolean): void {
+  const c = ctrl as MaskCtl & { was?: Phaser.Textures.DynamicTexture; wasW?: number; wasH?: number };
+  const t = c._dynamicTexture;
+  if (changed || (c.was && t && (t !== c.was || t.width !== c.wasW || t.height !== c.wasH))) c.needsUpdate = true;
+  if (t) {
+    c.was = t;
+    c.wasW = t.width;
+    c.wasH = t.height;
+  }
+}
+/** Whether two masks' rows are the same picture. */
+function sameRows(a: Int32Array, b: Int32Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let c = 0; c < a.length; c++) if (a[c] !== b[c]) return false;
+  return true;
+}
 /** The see-through masks' textures kept for the next mask of the size: of one size at most what fits SEE_TEX_SIZE_BYTES (and SEE_TEX_MAX, and at least 2), and SEE_TEX_BYTES in all (a crown's bucket is 128 px steps: a 256 x 384 texture is 0.4 MB). A walk drops and takes a dozen small masks in a window, so the cap of a small size is high. */
 const SEE_TEX_MAX = 16;
 const SEE_TEX_SIZE_BYTES = 1024 * 1024;
@@ -1207,7 +1224,7 @@ export class PaintedMount {
   private readonly creatureCuts = new Map<Phaser.GameObjects.Sprite, { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; ctrl: unknown; w: number; h: number; rows: Int32Array }>();
   readonly cutStats = { uploads: 0, frames: 0 };
   private creatureCutN = 0;
-  private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; seat?: string; own: Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>; on: Map<Phaser.GameObjects.Sprite, unknown> };
+  private grassMask?: { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; padX: number; padY: number; w: number; h: number; seat?: string; rows?: Int32Array; own: Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>; on: Map<Phaser.GameObjects.Sprite, unknown> };
   /** how far open the see-through window is now, 0 to 1 (the deepest of the masks): the halo is felt there */
   private seeAmount = 0;
   /** The see-through masks' own textures, parked by size when a mask drops and made ahead at idle: no texture or framebuffer is made, or destroyed, in the walk's frame (a framebuffer made on first use stalled the frame 8 to 38 ms). */
@@ -6924,17 +6941,16 @@ export class PaintedMount {
       return;
     }
     const [ox, oy] = this.origin;
-    this.grassCut((ctx, w, h) => {
+    this.grassCut((w, h) => {
       const sx = p.scaleX * ART;
       const sy = p.scaleY * ART;
       const left = (p.x - ox) * ART - p.originX * w * sx;
       const top = (p.y - oy) * ART - p.originY * h * sy;
-      ctx.fillStyle = '#fff';
       const flip = p.flipX && !GRASSCUT_FLIP_IN_FRAME;
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, w, h, flip);
       const body = e.deep && this.herSheetRead(p) ? this.blades?.maskOf(p.frame) : undefined;
       if (body && body.w === w && body.h === h) cutFoot(rows, body.d, h, left, sx, sy, flip);
-      for (let c = 0; c < w; c++) if (rows[c]! < h) ctx.fillRect(c, rows[c]!, 1, h - rows[c]!);
+      return rows;
     });
   }
 
@@ -7054,6 +7070,7 @@ export class PaintedMount {
         mirrorSafe(s);
         const ctrl = list.addMask(img, true, this.seeCam, 'local');
         const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
+        (ctrl as unknown as MaskCtl).autoUpdate = false;
         this.seeCtlFit(ctrl, s);
         img.setPosition(fw / 2 + padX, fh / 2 + padY);
         m = { img, tex, ctrl, w: fw, h: fh, rows: new Int32Array(fw).fill(-1) };
@@ -7064,8 +7081,8 @@ export class PaintedMount {
       const left = (s.x - ox) * ART - s.originX * fw * sx;
       const top = (s.y - oy) * ART - s.originY * fh * sy;
       const rows = maskRows(e.tips, e.x0, left, sx, top, sy, fw, fh, s.flipX && !GRASSCUT_FLIP_IN_FRAME, e.cap);
-      let same = true;
-      for (let c = 0; c < fw; c++) if (rows[c] !== m.rows[c]) { same = false; break; }
+      const same = sameRows(rows, m.rows);
+      tellMask(m.ctrl, !same);
       if (same) continue;
       m.rows = rows;
       const ctx = m.tex.getContext();
@@ -7078,10 +7095,10 @@ export class PaintedMount {
   }
 
   /**
-   * The grass hides the figure's bottom: an inverted mask in her frame's own pixels, white where the grass hides her (the see-through window's way, on the figure). `fill` paints the white
-   * on the mask's canvas (frame pixels, 0 to w across, 0 to h down); undefined takes the mask off.
+   * The grass hides the figure's bottom: an inverted mask in her frame's own pixels, white where the grass hides her (the see-through window's way, on the figure). `rowsOf` gives, for
+   * each column of the frame, the row the white starts at (h where there is none); the canvas is painted and sent only when a row changes. undefined takes the mask off.
    */
-  grassCut(fill: ((ctx: CanvasRenderingContext2D, w: number, h: number) => void) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
+  grassCut(rowsOf: ((w: number, h: number) => Int32Array) | undefined): { w: number; h: number; padX: number; padY: number } | undefined {
     const w = this.world;
     const p = w.player;
     const sprites = [p, ...this.edge, ...(this.haloCut ? [this.haloCut] : [])];
@@ -7099,7 +7116,7 @@ export class PaintedMount {
       for (const img of m.own.values()) img.destroy();
       this.grassMask = undefined;
     };
-    if (!fill) {
+    if (!rowsOf) {
       drop();
       return undefined;
     }
@@ -7128,6 +7145,7 @@ export class PaintedMount {
       // a trial's deep grass: an edge copy stands off the body, so it wears the cut at the body's place and not at its own (else the lower three show as a dark line along the cut)
       if (deepNow() !== 'off' && this.edge.includes(s)) m.own.set(s, (img = new Phaser.GameObjects.Image(w, 0, 0, 'painted:grasscut')));
       const ctrl = list.addMask(img, true, this.seeCam, 'local');
+      (ctrl as unknown as MaskCtl).autoUpdate = false;
       m.on.set(s, ctrl);
       const [padX, padY] = this.hold.has('nobucket4b') ? [0, 0] : bucketFilter(s);
       this.seeCtlFit(ctrl, s);
@@ -7138,7 +7156,8 @@ export class PaintedMount {
       }
     }
     const seat = `${p.scaleX},${p.scaleY},${p.flipX},${m.own.size}`;
-    if (m.seat !== seat) {
+    const moved = m.seat !== seat;
+    if (moved) {
       m.seat = seat;
       // whole frame px, and up where it does not come out whole: a copy may end a part of a px over the cut, never under it
       for (const [s, img] of m.own) {
@@ -7146,10 +7165,17 @@ export class PaintedMount {
         img.setPosition(m.w / 2 + m.padX - Math.round(ox / p.scaleX) * (p.flipX ? -1 : 1), m.h / 2 + m.padY + Math.floor(-oy / p.scaleY));
       }
     }
-    const ctx = m.tex.getContext();
-    ctx.clearRect(0, 0, m.w, m.h);
-    fill(ctx, m.w, m.h);
-    m.tex.refresh();
+    const rows = rowsOf(m.w, m.h);
+    const sent = !m.rows || !sameRows(rows, m.rows);
+    if (sent) {
+      m.rows = rows;
+      const ctx = m.tex.getContext();
+      ctx.clearRect(0, 0, m.w, m.h);
+      ctx.fillStyle = '#fff';
+      for (let c = 0; c < m.w; c++) if (rows[c]! < m.h) ctx.fillRect(c, rows[c]!, 1, m.h - rows[c]!);
+      m.tex.refresh();
+    }
+    for (const ctrl of m.on.values()) tellMask(ctrl, sent || moved);
     return { w: m.w, h: m.h, padX: m.padX, padY: m.padY };
   }
 

@@ -142,6 +142,20 @@ function cardCanvas(scene: Phaser.Scene, key: string, w: number, h: number): Pha
   return tex;
 }
 
+/**
+ * A picture painted once and not touched again, on a canvas that lives on the graphics card (cardCanvas): painted first and added as an image, so it is sent once. A canvas texture
+ * would read it back as it is added and send it again on refresh.
+ */
+function cardPicture(scene: Phaser.Scene, key: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): void {
+  const el = document.createElement('canvas');
+  el.width = w;
+  el.height = h;
+  paint(el.getContext('2d')!);
+  const tex = scene.textures.addImage(key, el as unknown as HTMLImageElement);
+  if (!tex) throw new Error(`cast: the texture ${key} exists`);
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
 /** One caster's shadow as this frame lays it: which layer, the shadow's runs, and where its feet stand on the layer. */
 interface Draw {
   layer: CastLayerName;
@@ -647,15 +661,13 @@ export class CastLayer {
         return;
       }
       this.dropTexture(key);
-      const tex = cardCanvas(this.scene, key, box.w + 2 * pad, box.h + 2 * pad);
-      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      const ctx = tex.getContext();
-      if (this.multiply) this.paintBands(ctx, [{ x: pad - box.x, y: pad - box.y, shadow }], box.w + 2 * pad, box.h + 2 * pad, this.multiply.blur);
-      else {
-        ctx.fillStyle = INK;
-        for (const span of shadow.spans) ctx.fillRect(span.x - box.x, span.y - box.y, span.w, 1);
-      }
-      tex.refresh();
+      cardPicture(this.scene, key, box.w + 2 * pad, box.h + 2 * pad, (ctx) => {
+        if (this.multiply) this.paintBands(ctx, [{ x: pad - box.x, y: pad - box.y, shadow }], box.w + 2 * pad, box.h + 2 * pad, this.multiply.blur);
+        else {
+          ctx.fillStyle = INK;
+          for (const span of shadow.spans) ctx.fillRect(span.x - box.x, span.y - box.y, span.w, 1);
+        }
+      });
       corner = { x: box.x - pad, y: box.y - pad };
       this.ownTex.set(key, corner);
       this.ownMade++;

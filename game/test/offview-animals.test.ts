@@ -28,7 +28,7 @@ const frame = (name: string) => ({ name, cutWidth: W, cutHeight: H, cutX: 0, cut
 /** A cast layer with one walking sparrow, and what was made for it. */
 function shadows(view = VIEW) {
   const made: { key: string; painted: boolean }[] = [];
-  const sends = { add: 0, refresh: 0 };
+  const sends = { add: 0 };
   vi.stubGlobal('document', {
     createElement: () => {
       let painted = false;
@@ -57,11 +57,11 @@ function shadows(view = VIEW) {
   const textures = {
     exists: () => false,
     remove() {},
-    addCanvas: (key: string, el: { width: number; height: number; painted: boolean; getContext: () => unknown }) => {
+    addImage: (key: string, el: { width: number; height: number; painted: boolean }) => {
       sends.add++;
       made.push({ key, painted: el.painted });
       sizes.set(key, { width: el.width, height: el.height });
-      return { setFilter() {}, getContext: el.getContext, refresh: () => { sends.refresh++; } };
+      return { setFilter() {} };
     },
   };
   const image = { visible: true, alpha: 1, x: 120, y: 70, originX: 0.5, originY: 1, displayWidth: W / DENSITY, displayHeight: H / DENSITY, flipX: false, texture: { key: 'core/base-kit:creatures/sparrow_hop', get: () => frame('1'), has: () => false }, frame: frame('1'), getData: () => undefined };
