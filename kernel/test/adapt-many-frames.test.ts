@@ -215,7 +215,7 @@ describe('a save crosses the shipped remap and the next moved frame', () => {
 
 function threeFrameCase(order: 'remap-moved-moved' | 'moved-remap-moved'): {
   first: Bundle;
-  frames: Bundle[];
+  frames: [Bundle, Bundle, Bundle];
   combined: Bundle;
   sourceSpots: Spot[];
   tiles: Tile[];
