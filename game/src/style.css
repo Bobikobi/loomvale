@@ -2664,8 +2664,33 @@ body {
 }
 
 .whisper,
-.fight-word {
+.fight-word,
+.gain-float {
   font-size: 16px;
+}
+
+/* one unit of work: the item's picture and "+1" rise from the thing worked (gain-float.ts) */
+.gain-float {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  line-height: 1;
+  color: var(--paper);
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.gain-float[hidden] {
+  display: none;
+}
+
+/* words the page shows in a picture elsewhere, kept for a screen reader */
+.toast .said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .fight-word {

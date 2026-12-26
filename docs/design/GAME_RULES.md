@@ -137,10 +137,12 @@ and G10 are the ones `pnpm check` can test today (section 8).
   sound, a number. A reward lands with a beat: the jingle, the item's name,
   where it went.
 - **G14 Two lines, one box.** At most two lines per box, one box per beat, no
-  box in the middle of a timed action. A training action's gain toast is one such
-  box: the item, then the profession and the seconds of work the kernel gave it
-  ("Woodcutting +1"). Progress is told there and in the profession bar, never as a
-  number floating over the work.
+  box in the middle of a timed action. What work yields is shown at the work: at
+  each unit the item's own picture and "+1" rise from the thing worked and fade,
+  one float a unit, the same for wood, stone, plants, fish and a dig (the owner,
+  23.12; DECISIONS 2026-12-23). The band then says only what the work taught, the
+  profession and the seconds the kernel gave it ("Woodcutting +1"). Experience is
+  told there and in the profession bar, and never floats over the work.
 - **G15 Work has no timing, no grade and no miss.** One rule for every work
   action (a gather, a dig, a felling, a quarrying, a cast): a click starts it, a
   repeating animation plays, and the kernel gives one unit at the end of each

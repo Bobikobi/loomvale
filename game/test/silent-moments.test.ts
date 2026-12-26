@@ -92,6 +92,8 @@ test('a bite sounds once as the float dips, before the plop, and again on a new 
     b: { instances: { pool: { x: 1, y: 1 } } },
     time: { now: 0 },
     fishing: { phase: vi.fn() },
+    gains: { begin: vi.fn() },
+    gainAt: vi.fn(),
     ready: () => true,
     playMoment: vi.fn(),
     workFrame: vi.fn(),

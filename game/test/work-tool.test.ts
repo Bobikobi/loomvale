@@ -177,7 +177,7 @@ async function quarry() {
     b: fixture, session: s, auto: null, figure: new ClipPlayer(), body: { moving: false }, player: body, time,
     children: { list: children },
     signBoards: new SignBoards(), coverNear: new Map(), coverMade: new WeakMap(), coverCounts: { calls: 0, made: 0, kept: 0, checked: 0, wrong: 0, relists: 0, scanned: 0, nearRead: 0, same: 0, sameKey: 0, listed: 0, touched: 0, checkedNear: 0 }, nearRecs: new WeakMap(), gatherNo: 0, inGather: false, oldCovers: false, opened: [], openPieces: [], frameAlpha: { of: () => alpha },
-    held: new Set(), nodes: new Map(), digs: new Map(),
+    held: new Set(), nodes: new Map(), digs: new Map(), gains: { begin: vi.fn(), drop: vi.fn() },
     workFrame: vi.fn(), faceFrame: vi.fn(), blow: vi.fn(),
     showPlayer: vi.fn((_key: string, _frame: number, flip: boolean) => { body.flipX = flip; }),
     textures: { exists: (key: string) => key in fixture.sprites },

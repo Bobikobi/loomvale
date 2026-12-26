@@ -517,7 +517,7 @@ export class UI {
       const dawn = events.filter((e) => e.e === 'dawn').pop();
       const ended = session.state.player.day?.prev;
       if (dawn && ended) this.morning = { day: ended, dawn };
-      for (const t of eventToasts(app.bundle, session.state, events.filter((e) => e.e !== 'dawn'), earned)) this.queueToast(t);
+      for (const t of eventToasts(app.bundle, session.state, events.filter((e) => e.e !== 'dawn'), earned, app.world?.floated?.(events))) this.queueToast(t);
       feedback(this.root, events, (text) => this.levelBanner(text));
       void this.afterEvents(events);
       // after the story beats begin: on a phone a box they opened holds this batch's toasts until it closes
@@ -867,7 +867,7 @@ export class UI {
   /** A toast joins the line (toasts.ts): two at most stand at once, a bad one goes ahead, and none is dropped. */
   private queueToast(t: Toast): void {
     if (t.lines.some((l) => FULL_BAG.test(l))) flashFull(this.hud);
-    const el = h('div', { class: `toast ${t.tone}` }, t.icon ? sprite(app.bundle, t.icon, 1) : null, h('span', { class: 'toast-text' }, t.lines.join('\n')));
+    const el = h('div', { class: `toast ${t.tone}` }, t.icon ? sprite(app.bundle, t.icon, 1) : null, t.said ? h('span', { class: 'said' }, `${t.said}. `) : null, h('span', { class: 'toast-text' }, t.lines.join('\n')));
     this.band.add(el, { urgent: urgent(t), read: readTime(t) });
   }
 

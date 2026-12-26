@@ -22,6 +22,8 @@ export interface Toast {
   lines: string[];
   tone: Tone;
   icon?: string;
+  /** what the world shows in a picture and the toast leaves out, for a screen reader alone */
+  said?: string;
 }
 
 /** A described event; `task` marks a task line: a task done, or a new one. */
@@ -32,6 +34,7 @@ export interface Line {
   task?: 'done' | 'active';
   /** a second line of the same box: what a training action earned (G14: two lines at most) */
   second?: string;
+  said?: string;
 }
 
 /**
@@ -55,8 +58,10 @@ export function urgent(t: Toast): boolean {
 /**
  * The toasts of one batch of events. A fall says it all in its one box: the calls to run from
  * the hunt that ended stay down. A task that opens and closes in the same step is told once, as done.
+ * `floated`: these gains rose from the thing worked as its picture and "+1" (gain-float.ts), so the band says only what the work
+ * taught, the profession's line. With no such line to carry the item to a screen reader, the gain is told as ever.
  */
-export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEvent[], earned: Readonly<Record<string, number>> = {}): Toast[] {
+export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEvent[], earned: Readonly<Record<string, number>> = {}, floated = false): Toast[] {
   events = chargedOnce(events);
   const fell = events.some((e) => e.e === 'fall');
   const lines: Line[] = [];
@@ -65,6 +70,7 @@ export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEven
     .filter(([, ms]) => ms > 0)
     .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
   let told = trained === undefined;
+  const said = floated ? events.map((e) => (e.e === 'gain' ? describe(b, s, e)?.text : undefined)).filter((t) => t !== undefined).join(', ') : '';
   // a step that crosses several dawns tells the morning once: the last day's
   const lastDawn = events.reduce((at, e, i) => (e.e === 'dawn' ? i : at), -1);
   events.forEach((e, i) => {
@@ -73,6 +79,11 @@ export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEven
     if (e.e === 'quest' && e.state === 'active' && events.slice(i + 1).some((x) => x.e === 'quest' && x.quest === e.quest && x.state === 'done')) return;
     const d = describe(b, s, e);
     if (!d) return;
+    if (e.e === 'gain' && floated && trained) {
+      if (!told) lines.push({ text: xpLine(b, trained[0], trained[1]), tone: 'good', said });
+      told = true;
+      return;
+    }
     if (e.e === 'gain' && !told && trained) {
       told = true;
       lines.push({ ...d, second: xpLine(b, trained[0], trained[1]) });
@@ -87,7 +98,7 @@ export function eventToasts(b: Bundle, s: PublicState, events: readonly GameEven
  * lines first, then the new ones, green when a task was done.
  */
 export function mergeTasks(lines: readonly Line[]): Toast[] {
-  const one = (l: Line): Toast => ({ lines: l.second ? [l.text, l.second] : [l.text], tone: l.tone ?? 'info', ...(l.icon ? { icon: l.icon } : {}) });
+  const one = (l: Line): Toast => ({ lines: l.second ? [l.text, l.second] : [l.text], tone: l.tone ?? 'info', ...(l.icon ? { icon: l.icon } : {}), ...(l.said ? { said: l.said } : {}) });
   const tasks = lines.filter((l) => l.task);
   if (tasks.length < 2) return lines.map(one);
   const merged: Toast = {
