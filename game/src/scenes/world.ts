@@ -4014,7 +4014,7 @@ export class WorldScene extends Phaser.Scene {
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
-      if (found) this.pressSheet(this.gaitNow, found.key);
+      if (found) this.pressSheet(this.gaitNow, found.key, true);
     }
     if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
     const walked = this.body.walked / ART_PX;
@@ -4095,9 +4095,9 @@ export class WorldScene extends Phaser.Scene {
     if (!this.load.isLoading()) this.load.start();
   }
 
-  /** What the player does now shows this sheet: where it is still on its way it goes ahead of the ones nobody asked for. Standing idle asks for nothing. */
-  private pressSheet(doing: string, key: string): void {
-    if (doing !== 'idle' && !this.textures.exists(key)) this.sheets()?.press(key);
+  /** What the player does now shows this sheet: where it is still on its way it goes ahead of the ones nobody asked for. Standing idle asks for nothing; `held` as in `SheetQueue.press`. */
+  private pressSheet(doing: string, key: string, held = false): void {
+    if (doing !== 'idle' && !this.textures.exists(key)) this.sheets()?.press(key, held);
   }
 
   /**
@@ -7906,7 +7906,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s || !this.holdsLarge()) return false;
     const found = clipFor(this.b.sprites as ClipSprites, 'carry', s.state.player.race, s.facing);
-    if (found) this.pressSheet('carry', found.key);
+    if (found) this.pressSheet('carry', found.key, true);
     if (!found || !this.textures.exists(found.key)) return false;
     const poses = found.frames - 1;
     let frame = poses;
