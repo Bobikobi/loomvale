@@ -4075,7 +4075,9 @@ export class WorldScene extends Phaser.Scene {
       // another race's sheets, still on their way from the title's cards or the last game, are not waited for
       sheets.keep(all);
       const turn = clipsInTurn(clips);
-      sheets.ask(turn.soon, RANK.soon);
+      // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
+      sheets.ask(turn.first, RANK.pressed);
+      sheets.ask(turn.gaits, RANK.gait);
       sheets.ask(turn.rest, RANK.rest);
       sheets.whenIn(gaitSheets(this.b.sprites as ClipSprites, race).map(([ref]) => ref), readContacts);
       sheets.whenIn(all, torchCopies);
