@@ -5813,6 +5813,8 @@ export class WorldScene extends Phaser.Scene {
       const d = document.getElementById('halotell') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'halotell' }));
       d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
       const axe = this.digs.get('core/bank-axe');
+      // the stills stand her far from where she woke, so the find has not faded in yet
+      axe?.setAlpha(1);
       d.textContent = `${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
     }
   }
