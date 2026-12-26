@@ -1265,8 +1265,8 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (!town.some((l) => l.includes('Whom you help first'))) throw new Error(`no word of whom to help first: ${town.join(' / ')}`);
     log('reached the town: Maru and Pell could use a hand');
     // 4b criterion: each source is quieter the farther you stand from it. The square is 12 to 14 tiles from the
-    // camp and a big fire is gone at 14 (audio/distance.ts), so in town a last trace of it may be left: 26 dB down or more
-    const inTown = await me.bedWhen('fire', (l) => l < 0.05, 'the fire all but gone in town');
+    // camp and a big fire is gone at 14 (audio/distance.ts), so in town a last trace of it may be left: 0.066 of it at 12 tiles, 23 dB down or more
+    const inTown = await me.bedWhen('fire', (l) => l < 0.07, 'the fire all but gone in town');
     if (!(atFire.fire! > inTown.fire!)) throw new Error('the fire is not quieter in town');
     log(`beds in town: ${JSON.stringify(inTown)}; fire ${atFire.fire} -> ${inTown.fire}`);
 
