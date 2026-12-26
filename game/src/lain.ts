@@ -20,6 +20,8 @@ export type LainLook = 'a' | 'lit';
 interface Pose {
   /** degrees clockwise */
   tilt: number;
+  /** drawn as in a mirror, before the turn */
+  mirror?: boolean;
   /** how it meets the ground (cast.ts Rest) */
   rest: Rest;
   /** art px a sheet px, where a find's size today (contact.ts GROUND_FIND) is not the one to lie at */
@@ -37,13 +39,14 @@ const SHADE: { alpha: number; sigma: number; down: number } = { alpha: 0.6, sigm
 const DEEP = { alpha: 0.85, sigma: 1.5, down: 2.5 };
 
 /**
- * A walking staff of 1.5 m is 43 art px long (today 27). The axe keeps today's 28 (0.9 m is 26) and lies on its side, its haft 18 degrees off level and the blade toward the viewer.
+ * A walking staff of 1.5 m is 43 art px long (today 27). The axe keeps today's 28 (0.9 m is 26) and lies on its side, its haft 18 degrees off level, the blade toward the
+ * viewer and the head to the east, out of the mist that lies over the west of its tile at the start.
  * The basket stands on its base, 18 wide as today, and wears the kit's woven basket: its own picture has a purple ring round it and reads as a barrel. The trowel (27 long, 0.3 m is
  * 9, at most 17) keeps the size it has in the hand.
  */
 const POSES: Readonly<Record<string, Pose>> = {
   'items/walking-staff': { tilt: FIND_LIES.tilt, rest: 'lying', factor: 0.5, edge: true },
-  'items/axe': { tilt: -72, rest: 'lying', shade: DEEP },
+  'items/axe': { tilt: 72, mirror: true, rest: 'lying', shade: DEEP },
   'items/trowel': { tilt: FIND_LIES.tilt, rest: 'lying' },
   'items/basket': { tilt: 0, rest: 'standing', factor: 0.29, as: 'items/fine-basket', shade: DEEP, edge: true },
 };
@@ -151,7 +154,8 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, own: string, 
     for (let j = 0; j < size; j++) {
       for (let i = 0; i < size; i++) {
         const [dx, dy] = [(i + 0.5 - size / 2) / scale, (j + 0.5 - size / 2) / scale];
-        const u = Math.floor(dx * cos + dy * sin + fw / 2);
+        const across = Math.floor(dx * cos + dy * sin + fw / 2);
+        const u = pose.mirror ? fw - 1 - across : across;
         const v = Math.floor(-dx * sin + dy * cos + fh / 2);
         if (u < 0 || v < 0 || u >= fw || v >= fh) continue;
         const at = (v * fw + u) * 4;
