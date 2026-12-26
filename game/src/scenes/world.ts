@@ -2494,8 +2494,8 @@ export class WorldScene extends Phaser.Scene {
   private buildNodes(): void {
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
-    // the trial's stills alone: `haloat=x,y` lays the bank's axe on another tile, where a crown hides it
-    const [ax, ay] = (new URLSearchParams(window.location.search).get('haloat') ?? '').split(',').map(Number);
+    // the trial's stills alone: `haloat=x.y` lays the bank's axe on another tile, where a crown hides it
+    const [ax, ay] = (new URLSearchParams(window.location.search).get('haloat') ?? '').split('.').map(Number);
     if (this.halos && ax && ay) this.b.instances['core/bank-axe'] = { ...this.b.instances['core/bank-axe']!, x: ax, y: ay };
     for (const [id, inst] of Object.entries(this.b.instances)) {
       const cx = inst.x * T + T / 2;
