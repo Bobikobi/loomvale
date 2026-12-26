@@ -1370,6 +1370,7 @@
         "x": 22,
         "y": 6
       },
+      { "id": "core/rig-pit-heath", "sprite": "core/base-kit:props/hazard_pit", "x": 31, "y": 24, "w": 1, "h": 1, "solid": false },
       {
         "id": "core/doorstep-pit",
         "sprite": "core/base-kit:props/hazard_pit",
