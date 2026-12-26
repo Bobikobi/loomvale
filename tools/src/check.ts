@@ -1034,13 +1034,30 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
         (step.slots ?? []).forEach((slot, n) => {
           if (slot.x + slot.w > step.width || slot.y + slot.h > step.height) err(`${where}.slots.${n}`, `"${slot.id}" reaches outside frame ${step.frame} (${step.width}x${step.height})`);
         });
-        // the next step's remap starts from this frame: it lists the same ground, so the two may not disagree
-        const next = earlier![i + 1] ?? { frame: now, remap };
-        const later = new Map((next.frame === step.frame + 1 ? (next.remap?.slots ?? []) : []).map((s) => [s.id, s]));
-        (step.slots ?? []).forEach((slot, n) => {
+        // the next remap lists the same ground, moved by the steps between: the two may not disagree. Where only moves follow, today's
+        // slots stand in for it loosely, since a slot may have been given a new place: slots copied from today without the move are caught
+        let n = i + 1;
+        let dx = 0;
+        let dy = 0;
+        while (earlier![n]?.moved) {
+          dx += earlier![n]!.moved!.dx;
+          dy += earlier![n]!.moved!.dy;
+          n++;
+        }
+        const into = earlier![n]?.frame ?? now;
+        const source = earlier![n]?.remap ?? (n === earlier!.length ? remap : undefined);
+        if (n === earlier!.length && moved) {
+          dx += moved.dx;
+          dy += moved.dy;
+          const last = new Map(b.map.slots.map((s) => [s.id, s]));
+          const at = (ox: number, oy: number) => (step.slots ?? []).filter((s) => last.get(s.id)?.x === s.x + ox && last.get(s.id)?.y === s.y + oy).length;
+          if ((dx !== 0 || dy !== 0) && at(0, 0) > at(dx, dy)) err(`${where}.slots`, `these are today's slots, already moved by ${dx},${dy}: give them where they lay in frame ${step.frame}`);
+        }
+        const later = new Map((source?.slots ?? []).map((s) => [s.id, s]));
+        (step.slots ?? []).forEach((slot, k) => {
           const same = later.get(slot.id);
-          if (same && (same.x !== slot.x || same.y !== slot.y || same.w !== slot.w || same.h !== slot.h)) {
-            err(`${where}.slots.${n}`, `"${slot.id}" lies elsewhere in the remap into frame ${next.frame}: both name where it lay in frame ${step.frame}`);
+          if (same && (same.x !== slot.x + dx || same.y !== slot.y + dy || same.w !== slot.w || same.h !== slot.h)) {
+            err(`${where}.slots.${k}`, `"${slot.id}" lies elsewhere in the remap into frame ${into}: both name where it lay in frame ${step.frame}`);
           }
         });
       }

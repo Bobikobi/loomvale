@@ -418,6 +418,21 @@ describe('checkFrame history', () => {
     expect(check([out], out)).toEqual(['"core/a" reaches outside frame 2 (16x16)']);
   });
 
+  test('slots copied from today, already moved, are caught, and so is a remap that forgets the move between', () => {
+    const copied = valid();
+    copied.map.earlier![0]!.slots = copied.map.slots.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
+    expect(messages(copied)).toEqual(["these are today's slots, already moved by 0,5: give them where they lay in frame 2"]);
+
+    const a = { id: 'core/a', x: 2, y: 2, w: 2, h: 2 };
+    const between: Earlier[] = [
+      { frame: 2, width: 16, height: 16, remap: { slots: [a] }, slots: [a] },
+      { frame: 3, width: 16, height: 16, moved: { dx: 0, dy: 5 } },
+    ];
+    const check = (from: Slot) => messages(openBundle(4, 20, 20, { remap: { slots: [from] }, slots: [a], earlier: between }));
+    expect(check({ ...a, y: 7 })).toEqual([]);
+    expect(check(a)).toEqual(['"core/a" lies elsewhere in the remap into frame 4: both name where it lay in frame 2']);
+  });
+
   test('a moved earlier step has no target slots', () => {
     const moved = valid();
     moved.map.earlier = [{ frame: 2, width: 20, height: 20, moved: { dx: 1, dy: 1 }, slots: [{ id: 'core/a', x: 1, y: 1, w: 1, h: 1 }] }];
