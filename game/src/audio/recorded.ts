@@ -17,14 +17,25 @@ export const RECORDED = {
   treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },
   /** the trunk lands: its hit is a hundredth of a second into the take, its boughs follow; the take of the same number as the break before it */
   treehit: { file: 'sounds/treehit.mp3', gain: 0.4275, pace: 0.05, takes: [[0.1, 1.809], [2.05, 1.516], [3.7, 2]] },
+  /** a wolf far off; the telegraph asks for it at half its level (`howl_pct`) */
+  howl: { file: 'sounds/howl.mp3', gain: 0.398, pace: 0.03, takes: [[0.1, 5.358], [5.6, 5.561], [11.3, 2.157]] },
+  /** a wolf about to leap, asked for at 0.8 */
+  snarl: { file: 'sounds/snarl.mp3', gain: 0.5453, pace: 0.05, takes: [[0.1, 1.574], [1.8, 1.569], [3.5, 2.245], [5.85, 2.044]] },
+  /** the wolf has seen her: one take of a dog, until a better one is found */
+  growl: { file: 'sounds/growl.mp3', gain: 0.4347, pace: 0.06, takes: [[0.1, 1.72]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);
 
 /** The voices of the land and its animals. */
 export type VoiceId = Exclude<NatureVoice, 'insects' | 'leaves'> | WildVoice | 'songbird' | 'woodpecker' | 'cricket' | 'purr';
-/** Their recordings, each added here once the owner has approved it, with no other change. Until then the owl, the frogs and the birds in the trees are made by code, and any other voice is silent. */
-export const VOICES: Partial<Record<VoiceId, TakeSet>> = {};
+/** Their recordings, each added here once the owner has approved it, with no other change; any other voice is silent. Their gains take back the ambience bus, and the owl's its 0.55 (nature-player.ts). */
+export const VOICES: Partial<Record<VoiceId, TakeSet>> = {
+  owl: { file: 'sounds/owl.mp3', gain: 0.5792, pace: 0.03, takes: [[0.1, 3.863], [4.1, 2.755], [7, 1.365], [8.5, 2.416]] },
+  songbird: { file: 'sounds/songbird.mp3', gain: 0.3186, pace: 0.03, takes: [[0.1, 3.054], [3.3, 3.591], [7, 3.575]] },
+  frog: { file: 'sounds/frog.mp3', gain: 0.2253, pace: 0.05, takes: [[0.1, 2.145], [2.35, 4.895]] },
+  cricket: { file: 'sounds/cricket.mp3', gain: 0.1603, pace: 0.03, takes: [[0.1, 3.169], [3.4, 2.945]] },
+};
 
 const START: Partial<Record<RecordedId, RecordedId>> = { treehit: 'treebreak' };
 
