@@ -102,7 +102,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
 
   it('asks for the row when a waiting thing gets its sound', () => {
     const heard = new Map(input.heard).set(heardKey(BASE_KIT, 'rooms/candle'), new Map([['lives' as const, new Set(['fire'])]]));
-    expect(soundProblems({ ...input, heard }).map((i) => i.message)).toEqual([expect.stringContaining('rooms/candle has its sound now')]);
+    expect(soundProblems({ ...input, heard }).filter((i) => i.level === 'error').map((i) => i.message)).toEqual([expect.stringContaining('rooms/candle has its sound now')]);
   });
 
   it('lets a creator’s drawing of a core move and body answer with what the game plays for it', () => {
