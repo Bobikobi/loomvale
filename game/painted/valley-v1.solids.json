@@ -128,6 +128,62 @@
   {
    "at": [1360, 735],
    "line": "ruin-ring"
+  },
+  {
+   "at": [399, 411],
+   "line": "bridge-south"
+  },
+  {
+   "at": [2395, 523],
+   "line": "terr-back"
+  },
+  {
+   "at": [2428, 750],
+   "line": "terr-encl"
+  },
+  {
+   "at": [2408, 824],
+   "line": "terr-L"
+  },
+  {
+   "at": [1999, 816],
+   "line": "scarecrow-ring"
+  },
+  {
+   "at": [2020, 834],
+   "line": "ring-barrel"
+  },
+  {
+   "at": [2010, 641],
+   "line": "hut-table"
+  },
+  {
+   "at": [1974, 648],
+   "line": "hut-rail"
+  },
+  {
+   "at": [1786, 503],
+   "line": "ruin-n-wall"
+  },
+  {
+   "at": [1506, 702],
+   "line": "ruin-frag-sw"
+  },
+  {
+   "at": [1579, 645],
+   "line": "ruin-col-1578"
+  },
+  {
+   "at": [1386, 1397],
+   "line": "ruin-gate-w"
+  },
+  {
+   "at": [1482, 1396],
+   "line": "ruin-gate-e"
+  },
+  {
+   "at": [2142, 1152],
+   "line": "yard-stone"
   }
  ],
  "pieces": {
