@@ -101,6 +101,18 @@ async function mouse(page: Page, type: 'mouseMoved' | 'mousePressed' | 'mouseRel
   await page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : type === 'mousePressed' ? 1 : 0, clickCount: 1 });
 }
 
+/** A point of the tree's view, the middle if it can be, that the chosen node's card does not cover: the card keeps the wheel for its own scroll. */
+async function clearOfCard(page: Page): Promise<{ x: number; y: number }> {
+  return page.eval<{ x: number; y: number }>(`(() => {
+    const view = document.querySelector('.tree-view'), r = view.getBoundingClientRect();
+    for (const [fx, fy] of [[0.5, 0.5], [0.35, 0.5], [0.65, 0.5], [0.5, 0.3], [0.25, 0.5], [0.75, 0.5]]) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy, hit = document.elementFromPoint(x, y);
+      if (hit && view.contains(hit) && !hit.closest('.tree-card')) return { x, y };
+    }
+    throw new Error('the card leaves no point of the tree view clear');
+  })()`);
+}
+
 async function drag(page: Page, mobile: boolean, from: { x: number; y: number }, by: { x: number; y: number }, steps = 12): Promise<void> {
   if (mobile) {
     await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
@@ -312,12 +324,13 @@ async function desktop(page: Page, url: string): Promise<void> {
 
   // the wheel zooms where the pointer is; a drag pans
   const view = await viewBox(page);
-  const centre = { x: view.x + view.w / 2, y: view.y + view.h / 2 };
   // from the whole tree, where the wheel has room to zoom in (the keys above zoomed in on a node)
   await page.eval(`document.querySelector('.tree-view').focus()`);
   await key(page, '0');
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) * 1.5 < 2.5`, 'the key 0 to show the whole tree');
   const z0 = Number((await dataset(page)).zoom);
+  // the card moves with the camera, so its place is read after the whole tree is shown
+  const centre = await clearOfCard(page);
   await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: centre.x, y: centre.y, deltaX: 0, deltaY: -400 });
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) > ${z0 * 1.2}`, `the wheel to zoom in from ${z0}`);
   const before = await nodeBox(page, facts.root);
@@ -362,7 +375,8 @@ async function desktop(page: Page, url: string): Promise<void> {
   if (first > 3000) throw new Error(`the big tree took ${first} ms to show`);
   if (full > 50) throw new Error(`a full draw of ${total} nodes took ${full} ms`);
   for (let i = 0; i < 4; i++) {
-    await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: centre.x, y: centre.y, deltaX: 0, deltaY: -500 });
+    const at = await clearOfCard(page);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: at.x, y: at.y, deltaX: 0, deltaY: -500 });
     await sleep(60);
   }
   await page.waitFor(`Number(document.querySelector('.tree-view').dataset.zoom) >= 0.9`, 'the wheel to zoom in on the big tree');
