@@ -58,6 +58,7 @@ export class SensesFind {
    * @param sprite the found item's sprite
    * @param depth the dig spots' depth: the find lies on the ground
    * @param feet where the character stands, in world pixels
+   * @param own a start's own tool: with the trial it lies as an object (lain.ts); a hidden find stays half-buried
    */
   constructor(
     scene: Phaser.Scene,
@@ -67,11 +68,12 @@ export class SensesFind {
     depth: number,
     private readonly feet: () => { x: number; y: number },
     private readonly motion: boolean,
+    own: boolean,
   ) {
     makeTextures(scene);
     const y = bottom - 8;
     // the trial's look (lain.ts, off by default): the contact shade takes the glow's place
-    const lain = layLain(scene, x, y, sprite, depth);
+    const lain = own ? layLain(scene, x, y, sprite, depth) : undefined;
     this.glow = lain?.shade ?? scene.add.image(x, y, 'senses-glow').setDepth(depth).setAlpha(0);
     this.find = lain?.find ?? layOnGround(kitImage(scene, x, y, sprite)).setAngle(FIND_LIES.tilt).setDepth(depth + 0.1).setAlpha(0);
     if (!lain) this.find.setCrop(0, 0, this.find.width, Math.round(this.find.height * FIND_LIES.shown));

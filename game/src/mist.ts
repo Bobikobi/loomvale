@@ -170,6 +170,9 @@ function groundSpots(b: Bundle, pocket: string): readonly { id: string; item: st
   return spots;
 }
 
+/** Whether a find is one of its pocket's own tools, laid on the ground at the start, and no hidden find that only looks like one. */
+export const startsTool = (b: Bundle, t: Bundle['treasures'][string]): boolean => t.pocket !== undefined && !t.tool && (b.pockets[t.pocket]?.ground ?? []).some(({ item }) => t.finds.some((f) => f.item === item));
+
 /** A start's own tools that still lie on the ground, not yet picked up. Each carries a star of its own by day and by dark, and the tracker names them. */
 export function toolsLying(b: Bundle, s: PublicState): readonly { id: string; item: string }[] {
   return groundSpots(b, s.player.pocket).filter((t) => spotOpen(b, s, t.id));

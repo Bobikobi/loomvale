@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
 const { edgeShare, lainOf, litEdge, shadeOf } = await import('../src/lain');
+const { startsTool } = await import('../src/mist');
 
 const N = 21;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 10) <= 3 && Math.abs(Math.floor(k / N) - 10) <= 2 ? 1 : 0));
@@ -12,6 +13,12 @@ describe('things that lie on the ground', () => {
     expect(['', '?groundthings=b', '?groundthings=', '?debug'].map(lainOf)).toEqual([undefined, undefined, undefined, undefined]);
     expect(lainOf('?debug&groundthings=a')).toBe('a');
     expect(lainOf('?groundthings=lit')).toBe('lit');
+  });
+
+  test('a start\'s own tool lies so, a hidden find of the same thing does not', () => {
+    const b = { pockets: { p: { ground: [{ item: 'a/axe', qty: 1 }] }, q: { ground: [{ item: 'a/staff', qty: 1 }] } } } as unknown as Parameters<typeof startsTool>[0];
+    const find = (pocket: string | undefined, tool?: string): Parameters<typeof startsTool>[1] => ({ pocket, tool, finds: [{ item: 'a/axe' }] }) as unknown as Parameters<typeof startsTool>[1];
+    expect([find('p'), find('q'), find(undefined), find('p', 'trowel')].map((t) => startsTool(b, t))).toEqual([true, false, false, false]);
   });
 
   test('the shade is darkest under the thing, never over its strongest, and gone at the edge', () => {
