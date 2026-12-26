@@ -7,9 +7,12 @@ and meets the foot disc the walker already goes round. `ALSO`: where the painted
 `over`: the painting's own thing there wears this cut too (its three berry bushes, which nobody can pick, stand picked).
 `of`: a stage's cut goes with the grown thing's cut of that number. KIND,KIND packs those kinds alone."""
 import json, sys
+from pathlib import Path
 import numpy as np
 from PIL import Image
 import cutlib as C
+
+PIT = np.asarray(Image.open(Path(__file__).parent.parent / 'the-pit' / 'native-46x26.png').convert('RGBA'))
 
 def kinds(p, stump):
     reed = lambda box, polys, t=9: C.cut(p, box, polys, t, C.WATER)
@@ -52,6 +55,8 @@ def kinds(p, stump):
         ]},
         # three grey stones on the meadow by the town path: the plaza's pale heap was the brightest thing on the lake's shore by day
         'props/rubble': {'pad': 1, 'cuts': [C.cut(p, (1095, 330, 1160, 390), [[(1127,344),(1132,344),(1133,345),(1134,346),(1135,348),(1136,350),(1137,353),(1138,357),(1138,360),(1140,362),(1141,363),(1142,365),(1143,367),(1144,369),(1144,371),(1142,373),(1140,374),(1138,375),(1132,375),(1130,373),(1126,372),(1125,371),(1121,371),(1120,370),(1117,372),(1112,372),(1110,370),(1109,369),(1109,366),(1111,363),(1115,361),(1115,358),(1116,356),(1118,352),(1120,349),(1122,347),(1124,345)]], 3)]},
+        # the painting holds no pit: drawn into the painted ground at map tile 23,11 and cut out of it (docs/art/reuse/the-pit)
+        'props/hazard_pit': {'pad': 0, 'cuts': [(PIT, None)]},
     }
 
 ALSO = {'tree_oak-2': [[893, 390]], 'tree_oak-5': [[1015, 597], [1080, 726]], 'tree_oak-8': [[1015, 642]]}
