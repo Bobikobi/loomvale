@@ -21,7 +21,8 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
-import { BODY_BOX, type Disc, type Open, boxFree, canEnter } from '../src/walking';
+import { LIGHT_STEP_MS } from '../src/route-run';
+import { BODY_BOX, type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAND = join(GAME, 'public', 'painted', 'valley-v1');
@@ -111,7 +112,7 @@ test('a line on bare grass is found, and the three heaps as they were are too', 
 });
 
 /** The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile it comes to stand against there with nothing drawn within 8 px of the edge it touches. */
-function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean } {
+function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
   const b: Bundle = loadBundle();
   const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!started.ok) throw new Error(started.error);
@@ -178,7 +179,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     }
   }
   const at = (id: string): number => { const [x, y] = id.split(',').map(Number); return y! * 1000 + x!; };
-  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free };
+  return { bare: [...bare].sort((p, q) => at(p) - at(q)), reached: (x, y) => reached[Math.round(y / STEP) * W + Math.round(x / STEP)] === 1, free, open, discs };
 }
 let ground: ReturnType<typeof walked>;
 beforeAll(() => { ground = walked(); }, 240_000);
@@ -201,11 +202,20 @@ const PLAYED: readonly (readonly [tile: string, from: readonly [number, number],
   ['23,13', [1556, 880], [-1, 1], 32],
   ['24,14', [1560, 872], [0, 1], 72],
   ['24,14', [1524, 908], [1, -1], 24],
-  ['24,14', [1612, 924], [-1, -1], 24],
+  // onto the tile; its own next step touches the corner of 25,13, where a column stands: the held key below goes on past it
+  ['24,14', [1612, 924], [-1, -1], 20],
 ];
 test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j is free', (_, [x, y], [dx, dy], far) => {
   expect(ground.reached(x, y), 'the place is on the walk').toBe(true);
   let gone = 0;
   while (gone <= far && ground.free(x + dx * (gone + 2), y + dy * (gone + 2))) gone += 2;
   expect(gone).toBeGreaterThanOrEqual(far);
+});
+
+test('up-left held from the grass below the column goes on past the shut corner of 25,13 and through the doorway', () => {
+  const w = new Walker();
+  [w.x, w.y] = [1612, 924];
+  for (let f = 0; f < 90; f++) w.frame([-1, -1], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+  expect(w.x, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1550);
+  expect(w.y, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(870);
 });
