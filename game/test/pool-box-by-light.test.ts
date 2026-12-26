@@ -28,10 +28,10 @@ const LAMPS = paintedLamps(lampHeads(parseEmitters(emittersFile, 'valley-v1'), p
 const PANES = TYPED_PANES.map(([x, y, w, h]) => ({ x: O + (x + w / 2) / 4, y: O + (y + h + 40) / 4, head: 12 }));
 const NIGHT = 21 * 60;
 
-/** The land, art px, with a wall under every third lamp. */
+/** The land, art px, with a wall by every lamp, its face turned away from it: a wall with no facing takes the ground's own light, and a box over it would look as if nothing stood there. */
 const [W, H] = [2400, 1400];
 function land(walls = true): Standing {
-  const st: Standing = { w: W, h: H, mask: new Uint8Array(W * H), nx: new Int8Array(W * H), ny: new Int8Array(W * H), water: true };
+  const st: Standing = { w: W, h: H, mask: new Uint8Array(W * H), nx: new Int8Array(W * H).fill(100), ny: new Int8Array(W * H), water: true };
   if (walls) for (const l of LAMPS) for (let y = 0; y < 30; y++) for (let x = 0; x < 40; x++) st.mask[(Math.round((l.y - O) * 4) - 60 + y) * W + Math.round((l.x - O) * 4) + 10 + x] = 1;
   // and one where her shadow lies
   if (walls) for (let y = -40; y < 40; y++) for (let x = -60; x < 60; x++) st.mask[(Math.round((HER[1] + 15 - O) * 4) + y) * W + Math.round((HER[0] + 5 - O) * 4) + x] = 1;
@@ -230,7 +230,12 @@ describe('a land whose pieces came after the lamps were lit', () => {
 
   /** the town's lamps in one view, each over a wall that `bare` does not have */
   const lamps = lampLights(LAMPS, NIGHT, view(200, 16));
-  const fresh = (lights: readonly PoolLight[]): string[] => rig().frame(200, 16, lights, { bare: true }).stamps;
+  const fresh = (lights: readonly PoolLight[], st = LAND): string[] => rig().frame(200, 16, lights, { st, bare: true }).stamps;
+
+  it('shows in every lamp\'s box, or the cases below would prove nothing', () => {
+    const [without, withWalls] = [fresh(lamps, bare), fresh(lamps)];
+    for (const k of lamps.keys()) expect(withWalls[k], `lamp ${k}`).not.toBe(without[k]);
+  });
 
   it('is seen at once under a lamp that comes back in the frame they come, wherever it stands in the list', () => {
     expect(lamps.length).toBeGreaterThan(2);
