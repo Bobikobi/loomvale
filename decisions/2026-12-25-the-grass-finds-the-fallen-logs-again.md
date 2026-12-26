@@ -1,0 +1,6 @@
+## 2026-12-25 ✅ The grass finds the fallen logs again: the two lists in painted-blades know every copy of a picture
+- **Seen (in a count, not by eye):** of the 187 kit things on the valley's map, 72 were passed by unread by `PLACED`. In the picture this shows on the five fallen logs only: no soft shade under them and no grass along their edge, while the mossy log at 35,6, which keeps its own picture, has both.
+- **Why (from the code and its history):** `PLACED` and `STANDS_KIT` were anchored on the kit's own name. The logs wear a recoloured copy (`bark<n>:...`) since #1177, so the lists no longer knew them. The same root as the oaks on paving (#2073).
+- **Chosen:** both lists are built on `COPIED` (`nodedrawing.ts`) and stand in `painted-blades-core.ts`, where a test can read them. Under the thread grass only lying things are read, for the silhouettes of the others serve the old blades alone.
+- **The check that stays:** `game/test/painted-copies.test.ts` dresses every thing of the valley's map as the game does and fails when a list knows a thing by its plain name and not by the name it wears.
+- **Retry when:** a list of picture names is added that is anchored at the name's start: put it in that test. Model: Claude Opus 5.6. Link: the pull request of `fix/log-seat-back`.
