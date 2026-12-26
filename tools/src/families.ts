@@ -17,6 +17,22 @@ export const STEPS_MAX = 3;
 /** F5: the fewest recipes an open tier of a family should hold, and the most times the smallest family's count. */
 export const PIECES_MIN = 2;
 export const PIECES_RATIO_MAX = 3;
+export interface F5Wait {
+  profession: string;
+  family: string;
+  tier: number;
+  /** the work that fills the tier */
+  for: string;
+}
+
+/**
+ * F5's waiting list: a tier one family holds too thinly until named work fills it. The 3 times bar that the thin family
+ * alone would break prints as a note while it waits, and the row is an error once the tier holds PIECES_MIN recipes.
+ */
+export const F5_WAITING: readonly F5Wait[] = [
+  { profession: 'core/handcraft', family: 'tools', tier: 2, for: 'the flint axe (SYSTEMS_ALIGNMENT row 3.6)' },
+];
+
 /** F1: a family group's two small nodes, in order, and what each does. */
 export const SMALLS = [
   { effect: 'craft_speed_pct', value: 5 },
@@ -100,7 +116,7 @@ export function medianX2(values: readonly number[]): number {
 }
 
 /** F1 to F5 on a bundle, one issue each. `origin` maps an id to the file it came from. */
-export function checkFamilies(b: Bundle, origin: Record<string, string>): Issue[] {
+export function checkFamilies(b: Bundle, origin: Record<string, string>, waiting: readonly F5Wait[] = F5_WAITING): Issue[] {
   const issues: Issue[] = [];
   const at = (id: string) => origin[id] ?? 'content/core';
   const err = (id: string, where: string, message: string) => issues.push({ file: at(id), where, message, level: 'error' });
@@ -181,14 +197,22 @@ export function checkFamilies(b: Bundle, origin: Record<string, string>): Issue[
       // F5: the most any family holds is 3 times the smallest family's count at that tier
       if (here.length > 1) {
         const least = Math.min(...here.map((r) => r.pieces.length));
+        const wait = waiting.find((w) => w.profession === prof && w.tier === tier);
+        const leastFilled = Math.min(...here.filter((r) => r.family !== wait?.family).map((r) => r.pieces.length));
         for (const row of here) {
-          if (row.pieces.length > PIECES_RATIO_MAX * least) err(row.pieces[0]!, 'recipe', `${row.family} holds ${row.pieces.length} recipes at tier ${tier}, more than ${PIECES_RATIO_MAX} times the ${least} of the smallest family of ${id} (F5)`);
+          if (row.pieces.length <= PIECES_RATIO_MAX * least) continue;
+          const over = `${row.family} holds ${row.pieces.length} recipes at tier ${tier}, more than ${PIECES_RATIO_MAX} times the ${least} of the smallest family of ${id} (F5)`;
+          if (wait && row.pieces.length <= PIECES_RATIO_MAX * leastFilled) warn(row.pieces[0]!, 'recipe', `${over}: waiting for ${wait.for}`);
+          else err(row.pieces[0]!, 'recipe', over);
         }
       }
     }
     // F5 floor: a family that holds a tier holds at least two there; one alone is a warning, since the family may be filling
     for (const row of mine) {
       if (row.tier <= open && row.pieces.length < PIECES_MIN) warn(row.pieces[0]!, 'families.pieces', `${row.family} holds ${row.pieces.length} recipe at tier ${row.tier}, fewer than the ${PIECES_MIN} an open tier should (F5)`);
+      if (row.pieces.length >= PIECES_MIN && waiting.some((w) => w.profession === prof && w.family === row.family && w.tier === row.tier)) {
+        err(row.pieces[0]!, 'families.waiting', `${row.family} holds ${row.pieces.length} recipes at tier ${row.tier}: it waits no more, so take its row off F5_WAITING in tools/src/families.ts (F5)`);
+      }
     }
   }
   return issues;

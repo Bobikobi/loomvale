@@ -3412,6 +3412,15 @@
         ]
       },
       {
+        "id": "core/bank-staff",
+        "kind": "ruin",
+        "tag": "meadow",
+        "x": 5,
+        "y": 7,
+        "w": 1,
+        "h": 1
+      },
+      {
         "id": "core/bank-axe",
         "kind": "ruin",
         "tag": "meadow",
@@ -3973,6 +3982,13 @@
           "id": "core/meadow-staff",
           "x": 8,
           "y": 6,
+          "w": 1,
+          "h": 1
+        },
+        {
+          "id": "core/bank-staff",
+          "x": 7,
+          "y": 17,
           "w": 1,
           "h": 1
         },
