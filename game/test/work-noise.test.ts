@@ -82,11 +82,11 @@ test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at th
     sfx.mockClear();
     const { w, tweens } = scene();
     w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
-    expect(sfx.mock.calls).toEqual([[start]]);
+    expect(sfx.mock.calls.map(([made]) => made)).toEqual([start]);
     // the landing is the end of the fall's own tween, and the hit is in the same call as its dust and its shake
     expect(tweens).toHaveLength(1);
     tweens[0]!.onComplete!();
-    expect(sfx.mock.calls).toEqual([[start], [hit]]);
+    expect(sfx.mock.calls.map(([made]) => made)).toEqual([start, hit]);
   }
   sfx.mockRestore();
 });

@@ -44,9 +44,9 @@ function scene(race: string, own: object): { world: Stepping; session: unknown; 
 }
 
 /** She walks six rounds of the sheet she is drawn by, an art pixel a frame: the frame shown at every step heard, and how often the sheet came round. */
-function walk(race: string, gait: Gait, facing: Dir) {
+function walk(race: string, gait: Gait, facing: Dir, own: object = {}) {
   let shown = { key: '', frame: 0 };
-  const { world, session, heard: last } = scene(race, { body: { x: 0, y: 0, walked: 0 }, look: facing, gaitNow: gait, showPlayer: (key: string, frame: number) => { shown = { key, frame }; } });
+  const { world, session, heard: last } = scene(race, { body: { x: 0, y: 0, walked: 0 }, look: facing, gaitNow: gait, showPlayer: (key: string, frame: number) => { shown = { key, frame }; }, ...own });
   (session as { facing: Dir }).facing = facing;
   world.walkFrame();
   const cycle = world.strideCycle;
@@ -77,6 +77,23 @@ describe.each(RACES)('%s', (race) => {
     // the sheets begin with a foot coming down, and the other comes down halfway
     expect(heard).toEqual(heard.map((_, i) => (i % 2 === 0 ? Math.floor(frames / 2) : 0)));
   });
+});
+
+// a full set of clothes, a second look and a large stone overhead are drawn by sheets that show the pose nearest to the distance, the standing one last
+const SHEETS = Object.entries(b.sprites).filter(([, info]) => info.stride).map(([key]) => key);
+const DIRS = ['left', 'up', 'down'] as const;
+const onTheFoot = (own: object, race: string, dir: Dir) => {
+  const { heard, frames } = walk(race, 'walk', dir, own);
+  expect(heard.length).toBeGreaterThan(10);
+  expect(heard).toEqual(heard.map((_, i) => (i % 2 === 0 ? Math.floor((frames - 1) / 2) : 0)));
+};
+test.each(SHEETS)('%s: the step is heard as the pose with the foot down comes on', (key) => {
+  onTheFoot({ figureIsClipFigure: () => false, playerFrame: () => ({ key, flip: false }) }, 'core/human', 'left');
+});
+test.each(RACES.flatMap((race) => DIRS.map((dir) => [race, dir] as const)))('%s %s with a large stone overhead: the same', (race, dir) => {
+  const key = SHEETS.find((k) => k.endsWith(`chars/${race.split('/')[1]}_${dir}`))!;
+  const { carryFigure } = WorldScene.prototype as unknown as { carryFigure: unknown };
+  onTheFoot({ carryFigure, holdsLarge: () => true, playerFrame: () => ({ key, flip: false }), lookOf: () => dir }, race, dir);
 });
 
 test('by the ground alone, a step every half tile, what is heard and what is drawn part', () => {

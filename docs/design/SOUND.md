@@ -80,7 +80,7 @@ Merged into one:
 - **A batch speaks once.** A batch with a jingle plays that jingle alone (level, then found, then quest); a batch without one plays at most two small cues, in the order journal, coin, task, perfect, pickup. Every toast still shows.
 - **The journal gets its own sound, and it is short.** A first-of-kind item plays a new short `journal` effect (the pickup's three notes with a page tick, 0.2 s, -17 dBFS) in place of the pickup, not the found jingle. The found jingle stays for a rare dig, a recipe scrap and a riddle solved: 18 in this run becomes 1.
 - **One coin per gold.** The coin of the toast and the coin of the purse landing are one sound: the landing's, when coins fly.
-- **One sound per blow.** A blow past the middle plays the crack in place of the thud or strike, not both.
+- **One sound per blow.** On stone, a blow past the middle plays the crack in place of the strike, not both. On wood every blow is the axe (26.12).
 
 Stopped where the cause repeats inside a second:
 - **`wings` once in 1.5 s.** The flocks of one step are still drawn; they share one sound.
@@ -114,7 +114,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 It is the inverse distance of a point source with a near zone, so a sound beside the player does not jump as they step, and a cause at the edge of a phone's view (about 7 tiles across) is already near half.
 
-**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
+**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`axe`, `shovel`, `thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
 
 **Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors: the 3D door projects the wolf through its camera to tell whether it is in view): in the replayed opening it was 4.5 tiles away and off-screen, so it played at 0.62 of its level through the low-pass. The ruin's whisper is placed at the ruin tile it comes from. The world's cues (birds, a fish) keep their own curve (`cueGain` in `cues.ts`: a hint is never quieter than a third), and the far bell keeps its fixed far level. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its tile, and the curve does the rest.
 

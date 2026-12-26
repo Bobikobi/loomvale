@@ -418,11 +418,11 @@ function signCreak(board: number, gain: number, pan: number, cents: number): voi
 }
 
 function footsteps(
-  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle = tilePx,
+  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle?: number,
 ): void {
   if (to.walked <= from.walked || !context || context.state !== 'running' || isMuted || !graph) return;
   if (typeof document !== 'undefined' && document.hidden) return;
-  const contacts = footfallsBetween(from.walked, to.walked, cycle);
+  const contacts = footfallsBetween(from.walked, to.walked, cycle ?? tilePx);
   if (!contacts.length) return;
   // Each body has its own variation, derived from distance without keeping per-body audio state.
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
@@ -433,8 +433,9 @@ function footsteps(
     const y = Math.floor((from.y + (to.y - from.y) * along) / tilePx);
     const voice = stepVoiceAt(ground, restored, x, y);
     if (voice === 'none') continue;
-    const contact = Math.round(walked / (cycle / 2));
-    playStep(context, graph.effects, voice, seed + contact, running, at, body, stepRecording(voice));
+    const contact = Math.round(walked / ((cycle ?? tilePx) / 2));
+    // a recording is one drawn foot; who names no walk (the 3D door) keeps the made step, half a tile each
+    playStep(context, graph.effects, voice, seed + contact, running, at, body, cycle === undefined ? undefined : stepRecording(voice));
     // A slow frame can deliver two contacts together. Give each its own onset.
     at += running ? 0.03 : 0.04;
   }
