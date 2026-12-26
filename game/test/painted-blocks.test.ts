@@ -391,8 +391,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall
     // falls inside that pocket. The pocket itself did not change.
     // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54). The line behind the west post ends beside it: one of that line's own spots falls inside the ring (83).
-    // 26.12: ruin-hole-heap 91 to 89: its south-west edge is drawn in to the stones.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 83, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 91, 'ruin-ring': 83, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -844,20 +843,23 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
   });
 
   test('its line and its drawing go by the one restore, and the slab beside it stays', () => {
-    const pieces = (JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> }).pieces;
+    const { pieces } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> };
+    // the plate's own pieces, and the stones laid again from it (painted-woods.ts)
+    const { stones } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.woods.json'), 'utf8')) as { stones: { id: string }[] };
+    const drawn = [...Object.values(pieces), ...stones.map((s) => s.id)];
     for (const l of blocks.lines) {
       if (l.until === undefined) expect(l.pieces, `${l.id} names pieces and never goes`).toBeUndefined();
       else {
         expect(bundle.restores[l.until], `${l.id} waits for ${l.until}`).toBeDefined();
         // a new cut that lost the picture would leave the drawing standing in an open way
-        for (const id of l.pieces ?? []) expect(Object.values(pieces), `${l.id}: piece ${id}`).toContain(id);
+        for (const id of l.pieces ?? []) expect(drawn, `${l.id}: piece ${id}`).toContain(id);
       }
     }
     expect(clearedPieces(blocks, [])).toEqual([]);
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
-    expect(clearedPieces(blocks, [ARCH])).toHaveLength(1);
+    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-ring-pocket']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall', 'ruin-ring-pocket']);
   });
 });

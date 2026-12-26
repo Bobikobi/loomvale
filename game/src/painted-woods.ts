@@ -41,11 +41,16 @@ export interface WoodsTree {
   r: number;
 }
 
+/** A fallen stone of the land, or many in one picture, cut from its plate like the trees (docs/art/reuse/painted-woods/stones.py). It lies: no shade of a crown under it and no trunk that stops a body (what stops one there is a line of the blocks file, or the map). */
+export type WoodsStone = Omit<WoodsTree, 'src' | 'age' | 'cw' | 'r'> & { src: number[]; kind: string };
+
 export interface WoodsData {
   format: 1;
   scene: string;
   sheet: { w: number; h: number };
   trees: WoodsTree[];
+  /** the stones that lie, on the same sheet after the trees; one that a line of the blocks file names in its `pieces` goes with that line's restore */
+  stones?: WoodsStone[];
   /** the shade under the crowns: the plate's own trees that take it too (by object index) and its strength, 0 to 1 */
   shade: { objects: number[]; strength: number };
 }
@@ -150,11 +155,12 @@ interface CrownShade {
 }
 
 export class PaintedWoods {
+  /** the trees, then the stones */
   readonly sprites: Phaser.GameObjects.Sprite[] = [];
   private readonly shades: CrownShade[] = [];
   private sun: CrownSun = CROWN_NOON;
   private ref: CrownSun = CROWN_NOON;
-  private readonly feetOf: WoodsTree[] = [];
+  private readonly feetOf: (WoodsTree | WoodsStone)[] = [];
   /** each tree's alpha, for the see-through window (the figure behind a crown is seen through it, as through the plate's own trees) */
   private readonly alphas = new Map<Phaser.GameObjects.Sprite, { w: number; h: number; a: Uint8Array }>();
   private world?: Host;
@@ -179,11 +185,11 @@ export class PaintedWoods {
     if (this.load.normal) tex.setDataSource(this.load.normal);
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     if (!world.textures.exists(SHADE_KEY)) this.makeShade(world, data.shade.strength);
-    for (const t of data.trees) {
+    for (const t of [...data.trees, ...(data.stones ?? [])]) {
       tex.add(t.id, 0, t.sx, t.sy, t.w, t.h);
       const s = world.add.sprite(x + t.x / this.art, y + t.y / this.art, WOODS_KEY, t.id);
       s.setOrigin(t.fx / t.w, t.fy / t.h).setScale(1 / this.art).setDepth(t.y / this.art + y).setLighting(true);
-      s.name = 'woods-tree';
+      s.name = 'age' in t ? 'woods-tree' : 'woods-stone';
       world.noCast.add(s);
       this.sprites.push(s);
       this.feetOf.push(t);
@@ -191,15 +197,20 @@ export class PaintedWoods {
       const a = new Uint8Array(t.w * t.h);
       for (let i = 0; i < a.length; i++) a[i] = px[i * 4 + 3]!;
       this.alphas.set(s, { w: t.w, h: t.h, a });
-      this.shade(world, x + t.x / this.art, y + t.y / this.art - 0.5, (t.cw / this.art) * (t.age === 'young' ? 0.9 : 0.95));
+      if ('age' in t) this.shade(world, x + t.x / this.art, y + t.y / this.art - 0.5, (t.cw / this.art) * (t.age === 'young' ? 0.9 : 0.95));
     }
   }
 
-  /** Each tree's box in scene px and its alpha, for what lies round them (the valley's mist). */
-  boxes(): { x: number; y: number; w: number; h: number; a: Uint8Array }[] {
+  /** Whether this one is a stone that lies, no tree that stands. */
+  lies(s: Phaser.GameObjects.GameObject): boolean {
+    return this.sprites.indexOf(s as Phaser.GameObjects.Sprite) >= this.load.data.trees.length;
+  }
+
+  /** Each one's name in the mist's map, whether it lies, its box in scene px and its alpha, for what lies round them (the valley's mist). */
+  boxes(): { id: string; lies: boolean; x: number; y: number; w: number; h: number; a: Uint8Array }[] {
     return this.sprites.map((s, k) => {
       const t = this.feetOf[k]!;
-      return { x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, a: this.alphas.get(s)!.a };
+      return { id: t.id, lies: !('age' in t), x: Math.round(t.x - t.fx), y: Math.round(t.y - t.fy), w: t.w, h: t.h, a: this.alphas.get(s)!.a };
     });
   }
 
@@ -300,11 +311,11 @@ export class PaintedWoods {
     return q && lx >= 0 && ly >= 0 && lx < q.w && ly < q.h ? q.a[ly * q.w + lx]! : 0;
   }
 
-  /** A tree shows once the ground under its foot is a texture (a streamed land's unit may not have come in yet): `lit` says so for a scene px. */
-  step(lit: (x: number, y: number) => boolean): void {
+  /** Each shows once the ground under its foot is a texture (a streamed land's unit may not have come in yet): `lit` says so for a scene px. One that is `cleared` went with a restore (painted-blocks.ts clearedPieces). */
+  step(lit: (x: number, y: number) => boolean, cleared: ReadonlySet<string>): void {
     this.sprites.forEach((s, k) => {
       const t = this.feetOf[k]!;
-      s.setVisible(lit(t.x, t.y - 1));
+      s.setVisible(!cleared.has(t.id) && lit(t.x, t.y - 1));
     });
   }
 

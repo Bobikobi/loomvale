@@ -244,6 +244,11 @@ export class PaintedMist {
     this.map.set(id, { ...box, foot: box.y + box.h, plant: true, tall: box.h >= TALL, alpha });
   }
 
+  /** Stones of the woods' sheet, which lie in the plain mist as the land's own do; without their alpha they are gone. */
+  stones(id: string, box: { x: number; y: number; w: number; h: number }, alpha: Uint8Array | undefined): void {
+    this.map.set(id, alpha && { ...box, foot: box.y + box.h, plant: false, tall: false, alpha });
+  }
+
   /**
    * The kit's trees, looked at now: one that was felled, grew or was drawn from another picture since the last look changes the map where it stands. `at` gives a world point in scene px.
    */

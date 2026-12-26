@@ -113,7 +113,16 @@
       "until": "core/arch-way",
       "pieces": ["e7115ae5842c"],
       "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the arch way opens.",
-      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 569], [1475, 568], [1445, 577], [1422, 572]]
+      "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]]
+    },
+    {
+      "id": "ruin-arch-fall",
+      "kind": "heap",
+      "height": 16,
+      "until": "core/arch-way",
+      "pieces": ["arch-fall"],
+      "why": "The stones that fell from the arch over the end of the red road (x1411-1545, y579-692; the land's own stones laid again, valley-v1.woods.json): the two tiles under them (map 23,10 and 24,10) open only with the arch, and nothing was drawn where the player stops. The line lies just inside them, so the way ends where it did. It goes, drawing and line, when the arch way opens.",
+      "pts": [[1414, 667], [1478, 668], [1540, 668]]
     },
     {
       "id": "ruin-heap-slab",
@@ -334,7 +343,7 @@
       "closed": true,
       "r": 3,
       "why": "The dense heap with the column stub (x1250-1297, y587-642); the scattered stones to its east stay open. Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1252, 606], [1263, 592], [1293, 591], [1294, 612], [1277, 620], [1265, 630], [1256, 637]]
+      "pts": [[1252, 606], [1263, 592], [1293, 591], [1295, 615], [1284, 637], [1257, 639]]
     },
     {
       "id": "ruin-hole-heap",
@@ -343,7 +352,7 @@
       "closed": true,
       "r": 3,
       "why": "The stone heap with the dark hollow (x1203-1270, y697-763). Drawn at 90% about its centre: the lantern bowl of the map stands at its edge and a closed ring has no gate.",
-      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1217, 750]]
+      "pts": [[1206, 735], [1215, 711], [1249, 705], [1267, 723], [1264, 746], [1240, 762], [1213, 755]]
     },
     {
       "id": "ruin-alcove",
