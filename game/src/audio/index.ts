@@ -241,6 +241,7 @@ function ensureGraph(): AudioGraph {
   // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
   const fireFile = new FireFile(audio);
+  const nature = new NaturePlayer(audio, ambience, walls.calls);
   graph = {
     master,
     music,
@@ -256,9 +257,9 @@ function ensureGraph(): AudioGraph {
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile),
     // the rain is heard in a house too, through its walls (the owner, 26.12)
-    rain: new RainSound(audio, walls.calls),
+    rain: new RainSound(audio, nature.rainWay),
     walls,
-    nature: new NaturePlayer(audio, ambience, walls.calls),
+    nature,
     analyser,
   };
   prepareSignCreaks(signCreakCount);
