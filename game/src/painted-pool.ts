@@ -24,13 +24,13 @@ import { GpuBodyLight, compareTexels } from './gpu-body-light';
 import { type GradeRow, type GradeTop, gradeTopOf } from './grade-shader';
 import { type TexelBox, boxRound } from './light-box';
 import { PoolGl, flatTiles, poolRendererOf } from './pool-gl';
-import { type BoxCard, BoxGl, cardOf } from './pool-box-gl';
+import { type BoxCard, BoxGl, cardOf, holdLand, sameLand } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
 import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
-import { type Standing, FACE_SHARE, WATER } from './standing';
+import { type Standing, FACE_SHARE } from './standing';
 
 /** Art pixels a world unit: the pool's grid, which the scene reads too (which bodies a light reaches, pool-casters.ts `bodiesInReach`). */
 export const POOL_ART = 4;
@@ -400,9 +400,20 @@ interface Box extends BoxTexels {
   share?: Uint8Array;
   shareKey?: string;
   clean?: Uint32Array;
-  /** filled from a land whose still water was not read yet: where the box's middle lay on that land, art px (soak) */
-  dry?: readonly [number, number];
+  /** the light it holds (orderBoxes): its kind, whether she holds it, and where it stands in the world, art px */
+  kind?: PaintedLightKind;
+  held?: boolean;
+  wx?: number;
+  wy?: number;
+  /** the land's field it was filled from, or was last compared with, and where the box's middle lay on it, art px (soak) */
+  land?: { st: Standing; x: number; y: number };
+  /** a copy of the land under it as it was filled; a box of the card keeps its own (BoxCard.held) */
+  under?: Standing;
 }
+
+/** Whether box `b` was last laid for light `l`: the same kind at the same place; the one she holds is the same light wherever she goes. */
+const holdsLight = (b: Box, l: PoolLight): boolean =>
+  b.kind === l.kind && b.held === (l.held === true) && (b.held || (b.wx === Math.round(l.x * ART) && b.wy === Math.round(l.y * ART)));
 
 /** What `prepare` may spend of one frame, in ms: a quarter of a 60 Hz frame. */
 export const PREPARE_MS = 4;
@@ -583,6 +594,34 @@ export class PaintedPool {
     b = { tex, key, img, u32: new Uint32Array(img.data.buffer), shown: '', at: [0, 0] };
     this.boxes[i] = b;
     return b;
+  }
+
+  /**
+   * Puts the boxes in the order of this frame's lights, so box `k` is light `k`'s for whoever reads it after: each light finds the box it was laid in, whatever came or went before it in the
+   * list. The scene lists only the lights whose pools reach the view, so a lamp that leaves moves every light after it one place, and their boxes were all filled again in that frame. A light
+   * with no box takes the one that has waited longest: the boxes past the lights lie in the order their lights left, so a lamp that comes back soon finds its own as it was.
+   */
+  private orderBoxes(lights: readonly PoolLight[]): void {
+    const n = lights.length;
+    for (let k = 0; k < n; k++) this.boxFor(k);
+    let same = true;
+    for (let k = 0; k < n && same; k++) same = holdsLight(this.boxes[k]!, lights[k]!);
+    if (same) return;
+    const rest = this.boxes.slice();
+    const own = lights.map((l) => {
+      const i = rest.findIndex((b) => holdsLight(b, l));
+      return i < 0 ? undefined : rest.splice(i, 1)[0];
+    });
+    const out = own.map((had, k) => {
+      const b = had ?? rest.pop()!;
+      const l = lights[k]!;
+      b.kind = l.kind;
+      b.held = l.held === true;
+      b.wx = Math.round(l.x * ART);
+      b.wy = Math.round(l.y * ART);
+      return b;
+    });
+    this.boxes = [...out, ...rest];
   }
 
   /** A target the card draws into, read between its texels as the canvases are; undefined, its name free again and the card given up, when it could not be made. */
@@ -774,32 +813,30 @@ export class PaintedPool {
       b.shown = shown;
       // still water's table follows the light's gain and the ground's light, which the gain is made of: it is worked out at a fill and asks for none of its own
       this.fill(b, R, lutOf(gain), lutOf(waterGain(gain, base, noonBound(l.kind) ? noon : undefined)), standing, artX, artY, l.brief);
-      b.dry = standing && !standing.data.water ? [artX, artY] : undefined;
+      const c = this.size / 2;
+      const st = standing?.data;
+      if (st && !b.card && (b.land?.st !== st || b.land.x !== artX || b.land.y !== artY)) b.under = holdLand(b.under, st, artX - c, artY - c, this.size);
+      b.land = st && { st, x: artX, y: artY };
     }
     return b;
   }
 
   /**
-   * Whether box `k` was filled before the land's still water was read and lies over it: it is then filled again at its next laying, or a steady lamp by the water would keep the ground's
-   * colours on it. A box with no water under it is asked once and left as it is.
+   * Whether the land under box `k` is another than the one it was filled from: a unit of the land came since, or its still water was read (painted.ts standingSlices makes a new field for
+   * both). The box is then filled again at its next laying, or a steady lamp would keep the ground's colours on a wall or on the water. undefined when there was nothing to compare: the
+   * field is the one it knows. Each new field is compared once, 0.1 ms a box, and nearly always the land under a box is the same in it.
    */
-  private soak(k: number, standing: PoolWorld['standing']): boolean {
+  private soak(k: number, standing: PoolWorld['standing']): boolean | undefined {
     const b = this.boxes[k];
-    if (!b?.dry || !standing?.data.water) return false;
-    const st = standing.data;
-    const [x, y] = b.dry;
+    const st = standing?.data;
+    if (!b?.land || !st || b.land.st === st) return undefined;
     const c = this.size / 2;
-    b.dry = undefined;
-    const xa = Math.max(0, x - c);
-    const xb = Math.min(st.w, x + c);
-    for (let r = Math.max(0, y - c); r < Math.min(st.h, y + c); r++) {
-      const at = r * st.w;
-      if (xb > xa && st.mask.subarray(at + xa, at + xb).includes(WATER)) {
-        b.shown = '';
-        return true;
-      }
-    }
-    return false;
+    const { x, y } = b.land;
+    b.land.st = st;
+    const under = b.card ? b.card.held : b.under;
+    if (under && sameLand(under, st, x - c, y - c)) return false;
+    b.shown = '';
+    return true;
   }
 
   /**
@@ -845,6 +882,7 @@ export class PaintedPool {
       if (spent()) return false;
     }
     const standing = this.noFacing ? undefined : world.standing;
+    this.orderBoxes(lights);
     for (let k = 0; k < lights.length; k++) {
       const l = lights[k]!;
       const gain = poolGain(world.base, lightDepth(l, world.night) * rows[k]!.strength, lampOf(l.kind, l.held), noonBound(l.kind) ? world.noon : undefined);
@@ -925,9 +963,11 @@ export class PaintedPool {
     const ground = her >= 0 && casters[her]!.below !== undefined ? `;d${casters[her]!.below}` : '';
     const rises = casters.some((c) => c.rise) ? `;u${casters.map((c) => c.rise ?? 0).join(',')}` : '';
     const key = `${casterKeys.join('|')}${lifts}${ground}${rises}${brief};${lightsKey};h${suns.map((s) => `${s.light}:${sunKey(s)}:${s.alpha}`).join('+')}b${world.shadowBlur ?? 0}${this.noPieceShade ? '' : `;p${lasting.map((l) => l.high ?? '').join(',')}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${roomsKey}`;
-    // the water was read after a steady light's box was filled: one such box a frame is filled again, though nothing else asks for a drawing
-    let soaked = false;
-    if (faceOn) for (let k = 0; k < lights.length && !soaked; k++) soaked = this.soak(k, world.standing);
+    // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
+    this.orderBoxes(lights);
+    // the land changed after a steady light's box was filled: one box a frame is compared, and filled again where it did, though nothing else asks for a drawing
+    let soaked: boolean | undefined;
+    if (faceOn) for (let k = 0; k < lights.length && soaked === undefined; k++) soaked = this.soak(k, world.standing);
     if (key === this.drawn && !soaked) {
       // a frame with nothing to draw makes the box a moment's light will take (`prepare` did, unless the page began at night or more lights came)
       if (!brief && !this.boxes[lights.length]) this.boxFor(lights.length);
@@ -963,8 +1003,6 @@ export class PaintedPool {
     this.herShadow = false;
     this.laid.clear();
     const t0 = performance.now();
-    // the boxes first: a light without one casts no shadow (herShadesOf), and its first drawing would lie without its shadows until something moved
-    for (let k = 0; k < lights.length; k++) this.boxFor(k);
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
     const herRaster = her >= 0 ? this.rasterFor(slots[her]!, casters[her]!, casterKeys[her]!, landOx, landOy) : undefined;
@@ -1457,8 +1495,9 @@ export class PaintedPool {
         x1 = Math.max(x1, sh.x + sh.w);
         y1 = Math.max(y1, sh.y + sh.h);
       }
-      const under = boxes.map((b, k) => (b.at[0] - half < x1 && b.at[0] + half > x0 && b.at[1] - half < y1 && b.at[1] + half > y0 ? `${k}:${b.shown}@${b.at.join(',')}` : '')).filter((t) => t).join('|');
-      const shown = `${dx},${dy};${idx.map((i) => `${land[i]!.li}:${land[i]!.key}`).join('+')};${under}`;
+      const under = boxes.map((b) => (b.at[0] - half < x1 && b.at[0] + half > x0 && b.at[1] - half < y1 && b.at[1] + half > y0 ? `${b.key}:${b.shown}@${b.at.join(',')}` : '')).filter((t) => t).join('|');
+      // by the light's own box and not its place in the list: a light that came or went elsewhere lays no shadow again
+      const shown = `${dx},${dy};${idx.map((i) => `${boxes[land[i]!.li]!.key}:${land[i]!.key}`).join('+')};${under}`;
       let t = this.herTex[g];
       if (t?.shown !== shown) {
         const own = idx.map((i) => shades[i]!);

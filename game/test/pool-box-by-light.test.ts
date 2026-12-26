@@ -128,7 +128,6 @@ describe('a walk through the town at night', () => {
     const { r, crossings, most } = walk(120, 420);
     const left = crossings.filter((c) => c.went === 1 && !c.came);
     const came = crossings.filter((c) => c.came === 1 && !c.went);
-    console.log(JSON.stringify(crossings));
     expect(left.length).toBeGreaterThan(2);
     expect(came.length).toBeGreaterThan(2);
     for (const c of left) expect(c, `a light left at ${c.x}`).toMatchObject({ fills: 0, shares: 0 });
@@ -136,5 +135,85 @@ describe('a walk through the town at night', () => {
     for (const c of came) expect(c.shares, `a light came at ${c.x}`).toBeLessThanOrEqual(1);
     // a new light takes the box of one that left: no box is made past the most lights of one view and the one a moment's light takes
     expect(r.boxes()).toBeLessThanOrEqual(most + 1);
+  });
+
+  it('finds the box of a lamp that left and comes back as it was', () => {
+    const r = rig();
+    const lights = listAt(200, 16);
+    r.frame(200, 16, lights);
+    expect(r.frame(200, 16, lights.slice(1)).fills).toBe(0);
+    expect(r.frame(200, 16, lights).fills).toBe(0);
+  });
+
+  it('fills one box when she lights a torch before every lamp of the list, and none when it goes out', () => {
+    const r = rig();
+    const torch = { kind: 'torch', x: 250, y: 60, held: true } as PoolLight;
+    r.frame(200, 16, listAt(200, 16));
+    expect(r.frame(200, 16, listAt(200, 16, [torch])).fills).toBe(1);
+    // the box is hers wherever she goes
+    expect(r.frame(200, 16, listAt(200, 16, [{ ...torch, x: 252 }])).fills).toBe(1);
+    expect(r.frame(200, 16, listAt(200, 16)).fills).toBe(0);
+  });
+
+  it('draws what a pool draws that never saw another view', () => {
+    const { r } = walk(120, 300);
+    for (const x of [300, 260, 330]) {
+      const fresh = rig();
+      const lights = listAt(x, 16);
+      const settled = (g: ReturnType<typeof rig>): string[] => {
+        for (let i = 0; i < 12; i++) g.frame(x, 16, lights, { her: true, again: true });
+        return g.frame(x, 16, lights, { her: true, again: true }).stamps;
+      };
+      const seen = settled(r);
+      expect(seen.length).toBeGreaterThan(lights.length);
+      expect(seen, `at ${x}`).toEqual(settled(fresh));
+    }
+  });
+});
+
+describe('her shadow by a lamp', () => {
+  it('is not laid again when a lamp that does not reach her leaves the list before the one that casts it', () => {
+    const r = rig();
+    const near = (l: PoolLight): number => Math.hypot(l.x - HER[0] - 5, l.y - HER[1] - 15);
+    const lights = [...listAt(200, 16)].sort((a, b) => near(b) - near(a));
+    expect(near(lights[0]!)).toBeGreaterThan(80);
+    expect(r.frame(200, 16, lights, { her: true }).patches).toBeGreaterThan(0);
+    expect(r.frame(200, 16, lights, { her: true, again: true }).patches).toBe(0);
+    expect(r.frame(200, 16, lights.slice(1), { her: true })).toMatchObject({ fills: 0, patches: 0 });
+  });
+});
+
+describe('a land whose pieces came after the lamps were lit', () => {
+  const bare = land(false);
+  /** the lamps of a view that have a wall under their box */
+  const settle = (r: ReturnType<typeof rig>, lights: readonly PoolLight[], frames: number, st = LAND): number[] => Array.from({ length: frames }, () => r.frame(200, 16, lights, { st }).fills);
+
+  it('fills the boxes it changed again, one a frame, though no light comes or goes, and then rests', () => {
+    const r = rig();
+    const lights = listAt(200, 16);
+    r.frame(200, 16, lights, { st: bare });
+    const fills = settle(r, lights, 2 * lights.length);
+    expect(Math.max(...fills)).toBe(1);
+    expect(fills.reduce((a, b) => a + b, 0)).toBeGreaterThan(2);
+    expect(fills.slice(lights.length)).toEqual(lights.map(() => 0));
+    const fresh = rig();
+    settle(fresh, lights, 12);
+    const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true }).stamps;
+    expect(again(r)).toEqual(again(fresh));
+    // the same land in a new field asks for nothing
+    expect(settle(r, lights, lights.length, land())).toEqual(lights.map(() => 0));
+  });
+
+  it('is found by a lamp that was out of view when they came', () => {
+    const r = rig();
+    const lights = listAt(200, 16);
+    r.frame(200, 16, lights, { st: bare });
+    settle(r, lights.slice(1), 12);
+    settle(r, lights, 3);
+    const fresh = rig();
+    settle(fresh, lights, 12);
+    const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true }).stamps;
+    for (let i = 0; i < 8; i++) again(r);
+    expect(again(r)).toEqual(again(fresh));
   });
 });
