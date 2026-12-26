@@ -114,6 +114,12 @@ function chain(from: Node): Node[] {
   return next ? [next, ...chain(next)] : [];
 }
 
+/** What a call plays into: behind its gain and its panner, and a far call's filter before them. */
+function into(call: Node): Node {
+  const way = chain(call);
+  return way[way[0]!.frequency.value === 1 ? 2 : 3]!;
+}
+
 /** A player fed four looks a second; `calls` are the night calls it started, by the node chain each one sounds through. */
 function night() {
   const { context, out, made } = audio();
@@ -143,7 +149,7 @@ describe('the frogs and the owl as played', () => {
     const n = night();
     const singing = n.run(20, standing);
     expect(singing.length).toBeGreaterThan(1);
-    const frogs = chain(singing[0]!)[2]!;
+    const frogs = into(singing[0]!);
     expect(frogs.gain.targets).toEqual([]);
     n.run(LOOK / 1_000, () => 3);
     expect(frogs.gain.targets).toEqual([{ value: 0, constant: HUSH_FADE }]);
@@ -158,12 +164,12 @@ describe('the frogs and the owl as played', () => {
   test('a wolf near stops the frogs and the owl, and both come back when it is gone', () => {
     const n = night();
     const before = n.run(150, inland);
-    const frogs = chain(before[0]!)[2]!;
+    const frogs = into(before[0]!);
     const all = chain(frogs)[0]!;
     const owls = (calls: Node[]) => calls.filter((c) => !chain(c).includes(frogs));
     expect(owls(before).length).toBeGreaterThan(0);
     // the owl has a way of its own, through the walls, and the wolf shuts that too
-    const owl = chain(owls(before)[0]!)[2]!;
+    const owl = into(owls(before)[0]!);
     expect(before.every((c) => chain(c).includes(owls([c]).length ? owl : all))).toBe(true);
     expect(n.run(200, inland, WOLF_NEAR - 1)).toEqual([]);
     expect(n.player.wolfNear).toBe(true);
