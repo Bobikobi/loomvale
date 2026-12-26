@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { FIRE_BED, FIRE_FILE, FIRE_POPS, FIRE_TOP, FIRE_WAIT, FireFile, FireSound, nextPop, POP_GAP } from '../../src/audio/fire';
+import { FIRE_BED, FIRE_FILE, FIRE_POPS, FIRE_TOP, FIRE_WAIT, FireFile, FireSound, nextPop, POP_GAP, ROOM_RUMBLE } from '../../src/audio/fire';
 import { hissBuffers, RainHiss } from '../../src/audio/rain-hiss';
 
 class FakeParam {
@@ -128,14 +128,14 @@ class FakeContext {
 
 const settled = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
 
-function fireOn(answer: () => Promise<{ ok: boolean; status: number; arrayBuffer: () => Promise<ArrayBuffer> }> = () => Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) })) {
+function fireOn(answer: () => Promise<{ ok: boolean; status: number; arrayBuffer: () => Promise<ArrayBuffer> }> = () => Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }), rumble?: number) {
   const context = new FakeContext();
   const bus = new FakeNode();
   const fetcher = vi.fn(answer);
   const file = new FireFile(context as unknown as BaseAudioContext, fetcher as unknown as typeof fetch);
   let x = 0.37;
   const draw = () => (x = (x * 9301 + 0.2113) % 1);
-  const fire = new FireSound(context as unknown as BaseAudioContext, bus as unknown as AudioNode, file, draw);
+  const fire = new FireSound(context as unknown as BaseAudioContext, bus as unknown as AudioNode, file, draw, rumble);
   return { context, bus, fetcher, file, fire };
 }
 
@@ -146,8 +146,8 @@ function listenFor({ context, fire }: Pick<ReturnType<typeof fireOn>, 'context' 
 }
 
 /** A fire whose recording has come. */
-async function burning() {
-  const all = fireOn();
+async function burning(rumble?: number) {
+  const all = fireOn(undefined, rumble);
   listenFor(all, FIRE_WAIT);
   await settled();
   return all;
@@ -213,6 +213,22 @@ describe('a fire', () => {
     fire.set(0.5, 0, 900);
     expect(context.gains[0]!.outputs).toEqual([context.filters[0]!.node]);
     expect(context.filters[0]!.frequency.value).toBe(900);
+  });
+
+  test('in a room its rumble is cut twice over, before the iron takes the highs, and the filters go with the voice', async () => {
+    const { context, bus, fire } = await burning(ROOM_RUMBLE);
+    // the first voice was made in the open air of the room, the second behind iron
+    fire.set(0);
+    fire.set(0.5, 0, 700);
+    const chain: FakeNode[] = [];
+    for (let node = context.gains[1]!.outputs[0]; node && node !== bus; node = node.outputs[0]) chain.push(node);
+    const [first, second, iron] = context.filters.slice(2);
+    expect(chain).toEqual([first!.node, second!.node, iron!.node, context.panners[1]]);
+    expect(context.filters.slice(0, 2).map((f) => f.frequency.value)).toEqual([ROOM_RUMBLE, ROOM_RUMBLE]);
+    expect([first, second, iron].map((f) => [(f!.node as unknown as { type: string }).type, f!.frequency.value])).toEqual([['highpass', ROOM_RUMBLE], ['highpass', ROOM_RUMBLE], ['lowpass', 700]]);
+    fire.set(0);
+    context.sources[1]!.end();
+    expect(chain.every((node) => node.disconnected)).toBe(true);
   });
 
   test('snaps now and then, at random gaps, never the same one twice in a row, and none while the page is hidden', async () => {

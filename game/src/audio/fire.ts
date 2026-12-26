@@ -15,6 +15,12 @@ export const FIRE_POPS: readonly (readonly [from: number, seconds: number])[] = 
 
 /** The level beside a fire: the ambience bus (0.5) and the master (0.8) taken back, so a fire is as loud as in the file the owner heard. */
 export const FIRE_TOP = 2.5;
+/**
+ * Inside a room the recording loses its rumble under this, Hz: nineteen twentieths of what it is between two crackles, and in a quiet room the ear takes it for noise (the owner, 26.12).
+ * Two filters in a row: after one the stove still measures as noise (game/test/audio/ear.ts). OPEN, for the owner's ear. In the open the fire keeps its rumble, approved as it is.
+ */
+export const ROOM_RUMBLE = 180;
+const RUMBLE_CUTS = 2;
 /** The snaps against the bed's own (they lie in the file at its level); OPEN, for the owner's ear. */
 export const POP_GAIN = 2;
 /** The silence between two snaps, s, and how far a snap's level (a share) and side wander. */
@@ -72,7 +78,6 @@ interface Voice {
   bed: AudioBufferSourceNode;
   gain: GainNode;
   pan: StereoPannerNode;
-  tone: BiquadFilterNode | undefined;
   timer: ReturnType<typeof setTimeout> | undefined;
   /** until then it still rises, s of the audio clock */
   rising: number;
@@ -87,6 +92,8 @@ export class FireSound {
     private readonly destination: AudioNode,
     private readonly file: FireFile,
     private readonly draw: () => number = Math.random,
+    /** What lies under this is cut, Hz: left out, the recording as it is. */
+    private readonly rumble?: number,
   ) {}
 
   /** The fire at a level 0..1 and a pan -1..1; 0 lets it fade and go. `cutoff` (Hz) is a fire behind iron, without its highs: the voice keeps the one it starts with. */
@@ -112,12 +119,18 @@ export class FireSound {
     const pan = this.context.createStereoPanner();
     const bed = this.context.createBufferSource();
     gain.gain.value = 0;
-    const tone = cutoff === undefined ? undefined : this.context.createBiquadFilter();
-    if (tone && cutoff !== undefined) {
-      tone.type = 'lowpass';
-      tone.frequency.value = cutoff;
-      gain.connect(tone).connect(pan).connect(this.destination);
-    } else gain.connect(pan).connect(this.destination);
+    const filters: BiquadFilterNode[] = [];
+    const filter = (type: BiquadFilterType, hz: number) => {
+      const node = this.context.createBiquadFilter();
+      node.type = type;
+      node.frequency.value = hz;
+      filters.push(node);
+    };
+    if (this.rumble !== undefined) for (let i = 0; i < RUMBLE_CUTS; i += 1) filter('highpass', this.rumble);
+    if (cutoff !== undefined) filter('lowpass', cutoff);
+    let end: AudioNode = gain;
+    for (const node of filters) end = end.connect(node);
+    end.connect(pan).connect(this.destination);
     bed.buffer = buffer;
     bed.loop = true;
     bed.loopStart = FIRE_BED.from;
@@ -126,11 +139,11 @@ export class FireSound {
     bed.onended = () => {
       bed.disconnect();
       gain.disconnect();
-      tone?.disconnect();
+      for (const node of filters) node.disconnect();
       pan.disconnect();
     };
     bed.start(now, FIRE_BED.from + this.draw() * (FIRE_BED.to - FIRE_BED.from));
-    const voice: Voice = { bed, gain, pan, tone, timer: undefined, rising: now + 3 * RISE };
+    const voice: Voice = { bed, gain, pan, timer: undefined, rising: now + 3 * RISE };
     this.voice = voice;
     this.wait(voice);
     return voice;
