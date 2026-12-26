@@ -37,7 +37,8 @@ function take({ slide = 0, held = 2, fps = 60, frames = 260, left = false } = {}
   return Array.from({ length: frames }, (_, i) => ({ take: left ? 1 : 0, tex: 'core/base-kit:chars/human_jog_left', frame: String(Math.floor(i / held) % 16), flip: false,
     x: (1000 + way * i * px) / 4, dw: 32, ox: 0.5, bpx: 1000 + way * i * px, bpy: 0, speed: px * fps, moving: true }));
 }
-const slipLine = (rows: readonly object[], sheet = run): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }).find((c) => c.id === 'step-slip')!;
+const meta16 = { poses: 16, cycle_ms: 545.45, ground_speed_art_px_per_s: 176, steps_per_cycle: 2 };
+const slipLine = (rows: readonly object[], sheet = run): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }, { meta: { steps_per_cycle: 2 } }).find((c) => c.id === 'step-slip')!;
 const worst = (c: Check): number => (c.value as { slip?: number; worst: number }).worst;
 
 describe('step-slip: a planted foot against the step', () => {
@@ -123,9 +124,16 @@ describe('step-slip: a planted foot against the step', () => {
     expect(slipLine([...there, ...back]).pass).toBe(false);
   });
 
-  test('the sheet is one cycle of two steps, or as many as the meta says', () => {
+  test('a meta that names no count fails step-slip and a walk always down, and says which field', () => {
+    const line = checkSteps({ sheet: run, log: JSON.stringify({ rows: take() }) }).find((c) => c.id === 'step-slip');
+    expect(line).toMatchObject({ pass: false, value: expect.stringContaining('steps_per_cycle') });
+    const held = checkSteps({ sheet: run }, { slip: false, hold: 'figure-sneak', meta: { ...meta16, steps_per_cycle: undefined } }).find((c) => c.id === 'foot-hold');
+    expect(held).toMatchObject({ pass: false, value: { unread: expect.stringContaining('steps_per_cycle') } });
+  });
+
+  test('the sheet is one cycle of as many steps as the meta says', () => {
     const line = (steps_per_cycle?: number): Check => checkSteps({ sheet: run, log: JSON.stringify({ rows: take() }) }, { meta: { steps_per_cycle } }).find((c) => c.id === 'step-slip')!;
-    expect((line().value as { steps: number }).steps * 2).toBeCloseTo((line(4).value as { steps: number }).steps, 0);
+    expect((line(2).value as { steps: number }).steps * 2).toBeCloseTo((line(4).value as { steps: number }).steps, 0);
   });
 
   test('front and back views read the cells only', () => {
@@ -140,7 +148,7 @@ describe('foot-hold: a sole seen from the front or the back', () => {
     const at = n % 8;
     return [[50, 40, 28, 40, 'lit'], [n < 8 ? 52 : 68, 80, 8, (at < down ? 40 - at * rise : 24), 'lit']];
   });
-  const meta = { poses: 16, cycle_ms: 545.45, ground_speed_art_px_per_s: 176 };
+  const meta = { poses: 16, cycle_ms: 545.45, ground_speed_art_px_per_s: 176, steps_per_cycle: 2 };
   const line = (hold: string, sheet: PNG | undefined, over = {}): Check => checkSteps({ sheet }, { slip: false, hold, meta: { ...meta, ...over } }).find((c) => c.id === 'foot-hold')!;
 
   test.each(['figure-walk', 'figure-run'])('%s: a foot that rises with the ground passes, one that keeps its row fails by the ground that passed', (gait) => {
@@ -236,7 +244,7 @@ describe("step-slip of a clip about something else, beside today's game", () => 
   };
   const [was, ours] = [real('four-pose-today'), real('four-pose-ours')];
   const beside = (rows: readonly object[] = was, over: Partial<StepsToday> = {}): StepsToday => ({ log: JSON.stringify({ rows }), shipped: () => true, ...over });
-  const line = (rows: readonly object[], today?: StepsToday, sheet: PNG = cells): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }, { today }).find((c) => c.id === 'step-slip')!;
+  const line = (rows: readonly object[], today?: StepsToday, sheet: PNG = cells): Check => checkSteps({ sheet, log: JSON.stringify({ rows }) }, { today, meta: { steps_per_cycle: 2 } }).find((c) => c.id === 'step-slip')!;
   /** The body covers `by` times the ground its pictures walk. */
   const outrun = (rows: readonly Row[], by: number): Row[] => {
     const travel = 7.47 * by;

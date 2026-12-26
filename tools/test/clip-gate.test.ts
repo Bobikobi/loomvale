@@ -327,7 +327,7 @@ test('the record and the sheet are named after the whole file name', () => {
 // The three in-place front walks of the r7 round (13.12), the numbers of their render metas (trial-video-sprite, .scratch/ingame/r7d/meta-*.json):
 // A today's slow walk, B the slow-step version, C the quick-step version. Every line of the gate passes for them but the two foot lines.
 const r7 = (stride: Record<string, number>, drift: Record<string, number>, poses: number, cycle_ms: number): ClipMeta => ({
-  body: 'figure-slow_walk', elev_deg: 30, art_px_scale: 1, pace_ms_per_tile: 522.1, ground_speed_art_px_per_s: 122.59, poses, cycle_ms, facings: 4,
+  body: 'figure-slow_walk', steps_per_cycle: 2, elev_deg: 30, art_px_scale: 1, pace_ms_per_tile: 522.1, ground_speed_art_px_per_s: 122.59, poses, cycle_ms, facings: 4,
   heading_samples: [{ heading_deg: 180, facing_deg: 180 }, { heading_deg: 180, facing_deg: 180 }],
   compare: 'A today (left), B slow (middle), C quick (right), the same route, seed and hour, in the real valley',
   stride_art_px: stride, planted_drift_art_px_per_s: drift,
@@ -570,10 +570,11 @@ describe('an in-place front or back walk (the manager, 13.12; amends the slip ru
     const cadence = (k: 'A' | 'B' | 'C') => checkMeta({ ...R7[k], view: 'front' }, undefined).find((c) => c.id === 'cadence');
     expect(cadence('B')).toMatchObject({ info: true, pass: true, value: { cycle_ms: 803.4, steps_per_s: 2.49, step_art_px: 49.2, standing_height_art_px: 50, step_share_of_height: 0.985 } });
     expect(cadence('C')).toMatchObject({ value: { steps_per_s: 4.91, step_art_px: 25, step_share_of_height: 0.499 } });
-    // today's shipped walk is 8 cells = two left+right cycles = 4 steps (report-r7d.md: 14.1 steps/s at 8.7 px); the default of two a cycle would read 7.03 and 17.4
+    // today's shipped walk is 8 cells = two left+right cycles = 4 steps (report-r7d.md: 14.1 steps/s at 8.7 px); two a cycle would read 7.03 and 17.4
     expect(checkMeta({ ...R7.A, view: 'front', steps_per_cycle: 4 }).find((c) => c.id === 'cadence')).toMatchObject({ value: { steps_per_cycle: 4, steps_per_s: 14.05, step_art_px: 8.7, step_share_of_height: 0.174 } });
     expect(cadence('A')).toMatchObject({ value: { steps_per_cycle: 2 } });
     expect(cadence('B')?.bar).toMatch(/open/);
+    expect(checkMeta({ ...R7.A, view: 'front', steps_per_cycle: undefined }).find((c) => c.id === 'cadence')).toMatchObject({ pass: false, value: expect.stringContaining('steps_per_cycle') });
   });
 
   test('the frame-step line reports the drawn body\'s largest step over the walk\'s own, with no bar, and is absent when the meta has none', () => {
@@ -856,7 +857,7 @@ describe('a townsperson on their own stroll (the manager, 22.12; public #1523)',
     const p = WALK_PACE[who]!;
     const cycle = (p.poses * p.stepArtPx * 1000) / p.paceArtPxS;
     return {
-      body: `townsperson-${who}`, view: 'side', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 64000 / p.paceArtPxS, poses: p.poses, cycle_ms: cycle,
+      body: `townsperson-${who}`, steps_per_cycle: 2, view: 'side', elev_deg: CAMERA_DEG, art_px_scale: 1, pace_ms_per_tile: 64000 / p.paceArtPxS, poses: p.poses, cycle_ms: cycle,
       stride_art_px: p.poses * p.stepArtPx, planted_drift_art_px_per_s: 0, ground_speed_art_px_per_s: p.paceArtPxS, facings: 2,
       heading_samples: [{ heading_deg: 180, facing_deg: 180 }], compare: comparison(), ...over,
     };
@@ -881,6 +882,7 @@ describe('a townsperson on their own stroll (the manager, 22.12; public #1523)',
     expect(line(stroll('wenna'))).toMatchObject({ pass: true, value: 4.3 });
     expect(line(stroll('wenna', { cycle_ms: 248 }))).toMatchObject({ pass: false, value: 8.06 });
     expect(line(stroll('wenna', { cycle_ms: 1000 }))).toMatchObject({ pass: false, value: 2 });
+    expect(line(stroll('wenna', { steps_per_cycle: undefined }))).toMatchObject({ pass: false, value: expect.stringContaining('steps_per_cycle') });
     expect(line(stroll('wenna', { cycle_ms: 2000, steps_per_cycle: 8 }))).toMatchObject({ pass: true, value: 4 });
   });
 

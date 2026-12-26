@@ -15,7 +15,7 @@
  *
  * A walk sheet a decision entry names may slide up to the number written there (`clip-gate-known.ts`): the line passes and says so, the number and the bar side by side.
  *
- * The sheet is one cycle of the gait: two steps, or the meta's `steps_per_cycle`.
+ * The sheet is one cycle of the gait, and the meta's `steps_per_cycle` says how many steps it holds. It has no default: a line that needs it and does not find it fails.
  *
  * The log is `{ rows: [...] }`, one row a frame: `tex` and `frame` (sheet and picture), `flip`, `x` (the body's place, world units), `dw` (the cell's drawn width in the same units), `ox` (the
  * anchor's share of the cell), `bpx`, `bpy` and `speed` (the body's place in art px, art px a second), `moving`, `take`. Beside `rows`, `build` is the build it was taken on (`buildSha`,
@@ -224,8 +224,14 @@ const middle = (values: readonly number[]): number => {
 /** Shares of the step, but for `step`: its length in art px. */
 export interface StepSlip { tex: string; fps: number; speed: number; steps: number; step: number; stances: number; slip: { median: number; worst: number }; held: { median: number; worst: number }; slid: { median: number; worst: number } }
 
+const over0 = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/** The steps the meta says one cycle holds. Never a default: a sheet of three or four footfalls counted as two reads a wrong step length. */
+export const stepsPerCycle = (meta: { steps_per_cycle?: unknown } | undefined): number | undefined => (over0(meta?.steps_per_cycle) ? meta.steps_per_cycle : undefined);
+export const NO_STEP_COUNT = 'the meta must give steps_per_cycle: the steps one cycle of the sheet holds';
+
 /** Reads every planted foot of the take's steady sideways stretches. Throws when the log or the sheet cannot be read together. */
-export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPerCycle = 2): StepSlip {
+export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPerCycle: number): StepSlip {
   if (!Array.isArray(rows) || rows.some((r) => typeof r?.tex !== 'string')) throw new Error('the log is not { rows: [{ tex, frame, x, ... }] }, one object a frame');
   const side = rows.filter((r) => r.moving && /_(left|right)$/.test(r.tex) && !/_(up|down)_(left|right)$/.test(r.tex) && !r.tex.includes('_idle_'));
   const seen = new Map<string, number>();
@@ -354,8 +360,6 @@ export interface StepInputs { sheet?: PNG; cellWidth?: number; log?: string }
 /** What the clip's meta says of the same body: a log or a sheet that disagrees belongs to another take. */
 export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; cycle_ms?: unknown; ground_speed_art_px_per_s?: unknown; standing_height_art_px?: unknown }
 
-const over0 = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
-
 /**
  * `foot-hold`, the front and back views of a figure's gait. A gait with a float must hold: the ground that passes under a sole on its row stays under the bar. A gait with a foot always down
  * cannot at a pace whose step is longer than the leg's reach as the picture shows it: its line prints the share of the step that must slide in any drawing, with no bar, until its pace is ruled on.
@@ -378,7 +382,9 @@ function footHold(body: string, sheet: PNG | undefined, cellWidth: number | unde
     const value = { slides_art_px: Number((held.passes * pose).toFixed(1)), poses_on_one_row: held.poses, pose_art_px: Number(pose.toFixed(2)) };
     if (held.poses === 0) return fail({ ...value, unread: 'no sole was found' });
     if (floats) return { id, pass: held.passes * pose <= FOOT_HOLD_MAX_ART_PX + 1e-9, value, bar, source };
-    const step = (pose * poses) / (over0(meta.steps_per_cycle) ? meta.steps_per_cycle : 2);
+    const perCycle = stepsPerCycle(meta);
+    if (perCycle === undefined) return fail({ ...value, unread: NO_STEP_COUNT });
+    const step = (pose * poses) / perCycle;
     const reach = REACH_SHARE * TOWARD_VIEWER * (over0(meta.standing_height_art_px) ? meta.standing_height_art_px : FIGURE_ART_H);
     return { id, pass: true, info: true, value: { ...value, step_art_px: Number(step.toFixed(1)), must_slide: Number(Math.max(0, 1 - reach / step).toFixed(2)) }, bar, source };
   } catch (error) {
@@ -402,12 +408,13 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
   }
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: string): void => void checks.push({ id, pass, value, bar, source });
+  const perCycle = stepsPerCycle(meta);
   if (slip) {
     if (!cells) add('step-slip', false, unread, slipBar);
     else if (log === undefined) add('step-slip', false, 'no --steps: the log of a 60 frames a second take', slipBar);
+    else if (perCycle === undefined) add('step-slip', false, NO_STEP_COUNT, slipBar);
     else {
       try {
-        const perCycle = typeof meta.steps_per_cycle === 'number' && meta.steps_per_cycle > 0 ? meta.steps_per_cycle : 2;
         const read = readSteps((JSON.parse(log) as { rows: Row[] }).rows, cells, perCycle);
         const stranger = typeof meta.poses === 'number' && meta.poses !== cells.length ? `the meta names ${meta.poses} poses, the sheet has ${cells.length} pictures`
           : typeof meta.ground_speed_art_px_per_s === 'number' && Math.abs(meta.ground_speed_art_px_per_s - read.speed) > 0.02 * read.speed ? `the meta walks at ${meta.ground_speed_art_px_per_s} art px a second, the log at ${read.speed}` : undefined;

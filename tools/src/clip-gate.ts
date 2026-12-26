@@ -87,7 +87,7 @@ import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
-import { checkSteps, type StepInputs } from './clip-gate-steps.js';
+import { checkSteps, type StepInputs, NO_STEP_COUNT, stepsPerCycle } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
@@ -170,7 +170,7 @@ export interface ClipMeta extends SeenMeta {
   compare?: string | MotionComparison | SubjectComparison;
   /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
-  /** Steps in one cycle; two (left and right) when absent. */
+  /** Steps in one cycle of the sheet. No default: a figure's or a townsperson's lines that count steps fail without it. */
   steps_per_cycle?: number;
   /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
   standing_height_art_px?: number;
@@ -392,10 +392,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   checks.push(...checkPosesPerSecond(posesPerS, { body, view, poses }, drawings, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:')));
 
   if (body?.startsWith(TOWNSPERSON)) {
-    const steps = positive(cycle) ? ((positive(meta.steps_per_cycle) ? meta.steps_per_cycle : 2) * 1000) / cycle : undefined;
+    const perCycle = stepsPerCycle(meta);
+    const steps = positive(cycle) && perCycle !== undefined ? (perCycle * 1000) / cycle : undefined;
     const { min, max } = TOWNSPERSON_STEPS_PER_S;
-    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), steps === undefined ? undefined : Number(steps.toFixed(2)),
-      `${min} to ${max} steps a second (two steps a cycle unless the meta says otherwise), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
+    add('steps-per-second', steps !== undefined && steps >= min * (1 - PACE_TOLERANCE) && steps <= max * (1 + PACE_TOLERANCE), perCycle === undefined ? NO_STEP_COUNT : steps === undefined ? undefined : Number(steps.toFixed(2)),
+      `${min} to ${max} steps a second (steps_per_cycle over cycle_ms), within ${PACE_TOLERANCE * 100}%`, 'the measured walk band, MOTION_TARGETS_1220 section A (private research repo); the order of 2026-12-22');
   }
 
   const strides: [string, unknown][] = typeof meta.stride_art_px === 'object' && meta.stride_art_px !== null ? Object.entries(meta.stride_art_px) : [['stride', meta.stride_art_px]];
@@ -454,13 +455,15 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
   if (meta.flight !== undefined) checks.push(...checkFlight(meta.flight));
 
   if (inPlace && !flying) {
-    const perCycle = meta.steps_per_cycle ?? 2;
-    const steps = positive(cycle) && positive(perCycle) ? (perCycle * 1000) / cycle : undefined;
+    const perCycle = stepsPerCycle(meta);
+    const steps = positive(cycle) && perCycle !== undefined ? (perCycle * 1000) / cycle : undefined;
+    // an animal's clip with no count prints no cadence and is not refused: only a figure's or a townsperson's steps are judged
+    const counted = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
     const height = positive(meta.standing_height_art_px) ? meta.standing_height_art_px : body?.startsWith('figure-') ? FIGURE_ART_H : undefined;
     const step = steps !== undefined && positive(ground) ? ground / steps : undefined;
     const round = (v: number, d: number): number => Number(v.toFixed(d));
-    checks.push({ id: 'cadence', pass: step !== undefined && steps !== undefined, info: true,
-      value: step === undefined || steps === undefined ? 'missing' : {
+    checks.push({ id: 'cadence', pass: (perCycle === undefined && !counted) || (step !== undefined && steps !== undefined), info: true,
+      value: perCycle === undefined ? NO_STEP_COUNT : step === undefined || steps === undefined ? 'missing' : {
         cycle_ms: cycle, steps_per_cycle: perCycle, steps_per_s: round(steps, 2), step_art_px: round(step, 1),
         standing_height_art_px: height ?? 'not named', ...(height === undefined ? {} : { step_share_of_height: round(step / height, 3) }),
       },
