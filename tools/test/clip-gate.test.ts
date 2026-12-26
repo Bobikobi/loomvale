@@ -623,7 +623,7 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
 
   test('a small short clip fails on its size and length, and leaves a record and a sheet of twelve frames', () => {
     const meta = join(dir, 'meta.json');
-    writeFileSync(meta, JSON.stringify({ ...wolf(), subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
+    writeFileSync(meta, JSON.stringify({ ...wolf(), query: 'none: a test pattern', subject_feet_px: [{ frame: 0, x: 80, y: 45 }] }));
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     expect(main([clip, '--meta', meta])).toBe(1);
     log.mockRestore();
