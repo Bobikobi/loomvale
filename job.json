@@ -1,0 +1,130 @@
+{
+  "id": "trial-ground-things-20261226T212354-4ee7",
+  "kind": "stills",
+  "ref": "trial/ground-things",
+  "sha": "be1e94675a98a075f0d643140398c6ca4a720040",
+  "steps": [],
+  "files": [],
+  "stage": "handover",
+  "stills": {
+    "scenes": [
+      {
+        "name": "past-0",
+        "at": [
+          4,
+          8
+        ],
+        "body": [
+          4.5,
+          8.4
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "torch",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "up",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "past-1",
+        "at": [
+          5,
+          8
+        ],
+        "body": [
+          5.1,
+          8.4
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "torch",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "up",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "past-2",
+        "at": [
+          5,
+          8
+        ],
+        "body": [
+          5.6,
+          8.4
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "torch",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "up",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit"
+        ],
+        "hold": [],
+        "moving": false
+      },
+      {
+        "name": "wall-near",
+        "at": [
+          21,
+          13
+        ],
+        "body": [
+          21.5,
+          13.1
+        ],
+        "hour": "22:30",
+        "sky": "clear",
+        "cloud": 0,
+        "light": "torch",
+        "hearths": [],
+        "camp": [],
+        "restored": [],
+        "race": "human",
+        "wake": "west-bank",
+        "facing": "up",
+        "done": false,
+        "bag": [],
+        "carry": false,
+        "switches": [
+          "groundthings=lit",
+          "haloat=22.13"
+        ],
+        "hold": [],
+        "moving": false
+      }
+    ]
+  }
+}
