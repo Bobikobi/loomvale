@@ -144,7 +144,7 @@ export function layoutInstances(
   treasures: Record<string, TreasureDef>,
 ): Record<string, Instance> {
   const solid = staticSolid(map);
-  const [ox, oy] = [0, 0];
+  const [ox, oy] = gridOrigin(map);
   const used = new Set<number>();
   const instances: Record<string, Instance> = {};
   const sources: { id: string; kind: Instance['kind']; slot: string; count: number; scattered?: boolean; water?: boolean }[] = [
