@@ -26,8 +26,3 @@ export const BIRDS = [
   { dx: 2, delay: 120, rise: 30, drift: 8 },
   { dx: 0, delay: 240, rise: 38, drift: -2 },
 ] as const;
-
-/** A cue is heard softer the farther it is: whole on the player's tile, never under a third. */
-export function cueGain(d: number): number {
-  return Math.max(0.35, 1 - d / 12);
-}

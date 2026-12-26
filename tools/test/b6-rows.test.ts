@@ -35,7 +35,7 @@ function runClocks(burn: Record<string, number>, frames: number, gl?: object): {
     maskSway: { update: call('B6.4') },
     effects: { update: call('B6.5') },
     drawMist: call('B6.5'),
-    placeMote: call('B6.5'),
+    placeToolStars: call('B6.5'),
     placeSmoke: call('B6.5'),
     children: { list: [] },
   };

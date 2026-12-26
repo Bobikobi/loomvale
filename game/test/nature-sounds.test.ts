@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { tagAt } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { DISTANCES } from '../src/audio/distance';
 import {
-  BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, STRIKE_DISTANCE, SUNRISE, THUNDER_CHARGE,
+  BIRD_CALLS, DUSK, GROVE_RANGE, STRIKE_DISTANCE, SUNRISE, THUNDER_CHARGE,
   birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs,
   type BirdCall,
 } from '../src/audio/nature-schedule';
@@ -58,7 +59,7 @@ describe('nature by place and hour', () => {
     const x = waterColumn(b.map.ground[y]!, y);
     const centre = natureAt(b, 0, x + 0.5, y + 0.5, 0);
     expect(centre.water).toEqual({ distance: 0, pan: 0 });
-    const [near, far] = FROG_RANGE;
+    const { whole: near, gone: far } = DISTANCES.frogs;
     const loud = frogLevel(DUSK, centre.water.distance, false);
     const closer = frogLevel(DUSK, near + 2, false);
     const quieter = frogLevel(DUSK, far - 2, false);

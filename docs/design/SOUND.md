@@ -21,7 +21,7 @@ Peak and length come from rendering each effect alone with `playSfx` at gain 1 a
 | `click` | a press the dialogue answers; the name carved | 116 | 91 | -24.5 dBFS | 0.04 s |
 | `voice` | a named speaker's syllable, one per 4 letters typed, at gain 0.8 | 107 | 97 | -27.4 dBFS | 0.09 s |
 | `dig` | a blow of a dig (the arm lands, dirt flies) | 100 | 90 | -21.1 dBFS | 0.22 s |
-| `wings` | birds lift over a find the mist hides (cue `birds_lift`), 0.35 to 1 by distance | 47 | 33 | -25.6 dBFS at most | 0.90 s |
+| `wings` | birds lift over a find the mist hides (cue `birds_lift`), by its row of the distance table (1.4) | 47 | 33 | -25.6 dBFS at most | 0.90 s |
 | `pluck` | a pick graded (berries, herbs); eating | 45 | 20 | -21.1 dBFS | 0.08 s |
 | `pickup` | an item gained (toast) | 24 | 0 | -11.6 dBFS | 0.16 s |
 | `jingle:found` | a first-of-kind item in the journal (17), the riddle solved (1) | 18 | 0 | -5.8 dBFS | 0.75 s |
@@ -103,20 +103,42 @@ What stays as it is: `click` (one per press; the e2e asserts it), `growl`, the f
 
 Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addition the batch rule needed: a danger cue (seen, a fall, hurt) ranks before the earned cues, so a growl is never the cue a batch drops. The rules live in `game/src/audio/heard.ts`, tested in `game/test/audio/heard.test.ts`; the 3D door's blows follow the same rule (`play3d/world3d.ts`).
 
-**The distance curve** (CR-113). Each effect call may say where its cause is: `heard: { owner, tiles, offscreen }`. The level is:
+**The distance table** (CR-113; the owner, 26.12: sounds carry by common sense). `game/src/audio/distance.ts` has one row for each sound of a place, and everything reads it: effects, fires, the brook, frogs, the shop sign, a wolf's calls. One source, one row, whoever makes it. Each effect call says where its cause is, `heard: { owner, tiles, dx, as }`, and `as` names a row when it is not the effect's own: a thud is a blow, a wolf's paws or a tree coming down.
 
-| Tiles from the player's character to the cause (the larger axis) | Level |
-|---|---|
-| 0 to 4 | whole (1) |
-| over 4 and under 24 | 4 / tiles: half for each doubling, 6 dB down (0.5 at 8 tiles, 0.25 at 16) |
-| 24 or more | silent |
-| off-screen, at any distance under 24 | the level above times 0.7, through a 1,200 Hz low-pass: it sounds distant |
+| Sound | Whole up to, tiles | Gone at, tiles | Why |
+|---|---|---|---|
+| the bell of a mended place | 8 | 60 | rung to call a valley |
+| a wolf's far howl | 6 | 40 | made to carry at night |
+| a tree coming down, a stone splitting | 5 | 30 | a tree or stone gives |
+| axe, pick, hammer | 4 | 24 | iron on wood or stone |
+| a wolf's growl and snarl | 4 | 24 | a warning, kept as was |
+| the camp's fire, the town's | 2 | 14 | logs, a camp around it |
+| frogs | 2 | 13 | small but shrill, many |
+| a wolf's bite | 2 | 12 | jaws snapping shut, sharp |
+| birds lifting | 2 | 12 | three birds at once |
+| a wolf's landing | 2 | 10 | paws on soft ground |
+| a brook, up to 2 tiles wide | 1.5 | 8 | narrow water over stones |
+| a fire the player kindles | 1.5 | 8 | a few sticks burning |
+| a trowel | 1.5 | 8 | a trowel in earth |
+| a house door | 1.5 | 8 | a latch, one click |
+| the ruin's whisper | 1.5 | 8 | a secret, found close |
+| a fish rising | 1.5 | 7 | one plop in water |
+| the shop sign | 1.5 | 6 | a board on its hook |
+| a stone fire bowl | 1 | 5 | a flame, no logs |
+| steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
 
-It is the inverse distance of a point source with a near zone, so a sound beside the player does not jump as they step, and a cause at the edge of a phone's view (about 7 tiles across) is already near half.
+- **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
+- **Highs**: they go little by little, from 14 kHz where the sound stops being whole to 1.2 kHz where it is gone. The edge of the view changes nothing.
+- **Side**: one rule, `sideOf`: in the middle beside her, toward its side as it is farther, never in one ear alone. Distance is as the crow flies.
+- **Walls**: in a house, what happens outside keeps half its level and nothing over 1300 Hz; thunder keeps 0.4. Fires and water outside are silent there. The room's own fire is never quite gone within its four walls.
+- **Thunder** goes by metres, 50 to 2200, and is heard everywhere.
+- **No place** (`NO_PLACE`, each with its reason): rain, wind, songbirds, owl, insects, leaves, music, and the wolf's rising layer, a warning that keeps its own curve. The wide river is calm and has no sound.
 
-**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) follows the curve: a chop nearby is heard, a fight off-screen near by sounds distant, one 24 tiles away is not heard. No call passes `other` yet; it waits for the server to send other players' beats.
+`game/test/audio/distance.test.ts` holds it: an effect without a row does not compile, nearer is never quieter, past its end a sound is silent, and the loud carry further than the soft. The howl's end is also `howl_tiles` in the params, and a test keeps the two equal.
 
-**Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors: the 3D door projects the wolf through its camera to tell whether it is in view): in the replayed opening it was 4.5 tiles away and off-screen, so it played at 0.62 of its level through the low-pass. The ruin's whisper is placed at the ruin tile it comes from. The world's cues (birds, a fish) keep their own curve (`cueGain` in `cues.ts`: a hint is never quieter than a third), and the far bell keeps its fixed far level. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its tile, and the curve does the rest.
+**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) has the rows the player's own has: a chop nearby is heard, one 24 tiles away is not. No call passes `other` yet; it waits for the server to send other players' beats.
+
+**Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors), its snarl, bite and landing where it stands, the whisper at its ruin tile, the birds and the fish at theirs. The far bell rings 42 tiles off. The player's own axe and pick are placed too, and stand within the near range. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its place, and the table does the rest.
 
 **Measured.** The same phone opening played headless on the new build, every call logged with whether the rules silenced it (524 s, the effects from the title to the wake):
 
@@ -139,6 +161,8 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 
 **Thunder is a recording** (26.12, `game/src/audio/thunder.ts`, both doors). `THUNDER_TAKES` is the table of takes, one row a file, with how often each reach draws it. One strike in fourteen is a nearest one, 50 to 150 m off; up to 700 m is close, up to 1400 m near, and beyond that far. The tearing take is the nearest strike's usual thunder and no other's. No take comes again within the next three strikes, and each playing has its own side, level and highs by distance, pace (12% either way) and length of roll. The blow comes after the flash by the distance over the speed of sound, as before; the tearing take crackles for 1.3 s before its blow, so the nearest strike is led up to: two faint flickers with the crackle, then the bright flash and the blow almost together. The flickers count in the limit on flashes a second, and a player who asks for less motion has the sound alone. The files are asked for when a storm is charged, and until they have come a strike is silent. Inside a house it is the same thunder through the walls.
 
+**A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
+
 ### 1.5 The moments that had none (22.12)
 
 | Moment | Voice | Level |
@@ -153,6 +177,21 @@ It is the inverse distance of a point source with a near zone, so a sound beside
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
 
 A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
+
+### 1.6 The watch: what is let in
+
+The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
+
+- **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain, its hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26).
+- **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new effect, step, call, jingle, thunder or place bed is measured by itself, and a new file that starts a sound turns the test red; a new kind of sound inside a file already there is added to the list by hand.
+
+| Mark | When | Where the bar comes from |
+|---|---|---|
+| NOISE | a steady line 12 dB over its neighbours for 3 s | the hums taken out on 26.12: 55 Hz at night, 43 Hz by the ruins |
+| NOISE | 1.2 s or more without a fall of 12 dB, noise 0.5 or more, and octaves that move less than 2.5 times what still noise moves by chance | the game's own: wind 1.1, rain 1.0, river 1.6, leaves 2.1, hush 2.2 against 12 and more for its thunder |
+| HARSH | half the energy or more in 2 to 5 kHz, noise 0.3 or more, over -45 dB | 26 recordings of a real fire: 0 to 34% there |
+
+The numbers refuse what is known to be bad. They do not say that a sound is pleasant: two fire recordings that passed by number were heard as wind, because the low end under 200 Hz swelled. A recording is also listened to, and the owner's ear decides. The bars for steps, cloth, water and calls still rest on the game's own sounds, and move when real recordings of those are measured.
 
 ## 2. The listens
 

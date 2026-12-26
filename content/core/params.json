@@ -338,7 +338,7 @@
         },
         "telegraph": {
           "howl_tiles": {
-            "value": 24,
+            "value": 40,
             "min": 13,
             "max": 40,
             "step": 2

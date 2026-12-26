@@ -1,4 +1,4 @@
-import { THUNDER_METRES } from './distance';
+import { DISTANCES, THUNDER_METRES, carried } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
@@ -7,7 +7,6 @@ export type BirdCall = (typeof BIRD_CALLS)[number];
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
-export const FROG_RANGE = [0, 10] as const;
 export const GROVE_RANGE = [0.5, 6] as const;
 /** Tiles to the water inside which a step of the player silences the frogs. */
 export const FROG_SHY = 4;
@@ -93,7 +92,7 @@ export function owlAt(minute: number, sunrise: number): boolean {
 export function frogLevel(minute: number, distance: number, sheltered: boolean): number {
   const lateNight = 3 * 60;
   if (sheltered || (minute >= lateNight && minute < DUSK)) return 0;
-  return falloff(distance, ...FROG_RANGE);
+  return carried(DISTANCES.frogs, distance).level;
 }
 
 export function insectLevel(minute: number, warmMeadow: boolean, rain: number, cover: number, sheltered: boolean): number {

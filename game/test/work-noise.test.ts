@@ -35,7 +35,7 @@ function scene(): { w: Scene; heard: unknown[][]; tweens: Tween[] } {
   const heard: unknown[][] = [];
   const tweens: Tween[] = [];
   const w = Object.assign(Object.create(WorldScene.prototype) as object, {
-    b, session: { tick: 4_000 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
+    b, session: { tick: 4_000 }, player: { x: 0, y: 0 }, nodes: new Map(), digs: new Map(), scale: { width: 1920 },
     wild: { blow: (...a: unknown[]) => heard.push(['blow', ...a]), noise: (...a: unknown[]) => heard.push(['crash', ...a]) },
     tweens: { add: (t: Tween) => tweens.push(t), killTweensOf: vi.fn() },
     worldToPage: () => ({ x: 0, y: 0 }), burst: vi.fn(), shakeCamera: vi.fn(),

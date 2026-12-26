@@ -8,11 +8,6 @@ export function falloff(distance: number, near: number, far: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Left (-1) to right (1) from a source's offset along x, tempered so a source never plays in one ear only. */
-export function panFor(dx: number, far: number): number {
-  return Math.max(-1, Math.min(1, dx / far)) * 0.7;
-}
-
 /** A speaker's voice pitch in cents, the same every time: a name picks one step of a pentatonic ladder. */
 const LADDER = [-700, -500, -300, 0, 200, 400, 700, 900] as const;
 

@@ -56,6 +56,11 @@ export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   coin: null, pickup: null, ui: null, back: null, miss: null, good: null, perfect: null, click: null, voice: null, safe: null, journal: null,
 };
 
+/** Which side a sound comes from, -0.7 left to 0.7 right: the one rule for every sound of a place. `dx` is how far to the right it stands and `far` how far it is, `whole` as in its row: close by it is all around, farther it takes its side. */
+export function sideOf(dx: number, far: number, whole: number): number {
+  return (0.7 * dx) / (Math.max(Math.abs(dx), far) + whole);
+}
+
 /** What is left of a sound `tiles` away: its level, 0 to 1, and its highs in Hz, left out while they are whole. */
 export function carried({ whole, gone }: { whole: number; gone: number }, tiles: number): { level: number; highs?: number } {
   if (!(tiles > whole)) return { level: 1 };

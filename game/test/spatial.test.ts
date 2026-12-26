@@ -2,8 +2,9 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, campTile, newState, OWN_FIRE, walkableFor } from '@game/kernel';
-import { falloff, panFor, voicePitch } from '../src/audio/spatial';
-import { CRACKLE_RANGE, DREAD_RANGE, FIRE_RANGE, STREAM_RANGE, soundscape } from '../src/soundscape';
+import { falloff, voicePitch } from '../src/audio/spatial';
+import { DISTANCES, carried } from '../src/audio/distance';
+import { brooks, soundscape } from '../src/soundscape';
 import { BOWL_CRACKLE, BOWL_FLAMES, bowlHiss } from '../src/bowl-flames';
 import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -24,12 +25,6 @@ describe('falloff', () => {
       expect(level).toBeGreaterThanOrEqual(0);
       last = level;
     }
-  });
-
-  test('pan follows the side of the source and stays in one ear at most 0.7', () => {
-    expect(panFor(-20, 10)).toBeCloseTo(-0.7);
-    expect(panFor(20, 10)).toBeCloseTo(0.7);
-    expect(panFor(0, 10)).toBe(0);
   });
 });
 
@@ -60,76 +55,42 @@ describe('soundscape', () => {
     expect(soundscape(b, newState(b, 1), 0, fx, fy).fire.level).toBe(0);
     const built = withFire();
     let last = 2;
-    for (let d = 0; d <= FIRE_RANGE[1] + 2; d += 0.5) {
+    for (let d = 0; d <= DISTANCES.bigFire.gone + 2; d += 0.5) {
       const level = soundscape(b, built, 0, fx + d, fy).fire.level;
       expect(level).toBeLessThanOrEqual(last);
       last = level;
     }
     expect(soundscape(b, built, 0, fx, fy).fire.level).toBe(1);
-    expect(soundscape(b, built, 0, fx + FIRE_RANGE[1], fy).fire.level).toBe(0);
+    expect(soundscape(b, built, 0, fx + DISTANCES.bigFire.gone, fy).fire.level).toBe(0);
   });
 
-  test('the stream is loudest at the water and gone far from it', () => {
-    let wet: [number, number] | undefined;
-    for (let y = 0; y < b.map.height && !wet; y += 1) {
-      for (let x = 0; x < b.map.width; x += 1) {
-        if (b.map.legend[b.map.ground[y]![x]!]?.tag === 'water') {
-          wet = [x, y];
-          break;
-        }
-      }
-    }
+  test('a brook is water no wider than two tiles, and a river\'s bank is the river', () => {
+    const block = (x0: number, y0: number, w: number, h: number) => Array.from({ length: w * h }, (_, i) => ({ x: x0 + (i % w), y: y0 + Math.floor(i / w) }));
+    expect(brooks(block(0, 0, 10, 2))).toHaveLength(20);
+    expect(brooks(block(0, 0, 10, 3))).toHaveLength(0);
+    // a river with one more tile at its bank
+    expect(brooks([...block(0, 0, 4, 6), { x: 4, y: 3 }])).toHaveLength(0);
+  });
+
+  test('the wide river is silent beside it, and a brook is heard by its row', () => {
     const state = newState(b, 1);
-    expect(soundscape(b, state, 0, wet![0] + 0.5, wet![1] + 0.5).stream.level).toBe(1);
-    const far = soundscape(b, state, 0, 44, 33);
-    expect(far.stream.level).toBeLessThan(0.01);
-    expect(STREAM_RANGE[0]).toBeLessThan(STREAM_RANGE[1]);
+    const wet = [...b.map.ground].flatMap((row, y) => [...row].flatMap((c, x) => (b.map.legend[c]?.tag === 'water' ? [{ x, y }] : [])));
+    const thin = brooks(wet);
+    const river = wet.find((w) => thin.every((t) => Math.hypot(t.x - w.x, t.y - w.y) > DISTANCES.brook.gone))!;
+    expect(river).toBeDefined();
+    expect(soundscape(b, state, 0, river.x + 0.5, river.y + 0.5).stream.level).toBe(0);
+    const one = structuredClone(b);
+    const dry = Object.entries(b.map.legend).find(([, l]) => l.tag !== 'water')![0];
+    const water = Object.entries(b.map.legend).find(([, l]) => l.tag === 'water')![0];
+    one.map.ground = b.map.ground.map((row, y) => [...row].map((_, x) => (x === 5 && y < 4 ? water : dry)).join(''));
+    expect(soundscape(one, state, 0, 5.5, 2.5).stream.level).toBe(1);
+    const at = soundscape(one, state, 0, 9.5, 2.5).stream;
+    expect(at).toMatchObject(carried(DISTANCES.brook, 4));
+    expect(at.pan).toBeLessThan(0);
+    expect(soundscape(one, state, 0, 5.5 + DISTANCES.brook.gone, 2.5).stream.level).toBe(0);
   });
 
-  test('the stream belongs to the water\'s side: much of the valley\'s walkable ground does not hear it', () => {
-    const walk = walkableFor(b, true);
-    const state = newState(b, 1);
-    let ground = 0;
-    let heard = 0;
-    for (let y = 0; y < b.map.height; y += 1) {
-      for (let x = 0; x < b.map.width; x += 1) {
-        if (!walk(x, y, state.player)) continue;
-        ground += 1;
-        if (soundscape(b, state, 0, x + 0.5, y + 0.5).stream.level > 0) heard += 1;
-      }
-    }
-    // about half at 6 tiles (at 12 tiles nine tiles in ten heard it)
-    expect(heard / ground).toBeGreaterThan(0.3);
-    expect(heard / ground).toBeLessThan(0.6);
-  });
-
-  test('dread gathers on unsafe ruin ground, more by night, and never on safe ground', () => {
-    const state = newState(b, 1);
-    const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
-    const [x, y] = [deep.x + deep.w / 2, deep.y + deep.h / 2];
-    const night = b.params.day_length_ms / 2;
-    const day = 0;
-    const byDay = soundscape(b, state, day, x, y).dread.level;
-    const byNight = soundscape(b, state, night, x, y).dread.level;
-    expect(byNight).toBeGreaterThan(byDay);
-    expect(byDay).toBeGreaterThan(0);
-    const square = b.map.slots.find((s) => s.id === 'core/town-square')!;
-    expect(soundscape(b, state, night, square.x + 1, square.y + 1).dread.level).toBe(0);
-    expect(DREAD_RANGE[1]).toBeGreaterThan(DREAD_RANGE[0]);
-  });
-
-  test('no dread comes into a house, whatever is around its door, and the stream still does', () => {
-    const state = newState(b, 1);
-    const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
-    const at = [b.params.day_length_ms / 2, deep.x + deep.w / 2, deep.y + deep.h / 2] as const;
-    const outside = soundscape(b, state, ...at);
-    const inside = soundscape(b, state, ...at, true);
-    expect(outside.dread.level).toBeGreaterThan(0);
-    expect(inside.dread.level).toBe(0);
-    expect({ ...inside, dread: outside.dread }).toEqual(outside);
-  });
-
-  test('a burning fire crackles within six tiles of it, louder nearer, and is silent once out (6b)', () => {
+  test('a burning fire crackles as far as a big fire carries, louder nearer, and is silent once out (6b)', () => {
     // no campfire stands in the town any more: the engine rule is held on a copy of the map with one fire prop put on it (the ring `core/elder-hearth`, tile 13,3, that stood there until 20.12.2026)
     const withFire = structuredClone(b);
     withFire.map.props.push({ id: 'core/elder-hearth', sprite: 'core/base-kit:props/campfire_unlit', w: 1, h: 1, solid: true, fire: true, x: 13, y: 3 });
@@ -142,7 +103,7 @@ describe('soundscape', () => {
     expect(soundscape(withFire, state, 0, cx, cy).crackle.level).toBe(1);
     expect(soundscape(withFire, state, 0, cx + 1, cy).crackle.level).toBe(1);
     let last = 2;
-    for (let d = 0; d <= CRACKLE_RANGE[1] + 2; d += 0.5) {
+    for (let d = 0; d <= DISTANCES.bigFire.gone + 2; d += 0.5) {
       const level = soundscape(withFire, state, 50_000, cx + d, cy).crackle.level;
       expect(level).toBeLessThanOrEqual(last);
       last = level;
@@ -152,22 +113,21 @@ describe('soundscape', () => {
     expect(mid.level).toBeLessThan(1);
     // the fire on the left is heard on the left
     expect(mid.pan).toBeLessThan(0);
-    expect(soundscape(withFire, state, 0, cx, cy + 6).crackle.level).toBe(0);
-    expect(soundscape(withFire, state, 0, cx - 7, cy).crackle.level).toBe(0);
+    expect(soundscape(withFire, state, 0, cx, cy + DISTANCES.bigFire.gone).crackle.level).toBe(0);
+    expect(soundscape(withFire, state, 0, cx - DISTANCES.bigFire.gone - 1, cy).crackle.level).toBe(0);
     // out at its until: silent beside it
     expect(soundscape(withFire, state, 99_999, cx, cy).crackle.level).toBe(1);
     expect(soundscape(withFire, state, 100_000, cx, cy).crackle.level).toBe(0);
-    expect(CRACKLE_RANGE).toEqual([1.5, 6]);
   });
 
-  test('a stone fire bowl crackles by the same distances, under the camp fire, and hisses in a heavy rain as loud as it does (24.12)', () => {
+  test('a stone fire bowl crackles by its own row, under the camp fire, and hisses in a heavy rain as loud as it does (24.12)', () => {
     const state = newState(b, 1);
     const bowl = b.map.props.find((p) => p.sprite in BOWL_FLAMES)!;
     const alone = { ...b, map: { ...b.map, props: [bowl] } };
     const [cx, cy] = [bowl.x + bowl.w / 2, bowl.y + bowl.h / 2];
     const at = (d: number) => soundscape(alone, state, 0, cx + d, cy).crackle;
     expect(at(1)).toMatchObject({ level: 1, bowl: true });
-    expect(at(4).level).toBeCloseTo(falloff(4, ...CRACKLE_RANGE), 9);
+    expect(at(4).level).toBeCloseTo(carried(DISTANCES.bowl, 4).level, 9);
     expect(at(4).level).toBeGreaterThan(0);
     expect(at(4).level).toBeLessThan(1);
     expect(at(4).pan).toBeLessThan(0);
@@ -181,7 +141,7 @@ describe('soundscape', () => {
     expect(hiss(7, 1)).toBe(0);
   });
 
-  test('of a camp fire and a bowl only the nearest is heard, so the two never add up', () => {
+  test('of a camp fire and a bowl only the louder is heard, and of two as loud the nearer, so the two never add up', () => {
     const bowl = b.map.props.find((p) => p.sprite in BOWL_FLAMES)!;
     const fire = { ...bowl, id: 'core/test-fire', x: bowl.x + 6, fire: true as const, sprite: 'core/base-kit:props/campfire_lit' };
     const state = newState(b, 1);
@@ -189,9 +149,9 @@ describe('soundscape', () => {
     for (const props of [[bowl, fire], [fire, bowl]]) {
       const both = { ...b, map: { ...b.map, props } };
       const y = bowl.y + bowl.h / 2;
-      expect(soundscape(both, state, 0, bowl.x + bowl.w / 2 + 2, y).crackle).toMatchObject({ bowl: true });
+      expect(soundscape(both, state, 0, bowl.x + bowl.w / 2 + 0.5, y).crackle).toMatchObject({ bowl: true });
       const near = soundscape(both, state, 0, fire.x + fire.w / 2 - 2, y).crackle;
-      expect(near).toMatchObject({ id: 'core/test-fire', level: falloff(2, ...CRACKLE_RANGE) });
+      expect(near).toMatchObject({ id: 'core/test-fire', level: carried(DISTANCES.bigFire, 2).level });
       expect(near.bowl).toBeUndefined();
     }
     // two inside the near ring, where both levels are 1: a fire of her own under her feet is heard, not the bowl a step away

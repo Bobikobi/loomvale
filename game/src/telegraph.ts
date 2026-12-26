@@ -13,7 +13,7 @@
  */
 import type { Bundle, Chase, GameEvent, HazardKind, Telegraph as Numbers } from '@game/kernel';
 import type { BedId, SfxId } from './audio';
-import { panFor } from './audio/spatial';
+import { DISTANCES, carried, sideOf } from './audio/distance';
 
 export type Spot = readonly [number, number];
 
@@ -35,10 +35,9 @@ export function tilesBetween(a: Spot, b: Spot): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-/** The far howl's level at `tiles` from its cause, 0 to 1: `howl_pct` beside it, falling to nothing at `howl_tiles`. */
+/** The far howl's level at `tiles` from its cause, 0 to 1: `howl_pct` beside it, by its row in audio/distance.ts, to nothing at `howl_tiles`. */
 export function farGain(t: Numbers, tiles: number): number {
-  if (!(tiles < t.howl_tiles)) return 0;
-  return (t.howl_pct / 100) * (1 - Math.max(0, tiles) / t.howl_tiles);
+  return (t.howl_pct / 100) * carried({ whole: DISTANCES.howl.whole, gone: t.howl_tiles }, tiles).level;
 }
 
 /** The rising layer's level at `tiles` from the threat, 0 to 1: nothing from `near_tiles` on, then growing to `near_pct` beside it. */
@@ -69,7 +68,8 @@ export function nearestHunter(player: Spot, threats: readonly Threat[]): number 
 /** What the player hears of the threats this moment: each near layer's level and pan, and a far call if one sounds now. */
 export interface Heard {
   near: Partial<Record<BedId, { level: number; pan: number }>>;
-  far?: { id: string; sfx: SfxId; gain: number; pan: number; first: boolean };
+  /** `gain` is its level beside its cause; `tiles` and `dx`, where that is, for the distance table */
+  far?: { id: string; sfx: SfxId; gain: number; tiles: number; dx: number; first: boolean };
 }
 
 /**
@@ -100,7 +100,7 @@ export class Telegraph {
       if (!t || !voice || !th.out) continue;
       const level = th.atRest ? 0 : nearGain(t, tilesBetween(player, th.at));
       const was = heard.near[voice.near];
-      if (!was || level > was.level) heard.near[voice.near] = { level, pan: panFor(th.at[0] - player[0], t.near_tiles) };
+      if (!was || level > was.level) heard.near[voice.near] = { level, pan: sideOf(th.at[0] - player[0], tilesBetween(player, th.at), DISTANCES.threat.whole) };
     }
     for (const v of Object.values(VOICES)) if (v && !heard.near[v.near]) heard.near[v.near] = { level: 0, pan: 0 };
 
@@ -127,7 +127,7 @@ export class Telegraph {
     if (!best) return heard;
     const first = this.calledNight !== dusk;
     this.calledNight = dusk;
-    heard.far = { id: best.th.id, sfx: VOICES[best.th.kind]!.far, gain: farGain(best.t, best.tiles), pan: panFor(best.th.at[0] - player[0], best.t.howl_tiles), first };
+    heard.far = { id: best.th.id, sfx: VOICES[best.th.kind]!.far, gain: best.t.howl_pct / 100, tiles: best.tiles, dx: best.th.at[0] - player[0], first };
     return heard;
   }
 

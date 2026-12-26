@@ -7,6 +7,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type GameEvent, type Hazard, type State, type Tile, hazardsOf, makeWalkable, newState, nightFalls, sees, step } from '@game/kernel';
 import { type Run, type Spot, SEEN, bangAt, huntGround, walkSteps, wolfDrawn } from '../src/predator';
+import { DISTANCES } from '../src/audio/distance';
+import { hearing } from '../src/audio/heard';
 import { Bites, HOWL_LINE, Telegraph, type Threat, VOICES, catchPace, farGain, nearGain, nextBiteAt, swing, telegraphOf } from '../src/telegraph';
 import { loadPixelBundle } from '../../tools/test/helpers/world';
 
@@ -90,6 +92,11 @@ describe('the far and the near beats by distance', () => {
     expect(farGain({ ...p, howl_tiles: 13, howl_pct: 10 }, 12)).toBeGreaterThan(0);
   });
 
+  test('the howl ends where its row in the distance table ends', () => {
+    expect(tel().howl_tiles).toBe(DISTANCES.howl.gone);
+    expect(farGain(tel(), 12)).toBeCloseTo((tel().howl_pct / 100) * hearing('howl', { owner: 'world', tiles: 12 })!.gain);
+  });
+
   test('only the kinds with a voice are heard: the pit, the trap and deep water wait for theirs', () => {
     expect(VOICES.predator).toEqual({ far: 'howl', near: 'prowl' });
     for (const kind of ['pit', 'trap', 'deep_water'] as const) expect(telegraphOf(base, kind)).toBeUndefined();
@@ -108,7 +115,8 @@ describe('the far howl over a night', () => {
     expect(t.hear(gap - 1, dusk, at12, [far], null).far).toBeUndefined();
     const first = t.hear(gap, dusk, at12, [far], null).far;
     expect(first).toMatchObject({ id: BANK_WOLF, sfx: 'howl', first: true });
-    expect(first!.gain).toBeGreaterThan(0);
+    // beside its cause; where that is goes with it, for the distance table
+    expect(first).toMatchObject({ gain: tel().howl_pct / 100, tiles: 12, dx: -12 });
     const second = t.hear(2 * gap, dusk, at12, [far], null).far;
     expect(second).toMatchObject({ first: false });
     // the next night's first howl says so again

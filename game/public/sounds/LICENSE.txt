@@ -1,5 +1,6 @@
 Every file here is cut from a recording: its quiet start and end taken off, made mono, its level set.
 
+fire.mp3: "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/ - CC0 1.0
 thunder-tear.mp3: "14May2008ClosestLightningStrike.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/53505/ - CC BY 3.0
 thunder-close-1.mp3: "thunder20010505.mp3" by csengeri, https://freesound.org/people/csengeri/sounds/27074/ - CC BY 3.0
 thunder-close-2.mp3: "WEATHER-LIGHTNING, CLOSE-Very close lightnin, 10-20 meters away, gunshot like-0001.wav" by JoniHeinonen, https://freesound.org/people/JoniHeinonen/sounds/169155/ - CC BY 3.0

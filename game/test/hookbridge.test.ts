@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import { hearing } from '../src/audio/heard';
 import { FAR_BELL, THRESHOLD_BELL_GAIN, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../src/hookbridge';
 import { playSfx } from '../src/audio/sfx';
 
@@ -16,7 +17,9 @@ describe('the far bell (criterion 5)', () => {
   });
 
   test("is quieter than the threshold's bell and low-passed", () => {
-    expect(FAR_BELL.gain).toBeLessThan(THRESHOLD_BELL_GAIN);
+    const far = hearing('bell', { owner: 'world', tiles: FAR_BELL.tiles })!.gain;
+    expect(far).toBeGreaterThan(0.1);
+    expect(far).toBeLessThan(THRESHOLD_BELL_GAIN);
     expect(FAR_BELL.lowpass).toBeLessThan(2000);
   });
 
@@ -34,7 +37,7 @@ describe('the far bell (criterion 5)', () => {
       return n;
     };
     const ctx = new Proxy({ currentTime: 0, sampleRate: 44100 } as Fake, { get: (t, k: string) => (k in t ? t[k] : () => node(k)) }) as unknown as BaseAudioContext;
-    playSfx(ctx, node('dest') as unknown as AudioNode, 'bell', 0, { gain: FAR_BELL.gain, lowpass: FAR_BELL.lowpass });
+    playSfx(ctx, node('dest') as unknown as AudioNode, 'bell', 0, { lowpass: FAR_BELL.lowpass });
     expect(made).toContain('createBiquadFilter');
     made.length = 0;
     playSfx(ctx, node('dest') as unknown as AudioNode, 'bell', 0, { gain: 0.4 });
