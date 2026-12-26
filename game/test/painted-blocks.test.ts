@@ -844,20 +844,23 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
   });
 
   test('its line and its drawing go by the one restore, and the slab beside it stays', () => {
-    const pieces = (JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> }).pieces;
+    const { pieces } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.pieces.json'), 'utf8')) as { pieces: Record<string, string> };
+    // the plate's own pieces, and the stones laid again from it (painted-woods.ts)
+    const { stones } = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.woods.json'), 'utf8')) as { stones: { id: string }[] };
+    const drawn = [...Object.values(pieces), ...stones.map((s) => s.id)];
     for (const l of blocks.lines) {
       if (l.until === undefined) expect(l.pieces, `${l.id} names pieces and never goes`).toBeUndefined();
       else {
         expect(bundle.restores[l.until], `${l.id} waits for ${l.until}`).toBeDefined();
         // a new cut that lost the picture would leave the drawing standing in an open way
-        for (const id of l.pieces ?? []) expect(Object.values(pieces), `${l.id}: piece ${id}`).toContain(id);
+        for (const id of l.pieces ?? []) expect(drawn, `${l.id}: piece ${id}`).toContain(id);
       }
     }
     expect(clearedPieces(blocks, [])).toEqual([]);
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
-    expect(clearedPieces(blocks, [ARCH])).toHaveLength(1);
+    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-ring-pocket']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall', 'ruin-ring-pocket']);
   });
 });
