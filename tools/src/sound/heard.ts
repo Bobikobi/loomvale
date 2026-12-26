@@ -76,6 +76,7 @@ export const SITES = {
   bowls: line(SOUNDSCAPE, `p\\.sprite in BOWL_FLAMES`),
   signCreak: line('game/src/sign-boards.ts', `sound\\.signCreak\\(`),
   unlit: line(WORLD, `FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit'`),
+  roomLeave: line('game/src/scenes/room.ts', `leave\\(\\): void \\{[\\s\\S]{0,120}?sound\\.sfx\\('latch'\\)`),
   hearth: line('game/src/room-sound.ts', `stone_hearth: \\{[\\s\\S]{0,80}?iron_stove: \\{`),
 } satisfies Record<string, Site>;
 export type SiteName = keyof typeof SITES;
@@ -212,6 +213,8 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   if (painted.includes('painted/house')) add(BASE_KIT, 'painted/house', 'acted', 'sfx:latch', 'latch');
   if (steadyOn('leaves')) for (const kind of ['painted/bush', 'painted/oak', 'painted/pine']) add(BASE_KIT, kind, 'moves', 'leaves', 'footsteps');
   for (const id of ['stone_hearth', 'iron_stove']) add(BASE_KIT, `rooms/${id}`, 'lives', 'fire', 'hearth');
+  // she steps out across the sill and the door's latch plays
+  add(BASE_KIT, 'rooms/door_sill', 'acted', 'sfx:latch', 'roomLeave');
 
   return { heard, lost };
 }

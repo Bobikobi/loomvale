@@ -82,7 +82,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(errors({ owed: [...SOUND_OWED, 'creatures/wolf:lives'] })[0]).toContain('has its answer for lives now');
     expect(errors({ owed: [...SOUND_OWED, 'creatures/dragon:lives'] })[0]).toContain('no drawn kind or no moment');
     expect(errors({ owed: [...SOUND_OWED, 'creatures/crow:sings'] })[0]).toContain('no drawn kind or no moment');
-    expect(errors({ table: { 'rooms/broom': { silent: 'a broom leaning on the wall' } } })[0]).toContain('take "rooms/broom" off SOUND_OWED');
+    expect(errors({ table: { 'rooms/house_window': { silent: 'a window that does nothing' } } })[0]).toContain('take "rooms/house_window" off SOUND_OWED');
   });
 
   it('refuses a row for a kind that nothing draws', () => {
@@ -115,4 +115,4 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
 });
 
 /** The list's length on the day the rule came in (26.12.2026). */
-const OWED_TODAY = 141;
+const OWED_TODAY = 40;
