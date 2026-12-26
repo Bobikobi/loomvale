@@ -604,7 +604,8 @@ describe('what she uses beside a line she can still use', () => {
     const things: { what: string; x: number; y: number }[] = [];
     for (const p of map.props) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) things.push({ what: `prop ${p.sprite}`, x, y });
     for (const t of map.stones.spots) things.push({ what: `stone ${t.kind}`, x: t.x, y: t.y });
-    for (const sl of map.slots) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) things.push({ what: `slot ${sl.id}`, x, y });
+    for (const sl of map.slots as { id: string; x: number; y: number; w: number; h: number; tiles?: { x: number; y: number }[] }[]) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) if (sl.tiles?.some((t) => t.x === x && t.y === y) ?? true) things.push({ what: `slot ${sl.id}`, x, y });
+    // a slot that names its tiles is used there and nowhere else in its rectangle (above)
     const mid = (tx: number, ty: number): P => [tx * ART_PX + ART_PX / 2, ty * ART_PX + ART_PX / 2];
     const nearLine = (tx: number, ty: number): boolean => {
       const [bx, by] = mid(tx, ty);

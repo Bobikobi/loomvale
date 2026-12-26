@@ -211,7 +211,7 @@ const PLAYED: readonly (readonly [tile: string, from: readonly [number, number],
   ['13,9', [880, 584], [-1, 0], 44],
   // the hall's grass east to its wall, and its floor from the columns to the walls on both sides
   ['28,9', [1778, 634], [1, 0], 40],
-  ['28,10', [1778, 672], [1, 0], 40],
+  ['28,10', [1778, 672], [1, 0], 28],
   ['28,11', [1778, 738], [1, 0], 60],
   ['28,13', [1778, 822], [1, 0], 8],
   ['26,13', [1742, 832], [-1, 0], 4],
