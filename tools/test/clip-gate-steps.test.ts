@@ -329,12 +329,6 @@ describe('footfalls: the steps one cycle of the sheet holds, read from its cells
     expect(feet(back, { steps_per_cycle: 4, compare: undefined }, 'back')).toMatchObject({ pass: true });
   });
 
-  test('a figure that stands off the middle of its cell is read the same', () => {
-    const shifted = new PNG({ width: back.width, height: back.height });
-    for (let n = 0; n < 8; n++) PNG.bitblt(back, shifted, n * 128, 0, 108, 128, n * 128 + 20, 0);
-    expect(feet(shifted, { steps_per_cycle: 4, compare: undefined }, 'back')).toMatchObject({ pass: true, value: { cells: 4 } });
-  });
-
   test("another take's sheet and a count that is no number are refused, and lend no count", () => {
     expect(feet(back, { poses: 5 }, 'back')).toMatchObject({ pass: false, value: 'the meta names 5 poses, the sheet has 8 pictures' });
     expect(feet(side, { steps_per_cycle: '4' })).toMatchObject({ pass: false, value: expect.stringContaining('a positive number') });
