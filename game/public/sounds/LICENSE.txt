@@ -23,5 +23,10 @@ branch.mp3: "pile of boughs and branches breaks, close up, H6.wav" by Bini_trns,
   "Tree Branch breaking_1.wav" by speedygonzo, https://freesound.org/people/speedygonzo/sounds/257652/ - CC BY 3.0
 shovel.mp3: built from two recordings, not one recording of a shovel: a thump on soil by kessir, https://freesound.org/people/kessir/sounds/386007/
   and steps on gravel and dirt by monte32, https://freesound.org/people/monte32/sounds/353799/
+treebreak.mp3 and treehit.mp3: a tree that falls, built from several recordings, not one recording of a tree:
+  "tree_creak_06.wav" by Department64, https://freesound.org/people/Department64/sounds/95264/
+  a trunk split by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354097/ , 354098/ and 354104/ , and boughs that break, 354099/
+  a crack by Diramus, https://freesound.org/people/Diramus/sounds/351422/
+  a heavy fall on the ground, "dogfall01.wav" by KFerentchak, https://freesound.org/people/KFerentchak/sounds/235929/
 
 CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/

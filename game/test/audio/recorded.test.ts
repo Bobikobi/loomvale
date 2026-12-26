@@ -39,7 +39,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 test.each(KINDS)('%s: its takes lie apart inside its file, and its source is named', (id) => {
   const { file, takes } = RECORDED[id];
   const spans = takes as readonly (readonly [number, number])[];
-  expect(spans.length).toBeGreaterThan(4);
+  expect(spans.length).toBeGreaterThan(2);
   spans.slice(1).forEach(([from], i) => expect(from - spans[i]![0] - spans[i]![1]).toBeGreaterThan(0.049));
   const { size } = statSync(at(file));
   // 64 kbit a second

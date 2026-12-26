@@ -11,6 +11,10 @@ export const RECORDED = {
   axe: { file: 'sounds/axe.mp3', gain: 0.3228, pace: 0.05, takes: [[0.1, 0.443], [0.65, 0.444], [1.2, 0.44], [1.75, 0.439], [2.3, 0.494], [2.9, 0.435], [3.45, 0.433], [4, 0.438], [4.55, 0.434], [5.1, 0.442]] },
   branch: { file: 'sounds/branch.mp3', gain: 0.3254, pace: 0.05, takes: [[0.1, 0.344], [0.55, 0.334], [1, 0.448], [1.55, 0.35], [2, 0.388], [2.5, 0.338], [2.95, 0.35], [3.4, 0.35]] },
   shovel: { file: 'sounds/shovel.mp3', gain: 0.1441, pace: 0.05, takes: [[0.1, 0.763], [1, 0.793], [1.9, 0.753], [2.8, 0.769], [3.7, 0.757]] },
+  /** a tree starts to go: the trunk breaks, and creaks on its way down; as long as the fall */
+  treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },
+  /** the trunk lands: its hit is a hundredth of a second into the take, its boughs follow */
+  treehit: { file: 'sounds/treehit.mp3', gain: 0.4275, pace: 0.05, takes: [[0.1, 1.809], [2.05, 1.516], [3.7, 2]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);

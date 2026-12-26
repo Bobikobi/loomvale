@@ -7477,7 +7477,7 @@ export class WorldScene extends Phaser.Scene {
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
-    if (w.kind === 'fell') sound.near('axe', 'branch');
+    if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch'] as const));
     else if (w.kind === 'dig') sound.near('shovel');
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
@@ -7650,14 +7650,21 @@ export class WorldScene extends Phaser.Scene {
     if (this.session) this.wild?.noise(tile, this.session.tick);
   }
 
+  /** Whether what is felled stood as a tree: its kind grows up from a sapling; a lying log does not. */
+  private isTree(id: string): boolean {
+    return resourceOf(this.b, id)?.growth !== undefined;
+  }
+
   /** The tree goes over, away from the one who cut it, and lies there a moment before it fades. */
   private fall(ghost: Phaser.GameObjects.Sprite, dir: Dir, id: string): void {
     const inst = placedAt(this.b, id)!;
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.9) * T;
-    sound.sfx('branch');
+    // a tree that stood creaks, breaks and comes down with its boughs; a lying log only cracks and drops
+    const tree = this.isTree(id);
+    sound.sfx(tree ? 'treebreak' : 'branch');
     const land = (): void => {
-      sound.sfx('thud', { gain: 1 });
+      sound.sfx(tree ? 'treehit' : 'thud');
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
