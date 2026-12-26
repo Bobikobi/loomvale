@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { GroundHalos, HALO, coverPoints, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
+const { GroundHalos, HALO, coverPoints, nightInk, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 
 const N = 31;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
@@ -138,5 +138,13 @@ describe('the second halo over a tree', () => {
     expect(over().every((a) => a > 0)).toBe(true);
     expect(made.length).toBe(4);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('the ink by night', () => {
+  test('it is the ink itself by day and cooler at night, blue kept', () => {
+    expect(nightInk(0xffffff, 0)).toBe(0xffffff);
+    expect(nightInk(0xffffff, 1)).toBe(0xbfe0ff);
+    expect(nightInk(0xffe83a, 1)).toBe(0xbfcc3a);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * The halo of a thing that lies on the ground (the owner, 26.12; behind `?groundthings=` as lain.ts is): one soft band that hugs the thing's own outline, in the colour of its
- * rarity (`--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
+ * rarity (`--halo-*` where the mark needs its own ink, else `--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
  * covers or darkens the thing (a tree, a wall, a bank of mist, the night) does the same to it, and it is no lamp in the light map. One exception (the owner, 26.12): where a tree's
  * crown or trunk hides the thing and she is close, the halo alone shows through the leaves, soft, and the thing stays behind them. One white picture a thing's picture and size,
  * baked from its own silhouette when she first comes near (one a frame at most); the rarity is its tint alone.
@@ -16,7 +16,7 @@ import { ART_PX } from './walking';
  * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night. `through`: the share of the halo that shows through a tree's leaves,
  * whole up to `full` and gone `leaves` tiles past it.
  */
-export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5 } as const;
+export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, cool: [0.75, 0.88, 1] } as const;
 
 /** frames before the first halo is laid: the waking's own frames are full */
 const WAKING = 30;
@@ -71,6 +71,11 @@ export const nearness = (tiles: number): number => 1 - smooth(HALO.full, HALO.go
 export function mistSeen(dx: number, dy: number): number {
   const away = Math.hypot(dx, (dy - MIST.hole.middle / 64) * MIST.hole.tall);
   return 1 - smooth(MIST_CLEAR, MIST.hole.to, away);
+}
+
+/** The ink as it is laid at this much night: cooled, so her warm light and the lit ground round it do not make one rarity read as another. */
+export function nightInk(ink: number, night: number): number {
+  return [16, 8, 0].reduce((out, shift, c) => out | (Math.round(((ink >> shift) & 255) * (1 - night * (1 - HALO.cool[c]!))) << shift), 0);
 }
 
 /** How far she is from a thing, tiles: from where it is drawn, or from where the key takes it when that is nearer. */
@@ -158,7 +163,9 @@ interface Shown {
   cover?: number;
   asked: number;
   key: string;
-  tint: number;
+  ink: number;
+  /** the night its layers are cooled to, in eighths */
+  night: number;
   frame: number;
 }
 
@@ -196,6 +203,13 @@ export class GroundHalos {
         asked = true;
         this.ask(entry, image, sky);
       }
+      const night = Math.round(sky.night * 8) / 8;
+      if (night !== entry.night) {
+        entry.night = night;
+        const tint = nightInk(entry.ink, night);
+        entry.under.halo.setTint(tint);
+        entry.over?.halo.setTint(tint);
+      }
       const full = strength * image.alpha * HALO.alpha;
       this.show(entry.under, full, image, image.depth - 0.05);
       if (entry.over) this.show(entry.over, entry.cover === undefined ? 0 : full * throughShare(far), image, entry.over.halo.depth);
@@ -217,7 +231,7 @@ export class GroundHalos {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);
     if (entry.cover === undefined) return;
-    entry.over ??= this.layer(image, entry.key, entry.tint);
+    entry.over ??= this.layer(image, entry.key, nightInk(entry.ink, entry.night));
     entry.over.halo.setDepth(entry.cover + 0.01);
   }
 
@@ -237,8 +251,8 @@ export class GroundHalos {
   private lay({ image, rarity, passing }: HaloThing): Shown | undefined {
     const key = this.bake(image);
     if (!key) return undefined;
-    const tint = this.tint(this.forced ?? rarity ?? 'common');
-    const entry: Shown = { under: this.layer(image, key, tint), asked: -ASK, key, tint, frame: this.frames };
+    const ink = this.ink(this.forced ?? rarity ?? 'common');
+    const entry: Shown = { under: this.layer(image, key, ink), asked: -ASK, key, ink, night: 0, frame: this.frames };
     this.shown.set(image, entry);
     if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
     image.once('destroy', () => {
@@ -286,10 +300,11 @@ export class GroundHalos {
     return key;
   }
 
-  private tint(rarity: string): number {
+  private ink(rarity: string): number {
     let tint = this.tints.get(rarity);
     if (tint === undefined) {
-      const colour = getComputedStyle(document.documentElement).getPropertyValue(`--ui-rarity-${rarity}`).trim();
+      const style = getComputedStyle(document.documentElement);
+      const colour = (style.getPropertyValue(`--halo-${rarity}`) || style.getPropertyValue(`--ui-rarity-${rarity}`)).trim();
       this.tints.set(rarity, (tint = /^#[\da-f]{6}$/i.test(colour) ? Number.parseInt(colour.slice(1), 16) : 0xffffff));
     }
     return tint;
