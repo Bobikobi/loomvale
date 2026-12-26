@@ -49,7 +49,7 @@ async function game() {
 
 /** A look at a clear night, `minute` of the day, far from the water. */
 const night = (tick: number, minute = 22 * 60): NatureFrame => ({
-  seed: 7, tick, minute, sunrise: 330, cover: 0, warmMeadow: true, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
+  seed: 7, tick, minute, sunrise: 330, cover: 0, meadow: { distance: 0, pan: 0 }, trees: [], water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
 });
 
 describe('the ear itself', () => {

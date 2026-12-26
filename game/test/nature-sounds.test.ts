@@ -79,12 +79,20 @@ describe('nature by place and hour', () => {
     expect(owlAt(0, SUNRISE)).toBe(true);
     expect(owlAt(SUNRISE, SUNRISE)).toBe(false);
     expect(owlAt(20 * 60, SUNRISE)).toBe(true);
-    expect(insectLevel(12 * 60, true, 0, 0, false)).toBeGreaterThan(0);
-    expect(insectLevel(16 * 60, true, 0, 0, false)).toBe(0);
-    expect(insectLevel(12 * 60, false, 0, 0, false)).toBe(0);
-    expect(insectLevel(12 * 60, true, 0.2, 0, false)).toBe(0);
-    expect(insectLevel(12 * 60, true, 0, 0.3, false)).toBe(0);
-    expect(insectLevel(12 * 60, true, 0, 0, true)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0, 0, false)).toBeGreaterThan(0);
+    expect(insectLevel(16 * 60, 0, 0, 0, false)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0.2, 0, false)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0, 0.3, false)).toBe(0);
+    expect(insectLevel(12 * 60, 0, 0, 0, true)).toBe(0);
+    // out of the grass it fades, with no step at its edge
+    let was = insectLevel(12 * 60, 0, 0, 0, false);
+    for (let tiles = 0; tiles <= DISTANCES.insects.gone; tiles += 0.1) {
+      const now = insectLevel(12 * 60, tiles, 0, 0, false);
+      expect(was - now).toBeGreaterThanOrEqual(0);
+      expect(was - now).toBeLessThan(0.1);
+      was = now;
+    }
+    expect(was).toBeLessThan(0.01);
   });
 
   test('leaves grow louder with gust and proximity to the grove', () => {

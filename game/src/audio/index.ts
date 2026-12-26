@@ -6,7 +6,7 @@ import { FireFile, FireSound } from './fire';
 import { isPlop, PlopSound } from './plops';
 import { RainSound } from './rain';
 import { hissBuffers, RainHiss } from './rain-hiss';
-import { isRecorded, type RecordedId, Recordings } from './recorded';
+import { isRecorded, type RecordedId, Recordings, type VoiceId } from './recorded';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -18,7 +18,8 @@ import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } f
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
 import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
-import { gapAllows, hearing } from './heard';
+import type { DistanceId } from './distance';
+import { gapAllows, heardBy, hearing } from './heard';
 import type { Heard } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
 import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
@@ -108,6 +109,10 @@ export interface SoundApi {
   plopsNear(): void;
   /** These are about to be heard: their recordings are asked for, so they are here in time. */
   near(...ids: RecordedId[]): void;
+  /** One call of an animal or a cat's purr from where it stands, by a row of distance.ts; silent while that voice has no recording. */
+  voice(id: VoiceId, row: DistanceId, heard: Heard): void;
+  /** Asks for the files of voices that may soon be heard, those that have one; once each. */
+  voicesNear(...ids: VoiceId[]): void;
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
@@ -241,7 +246,8 @@ function ensureGraph(): AudioGraph {
   // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
   const fireFile = new FireFile(audio);
-  const nature = new NaturePlayer(audio, ambience, walls.calls);
+  const recordings = new Recordings(audio);
+  const nature = new NaturePlayer(audio, ambience, walls.calls, recordings);
   graph = {
     master,
     music,
@@ -253,7 +259,7 @@ function ensureGraph(): AudioGraph {
     beds: new BedPlayer(audio, ambience, walls.steady),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
-    recordings: new Recordings(audio),
+    recordings,
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile),
     // the rain is heard in a house too, through its walls (the owner, 26.12)
@@ -387,6 +393,18 @@ function jingle(id: JingleId): void {
   lastPlayed = id;
 }
 
+function voicesNear(...ids: VoiceId[]): void {
+  if (!context || context.state !== 'running' || isMuted) return;
+  for (const id of ids) graph?.recordings.voice(id)?.near();
+}
+
+function voice(id: VoiceId, row: DistanceId, heard: Heard): void {
+  loadPreference();
+  if (!context || context.state !== 'running' || isMuted || !graph) return;
+  const how = heardBy(row, heard, shelterRequest);
+  if (how) graph.recordings.voice(id)?.play(graph.effects, how);
+}
+
 function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   loadPreference();
   asked[id] = (asked[id] ?? 0) + 1;
@@ -499,6 +517,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);
     graph.ambiencePlayer.hush(graph.nature.wolfNear);
+    if (nature) graph.ambiencePlayer.crickets(nature.meadow);
   }
 }
 
@@ -664,6 +683,8 @@ export const sound: SoundApi = {
   setSource,
   jingle,
   sfx,
+  voice,
+  voicesNear,
   plopsNear,
   near,
   prepareSignCreaks,

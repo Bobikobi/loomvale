@@ -18,10 +18,18 @@ export const DISTANCES = {
   fall: { whole: 5, gone: 30, why: 'a tree or stone gives' },
   work: { whole: 4, gone: 24, why: 'iron on wood or stone' },
   threat: { whole: 4, gone: 24, why: 'a warning, kept as was' },
+  roe: { whole: 4, gone: 28, why: 'one hoarse bark, an alarm' },
+  owl: { whole: 4, gone: 26, why: 'a hoot over quiet night' },
+  crow: { whole: 3, gone: 22, why: 'a harsh, loud caw' },
+  woodpecker: { whole: 3, gone: 20, why: 'a beak on hollow wood' },
+  dove: { whole: 2.5, gone: 17, why: 'low and soft, carries' },
+  songbird: { whole: 2.5, gone: 15, why: 'small, but sings from height' },
   bigFire: { whole: 2, gone: 14, why: 'logs, a camp around it' },
   frogs: { whole: 2, gone: 13, why: 'small but shrill, many' },
   boulder: { whole: 2, gone: 14, why: 'a large stone into water' },
   bite: { whole: 2, gone: 12, why: 'jaws snapping shut, sharp' },
+  sparrow: { whole: 1.5, gone: 10, why: 'a thin chirp, near ground' },
+  crickets: { whole: 2, gone: 10, why: 'tiny but shrill, many' },
   wings: { whole: 2, gone: 12, why: 'three birds at once' },
   landing: { whole: 2, gone: 10, why: 'paws on soft ground' },
   brook: { whole: 1.5, gone: 8, why: 'narrow water over stones' },
@@ -31,9 +39,12 @@ export const DISTANCES = {
   whisper: { whole: 1.5, gone: 8, why: 'a secret, found close' },
   fish: { whole: 1.5, gone: 7, why: 'one plop in water' },
   sign: { whole: 1.5, gone: 6, why: 'a board on its hook' },
+  insects: { whole: 1.5, gone: 6, why: 'a hum in the grass' },
+  hare: { whole: 1, gone: 6, why: 'light paws in the grass' },
   float: { whole: 1, gone: 5, why: 'a cork on still water' },
   bowl: { whole: 1, gone: 5, why: 'a flame, no logs' },
   body: { whole: 1, gone: 5, why: 'steps, cloth, a stem' },
+  purr: { whole: 0.7, gone: 3, why: 'a small cat, asleep' },
 } as const satisfies Record<string, SoundRow>;
 export type DistanceId = keyof typeof DISTANCES;
 
@@ -47,7 +58,7 @@ export const HIGHS = [14_000, 1_200] as const;
 
 /** The world's sounds that come from no one place, each with its reason: no distance changes them. */
 export const NO_PLACE = {
-  rain: 'falls all around her', wind: 'blows all around her', birds: 'crowns everywhere, none drawn', owl: 'somewhere in the dark', insects: 'the meadow under her', leaves: 'follows the wind', music: 'not in the world',
+  rain: 'falls all around her', wind: 'blows all around her', leaves: 'follows the wind', music: 'not in the world',
   prowl: 'a warning, on its own curve', hearth: 'fills its room',
 } as const;
 

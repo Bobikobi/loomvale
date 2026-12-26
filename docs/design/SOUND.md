@@ -112,10 +112,18 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a tree coming down, a stone splitting | 5 | 30 | a tree or stone gives |
 | axe, pick, hammer | 4 | 24 | iron on wood or stone |
 | a wolf's growl and snarl | 4 | 24 | a warning, kept as was |
+| a roe's bark | 4 | 28 | one hoarse bark, an alarm |
+| the owl | 4 | 26 | a hoot over quiet night |
+| a crow | 3 | 22 | a harsh, loud caw |
+| a woodpecker | 3 | 20 | a beak on hollow wood |
+| a dove | 2.5 | 17 | low and soft, carries |
+| an unseen songbird | 2.5 | 15 | small, but sings from height |
 | the camp's fire, the town's | 2 | 14 | logs, a camp around it |
 | frogs | 2 | 13 | small but shrill, many |
 | a wolf's bite | 2 | 12 | jaws snapping shut, sharp |
 | birds lifting | 2 | 12 | three birds at once |
+| a sparrow | 1.5 | 10 | a thin chirp, near ground |
+| the crickets of the night | 2 | 10 | tiny but shrill, many |
 | a wolf's landing | 2 | 10 | paws on soft ground |
 | a brook, up to 2 tiles wide | 1.5 | 8 | narrow water over stones |
 | a fire the player kindles | 1.5 | 8 | a few sticks burning |
@@ -124,15 +132,18 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | the ruin's whisper | 1.5 | 8 | a secret, found close |
 | a fish rising | 1.5 | 7 | one plop in water |
 | the shop sign | 1.5 | 6 | a board on its hook |
+| the insects at noon | 1.5 | 6 | a hum in the grass |
+| a hare running | 1 | 6 | light paws in the grass |
 | a stone fire bowl | 1 | 5 | a flame, no logs |
 | steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
+| the cat in the shop | 0.7 | 3 | a small cat, asleep |
 
 - **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
 - **Highs**: they go little by little, from 14 kHz where the sound stops being whole to 1.2 kHz where it is gone. The edge of the view changes nothing.
 - **Side**: one rule, `sideOf`: in the middle beside her, toward its side as it is farther, never in one ear alone. Distance is as the crow flies.
 - **Walls**: in a house, what happens outside keeps half its level and nothing over 1300 Hz; thunder keeps 0.4. Fires and water outside are silent there. The room's own fire is never quite gone within its four walls.
 - **Thunder** goes by metres, 50 to 2200, and is heard everywhere.
-- **No place** (`NO_PLACE`, each with its reason): rain, wind, songbirds, owl, insects, leaves, music, and the wolf's rising layer, a warning that keeps its own curve. The wide river is calm and has no sound.
+- **No place** (`NO_PLACE`, each with its reason): rain, wind, leaves, music, and the wolf's rising layer, a warning that keeps its own curve. The wide river is calm and has no sound.
 
 `game/test/audio/distance.test.ts` holds it: an effect without a row does not compile, nearer is never quieter, past its end a sound is silent, and the loud carry further than the soft. The howl's end is also `howl_tiles` in the params, and a test keeps the two equal.
 
@@ -154,6 +165,8 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | `coin` | 6 | 3 | 3 |
 | `thud` / `strike` / `crack` | 17 / 7 / 8 | 11 / 7 / 8 | 11 / 7 / 8 |
 | Gaps under 1 s between two effects | 452 | 317 | 324 |
+
+**Every voice of the land comes from somewhere** (26.12). A bird that is not drawn (songbird, dove, owl, later a woodpecker) calls from one of the trees on the map, near or far, on the screen or off it; the tree is picked once a call by the call's own draw (`pickSpot` in `game/src/audio/nature-schedule.ts`), and with no tree in reach there is no call. Crickets and insects are heard from the nearest meadow and fade as she walks out of the grass. An animal that is drawn is heard from where it is drawn (`game/src/audio/wild-calls.ts`): the sparrow, the crow and the roe call at uneven times in hours of their own, and those and the hare are heard when they run or lift off, once for all that go together. At most two of them call within two seconds, a wolf near silences the calls, and an animal out of reach is not looked at. The cat on the counter of Pell's shop purrs a while and then lies still, heard only close by. A voice is silent until its recording is approved: it is then one row in `VOICES` (`game/src/audio/recorded.ts`).
 
 **What falls silent at night** (24.12, `NightHush` in `game/src/audio/nature-schedule.ts`, both doors). A step within 4 tiles of the water silences the frogs until 3 s after the last one: the player stands still, or has gone. A wolf that is out within 6 tiles silences the frogs, the owl and the crickets until it has been farther for 4 s. Out in about 1 s, back in about 2.5. The wolf's eyes are its visible twin (G27).
 

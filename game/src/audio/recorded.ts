@@ -1,5 +1,7 @@
 /** The kinds of sound that are recordings played by takes.ts, their files and their levels; what each was cut from is in game/public/sounds/LICENSE.txt. */
+import type { NatureVoice } from './nature-voices';
 import { TakePlayer, type TakeSet } from './takes';
+import type { WildVoice } from './wild-calls';
 
 export const RECORDED = {
   'step-stone': { file: 'sounds/step-stone.mp3', gain: 0.0795, pace: 0.05, takes: [[0.1, 0.344], [0.55, 0.349], [1, 0.35], [1.45, 0.345], [1.9, 0.35], [2.35, 0.349], [2.8, 0.349], [3.25, 0.346]] },
@@ -19,13 +21,27 @@ export const RECORDED = {
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);
 
+/** The voices of the land and its animals. */
+export type VoiceId = Exclude<NatureVoice, 'insects' | 'leaves'> | WildVoice | 'woodpecker' | 'purr';
+/** Their recordings, each added here once the owner has approved it, with no other change. Until then the owl, the frogs and the birds in the trees are made by code, and any other voice is silent. */
+export const VOICES: Partial<Record<VoiceId, TakeSet>> = {};
+
 const START: Partial<Record<RecordedId, RecordedId>> = { treehit: 'treebreak' };
 
 /** One player a kind, made when the kind is first asked for. */
 export class Recordings {
   private readonly players = new Map<RecordedId, TakePlayer>();
+  private readonly voices = new Map<VoiceId, TakePlayer>();
 
   constructor(private readonly context: BaseAudioContext) {}
+
+  /** The player of a voice; none while it has no recording. */
+  voice(id: VoiceId): TakePlayer | undefined {
+    const set = VOICES[id];
+    let player = this.voices.get(id);
+    if (!player && set) this.voices.set(id, (player = new TakePlayer(this.context, set)));
+    return player;
+  }
 
   of(id: RecordedId): TakePlayer {
     let player = this.players.get(id);

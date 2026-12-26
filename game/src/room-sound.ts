@@ -72,21 +72,61 @@ export function walkCycle(sprites: Readonly<Record<string, SpriteInfo>>, race: s
   return stride ?? 2 * ART_PX;
 }
 
+/** Who sleeps in a room, and is heard only close by: the cat on the counter (its id in the room's sheet). */
+const CAT = 'sleeping_cat';
+/** One breath of its purr, ms; it purrs so many breaths, then lies still so long, ms. */
+export const PURR = { breath: 2_500, breaths: [8, 24], still: [30_000, 120_000] } as const;
+
+/** Where the cat of a room lies, in room units; undefined in a room with none. */
+export function catAt(d: RoomSheet): { x: number; y: number } | undefined {
+  const cat = d.objects.find((o) => o.id === CAT);
+  return cat && { x: (cat.at[0] + cat.frame[2] / 2 - d.inside[0]) / d.px, y: (cat.at[1] + cat.frame[3] / 2 - d.inside[1]) / d.px };
+}
+
+/** When the cat purrs: a while, breath by breath, then still for a longer one, each at random. Every breath is heard from where the player stands then. */
+export class Purr {
+  private left = 0;
+  private next: number | undefined;
+
+  constructor(private readonly draw: () => number = Math.random) {}
+
+  /** Whether a breath begins at `time`. */
+  due(time: number): boolean {
+    const within = ([least, most]: readonly [number, number]) => least + this.draw() * (most - least);
+    // the look behind the fade is at 0 and is not counted; she may come in while it purrs or while it is still
+    if (this.next === undefined) this.next = time + this.draw() * PURR.still[0];
+    if (time < this.next) return false;
+    if (this.left <= 0) this.left = Math.round(within(PURR.breaths));
+    this.left -= 1;
+    this.next = time + (this.left > 0 ? PURR.breath : within(PURR.still));
+    return true;
+  }
+}
+
 /** How often the fire's level follows the player, ms. */
 const BEAT_MS = 100;
 
 /** The ear of one visit to a room. */
 export class RoomSound {
   private next = 0;
+  private readonly purr = new Purr();
+  private readonly cat: { x: number; y: number } | undefined;
 
-  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[]) {}
+  constructor(private readonly sheet: RoomSheet | undefined, private readonly cloths: readonly Rect[]) {
+    this.cat = sheet && catAt(sheet);
+    if (this.cat) sound.voicesNear('purr');
+  }
 
-  /** The fire, from where the player stands. */
+  /** The fire and the cat, from where the player stands. */
   listen(time: number, x: number, y: number): void {
     if (!this.sheet || time < this.next) return;
     this.next = time + BEAT_MS;
     const fire = hearthHeard(this.sheet, x, y);
     if (fire) sound.hearth(fire.level, fire.pan, fire.cutoff);
+    if (this.cat && time > 0 && this.purr.due(time)) {
+      const dx = (this.cat.x - x) / T;
+      sound.voice('purr', 'purr', { tiles: Math.hypot(dx, (this.cat.y - y) / T), dx });
+    }
   }
 
   /** The steps of one frame: a contact each time the walk's own cycle sets a foot down between the two distances walked. */

@@ -1,0 +1,126 @@
+/**
+ * What the drawn animals sound like: which kinds have a voice, when each calls, and what is heard when it runs or lifts off. Every sound comes from where its animal is drawn. Pure: the world scene
+ * feeds it four times a second with the animals in reach alone, and hands what it says to the sound. A voice is silent until its recording is approved (recorded.ts `VOICES`); that is one row there.
+ */
+import { DISTANCES, carried, type DistanceId } from './distance';
+import { pickSpot } from './nature-schedule';
+
+export type WildVoice = 'sparrow' | 'sparrow-lift' | 'crow' | 'crow-lift' | 'roe' | 'roe-run' | 'hare-run';
+
+interface WildCard {
+  /** Its call: the hours of the day it calls in, [from, to), and the least and the most seconds between two calls of the whole kind. */
+  call?: { voice: WildVoice; row: DistanceId; hours: readonly (readonly [number, number])[]; gap: readonly [number, number] };
+  /** What is heard when it runs or lifts off. */
+  flee: { voice: WildVoice; row: DistanceId };
+}
+
+/** The trout has no row: a fish that rises is heard at its rings (plops.ts). */
+export const WILD_CARDS: Readonly<Record<string, WildCard>> = {
+  'core/sparrow': { call: { voice: 'sparrow', row: 'sparrow', hours: [[5, 20]], gap: [8, 25] }, flee: { voice: 'sparrow-lift', row: 'sparrow' } },
+  'core/crow': { call: { voice: 'crow', row: 'crow', hours: [[6, 20]], gap: [20, 70] }, flee: { voice: 'crow-lift', row: 'wings' } },
+  // a roe barks at the two ends of its day
+  'core/roe': { call: { voice: 'roe', row: 'roe', hours: [[5, 8], [18, 22]], gap: [60, 180] }, flee: { voice: 'roe-run', row: 'landing' } },
+  'core/hare': { flee: { voice: 'hare-run', row: 'hare' } },
+};
+/** How far a kind is heard at all: an animal farther off is not looked at. */
+export const wildReach = (kind: string): number => {
+  const card = WILD_CARDS[kind];
+  return card ? Math.max(DISTANCES[card.flee.row].gone, card.call ? DISTANCES[card.call.row].gone : 0) : 0;
+};
+
+/** At most so many calls of drawn animals inside `CALL_S` seconds, about as long as one lasts. */
+export const CALLS_AT_ONCE = 2;
+export const CALL_S = 2;
+/** Animals of a kind that go together make one sound: another of them within this many seconds is silent. */
+export const TOGETHER_S = 1.5;
+
+/** An animal as it is drawn, in tiles, its body's middle. */
+export interface HeardAnimal {
+  kind: string;
+  at: readonly [number, number];
+}
+
+export interface WildSound {
+  voice: WildVoice;
+  row: DistanceId;
+  tiles: number;
+  dx: number;
+}
+
+export interface WildLook {
+  /** the scene's clock, s */
+  now: number;
+  /** the hour of the day, fractional */
+  hour: number;
+  at: readonly [number, number];
+  /** the animals drawn within their kind's reach */
+  near: readonly HeardAnimal[];
+  /** those of them that took to flight since the last look */
+  fled: readonly HeardAnimal[];
+  /** a wolf near holds the calls silent, as the night's voices; what runs from it is still heard */
+  wolf: boolean;
+}
+
+const LONGEST_LOOK_S = 1;
+
+export class WildCalls {
+  private readonly waits = new Map<string, number>();
+  private readonly lifted = new Map<string, number>();
+  private calls: number[] = [];
+  private last: number | undefined;
+
+  constructor(private readonly draw: () => number = Math.random) {}
+
+  /** A load or a jump of the clock: every kind waits afresh. */
+  reset(): void {
+    this.waits.clear();
+    this.lifted.clear();
+    this.calls = [];
+    this.last = undefined;
+  }
+
+  /** What is heard since the last look. */
+  look({ now, hour, at, near, fled, wolf }: WildLook): WildSound[] {
+    const passed = this.last === undefined || now < this.last ? 0 : Math.min(LONGEST_LOOK_S, now - this.last);
+    this.last = now;
+    const out: WildSound[] = [];
+    for (const [kind, { call, flee }] of Object.entries(WILD_CARDS)) {
+      const gone = this.nearest(fled, kind, at);
+      if (gone && carried(DISTANCES[flee.row], gone.tiles).level > 0 && now - (this.lifted.get(kind) ?? -Infinity) >= TOGETHER_S) {
+        this.lifted.set(kind, now);
+        out.push({ voice: flee.voice, row: flee.row, ...gone });
+      }
+      if (!call) continue;
+      if (!call.hours.some(([from, to]) => hour >= from && hour < to)) {
+        this.waits.delete(kind);
+        continue;
+      }
+      const wait = (this.waits.get(kind) ?? this.gap(call.gap)) - passed;
+      this.waits.set(kind, wait);
+      if (wait > 0) continue;
+      this.waits.set(kind, this.gap(call.gap));
+      this.calls = this.calls.filter((t) => now - t < CALL_S);
+      if (wolf || this.calls.length >= CALLS_AT_ONCE) continue;
+      const from = pickSpot(near.filter((a) => a.kind === kind).map((a) => ({ x: a.at[0] - 0.5, y: a.at[1] - 0.5 })), at, DISTANCES[call.row], this.draw());
+      if (!from) continue;
+      this.calls.push(now);
+      out.push({ voice: call.voice, row: call.row, ...from });
+    }
+    return out;
+  }
+
+  private gap([least, most]: readonly [number, number]): number {
+    return least + this.draw() * (most - least);
+  }
+
+  private nearest(animals: readonly HeardAnimal[], kind: string, at: readonly [number, number]): { tiles: number; dx: number } | undefined {
+    let best: { tiles: number; dx: number } | undefined;
+    for (const a of animals) {
+      if (a.kind !== kind) continue;
+      const dx = a.at[0] - at[0];
+      const tiles = Math.hypot(dx, a.at[1] - at[1]);
+      if (!best || tiles < best.tiles) best = { tiles, dx };
+    }
+    return best;
+  }
+}

@@ -1,9 +1,11 @@
-import { DISTANCES, THUNDER_METRES, carried } from './distance';
+import { DISTANCES, THUNDER_METRES, carried, sideOf, type DistanceId, type SoundRow } from './distance';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
 export const BIRD_CALLS = ['whistle', 'trill', 'chip', 'coo'] as const;
 export type BirdCall = (typeof BIRD_CALLS)[number];
+/** How far each carries: the coo is a dove's. */
+export const BIRD_ROW: Readonly<Record<BirdCall | 'woodpecker', DistanceId>> = { whistle: 'songbird', trill: 'songbird', chip: 'songbird', coo: 'dove', woodpecker: 'woodpecker' };
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
@@ -27,15 +29,24 @@ export interface NearbyGround {
   pan: number;
 }
 
+/** A tile that a sound comes from, by its corner. */
+export interface Spot {
+  x: number;
+  y: number;
+}
+
 export interface NatureFrame {
   seed: number;
   tick: number;
   minute: number;
   sunrise: number;
   cover: number;
-  warmMeadow: boolean;
+  /** the nearest meadow that is not a cold land's: its insects by day, its crickets by night */
+  meadow: NearbyGround;
   water: NearbyGround;
   grove: NearbyGround;
+  /** the trees that stand on the map: a bird that is not drawn calls from one of them. The same list every time; it is read when a call is due and never else. */
+  trees: readonly Spot[];
   /** where the player stands, in tiles */
   at: readonly [number, number];
   /** tiles to the nearest wolf that is out, Infinity with none */
@@ -79,10 +90,35 @@ export function birdSchedule(minute: number, sunrise: number, rain: number, shel
   return { gap: gap * (1 + wet * 1.5), level: (dawn ? 1 : 0.8) * (1 - wet * 0.6) };
 }
 
-export function pickBird(draw: number, last?: BirdCall): BirdCall {
-  const previous = last === undefined ? -1 : BIRD_CALLS.indexOf(last);
-  const index = Math.floor(draw * (previous < 0 ? BIRD_CALLS.length : BIRD_CALLS.length - 1));
-  return BIRD_CALLS[index + (previous >= 0 && index >= previous ? 1 : 0)]!;
+export function pickBird<T extends string = BirdCall>(draw: number, last?: T, calls: readonly T[] = BIRD_CALLS as readonly string[] as readonly T[]): T {
+  const previous = last === undefined ? -1 : calls.indexOf(last);
+  const index = Math.floor(draw * (previous < 0 ? calls.length : calls.length - 1));
+  return calls[index + (previous >= 0 && index >= previous ? 1 : 0)]!;
+}
+
+/**
+ * The one of `spots` a call comes from, by one draw: some near and some far, each distance as often as any other (there are more trees the farther one looks, so a far one counts for less),
+ * and none past where the call is gone. Undefined with no tree in reach: then there is no call.
+ */
+export function pickSpot(spots: readonly Spot[], at: readonly [number, number], row: SoundRow, draw: number): { tiles: number; dx: number } | undefined {
+  const reach: { tiles: number; dx: number; weight: number }[] = [];
+  let all = 0;
+  for (const { x, y } of spots) {
+    const dx = x + 0.5 - at[0];
+    const tiles = Math.hypot(dx, y + 0.5 - at[1]);
+    if (tiles >= row.gone) continue;
+    const weight = 1 / Math.max(1, tiles);
+    all += weight;
+    reach.push({ tiles, dx, weight });
+  }
+  let left = draw * all;
+  for (const spot of reach) if ((left -= spot.weight) < 0) return { tiles: spot.tiles, dx: spot.dx };
+  return reach.at(-1);
+}
+
+/** How a call from there is heard: its level, its side and its highs. */
+export function heardFrom(row: SoundRow, { tiles, dx }: { tiles: number; dx: number }): { level: number; pan: number; highs?: number } {
+  return { ...carried(row, tiles), pan: sideOf(dx, tiles, row.whole) };
 }
 
 export function owlAt(minute: number, sunrise: number): boolean {
@@ -95,10 +131,11 @@ export function frogLevel(minute: number, distance: number, sheltered: boolean):
   return carried(DISTANCES.frogs, distance).level;
 }
 
-export function insectLevel(minute: number, warmMeadow: boolean, rain: number, cover: number, sheltered: boolean): number {
-  if (sheltered || !warmMeadow || rain > 0 || cover > 0) return 0;
+/** `distance`: tiles to the nearest warm meadow, so the hum fades as she walks out of the grass. */
+export function insectLevel(minute: number, distance: number, rain: number, cover: number, sheltered: boolean): number {
+  if (sheltered || rain > 0 || cover > 0) return 0;
   // The warmth builds into noon and falls away by 15:00.
-  return Math.max(0, 1 - Math.abs(minute - 12.5 * 60) / (2.5 * 60));
+  return Math.max(0, 1 - Math.abs(minute - 12.5 * 60) / (2.5 * 60)) * carried(DISTANCES.insects, distance).level;
 }
 
 export function leafLevel(wind: number, distance: number, sheltered: boolean): number {

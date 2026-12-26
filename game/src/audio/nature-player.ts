@@ -1,11 +1,12 @@
 import { seeded } from '../flicker';
 import { INDOOR_CUTOFF, INDOOR_THUNDER } from './beds';
-import { DISTANCES, carried } from './distance';
-import { HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt, pickBird } from './nature-schedule';
+import { DISTANCES, carried, type DistanceId } from './distance';
+import { BIRD_CALLS, BIRD_ROW, HUSH_FADE, NightHush, RETURN_FADE, birdSchedule, frogLevel, heardFrom, insectLevel, leafLevel, owlAt, pickBird, pickSpot } from './nature-schedule';
 import type { BirdCall, NatureFrame, ThunderStrike } from './nature-schedule';
 import { steadyOn } from './steady-on';
 import { renderNatureVoice } from './nature-voices';
 import type { NatureVoice } from './nature-voices';
+import { VOICES, type Recordings, type VoiceId } from './recorded';
 import { ThunderSound } from './thunder';
 
 class CallClock {
@@ -35,6 +36,9 @@ interface PlayingVoice {
   pan: StereoPannerNode;
 }
 
+const MADE: readonly string[] = [...BIRD_CALLS, 'owl', 'frog'] satisfies NatureVoice[];
+/** Whether code can make this voice. */
+const isMade = (voice: VoiceId): voice is VoiceId & NatureVoice => MADE.includes(voice);
 const FADE = 0.05;
 /** The first frog after a silence calls within this many seconds, not after a whole wait. */
 const FIRST_FROG_S = 2;
@@ -60,7 +64,7 @@ export class NaturePlayer {
   private readonly birds = new CallClock();
   private readonly owls = new CallClock();
   private readonly frogs = new CallClock();
-  private lastBird: BirdCall | undefined;
+  private lastBird: BirdCall | 'woodpecker' | undefined;
   private previous: NatureFrame | undefined;
   private readonly thunderTakes: ThunderSound;
   private birdDraw = seeded(0);
@@ -71,7 +75,7 @@ export class NaturePlayer {
   private active = false;
 
   /** `calls`: the way into a house of what happens outside (beds.ts `Walls`): the owl's, while she is in one, and the rain's. */
-  constructor(private readonly context: AudioContext, destination: AudioNode, calls: AudioNode = destination) {
+  constructor(private readonly context: AudioContext, destination: AudioNode, calls: AudioNode = destination, private readonly recordings?: Recordings) {
     this.outdoors = context.createGain();
     this.thunder = context.createGain();
     this.outdoors.gain.value = 0;
@@ -156,13 +160,15 @@ export class NaturePlayer {
     const bird = birdSchedule(frame.minute, frame.sunrise, rain, sheltered);
     if (bird.level <= 0) this.birds.reset();
     else if (this.birds.due(seconds / bird.gap, this.birdDraw, 0.65, 1.35)) {
-      this.lastBird = pickBird(this.birdDraw(), this.lastBird);
-      this.play(this.lastBird, bird.level, (this.birdDraw() * 2 - 1) * 0.72, this.outdoors, 0.92 + this.birdDraw() * 0.16);
+      // the woodpecker joins them once it has a recording: it has no sound made by code
+      const call = pickBird(this.birdDraw(), this.lastBird, VOICES.woodpecker ? [...BIRD_CALLS, 'woodpecker' as const] : BIRD_CALLS);
+      this.lastBird = call;
+      this.callFromTree(call, BIRD_ROW[call], bird.level, frame, this.birdDraw, this.outdoors, 0.92 + this.birdDraw() * 0.16);
     }
 
     if (!owlAt(frame.minute, frame.sunrise)) this.owls.reset();
     else if (!this.hushed.wolf && this.owls.due(seconds, this.owlDraw, 25, 70)) {
-      this.play('owl', 0.55, (this.owlDraw() * 2 - 1) * 0.55, this.owlVoice);
+      this.callFromTree('owl', 'owl', 0.55, frame, this.owlDraw, this.owlVoice);
     }
 
     const frogs = frogLevel(frame.minute, frame.water.distance, sheltered);
@@ -171,8 +177,16 @@ export class NaturePlayer {
       this.play('frog', frogs, frame.water.pan, this.frogVoices, 0.88 + this.frogDraw() * 0.24, carried(DISTANCES.frogs, frame.water.distance).highs);
     }
 
-    this.loop('insects', steadyOn('insects') ? insectLevel(frame.minute, frame.warmMeadow, rain, frame.cover, sheltered) : 0, 0);
+    this.loop('insects', steadyOn('insects') ? insectLevel(frame.minute, frame.meadow.distance, rain, frame.cover, sheltered) : 0, frame.meadow.pan);
     this.loop('leaves', steadyOn('leaves') ? leafLevel(wind, frame.grove.distance, sheltered) : 0, frame.grove.pan);
+  }
+
+  /** One call from one of the trees on the map, near or far, on the screen or off it; none with no tree in reach. The tree is picked here, once a call. */
+  private callFromTree(voice: VoiceId, id: DistanceId, level: number, { trees, at }: NatureFrame, draw: () => number, destination: AudioNode, rate = 1): void {
+    const tree = pickSpot(trees, at, DISTANCES[id], draw());
+    if (!tree) return;
+    const heard = heardFrom(DISTANCES[id], tree);
+    this.play(voice, level * heard.level, heard.pan, destination, rate, heard.highs);
   }
 
   /** The walls between the thunder and the player, and the strike that flashes in this frame. */
@@ -223,7 +237,10 @@ export class NaturePlayer {
     return { source, gain, pan };
   }
 
-  private play(voice: NatureVoice, level: number, pan: number, destination: AudioNode, rate = 1, highs?: number): void {
+  /** The recording of a voice where it has one; the sound made by code until its file has come, and where there is none. */
+  private play(voice: VoiceId, level: number, pan: number, destination: AudioNode, rate = 1, highs?: number): void {
+    if (this.recordings?.voice(voice)?.play(destination, { gain: level, pan, lowpass: highs })) return;
+    if (!isMade(voice)) return;
     const nodes = this.makeVoice(voice, destination, highs);
     nodes.gain.gain.value = level;
     nodes.pan.pan.value = pan;

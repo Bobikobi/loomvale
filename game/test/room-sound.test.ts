@@ -6,10 +6,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { app } from '../src/app';
 import { sound } from '../src/audio';
+import { heardBy } from '../src/audio/heard';
 import { type ClipSprites, gaitPose } from '../src/clips';
 import { type RoomSheet, flameLights, pictureBox } from '../src/house-room';
 import { CELL, HOUSES, houseReach } from '../src/room-house';
-import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, RoomSound, hearthHeard, kitCloths, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
+import { BOARD_STEP, CLOTH_STEP, FIRE_VOICE, RoomSound, catAt, hearthHeard, kitCloths, roomCloths, stepLevel, walkCycle } from '../src/room-sound';
 import { RoomScene } from '../src/scenes/room';
 import { WorldScene } from '../src/scenes/world';
 import { ART_PX } from '../src/walking';
@@ -86,6 +87,22 @@ test('the fire follows the player on a beat, not every frame, and goes quiet wit
   hearth.mockClear();
   new RoomSound(undefined, []).listen(0, 0, 0);
   expect(hearth).not.toHaveBeenCalled();
+});
+
+test('the cat on the counter purrs from where it lies, a while and then not, and is heard only close by', () => {
+  const voice = vi.spyOn(sound, 'voice').mockImplementation(() => undefined);
+  const shop = JSON.parse(readFileSync(join(__dirname, '../painted/rooms/pell-shop.json'), 'utf8')) as RoomSheet;
+  const cat = catAt(shop)!;
+  expect(catAt(maru.d)).toBeUndefined();
+  const ear = new RoomSound(shop, []);
+  for (let t = 1; t < 600_000; t += 100) ear.listen(t, cat.x - 16, cat.y);
+  expect(voice.mock.calls.length).toBeGreaterThan(10);
+  // ten minutes of breaths without a rest would be 240
+  expect(voice.mock.calls.length).toBeLessThan(180);
+  expect(voice.mock.calls[0]).toEqual(['purr', 'purr', { tiles: 1, dx: 1 }]);
+  expect(heardBy('purr', { tiles: 1, dx: 1 })!.pan).toBeGreaterThan(0);
+  expect(heardBy('purr', { tiles: 2 })!.gain).toBeLessThan(heardBy('purr', { tiles: 1 })!.gain);
+  expect(heardBy('purr', { tiles: 3 })).toBeNull();
 });
 
 test("the room's fire is heard while the scene runs, louder as the player walks up to it", () => {
