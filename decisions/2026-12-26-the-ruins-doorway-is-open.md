@@ -1,8 +1,10 @@
-## 2026-12-26 ✅ The doorway in the ruins' long wall is open, and the ruins wolf lies in the west court
+## 2026-12-26 ✅ The doorway in the ruins' long wall is open, and the ruins wolf lies among the trees north of the west court
 
 - **Seen (a played walk, 26.12):** 54 of 74 stops on bare ground lay at four shut tiles of the ruins: 21,13, 22,13, 23,13 and 24,14. The picture shows open paving there; the wall, the columns and the heap keep their own foot lines.
 - **Chosen:** the four tiles are open. The slot `core/ruins-gate` names its three dig tiles, so no dig spot moves. The near edge of `ruin-heap-front` lies above its column's end, so whoever comes from the road stops right before it.
-- **The wolf:** each of the four alone shortens the night road from the threshold to the lower ruins (26 steps to 19 to 21) and takes it past the wolf's old den unseen. The den moves from 26,23 to 14,24, on the paving of the west court.
-- **The danger stays:** road tiles in its sight 1 before, 1 now, on one of the three night roads; the way round still costs no step more; the opening's night road is out of every wolf's sight. The road it watches is now the one from the campfire to the lower ruins.
-- **Tried:** every tile of 10 to 33, 9 to 29. Beside the steps (24,20 to 24,27) three road tiles lie in its sight, at 24,28 two. 15,24 has one as well, but it shuts the corner of a place the map's plan keeps open (`plan.rests`, 15-17 by 24-26).
+- **The wolf:** each of the four alone shortens the night road from the threshold to the lower ruins (26 steps to 19 to 21) and takes it past the wolf's old den unseen. The den moves from 26,23 to 15,20, a clearing among the trees north of the west court.
+- **The danger stays:** two road tiles in its sight (15,19 and 16,19), one before, on one of the three night roads as before; the way round still costs no step more; the opening's night road is out of every wolf's sight. The road it watches is now the one from the campfire to the lower ruins.
+- **The pit:** the shortest walk from the threshold to the doorway was 12 steps with no pit and is 5 now, over the doorstep's pit (23,11). The road round it stays free, so the pit stays as the night's toll (2026-10-16, whose "retry when the toll reads as a punishment" stays open).
+- **Tried:** every tile of 10 to 33, 9 to 29. Beside the steps (24,20 to 24,27) three road tiles lie in its sight, at 24,28 two. Two tiles have one, and neither may hold a den: 15,24 shuts the corner of a place the map's plan keeps open (`plan.rests`, 15-17 by 24-26), and the bank wolf's round goes over 14,24 (G47).
+- **What it costs:** the lower ruins lose a moving thing: phone windows with two movers fall from 96% to 84% (a note of `pnpm check`).
 - **Retry when:** the wolf comes out to the player (track #124), or a road through the ruins changes. Model: Claude Opus 5.6.
