@@ -7,6 +7,7 @@ import { app } from '../src/app';
 import { kitRest } from '../src/cast';
 import { nodeLook } from '../src/growth';
 import { kitFeetOf } from '../src/kit-feet';
+import { firstRow } from '../src/map-shift';
 import { TWIN_TILES2, drawingAt, drawingsOf, emptiesOf, emptyOf, familyOf, pickDrawings } from '../src/nodedrawing';
 import { nodeModel } from '../src/play3d/art';
 import { seatsOnStone } from '../src/tree-seat-core';
@@ -89,7 +90,7 @@ describe('the pick', () => {
 
   test('on the valley\'s oaks the twins fall with every drawing added', () => {
     const spots = oaks(b).map(([, i]) => i);
-    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n))))).toEqual([52, 22, 11, 6, 3]);
+    expect([1, 2, 3, 4, 5].map((n) => twins(spots, pickDrawings(among(spots, n), firstRow(b.map))))).toEqual([52, 22, 11, 6, 3]);
   });
 });
 

@@ -48,7 +48,7 @@ const d2 = (a: readonly number[], b: readonly number[]) => (a[0]! - b[0]!) ** 2 
 
 function drinkingRoe(start: number) {
   const s = started();
-  s.player.at = [4, 7];
+  s.player.at = [4, 12];
   const w = wildWorld(bundle);
   const roe = w.animals.find((a) => a.spot === 15)!;
   const path: number[][] = [];
@@ -88,9 +88,9 @@ describe('the valley animals', () => {
     const start = ((hour + 12) % 24) * HOUR;
     const { s, w, roe, ms, path, asleep } = drinkingRoe(start);
     expect(hourOf(bundle, ms)).toBe(hour);
-    // the west abutment of the old bridge (tile 7, rows 6 and 7) is stone and shut: the roe drinks from the next bank tile south of it
-    expect(path).toEqual([[5, 7], [6, 7], [6, 8]]);
-    expect(roe.c).toMatchObject({ at: [6, 8], face: [1, 0] });
+    // the west abutment of the old bridge (tile 7, rows 11 and 12) is stone and shut: the roe drinks from the next bank tile south of it
+    expect(path).toEqual([[5, 12], [6, 12], [6, 13]]);
+    expect(roe.c).toMatchObject({ at: [6, 13], face: [1, 0] });
     const bank = [...roe.c.at];
     run(w, s, ms + 100, ms + 1_600, asleep, 100);
     expect(roe.c).toMatchObject({ at: bank, state: 'DRINK' });
@@ -106,17 +106,17 @@ describe('the valley animals', () => {
 
   test('a noticed player interrupts DRINK with ALERT and the animal holds its tile facing the player', () => {
     const { s, w, roe, ms } = drinkingRoe(5 * HOUR);
-    s.player.at = [6, 7];
+    s.player.at = [6, 12];
     run(w, s, ms + 100, ms + 800, STILL, 100);
-    expect(roe.c).toMatchObject({ state: 'ALERT', at: [6, 8], src: [6, 7], face: [0, -1] });
+    expect(roe.c).toMatchObject({ state: 'ALERT', at: [6, 13], src: [6, 12], face: [0, -1] });
     expect(roe.path).toEqual([]);
   });
 
   test('a loud landing stone interrupts DRINK with FLEE from the landing tile', () => {
     const { s, w, roe, ms, asleep } = drinkingRoe(5 * HOUR);
-    wildNoise(w, [6, 7], ms + 100);
+    wildNoise(w, [6, 12], ms + 100);
     run(w, s, ms + 100, ms + 800, asleep, 100);
-    expect(roe.c).toMatchObject({ state: 'FLEE', src: [6, 7], from: [6, 8] });
+    expect(roe.c).toMatchObject({ state: 'FLEE', src: [6, 12], from: [6, 13] });
   });
 
   test('a stone that lands at any moment between two thinks is heard at the next, one landing as the animal thinks too', () => {
@@ -329,25 +329,25 @@ describe('the old bridge and the painted land\'s walls are no ground for a walki
     }
     return seen;
   }
-  /** the old bridge's slot (x 8-9, rows 6-7) and the bank tile at each end, where the abutments stand */
-  const BRIDGE = ['7,6', '7,7', '8,6', '9,6', '8,7', '9,7', '10,6', '10,7'];
+  /** the old bridge's slot (x 8-9, rows 11-12) and the bank tile at each end, where the abutments stand */
+  const BRIDGE = ['7,11', '7,12', '8,11', '9,11', '8,12', '9,12', '10,11', '10,12'];
 
-  test('with the bridge broken no walking animal enters its footprint (the roe stood on the west abutment, tiles 7,6 and 7,7)', () => {
-    const seen = visited([6, 7], 40);
+  test('with the bridge broken no walking animal enters its footprint (the roe stood on the west abutment, tiles 7,11 and 7,12)', () => {
+    const seen = visited([6, 12], 40);
     expect(BRIDGE.filter((t) => seen.has(t))).toEqual([]);
   });
 
   test('once the bridge is restored the animals read the map as it is', () => {
-    const seen = visited([6, 7], 40, undefined, true);
-    expect(seen.has('7,6') || seen.has('7,7')).toBe(true);
+    const seen = visited([6, 12], 40, undefined, true);
+    expect(seen.has('7,11') || seen.has('7,12')).toBe(true);
   });
 
   test('tiles the land shuts are never entered, and the roe still reaches water and grass', () => {
-    const open = visited([4, 7], 40);
+    const open = visited([4, 12], 40);
     const anchors = new Set(bundle.map.creatures!.spots.map((sp) => `${sp.x},${sp.y}`));
     const shut = [...open].filter((t) => !BRIDGE.includes(t) && !anchors.has(t)).slice(0, 3).map((t) => t.split(',').map(Number) as [number, number]);
     expect(shut.length).toBe(3);
-    const seen = visited([4, 7], 40, shut.map(([x, y]) => y * bundle.map.width + x));
+    const seen = visited([4, 12], 40, shut.map(([x, y]) => y * bundle.map.width + x));
     for (const [x, y] of shut) expect(seen.has(`${x},${y}`)).toBe(false);
     const tags = new Set([...seen].map((t) => tagAt(bundle.map, ...(t.split(',').map(Number) as [number, number]))));
     expect(tags.has('meadow')).toBe(true);
@@ -357,7 +357,7 @@ describe('the old bridge and the painted land\'s walls are no ground for a walki
   test('a swimmer never enters a water tile the land draws dry, and with every tile dry it stays at its anchor', () => {
     const places = (dry?: number[]): Set<string> => {
       const s = started();
-      s.player.at = [7, 9];
+      s.player.at = [7, 14];
       const w = wildWorld(bundle, undefined, dry);
       const seen = new Set<string>();
       for (let ms = HOUR; ms < HOUR + 40 * 60_000; ms += bundle.params.wild.tick_ms) {

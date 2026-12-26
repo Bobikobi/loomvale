@@ -75,10 +75,12 @@ describe('a classic save on the painted valley', () => {
     expect(checkFrame(painted, {})).toEqual([]);
   });
 
-  test('the shipped map is that frame: frame 2, its remap the pixel valley\'s slots, so a save of today\'s valley is carried', () => {
+  test('the shipped map holds that frame as its earlier step: frame 2, its remap the pixel valley\'s slots, so a save of the pixel valley is carried', () => {
     const shipped = loadBundle();
-    expect(shipped.map.frame).toBe(2);
-    expect(shipped.map.remap).toEqual(REMAP);
+    expect(shipped.map.frame).toBe(3);
+    expect(shipped.map.moved).toEqual({ dx: 0, dy: 5 });
+    expect(shipped.map.earlier?.map((e) => e.frame)).toEqual([2]);
+    expect(shipped.map.earlier![0]!.remap).toEqual(REMAP);
     expect(checkFrame(shipped, {})).toEqual([]);
   });
 

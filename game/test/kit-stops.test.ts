@@ -10,6 +10,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
+import { PAINTED_TOP_ROWS, firstRow } from '../src/map-shift';
 import { drawingAt } from '../src/nodedrawing';
 import { beforePiece, behindTrunk, footRow } from '../src/contact';
 import { blockFeet } from '../src/painted-blocks';
@@ -51,7 +52,7 @@ const pieces = [
   }),
 ].map((p) => {
   const foot = read(p.ref)!;
-  const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
+  const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
   const cx = (p.x + p.w / 2) * ART_PX;
   return { ...p, bottom: (p.y + p.h) * ART_PX - foot.below, left: cx + (flip ? -foot.right : foot.left), right: cx + (flip ? -foot.left : foot.right) };
 });
@@ -71,28 +72,28 @@ function meet(feet: ReturnType<ReturnType<typeof kitFeetOf>>, x: number, y: numb
 
 const painted = (f: string) => JSON.parse(readFileSync(join(CONTENT_DIR, '../game/painted', f), 'utf8'));
 /** The painted land's own trunks and blocks, as far as the repository holds them. */
-const trunks = trunkDiscsOf([...(painted('valley-v1.woods.json').trees as { x: number; y: number; r: number }[]).map((t) => [t.x, t.y - 1, t.r] as [number, number, number]), ...blockFeet(painted('valley-v1.blocks.json'))], 1, 1);
+const trunks = trunkDiscsOf([...(painted('valley-v1.woods.json').trees as { x: number; y: number; r: number }[]).map((t) => [t.x, t.y - 1, t.r] as [number, number, number]), ...blockFeet(painted('valley-v1.blocks.json'))], 1, 1 + PAINTED_TOP_ROWS);
 /** Shut by a wall, the water, a drop or the next piece; all of them were so when a piece still stopped her 26 art px too far down. */
 const SHUT_BEHIND = [
-  'core/founder at 19,6',
+  'core/founder at 19,11',
   // the ruin's round of stones stands against both posts
-  'core/arch-bowl-west at 21,11',
-  'core/arch-bowl-east at 22,11',
-  'core/base-kit:props/dead_tree at 1,21',
-  'core/base-kit:props/rubble at 3,22',
-  'ceosisrael/glade-figs#0 at 1,11',
-  'core/bell-bushes#0 at 27,9',
-  'core/berry-bushes#0 at 10,8',
-  'core/berry-bushes#3 at 11,11',
+  'core/arch-bowl-west at 21,16',
+  'core/arch-bowl-east at 22,16',
+  'core/base-kit:props/dead_tree at 1,26',
+  'core/base-kit:props/rubble at 3,27',
+  'ceosisrael/glade-figs#0 at 1,16',
+  'core/bell-bushes#0 at 27,14',
+  'core/berry-bushes#0 at 10,13',
+  'core/berry-bushes#3 at 11,16',
   // the lake's drawn edge is under its feet since 24.12
-  'core/forest-mushrooms#5 at 10,22',
-  'core/moon-reeds#0 at 10,24',
-  'core/oak-trees#3 at 1,13',
-  'core/oak-trees#11 at 11,19',
-  'core/river-fish#0 at 8,2',
-  'core/river-fish#1 at 10,1',
-  'core/river-fish#2 at 9,4',
-  'core/river-stones#0 at 7,3',
+  'core/forest-mushrooms#5 at 10,27',
+  'core/moon-reeds#0 at 10,29',
+  'core/oak-trees#3 at 1,18',
+  'core/oak-trees#11 at 11,24',
+  'core/river-fish#0 at 8,7',
+  'core/river-fish#1 at 10,6',
+  'core/river-fish#2 at 9,9',
+  'core/river-stones#0 at 7,8',
 ];
 
 /** Whether her body gets from the left of the drawn foot to its right with her soles never further south than a little before it. */
@@ -177,7 +178,7 @@ describe('a kit piece stops her at its drawn foot', () => {
       const discs = kitFeetOf(p.b, read, {}, FOOTED)(s);
       const front = (p.y + p.h) * ART_PX;
       const { hem } = read(p.ref)!;
-      const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y);
+      const flip = mirroredAt(p.facing.split('/').pop()!, p.x, p.y - firstRow(whole.map));
       const cx = (p.x + p.w / 2) * ART_PX;
       const [left, right] = flip ? [cx - hem.right, cx - hem.left] : [cx + hem.left, cx + hem.right];
       const gaps = flip ? [...hem.gaps].reverse() : hem.gaps;

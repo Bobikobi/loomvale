@@ -16,6 +16,7 @@ import { app } from '../src/app';
 import { hopLanding } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { WorldScene } from '../src/scenes/world';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
 
@@ -35,7 +36,8 @@ const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(PAINTED, 
 const blocks = read<BlocksFile>('valley-v1.blocks.json');
 const scene = read<{ feet: [number, number, number][] }>('..', 'public', 'painted', 'valley-v1', 'scene.json');
 const footed = read<{ feet: string[] }>('valley-v1.rests.json').feet;
-const O = 1; // one ring round the scene: scene px (x, y) is world art px (x + 64, y + 64)
+const O = 1; // one ring round the scene, below the rows that wait for paint: scene px (x, y) is world art px (x + 64, y + 64 * OY)
+const OY = 1 + PAINTED_TOP_ROWS;
 
 const base = loadBundle();
 const begun = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
@@ -51,7 +53,7 @@ const readKitFoot = (ref: string) => {
   return footOf(frame, info.w, info.h, 4 / info.density);
 };
 /** every foot the scene hands the walker: the painted land's, the map's props' and the nodes', all of them ready */
-const feet = kitFeetOf(base, readKitFoot, {}, footed)({ state, tick: 0 }, landDiscs(O, O)(blocks, [scene, () => scene.feet]));
+const feet = kitFeetOf(base, readKitFoot, {}, footed)({ state, tick: 0 }, landDiscs(O, OY)(blocks, [scene, () => scene.feet]));
 const mid = (t: number): number => (t + 0.5) * ART_PX;
 const tileOf = (x: number, y: number): Tile => [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
 const about = new Map<string, Disc[]>();
@@ -63,11 +65,11 @@ const near = (x: number, y: number): Disc[] => {
   if (!found) about.set(key, (found = feet.filter((d) => Math.abs(d.x - mid(tx)) < 5 * ART_PX && Math.abs(d.y - mid(ty)) < 5 * ART_PX)));
   return found;
 };
-const lineFeet = trunkDiscsOf(blockFeet(blocks), O, O);
+const lineFeet = trunkDiscsOf(blockFeet(blocks), O, OY);
 const rings = closedRings(blocks);
 /** painted.ts `inBlock` */
 const inBlock = (x: number, y: number): boolean =>
-  rings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - O * ART_PX, ring)) || lineFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
+  rings.some((ring) => insidePolygon(x - O * ART_PX, y + FOOT_DRAWN - OY * ART_PX, ring)) || lineFeet.some((d) => Math.hypot(x - d.x, y - d.y) < d.r + FOOT_RADIUS);
 
 const tiles = makeWalkable(base);
 const under = makeWalkable(base, true);
@@ -102,7 +104,7 @@ test('her very first press on the west bank: from the waking tile, facing the he
 });
 
 test.each([
-  { land: 'painted', feetOf: () => feet, asked: [6, 8] },
+  { land: 'painted', feetOf: () => feet, asked: [6, 13] },
   // with no painted ground a ready node is a wall to the walk, and so to the jump
   { land: 'pixel', feetOf: undefined, asked: undefined },
 ])('the jump key itself, on $land ground', ({ feetOf, asked }) => {
