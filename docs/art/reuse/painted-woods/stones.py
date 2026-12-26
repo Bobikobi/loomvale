@@ -9,12 +9,14 @@ from PIL import Image
 import woodlib as W
 
 # (plate object, the stone's left top inside it) or (plate object,) for the whole piece; then where its left and its lowest row lie, scene px
-ROAD = [((314, 14, 98), 1411, 686), ((570, 0, 0), 1445, 687), ((307, 137, 105), 1433, 684), ((314, 43, 126), 1472, 691), ((314, 111, 125), 1427, 690), ((314, 51, 98), 1511, 690),
+ROAD = [((314, 14, 98), 1411, 686), ((570, 0, 0), 1445, 687), ((307, 137, 105), 1433, 679), ((314, 43, 126), 1472, 691), ((314, 111, 125), 1427, 680), ((314, 51, 98), 1511, 690),
         ((314, 79, 130), 1524, 692), ((307, 159, 84), 1452, 658), ((237, 42, 0), 1430, 634), ((524, 0, 3), 1476, 640), ((296,), 1452, 616), ((307, 179, 49), 1492, 655),
         ((331,), 1474, 612), ((314, 75, 136), 1492, 618), ((307, 224, 45), 1462, 592)]
 SINGLE = [('nook-w', (307, 128, 76), 1254, 692), ('nook-c', (314, 155, 111), 1284, 702), ('nook-e', (161, 55, 85), 1302, 703)]
 # a stone sorts this many rows over its lowest one, so a figure whose soles touch it is drawn before it
 SORT = 4
+# the fall lies before a line she comes nearer to than its lowest stones (her foot at y 682 beside the stones at 690): it sorts on that row, or it is drawn over her
+FALL_SORT = 12
 BRIGHT, LEAST, SHEET_H, FREE_X = 88, 60, 128, 782
 
 
@@ -48,6 +50,7 @@ def cut(plate, key):
         return out
     out = stone(piece, key[1], key[2])
     # the flat slab behind these stones came along with them, cut off by the piece's own edge: it goes
+    if key == (570, 0, 0): out[:, :13] = 0
     if key == (307, 128, 76):
         out[:5] = 0; out[:9, :28] = 0; out[:9, 50:] = 0
         out = out[5:]
@@ -72,7 +75,8 @@ if __name__ == '__main__':
         if down + h > SHEET_H: at += wide + 2; down = wide = 0
         if at + w > sheet.shape[1] or h > SHEET_H: raise SystemExit(f'{name} ({w}x{h}) does not fit at {at}')
         sheet[down:down + h, at:at + w] = g
-        rows.append({'id': name, 'src': src, 'x': x + w // 2, 'y': low - SORT, 'sx': at, 'sy': down, 'w': w, 'h': h, 'fx': w // 2, 'fy': h - SORT, 'kind': 'props/rubble'}); down += h + 2; wide = max(wide, w)
+        up = FALL_SORT if name == 'arch-fall' else SORT
+        rows.append({'id': name, 'src': src, 'x': x + w // 2, 'y': low - up, 'sx': at, 'sy': down, 'w': w, 'h': h, 'fx': w // 2, 'fy': h - up, 'kind': 'props/rubble'}); down += h + 2; wide = max(wide, w)
     data['sheet'] = {'w': int(sheet.shape[1]), 'h': SHEET_H}; data['stones'] = rows
     Image.fromarray(sheet).save(f'{folder}/valley-v1.woods.png', optimize=True)
     json.dump(data, open(f'{folder}/valley-v1.woods.json', 'w'), separators=(',', ':'))

@@ -122,7 +122,7 @@
       "until": "core/arch-way",
       "pieces": ["arch-fall"],
       "why": "The stones that fell from the arch over the end of the red road (x1411-1545, y579-692; the land's own stones laid again, valley-v1.woods.json): the two tiles under them (map 23,10 and 24,10) open only with the arch, and nothing was drawn where the player stops. The line lies just inside them; at the west it runs down to the broken ring and at the short standing stone it dips, so no wedge between two feet holds a player. It goes, drawing and line, when the arch way opens.",
-      "pts": [[1408, 700], [1424, 690], [1478, 672], [1492, 672], [1501, 680], [1508, 668], [1540, 668]]
+      "pts": [[1412, 676], [1408, 700], [1424, 688], [1478, 672], [1492, 672], [1501, 680], [1508, 668], [1540, 668]]
     },
     {
       "id": "ruin-heap-slab",
