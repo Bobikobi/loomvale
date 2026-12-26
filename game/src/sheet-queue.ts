@@ -20,7 +20,7 @@ export const DARK_BANDS = 4;
 export const DARK_MS = 3;
 /** The most frames running that a sheet not asked for by the moment leaves to others' uploads. */
 export const SKIPS = 8;
-/** Sheets out at once, each counted until its last band is laid: decoded, a sheet is up to 4 MB. One more for a sheet of the first two ranks. */
+/** Sheets out at once, each counted until its last band is laid: decoded, a sheet is up to 4 MB. One more for a sheet of the first two ranks, and one more again for a verb the player pressed. */
 export const OUT = 2;
 
 /** How long the worker may take over one sheet, ms: past it the page's loader brings it, and the place goes to the next. A request that hangs would hold its place for good. */
@@ -167,7 +167,8 @@ export class SheetQueue {
       if (!job) return;
       let out = 0;
       for (const j of this.jobs.values()) if (j.at === 'out' || j.at === 'here') out++;
-      if (out >= OUT + (job.rank <= RANK.pressed ? 1 : 0)) return;
+      // a verb really pressed has a place of its own beside the three that only stand like one
+      if (out >= OUT + (job.rank <= RANK.pressed ? 1 : 0) + (job.press > 0 ? 1 : 0)) return;
       if (!this.worker && !this.lost) {
         this.worker = this.port.worker((m) => this.arrived(m), () => this.gone());
         this.lost = !this.worker;

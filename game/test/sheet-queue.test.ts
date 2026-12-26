@@ -321,12 +321,12 @@ describe('what comes first', () => {
     expect(verbs).toEqual(['run', 'run', 'run']);
     vi.spyOn(Math, 'random').mockReturnValue(0);
     w.world.playClip('fell');
+    expect(keyOf(p.asked.at(-1)!.url)).toBe(clipFor(sprites, 'fell', 'core/human', 'down', 0)!.key);
     await p.answer(p.asked[at]!);
     bandsLaid.n++; // the land's
     const before = p.bandsLaidSoFar();
     p.step();
     expect(p.bandsLaidSoFar() - before).toBe(1);
-    expect(keyOf(p.asked.at(-1)!.url)).toBe(clipFor(sprites, 'fell', 'core/human', 'down', 0)!.key);
   });
 
   it('the rest leaves a frame to the land\'s own upload, eight running at the most', async () => {
