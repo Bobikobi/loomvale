@@ -122,6 +122,7 @@ import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
 import { MASKED, MaskSway } from '../swaymask';
 import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
+import { noteName } from '../note-name';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
 import { type Outside, hazeOutside } from '../room-window';
@@ -1865,7 +1866,7 @@ export class WorldScene extends Phaser.Scene {
       for (let y = p.y; y < p.y + p.h; y++) {
         for (let x = p.x; x < p.x + p.w; x++) {
           if (p.sign) this.signs.set(key(x, y), p.sign);
-          if (p.note) this.notes.set(key(x, y), { text: p.note, name: spriteName(p.sprite) });
+          if (p.note) this.notes.set(key(x, y), { text: p.note, name: noteName(p.sprite, (ref) => this.b.sprites[ref] !== undefined) });
           const searchable = p.id === undefined ? undefined : searchableOn(this.b, p.id);
           if (searchable) this.searches.set(key(x, y), searchable);
           if (p.lit_by) this.litBy.set(key(x, y), p.lit_by);
@@ -8718,11 +8719,6 @@ const DIRS_4: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 function key(x: number, y: number): string {
   return `${x},${y}`;
-}
-
-/** "core/base-kit:props/standing_stone" -> "standing stone" */
-function spriteName(ref: string): string {
-  return (ref.split('/').pop() ?? ref).replace(/_/g, ' ');
 }
 
 /** "core/base-kit:props/standing_stone" -> "standing_stone" */
