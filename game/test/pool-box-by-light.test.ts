@@ -263,10 +263,14 @@ describe('a land whose pieces came after the lamps were lit', () => {
     // no shadow of hers is laid in the far lamp's light, so the patch of the first stays as it was
     expect(seen(r, away, LAND).patches).toBe(0);
     expect(r.boxes()).toBe(1);
-    const old = seen(rig(), near, bare).stamps;
-    const now = seen(rig(), near, LAND).stamps;
-    expect(now).not.toEqual(old);
-    expect(seen(r, near, LAND).stamps).toEqual(now);
+    // drawn again until every thing in the lamp's light has had its turn to be lit
+    const settled = (g: ReturnType<typeof rig>, st: Standing): string[] => {
+      for (let i = 0; i < 12; i++) g.frame(200, 16, [near], { st, her: true, again: true });
+      return g.frame(200, 16, [near], { st, her: true, again: true }).stamps;
+    };
+    const now = settled(rig(), LAND);
+    expect(now).not.toEqual(settled(rig(), bare));
+    expect(settled(r, LAND)).toEqual(now);
   });
 
   it('spends the compare of a frame on a light that stayed, not on a box that went to another light', () => {
