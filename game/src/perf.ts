@@ -9,7 +9,7 @@ import type * as Phaser from 'phaser';
 import { RICH } from './config';
 import { COUNTS, countsDetail, countsLine, resetCounts, summaryOf } from './counters';
 import { FrameHistogram, FrameTimer, canvasClassOf, measureRefresh, readDevice, type Device } from './device';
-import { frameTime, watchFrameTime } from './frame-time';
+import { watchFrameTime } from './frame-time';
 import { s1 } from './net/s1';
 import { SETTLE_FRAMES, motionReduced, phoneAsksReducedMotion, readSettings, resolve, richOf, type Effective, type Settings } from './settings';
 
@@ -63,8 +63,7 @@ export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean 
     perf.timer.push(delta);
     // the raw frame time, not Phaser's smoothed delta (its rolling average would hide the long frames this counts); the first SETTLE_FRAMES are warm-up
     if (seen.total < FRAMES_SENT_AT && frames >= SETTLE_FRAMES && playing() && document.visibilityState === 'visible') {
-      const elapsed = frameTime(game.loop);
-      seen.push(game.loop.fpsLimit > 0 ? elapsed : elapsed || delta);
+      seen.push(game.loop.rawDelta || delta);
       if (seen.total === FRAMES_SENT_AT) {
         const canvas = game.canvas;
         s1.frames({ gpu: perf.device.gpuClass, size: canvasClassOf(canvas.width, canvas.height), hist: [...seen.counts] });

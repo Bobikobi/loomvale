@@ -8,7 +8,7 @@ function elapsedSinceStep(loop: Pick<Loop, 'fpsLimit' | 'now' | 'rawDelta'>, pre
   return loop.fpsLimit > 0 ? Math.max(0, loop.now - previous) : loop.rawDelta;
 }
 
-/** The same elapsed time for the scene update and the report at the end of the step. */
+/** The time since the game's own last step. The frame report keeps the screen's intervals: it carries no cap to judge a step by. */
 export function frameTime(loop: Loop): number {
   return samples.get(loop)?.ms ?? loop.rawDelta;
 }
