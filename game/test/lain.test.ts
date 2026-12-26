@@ -22,13 +22,14 @@ describe('things that lie on the ground', () => {
     expect(shade[0]).toBe(0);
   });
 
-  test('the lit edge is on the thing alone, on its upper side and the torch\'s, strongest at the torch', () => {
+  test('the lit edge is on the thing alone, on its upper side, full at the torch and nothing at the far end', () => {
     const solid = block();
     const right = litEdge(solid, N, 1);
     right.forEach((a, k) => a > 0 && expect(solid[k]).toBe(1));
     expect(right[8 * N + 13]).toBeCloseTo(1, 5);
     expect(right[8 * N + 7]!).toBeLessThan(right[8 * N + 13]!);
-    expect(right[12 * N + 8]).toBe(0);
+    expect(right[8 * N + 7]).toBe(0);
+    expect(right[11 * N + 13]).toBe(0);
     expect(litEdge(solid, N, -1)[8 * N + 7]).toBeCloseTo(1, 5);
   });
 

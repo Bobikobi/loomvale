@@ -37,6 +37,7 @@ interface Pose {
 /** the contact shade: its strongest alpha, its blur (art px) and how far south of the thing it lies (art px) */
 const SHADE: { alpha: number; sigma: number; down: number } = { alpha: 0.6, sigma: 1.5, down: 1 };
 const DEEP = { alpha: 0.85, sigma: 1.5, down: 2.5 };
+const SOFT = { alpha: 0.42, sigma: 2.4, down: 2 };
 
 /**
  * A walking staff of 1.5 m is 43 art px long (today 27). The axe keeps today's 28 (0.9 m is 26) and lies on its side, its haft 18 degrees off level, the blade toward the
@@ -48,13 +49,13 @@ const POSES: Readonly<Record<string, Pose>> = {
   'items/walking-staff': { tilt: FIND_LIES.tilt, rest: 'lying', factor: 0.5, edge: true },
   'items/axe': { tilt: 72, mirror: true, rest: 'lying', shade: DEEP },
   'items/trowel': { tilt: FIND_LIES.tilt, rest: 'lying' },
-  'items/basket': { tilt: 0, rest: 'standing', factor: 0.29, as: 'items/fine-basket', shade: DEEP, edge: true },
+  'items/basket': { tilt: 0, rest: 'standing', factor: 0.29, as: 'items/fine-basket', shade: SOFT, edge: true },
 };
 
 /** art px: how far round the thing the grass is pressed */
 const PRESSED = 3;
-/** The lit edge: its width in texels, its warm colour, its strongest alpha, how much of that is left on the far side of the thing, and the tiles within which the torch is near (full, then gone). */
-const EDGE = { wide: 2, ink: [226, 158, 84], alpha: 0.85, far: 0.3, near: 1.3, gone: 2 } as const;
+/** The lit edge: its width in texels, its warm colour, its strongest alpha, and the tiles within which the torch is near (full, then gone). */
+const EDGE = { wide: 2, ink: [226, 134, 36], alpha: 0.85, near: 1.3, gone: 2 } as const;
 
 /** The look a page's query asks for; undefined (develop's picture) for any other word. */
 export function lainOf(search: string): LainLook | undefined {
@@ -84,20 +85,18 @@ export function shadeOf(solid: Uint8Array, size: number, look = SHADE): Float32A
   return out;
 }
 
-/** The lit edge's alpha, 0 to 1 a texel: the thing's own texels with nothing above them or on the torch's side (-1 left, 1 right) within `wide`, weaker away from the torch. */
+/** The lit edge's alpha, 0 to 1 a texel: the uppermost `wide` texels of each of its columns, so neither its lower side nor the inside of a fork, full at the end the torch is on (-1 left, 1 right) and nothing at the far end. */
 export function litEdge(solid: Uint8Array, size: number, side: -1 | 1): Float32Array {
   const out = new Float32Array(solid.length);
   let [x0, x1] = [size, -1];
   solid.forEach((on, k) => {
     if (on) [x0, x1] = [Math.min(x0, k % size), Math.max(x1, k % size)];
   });
-  const open = (x: number, y: number): boolean => x < 0 || y < 0 || x >= size || !solid[y * size + x];
-  for (let k = 0; k < out.length; k++) {
-    if (!solid[k]) continue;
-    const [x, y] = [k % size, Math.floor(k / size)];
-    if (!open(x, y - EDGE.wide) && !open(x + side * EDGE.wide, y)) continue;
+  for (let x = x0; x <= x1; x++) {
+    let y = 0;
+    while (y < size && !solid[y * size + x]) y++;
     const to = x1 > x0 ? (x - x0) / (x1 - x0) : 1;
-    out[k] = EDGE.far + (1 - EDGE.far) * (side > 0 ? to : 1 - to);
+    for (let j = y; j < Math.min(size, y + EDGE.wide) && solid[j * size + x]; j++) out[j * size + x] = side > 0 ? to : 1 - to;
   }
   return out;
 }
@@ -144,7 +143,7 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, own: string, 
     const n = PAINTED_SCREEN_PX_PER_ART_PX;
     const density = (n * ART_PX) / T;
     const scale = pose.factor === undefined ? baseScale(ref) * groundFit(ref) * density : pose.factor * n;
-    const room = PRESSED + 3 * Math.ceil(SHADE.sigma) + 2;
+    const room = PRESSED + 3 * Math.ceil((pose.shade ?? SHADE).sigma) + 2;
     // a whole, even number of art px, so its corner lies on the art grid
     const cells = 2 * Math.ceil((Math.hypot(fw, fh) * scale) / n / 2 + room);
     const size = cells * n;
