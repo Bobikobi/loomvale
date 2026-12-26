@@ -203,6 +203,7 @@ export class UI {
       h('span', { class: 'levelup-key', 'aria-hidden': 'true' }, 'P'),
     );
     this.promptEl = h('div', { class: 'prompt', hidden: true });
+    app.controls.onHandChange(() => this.nameKey());
     this.seaEl = h('div', { class: 'sea-card ui-window', role: 'group', 'aria-label': 'The crossing', hidden: true });
     this.hudMapChart = h('span', { class: 'hud-map-chart' });
     this.hudMapNote = h('span', { class: 'hud-map-note', hidden: true });
@@ -220,7 +221,7 @@ export class UI {
       this.clearTouchControls();
       if (!this.promptEl.hidden) standAside(this.promptEl, app.world?.figureOnPage?.());
     });
-    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it is not also B (the throw)
+    // the keyboard's Escape closes an open pocket chart as it closes any panel; caught first so it does not open the menu too
     window.addEventListener(
       'keydown',
       (e) => {
@@ -369,9 +370,11 @@ export class UI {
   }
 
   /** Buttons from keyboard and touch arrive here first. */
-  handle(b: Button): boolean {
+  handle(pressed: Button): boolean {
     if (this.covered || this.ended) return true;
     const top = this.layers[this.layers.length - 1];
+    // in a window Esc is B
+    const b = top && pressed === 'esc' ? 'b' : pressed;
     if (top) {
       if (top.onButton?.(b)) return true;
       if (b === 'b') this.pop(top);
@@ -399,7 +402,8 @@ export class UI {
     else if (b === 'b') app.world?.throwPress?.();
     else if (b === 'bag') this.panel(() => openBag(this));
     else if (b === 'journal') this.panel(() => openJournal(this));
-    else if (b === 'menu') this.panel(() => openMenu(this));
+    // Esc takes back a throw that is being aimed; with none it is the menu's key
+    else if (b === 'menu' || (b === 'esc' && !app.world?.throwCancel?.())) this.panel(() => openMenu(this));
     return true;
   }
 
@@ -832,9 +836,20 @@ export class UI {
 
   setPrompt(label: string): void {
     this.promptEl.hidden = label === '';
-    this.promptEl.replaceChildren(h('b', null, 'A'), ' ', label);
+    this.promptEl.replaceChildren(h('b', null, app.controls.actKey), ' ', label);
+    if (label) this.placePrompt();
+  }
+
+  /** The player went from the keys to the screen or back: the line that stands names the other key. */
+  private nameKey(): void {
+    const key = this.promptEl.querySelector('b');
+    if (key) key.textContent = app.controls.actKey;
+    if (!this.promptEl.hidden) this.placePrompt();
+  }
+
+  private placePrompt(): void {
     // after a frame: the camera of a room just entered writes its view when it first draws
-    if (label && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => standAside(this.promptEl, app.world?.figureOnPage?.()));
   }
 
   toast(text: string, tone: Tone = 'info', icon?: string): void {

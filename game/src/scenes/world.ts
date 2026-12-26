@@ -7961,7 +7961,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * B held (the key or the phone's B button, DECISIONS 2026-11-22): the charged throw begins. A large stone over the head
+   * B held (X, Backspace or the phone's B button, DECISIONS 2026-11-22): the charged throw begins. A large stone over the head
    * goes first, else a small one from the bag; the aim line grows with the power while the press is held. The aim starts the
    * way the figure faces; a drag (phone) or the mouse (desktop) moves it. With no stone in hand it says so.
    */
@@ -8041,6 +8041,15 @@ export class WorldScene extends Phaser.Scene {
   throwRelease(): void {
     this.kept.release('b', this.time.now);
     this.releaseCharge('key');
+  }
+
+  /** Esc while a throw is aimed, or waits for her hands: no stone leaves. True when there was a throw to take back. */
+  throwCancel(): boolean {
+    const waited = this.kept.dropThrow();
+    if (!this.charge) return waited;
+    this.charge = undefined;
+    this.aimLineGfx?.setVisible(false);
+    return true;
   }
 
   /** The charge `source` ended: the throw leaves at the power reached (full when the hold limit sent it). */

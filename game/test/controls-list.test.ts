@@ -13,15 +13,15 @@ const SRC = fileURLToPath(new URL('../src', import.meta.url));
 /** How the page writes a key; a letter key is its letter. */
 const WRITTEN: Record<string, string> = { Escape: 'Esc', ShiftLeft: 'Shift', ShiftRight: 'Shift' };
 const written = (code: string): string => WRITTEN[code] ?? code.replace(/^Key/, '');
-/** The row a button's key belongs in. */
-const ROW: Partial<Record<Button, string>> = { a: 'Act (A)', b: 'Back (B)', bag: 'Bag', journal: 'Journal', menu: 'Menu', jump: 'Jump' };
+/** The rows a button's key belongs in. */
+const ROWS: Partial<Record<Button, string[]>> = { a: ['Act'], b: ['Close a window', 'Throw a stone'], esc: ['Close a window', 'Menu'], bag: ['Bag'], journal: ['Journal'], menu: ['Menu'], jump: ['Jump'] };
 
 const says = (text: string, word: string): boolean => new RegExp(`\\b${word}\\b`).test(text);
 const row = (name: string): string => CONTROLS.find(([k]) => k === name)?.[1] ?? '';
 
 describe('the Controls page', () => {
   test('names the key of every button in the row of what it does, the jump too', () => {
-    const missing = Object.entries(KEY_BUTTON).filter(([code, button]) => !says(row(ROW[button] ?? ''), written(code)));
+    const missing = Object.entries(KEY_BUTTON).filter(([code, button]) => !(ROWS[button] ?? ['']).every((name) => says(row(name), written(code))));
     expect(missing).toEqual([]);
   });
 

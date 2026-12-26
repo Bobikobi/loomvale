@@ -401,7 +401,8 @@ async function clearWindows(page: Page, walk: FreeWalk): Promise<void> {
     await closeBoxes(page);
     const now = await page.eval<{ stop: boolean }>('window.__walk.now()');
     if (!now.stop) return;
-    await page.press('Escape');
+    // with no window open the key would open the menu
+    if (await page.eval<boolean>(`!!document.querySelector('#ui > .layer')`)) await page.press('Escape');
     await sleep(300);
   }
   const now = await page.eval<{ stop: boolean; why: unknown }>('window.__walk.now()');

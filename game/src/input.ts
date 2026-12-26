@@ -9,7 +9,8 @@ import type { Gait } from '@game/kernel';
 import { type Ask, type WalkMode, stickGait, walkMode } from './walkfeel';
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
-export type Button = 'a' | 'b' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
+/** `esc` is B in a window; with none open it opens the menu and never throws (ui.ts `handle`). */
+export type Button = 'a' | 'b' | 'esc' | 'bag' | 'journal' | 'menu' | 'up' | 'down' | 'jump';
 export const WALK_TOGGLE_KEY = 'T';
 
 export const DIRS: Record<Dir, readonly [number, number]> = {
@@ -49,7 +50,7 @@ export const KEY_BUTTON: Record<string, Button> = {
   Enter: 'a',
   KeyE: 'a',
   KeyZ: 'a',
-  Escape: 'b',
+  Escape: 'esc',
   KeyX: 'b',
   Backspace: 'b',
   KeyI: 'bag',
@@ -74,6 +75,11 @@ function clicksItself(el: HTMLElement | null, code: string): el is HTMLElement {
   return code === 'Space' && (el?.tagName === 'BUTTON' || el?.tagName === 'SUMMARY');
 }
 
+/** What the player's hands are on: the keys, or the screen with its round buttons. */
+export type Hand = 'keys' | 'touch';
+/** The act button's name for each. */
+const ACT_KEY: Record<Hand, string> = { keys: 'Space', touch: 'A' };
+
 /** How long the thumb holds the stick before the walk becomes a run. */
 export const RUN_HOLD_MS = 400;
 
@@ -95,6 +101,10 @@ export class Controls {
   private handlers = new Set<(b: Button) => boolean | void>();
   private upHandlers = new Set<(b: Button) => void>();
 
+  /** the device of the last input; before any, the kind of screen */
+  private lastHand: Hand = window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys';
+  private handHandlers = new Set<() => void>();
+
   /** whether the stick's last frame ran: the run's hysteresis (walkfeel.ts `stickGait`) */
   private running = false;
   /** `old` keeps the walk as it was before #641 (the 400 ms hold); the standard follows the push (walkfeel.ts) */
@@ -104,6 +114,10 @@ export class Controls {
     this.mode = mode;
     window.addEventListener('keydown', (e) => this.keyDown(e));
     window.addEventListener('keyup', (e) => this.keyUp(e));
+    window.addEventListener('pointerdown', (e) => {
+      // a mouse goes with either: it changes nothing
+      if (e.pointerType === 'touch') this.takeUp('touch');
+    }, true);
     window.addEventListener('blur', () => {
       this.held = [];
       this.stick = null;
@@ -115,6 +129,26 @@ export class Controls {
       this.down.clear();
       for (const button of down) this.release(button);
     });
+  }
+
+  get hand(): Hand {
+    return this.lastHand;
+  }
+
+  /** The key that acts, by the name it has on the device in hand: every line that tells the player to press it asks here. */
+  get actKey(): string {
+    return ACT_KEY[this.lastHand];
+  }
+
+  /** Hears when the player goes from the keys to the screen or back. */
+  onHandChange(fn: () => void): void {
+    this.handHandlers.add(fn);
+  }
+
+  private takeUp(hand: Hand): void {
+    if (hand === this.lastHand) return;
+    this.lastHand = hand;
+    for (const fn of this.handHandlers) fn();
   }
 
   /** The direction being held right now, if any: the stick's leading axis, or the last key pressed. */
@@ -247,6 +281,8 @@ export class Controls {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    // the game's own keys only, and not while a name is typed: a phone's keyboard on the screen sends keys too
+    if ((KEY_DIR[e.code] || KEY_BUTTON[e.code]) && !this.typing(e)) this.takeUp('keys');
     if (this.paused) return;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.shift = true;
     if (this.typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;

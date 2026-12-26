@@ -28,7 +28,7 @@ The valley grows in stages, each opened by a condition, not a date: accounts and
 - The opening: wake up at noon, fell your first tree with the axe your wake pocket gives, cross the old bridge, build a fire on the far bank for a purse of gold, meet the town, and choose whom to help first: Elder Maru's berries, which he pays for with his old trowel, or Pell's herbs, which she pays for with a recipe and coin. The trowel then digs up Maru's coin under the lantern the stones name, which glows at dusk. After dark, a way opens under the broken arch.
 - Foraging, digging, felling and cooking, each with levels and techniques; a workshop that climbs three tiers; a camp with three places to build and a fourth waiting for a reason; a day and night clock.
 - Empty places in the mist, each waiting for a creator, with a link to the guide below.
-- Phones (a touch stick to walk in any direction, and A and B buttons) and keyboards (arrows or WASD to walk, in eight directions; Space, E, Z or Enter to act; Esc or X to go back; I for the bag, J for the journal, M for the menu). Menu > Controls lists them in the game.
+- Phones (a touch stick to walk in any direction, and A and B buttons) and keyboards (arrows or WASD to walk, in eight directions; Space, E, Z or Enter to act; Esc or X to close a window, X to throw a stone; I for the bag, J for the journal, M or Esc for the menu). Menu > Controls lists them in the game.
 
 ## Add to the valley
 

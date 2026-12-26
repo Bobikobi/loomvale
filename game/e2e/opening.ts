@@ -132,7 +132,7 @@ window.__e2e = (() => {
       // a door under way (the fade out, the room building, the fade back) counts as a step in progress
       const door = !!w.entering || !!(w.room && (!w.room.ready || w.room.leaving));
       return { pos: [...me.pos], facing: me.facing, busy: s.busy, moving: me.moving || door, blocking: g().ui.blocking,
-        inside: !!room(), prompt: p && !p.hidden ? p.textContent.slice(1).trim() : '' };
+        inside: !!room(), prompt: p && !p.hidden ? p.lastChild.textContent.trim() : '' };
     },
     open(x, y, from) { return walker().open(x, y, from); },
     player() { return g().session.state.player; },
