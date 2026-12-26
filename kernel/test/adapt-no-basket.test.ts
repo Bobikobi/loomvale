@@ -73,6 +73,8 @@ describe('a save from before the basket left', () => {
     expect(p.tries['core/fine-basket']).toBeUndefined();
     expect(p.journal.filter((id) => GONE.includes(id))).toEqual([]);
     expect(after.nodes['core/bank-basket#0']).toBeUndefined();
+    // the staff took that spot: whoever had it is offered no second pickup
+    expect(after.nodes['core/bank-staff#0']).toEqual(before.nodes['core/bank-basket#0']);
     expect(p.visited).not.toContain('core/bank-basket');
     expect(p.seen ?? []).not.toContain('core/bank-basket');
   });

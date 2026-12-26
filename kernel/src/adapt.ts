@@ -134,6 +134,9 @@ export function adaptState(bundle: Bundle, saved: State, now = saved.tick): Stat
   p.fight ??= null;
   // a crossing under way whose passage or drawn event left the content puts in at the jetty it left
   if (p.aboard && !bundle.passages[p.aboard.passage]?.events[p.aboard.event]) p.aboard = null;
+  // the walking staff lies where the west bank's basket lay: a save that took the basket has had that spot, and gets no second pickup
+  const took = state.nodes['core/bank-basket#0'];
+  if (took) state.nodes['core/bank-staff#0'] ??= took;
   // a node a reaction makes appear keeps its state under its own id, as long as the reaction stays
   state.nodes = keepKeys(state.nodes, { ...bundle.instances, ...Object.fromEntries(appearSlots(bundle)) });
   // `ice_grip` moved from feet to the new gloves place. An older save keeps the piece worn,

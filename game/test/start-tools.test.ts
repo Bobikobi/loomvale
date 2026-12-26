@@ -38,7 +38,7 @@ describe('the start\'s own tools', () => {
 
   test('a tool picked up loses its star and its count in the tracker, the others keep theirs', () => {
     let s = started('core/west-bank');
-    expect(lyingToolLines(b, s)).toEqual(['Basket 0/1', 'Axe 0/1']);
+    expect(lyingToolLines(b, s)).toEqual(['Walking staff 0/1', 'Axe 0/1']);
     s = picked(s, toolsLying(b, s)[0]!.id);
     expect(toolsLying(b, s).map((t) => t.item)).toEqual(['core/axe']);
     expect(lyingToolLines(b, s)).toEqual(['Axe 0/1']);

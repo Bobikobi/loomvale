@@ -26,8 +26,9 @@ export interface F5Wait {
 }
 
 /**
- * F5's waiting list: a tier one family holds too thinly until named work fills it. The 3 times bar that the thin family
- * alone would break prints as a note while it waits, and the row is an error once the tier holds PIECES_MIN recipes.
+ * F5's waiting list: a tier one family holds too thinly until named work fills it. While it waits, the 3 times bar reads
+ * that family as holding PIECES_MIN: what only the missing work would break prints as a note, anything past that is still
+ * an error. The row itself is an error once the tier holds PIECES_MIN recipes.
  */
 export const F5_WAITING: readonly F5Wait[] = [
   { profession: 'core/handcraft', family: 'tools', tier: 2, for: 'the flint axe (SYSTEMS_ALIGNMENT row 3.6)' },
@@ -198,7 +199,8 @@ export function checkFamilies(b: Bundle, origin: Record<string, string>, waiting
       if (here.length > 1) {
         const least = Math.min(...here.map((r) => r.pieces.length));
         const wait = waiting.find((w) => w.profession === prof && w.tier === tier);
-        const leastFilled = Math.min(...here.filter((r) => r.family !== wait?.family).map((r) => r.pieces.length));
+        // the bar as it will stand once the work lands: the waiting family counted as if it held PIECES_MIN
+        const leastFilled = Math.min(...here.map((r) => (r.family === wait?.family ? Math.max(r.pieces.length, PIECES_MIN) : r.pieces.length)));
         for (const row of here) {
           if (row.pieces.length <= PIECES_RATIO_MAX * least) continue;
           const over = `${row.family} holds ${row.pieces.length} recipes at tier ${tier}, more than ${PIECES_RATIO_MAX} times the ${least} of the smallest family of ${id} (F5)`;

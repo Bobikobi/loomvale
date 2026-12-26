@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "742 rows (714 with art, 28 n/a): 1 16px, 308 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "739 rows (711 with art, 28 n/a): 1 16px, 305 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 308,
+    "rich": 305,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -68,7 +68,7 @@
     },
     "item": {
       "16px": 0,
-      "rich": 72,
+      "rich": 69,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -2460,14 +2460,14 @@
       "sheet": "content/kit/core/items/axe.png"
     },
     {
-      "id": "core/bank-basket#0",
+      "id": "core/bank-staff#0",
       "kind": "dig spot",
       "where": "5,7",
       "state": "rich",
       "frames": null,
-      "note": "found by hand; core/base-kit:items/basket",
-      "source": "content/core/treasures/bank-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
+      "note": "found by hand; core/base-kit:items/walking-staff",
+      "source": "content/core/treasures/bank-staff.json",
+      "sheet": "content/kit/core/items/walking-staff.png"
     },
     {
       "id": "core/bridge-glint#0",
@@ -5110,16 +5110,6 @@
       "sheet": "content/kit/core/items/bandage.png"
     },
     {
-      "id": "core/basket",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "bought, dug, wake ground; core/base-kit:items/basket",
-      "source": "content/core/items/tools.json",
-      "sheet": "content/kit/core/items/basket.png"
-    },
-    {
       "id": "core/bellberry",
       "kind": "item",
       "where": "carried",
@@ -5178,16 +5168,6 @@
       "note": "made; core/base-kit:items/dyed-cord",
       "source": "content/core/templates/dye-cord.json",
       "sheet": "content/kit/core/items/dyed-cord.png"
-    },
-    {
-      "id": "core/fine-basket",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; core/base-kit:items/fine-basket",
-      "source": "content/core/recipes/fine-basket.json",
-      "sheet": "content/kit/core/items/fine-basket.png"
     },
     {
       "id": "core/first-aid-kit",
@@ -5450,16 +5430,6 @@
       "sheet": "content/kit/core/items/reed.png"
     },
     {
-      "id": "core/reed-basket",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made, quest reward; core/base-kit:items/basket",
-      "source": "content/core/recipes/reed-basket.json",
-      "sheet": "content/kit/core/items/basket.png"
-    },
-    {
       "id": "core/reed-coat-scrap",
       "kind": "item",
       "where": "carried",
@@ -5585,7 +5555,7 @@
       "where": "carried",
       "state": "rich",
       "frames": null,
-      "note": "bought, made; core/base-kit:items/satchel",
+      "note": "bought, made, quest reward; core/base-kit:items/satchel",
       "source": "content/core/recipes/satchel.json",
       "sheet": "content/kit/core/items/satchel.png"
     },

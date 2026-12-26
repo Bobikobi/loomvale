@@ -426,7 +426,7 @@ describe('a content release after the crossing', () => {
 });
 
 describe('the list of kernels a replay cannot cross', () => {
-  test('today it holds five entries, 0.53.0, 0.54.0, 0.61.0, 0.63.0 and 0.64.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
+  test('today it holds six entries, 0.53.0, 0.54.0, 0.61.0, 0.63.0, 0.64.0 and 0.67.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
     expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL]);
     expect(crossesReplayBreak('0.52.0', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak('0.40.3', KERNEL_VERSION)).toBe(true);

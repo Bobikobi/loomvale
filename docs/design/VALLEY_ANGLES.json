@@ -1,6 +1,6 @@
 {
  "generated_by": "pnpm valley:angles",
- "summary": "valley angles: 63 sprites, 3 measured (3 of 274 placements), 0 outside 24-36 degrees, 0 unclassified",
+ "summary": "valley angles: 62 sprites, 3 measured (3 of 274 placements), 0 outside 24-36 degrees, 0 unclassified",
  "range": {
   "lo": 24,
   "hi": 36,
@@ -11,7 +11,7 @@
   "placed": 3
  },
  "total": {
-  "sprites": 63,
+  "sprites": 62,
   "placed": 274
  },
  "by_class": {
@@ -24,7 +24,7 @@
    "placed": 48
   },
   "item-icon": {
-   "sprites": 4,
+   "sprites": 3,
    "placed": 5
   },
   "lump": {
@@ -265,21 +265,6 @@
    "drawn_by": "rich-items.json"
   },
   {
-   "sprite": "core/items/basket",
-   "sheet": "content/kit/core/items/basket.png",
-   "kinds": [
-    "dig spot"
-   ],
-   "placed": 1,
-   "class": "item-icon",
-   "pitch": null,
-   "band": null,
-   "fit": null,
-   "warn": [],
-   "verdict": "not measured",
-   "drawn_by": "rich-items.json"
-  },
-  {
    "sprite": "core/items/stone",
    "sheet": "content/kit/core/items/stone.png",
    "kinds": [
@@ -330,7 +315,7 @@
    "kinds": [
     "dig spot"
    ],
-   "placed": 1,
+   "placed": 2,
    "class": "item-icon",
    "pitch": null,
    "band": null,

@@ -136,6 +136,15 @@ describe('each row refuses its break', () => {
     }
   });
 
+  test('F5 waiting list: the row forgives only what the missing work would mend', () => {
+    const x = copy();
+    const wear2 = familyRows(x).find((r) => r.family === 'wear' && r.tier === 2)!;
+    for (const n of [1, 2, 3]) x.recipes[`core/more-wear-${n}`] = structuredClone(x.recipes[wear2.pieces[0]!]!);
+    const hit = errors(checkFamilies(x, {}, [tools2]));
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain('wear holds 7 recipes at tier 2');
+  });
+
   test('F5 waiting list: a row left behind once the tier holds two recipes is an error', () => {
     const x = copy();
     const tier2 = familyRows(x).find((r) => r.family === 'tools' && r.tier === 2)!;
