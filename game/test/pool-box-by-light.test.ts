@@ -86,6 +86,9 @@ function rig() {
   return {
     pool,
     boxes: () => p.boxes.length,
+    /** the lamps made ahead, before any is laid, with no time to spend: true when nothing is left to make */
+    prepare: (lights: readonly PoolLight[], st: Standing): boolean =>
+      pool.prepare(view(200, 16), lights, { base: [0.17, 0.2, 0.4], night: 1, clock: 0, noon: [0.9, 0.9, 0.85], shadowBlur: 1.8, standing: { data: st, ox: O, oy: O }, casters: [] } as never, 0),
     frame(x: number, y: number, lights: readonly PoolLight[], o: { her?: boolean; st?: Standing; again?: boolean; bare?: boolean } = {}) {
       const { fill, herFill } = pool.counters;
       const laid = shares.laid;
@@ -223,5 +226,37 @@ describe('a land whose pieces came after the lamps were lit', () => {
     const again = (g: ReturnType<typeof rig>) => g.frame(200, 16, lights, { again: true, her: true }).stamps;
     for (let i = 0; i < 8; i++) again(r);
     expect(again(r)).toEqual(again(fresh));
+  });
+
+  /** the town's lamps in one view, each over a wall that `bare` does not have */
+  const lamps = lampLights(LAMPS, NIGHT, view(200, 16));
+  const fresh = (lights: readonly PoolLight[]): string[] => rig().frame(200, 16, lights, { bare: true }).stamps;
+
+  it('is seen at once under a lamp that comes back in the frame they come, wherever it stands in the list', () => {
+    expect(lamps.length).toBeGreaterThan(2);
+    const last = lamps.length - 1;
+    const r = rig();
+    r.frame(200, 16, lamps, { st: bare, bare: true });
+    r.frame(200, 16, lamps.slice(0, last), { st: bare, bare: true });
+    expect(r.frame(200, 16, lamps, { bare: true }).stamps[last]).toBe(fresh(lamps)[last]);
+  });
+
+  it('spends the compare of a frame on a light that stayed, not on a box that went to another light', () => {
+    const [a, b, c] = lamps as [PoolLight, PoolLight, PoolLight];
+    const r = rig();
+    r.frame(200, 16, [a, c], { st: bare, bare: true });
+    expect(r.frame(200, 16, [b, c], { bare: true }).stamps.slice(0, 2)).toEqual(fresh([b, c]).slice(0, 2));
+  });
+
+  it('is compared within the frame share while the lamps are made ahead of dusk: one box a call when no time is left', () => {
+    const r = rig();
+    const calls = (st: Standing): number => {
+      let n = 1;
+      while (!r.prepare(lamps, st)) if (++n > 200) throw new Error('never done');
+      return n;
+    };
+    calls(LAND);
+    expect(calls(LAND)).toBe(1);
+    expect(calls(land())).toBe(lamps.length + 1);
   });
 });
