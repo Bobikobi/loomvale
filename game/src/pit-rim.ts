@@ -5,7 +5,7 @@
 import type Phaser from 'phaser';
 
 /** how much of the hole shows at night, as before */
-export const HOLE_NIGHT = 0.12;
+export const HOLE_NIGHT = 0.6;
 /** how much of the broken rim shows at night (the owner's to judge) */
 export const RIM_NIGHT = 0.6;
 /** how deep the rim goes in from the drawing's own edge, art px: its dark outline and the broken earth behind it */
