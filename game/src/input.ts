@@ -283,7 +283,10 @@ export class Controls {
       this.running = false;
       return { input, gait: 'walk' };
     }
-    if (!this.stick) return { input, gait: this.shift ? 'walk' : 'slow_walk' };
+    if (!this.stick) {
+      this.running = false;
+      return { input, gait: this.shift ? 'walk' : 'slow_walk' };
+    }
     const { gait, share } = stickGait(length, this.running, false, this.shift, 'walk', true);
     this.running = gait === 'walk';
     return { input: [(input[0] / length) * share, (input[1] / length) * share], gait: this.running ? 'walk' : 'slow_walk' };

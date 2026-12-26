@@ -247,11 +247,17 @@ const JOG_RATE_IN_RUN = 0.5;
  * slow walk of its own: set this row's `slow_walk` back to 'slow_walk', and nothing else.
  */
 export const GAIT_VERB: Readonly<Record<Gait, ClipVerb>> = { walk: 'jog', slow_walk: 'jog', run: 'run', sneak: 'sneak' };
-const GAIT_VERBS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+const SHOWN_GAITS: ReadonlySet<string> = new Set(Object.values(GAIT_VERB));
+const GAIT_VERBS: ReadonlySet<string> = new Set([...SHOWN_GAITS, 'slow_walk']);
 
-/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too. */
+/** Whether a sprite's sheet is one she walks by (jog, slow walk, run, sneak), of any race and view, the torch's copy too, also while no gait shows it (`GAIT_VERB`). */
 export function isGaitSheet(info: ClipSprite | undefined): boolean {
   return info?.clip !== undefined && GAIT_VERBS.has(info.clip.verb);
+}
+
+/** Whether a gait is drawn from this sheet now: the ones worth reading and fetching ahead. */
+export function isShownGait(info: ClipSprite | undefined): boolean {
+  return info?.clip !== undefined && SHOWN_GAITS.has(info.clip.verb);
 }
 
 /**
@@ -311,8 +317,7 @@ export function hasCalmWalk(sprites: ClipSprites, race: string): boolean {
 
 /** The race's sheets whose pose is laid by the distance walked, with their frame counts: those a stop reads the contact cells of (walk-contacts.ts). */
 export function gaitSheets(sprites: ClipSprites, race: string): [key: string, frames: number][] {
-  const verbs = new Set<string>(Object.values(GAIT_VERB));
-  return raceClips(sprites, race).filter(([, { clip }]) => verbs.has(clip!.verb) && clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
+  return raceClips(sprites, race).filter(([, info]) => isShownGait(info) && info.clip!.travel_mpx !== undefined).map(([key, { frames }]) => [key, frames]);
 }
 
 export function runFrame(walked: number, cycle: number, frames: number): number {

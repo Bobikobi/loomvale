@@ -3,7 +3,7 @@
  * The fallback is frame 0 of `chars/<race>_hit_{left,front,back}` (tools/kit-gen/bases/bases.json).
  */
 import type { Bundle, Gait, PublicState } from '@game/kernel';
-import { type ClipSprites, GAIT_VERB, clipFor, gaitPose, hasCalmWalk, isGaitSheet, loopFrame, raceClips, viewOf, type Found } from './clips';
+import { type ClipSprites, GAIT_VERB, clipFor, gaitPose, hasCalmWalk, isShownGait, loopFrame, raceClips, viewOf, type Found } from './clips';
 import type { Dir } from './input';
 import { poseSheet, wornSetSheet } from './walking';
 
@@ -94,7 +94,7 @@ export function litSheets(bundle: Bundle, state: PublicState, search: string): s
     const look = walkLookSheet(bundle, state, search);
     return [...new Set([...FACINGS.map((dir) => poseSheet(bundle.sprites, look, 'walk', dir).key), ...own])];
   }
-  const gaits = raceClips(bundle.sprites as ClipSprites, state.player.race).filter(([, info]) => isGaitSheet(info)).map(([key]) => key);
+  const gaits = raceClips(bundle.sprites as ClipSprites, state.player.race).filter(([, info]) => isShownGait(info)).map(([key]) => key);
   return [...new Set([...own.filter((key) => gaits.includes(key)), ...own, ...gaits])];
 }
 
