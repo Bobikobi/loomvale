@@ -391,7 +391,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall
     // falls inside that pocket. The pocket itself did not change.
     // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54). The line behind the west post ends beside it: one of that line's own spots falls inside the ring (83).
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 91, 'ruin-ring': 83, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    // 26.12: ruin-hole-heap 91 to 89: its south-west edge is drawn in to the stones.
+    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 83, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
