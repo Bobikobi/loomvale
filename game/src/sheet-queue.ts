@@ -11,7 +11,7 @@
  */
 import * as Phaser from 'phaser';
 import { type BandStorage, adoptStorage, bandRenderer, bandStorage, bandsLaid, filterStorage, layBand } from './tex-bands';
-import type { SheetAsk, SheetMade } from './sheet-worker';
+import type { SheetAsk, SheetDrop, SheetMade } from './sheet-worker';
 
 /** The most rows of a band: 2048 x 128 px is about a millisecond's upload. */
 export const SHEET_BAND_ROWS = 128;
@@ -36,11 +36,17 @@ export interface SheetInfo {
   h: number;
 }
 
+/** The worker as the queue sees it: a sheet asked for, and an ask that is not wanted any more. */
+interface SheetHand {
+  ask(a: SheetAsk): void;
+  drop(id: number): void;
+}
+
 /** What the queue needs of the page; the tests stand in for it. */
 export interface SheetPort {
   textures: Phaser.Textures.TextureManager;
   /** a worker, its answers going to `made`, its loss to `lost`; undefined where there is none */
-  worker(made: (m: SheetMade) => void, lost: () => void): { ask(a: SheetAsk): void } | undefined;
+  worker(made: (m: SheetMade) => void, lost: () => void): SheetHand | undefined;
   /** the file as a picture for the page's readers */
   picture(file: Blob): Promise<HTMLImageElement>;
   /** a sheet brought by the page's own loader, as before; `done` once the loader is through, whatever came of it */
@@ -69,7 +75,7 @@ export class SheetQueue {
   dark = false;
   private readonly jobs = new Map<string, Job>();
   private waits: { keys: string[]; then: () => void }[] = [];
-  private worker: { ask(a: SheetAsk): void } | undefined;
+  private worker: SheetHand | undefined;
   private lost = false;
   private asks = 0;
   private presses = 0;
@@ -106,6 +112,7 @@ export class SheetQueue {
     // all of them first: a place freed goes to a sheet that is wanted
     for (const job of [...this.jobs.values()]) {
       if (wanted.has(job.key)) continue;
+      if (job.at === 'out') this.worker?.drop(job.id);
       this.free(job);
       this.jobs.delete(job.key);
     }
@@ -122,7 +129,11 @@ export class SheetQueue {
   pump(): void {
     if (this.jobs.size === 0) return;
     const now = this.port.now();
-    for (const job of [...this.jobs.values()]) if (job.at === 'out' && now - job.since > LATE_MS) this.byPage(job);
+    for (const job of [...this.jobs.values()]) {
+      if (job.at !== 'out' || now - job.since <= LATE_MS) continue;
+      this.worker?.drop(job.id);
+      this.byPage(job);
+    }
     const others = bandsLaid.n !== this.seen;
     let laid = 0;
     while (laid < (this.dark ? DARK_BANDS : 1)) {
@@ -282,7 +293,7 @@ export function sheetQueue(textures: Phaser.Textures.TextureManager, load: Sheet
   return queue;
 }
 
-function pageWorker(made: (m: SheetMade) => void, lost: () => void): { ask(a: SheetAsk): void } | undefined {
+function pageWorker(made: (m: SheetMade) => void, lost: () => void): SheetHand | undefined {
   try {
     const w = new Worker(new URL('./sheet-worker.ts', import.meta.url), { type: 'module' });
     const end = (): void => {
@@ -292,7 +303,10 @@ function pageWorker(made: (m: SheetMade) => void, lost: () => void): { ask(a: Sh
     w.onmessage = (e: MessageEvent<SheetMade>) => made(e.data);
     w.onerror = end;
     w.onmessageerror = end;
-    return { ask: (a) => w.postMessage({ ...a, url: new URL(a.url, location.href).href } satisfies SheetAsk) };
+    return {
+      ask: (a) => w.postMessage({ ...a, url: new URL(a.url, location.href).href } satisfies SheetAsk),
+      drop: (id) => w.postMessage({ drop: id } satisfies SheetDrop),
+    };
   } catch (e) {
     console.warn(`sheet-queue: no worker for her sheets, the page's loader brings them (${String(e)})`);
     return undefined;
