@@ -67,6 +67,8 @@ import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
 import { INDOOR_CUTOFF, INDOOR_SHARE } from '../audio/beds';
 import { BLOW_GAIN } from '../audio/heard';
+import { PLOP_REACH, type PlopId } from '../audio/plops';
+import { panFor } from '../audio/spatial';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
@@ -4976,7 +4978,8 @@ export class WorldScene extends Phaser.Scene {
     const at = this.worldToPage(x, y);
     const pan = Math.max(-0.8, Math.min(0.8, (at.x / Math.max(1, this.scale.width / pixelRatio()) - 0.5) * 1.2));
     const far = Math.max(Math.abs(hit.x - s.pos[0]), Math.abs(hit.y - s.pos[1]));
-    sound.sfx(look.sfx, { pan, gain: cueGain(far) });
+    if (hit.cue === 'fish_rise') sound.sfx('fishrise', this.plopAt('fishrise', [hit.x, hit.y], 'world'));
+    else sound.sfx(look.sfx, { pan, gain: cueGain(far) });
     const depth = look.over ? DEPTH.motes + 1 : DEPTH.flat;
     if (hit.cue === 'birds_lift') this.liftBirds(x, y, look.ms, depth);
     else this.ripple(x, y + 3, look.ms, depth);
@@ -7446,6 +7449,7 @@ export class WorldScene extends Phaser.Scene {
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
     w.bitten = false;
     this.fishing?.phase(w.node, 'cast', this.time.now);
+    if (w.kind === 'fish') sound.plopsNear();
   }
 
   /** Drops the gathering or digging under way, if any, before a window opens. A craft, a build, a fire's laying, a mend or a dressing waits under the window (its clock stands), which shows the state from before it (`shownOf`). */
@@ -7474,7 +7478,10 @@ export class WorldScene extends Phaser.Scene {
           sound.sfx('tug');
         }
         this.fishing?.phase(w.node, 'reel', this.time.now);
-      } else if (elapsed > FISH_CAST_MS) this.fishing?.phase(w.node, 'wait', this.time.now);
+      } else if (elapsed > FISH_CAST_MS && this.fishing?.phase(w.node, 'wait', this.time.now)) {
+        const spot = placedAt(this.b, w.node);
+        if (spot) sound.sfx('floatplop', this.plopAt('floatplop', [spot.x, spot.y], 'self'));
+      }
       return;
     }
     const beat = beatAt(elapsed, w.ms);
@@ -7494,7 +7501,7 @@ export class WorldScene extends Phaser.Scene {
     const leaving = s.paused || app.ui.blocking || (dir !== null && (w.underfoot || dir !== w.facing));
     // a unit that ended with the thing out needs no answer; the fish comes up either way
     if (w.kind === 'fish' && !leaving && this.ready(s, w.node)) {
-      sound.sfx('plop', { gain: 0.8 });
+      sound.sfx('fishout');
       // the fish comes out of the water where the line went in: a ring and a few drops
       const spot = placedAt(this.b, w.node);
       if (spot) this.playMoment({ id: 'fish-catch', at: { on: 'tile', tile: [spot.x, spot.y] } });
@@ -8111,6 +8118,7 @@ export class WorldScene extends Phaser.Scene {
       if (thrown?.e !== 'stone_thrown') return;
       const layer = this.stoneLayer();
       // the figure throws overhand (a small stone) or pushes with both hands (a large one); the stone leaves the hand at the clip's release
+      sound.plopsNear();
       const size = thrown.kind === ARMS_STONE_KIND ? 'large' : 'small';
       const struck = r.events.some((e) => e.e === 'take_prey') ? strike?.stands : undefined;
       const verb = size === 'large' ? 'push' : 'throw';
@@ -8136,9 +8144,15 @@ export class WorldScene extends Phaser.Scene {
         const picture = { ...thrown, size } as const;
         const leaving = at ? { ...picture, hand: { x: at.x / T, y: this.player.y / T, lift: (this.player.y - at.y) / T } } : picture;
         layer.fly(leaving, this.time.now, (tile, sank) => {
-          sound.sfx('step');
-          if (sank) this.splashAt(tile);
-          else if (RICH.motion) this.dustAt(tile[0], tile[1]);
+          // a stone that strikes an animal is spent, and has no resting tile either: it came down on dry land
+          if (sank && !struck) {
+            if (size === 'large') sound.sfx('boulderplop', this.plopAt('boulderplop', tile, 'self'));
+            else sound.sfx('stoneplop', this.plopAt('stoneplop', tile, 'self'));
+            this.splashAt(tile);
+          } else {
+            sound.sfx('step');
+            if (RICH.motion) this.dustAt(tile[0], tile[1]);
+          }
           // the crack of a stone coming down is heard by the animals near it (a hare goes to ground); a hit and a miss each have a moment
           this.wild?.noise(tile, s.tick);
           if (struck) this.playMoment({ id: 'game-hit', at: { on: 'tile', tile: struck } });
@@ -8149,6 +8163,12 @@ export class WorldScene extends Phaser.Scene {
       if (release > 0) this.releases.push({ at: due, run: fly });
       else fly();
     });
+  }
+
+  /** How something that falls into the water of a tile, or rises from it, is heard from where she stands. */
+  private plopAt(id: PlopId, tile: Tile, owner: Owner): { pan: number; heard: Heard } {
+    const x = (tile[0] + 0.5) * T;
+    return { pan: panFor((x - this.player.x) / T, PLOP_REACH[id][1]), heard: this.heardAt(x, (tile[1] + 0.5) * T, owner) };
   }
 
   /** Rings spreading and fading on the water where a stone went under (the timeline is ring.ts's, drawn by the layer). */

@@ -3,3 +3,19 @@ fire.mp3: a burning fire
 Cut from "fire in fireplace close1.flac" by kyles, https://freesound.org/people/kyles/sounds/454016/
 Released under the Creative Commons Zero 1.0 public domain dedication:
 https://creativecommons.org/publicdomain/zero/1.0/
+
+plops.mp3: stones and fish in water, fourteen takes, each cut, faded and its level set
+
+Small stones: "Water splash 3.wav", "Water splash 2.wav", "Water splash 6.wav" and "Water splash 5.wav" by Adam_N,
+https://freesound.org/people/Adam_N/sounds/164592/ , 164593/ , 164595/ and 164596/ - CC0 1.0
+Large stones: "splash 4.wav", "splash 2.wav" and "splash 3.wav" by sforsman,
+https://freesound.org/people/sforsman/sounds/384199/ , 384201/ and 384200/ - CC BY 3.0,
+  each with a low layer laid under it from "deepsoundrocksubmergeRSF.wav" by bsumusictech, https://freesound.org/people/bsumusictech/sounds/83740/ - CC0 1.0;
+  "Splash.wav" by Kayyy, https://freesound.org/people/Kayyy/sounds/61015/ - CC BY 3.0;
+  "Big Splash.wav" by darcydunes, https://freesound.org/people/darcydunes/sounds/273834/ - CC BY 3.0
+A fish that rises: "Splash_001.wav", "Splash_006.wav" and "Small_Slap_001.wav" by jamesabels,
+https://freesound.org/people/jamesabels/sounds/166969/ , 166981/ and 166963/ - CC0 1.0
+A fish drawn out: "coming out of water- woosh" and "water splash- small" by morganveilleux,
+https://freesound.org/people/morganveilleux/sounds/389987/ and 390005/ - CC0 1.0
+
+CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
