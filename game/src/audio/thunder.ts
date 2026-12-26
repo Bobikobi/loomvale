@@ -18,7 +18,7 @@ export interface ThunderTake {
   file: string;
   /** How often a strike of each reach draws it, against the other takes of that reach; a reach not named never does, while it has another. */
   weight: Partial<Record<ThunderReach, number>>;
-  /** Its own level, so the takes strike equally hard at one distance. */
+  /** Its own level, so the takes of a reach strike equally hard: the loudest tenth of a second of the file, brought to -11.5 dB (nearest), -15 (close), -16 (near) and -18 (far). */
   gain: number;
   /** How long it crackles before its blow, s: the blow comes when the sound of the strike does, and the crackle leads up to it. */
   lead?: number;
@@ -26,14 +26,14 @@ export interface ThunderTake {
 
 /** Every take the owner has approved. A new one is one more row here, its file (an mp3: every browser decodes it), and its line in `sounds/LICENSE.txt` and in the credits. */
 export const THUNDER_TAKES: readonly ThunderTake[] = [
-  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 1, lead: 1.3 },
-  { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1 },
-  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1 },
-  { file: 'sounds/thunder-close-3.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1 },
-  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 1 },
-  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 1 },
-  { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 1 },
-  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 1 },
+  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.61, lead: 1.3 },
+  { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.69 },
+  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.98 },
+  { file: 'sounds/thunder-close-3.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1.17 },
+  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 0.97 },
+  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 0.68 },
+  { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 1.05 },
+  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 0.68 },
 ];
 
 /** The level of the nearest strike: the ambience bus (0.5) and the master (0.8) taken back, so it is as loud as the file the owner heard. The farthest keeps a share of it. */
