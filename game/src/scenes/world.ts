@@ -5811,14 +5811,14 @@ export class WorldScene extends Phaser.Scene {
     });
     if (new URLSearchParams(window.location.search).has('haloat')) {
       const d = document.getElementById('halotell') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'halotell' }));
-      d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
+      d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px;max-width:1800px;white-space:pre-wrap';
       const axe = this.digs.get('core/bank-axe');
       // the stills stand her far from where she woke, so the find has not faded in yet
       const was = axe?.alpha;
       const first = things[0]?.image;
       const s0 = first ? haloStrength({ x: first.x / T, y: first.y / T }, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, { night: this.night, mist: painted.mistOn, now: 0, levelAt: () => 0 }) : -1;
       axe?.setAlpha(1);
-      d.textContent = `was ${was?.toFixed(3)} same ${first === axe} s ${s0.toFixed(2)} night ${this.night.toFixed(2)} mist ${painted.mistOn} | ${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
+      d.textContent = `first ${first?.x},${first?.y} ${first?.texture.key} pocket ${s.state.player.pocket} tools ${toolsLying(this.b, s.state).map((t) => t.id).join(' ')} was ${was?.toFixed(3)} same ${first === axe} s ${s0.toFixed(2)} night ${this.night.toFixed(2)} mist ${painted.mistOn} | ${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
     }
   }
 
