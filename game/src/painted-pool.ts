@@ -1080,7 +1080,7 @@ export class PaintedPool {
       if (b) map.fill(0x000000, 1, black.x, black.y, black.w, black.h);
       else map.fill(0x000000, 1);
     }
-    for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, this.wholeMap ? undefined : this.litFrame(this.boxes[k]!, radii[k]!), at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
+    for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, this.wholeMap ? '__BASE' : this.litFrame(this.boxes[k]!, radii[k]!), at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     this.boxesLaid = lights.length;
     // the bodies only the moment's light would reach: black where they are drawn, so the passes leave them as they are
     const takeOut = (): void => {

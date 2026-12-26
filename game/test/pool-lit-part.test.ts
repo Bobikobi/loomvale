@@ -124,8 +124,10 @@ describe('the part of its box a light is laid from', () => {
 
   it('is the whole box under the lever that lays the night\'s lights whole', () => {
     const r = rig();
+    // after a drawing in parts: a stamp with no frame named takes the first one ever cut, not the whole
+    r.lay(LIGHTS.find((l) => l.kind === 'window')!, 0);
     r.pool.wholeMap = true;
-    expect(r.lay(LIGHTS.find((l) => l.kind === 'lamp')!, 0).stamp).toMatchObject({ frame: undefined });
+    expect(r.lay(LIGHTS.find((l) => l.kind === 'lamp')!, 0).stamp).toMatchObject({ frame: '__BASE' });
   });
 
   it('is under half of the square for a lamp and a seventh for a window', () => {
