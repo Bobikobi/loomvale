@@ -171,13 +171,14 @@ describe('a log no shift carries is left as it was', () => {
   });
 
   test('a tile the new edge would hold back: no tile of the log moves', () => {
-    // the ground slid so far to the right that the far tiles of the log fall off the map
-    const slid = { ...before, tag: `${before.tag}+slid`, map: { ...before.map, frame: (before.map.frame ?? 1) + 1, moved: { dx: before.map.width - 7, dy: 0 }, earlier: stepInto(before) } } as Bundle;
+    const columns = played.log.flatMap(({ a }) => ('at' in a ? [a.at[0]] : []));
+    const widest = Math.max(...columns);
+    expect(Math.min(...columns)).toBeLessThan(widest);
+    // the ground slid to the right by one tile more than the farthest tile of the log has room for
+    const slid = { ...before, tag: `${before.tag}+slid`, map: { ...before.map, frame: (before.map.frame ?? 1) + 1, moved: { dx: before.map.width - widest, dy: 0 }, earlier: stepInto(before) } } as Bundle;
     delete slid.map.remap;
     savedGame();
     const kept = storedLog();
-    const widest = Math.max(...played.log.map(({ a }) => ('at' in a ? a.at[0] : 0)));
-    expect(widest).toBeGreaterThanOrEqual(7);
     expect(JSON.stringify(Session.restore(slid)!.openingUpload()!.log)).toBe(kept);
   });
 
