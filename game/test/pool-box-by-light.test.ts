@@ -246,6 +246,29 @@ describe('a land whose pieces came after the lamps were lit', () => {
     expect(r.frame(200, 16, lamps, { bare: true }).stamps[last]).toBe(fresh(lamps)[last]);
   });
 
+  it('is seen at once under every lamp when all of them were out of view as they came', () => {
+    const r = rig();
+    r.frame(200, 16, lamps, { st: bare, bare: true });
+    r.frame(200, 16, [], { bare: true });
+    expect(r.frame(200, 16, lamps, { bare: true }).stamps).toEqual(fresh(lamps));
+  });
+
+  it('is under her shadow too when its lamp comes back to a box that held another meanwhile', () => {
+    const far = (l: PoolLight): number => Math.hypot(l.x - HER[0] - 5, l.y - HER[1] - 15);
+    const byHer = [...LAMPS].sort((a, b) => far(a as never) - far(b as never)).map((l) => lampLights([l], NIGHT, view(l.x - 80, l.y - 45))[0]!);
+    const [near, away] = [byHer[0]!, byHer[byHer.length - 1]!];
+    const seen = (g: ReturnType<typeof rig>, l: PoolLight, st: Standing) => g.frame(200, 16, [l], { st, her: true });
+    const r = rig();
+    expect(seen(r, near, bare).patches).toBeGreaterThan(0);
+    // no shadow of hers is laid in the far lamp's light, so the patch of the first stays as it was
+    expect(seen(r, away, LAND).patches).toBe(0);
+    expect(r.boxes()).toBe(1);
+    const old = seen(rig(), near, bare).stamps;
+    const now = seen(rig(), near, LAND).stamps;
+    expect(now).not.toEqual(old);
+    expect(seen(r, near, LAND).stamps).toEqual(now);
+  });
+
   it('spends the compare of a frame on a light that stayed, not on a box that went to another light', () => {
     const [a, b, c] = lamps as [PoolLight, PoolLight, PoolLight];
     const r = rig();

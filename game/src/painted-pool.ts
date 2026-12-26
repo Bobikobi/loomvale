@@ -409,7 +409,7 @@ interface Box extends BoxTexels {
   land?: { st: Standing; x: number; y: number };
   /** a copy of the land under it as it was filled; a box of the card keeps its own (BoxCard.held) */
   under?: Standing;
-  /** how often it was filled again for a land that changed (soak): `shown` is the same then, and her shadow's patch over it is made of its texels */
+  /** how often its land was given up, for one that changed (soak) or for another light's (orderBoxes): `shown` can be the same after it, and her shadow's patch over it is made of its texels */
   soaks: number;
   /** its light left the view: when it comes back, the land under it is compared at once and not in its turn (update) */
   away?: boolean;
@@ -628,6 +628,7 @@ export class PaintedPool {
         if (b.land) {
           b.land = undefined;
           b.shown = '';
+          b.soaks++;
         }
       }
       b.kind = l.kind;
@@ -934,6 +935,8 @@ export class PaintedPool {
     this.live = on;
     for (const img of this.images) img.setVisible(on && !this.noPasses);
     if (!on) {
+      // every light has left: the land may change before they come back, all in one frame
+      for (const b of this.boxes) b.away = true;
       this.drawn = '';
       this.herContact = false;
       this.herShadow = false;
