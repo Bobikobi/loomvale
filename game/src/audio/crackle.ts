@@ -6,6 +6,8 @@
  * it is quiet. It plays into the ambience bus, so the mute and the volume cover it.
  */
 
+import { steadyOn } from './steady-on';
+
 /** The loudest the crackle gets at level 1, under the ambience bus. */
 const TOP = 0.9;
 /** The time constant of a level change, in seconds, as the position beds glide. */
@@ -16,7 +18,7 @@ const STOP_AFTER = 0.6;
 
 /** Two loops whose lengths never line up, so the pops do not come round in a pattern; the first carries the hush. */
 const LOOPS = [
-  { seconds: 1.9, seed: 0x2f6b, hush: 0.5, pops: 1 },
+  { seconds: 1.9, seed: 0x2f6b, hush: steadyOn('fireHush') ? 0.5 : 0, pops: 1 },
   { seconds: 2.7, seed: 0x51d3, hush: 0, pops: 0.7 },
 ] as const;
 
