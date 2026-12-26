@@ -55,6 +55,9 @@ interface Layout {
 function world({ ground, levels, spots = [], params = {}, liftables = {} }: Layout): Bundle {
   const map = { ...base.map, width: ground[0]!.length, height: ground.length, ground, props: [], slots: [], spawn: { x: 0, y: 0 }, stones: { spots } };
   const b = { ...base, map, instances: {}, npcs: {}, restores: {}, pockets: {}, params: { ...base.params, stones: { ...base.params.stones, ...params }, liftables: { ...base.params.liftables, ...liftables } } } as Bundle;
+  // a made map never moved: its squares are counted from its own corner
+  delete b.map.moved;
+  delete b.map.earlier;
   if (levels) (b.map as { levels?: string[] }).levels = levels;
   else delete (b.map as { levels?: unknown }).levels;
   return b;

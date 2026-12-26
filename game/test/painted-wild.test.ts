@@ -15,9 +15,12 @@ import { loadBundle } from '../../tools/test/helpers/world.js';
 import { DRINK_MUZZLE } from '../src/clips';
 import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
 import { LEASH } from '../src/wild-motion';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 /** scene px a texel of the water field (painted.ts ART) */
 const ART = 4;
+/** the land's first row on the map: one ring, and the rows on top that wait for their paint */
+const OY = 1 + PAINTED_TOP_ROWS;
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8'));
 let bundle: ReturnType<typeof loadBundle>;
@@ -25,7 +28,7 @@ beforeAll(() => { bundle = loadBundle(); });
 
 describe('the painted valley shuts its walls and stone faces to the animals', () => {
   test('a closed cell and a face disc are shut, an open cell and a trunk disc are not', () => {
-    const shut = new Set(shutTiles(scene, 1, 1, scene.cols + 2, scene.rows + 2));
+    const shut = new Set(shutTiles(scene, 1, 1, scene.cols + 2, scene.rows + 2)); // the land alone
     const w = scene.cols + 2;
     for (let cy = 0; cy < scene.rows; cy++) {
       for (let cx = 0; cx < scene.cols; cx++) {
@@ -44,12 +47,12 @@ describe('the painted valley shuts its walls and stone faces to the animals', ()
 
   test('with them shut no roe tile lands on one, and the roe still drinks and grazes', () => {
     const w = scene.cols + 2;
-    const shut = shutTiles(scene, 1, 1, w, scene.rows + 2);
+    const shut = shutTiles(scene, 1, OY, w, scene.rows + 1 + OY);
     const set = new Set(shut);
     const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
     if (!r.ok) throw new Error(r.error);
     const s: State = r.state;
-    s.player.at = [4, 7];
+    s.player.at = [4, 12];
     const world = wildWorld(bundle, shut);
     const anchors = new Set(bundle.map.creatures!.spots.map((sp) => sp.y * w + sp.x));
     const entered = new Set<number>();
@@ -74,11 +77,11 @@ describe('a swimmer stays in the water the painting draws', () => {
   const field = readPng(join(LAND, 'tiles', 'still-field.png'));
   const water: DrawnWater = { alpha: Array.from({ length: field.width * field.height }, (_, i) => field.data[i * 4 + 3]!), gw: field.width, gh: field.height, cell: ART };
   const w = scene.cols + 2;
-  const h = scene.rows + 2;
+  const h = scene.rows + 1 + OY;
   const swimmers = () => bundle.map.creatures!.spots.filter((s) => wildKindOf(bundle, s.kind)?.flight === 'swim');
 
   test('every swimmer of the map lives on a tile whose drawn water holds its body', () => {
-    const dry = new Set(dryTiles(water, scene.cell, 1, 1, w, h));
+    const dry = new Set(dryTiles(water, scene.cell, 1, OY, w, h));
     expect(swimmers().length).toBeGreaterThan(0);
     expect(swimmers().filter((s) => dry.has(s.y * w + s.x))).toEqual([]);
   });
@@ -89,7 +92,7 @@ describe('a swimmer stays in the water the painting draws', () => {
     for (const q of slots) {
       for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) {
         if (tagAt(bundle.map, x, y) !== 'water') continue;
-        const mid = [(x - 0.5) * scene.cell, (y - 0.5) * scene.cell] as const;
+        const mid = [(x - 0.5) * scene.cell, (y - PAINTED_TOP_ROWS - 0.5) * scene.cell] as const;
         const at = openWater(water, ...mid);
         expect(at, `tile ${x},${y}`).toBeDefined();
         expect(Math.hypot(at![0] - mid[0], at![1] - mid[1])).toBeLessThanOrEqual(FISH_REACH);
@@ -102,10 +105,10 @@ describe('a swimmer stays in the water the painting draws', () => {
   });
 
   test('no swimmer is drawn past the water\'s edge, standing or between two tiles, while it grazes and while it flees', () => {
-    const dry = dryTiles(water, scene.cell, 1, 1, w, h);
+    const dry = dryTiles(water, scene.cell, 1, OY, w, h);
     const steps = new Set<string>();
     const moved = new Set<number>();
-    for (const [at, asleep] of [[[7, 9], true], [[9, 13], false]] as [[number, number], boolean][]) {
+    for (const [at, asleep] of [[[7, 14], true], [[9, 18], false]] as [[number, number], boolean][]) {
       const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
       if (!r.ok) throw new Error(r.error);
       const s: State = r.state;
@@ -124,7 +127,7 @@ describe('a swimmer stays in the water the painting draws', () => {
     const past = [...steps].filter((key) => {
       const [ax, ay, bx, by] = key.split(',').map(Number) as [number, number, number, number];
       for (let k = 0; k <= 16; k++) {
-        const foot = [(ax + ((bx - ax) * k) / 16 - 0.5) * scene.cell, (ay + ((by - ay) * k) / 16) * scene.cell] as const;
+        const foot = [(ax + ((bx - ax) * k) / 16 - 0.5) * scene.cell, (ay - PAINTED_TOP_ROWS + ((by - ay) * k) / 16) * scene.cell] as const;
         for (let dy = 1; dy <= SWIM_BODY.length; dy++) for (let dx = -SWIM_BODY.half; dx < SWIM_BODY.half; dx++) if (!wetAt(foot[0] + dx, foot[1] - dy)) return true;
       }
       return false;
@@ -148,7 +151,7 @@ describe('a swimmer stays in the water the painting draws', () => {
   });
 
   test('until the water is read every tile is shut, and a swimmer keeps its place', () => {
-    expect(dryTiles(undefined, scene.cell, 1, 1, w, h).length).toBe(w * h);
+    expect(dryTiles(undefined, scene.cell, 1, OY, w, h).length).toBe(w * h);
   });
 });
 
@@ -206,8 +209,8 @@ describe('the trees the animals shelter at from the rain', () => {
 
   test('every tree of the valley stands on an open tile of the land, and its animal less than half a tile from the tile\'s own point', () => {
     const { width, height } = bundle.map;
-    const shut = new Set(shutTiles(scene, 1, 1, width, height));
-    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    const shut = new Set(shutTiles(scene, 1, OY, width, height));
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, OY, width);
     expect(crowns.size).toBe(file.trees.length);
     for (const [i, c] of crowns) {
       expect(shut.has(i), `tile ${i % width},${Math.floor(i / width)}`).toBe(false);
@@ -221,16 +224,16 @@ describe('the trees the animals shelter at from the rain', () => {
 
   test('the painted valley: in the rain the animals that shelter are at its drawn trees, in the grove and in the meadow', () => {
     const { width, height } = bundle.map;
-    const crowns = crownTiles(file, scene.id, scene.cell, 1, 1, width);
+    const crowns = crownTiles(file, scene.id, scene.cell, 1, OY, width);
     const tag = (i: number) => tagAt(bundle.map, i % width, Math.floor(i / width));
     for (const [ground, least] of [['grove', 12], ['meadow', 12]] as const) expect([...crowns.keys()].filter((i) => tag(i) === ground).length, ground).toBeGreaterThan(least);
     const r = step(bundle, newState(bundle, 916), { t: 'start', race: 'core/human', name: 'Watcher' }, 0);
     if (!r.ok) throw new Error(r.error);
     const s: State = r.state;
     const housed = new Map<number, string>();
-    for (const at of [[20, 14], [4, 10], [31, 8]] as const) {
+    for (const at of [[20, 19], [4, 15], [31, 13]] as const) {
       s.player.at = [at[0], at[1]];
-      const world = wildWorld(bundle, shutTiles(scene, 1, 1, width, height), undefined, [...crowns.keys()]);
+      const world = wildWorld(bundle, shutTiles(scene, 1, OY, width, height), undefined, [...crowns.keys()]);
       for (let ms = 1_100_000; ms < 1_160_000; ms += bundle.params.wild.tick_ms) wildStep(bundle, world, s, { face: [0, 1], gait: 'still', asleep: true, rain: SHELTER_RAIN }, ms);
       for (const a of world.animals) {
         if (!a.stepped || !a.c.cover) continue;

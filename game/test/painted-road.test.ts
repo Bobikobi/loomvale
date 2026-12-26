@@ -9,6 +9,7 @@ import { type State, type Tile, makeWalkable, newState, step } from '@game/kerne
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import type { GameSession } from '../src/session-surface';
 import { STEP_MS } from '../src/config';
 import { ART_PX, BODY_BOX, type Disc, type Open, Walker, boxFree, boxRoute, canEnter, trunkDiscsOf } from '../src/walking';
@@ -29,7 +30,7 @@ beforeAll(() => {
 function discs(): Disc[] {
   const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { feet: [number, number, number][] };
   const woods = JSON.parse(readFileSync(join(LAND, 'woods.json'), 'utf8')) as { trees: { x: number; y: number; r: number }[] };
-  return /* the woods' own list, painted-woods woodsFeet */ trunkDiscsOf([...scene.feet, ...woods.trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r])], ORIGIN, ORIGIN);
+  return /* the woods' own list, painted-woods woodsFeet */ trunkDiscsOf([...scene.feet, ...woods.trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r])], ORIGIN, ORIGIN + PAINTED_TOP_ROWS);
 }
 
 /** The tile rule as a scene hands it to the body, on the real valley after the e2e's mend of the bridge. */
@@ -73,19 +74,19 @@ describe('the road over the painted valley', () => {
     expect(walkable(route!, from, free)).toBe(true);
   });
 
-  test('the drawn north wall of the ruined hall shuts the step 26,8 to 26,9, which the tiles call open, and the hill lantern is still reached from there', () => {
+  test('the drawn north wall of the ruined hall shuts the step 26,13 to 26,14, which the tiles call open, and the hill lantern is still reached from there', () => {
     const { open } = rig();
     const blocks = JSON.parse(readFileSync(join(LAND, 'blocks.json'), 'utf8')) as BlocksFile;
-    const all = [...discs(), ...trunkDiscsOf(blockFeet(blocks), ORIGIN, ORIGIN)];
-    const from: [number, number] = [1676, 520];
-    expect(open(26, 9, [26, 8])).toBe(true);
+    const all = [...discs(), ...trunkDiscsOf(blockFeet(blocks), ORIGIN, ORIGIN + PAINTED_TOP_ROWS)];
+    const from: [number, number] = [1676, 840];
+    expect(open(26, 14, [26, 13])).toBe(true);
     // the way round within three tiles of the feet, as the test walk's `holdStep` looks for one
-    const near: Open = (x, y, f) => Math.abs(x - 26) <= 3 && Math.abs(y - 8) <= 3 && open(x, y, f);
-    expect(boxRoute(from, { tile: [26, 9] }, near, all, 4)).toBeUndefined();
-    // a player's road to the lantern on 29,14, whose foot is read from 29,15, goes round the ruin's east side
+    const near: Open = (x, y, f) => Math.abs(x - 26) <= 3 && Math.abs(y - 13) <= 3 && open(x, y, f);
+    expect(boxRoute(from, { tile: [26, 14] }, near, all, 4)).toBeUndefined();
+    // a player's road to the lantern on 29,19, whose foot is read from 29,20, goes round the ruin's east side
     const lantern = bundle.map.props.find((p) => p.id === 'core/hill-lantern')!;
-    expect([lantern.x, lantern.y]).toEqual([29, 14]);
-    const road = boxRoute(from, { tile: [29, 15] }, open, all, GRID);
+    expect([lantern.x, lantern.y]).toEqual([29, 19]);
+    const road = boxRoute(from, { tile: [29, 20] }, open, all, GRID);
     expect(road, 'no road for the body from the hall to the hill lantern').toBeDefined();
     expect(walkable(road!, from, (x, y) => boxFree(x, y, open, all))).toBe(true);
   }, 60_000);

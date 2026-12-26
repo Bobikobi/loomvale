@@ -6,37 +6,14 @@
  * The painted valley here is a fixture (tools/test/fixtures/painted-valley: its map and its three wake tiles), set
  * against the valley the content ships today. When the painted valley ships, its map carries the remap itself.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
 import { adaptState, newState, relocationOf, remapTile, step, type Bundle, type State, type Tile } from '../src';
 import { inRect, makeStepRule, makeWalkable } from '../src/world';
-import { assemble } from '../../tools/src/assemble.js';
-import { readBoard } from '../../tools/src/board.js';
 import { checkFrame } from '../../tools/src/check.js';
-import { loadAll } from '../../tools/src/load.js';
-import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { loadBundle } from '../../tools/test/helpers/world.js';
+import { REMAP, classic, paintedBundle } from './helpers/painted-frame';
 
-const PAINTED = new URL('../../tools/test/fixtures/painted-valley/', import.meta.url);
-
-const classic: Bundle = loadPixelBundle();
-const REMAP = { slots: classic.map.slots.filter((s) => s.id !== 'core/keystone').map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) };
-
-/** The content of today on the painted valley's map and wake tiles, its map one frame on and carrying the classic slots. */
-function paintedBundle(): Bundle {
-  const { files } = loadAll();
-  const file = JSON.parse(readFileSync(new URL('map.json', PAINTED), 'utf8')) as { map: Record<string, unknown> };
-  file.map = { ...file.map, frame: 2, remap: REMAP };
-  const wakes = JSON.parse(readFileSync(new URL('wakes.json', PAINTED), 'utf8')) as Record<string, { x: number; y: number }>;
-  for (const f of files) {
-    const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
-    if (f.rel === 'core/map.json') f.data = file as unknown as typeof f.data;
-    else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
-  }
-  const bundle = assemble(files, readBoard()).bundle;
-  if (!bundle) throw new Error('The painted valley did not assemble into a bundle.');
-  return { ...bundle, tag: 'painted-frame-2' };
-}
 const painted = paintedBundle();
 
 /** A started player of the classic valley (frame 1, as every save so far) standing on `at`; `late` has mended everything there is to mend. */
@@ -98,10 +75,12 @@ describe('a classic save on the painted valley', () => {
     expect(checkFrame(painted, {})).toEqual([]);
   });
 
-  test('the shipped map is that frame: frame 2, its remap the pixel valley\'s slots, so a save of today\'s valley is carried', () => {
+  test('the shipped map holds that frame as its earlier step: frame 2, its remap the pixel valley\'s slots, so a save of the pixel valley is carried', () => {
     const shipped = loadBundle();
-    expect(shipped.map.frame).toBe(2);
-    expect(shipped.map.remap).toEqual(REMAP);
+    expect(shipped.map.frame).toBe(3);
+    expect(shipped.map.moved).toEqual({ dx: 0, dy: 5 });
+    expect(shipped.map.earlier?.map((e) => e.frame)).toEqual([2]);
+    expect(shipped.map.earlier![0]!.remap).toEqual(REMAP);
     expect(checkFrame(shipped, {})).toEqual([]);
   });
 

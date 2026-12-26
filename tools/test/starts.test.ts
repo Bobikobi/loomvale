@@ -92,7 +92,7 @@ describe('a fixture that breaks each rule', () => {
   });
   edit('map.json', (j) => {
     const slot = (j.map!.slots as { id: string; x: number; y: number }[]).find((sl) => sl.id === 'core/bridge-glint')!;
-    [slot.x, slot.y] = [8, 32];
+    [slot.x, slot.y] = [8, 37];
   });
   edit('pockets/slid-bank.json', (j) => {
     j.pocket!.wake = { x: 0, y: 0 };

@@ -3,7 +3,7 @@
  * animal moves away when the figure walks at it. On a phone on its side, 844 by 390 CSS px:
  *
  * - after the wake, the animals near the player are stepped and shown, at most the kernel's `wild.awake_max`;
- * - the figure waits 8.5 tiles north-east of the roe on the sun bank (spot 16, 2,9), then is set down 5 tiles east of it on the bank and
+ * - the figure waits 8.5 tiles north-east of the roe on the sun bank (spot 16, 2,14), then is set down 5 tiles east of it on the bank and
  *   walks west at it with the arrow key: the roe takes flight (its state FLEE in the kernel's world), and once it has run it stands
  *   farther from the figure than when it took flight;
  * - when the roe's sheets are in the kit (the drawn animals, #914) its image is shown and moves with it; with none, nothing is drawn
@@ -34,25 +34,25 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * The roe in the west bank's south strip (map spot 23, at 4,16 on the painted valley). The figure wakes in the north meadow, is set down
+ * The roe in the west bank's south strip (map spot 23, at 4,21 on the painted valley). The figure wakes in the north meadow, is set down
  * 8.1 tiles off (FROM, east of the strip's wall), out of the roe's sight (8) and alert range (5) but near enough that it is among the
  * `wild.awake_max` nearest animals (11th from there), then is set down south of it in the strip (APPROACH) and walks up at it: the roe's
  * way away from the figure is north, into the open sun bank, ten tiles of run.
- * The west bank is one pocket until the bridge is mended: the sun bank's roe (2,9) was cornered by every approach the bank allows (from
+ * The west bank is one pocket until the bridge is mended: the sun bank's roe (2,14) was cornered by every approach the bank allows (from
  * the east or the north-east it ran into the bank's north-west nook, a low point of the kernel's flee map, and stayed in flight while
  * the figure stood near: GPU runs of 28.11). The kernel now ends a cornered flight (#946, landed in #947), so the sun bank's roe
  * could serve again; the south strip's roe stays, green on the GPU.
  */
 const ROE_SPOT = 23;
-const FROM: [number, number] = [12, 17];
-const APPROACH: [number, number] = [2, 20];
+const FROM: [number, number] = [12, 22];
+const APPROACH: [number, number] = [2, 25];
 /**
- * The tile she walks to, 2.8 tiles from the roe. Straight up from APPROACH she stops at 2,19 against the strip's rubble (the round foot of #1406
+ * The tile she walks to, 2.8 tiles from the roe. Straight up from APPROACH she stops at 2,24 against the strip's rubble (the round foot of #1406
  * does not pass between the stones), 4.5 tiles off, and since #1428 shut the tiles beside the roe (the painted valley's stones, 16.12) it no
- * longer takes flight from there: it grazes on, as the owner's ruling lets it. 2,17 is the near tile the game's own route (`boxRoute`, which the
+ * longer takes flight from there: it grazes on, as the owner's ruling lets it. 2,22 is the near tile the game's own route (`boxRoute`, which the
  * walker steers by since #1445) reaches from APPROACH: a probe on the GPU walked there and the roe took flight three seconds after.
  */
-const STAND: [number, number] = [2, 17];
+const STAND: [number, number] = [2, 22];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     console.log(`wildlife: ${counts.stepped} animals stepped (cap ${counts.cap}), ${counts.shown} shown; the roe ${calm.state} at ${calm.at.join(',')}, the figure at ${calm.player.join(',')}`);
     await page.screenshot(join(OUT, 'wildlife-calm.png'));
 
-    // set down south of it. On the painted valley she walks to STAND by the game's own route, since straight up she stops at the rubble (2,19) with
+    // set down south of it. On the painted valley she walks to STAND by the game's own route, since straight up she stops at the rubble (2,24) with
     // the roe still grazing; on the pixel ground (CI) she walks up at it until the roe takes flight or she stands three tiles from it.
     await page.eval(place(APPROACH, 'up'));
     if (await page.eval<boolean>(`!!window.__game.painted`)) {

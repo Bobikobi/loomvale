@@ -5,6 +5,7 @@
  * beside it carries the names a small screen cannot fit.
  */
 import { inRect, tagAt, type Bundle, type Slot } from '@game/kernel';
+import { chartFrame, firstRow, paintedTopRows } from '../map-shift';
 import { MAP_CHUNK, PLACE_KIND, STALL_SLOT, chunkKey, mapPlaces, type MapPlace, type MapRegion } from '../places';
 
 const INK = '#1b1a2e';
@@ -47,20 +48,21 @@ export interface MapDraw {
 
 /** The chart is 640 units across whatever the map's size, so a name and a pin read the same on 64 tiles and on 192. */
 const CHART = 640;
-function scaleOf(b: Bundle): number {
-  return CHART / Math.max(b.map.width, b.map.height);
+function scaleOf(width: number, height: number): number {
+  return CHART / Math.max(width, height);
 }
 
 /** The ground the chart may show, one path per colour, so a whole 192 by 192 sheet stays a handful of elements. */
-function groundPaths(b: Bundle, S: number, lit: (x: number, y: number) => boolean): string {
+function groundPaths(b: Bundle, S: number, topRows: number, height: number, lit: (x: number, y: number) => boolean): string {
   const W = b.map.width;
   const n = (v: number) => Math.round(v * 100) / 100;
   const byFill = new Map<string, string[]>();
-  for (let y = 0; y < b.map.height; y++) {
+  for (let y = 0; y < height; y++) {
+    const sourceY = y + topRows;
     let runStart = -1;
     let runFill = '';
     for (let x = 0; x <= W; x++) {
-      const tag = x < W && lit(x, y) ? tagAt(b.map, x, y) : undefined;
+      const tag = x < W && lit(x, sourceY) ? tagAt(b.map, x, sourceY) : undefined;
       const fill = tag ? (TERRAIN[tag] ?? '#c99a5e') : '';
       if (fill === runFill) continue;
       if (runFill) {
@@ -80,7 +82,7 @@ function esc(text: string): string {
 }
 
 function chunkAt(key: string): [number, number] | undefined {
-  if (!/^\d+,\d+$/.test(key)) return undefined;
+  if (!/^\d+,-?\d+$/.test(key)) return undefined;
   const [x, y] = key.split(',').map(Number) as [number, number];
   return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : undefined;
 }
@@ -136,12 +138,16 @@ function token(p: MapPlace, x: number, y: number, selected: boolean): string {
 
 export function mapSvg(b: Bundle, o: MapDraw): string {
   if (o.compact) return miniSvg(b, o);
-  const W = b.map.width;
-  const H = b.map.height;
-  const S = scaleOf(b);
-  const places = mapPlaces(b, o.seen, o.at, o.stall);
+  const topRows = paintedTopRows(b.map);
+  const frame = chartFrame(b.map.width, b.map.height, topRows);
+  const W = frame.width;
+  const H = frame.height;
+  const S = scaleOf(W, H);
+  const places = mapPlaces(b, o.seen, o.at, o.stall).map((p) => ({ ...p, y: frame.row(p.y) }));
   const named = places.filter((p) => p.label !== undefined).sort((a, c) => rank(a) - rank(c));
-  const regions = o.regions ?? [];
+  const sourceRegions = o.regions ?? [];
+  const enteredSource = sourceRegions.filter((r) => r.title !== undefined).sort((a, c) => Number(c.current) - Number(a.current));
+  const regions = sourceRegions.map((r) => ({ ...r, y: frame.row(r.y) }));
   const entered = regions.filter((r) => r.title !== undefined).sort((a, c) => Number(c.current) - Number(a.current));
   const names = [...entered.map((r) => r.title!), ...named.map((p) => (p.stall ? 'your stall' : p.label!))];
   const parts: string[] = [
@@ -152,14 +158,16 @@ export function mapSvg(b: Bundle, o: MapDraw): string {
 
   // the ground shown: the 8x8 chunks walked, and the whole of every region and named area entered (G66)
   const areas = b.map.slots.filter((slot) => slot.kind === 'area' && slot.label !== undefined && o.seen.has(slot.id));
-  const lit = (x: number, y: number) => o.chunks.has(chunkKey(x, y)) || entered.some((r) => inRect(x, y, r)) || areas.some((slot) => inRect(x, y, slot));
-  parts.push(`<g shape-rendering="crispEdges">${groundPaths(b, S, lit)}</g>`);
+  const ground = firstRow(b.map);
+  const lit = (x: number, y: number) => o.chunks.has(chunkKey(x, y, ground)) || enteredSource.some((r) => inRect(x, y, r)) || areas.some((slot) => inRect(x, y, slot));
+  parts.push(`<g shape-rendering="crispEdges">${groundPaths(b, S, topRows, H, lit)}</g>`);
 
   // the few built things a chart would mark: a roof, a well, a trader's awning
   for (const prop of b.map.props) {
     const cx = prop.x + prop.w / 2;
-    const cy = prop.y + prop.h / 2;
-    if (!lit(cx, cy)) continue;
+    const sourceCy = prop.y + prop.h / 2;
+    if (!lit(cx, sourceCy)) continue;
+    const cy = frame.row(sourceCy);
     const ref = prop.sprite.split(':').pop() ?? '';
     const x = cx * S;
     const y = cy * S;
@@ -238,7 +246,7 @@ export function mapSvg(b: Bundle, o: MapDraw): string {
 
   // the player is a pin on the tile they stand on, not on the slot's centre
   const px = o.at[0] * S + S / 2;
-  const py = o.at[1] * S + S / 2;
+  const py = frame.row(o.at[1]) * S + S / 2;
   parts.push(
     `<g transform="translate(${px} ${py})"><path d="M0 0 C-10 -12 -14 -19 -14 -25 A14 14 0 1 1 14 -25 C14 -19 10 -12 0 0 Z" fill="${RED}" stroke="${INK}" stroke-width="2.2"/><circle cx="0" cy="-25" r="5" fill="${CREAM}" stroke="${INK}" stroke-width="1.6"/></g>`,
   );
@@ -274,21 +282,24 @@ export function mapSvg(b: Bundle, o: MapDraw): string {
 
 /** The pocket chart: ground as chunks, the player and the stall; no names, because there is no room. */
 function miniSvg(b: Bundle, o: MapDraw): string {
-  const W = b.map.width;
-  const H = b.map.height;
-  const S = scaleOf(b);
-  const places = mapPlaces(b, o.seen, o.at, o.stall);
+  const topRows = paintedTopRows(b.map);
+  const frame = chartFrame(b.map.width, b.map.height, topRows);
+  const W = frame.width;
+  const H = frame.height;
+  const S = scaleOf(W, H);
+  const places = mapPlaces(b, o.seen, o.at, o.stall).map((p) => ({ ...p, y: frame.row(p.y) }));
   const parts: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W * S} ${H * S}" role="img" aria-label="A small chart of the valley">`];
   parts.push('<g shape-rendering="crispEdges">');
   for (const key of o.chunks) {
     const at = chunkAt(key);
     if (!at) continue;
     const [cx, cy] = at;
-    if (cx < 0 || cy < 0 || cx * MAP_CHUNK >= W || cy * MAP_CHUNK >= H) continue;
-    const tag = tagAt(b.map, cx * MAP_CHUNK + 4, cy * MAP_CHUNK + 4);
+    const top = frame.row(cy * MAP_CHUNK + firstRow(b.map));
+    if (cx < 0 || top < 0 || cx * MAP_CHUNK >= W || top >= H) continue;
+    const tag = tagAt(b.map, cx * MAP_CHUNK + 4, top + topRows + 4);
     const fill = tag ? (TERRAIN[tag] ?? '#c99a5e') : '#c99a5e';
     parts.push(
-      `<rect x="${cx * MAP_CHUNK * S}" y="${cy * MAP_CHUNK * S}" width="${Math.min(MAP_CHUNK, W - cx * MAP_CHUNK) * S}" height="${Math.min(MAP_CHUNK, H - cy * MAP_CHUNK) * S}" fill="${fill}" opacity=".5"/>`,
+      `<rect x="${cx * MAP_CHUNK * S}" y="${top * S}" width="${Math.min(MAP_CHUNK, W - cx * MAP_CHUNK) * S}" height="${Math.min(MAP_CHUNK, H - top) * S}" fill="${fill}" opacity=".5"/>`,
     );
   }
   parts.push('</g>');
@@ -300,13 +311,13 @@ function miniSvg(b: Bundle, o: MapDraw): string {
     const slot = b.map.slots.find((s) => s.id === o.stall);
     if (slot) {
       const sx = (slot.x + slot.w / 2) * S;
-      const sy = (slot.y + slot.h / 2) * S;
+      const sy = frame.row(slot.y + slot.h / 2) * S;
       const atStall = places.some((p) => p.current && (p.stall || p.id === STALL_SLOT));
       if (atStall) parts.push(`<circle cx="${sx}" cy="${sy}" r="18" fill="none" stroke="${GOLD}" stroke-width="4"/>`);
       else parts.push(`<rect x="${sx - 9}" y="${sy - 9}" width="18" height="18" fill="${GOLD}" stroke="${INK}" stroke-width="2.5"/>`);
     }
   }
-  parts.push(`<circle cx="${o.at[0] * S + S / 2}" cy="${o.at[1] * S + S / 2}" r="12" fill="${RED}" stroke="${INK}" stroke-width="3"/>`);
+  parts.push(`<circle cx="${o.at[0] * S + S / 2}" cy="${frame.row(o.at[1]) * S + S / 2}" r="12" fill="${RED}" stroke="${INK}" stroke-width="3"/>`);
   parts.push(`<rect x="5" y="5" width="${W * S - 10}" height="${H * S - 10}" fill="none" stroke="#6e4226" stroke-width="3" stroke-opacity=".6"/>`);
   parts.push('</svg>');
   return parts.join('');

@@ -3,17 +3,17 @@
   "note": "The world lock (G59): the opening's legs in steps and its pays. Re-anchored only with the owner's yes, by \"pnpm world:lock\".",
   "legs": {
     "core/north-meadow": {
-      "from": "core/north-meadow wake [5, 3]",
+      "from": "core/north-meadow wake [5, 8]",
       "to": "core/old-bridge",
       "steps": 8
     },
     "core/slid-bank": {
-      "from": "core/slid-bank wake [5, 13]",
+      "from": "core/slid-bank wake [5, 18]",
       "to": "core/old-bridge",
       "steps": 8
     },
     "core/west-bank": {
-      "from": "core/west-bank wake [6, 7]",
+      "from": "core/west-bank wake [6, 12]",
       "to": "core/old-bridge",
       "steps": 3
     },

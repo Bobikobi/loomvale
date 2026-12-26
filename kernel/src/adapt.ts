@@ -14,7 +14,8 @@ import { relocationOf } from './relocate';
 import { inRect, placeName } from './world';
 import { scaleLayout } from './grid';
 import { FLAME_TOUCH_KERNEL, KERNEL_VERSION, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, fitWorn, groundKey, kernelBefore, mapFrame, mergeWear, migrateStoneState, onceLeft, type HuntStock, type State } from './state';
-import { startRecipes } from './step';
+import type { OpeningUpload } from './patch';
+import { startRecipes, type Action, type Tile } from './step';
 
 /**
  * The state as today's content can play it: what still exists is kept, what left the content is dropped,
@@ -165,12 +166,33 @@ function parsePreyKey(key: string): { kind: string; x: number; y: number } | und
  */
 export function remapTile(bundle: Bundle, at: readonly [number, number]): [number, number] {
   const map = bundle.map;
-  const today = new Map(map.slots.map((s) => [s.id, s]));
-  const pairs = (map.remap?.slots ?? []).flatMap((old) => {
-    const now = today.get(old.id);
+  return remapTileBetween(map.remap?.slots ?? [], map.slots, map.width, map.height, at);
+}
+
+type FrameSlot = { id: string; x: number; y: number; w: number; h: number };
+type FrameStep = {
+  frame: number;
+  width: number;
+  height: number;
+  moved?: { dx: number; dy: number };
+  remap?: { slots: readonly FrameSlot[] };
+  slots?: readonly FrameSlot[];
+};
+
+/** The integer-only core of one remap, with that frame's own source slots, target slots and clamp. */
+function remapTileBetween(
+  fromSlots: readonly FrameSlot[],
+  toSlots: readonly FrameSlot[],
+  width: number,
+  height: number,
+  at: readonly [number, number],
+): [number, number] {
+  const targets = new Map(toSlots.map((s) => [s.id, s]));
+  const pairs = fromSlots.flatMap((old) => {
+    const now = targets.get(old.id);
     return now ? [{ old, now }] : [];
   });
-  const clamp = (x: number, y: number): [number, number] => [Math.min(map.width - 1, Math.max(0, x)), Math.min(map.height - 1, Math.max(0, y))];
+  const clamp = (x: number, y: number): [number, number] => [Math.min(width - 1, Math.max(0, x)), Math.min(height - 1, Math.max(0, y))];
   if (pairs.length === 0) return clamp(at[0], at[1]);
   const [x, y] = at;
   let inside: (typeof pairs)[number] | undefined;
@@ -201,37 +223,146 @@ export function remapTile(bundle: Bundle, at: readonly [number, number]): [numbe
   return clamp(share(nearAt[0], old.x, old.w, now.x, now.w) + (x - nearAt[0]), share(nearAt[1], old.y, old.h, now.y, now.h) + (y - nearAt[1]));
 }
 
+/** The steps between frame `from` and today's map, in order; none for a state of today's frame, or of a later one (a server rolled back). A missing step is left out. */
+function stepsSince(bundle: Bundle, from: number): FrameStep[] {
+  const map = bundle.map;
+  const frame = mapFrame(bundle);
+  const own: FrameStep = { frame, width: map.width, height: map.height, moved: map.moved, remap: map.remap, slots: map.slots };
+  // picked from the map's own steps, not by counting up from `from`: a save comes from a browser's storage, and any number may stand in it
+  const earlier: FrameStep[] = (map.earlier ?? []).filter((step) => step.frame < frame).sort((a, b) => a.frame - b.frame);
+  return [...earlier, own].filter((step) => step.frame > from && (step.moved || step.remap));
+}
+
+/** A tile one `moved` step on, before the edge of that step's frame is asked. */
+function movedBy(step: FrameStep, at: readonly [number, number]): Tile {
+  return [at[0] + (step.moved?.dx ?? 0), at[1] + (step.moved?.dy ?? 0)];
+}
+
+/** The tile held inside the step's frame. */
+function heldIn(step: FrameStep, [x, y]: readonly [number, number]): Tile {
+  return [Math.min(step.width - 1, Math.max(0, x)), Math.min(step.height - 1, Math.max(0, y))];
+}
+
+/** The action of one kind, and the fields of it that hold two whole numbers. */
+type OfKind<A, K> = A extends { t: infer T } ? (K extends T ? A : never) : never;
+type PairField<A> = { [F in keyof A]-?: NonNullable<A[F]> extends Tile ? F : never }[keyof A];
+
 /**
- * A state of an earlier map frame has its tiles carried into the map's frame, once: the player, the fire they
- * kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies dropped on the ground. A map
- * moved inside a larger one (`moved`) shifts every tile by one step, a tile that falls outside pulled to its nearest
- * edge; a map redrawn (`remap`) carries each tile slot by slot (`remapTile`). The reach check after it puts the
- * character on the nearest foot-reachable tile. The state then takes the map's frame, so a later change of content
- * never carries it again. A state of a later frame than the map's (a server rolled back) is left as it is.
+ * What each pair of numbers of an action is: a `tile` of the map, the `way` a throw is aimed (a tile too, but only the direction to it is read, so
+ * it may lie past the edge), or a `cell` of the bag. A new action, or a new pair in one, does not compile until it is named here.
+ */
+const PAIRS: { [K in Action['t']]: { [F in PairField<OfKind<Action, K>>]: 'tile' | 'way' | 'cell' } } = {
+  start: {},
+  carve: {},
+  gather: { at: 'tile' },
+  dig: { at: 'tile' },
+  search: { at: 'tile' },
+  sleep: { at: 'tile' },
+  take: { at: 'tile' },
+  set_snare: { tile: 'tile', at: 'tile' },
+  check_snare: { tile: 'tile', at: 'tile' },
+  craft: { at: 'tile' },
+  eat: {},
+  treat: { at: 'tile' },
+  feed: { at: 'tile' },
+  kindle: { fire: 'tile', at: 'tile' },
+  buy: { at: 'tile' },
+  sell: { at: 'tile' },
+  restore: { at: 'tile' },
+  build: { at: 'tile' },
+  accept: { at: 'tile' },
+  turnin: { at: 'tile' },
+  visit: { at: 'tile' },
+  learn: {},
+  spend: {},
+  learn_node: { at: 'tile' },
+  equip: { at: 'tile' },
+  unequip: { at: 'tile' },
+  wear: {},
+  unwear: {},
+  drop: { at: 'tile' },
+  arrange: { from: 'cell', to: 'cell' },
+  sort: {},
+  pickup: { at: 'tile' },
+  takepack: { at: 'tile' },
+  takepackitem: { at: 'tile' },
+  lift: { at: 'tile' },
+  setdown: { at: 'tile' },
+  push: { at: 'tile', target: 'tile' },
+  throw: { at: 'tile', aim: 'way', stands: 'tile' },
+  dress: { at: 'tile' },
+  board: { at: 'tile' },
+  sail: {},
+  answer: {},
+  move: { at: 'tile' },
+  jump: { at: 'tile' },
+};
+
+/**
+ * A log of played steps from map frame `from` (absent reads as 1), its tiles carried to today's as `moveTiles` carries a state's, so the steps play
+ * again on the map that moved. Only a map moved whole (`moved`) keeps a log playable: with a `remap` between, or a tile the edge would hold back, or
+ * a step that does not read, the answer is undefined, and the caller leaves the log as it was: the replay refuses it with its reason. Pure.
+ */
+export function carryLog(bundle: Bundle, from: number | undefined, log: OpeningUpload['log']): OpeningUpload['log'] | undefined {
+  const steps = stepsSince(bundle, from ?? 1);
+  if (steps.length === 0) return log;
+  if (steps.some((step) => step.remap)) return undefined;
+  const out: OpeningUpload['log'] = [];
+  for (const entry of log) {
+    // the log is read from a browser's storage: any shape may stand here
+    const action = entry?.a as unknown as Record<string, unknown> | null | undefined;
+    if (typeof action !== 'object' || action === null || typeof action.t !== 'string' || !Object.keys(PAIRS).includes(action.t)) return undefined;
+    const carried = { ...action };
+    for (const [field, what] of Object.entries(PAIRS[action.t as Action['t']])) {
+      const pair = action[field];
+      if (what === 'cell' || pair === undefined) continue;
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isSafeInteger)) return undefined;
+      let tile = pair as Tile;
+      for (const step of steps) {
+        const next = movedBy(step, tile);
+        const held = heldIn(step, next);
+        if (what === 'tile' && (held[0] !== next[0] || held[1] !== next[1])) return undefined;
+        tile = next;
+      }
+      carried[field] = tile;
+    }
+    out.push({ ...entry, a: carried as unknown as Action });
+  }
+  return out;
+}
+
+/**
+ * A state of an earlier map frame has its tiles carried through every later frame into today's, once: the player, the
+ * fire they kindled, the carcasses, the packs a fall left, the snares, the prey's cooldowns, the stones and what lies
+ * dropped on the ground. Each step has its own clamp. Their tile functions are composed before the state is visited,
+ * so piles that meet join only at their final tile. A missing step is an identity (the check keeps one from shipping).
+ * The reach check after it puts the character on the nearest foot-reachable tile. The state then takes the map's
+ * frame, so a later change of content never carries it again. A state of a later frame than the map's (a server rolled
+ * back) is left as it is.
  */
 function moveTiles(bundle: Bundle, state: State): void {
   const frame = mapFrame(bundle);
   if (frame <= 1) return;
   const from = state.frame ?? 1;
   if (from >= frame) return;
-  const moved = bundle.map.moved;
-  const remap = bundle.map.remap;
+  const passed = stepsSince(bundle, from);
   state.frame = frame;
-  if (!moved && !remap) return;
-  const { width, height } = bundle.map;
-  const shift = remap
-    ? (at: [number, number]): [number, number] => remapTile(bundle, at)
-    : (at: [number, number]): [number, number] => [
-        Math.min(width - 1, Math.max(0, at[0] + moved!.dx)),
-        Math.min(height - 1, Math.max(0, at[1] + moved!.dy)),
-      ];
+  if (passed.length === 0) return;
+  const parts = passed.map((step) =>
+    step.remap
+      ? (at: [number, number]): [number, number] => remapTileBetween(step.remap!.slots, step.slots ?? [], step.width, step.height, at)
+      : (at: [number, number]): [number, number] => heldIn(step, movedBy(step, at)),
+  );
+  const shift = (at: [number, number]): [number, number] => parts.reduce((tile, carry) => carry(tile), at);
+  const hasRemap = passed.some((step) => step.remap !== undefined);
+  const moved = passed.reduce((sum, step) => ({ dx: sum.dx + (step.moved?.dx ?? 0), dy: sum.dy + (step.moved?.dy ?? 0) }), { dx: 0, dy: 0 });
   const p = state.player;
   p.at = shift(p.at);
   if (p.own) p.own.at = shift(p.own.at);
   for (const carcass of p.carcasses ?? []) carcass.at = shift(carcass.at);
   for (const pack of p.packs ?? []) pack.at = shift(pack.at);
   for (const snare of p.snares ?? []) snare.at = shift(snare.at);
-  if (p.preyReturns && moved && !remap) {
+  if (p.preyReturns && !hasRemap) {
     const returns = p.preyReturns;
     p.preyReturns = {};
     // Use today's spots and their earlier coordinates to preserve their cooldowns.
@@ -240,16 +371,15 @@ function moveTiles(bundle: Bundle, state: State): void {
       if (until !== undefined) p.preyReturns[preyKey(spot)] = until;
     }
   } else if (p.preyReturns) {
-    // a redrawn map's spots are new: a cooldown follows its spot when the spot's carried tile is a spot of the same kind today, else it ends
+    // A redrawn map's spots are new: carry every cooldown first; adaptState's one final pass keeps only spots of that kind today.
     const returns = p.preyReturns;
     p.preyReturns = {};
-    const spots = new Set((bundle.map.creatures?.spots ?? []).map(preyKey));
     for (const [key, until] of Object.entries(returns)) {
       const old = parsePreyKey(key);
       if (!old) continue;
       const [x, y] = shift([old.x, old.y]);
       const now = anchorId(old.kind, x, y);
-      if (spots.has(now)) p.preyReturns[now] = Math.max(p.preyReturns[now] ?? 0, until);
+      p.preyReturns[now] = Math.max(p.preyReturns[now] ?? 0, until);
     }
   }
   if (p.preySeats) {
@@ -277,7 +407,7 @@ function moveTiles(bundle: Bundle, state: State): void {
     }
     p.stones.placed = placed;
     // a redrawn map's stone spots are a new list: an index emptied on the old one names some other spot now, so every spot lies full again
-    if (remap) p.stones.taken = {};
+    if (hasRemap) p.stones.taken = {};
     for (const loan of p.stones.returns) {
       if (loan.key === '') continue;
       const [x, y] = loan.key.split(',').map(Number) as [number, number];

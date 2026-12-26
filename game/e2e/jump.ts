@@ -33,16 +33,16 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * Open meadow west of the terraces, clear of slots, props, stones, animal spots and the painted land's drawn lines (a wall's foot lies across tile 36, 9),
+ * Open meadow west of the terraces, clear of slots, props, stones, animal spots and the painted land's drawn lines (a wall's foot lies across tile 36, 14),
  * with two open tiles west of LOW for the walk to it. The ground here is level 0: HIGH is raised in the page to level 1, so a jump right from LOW climbs one ledge.
  */
-const LOW: [number, number] = [34, 11];
-const HIGH: [number, number] = [35, 11];
-/** The row below, raised in the page to level 2, so a jump left from it drops two levels onto (34, 12). */
-const TALL: [number, number] = [35, 12];
-const BELOW: [number, number] = [34, 12];
-/** The row below that, raised in the page to level 4, so a jump left from it drops four levels onto (34, 13): death. */
-const DEEP: [number, number] = [35, 13];
+const LOW: [number, number] = [34, 16];
+const HIGH: [number, number] = [35, 16];
+/** The row below, raised in the page to level 2, so a jump left from it drops two levels onto (34, 17). */
+const TALL: [number, number] = [35, 17];
+const BELOW: [number, number] = [34, 17];
+/** The row below that, raised in the page to level 4, so a jump left from it drops four levels onto (34, 18): death. */
+const DEEP: [number, number] = [35, 18];
 
 /** One digit of the height layer set in the page (the bundle's map, which the kernel reads). */
 const raise = (at: readonly number[], level: number): string => `(() => {

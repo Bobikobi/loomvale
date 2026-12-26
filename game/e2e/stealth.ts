@@ -269,11 +269,11 @@ async function run(page: Page, url: string): Promise<void> {
   await page.waitFor('!__game.ui.blocking', 'Pell dialogue to close');
 
   // From the built camp to the reeds before dark: the bank wolf sleeps on its den by day, and the painted bank has no covered
-  // road, so the approach is made while it sleeps (as the kernel flow, game/test/stealth-flow.test.ts). The deep reeds (10,27)
-  // touch no tile of its ring (11,23 to 14,25): only their cover keeps the player out of its eyes. Then the night falls.
-  await page.eval('__stealth.moveTo(13, 13); __stealth.setHour(19)');
-  await me.walkTo(10, 27, 'the deep reeds');
-  if (!(await page.eval<boolean>('__stealth.cover(10, 27)'))) throw new Error('the deep reeds at 10,27 are not cover');
+  // road, so the approach is made while it sleeps (as the kernel flow, game/test/stealth-flow.test.ts). The deep reeds (10,32)
+  // touch no tile of its ring (11,28 to 14,30): only their cover keeps the player out of its eyes. Then the night falls.
+  await page.eval('__stealth.moveTo(13, 18); __stealth.setHour(19)');
+  await me.walkTo(10, 32, 'the deep reeds');
+  if (!(await page.eval<boolean>('__stealth.cover(10, 32)'))) throw new Error('the deep reeds at 10,32 are not cover');
   await page.eval('__stealth.setHour(21)');
   // dark out in the wild lights the torch and opens no box (ui.ts lightAtNight, G31)
   await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
@@ -301,13 +301,13 @@ async function run(page: Page, url: string): Promise<void> {
   // The wolf can see the near reeds when it passes next to them. Move there only when they stay clear
   // through the crossing and the open tile will be clear by the time the approach finishes.
   await page.waitFor<boolean>(
-    `__stealth.clear(10, 26, 0, ${approachMs + to}) && __stealth.clear(10, 25, ${approachMs + from}, ${approachMs + to})`,
+    `__stealth.clear(10, 31, 0, ${approachMs + to}) && __stealth.clear(10, 30, ${approachMs + from}, ${approachMs + to})`,
     'the wolf to pass the reeds going north', 30_000, false,
   );
   await me.step('up');
   // Use the first part of the clear interval, including the poll itself and the return into cover.
   const windowTick = await page.waitFor<number>(
-    `__stealth.clear(10, 25, ${from}, ${to}) && __stealth.clear(10, 26, ${from}, ${to}) && __game.session.tick`,
+    `__stealth.clear(10, 30, ${from}, ${to}) && __stealth.clear(10, 31, ${from}, ${to}) && __game.session.tick`,
     'the wolf eyes to face away', 30_000, false,
   );
   const at = await me.step('up');
@@ -316,12 +316,12 @@ async function run(page: Page, url: string): Promise<void> {
   await me.watchWork();
   // Back into the reeds the moment the gather ends, with the notice still up.
   const back = await me.step('down');
-  if (back[0] !== 10 || back[1] !== 26) throw new Error(`the moonreed crossing ended outside the reeds at ${back.join(',')}`);
+  if (back[0] !== 10 || back[1] !== 31) throw new Error(`the moonreed crossing ended outside the reeds at ${back.join(',')}`);
   const { chase, backTick } = await page.eval<{ chase: { since: number } | null; backTick: number }>(
     '({ chase: __game.session.state.player.chase, backTick: __game.session.tick })',
   );
   if (chase) {
-    const wolf = await page.eval(`__stealth.predator([10, 25], ${chase.since})`);
+    const wolf = await page.eval(`__stealth.predator([10, 30], ${chase.since})`);
     throw new Error(`the moonreed crossing started a chase: ${JSON.stringify({ windowTick, backTick, chase, wolfThen: wolf })}`);
   }
   if ((await page.eval<number>(`__game.session.state.player.bag['core/moonreed'] ?? 0`)) < 1) throw new Error('the moonreed is not in the bag');
@@ -331,10 +331,10 @@ async function run(page: Page, url: string): Promise<void> {
   // From cover, as soon as the same open tile enters the real sight
   // predicate, step into it and let the ordinary move report start the chase.
   await page.waitFor<Predator>(`(() => {
-    const p = __stealth.predator([10, 25]);
+    const p = __stealth.predator([10, 30]);
     return p && p.seesPlayer ? p : null;
   })()`, 'the open tile to enter the wolf cone', 30_000).catch(async (error: unknown) => {
-    const debug = await page.eval(`(() => { const s = __game.session; return { tick: s.tick, paused: s.paused, state: __stealth.state(), wolf: __stealth.predator(), target: __stealth.predator([10, 25]), chase: s.state.player.chase }; })()`);
+    const debug = await page.eval(`(() => { const s = __game.session; return { tick: s.tick, paused: s.paused, state: __stealth.state(), wolf: __stealth.predator(), target: __stealth.predator([10, 30]), chase: s.state.player.chase }; })()`);
     throw new Error(`${error instanceof Error ? error.message : error}: ${JSON.stringify(debug)}`);
   });
   const before = await page.eval<Health>('__stealth.health()');
@@ -357,7 +357,7 @@ async function run(page: Page, url: string): Promise<void> {
   const chasedAt = Date.now();
   await me.snap('chase');
 
-  await me.walkTo(13, 13, 'the safe camp');
+  await me.walkTo(13, 18, 'the safe camp');
   const wallMs = Date.now() - chasedAt;
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the chase did not end in the camp');
   const home = await page.eval<Health>('__stealth.health()');

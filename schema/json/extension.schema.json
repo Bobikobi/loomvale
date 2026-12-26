@@ -28495,6 +28495,64 @@
                 }
               }
             },
+            "moved_people": {
+              "maxItems": 100,
+              "description": "Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "npc",
+                  "x",
+                  "y",
+                  "last_content"
+                ],
+                "properties": {
+                  "npc": {
+                    "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                    "maxLength": 80,
+                    "description": "The id of the character, e.g. \"core/trader\".",
+                    "type": "string"
+                  },
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  "door": {
+                    "description": "The tile the door of their home stood on then, when it moved too.",
+                    "type": "array",
+                    "items": [
+                      {
+                        "minimum": 0,
+                        "maximum": 1023,
+                        "type": "integer"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 1023,
+                        "type": "integer"
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "last_content": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The last release whose map had the character on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "moved_stones": {
               "maxItems": 100,
               "description": "Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.",
@@ -29248,12 +29306,12 @@
             "frame": {
               "minimum": 1,
               "maximum": 99,
-              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in an earlier frame is shifted by `moved`, or carried slot by slot by `remap`, when it is adapted. Left out: 1.",
+              "description": "The frame of the map's tiles: 1 until a change moves the authored ground inside a larger map (requirement M5 in docs/design/EXPERIENCE_AUDIT.md). A save made in any earlier frame is carried through `earlier`, then shifted by `moved` or carried slot by slot by `remap` into this frame. Left out: 1.",
               "type": "integer"
             },
             "moved": {
               "additionalProperties": false,
-              "description": "How far the previous frame's tiles moved to reach this frame's, in tiles: a saved tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the whole step from the frame just before it.",
+              "description": "How far the previous frame's tiles moved to reach this frame's, in tiles: a tile (x, y) of the frame before is (x + dx, y + dy) now. Owed when `frame` is above 1, and holds the last step into today's frame.",
               "type": "object",
               "required": [
                 "dx",
@@ -29274,7 +29332,7 @@
             },
             "remap": {
               "additionalProperties": false,
-              "description": "A map redrawn rather than moved (a new frame whose ground is not the old one shifted): a save of the frame just before is carried slot by slot. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
+              "description": "The last step into today's frame when its ground was redrawn rather than moved: tiles are carried slot by slot from the previous frame after any `earlier` steps. Takes the place of `moved` when `frame` is above 1; a map carries one or the other.",
               "type": "object",
               "required": [
                 "slots"
@@ -29282,7 +29340,7 @@
               "properties": {
                 "slots": {
                   "minItems": 1,
-                  "description": "Where the previous frame's slots lay, by id. A slot of today with the same id is where its ground went: a saved tile inside one of these lands on the same share of that slot today (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+                  "description": "Where the frame before this step's slots lay, by id. A slot in the step's target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
                   "type": "array",
                   "items": {
                     "additionalProperties": false,
@@ -29320,6 +29378,161 @@
                         "minimum": 1,
                         "maximum": 1024,
                         "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "earlier": {
+              "minItems": 1,
+              "maxItems": 97,
+              "description": "The ordered steps into every older frame from 2 up to the frame before today. The map's own `moved` or `remap` is the last step, into today.",
+              "type": "array",
+              "items": {
+                "additionalProperties": false,
+                "description": "One older step into the named frame, with that frame's own size and, for a remap, its own target slots. Exactly one of `moved` and `remap` is given.",
+                "type": "object",
+                "required": [
+                  "frame",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "frame": {
+                    "minimum": 2,
+                    "maximum": 98,
+                    "description": "The frame this older step carries saved tiles into.",
+                    "type": "integer"
+                  },
+                  "width": {
+                    "minimum": 8,
+                    "maximum": 1024,
+                    "description": "The width of that frame, whose edge clamps every carried tile.",
+                    "type": "integer"
+                  },
+                  "height": {
+                    "minimum": 8,
+                    "maximum": 1024,
+                    "description": "The height of that frame, whose edge clamps every carried tile.",
+                    "type": "integer"
+                  },
+                  "moved": {
+                    "additionalProperties": false,
+                    "description": "How far one frame's tiles moved into the next frame, in tiles.",
+                    "type": "object",
+                    "required": [
+                      "dx",
+                      "dy"
+                    ],
+                    "properties": {
+                      "dx": {
+                        "minimum": -1023,
+                        "maximum": 1023,
+                        "type": "integer"
+                      },
+                      "dy": {
+                        "minimum": -1023,
+                        "maximum": 1023,
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "remap": {
+                    "additionalProperties": false,
+                    "description": "A frame redrawn rather than moved: saved tiles are carried slot by slot from the frame before it.",
+                    "type": "object",
+                    "required": [
+                      "slots"
+                    ],
+                    "properties": {
+                      "slots": {
+                        "minItems": 1,
+                        "description": "Where the frame before this step's slots lay, by id. A slot in the step's target frame with the same id is where its ground went: a saved tile inside one of these lands on the same share of that target slot (the smallest slot holding it wins, ties by order here), and a tile in none moves with the nearest of them.",
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "x",
+                            "y",
+                            "w",
+                            "h"
+                          ],
+                          "properties": {
+                            "id": {
+                              "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                              "maxLength": 80,
+                              "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                              "type": "string"
+                            },
+                            "x": {
+                              "minimum": 0,
+                              "maximum": 1023,
+                              "type": "integer"
+                            },
+                            "y": {
+                              "minimum": 0,
+                              "maximum": 1023,
+                              "type": "integer"
+                            },
+                            "w": {
+                              "minimum": 1,
+                              "maximum": 1024,
+                              "type": "integer"
+                            },
+                            "h": {
+                              "minimum": 1,
+                              "maximum": 1024,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "slots": {
+                    "minItems": 1,
+                    "description": "With `remap` only: where the slots of this step's own target frame lay, by id.",
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "id": {
+                          "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                          "maxLength": 80,
+                          "description": "Stable id \"creator/name\": lowercase letters, digits, \"_\" and \"-\". Never reused once merged.",
+                          "type": "string"
+                        },
+                        "x": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "y": {
+                          "minimum": 0,
+                          "maximum": 1023,
+                          "type": "integer"
+                        },
+                        "w": {
+                          "minimum": 1,
+                          "maximum": 1024,
+                          "type": "integer"
+                        },
+                        "h": {
+                          "minimum": 1,
+                          "maximum": 1024,
+                          "type": "integer"
+                        }
                       }
                     }
                   }

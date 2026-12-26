@@ -50,7 +50,7 @@ function closedIn(): Tile[] {
 
 test('the way from where the player wakes to the town is open, so the wild is told from the square', () => {
   const wild = outside([b.map.spawn.x, b.map.spawn.y]);
-  for (const top of ['17,5', '23,5']) expect(wild).toContain(top);
+  for (const top of ['17,10', '23,10']) expect(wild).toContain(top);
 });
 
 test('no open tile that only the town leads to is left out of the town', () => {
@@ -61,6 +61,6 @@ test('at night the square lights no hand and opens no warning', () => {
   const s = newState(b, 1);
   // the first evening, two game hours after dark (text.test.ts)
   const night = 500_000;
-  expect(lanternNight(b, s, [17, 5], night)).toBeDefined();
-  for (const at of [[14, 3], [15, 3], [16, 3], [15, 2], [12, 4], ...closedIn()] as const) expect(lanternNight(b, s, [at[0], at[1]], night), `${at.join()}`).toBeUndefined();
+  expect(lanternNight(b, s, [17, 10], night)).toBeDefined();
+  for (const at of [[14, 8], [15, 8], [16, 8], [15, 7], [12, 9], ...closedIn()] as const) expect(lanternNight(b, s, [at[0], at[1]], night), `${at.join()}`).toBeUndefined();
 });

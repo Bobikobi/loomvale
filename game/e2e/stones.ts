@@ -36,13 +36,13 @@ const TYPES: Record<string, string> = {
 
 /**
  * Two small spots and a large one of the painted valley (map.stones), the first with six tiles of open ground to its right for the
- * throw and no hare in reach on that side (a hare there takes the aim, #923: from 29,16 the hare at 31,12 did).
+ * throw and no hare in reach on that side (a hare there takes the aim, #923: from 29,21 the hare at 31,17 did).
  */
-const THROWER: [number, number] = [27, 21];
-const OTHER: [number, number] = [21, 17];
-const LARGE: [number, number] = [20, 15];
+const THROWER: [number, number] = [27, 26];
+const OTHER: [number, number] = [21, 22];
+const LARGE: [number, number] = [20, 20];
 /** A bare tile of the meadow for the pile, clear of slots, nodes and spots. */
-const PILE: [number, number] = [34, 10];
+const PILE: [number, number] = [34, 15];
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {

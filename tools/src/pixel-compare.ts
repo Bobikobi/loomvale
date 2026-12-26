@@ -76,18 +76,18 @@ export interface SceneDef {
 
 /** the speed sweep's three scenes (REPORT.md of #1397: a, b, c), standing where its anchors were */
 export const SCENES: readonly SceneDef[] = [
-  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 3], lantern: false },
-  { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 3], lantern: true },
-  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 11], fireAt: [13, 14], lantern: true },
+  { id: 'a', what: 'town square, noon', minute: 780, tile: [18, 8], lantern: false },
+  { id: 'b', what: 'town square, night, lantern lit', minute: 1350, tile: [18, 8], lantern: true },
+  { id: 'c', what: 'camp, night, fire built', minute: 1350, tile: [13, 16], fireAt: [13, 19], lantern: true },
 ];
 
 /** Scenes a change names by id (`--scenes w,n`) that the defaults leave out: w = the valley's lake from its east shore at noon, n = the same at night without the lantern, the open water about two fifths of the frame (the still water's proof, #1484); mx and my = a walk below the town's walls at noon, to the right and then down (a cut or a seam that only a moving view shows). */
 export const EXTRA_SCENES: readonly SceneDef[] = [
-  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 17], lantern: false },
-  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 17], lantern: false },
-  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
-  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
-  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 21], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
+  { id: 'w', what: 'the lake, east shore, noon', minute: 780, tile: [12, 22], lantern: false },
+  { id: 'n', what: 'the lake, east shore, night, no lantern', minute: 1350, tile: [12, 22], lantern: false },
+  { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 12], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
+  { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 13], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
+  { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 26], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
 ];
 /** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
 export const MINUTE_STEPS = 240;

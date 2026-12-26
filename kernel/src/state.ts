@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.66.0';
+export const KERNEL_VERSION = '0.67.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -422,7 +422,7 @@ export interface State {
   content: string;
   /** the world's secret key (rule R4): every draw is keyed by it. Never on a screen or in a reply (`PublicState`) */
   seed: Seed;
-  /** the map frame the tiles of this state are in (`map.frame`); absent reads as 1, and `adaptState` shifts a state of an earlier frame */
+  /** the map frame the tiles of this state are in (`map.frame`); absent reads as 1, and `adaptState` carries a state through every later frame */
   frame?: number;
   tick: number;
   /** the number the world's sky has on this player's day 0 (sky.ts); absent reads 0, and below 0 on a day from before the world had one sky */

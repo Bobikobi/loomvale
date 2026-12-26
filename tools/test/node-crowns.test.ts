@@ -74,17 +74,17 @@ describe('the valley', () => {
     expect(nodeCrownIssues({ ...bundle, map: { ...bundle.map, props } })[0]).toMatchObject({ level: 'error', message: expect.stringMatching(/^prop core\/hill-lantern .*no_such\) has no picture/) });
   });
   it('shows the whole of the mushrooms beside the stone heap and of the mound outside the ruin\'s east wall', () => {
-    expect(share['core/forest-mushrooms#1']).toMatchObject({ tile: [19, 27], pct: 0 });
-    expect(share['core/ruins-deep#1']).toMatchObject({ tile: [29, 9], pct: 0 });
+    expect(share['core/forest-mushrooms#1']).toMatchObject({ tile: [19, 32], pct: 0 });
+    expect(share['core/ruins-deep#1']).toMatchObject({ tile: [29, 14], pct: 0 });
   });
   it('fails the check when they are put back: the heap hides the mushrooms, the ruin\'s wall most of the mound', () => {
-    const issues = nodeCrownIssues(moved({ 'core/forest-mushrooms#1': [18, 26], 'core/ruins-deep#1': [27, 13] }));
+    const issues = nodeCrownIssues(moved({ 'core/forest-mushrooms#1': [18, 31], 'core/ruins-deep#1': [27, 18] }));
     expect(issues.map((i) => [i.level, i.where])).toEqual([['error', 'node.crown:core/forest-mushrooms#1'], ['error', 'node.crown:core/ruins-deep#1']]);
     expect(issues[0]!.message).toMatch(/100% hidden.*behind rock #/);
     expect(issues[1]!.message).toMatch(/behind ruin #/);
   });
   it('fails on a prop of the map too: the lantern post of the hill, on a mound right behind it', () => {
-    expect(nodeCrownIssues(moved({ 'core/lantern-foot#0': [29, 13] }))[0]?.message).toMatch(/core\/lantern-foot#0 .*behind prop core\/hill-lantern/);
+    expect(nodeCrownIssues(moved({ 'core/lantern-foot#0': [29, 18] }))[0]?.message).toMatch(/core\/lantern-foot#0 .*behind prop core\/hill-lantern/);
   });
   it('lets a bush behind a tree be, as a wood looks: under half covered', () => {
     // the core's own, so a creator's node set down in a wood does not fail here
@@ -108,9 +108,9 @@ describe('the valley', () => {
     expect(spots.filter((s) => s.kind === 'core/large-stone' && taken.has(`${s.x + 1},${s.y}`))).toEqual([]);
   });
   it('fails the check when one is put back where a crown hid it', () => {
-    expect(nodeCrownIssues(moved({ 'core/forest-mushrooms#6': [14, 19] })).map((i) => i.where)).toEqual(['node.crown:core/forest-mushrooms#6']);
+    expect(nodeCrownIssues(moved({ 'core/forest-mushrooms#6': [14, 24] })).map((i) => i.where)).toEqual(['node.crown:core/forest-mushrooms#6']);
   });
-  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,14 and four spots of the hall', () => {
+  it('fails the check when a find is put back where a crown hid it: the opening\'s trowel at 4,19 and four spots of the hall', () => {
     const back = bundle.map.moved_nodes!.filter((m) => /slid-trowel|ruins-hall/.test(m.id)).map((m): [string, [number, number]] => [m.id, [m.x, m.y]]);
     expect(nodeCrownIssues(moved(Object.fromEntries(back))).map((i) => i.where.slice('node.crown:'.length)).sort()).toEqual([
       'core/ruins-hall#0', 'core/ruins-hall#1', 'core/ruins-hall#4', 'core/ruins-hall#5', 'core/slid-trowel#0',

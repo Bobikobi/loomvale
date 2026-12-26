@@ -19,6 +19,7 @@ import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnte
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const blocks = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
@@ -29,9 +30,10 @@ const scene = JSON.parse(readFileSync(join(HERE, '..', 'public', 'painted', 'val
   tiles: { units: { alpha: string; layers: { name: string; w: number }[] }[]; pieces: [number, number, number][] };
 };
 const O = 1; // the painted valley's map is the content's own, one ring round the scene: scene px (x, y) is world art px (x + 64, y + 64)
+const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 const closed = blocks.lines.filter((l) => l.closed);
 const rings = closedRings(blocks);
-const lineFeet = trunkDiscsOf(blockFeet(blocks), O, O);
+const lineFeet = trunkDiscsOf(blockFeet(blocks), O, OY);
 /** the map's props the painted land gives a foot although their tile is open (the arch's two posts) */
 const postFeet = (): readonly Disc[] => {
   const whole = loadBundle();
@@ -51,7 +53,7 @@ const postFeet = (): readonly Disc[] => {
   return kitFeetOf({ ...whole, instances: {}, camps: {}, map: { ...whole.map, props } }, read, {}, footed)({ state: begun.state, tick: 0 });
 };
 const posts = postFeet();
-const land: Disc[] = [...landDiscs(O, O)(blocks, [scene, () => scene.feet]), ...posts];
+const land: Disc[] = [...landDiscs(O, OY)(blocks, [scene, () => scene.feet]), ...posts];
 const mid = (t: number): number => t * ART_PX + ART_PX / 2;
 /** The feet of a list within a jump of a body point: each tile's are picked once. */
 const nearOf = (all: readonly Disc[]) => {
@@ -67,7 +69,7 @@ const nearOf = (all: readonly Disc[]) => {
 const near = nearOf(land);
 const lineNear = nearOf(lineFeet);
 /** her drawn feet, in scene px, for a body point in the world's art px */
-const feetOf = (bx: number, by: number): [number, number] => [bx - O * ART_PX, by + FOOT_DRAWN - O * ART_PX];
+const feetOf = (bx: number, by: number): [number, number] => [bx - O * ART_PX, by + FOOT_DRAWN - OY * ART_PX];
 /** painted.ts `inBlock`: a body point whose drawn feet stand inside a closed line, or whose foot lies over a line's own feet */
 const inBlock = (bx: number, by: number): boolean =>
   rings.some((ring) => insidePolygon(...feetOf(bx, by), ring)) || lineNear(bx, by).some((d) => Math.hypot(bx - d.x, by - d.y) < d.r + FOOT_RADIUS);
@@ -80,13 +82,13 @@ const FACING: readonly (readonly [Facing, number, number])[] = [['right', 1, 0],
 /** The seven tiles the map lets her stand on whose middle lies inside a closed line, with the line (23.12; the house's and the river's 24.12, the stone ring's two 25.12). */
 const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   // the bridge's south tile: its middle is in the drawn river since the water has an edge (24.12)
-  [8, 7, 'water-1'],
-  [14, 3, 'house-85'],
-  [15, 27, 'rock-603'],
-  [22, 10, 'ruin-ring-pocket'],
-  [22, 11, 'ruin-ring'],
-  [25, 8, 'ruin-alcove'],
-  [31, 13, 'scarecrow-ring'],
+  [8, 12, 'water-1'],
+  [14, 8, 'house-85'],
+  [15, 32, 'rock-603'],
+  [22, 15, 'ruin-ring-pocket'],
+  [22, 16, 'ruin-ring'],
+  [25, 13, 'ruin-alcove'],
+  [31, 18, 'scarecrow-ring'],
 ];
 
 let base: Bundle;
@@ -131,8 +133,8 @@ const lands = (walk: Open, x: number, y: number, [facing, dx, dy]: (typeof FACIN
 interface Land { file: BlocksFile; near: (x: number, y: number) => Disc[]; inBlock: (x: number, y: number) => boolean }
 const today: Land = { file: blocks, near, inBlock };
 const landWith = (file: BlocksFile): Land => {
-  const about = nearOf([...landDiscs(O, O)(file, [scene, () => scene.feet]), ...posts]);
-  const feet = nearOf(trunkDiscsOf(blockFeet(file), O, O));
+  const about = nearOf([...landDiscs(O, OY)(file, [scene, () => scene.feet]), ...posts]);
+  const feet = nearOf(trunkDiscsOf(blockFeet(file), O, OY));
   const shutBy = closedRings(file);
   return {
     file,
@@ -151,8 +153,8 @@ interface Refusal {
 }
 /** The feet of a land by what they belong to. */
 const namedFeet = (file: BlocksFile): { line?: string; other?: string; d: Disc }[] => [
-  ...file.lines.flatMap((l) => trunkDiscsOf(blockFeet({ ...file, lines: [l] }), O, O).map((d) => ({ line: l.id, d }))),
-  ...trunkDiscsOf(scene.feet, O, O).map((d, i) => ({ other: `foot ${i}`, d })),
+  ...file.lines.flatMap((l) => trunkDiscsOf(blockFeet({ ...file, lines: [l] }), O, OY).map((d) => ({ line: l.id, d }))),
+  ...trunkDiscsOf(scene.feet, O, OY).map((d, i) => ({ other: `foot ${i}`, d })),
   ...posts.map((d, i) => ({ other: `post ${i}`, d })),
 ];
 /** Tells what stands on the way of a refused jump, looked at every 4 px of it. */
@@ -242,14 +244,14 @@ describe('a jump from standing comes down on free ground', () => {
     expect(blocked.length).toBeGreaterThan(INSIDE.length);
   });
 
-  // the first row was 1310,712 into tile 21,11: that ground is the strip `ruin-post-nook` shuts now (#2078), and 32,13 is as narrow (landings on 7 rows of 2 px, there 8)
+  // the first row was 1310,1032 into tile 21,16: that ground is the strip `ruin-post-nook` shuts now (#2078), and 32,18 is as narrow (landings on 7 rows of 2 px, there 8)
   // the places the walk's lane and the play lead met it: the middle of the tile ahead lies on a wall's, a ring's, a log's or a heap's drawn feet
   test.each([
-    [2016, 888, 'right', 32, 13],
-    [1696, 608, 'up', 26, 8],
-    [1376, 800, 'up', 21, 11],
-    [992, 800, 'down', 15, 13],
-    [1504, 736, 'down', 23, 12],
+    [2016, 1208, 'right', 32, 18],
+    [1696, 928, 'up', 26, 13],
+    [1376, 1120, 'up', 21, 16],
+    [992, 1120, 'down', 15, 18],
+    [1504, 1056, 'down', 23, 17],
   ] as const)('from %i,%i facing %s she lands on %i,%i, straight ahead', (x, y, facing, tx, ty) => {
     const way = FACING.find(([f]) => f === facing)!;
     expect(shut(tx, ty), 'its middle is on a line').toBe(true);
@@ -335,7 +337,7 @@ describe('a jump from standing comes down on free ground', () => {
       for (const r of found) for (const id of [...r.lines, ...(r.others.length ? ['a trunk or a post'] : [])]) by.set(id, (by.get(id) ?? 0) + 1);
       console.log(`${found.length} jumps refused, ${unseen(found).length} with nothing drawn on the way: ${unseen(found).map((r) => `${r.press} to tile ${r.aimed.join()}`).join('; ')}`);
       console.log(`what stands on the way of the others: ${[...by].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(', ')}`);
-      // each of the five aims at a tile one level up (24,22, 36,9 and 38,10) whose middle is drawn on: with that tile a level lower none of them is refused (measured 26.12). The number only goes down
+      // each of the five aims at a tile one level up (24,27, 36,14 and 38,15) whose middle is drawn on: with that tile a level lower none of them is refused (measured 26.12). The number only goes down
       expect(unseen(found).length).toBeLessThanOrEqual(5);
     });
 
@@ -345,8 +347,8 @@ describe('a jump from standing comes down on free ground', () => {
     }, 120_000);
 
     test('a line laid on bare ground is found, whatever the count', () => {
-      // tile 31,23 is open meadow: no piece within 60 px, no foot within 90; the line runs across its middle
-      const [tx, ty] = [31, 23];
+      // tile 31,28 is open meadow: no piece within 60 px, no foot within 90; the line runs across its middle
+      const [tx, ty] = [31, 28];
       const [x, y] = feetOf(mid(tx), mid(ty));
       const file: BlocksFile = { ...blocks, lines: [...blocks.lines, { id: 'laid-on-nothing', kind: 'fence', height: 20, pts: [[x - 24, y], [x + 24, y]] }] };
       const box = [tx - 2, ty - 2, tx + 3, ty + 3] as const;
@@ -408,7 +410,8 @@ describe('a jump on the run obeys the same map as a step', () => {
     const diag = Math.SQRT1_2;
     let whole = 0;
     let made = 0;
-    for (let y = 1; y < base.map.height - 1; y += 2) for (let x = 1; x < base.map.width - 1; x += 2) {
+    // every second row of the painted ground, from its first: the rows on top that wait for their paint shift the map by an odd number
+    for (let y = OY; y < base.map.height - 1; y += 2) for (let x = 1; x < base.map.width - 1; x += 2) {
       const from = [mid(x) + 9, mid(y) - 5] as const;
       if (!stands(x, y) || !boxFree(from[0], from[1], walk, land) || inBlock(from[0], from[1])) continue;
       for (const way of [[1, 0], [0, 1], [-1, 0], [0, -1], [diag, diag], [-diag, diag], [diag, -diag], [-diag, -diag]] as const) {
@@ -467,8 +470,8 @@ describe('a tile the session hands back is left for the nearest clear one her ow
 
   // the nearest clear tile by distance alone lies across a face between levels at two tiles: a server refuses that step, hands the tile back, and the step would be asked again
   test.each([
-    [36, 9, [35, 9], [36, 8]],
-    [38, 10, [37, 10], [38, 9]],
+    [36, 14, [35, 14], [36, 13]],
+    [38, 15, [37, 15], [38, 14]],
   ] as const)('%i,%i: the nearest clear tile is one a server refuses, and the step out takes the one her walk reaches', (x, y, nearest, reached) => {
     expect(nearestClearTile([x, y], open, land, inBlock, 2)).toEqual(nearest);
     expect(taken([x, y], nearest).ok).toBe(false);
