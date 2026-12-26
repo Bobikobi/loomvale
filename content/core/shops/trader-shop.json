@@ -8,10 +8,6 @@
   "shop": {
     "sells": [
       {
-        "item": "core/basket",
-        "price_mg": 30000
-      },
-      {
         "item": "core/satchel",
         "price_mg": 290000
       },

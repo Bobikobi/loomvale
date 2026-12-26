@@ -20,7 +20,7 @@ What would be a mistake is a *second* layer on top: a separate "weapon inventory
 | Items that can be worn | 14: hand 3, jewelry 3, back 2, top 2, feet 1 (+2 looks), head 1 | the same files |
 | Weapons | 0. A weapon waits for combat (G44, G35) | GAME_RULES.md |
 | Rarity | four names, declared and checked against the data: common, uncommon, rare, legendary | `RARITIES` in the schema |
-| Tools | seven kinds: basket, trowel, axe, staff, hammer, pick, rod; `uses` wears a tool out, left out it lasts | `ToolKind`, `Item.tool` |
+| Tools | six kinds: trowel, axe, staff, hammer, pick, rod; `uses` wears a tool out, left out it lasts | `ToolKind`, `Item.tool` |
 | Worn effects | five rates (gather, dig, craft speed, craft chance, rare finds), two per item at most, capped by tier at 5, 8, 12 percent | `WORN_EFFECTS`, `params.wear_effect_max_pct` |
 | A look | worn on the same slots on a look layer; it has no effects and no set | `Wear.look` |
 | Bound items | a look bought with money is bound to the account; the same look found in the game trades (G39) | DECISIONS 2026-10-09 |
@@ -42,7 +42,7 @@ One closed list, **derived** from the fields an item already has, not stored as 
 
 | Category | Derived from | Examples today | Notes |
 |---|---|---|---|
-| `tool` | an item with a `tool` block or an `ammo` block and no `weapon` block (the `ammo` block amended by the gear wave, WEAPONS.md 6 and 15) | basket, trowel, axe, rod | works a node; may wear out (`uses`) |
+| `tool` | an item with a `tool` block or an `ammo` block and no `weapon` block (the `ammo` block amended by the gear wave, WEAPONS.md 6 and 15) | trowel, axe, rod | works a node; may wear out (`uses`) |
 | `weapon` | an item with a `weapon` block (new) | none yet | reads in a fight; may wear out |
 | `wear` | an item with a `wear` block on a work slot, not a look | work clothes, boots, hats, bags | small capped bonus on work; armour classes join here with combat |
 | `look` | an item with `wear.look: true` | the two feet looks | no effect, no set; sells or binds by how it was got |
@@ -105,7 +105,7 @@ Proposal: **quality follows grade's rule** (a stack splits by quality; no hidden
 
 ### 3.4 Durability
 
-PROGRESSION.md 5.4, kept: **tools and weapons wear by use; armour and clothing never wear out.** A tool's `uses` is built (basket 60, trowel 40, axe 50). Mending is a recipe whose input is the worn tool and whose output is the same tool restored (`mend`, Handcraft). Smithing's `edge_hold` slows a blade's wear. Nothing repairs in the field: a mend is a bench.
+PROGRESSION.md 5.4, kept: **tools and weapons wear by use; armour and clothing never wear out.** A tool's `uses` is built (trowel 40, axe 50). Mending is a recipe whose input is the worn tool and whose output is the same tool restored (`mend`, Handcraft). Smithing's `edge_hold` slows a blade's wear. Nothing repairs in the field: a mend is a bench.
 
 ### 3.5 Rarity: four names, kept
 

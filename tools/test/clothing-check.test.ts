@@ -54,7 +54,7 @@ const garment = (name: string, extra: object = {}) => ({
   rarity: 'uncommon',
   class: 'garment',
   tier: 2,
-  sprite: 'core/base-kit:items/basket',
+  sprite: 'core/base-kit:items/satchel',
   weight: 1,
   wear: { slot: 'head' },
   ...extra,

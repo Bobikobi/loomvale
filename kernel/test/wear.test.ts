@@ -44,7 +44,7 @@ beforeAll(() => {
   wearable('x/overall', 'garment', { slot: 'outfit', effects: [{ effect: 'dig_speed_pct', value: 5 }] });
   wearable('x/ring', 'jewelry', { slot: 'jewelry', effects: [{ effect: 'craft_chance_pct', value: 5 }] });
   wearable('x/crown', 'garment', { slot: 'head', look: true }, { premium_later: true });
-  b.items['core/basket'] = { ...b.items['core/basket']!, wear: { slot: 'hand', effects: [{ effect: 'gather_speed_pct', value: 5 }] } };
+  b.items['x/held'] = { ...structuredClone(b.items['core/trowel']!), id: 'x/held', wear: { slot: 'hand', effects: [{ effect: 'gather_speed_pct', value: 5 }] } };
   trader = Object.keys(b.npcs)
     .sort()
     .find((id) => {
@@ -57,7 +57,7 @@ beforeAll(() => {
 function started(bag: Record<string, number>, seed = 1): State {
   const r = step(b, newState(b, seed), { t: 'start', starter: 'core/forager', name: 'Wearer' }, 0);
   if (!r.ok) throw new Error(r.error);
-  // the kit's basket goes on at the start; these tests put on what they test
+  // whatever the start put on comes off; these tests put on what they test
   r.state.player.worn = {};
   r.state.player.attrs.might = 100;
   r.state.player.restored = ['core/old-bridge'];
@@ -174,14 +174,14 @@ describe('wearing', () => {
 
 describe('worn effects', () => {
   test('a full set applies its own bonus, while a half set applies none', () => {
-    const cap = wear(started({ 'x/cap': 1, 'x/smock': 1, 'core/basket': 1 }), 'x/cap');
+    const cap = wear(started({ 'x/cap': 1, 'x/smock': 1, 'x/held': 1 }), 'x/cap');
     expect(wornValue(b, cap, 'gather_speed_pct')).toBe(5);
     expect(setComplete(b, cap, 'x/field')).toBe(false);
     const set = wear(cap, 'x/smock');
     expect(setComplete(b, set, 'x/field')).toBe(true);
     expect(wornValue(b, set, 'gather_speed_pct')).toBe(12);
-    const hand = wear(set, 'core/basket');
-    expect(hand.player.worn.hand).toBe('core/basket');
+    const hand = wear(set, 'x/held');
+    expect(hand.player.worn.hand).toBe('x/held');
     expect(effectValue(b, hand, 'gather_speed_pct')).toBe(17);
     expect(effectValue(b, hand, 'craft_chance_pct')).toBe(0);
   });

@@ -1295,7 +1295,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     if (!viewport.mobile && !tracker.includes('south of the old bridge')) throw new Error(`the tracker does not show the clue: "${tracker}"`);
     log(`helps ${viewport.mobile ? 'Maru' : 'Pell'} first: ${first}`);
 
-    // 8. the desktop spends the bridge's purse on a basket, and the shop says what it opens (G12)
+    // 8. the desktop spends the bridge's purse on a trowel, and the shop says what it does (G12)
     let paid = 0;
     if (!viewport.mobile) {
       if (!(await me.state()).inside) throw new Error('the task was taken outside the shop');
@@ -1303,23 +1303,21 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       await me.a();
       await me.talkThrough('Trade');
       await page.waitFor(`!!document.querySelector('.panel .row')`, 'the shop');
-      const opens = await page.eval<string>(
-        `(() => { for (const r of document.querySelectorAll('.panel .row')) if (r.querySelector('b')?.textContent === 'Basket') return r.querySelector('[data-opens]')?.textContent ?? ''; return ''; })()`,
+      const row = await page.eval<string>(
+        `(() => { for (const r of document.querySelectorAll('.panel .row')) if (r.querySelector('b')?.textContent === 'Trowel') return r.textContent ?? ''; return ''; })()`,
       );
-      // both neighbours' roads, since whom to help first is the player's
-      for (const road of ['Herbs for Pell', 'Where the bells rang']) {
-        if (!opens.includes(road)) throw new Error(`the shop does not say the basket opens "${road}": "${opens}"`);
-      }
+      // the trowel opens ground to dig; neither neighbour's herbs or bells ask for a tool
+      if (!row.includes('digs ')) throw new Error(`the shop does not say what the trowel does: "${row}"`);
       await me.snap('shop');
-      await me.tapInRow('Basket', 'Buy');
-      await page.waitFor(`(__e2e.player().bag['core/basket'] ?? 0) > 0`, 'a basket in the bag', 3000);
+      await me.tapInRow('Trowel', 'Buy');
+      await page.waitFor(`(__e2e.player().bag['core/trowel'] ?? 0) > 0`, 'a trowel in the bag', 3000);
       await page.tapAt(16, Math.floor(viewport.height / 2));
       await me.idle('closing the shop');
       paid = await page.eval<number>('__e2e.player().gold');
       await me.leaveShop();
       const out = await me.state();
       if (out.pos.join(',') !== `${trader[0]},${trader[1] + 1}` || out.facing !== 'down') throw new Error(`out of the shop at ${out.pos.join(',')} facing ${out.facing}, not on its step facing out`);
-      log(`bought a basket inside Pell's shop and walked out: ${opens}`);
+      log(`bought a trowel inside Pell's shop and walked out: ${row}`);
     }
 
     // 9. a ruin in the mist at the edge of town, waiting for a creator (no way into the developers' pages from the game: DECISIONS 2026-10-11)
@@ -1449,9 +1447,9 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const bowlAt = await gameClock();
       await me.leaveShop();
       if ((await me.quest('core/a-whole-one')) !== 'done') throw new Error('a-whole-one is not done');
-      if ((await me.bag('core/reed-basket')) < 1) throw new Error('no reed basket from Pell');
-      if (!bowl.some((l) => l.includes('A reed basket'))) throw new Error(`Pell's done line does not name the basket: ${bowl.join(' / ')}`);
-      log(`dug the collapsed hall ${digs} times for a whole bowl: Pell gave a reed basket, the bowl handed in at ${bowlAt}`);
+      if ((await me.bag('core/satchel')) < 1) throw new Error('no satchel from Pell');
+      if (!bowl.some((l) => l.includes('A satchel'))) throw new Error(`Pell's done line does not name the satchel: ${bowl.join(' / ')}`);
+      log(`dug the collapsed hall ${digs} times for a whole bowl: Pell gave a satchel, the bowl handed in at ${bowlAt}`);
       await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.expectPrompt(/^Talk to Elder Maru/, 'the elder');
       await me.a();
@@ -1472,7 +1470,6 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const errandFrom = await page.eval<number>(DAY_MINUTE);
       let groveWait = 0;
       const fireAt = await page.eval<[number, number]>(`(() => { const c = __e2e.slot('core/camp'); return [c.x + 2, c.y + 2]; })()`);
-      const basketWorn = await page.eval<number>(`__e2e.player().wear['core/reed-basket'] ?? 0`);
       for (let tries = 0; tries < 3 && !(await page.eval<boolean>(`(__e2e.player().made['core/herb-stew'] ?? 0) > 0`)); tries++) {
         await me.gather('core/berry-bushes', 'core/berry', 1);
         await me.gather('core/wild-herbs', 'core/herb', 2);
@@ -1493,7 +1490,6 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
         await me.idle('cooking the stew');
       }
       if (!(await page.eval<boolean>(`(__e2e.player().made['core/herb-stew'] ?? 0) > 0`))) throw new Error('no herb stew after three tries');
-      if ((await page.eval<number>(`__e2e.player().wear['core/reed-basket'] ?? 0`)) <= basketWorn) throw new Error("Pell's reed basket was not used for the stew");
       const branches = await me.bag('core/branch');
       await me.walkTo({ x: elder[0], y: elder[1], w: 1, h: 1 }, 'Elder Maru');
       await me.a();
@@ -1551,11 +1547,10 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const coin = await me.talkThrough();
       await me.idle('handing in the coin');
       if ((await me.quest('core/a-coin-for-maru')) !== 'done') throw new Error('a-coin-for-maru is not done');
-      // the coin pays the herb tea and the key to Maru's house, no gold and no basket: every start holds one by now
+      // the coin pays the herb tea and the key to Maru's house, and no gold
       const coinPaid = (await page.eval<number>('__e2e.player().gold')) - unpaid;
       if (coinPaid !== 0) throw new Error(`the coin paid ${coinPaid} mg, not the key alone`);
       if ((await me.bag('core/maru-house-key')) !== 1) throw new Error('no key to Maru\'s house after the coin');
-      if ((await me.bag('core/basket')) !== 1) throw new Error('a second basket after the coin');
       if (!(await page.eval<string[]>('__e2e.player().recipes')).includes('core/herb-tea')) throw new Error('the herb-tea recipe was not learned');
       if (!coin.some((l) => l.includes('arch'))) throw new Error(`the elder never mentions the arch: ${coin.join(' / ')}`);
       if ((await me.quest('core/the-night-arch')) !== 'active') throw new Error('the-night-arch did not start');
@@ -1631,7 +1626,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       const cobble = await page.eval<boolean>(`__game.bundle.map.ground[${woke[1]}][${woke[0]}] === '='`);
       if (!cobble) throw new Error(`woke at (${woke[0]}, ${woke[1]}), not in town`);
       if ((await page.eval<string>('JSON.stringify({ bag: __e2e.player().bag, quests: __e2e.player().quests })')) !== kept) throw new Error('the fall changed the bag or the quests');
-      if ((await me.bag('core/basket')) !== 1) throw new Error('the basket went with the fall');
+      if ((await me.bag('core/trowel')) < 1) throw new Error('the trowel went with the fall');
       await me.snap('fall');
       log(`stepped past the threshold at night, fell, and woke in town at (${woke[0]}, ${woke[1]}) with the bag whole`);
 
@@ -1650,7 +1645,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
       if (!saidDayTwo(day2Heard)) throw new Error(`Maru has no day-2 line: ${day2Heard.join(' / ')}`);
       // Pell's shop says what each tool opens (content, read from the bundle)
       const tools = await page.eval<string[]>(`(__game.bundle.npcs['core/trader'].topics ?? []).filter((t) => t.ask === 'What each tool opens').flatMap((t) => t.lines)`);
-      for (const tool of ['Basket', 'Trowel', 'Axe', 'Staff']) if (!tools.some((l) => l.startsWith(tool))) throw new Error(`Pell's tool line has no ${tool}`);
+      for (const tool of ['Trowel', 'Axe', 'Staff']) if (!tools.some((l) => l.startsWith(tool))) throw new Error(`Pell's tool line has no ${tool}`);
       log('Maru said the day-2 line; Pell holds the line of what each tool opens');
     } else {
       const hour = await page.eval<number>('__e2e.hour()');

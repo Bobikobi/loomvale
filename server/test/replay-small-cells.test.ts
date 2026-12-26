@@ -19,6 +19,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import {
   KERNEL_VERSION,
   DEN_HUNT_KERNEL,
+  NO_BASKET_KERNEL,
   FIND_DOWN_KERNEL,
   FLAME_TOUCH_KERNEL,
   ONE_SKY_KERNEL,
@@ -384,7 +385,7 @@ describe('a content release after the crossing', () => {
   test('the same content tag with an ordinary kernel (none across a break) writes no row for the account', async () => {
     const account = await oldAccount(bundle.tag);
     const state = structuredClone(account.store.record.state);
-    state.kernel = DEN_HUNT_KERNEL; // the last break listed: nothing lies between it and the running kernel
+    state.kernel = NO_BASKET_KERNEL; // the last break listed: nothing lies between it and the running kernel
     account.store.record = { ...account.store.record, state };
     const version = account.store.record.version;
     const read = await fetch(`${account.base}/state`, { headers: { authorization: 'Bearer test' } });
@@ -425,8 +426,8 @@ describe('a content release after the crossing', () => {
 });
 
 describe('the list of kernels a replay cannot cross', () => {
-  test('today it holds five entries, 0.53.0, 0.54.0, 0.61.0, 0.63.0 and 0.64.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
-    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL]);
+  test('today it holds six entries, 0.53.0, 0.54.0, 0.61.0, 0.63.0, 0.64.0 and 0.67.0, and a save is written as a crossing only when it was before an entry the running kernel has reached', () => {
+    expect(REPLAY_BREAKS).toEqual([SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL]);
     expect(crossesReplayBreak('0.52.0', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak('0.40.3', KERNEL_VERSION)).toBe(true);
     expect(crossesReplayBreak(undefined, KERNEL_VERSION)).toBe(true);

@@ -205,8 +205,8 @@ describe('session persistence', () => {
     expect('carry' in p.attrs).toBe(false);
     expect((p as { starter?: string }).starter).toBeUndefined();
     expect(restored.state.format).toBe(STATE_FORMAT);
-    // the old start carried the basket and the axe: the spots that lay them by the wake are spent
-    for (const id of ['core/bank-basket#0', 'core/bank-axe#0']) expect(restored.state.nodes[id]).toBeDefined();
+    // the old start carried the axe: the spot that lays it by the wake is spent
+    expect(restored.state.nodes['core/bank-axe#0']).toBeDefined();
   });
 
   test('a new world holds a 128-bit key of its own, and a debug seed widens as an old save does', () => {

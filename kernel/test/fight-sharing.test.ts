@@ -58,6 +58,12 @@ function developWorld(world: FightWorld): FightWorld {
     delete player.state.player.packs;
     // nor did the bag's grid layout (DECISIONS.md, 2026-12-09)
     delete player.state.player.layout;
+    // the basket left the game (kernel 0.67): the recorded account woke with one, wore it down by gathering and knew its two recipes
+    delete player.state.player.bag['core/walking-staff'];
+    player.state.player.bag['core/basket'] = 1;
+    player.state.player.wear['core/basket'] = 41;
+    player.state.player.journal = player.state.player.journal!.map((id) => (id === 'core/walking-staff' ? 'core/basket' : id)).sort();
+    player.state.player.recipes = [...player.state.player.recipes, 'core/fine-basket', 'core/reed-basket'].sort();
     // the first fire is open from the wake now (the bridge is whole), so it stands in the quests and the bridge task does not; the hashes were recorded the other way round
     delete player.state.player.quests['core/first-fire'];
     player.state.player.quests['core/fix-the-bridge'] = 'active';

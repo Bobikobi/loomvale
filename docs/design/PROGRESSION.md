@@ -470,7 +470,7 @@ a miss   = as built: inputs kept by craft_miss_keep_pct; the upgrade recipe's mi
 
 ### 5.4 Wear, mending, upgrading
 
-- Tools and weapons wear by uses (as tools do: basket 60, trowel 40, axe 50); armour and clothing never wear out (DECISIONS 2026-10-09; the post-apocalyptic RPG's condition bar is for the thing in the hand only).
+- Tools and weapons wear by uses (as tools do: trowel 40, axe 50); armour and clothing never wear out (DECISIONS 2026-10-09; the post-apocalyptic RPG's condition bar is for the thing in the hand only).
 - `mend` (Handcraft) and `edge_hold` (Smithing) move uses; a mend is a recipe whose input is the worn tool and whose output is the same tool with uses restored, under R9 (the output of an activity with inputs is never raised).
 - The upgrade recipe (CR-20) lifts a thing one tier and keeps it on a miss; `temper` makes the miss keep more. A `master` piece upgraded keeps its quality.
 - A worn effect may carry a minus inside its cap (decided 9.10, CR-21): plate's `quiet_wear` is negative and its `guard_pct` large; that is the race answer's "a weakness matched by an advantage" in a thing.

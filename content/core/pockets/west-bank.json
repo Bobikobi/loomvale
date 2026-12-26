@@ -14,12 +14,12 @@
     "pocket": 5,
     "pocket_grown": 7,
     "intro": [
-      "You wake in a clear patch of mist. A basket and an axe lie by the path.",
+      "You wake in a clear patch of mist. A walking staff and an axe lie by the path.",
       "Herbs grow thick on the bank by the bridge."
     ],
     "ground": [
       {
-        "item": "core/basket",
+        "item": "core/walking-staff",
         "qty": 1
       },
       {

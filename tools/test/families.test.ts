@@ -17,10 +17,15 @@ const rule = (x: Bundle, code: string) => checkFamilies(x, {}).filter((i) => i.m
 const handcraft = (x: Bundle) => Object.values(x.schools).find((s) => s.profession === 'core/handcraft')!;
 
 describe('the real content', () => {
-  test('passes F1 to F5 with no error; the one note is wear at tier 3, which holds one recipe', () => {
+  test('passes F1 to F5 with no error; the notes are the thin tiers and the one row that waits', () => {
     const issues = checkFamilies(b, {});
     expect(issues.filter((i) => i.level === 'error')).toEqual([]);
-    expect(issues.map((i) => i.message)).toEqual(['wear holds 1 recipe at tier 3, fewer than the 2 an open tier should (F5)']);
+    expect(issues.map((i) => i.message)).toEqual([
+      'wear holds 4 recipes at tier 2, more than 3 times the 1 of the smallest family of core/handcraft-school (F5): waiting for the flint axe (SYSTEMS_ALIGNMENT row 3.6)',
+      'tools holds 1 recipe at tier 2, fewer than the 2 an open tier should (F5)',
+      'tools holds 1 recipe at tier 3, fewer than the 2 an open tier should (F5)',
+      'wear holds 1 recipe at tier 3, fewer than the 2 an open tier should (F5)',
+    ]);
   });
 
   test('work and steps are read down the chain: the tier-1 hood is flakes, scrape and tan, thread and sewing', () => {
@@ -33,9 +38,9 @@ describe('the real content', () => {
     expect(medianX2([1, 2, 3, 10])).toBe(5);
   });
 
-  test('the table: wear holds 4 / 4 / 1 recipes by tier and tools 4 / 2 / 2, within the steps cap', () => {
+  test('the table: wear holds 4 / 4 / 1 recipes by tier and tools 4 / 1 / 1, within the steps cap', () => {
     const rows = familyRows(b).map((r) => `${r.family}${r.tier}:${r.pieces.length}`);
-    expect(rows).toEqual(['tools1:4', 'tools2:2', 'tools3:2', 'wear1:4', 'wear2:4', 'wear3:1']);
+    expect(rows).toEqual(['tools1:4', 'tools2:1', 'tools3:1', 'wear1:4', 'wear2:4', 'wear3:1']);
     for (const r of familyRows(b)) expect(Math.max(...r.steps)).toBeLessThanOrEqual(STEPS_MAX);
   });
 });
@@ -112,5 +117,41 @@ describe('each row refuses its break', () => {
     expect(hit).toHaveLength(1);
     expect(hit[0]!.message).toContain('wear holds 4 recipes at tier 1, more than 3 times the 1');
     expect(rule(x, 'F5').filter((i) => i.level === 'warning').length).toBeGreaterThan(0);
+  });
+
+  const tools2 = { profession: 'core/handcraft', family: 'tools', tier: 2, for: 'the flint axe' };
+  const errors = (issues: ReturnType<typeof checkFamilies>) => issues.filter((i) => i.level === 'error');
+
+  test('F5 waiting list: the named row turns its gap into a note', () => {
+    const issues = checkFamilies(b, {}, [tools2]);
+    expect(errors(issues)).toEqual([]);
+    expect(issues.filter((i) => i.level === 'warning' && i.message.endsWith('waiting for the flint axe'))).toHaveLength(1);
+  });
+
+  test('F5 waiting list: the same gap under another family, or with no row, is an error', () => {
+    for (const waiting of [[], [{ ...tools2, family: 'wear' }], [{ ...tools2, tier: 1 }]]) {
+      // a row that names a tier already filled is its own error (the stale row, below)
+      const hit = errors(checkFamilies(b, {}, waiting)).filter((i) => i.where !== 'families.waiting');
+      expect(hit).toHaveLength(1);
+      expect(hit[0]!.message).toContain('wear holds 4 recipes at tier 2, more than 3 times the 1');
+    }
+  });
+
+  test('F5 waiting list: the row forgives only what the missing work would mend', () => {
+    const x = copy();
+    const wear2 = familyRows(x).find((r) => r.family === 'wear' && r.tier === 2)!;
+    for (const n of [1, 2, 3]) x.recipes[`core/more-wear-${n}`] = structuredClone(x.recipes[wear2.pieces[0]!]!);
+    const hit = errors(checkFamilies(x, {}, [tools2]));
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain('wear holds 7 recipes at tier 2');
+  });
+
+  test('F5 waiting list: a row left behind once the tier holds two recipes is an error', () => {
+    const x = copy();
+    const tier2 = familyRows(x).find((r) => r.family === 'tools' && r.tier === 2)!;
+    x.recipes['core/second-tool'] = structuredClone(x.recipes[tier2.pieces[0]!]!);
+    const hit = errors(checkFamilies(x, {}, [tools2]));
+    expect(hit).toHaveLength(1);
+    expect(hit[0]!.message).toContain('take its row off F5_WAITING');
   });
 });

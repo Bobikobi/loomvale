@@ -278,10 +278,6 @@
               "kind": {
                 "anyOf": [
                   {
-                    "const": "basket",
-                    "type": "string"
-                  },
-                  {
                     "const": "trowel",
                     "type": "string"
                   },
@@ -1127,10 +1123,6 @@
                     },
                     "tool": {
                       "anyOf": [
-                        {
-                          "const": "basket",
-                          "type": "string"
-                        },
                         {
                           "const": "trowel",
                           "type": "string"

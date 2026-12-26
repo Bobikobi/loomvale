@@ -32,7 +32,7 @@
       ],
       "done": [
         "Whole. Buyers will walk a day for that. Ha - they will say I dug it.",
-        "A reed basket, not one I sell. It picks quicker than mine. Yours now."
+        "A satchel off my own shelf, and not for coin. Yours now."
       ],
       "variants": [
         {
@@ -77,7 +77,7 @@
       "rep": 20,
       "items": [
         {
-          "item": "core/reed-basket",
+          "item": "core/satchel",
           "qty": 1
         }
       ]

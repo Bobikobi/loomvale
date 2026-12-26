@@ -206,20 +206,6 @@
         "frames": 2,
         "scale": 1.37
       },
-      "items/basket": {
-        "file": "items/basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "wood",
-          "bark"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/rich-items.json",
-          "manifest": "tools/kit-gen/rich-wave.manifest.jsonl:3"
-        }
-      },
       "items/berry": {
         "file": "items/berry.png",
         "w": 64,
@@ -13020,20 +13006,6 @@
         "source": {
           "spec": "tools/kit-gen/item-pictures-w5.json",
           "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:34"
-        }
-      },
-      "items/fine-basket": {
-        "file": "items/fine-basket.png",
-        "w": 64,
-        "h": 64,
-        "density": 4,
-        "ramps": [
-          "linen",
-          "wood"
-        ],
-        "source": {
-          "spec": "tools/kit-gen/item-pictures-w5.json",
-          "manifest": "tools/kit-gen/item-pictures.manifest.jsonl:35"
         }
       },
       "items/bellberry-broth": {

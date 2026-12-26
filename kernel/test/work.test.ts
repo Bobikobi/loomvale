@@ -31,9 +31,9 @@ describe('what a node or a spot plays', () => {
     expect(resourceKind({ tool: 'pick', work: 'mine' })).toBe('mine');
     expect(resourceKind({ work: 'mine' })).toBe('mine');
     expect(resourceKind({ tool: 'hammer', work: 'mine' })).toBe('pick');
-    expect(resourceKind({ tool: 'basket' })).toBe('pick');
+    expect(resourceKind({ tool: 'staff' })).toBe('pick');
     expect(resourceKind({})).toBe('pick');
-    expect(treasureKind({ tool: 'basket' })).toBe('pick');
+    expect(treasureKind({ tool: 'staff' })).toBe('pick');
   });
 });
 

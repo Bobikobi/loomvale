@@ -8,7 +8,7 @@ import type { ResourceDef, TreasureDef } from './bundle';
 
 export type WorkKind = 'fell' | 'dig' | 'mine' | 'fish' | 'pick';
 
-/** The tool that sets what the work is called; no tool, or one that is only carried (the basket), is picking. */
+/** The tool that sets what the work is called; no tool, or one that is only worn (a staff), is picking. */
 const BY_TOOL: Readonly<Record<string, WorkKind>> = { axe: 'fell', trowel: 'dig', pick: 'mine', rod: 'fish' };
 
 /** What a resource node asks for: a tree is felled, a mined stone quarried, a river fished, anything else picked. */
@@ -17,7 +17,7 @@ export function resourceKind(r: Pick<ResourceDef, 'tool' | 'work'>): WorkKind {
   return (r.tool === undefined ? undefined : BY_TOOL[r.tool]) ?? 'pick';
 }
 
-/** What a treasure asks for: a dig with a trowel; a find picked up by hand, or with a basket, is picking. */
+/** What a treasure asks for: a dig with a trowel; a find picked up by hand is picking. */
 export function treasureKind(t: Pick<TreasureDef, 'tool'>): WorkKind {
   return t.tool === 'trowel' ? 'dig' : 'pick';
 }
