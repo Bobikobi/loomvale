@@ -17,7 +17,7 @@ import { ART_PX } from './walking';
  * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night. `through`: the share of the halo that shows through a tree's leaves,
  * whole up to `full` and gone `leaves` tiles past it.
  */
-export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5, lift: 0.5 } as const;
+export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5 } as const;
 
 /** frames before the first halo is laid: the waking's own frames are full */
 const WAKING = 30;
@@ -26,8 +26,8 @@ const WAKING = 30;
 const ASK = 500;
 
 /**
- * Where the halo lies from `HALO.lift` of the night on: over the pool of her light, which lifts whatever lies under it far enough to make every ink read yellow, and under the
- * painted fog. It stands over the trees there too, so a thing a tree hides is given its share of the halo and no more.
+ * Where the halo lies by night: over the pool of her light, which lifts whatever lies under it far enough to make every ink read yellow, and under the painted fog. It stands
+ * over the trees there too, so a thing a tree hides is given its share of the halo and no more, and a wall or a stone none.
  */
 const OVER_NIGHT = NIGHT_LAYERS.pool + 0.45;
 
@@ -100,6 +100,16 @@ export function coverPoints(x: number, y: number, w: number, h: number): [number
   return [-0.25, 0, 0.25].flatMap((down) => [-0.3, -0.15, 0, 0.15, 0.3].map((across): [number, number] => [x + across * w, y + down * h]));
 }
 
+/**
+ * How much of the halo of an open thing is drawn over the night's pool, the rest under it: by the night's own course, and none for a thing just behind her, where it would be drawn
+ * across her body. Smooth in both, so a halo never jumps as she walks past.
+ */
+export function liftShare(thing: Spot, her: Spot, night: number): number {
+  const north = her.y - thing.y;
+  const behind = (1 - smooth(0.45, 0.75, Math.abs(thing.x - her.x))) * smooth(0, 0.3, north) * (1 - smooth(1.5, 1.8, north));
+  return smooth(0.25, 0.75, night) * (1 - behind);
+}
+
 /** How much of the halo shows, 0 to 1: nearness, times what she can see of the thing through the mist and in the dark. */
 export function haloStrength(thing: Spot, her: Spot, sky: HaloSky, reach?: Spot): number {
   const dx = thing.x - her.x;
@@ -166,7 +176,7 @@ interface Layer {
 interface Shown {
   /** under the thing */
   under: Layer;
-  /** over the tree that hides the thing, made when one first does */
+  /** over the tree that hides the thing, or over the night's pool; made when one is first needed */
   over?: Layer;
   /** what hides it, by the last ask */
   cover?: Cover;
@@ -206,20 +216,20 @@ export class GroundHalos {
       if (!entry) continue;
       entry.frame = this.frames;
       const far = howFar(at, her, reach);
-      // a thing just behind her is under her body: a halo lifted over it would be drawn across her
-      const behindHer = at.y < her.y && her.y - at.y < 1.5 && Math.abs(at.x - her.x) < 0.6;
-      const lifted = sky.night >= HALO.lift && !behindHer;
-      // lifted, the halo lies over whatever stands on the land, so what hides its thing is asked for as far as the halo shows at all
-      if (!asked && sky.cover && strength > 0 && far <= (lifted ? HALO.gone : HALO.full + HALO.leaves) && sky.now - entry.asked >= ASK) {
+      // over the pool the halo lies over whatever stands on the land, so what hides its thing is asked for as far as the halo shows at all
+      const up = liftShare(at, her, sky.night);
+      if (!asked && sky.cover && strength > 0 && far <= (up > 0 ? HALO.gone : HALO.full + HALO.leaves) && sky.now - entry.asked >= ASK) {
         asked = true;
         this.ask(entry, image, sky);
       }
       const full = strength * image.alpha * HALO.alpha;
-      const through = entry.cover?.leaves ? full * throughShare(far) : 0;
-      // and it waits, lifted, for its first answer
-      const open = sky.cover && entry.asked < 0 ? 0 : entry.cover ? through : full;
-      this.show(entry.under, lifted ? open : full, image, lifted ? OVER_NIGHT : image.depth - 0.05);
-      if (entry.over) this.show(entry.over, lifted ? 0 : through, image, (entry.cover?.depth ?? 0) + 0.01);
+      const cover = entry.cover;
+      // it is lifted only once it has been asked about; a hidden thing keeps its own halo under what hides it
+      const lift = cover || (sky.cover && entry.asked < 0) ? 0 : up;
+      const top = cover ? (cover.leaves ? full * throughShare(far) : 0) : full * lift;
+      this.show(entry.under, full * (1 - lift), image, image.depth - 0.05);
+      if (top > 0) entry.over ??= this.layer(image, entry.key, entry.ink);
+      if (entry.over) this.show(entry.over, top, image, cover && up < 0.5 ? cover.depth + 0.01 : OVER_NIGHT);
     }
     for (const [image, entry] of this.shown) {
       if (entry.frame === this.frames) continue;
@@ -237,8 +247,6 @@ export class GroundHalos {
   private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);
-    if (!entry.cover?.leaves) return;
-    entry.over ??= this.layer(image, entry.key, entry.ink);
   }
 
   /** Sets a layer only when its strength has moved by a step that can be seen. */

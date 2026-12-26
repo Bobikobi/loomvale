@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { GroundHalos, HALO, coverPoints, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
+const { GroundHalos, HALO, coverPoints, liftShare, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 
 const N = 31;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
@@ -138,53 +138,62 @@ describe('the second halo over a tree', () => {
     run(30);
     expect(over().every((a) => a > 0)).toBe(true);
     expect(made.length).toBe(4);
-    // by night the halo itself lies over her light's pool, and a hidden thing gets the share alone there
+    // by night a hidden thing's share moves over her light's pool; an open thing's whole halo does
     const night = (frames: number): void => {
       for (let i = 0; i < frames; i++) halos.frame(things, her, { ...sky(1, 1), now: (now += 20), cover: () => tree });
     };
     night(1);
-    expect(made[0]!.depth).toBeGreaterThan(9600);
-    expect(made[0]!.depth).toBeLessThan(9600.5);
-    expect(made[0]!.alpha).toBeCloseTo(HALO.alpha * HALO.through, 1);
-    expect(over()).toEqual([0, 0]);
+    expect(made[1]!.depth).toBeGreaterThan(9600);
+    expect(made[1]!.depth).toBeLessThan(9600.5);
+    expect(made[1]!.alpha).toBeCloseTo(HALO.alpha * HALO.through, 1);
     tree = undefined;
     night(30);
-    expect(made[0]!.alpha).toBeCloseTo(HALO.alpha, 1);
+    expect([made[0]!.alpha, made[1]!.depth > 9600]).toEqual([0, true]);
+    expect(made[1]!.alpha).toBeCloseTo(HALO.alpha, 1);
     run(1);
-    expect(made[0]!.depth).toBeCloseTo(2.95, 5);
-    // a wall or a stone lets nothing through, by day or lifted
+    expect([made[0]!.alpha > 0, made[1]!.alpha]).toEqual([true, 0]);
+    // a wall or a stone lets nothing through, by day or by night
     tree = { depth: 40, leaves: false };
     run(60);
     expect(over()).toEqual([0, 0]);
     night(1);
-    expect(made[0]!.alpha).toBe(0);
+    expect(over()).toEqual([0, 0]);
     vi.unstubAllGlobals();
   });
 
-  test('lifted, a halo waits for its first answer, and a thing just behind her is not lifted', () => {
+  test('by night a halo stays under the pool until it has been asked about', () => {
     vi.stubGlobal('document', { documentElement: {} });
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
     const made: ReturnType<typeof picture>[] = [];
     const scene = { textures: { exists: () => true }, add: { image: () => (made.push(picture(0, 0)), made.at(-1)!) } };
     const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
-    const thing = (x: number, y: number) => {
-      const image = picture(x * 16, y * 16);
+    // two tiles and more off by day, a thing is laid and not asked about
+    const two = [her.x + 2.2, her.x - 2.2].map((x) => {
+      const image = picture(x * 16, her.y * 16);
       image.alpha = 1;
       return { image: image as unknown as Parameters<typeof halos.frame>[0][number]['image'] };
-    };
-    // two tiles and more off by day, a thing is laid and not asked about
-    const two = [thing(her.x + 2.2, her.y), thing(her.x - 2.2, her.y)];
+    });
     let now = 0;
-    const run = (things: typeof two, night: number): void => halos.frame(things, her, { ...sky(night, 1), now: (now += 20), cover: () => undefined });
-    for (let i = 0; i < 33; i++) run(two, 0);
-    run(two, 1);
-    // by night one is asked a frame: the other stays dark until its turn
-    expect([made[0]!.alpha > 0, made[1]!.alpha]).toEqual([true, 0]);
-    run(two, 1);
-    expect(made[1]!.alpha).toBeGreaterThan(0);
-    const behind = [thing(her.x, her.y - 1)];
-    run(behind, 1);
-    expect(made.at(-1)!.depth).toBeCloseTo(2.95, 5);
+    const run = (night: number): void => halos.frame(two, her, { ...sky(night, 1), now: (now += 20), cover: () => undefined });
+    for (let i = 0; i < 33; i++) run(0);
+    run(1);
+    // one is asked a frame: the other stays where it was until its turn
+    expect(made).toHaveLength(3);
+    run(1);
+    expect(made).toHaveLength(4);
     vi.unstubAllGlobals();
+  });
+
+  test('walking past a thing by night, the halo passes over and under without a jump', () => {
+    let last = liftShare({ x: her.x - 1.5, y: her.y - 0.6 }, her, 1);
+    let least = last;
+    for (let dx = -1.5; dx <= 1.5; dx += 0.05) {
+      const now = liftShare({ x: her.x + dx, y: her.y - 0.6 }, her, 1);
+      expect(Math.abs(now - last)).toBeLessThan(0.3);
+      least = Math.min(least, (last = now));
+    }
+    expect([least, last]).toEqual([0, 1]);
+    expect(liftShare({ x: her.x, y: her.y + 1 }, her, 1)).toBe(1);
+    expect(liftShare({ x: her.x + 1, y: her.y }, her, 0)).toBe(0);
   });
 });
