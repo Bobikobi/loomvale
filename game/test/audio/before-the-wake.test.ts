@@ -27,7 +27,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** An audio context that runs, as after the first tap on the title, past the 8 s in which no rain is asked for. */
+/** The audio's own seconds: past the 8 s in which no rain is asked for, and going on with the frames, since a fire is asked for after 8 s of being heard. */
+const clock = { now: 20 };
+
+/** An audio context that runs, as after the first tap on the title. */
 function running(): unknown {
   const param = () => new Proxy({ value: 0 }, { get: (t, k) => (k === 'value' ? t.value : () => undefined) });
   const node = (): unknown => {
@@ -38,7 +41,7 @@ function running(): unknown {
     return new Proxy(calls, { get: (t, k) => (k in t ? t[k as string] : (params.get(k) ?? params.set(k, param()).get(k))) });
   };
   const base: Record<string, unknown> = {
-    state: 'running', currentTime: 20, sampleRate: 100, destination: node(),
+    state: 'running', get currentTime() { return clock.now; }, sampleRate: 100, destination: node(),
     createBuffer: (_channels: number, length: number) => ({ length, duration: length / 100, getChannelData: () => new Float32Array(length) }),
     decodeAudioData: () => new Promise(() => undefined), addEventListener: () => undefined, removeEventListener: () => undefined, resume: () => Promise.resolve(), suspend: () => Promise.resolve(),
   };
@@ -69,6 +72,7 @@ test('no recording is asked for before the wake, and the fire, the rain and the 
   const frames = () => {
     for (let i = 0; i < 30; i += 1) {
       own.refreshIn = 0;
+      clock.now += 0.5;
       world.update(i * 16, 16);
     }
   };
