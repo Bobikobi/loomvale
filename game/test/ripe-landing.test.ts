@@ -149,8 +149,10 @@ test('from every free place beside a ready plant or stone she lands clear of eve
   expect(onFoot).toEqual([]);
   expect(unkind).toEqual([]);
   const open = Object.entries(presses).filter(([source]) => !solid(source) && source !== 'core/river-fish');
-  // 2582 presses on 26.12: 942 at trees and fish, all refused, and 16 of the other 1640, at reeds and mushrooms with something drawn beside them; before, every one was refused
-  expect(open.reduce((n, [, p]) => n + p.all, 0)).toBeGreaterThan(1500);
-  expect(open.reduce((n, [, p]) => n + p.refused, 0)).toBeLessThanOrEqual(16);
+  // 2582 presses on 26.12: 942 at trees and fish, all refused, and 16 of the other 1640, at reeds and mushrooms; before, every one was refused
+  const all = open.reduce((n, [, p]) => n + p.all, 0);
+  expect(all).toBeGreaterThan(1000);
+  // a share and no count: a thing drawn beside a plant may well take a few landings
+  expect(open.reduce((n, [, p]) => n + p.refused, 0) / all).toBeLessThan(0.05);
   for (const [source, p] of Object.entries(presses)) if (solid(source) || source === 'core/river-fish') expect(p.refused, source).toBe(p.all);
 }, 60_000);

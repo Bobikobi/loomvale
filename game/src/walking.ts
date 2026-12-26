@@ -86,7 +86,7 @@ export function throwAim(b: Bundle, s: Pick<GameSession, 'pos' | 'facing'>, look
  * `jumpRule` (the very function `step` and G71's walk read), so the client never aims at a landing the kernel refuses by shape;
  * breath and the rest are the kernel's to answer. Undefined when there is nothing to land on.
  * With `kitFeet` a ready node does not close its tile, as in `canEnter`: the kernel lets a jump land there.
- * Where on the tile she comes down, clear of the painted land's drawn lines and of every foot, is `hopLanding`'s (flight.ts).
+ * Where on the tile she comes down, clear of the painted land's drawn lines, is `hopLanding`'s (flight.ts).
  */
 export function jumpTarget(
   b: Bundle,
