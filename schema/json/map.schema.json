@@ -2137,6 +2137,64 @@
             }
           }
         },
+        "moved_people": {
+          "maxItems": 100,
+          "description": "Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "npc",
+              "x",
+              "y",
+              "last_content"
+            ],
+            "properties": {
+              "npc": {
+                "pattern": "^[a-z0-9_-]+/[a-z0-9_-]+$",
+                "maxLength": 80,
+                "description": "The id of the character, e.g. \"core/trader\".",
+                "type": "string"
+              },
+              "x": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "y": {
+                "minimum": 0,
+                "maximum": 1023,
+                "type": "integer"
+              },
+              "door": {
+                "description": "The tile the door of their home stood on then, when it moved too.",
+                "type": "array",
+                "items": [
+                  {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  },
+                  {
+                    "minimum": 0,
+                    "maximum": 1023,
+                    "type": "integer"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "last_content": {
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The last release whose map had the character on this tile, e.g. \"0.1.22\". Display only: the kernel never reads it.",
+                "type": "string"
+              }
+            }
+          }
+        },
         "moved_stones": {
           "maxItems": 100,
           "description": "Tiles a loose stone of `stones.spots` lay on before its spot moved: a logged `lift` on one of them takes the stone of that spot, so an opening or an account that lifted it there still replays. A live lift there finds nothing. A spot that moves twice has a row for each tile.",
