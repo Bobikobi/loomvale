@@ -42,12 +42,12 @@ describe('the strength', () => {
     expect(haloStrength(at(3.5), her, sky())).toBe(0);
   });
 
-  test('in the mist there is none, though she is inside two tiles of it', () => {
+  test('the mist takes it away: north of her, where the clear round her is shortest, it is all but gone inside two tiles', () => {
     expect(mistSeen(1, 0)).toBe(1);
-    // north of her the mist's hole is shorter
-    expect(haloStrength(at(0, -1.9), her, sky(0, 0, true))).toBe(0);
-    expect(haloStrength(at(1.9), her, sky(0, 0, true))).toBeGreaterThan(0);
-    expect(haloStrength(at(0, -1.9), her, sky())).toBeGreaterThan(0);
+    expect(mistSeen(0, -2.1)).toBe(0);
+    expect(haloStrength(at(0, -1.9), her, sky(0, 0, true))).toBeLessThan(0.2);
+    expect(haloStrength(at(1.9), her, sky(0, 0, true))).toBeGreaterThan(0.5);
+    expect(haloStrength(at(0, -1.9), her, sky())).toBeGreaterThan(0.7);
   });
 
   test('in the dark outside her light there is none, and in it there is', () => {

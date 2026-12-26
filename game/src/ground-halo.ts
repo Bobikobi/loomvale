@@ -16,6 +16,9 @@ import { ART_PX } from './walking';
  */
 export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25 } as const;
 
+/** frames before the first picture is baked: the waking's own frames are full */
+const WAKING = 30;
+
 /** screen px a world px at the painted zoom: the halo's texel is one screen px */
 const PX = (PAINTED_SCREEN_PX_PER_ART_PX * ART_PX) / T;
 
@@ -80,32 +83,42 @@ export function haloStrength(thing: Spot, her: Spot, sky: HaloSky, reach?: Spot)
  */
 export function haloBand(solid: Uint8Array, w: number, h: number, wide: number): Uint8ClampedArray {
   const far = w + h;
-  const dist = Float32Array.from(solid, (on) => (on ? 0 : far));
-  const step = (k: number, x: number, y: number, cost: number): void => {
-    if (x >= 0 && y >= 0 && x < w && y < h) dist[k] = Math.min(dist[k]!, dist[y * w + x]! + cost);
-  };
+  const dist = new Float32Array(solid.length);
+  for (let k = 0; k < dist.length; k++) dist[k] = solid[k] ? 0 : far;
+  // plain loops, no call a texel: the bake happens while the game runs
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const k = y * w + x;
-      step(k, x - 1, y, 1);
-      step(k, x, y - 1, 1);
-      step(k, x - 1, y - 1, Math.SQRT2);
-      step(k, x + 1, y - 1, Math.SQRT2);
+      let d = dist[k]!;
+      if (d === 0) continue;
+      if (x > 0 && dist[k - 1]! + 1 < d) d = dist[k - 1]! + 1;
+      if (y > 0) {
+        if (dist[k - w]! + 1 < d) d = dist[k - w]! + 1;
+        if (x > 0 && dist[k - w - 1]! + Math.SQRT2 < d) d = dist[k - w - 1]! + Math.SQRT2;
+        if (x < w - 1 && dist[k - w + 1]! + Math.SQRT2 < d) d = dist[k - w + 1]! + Math.SQRT2;
+      }
+      dist[k] = d;
     }
   }
   for (let y = h - 1; y >= 0; y--) {
     for (let x = w - 1; x >= 0; x--) {
       const k = y * w + x;
-      step(k, x + 1, y, 1);
-      step(k, x, y + 1, 1);
-      step(k, x + 1, y + 1, Math.SQRT2);
-      step(k, x - 1, y + 1, Math.SQRT2);
+      let d = dist[k]!;
+      if (d === 0) continue;
+      if (x < w - 1 && dist[k + 1]! + 1 < d) d = dist[k + 1]! + 1;
+      if (y < h - 1) {
+        if (dist[k + w]! + 1 < d) d = dist[k + w]! + 1;
+        if (x < w - 1 && dist[k + w + 1]! + Math.SQRT2 < d) d = dist[k + w + 1]! + Math.SQRT2;
+        if (x > 0 && dist[k + w - 1]! + Math.SQRT2 < d) d = dist[k + w - 1]! + Math.SQRT2;
+      }
+      dist[k] = d;
     }
   }
   const out = new Uint8ClampedArray(solid.length);
-  dist.forEach((d, k) => {
+  for (let k = 0; k < out.length; k++) {
+    const d = dist[k]!;
     out[k] = d <= 1 ? 255 : d > wide ? 0 : Math.round(255 * ((wide + 1 - d) / wide) ** 1.5);
-  });
+  }
   return out;
 }
 
@@ -137,7 +150,7 @@ export class GroundHalos {
       const { image } = thing;
       const strength = image.visible && image.alpha > 0 ? haloStrength({ x: image.x / T, y: image.y / T }, her, sky, thing.reach) : 0;
       let entry = this.shown.get(image);
-      if (!entry && strength > 0 && !this.baked) entry = this.lay(thing);
+      if (!entry && strength > 0 && !this.baked && this.frames > WAKING) entry = this.lay(thing);
       if (!entry) continue;
       entry.frame = this.frames;
       this.show(entry, Math.round(strength * image.alpha * HALO.alpha * 64) / 64, image);
@@ -193,7 +206,12 @@ export class GroundHalos {
     const pixels = ctx.getImageData(0, 0, bw, bh);
     const solid = new Uint8Array(bw * bh);
     for (let k = 0; k < solid.length; k++) solid[k] = pixels.data[k * 4 + 3]! >= 128 ? 1 : 0;
-    haloBand(solid, bw, bh, wide).forEach((a, k) => pixels.data.set([255, 255, 255, a], k * 4));
+    const band = haloBand(solid, bw, bh, wide);
+    for (let k = 0; k < band.length; k++) {
+      const to = k * 4;
+      pixels.data[to] = pixels.data[to + 1] = pixels.data[to + 2] = 255;
+      pixels.data[to + 3] = band[k]!;
+    }
     ctx.putImageData(pixels, 0, 0);
     this.scene.textures.addCanvas(key, canvas);
     return key;

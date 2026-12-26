@@ -5794,10 +5794,12 @@ export class WorldScene extends Phaser.Scene {
       const image = this.digs.get(tool.id);
       if (image?.getData('lain')) things.push({ image, rarity: this.b.items[tool.item]?.rarity });
     }
+    // the light she holds alone, listed once a frame and by night only
+    const held = this.night > 0 ? (this.pool?.lastLights.filter((l) => l.held) ?? []) : [];
     this.halos.frame(things, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, {
       night: this.night,
       mist: painted.mistOn,
-      levelAt: (x, y) => poolLevelAt(x, y, this.pool?.lastLights.filter((l) => l.held) ?? [], this.night, POOL_ART),
+      levelAt: (x, y) => poolLevelAt(x, y, held, this.night, POOL_ART),
     });
   }
 
