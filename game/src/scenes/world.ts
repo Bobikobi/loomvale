@@ -5565,7 +5565,9 @@ export class WorldScene extends Phaser.Scene {
     const animals = this.wild.heardNear(...at, wildReach);
     for (const { kind } of animals.near) {
       const { call, flee } = WILD_CARDS[kind]!;
-      sound.voicesNear(flee.voice, ...(call ? [call.voice] : []));
+      sound.voicesNear(flee.voice);
+      if (flee.alarm) sound.voicesNear(flee.alarm);
+      if (call) sound.voicesNear(call.voice);
     }
     const heard = this.wildCalls.look({ now: this.time.now / 1000, hour: minute / 60, at, ...animals, wolf: hunter < WOLF_NEAR });
     for (const { voice, row, tiles, dx } of heard) sound.voice(voice, row, { owner: 'world', tiles, dx });

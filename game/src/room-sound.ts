@@ -74,8 +74,11 @@ export function walkCycle(sprites: Readonly<Record<string, SpriteInfo>>, race: s
 
 /** Who sleeps in a room, and is heard only close by: the cat on the counter (its id in the room's sheet). */
 const CAT = 'sleeping_cat';
-/** One breath of its purr, ms; it purrs so many breaths, then lies still so long, ms. */
-export const PURR = { breath: 2_500, breaths: [8, 24], still: [30_000, 120_000] } as const;
+/**
+ * One stretch of its purr, ms; it purrs so many of them, then lies still so long, ms. The recording is a loop of two stretches, a take each: two takes always go in turn, and each fades in
+ * over the end of the one before it, so the purr runs on without a seam.
+ */
+export const PURR = { stretch: 2_050, stretches: [10, 30], still: [30_000, 120_000] } as const;
 
 /** Where the cat of a room lies, in room units; undefined in a room with none. */
 export function catAt(d: RoomSheet): { x: number; y: number } | undefined {
@@ -83,22 +86,23 @@ export function catAt(d: RoomSheet): { x: number; y: number } | undefined {
   return cat && { x: (cat.at[0] + cat.frame[2] / 2 - d.inside[0]) / d.px, y: (cat.at[1] + cat.frame[3] / 2 - d.inside[1]) / d.px };
 }
 
-/** When the cat purrs: a while, breath by breath, then still for a longer one, each at random. Every breath is heard from where the player stands then. */
+/** When the cat purrs: a while, stretch by stretch, then still for a longer one, each at random. Every stretch is heard from where the player stands then. */
 export class Purr {
   private left = 0;
   private next: number | undefined;
 
   constructor(private readonly draw: () => number = Math.random) {}
 
-  /** Whether a breath begins at `time`. */
+  /** Whether a stretch begins at `time`. */
   due(time: number): boolean {
     const within = ([least, most]: readonly [number, number]) => least + this.draw() * (most - least);
     // the look behind the fade is at 0 and is not counted; she may come in while it purrs or while it is still
     if (this.next === undefined) this.next = time + this.draw() * PURR.still[0];
     if (time < this.next) return false;
-    if (this.left <= 0) this.left = Math.round(within(PURR.breaths));
+    if (this.left <= 0) this.left = Math.round(within(PURR.stretches));
     this.left -= 1;
-    this.next = time + (this.left > 0 ? PURR.breath : within(PURR.still));
+    // from when it was due, not from the look that saw it: the looks' own beat would open the seams
+    this.next = this.left > 0 && time - this.next < PURR.stretch ? this.next + PURR.stretch : time + (this.left > 0 ? PURR.stretch : within(PURR.still));
     return true;
   }
 }

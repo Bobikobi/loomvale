@@ -68,7 +68,7 @@ const read = (file: string) => readFileSync(join(src, file), 'utf8');
 test('every bed, call and effect of the world has a row or a reason for none', () => {
   const place: Record<BedId | NatureVoice | WildVoice | 'woodpecker' | 'purr', DistanceId | keyof typeof NO_PLACE> = {
     fire: 'bigFire', stream: 'brook', prowl: 'prowl', ...BIRD_ROW, owl: 'owl', frog: 'frogs', insects: 'insects', leaves: 'leaves',
-    sparrow: 'sparrow', 'sparrow-lift': 'sparrow', crow: 'crow', 'crow-lift': 'wings', roe: 'roe', 'roe-run': 'landing', 'hare-run': 'hare', purr: 'purr',
+    sparrow: 'sparrow', 'sparrow-lift': 'sparrow', crow: 'crow', 'crow-lift': 'wings', roe: 'roe', 'roe-run': 'landing', 'hare-run': 'hare', 'hare-thump': 'hare', purr: 'purr',
   };
   for (const row of Object.values(place)) expect(row in DISTANCES || row in NO_PLACE, row).toBe(true);
   // and every row is some sound's: by its effect, or named where the sound is made

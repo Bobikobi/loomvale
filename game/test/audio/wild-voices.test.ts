@@ -75,13 +75,14 @@ describe('the drawn animals', () => {
   });
 
   test.each(KINDS)('%s that runs is heard once for all that go together, from the nearest, also from a wolf', (kind) => {
-    const { voice, row } = WILD_CARDS[kind]!.flee;
+    const { voice, row, alarm } = WILD_CARDS[kind]!.flee;
+    const each = [...(alarm ? [alarm] : []), voice];
     const flock = [animal(kind, 4), animal(kind, 2), animal(kind, 3)];
     // the flock goes within a second of its first
     const heard = listen(new WildCalls(seeded(1)), 3, 3, flock, true, (i) => (i < 3 ? [flock[i]!] : []));
-    expect(heard).toHaveLength(1);
+    expect(heard.map((s) => s.voice)).toEqual(each);
     const all = listen(new WildCalls(seeded(1)), 3, 3, flock, true, (i) => (i === 0 ? flock : []));
-    expect(all).toMatchObject([{ voice, row, tiles: 2, dx: 2 }]);
+    expect(all).toMatchObject(each.map((one) => ({ voice: one, row, tiles: 2, dx: 2 })));
   });
 
   test('a crow carries farther than a sparrow, and a roe farther than both', () => {

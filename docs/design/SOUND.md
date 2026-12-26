@@ -112,7 +112,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a tree coming down, a stone splitting | 5 | 30 | a tree or stone gives |
 | axe, pick, hammer | 4 | 24 | iron on wood or stone |
 | a wolf's growl and snarl | 4 | 24 | a warning, kept as was |
-| a roe's bark | 4 | 28 | one hoarse bark, an alarm |
+| a roe's fawn | 4 | 28 | a fawn, thin and shrill |
 | the owl | 4 | 26 | a hoot over quiet night |
 | a crow | 3 | 22 | a harsh, loud caw |
 | a woodpecker | 3 | 20 | a beak on hollow wood |
@@ -133,7 +133,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a fish rising | 1.5 | 7 | one plop in water |
 | the shop sign | 1.5 | 6 | a board on its hook |
 | the insects at noon | 1.5 | 6 | a hum in the grass |
-| a hare running | 1 | 6 | light paws in the grass |
+| a hare running | 1 | 6 | a thump, light paws |
 | a stone fire bowl | 1 | 5 | a flame, no logs |
 | steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
 | the cat in the shop | 1 | 3 | a small cat, asleep |
