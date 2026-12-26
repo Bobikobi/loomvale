@@ -64,7 +64,7 @@ function shadows(view = VIEW) {
       return { setFilter() {}, getContext: el.getContext, refresh: () => { sends.refresh++; } };
     },
   };
-  const image = { visible: true, alpha: 1, x: 120, y: 70, originX: 0.5, originY: 1, flipX: false, texture: { key: 'core/base-kit:creatures/sparrow_hop', get: () => frame('1'), has: () => false }, frame: frame('1'), getData: () => undefined };
+  const image = { visible: true, alpha: 1, x: 120, y: 70, originX: 0.5, originY: 1, displayWidth: W / DENSITY, displayHeight: H / DENSITY, flipX: false, texture: { key: 'core/base-kit:creatures/sparrow_hop', get: () => frame('1'), has: () => false }, frame: frame('1'), getData: () => undefined };
   const caster = { image, layer: 'standing', mode: 'moving', enabled: true, body: false, rest: 'standing' } as unknown as Caster;
   const plane = () => ({ key: 'p', tex: chain(), depth: 0, cells: [], used: 0, contact: chain(), painted: '', keys: [], liftKey: '', at: { x: 0, y: 0 } });
   const area = { x: 0, y: 0, right: 0, bottom: 0, setTo(x: number, y: number, w: number, h: number) { Object.assign(this, { x, y, right: x + w, bottom: y + h }); return this; } };
@@ -89,6 +89,16 @@ function shadows(view = VIEW) {
 }
 const body = (x: number, y: number): Box => ({ x: x - W / DENSITY / 2, y: y - H / DENSITY, w: W / DENSITY, h: H / DENSITY });
 
+/** a step a frame, world px: a running animal makes 1.3 at 60 frames a second, so this is six times its pace */
+const STEP = 8;
+/** walks in from well outside each of the view's four edges to its middle */
+const EDGES = (['left', 'right', 'top', 'bottom'] as const).map((edge) => {
+  const [cx, cy] = [VIEW.width / 2, VIEW.height / 2 + 8];
+  const from = { left: [-100, cy], right: [VIEW.width + 100, cy], top: [cx, -100], bottom: [cx, VIEW.height + 120] }[edge] as [number, number];
+  const n = Math.ceil(Math.hypot(cx - from[0], cy - from[1]) / STEP);
+  return { edge, at: Array.from({ length: n + 1 }, (_, i): [number, number] => [from[0] + ((cx - from[0]) * i) / n, from[1] + ((cy - from[1]) * i) / n]) };
+});
+
 describe('a new own shadow', () => {
   it('is made only while the sparrow or its shadow is in the view, at noon and at evening', () => {
     let made = 0, not = 0, shadowOnly = 0;
@@ -112,6 +122,44 @@ describe('a new own shadow', () => {
     }
     // the walk must hold all three cases
     expect(Math.min(made, not, shadowOnly)).toBeGreaterThan(0);
+  });
+
+  it('is made when only its shadow is in the view: a long evening shadow arrives before the body', () => {
+    let found = 0;
+    for (let x = -60; x <= 300; x += 10) for (let y = -60; y <= 210; y += 10) {
+      if (meets(body(x, y), 16)) continue;
+      const wide = shadows({ x: -1000, y: -1000, width: 3000, height: 3000 });
+      wide.at(1110, x, y);
+      if (!meets(wide.box(), 0)) continue;
+      const l = shadows();
+      l.at(1110, x, y);
+      expect(l.made, `${x},${y}`).toHaveLength(1);
+      expect(l.images[0]!.visible).toBe(true);
+      found++;
+    }
+    expect(found).toBeGreaterThan(0);
+  });
+
+  it('comes in from each edge at a run and is never late, at noon and at evening', () => {
+    for (const minute of [720, 1110]) for (const { edge, at } of EDGES) {
+      const l = shadows();
+      let seen = 0;
+      for (const [i, [x, y]] of at.entries()) {
+        // a new picture of the walk at every step, so each step in view owes a new shadow
+        l.image.frame = frame(String(1 + i / 100));
+        const wide = shadows({ x: -1000, y: -1000, width: 3000, height: 3000 });
+        wide.image.frame = l.image.frame;
+        wide.at(minute, x, y);
+        const before = l.made.length;
+        l.at(minute, x, y);
+        if (!meets(body(x, y), 0) && !meets(wide.box(), 0)) continue;
+        seen++;
+        expect(l.made.length, `${edge} at ${minute}, step ${i}`).toBe(before + 1);
+        expect(l.images[0]!.visible, `${edge} at ${minute}, step ${i}`).toBe(true);
+      }
+      expect(seen).toBeGreaterThan(2);
+      expect(l.made.length).toBeLessThan(at.length);
+    }
   });
 
   it('is made on the frame the sparrow comes in, and the one left behind is not shown', () => {
@@ -156,6 +204,25 @@ function masks() {
 }
 
 describe('a grass mask', () => {
+  it('comes in from each edge at a run and is never late', () => {
+    for (const { edge, at } of EDGES) {
+      const { p, near, sends } = masks();
+      let [seen, step] = [0, 0];
+      // grass that stands a px higher every other step, so each step in view owes the mask new rows
+      (p.blades as { creatureEdges(): unknown }).creatureEdges = () => [[near, { x0: -4000, tips: new Array(10000).fill((near.y - 3 - (step % 2)) * 4) }]];
+      for (const [i, [x, y]] of at.entries()) {
+        [near.x, near.y, step] = [x, y, i];
+        const before = sends.refresh;
+        p.stepCreatureCuts();
+        if (!meets({ x: x - 8, y: y - 16, w: 16, h: 16 }, 0)) continue;
+        seen++;
+        expect(sends.refresh, `${edge}, step ${i}`).toBe(before + 1);
+      }
+      expect(seen).toBeGreaterThan(2);
+      expect(sends.refresh).toBeLessThan(at.length);
+    }
+  });
+
   it('is not made while the animal is outside the view, and is made on the step it comes in', () => {
     const { p, far, sends } = masks();
     p.stepCreatureCuts();
