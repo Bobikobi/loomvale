@@ -50,7 +50,6 @@ const PAINTED_IN: readonly string[] = [
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
-  'ruin-post-nook': 'keeps whoever holds east on the road out of the corner behind the ring; stones are to stand on it',
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
 };
 /** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
@@ -58,7 +57,7 @@ const BARE_TILES: readonly string[] = [
   '8,1', '10,1', '17,1', '27,1', '39,1', '8,2', '10,2', '12,2', '14,2', '19,2', '20,2', '21,2', '22,2', '23,2', '27,2', '39,2',
   '8,3', '10,3', '26,3', '35,3', '9,4', '13,4', '26,4', '1,5', '7,5', '9,5', '14,5', '15,5', '16,5', '18,5', '19,5', '20,5',
   '21,5', '22,5', '24,5', '25,5', '14,6', '18,6', '10,7', '7,8', '9,8', '19,8', '23,8', '24,8', '28,8', '7,9', '9,9', '11,9',
-  '19,9', '20,9', '22,9', '25,9', '28,9', '30,9', '31,9', '32,9', '10,10', '13,10', '20,10', '21,10', '23,10', '24,10', '29,10', '30,10',
+  '19,9', '20,9', '22,9', '25,9', '28,9', '30,9', '31,9', '32,9', '10,10', '13,10', '20,10', '21,10', '29,10', '30,10',
   '30,11', '39,11', '26,12', '28,12', '31,12', '9,13', '17,13', '21,13', '22,13', '25,13', '28,13', '29,13', '30,13', '38,13', '9,14', '11,14',
   '24,14', '39,14', '2,15', '3,15', '11,15', '14,15', '30,15', '39,15', '2,16', '4,16', '12,16', '32,16', '37,16', '39,16', '3,17', '11,17',
   '30,17', '31,17', '35,17', '36,17', '2,18', '11,18', '17,18', '31,18', '33,18', '35,18', '3,19', '4,19', '10,19', '24,19', '26,19', '34,19',
@@ -80,6 +79,12 @@ scene.objects.forEach((o, i) => {
     if (px >= 0 && py >= 0 && px < scene.width && py < scene.height && alpha[(sy + y) * wide + sx + x]! > 127) drawn[py * scene.width + px] = 1;
   }
 });
+// the land's own stones laid again beside its trees (painted-woods.ts)
+const woods = painted<{ stones: { x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }>('woods');
+const stoneSheet = readPng(join(GAME, 'painted', 'valley-v1.woods.png'));
+for (const s of woods.stones) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+  if (stoneSheet.data[((s.sy + y) * stoneSheet.width + s.sx + x) * 4 + 3]! > 127) drawn[(Math.round(s.y - s.fy) + y) * scene.width + Math.round(s.x - s.fx) + x] = 1;
+}
 const walls = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-walls-alpha.json'), 'utf8')) as { runs: [x: number, y: number, n: number][] };
 for (const [x, y, n] of walls.runs) drawn.fill(1, y * scene.width + x, y * scene.width + x + n);
 const seenBy = (x: number, y: number): boolean => {
