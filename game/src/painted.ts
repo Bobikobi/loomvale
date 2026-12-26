@@ -27,7 +27,7 @@ import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { type CutSide, cutSidesOf, cutWindow, drawnBody } from './see-cut-side';
 import { boxReaches, pointBox } from './see-box';
-import { figurePoints, markStanding } from './see-marks';
+import { drawnShare, figurePoints, markStanding } from './see-marks';
 import { HiddenBody } from './see-hidden';
 import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
@@ -60,7 +60,7 @@ import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
-import { baseScale, feetBelow, standingRows, takesHour } from './kitart';
+import { baseScale, feetBelow, standingRows, standingTall, takesHour } from './kitart';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -1758,6 +1758,10 @@ export class PaintedMount {
   private figK = 0;
   /** her silhouette sampled every SEE_SAMPLE art px (the idle sheet's first frame facing down): [across from the frame's middle, up from the sole], art px as drawn */
   private figPts: [number, number][] = [];
+  /** the highest of them */
+  private figTop = 0;
+  /** the sheet she plays and how tall it draws her against them (figShare) */
+  private shareOf = { key: '', k: 1 };
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
   private readonly hidden = new HiddenBody();
   /** a frame's mask, read once a frame of a sheet and kept (painted-blades.ts) */
@@ -3598,11 +3602,12 @@ export class PaintedMount {
     if (this.seeThrough && this.hasAlpha()) {
       const [ox, oy] = this.origin;
       this.figScale(this.world.player);   // reads her silhouette points (figPts) the first time
+      const up = this.figShare(this.world.player);
       let n = 0;
       for (let k = 0; k < this.figPts.length; k++) {
         const [dx, dy] = this.figPts[k]!;
         const X = Math.floor((sx - ox) * ART + dx * flip);
-        const Y = Math.floor((foot - oy) * ART - dy);
+        const Y = Math.floor((foot - oy) * ART - dy * up);
         if (X < o.x0 || Y < o.y0 || X >= o.x0 + o.w || Y >= o.y0 + o.h || X < 0 || Y < 0 || X >= fl.w || Y >= fl.h) continue;
         if (fl.data[Y * fl.w + X]! > row && this.alphaAt(o, Y - o.y0, X - o.x0) > 0) {
           n++;
@@ -5497,6 +5502,7 @@ export class PaintedMount {
     // the figure's size and silhouette are the race's: read again for the session's race
     this.figK = 0;
     this.figPts.length = 0;
+    this.shareOf = { key: '', k: 1 };
     if (!this.link && !this.baseMode) {
       const start = this.firstFree();
       const at: [number, number] = [this.x0 + start[0], this.y0 + start[1]];
@@ -6401,6 +6407,7 @@ export class PaintedMount {
     if (f0) {
       this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
     }
+    this.figTop = this.figPts.reduce((a, q) => Math.max(a, q[1]), 0);
     for (const n of names) {
       const f = tex.get(n);
       let top = -1;
@@ -6417,6 +6424,14 @@ export class PaintedMount {
     }
     this.figK = rows.length ? (median(rows) * apf) / FIG_REF_ROWS : 1;
     return this.figK;
+  }
+
+  /** How tall the sheet she plays draws her against her points (see-marks.ts), by the rows of its standing frame, which feetBelow has read already: worked out when the sheet changes. */
+  private figShare(p: Phaser.GameObjects.Sprite): number {
+    this.figScale(p);   // reads her points the first time
+    const key = p.texture.key;
+    if (this.shareOf.key !== key) this.shareOf = { key, k: drawnShare(standingTall(key, p.texture) * ART, this.figTop) };
+    return this.shareOf.k;
   }
 
   /** The ground plate's pixels (read once), for the edge and the contact patch. */
@@ -6703,7 +6718,7 @@ export class PaintedMount {
     // her body: the points sampled on her drawn silhouette (figScale reads them with the scale), from her lowest drawn row up to the head
     const fk = this.figScale(p);
     const flip = p.flipX ? -1 : 1;
-    const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART);
+    const pts = figurePoints(this.figPts, sx, p.y + feetBelow(p), flip, ART, this.figShare(p));
     // the middle of the body, where the mask is deepest
     const mx = sx;
     const my = this.windowMiddle(p, false);
