@@ -2606,6 +2606,11 @@ export class PaintedMount {
     return ROOTED.has(this.spriteObj[i]?.kind ?? '');
   }
 
+  /** Grass, a tuft, a fern, a plant or a flower: the night's light lays none on it (pieceCasters). */
+  pieceIsGroundCover(i: number): boolean {
+    return GROUND_COVER.has(this.spriteObj[i]?.kind ?? '');
+  }
+
   pieceIsLamp(i: number): boolean {
     return drawsLight(this.emitters, this.pictureIds, i);
   }
