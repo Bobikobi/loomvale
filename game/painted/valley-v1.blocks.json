@@ -212,7 +212,7 @@
       "height": 20,
       "r": 8,
       "why": "The long wall with plinths (x1272-1487, y805-825).",
-      "pts": [[1272, 815], [1487, 815]]
+      "pts": [[1277, 815], [1487, 815]]
     },
     {
       "id": "ruin-col-1305",
@@ -268,9 +268,9 @@
       "id": "hall-e-wall",
       "kind": "ruin wall",
       "height": 22,
-      "r": 7,
+      "r": 11,
       "why": "East wall of the hall (x1730-1750, y723-823).",
-      "pts": [[1743, 725], [1743, 813]]
+      "pts": [[1741, 729], [1741, 809]]
     },
     {
       "id": "hall-niche",
@@ -294,7 +294,7 @@
       "height": 30,
       "r": 7,
       "why": "Column B of the hall.",
-      "pts": [[1651, 800], [1653, 800]]
+      "pts": [[1646, 800], [1658, 800]]
     },
     {
       "id": "hall-col-c",
