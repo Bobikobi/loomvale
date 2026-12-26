@@ -546,7 +546,7 @@ describe('the calm way: the walk is what she does by herself', () => {
     expect(c.roomWalk().gait).toBe('walk');
     key('keyup', 'ShiftLeft');
     expect(c.roomWalk()).toEqual({ input: [1, 0], gait: 'slow_walk' });
-    expect(c.easyGait()).toBe('slow_walk');
+    expect(c.doorGait()).toBe('slow_walk');
     // the stick fills the walk as it does outside, and the sneak toggle does not hold back a full push
     c.setSneak(true);
     c.setStick([0.5, 0]);
@@ -563,6 +563,27 @@ describe('the calm way: the walk is what she does by herself', () => {
     c.setWalkPace('brisk');
     c.setStick([0.5, 0]);
     expect(c.roomWalk()).toEqual({ input: [0.5, 0], gait: 'walk' });
+  });
+
+  test('through a door she goes at the pace of the room behind it, hurried when she came hurrying', () => {
+    const { c, key } = hands();
+    c.setWalkPace('calm');
+    key('keydown', 'ArrowUp');
+    expect(c.doorGait()).toBe('slow_walk');
+    key('keydown', 'ShiftLeft');
+    expect(c.doorGait()).toBe('walk');
+    key('keyup', 'ShiftLeft');
+    c.setStick([0, -1]);
+    c.ask();
+    expect(c.doorGait()).toBe('walk');
+    c.setStick(null);
+    c.ask();
+    // the brisk way, and a figure with no calm walk: the walk key's slow walk stays outside, as the room's walk does
+    c.setWalkPace('brisk');
+    key('keydown', `Key${WALK_TOGGLE_KEY}`);
+    expect(c.ask().gait).toBe('slow_walk');
+    expect(c.doorGait()).toBe('walk');
+    expect(c.roomWalk().gait).toBe('walk');
   });
 
   test('only a race with the slow walk drawn from every side has the calm walk', () => {

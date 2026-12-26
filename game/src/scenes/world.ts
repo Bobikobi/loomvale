@@ -8311,7 +8311,7 @@ export class WorldScene extends Phaser.Scene {
     const w = this.doorWalk!;
     if (w.total === undefined) {
       w.total = Math.abs(w.x - this.body.x) + Math.abs(w.y - this.body.y);
-      w.gait = app.controls.easyGait();
+      w.gait = app.controls.doorGait();
       const walk = (w.total * gaitStepMs(this.b, s.state, w.gait)) / ART_PX;
       w.rate = w.total / Math.max(walk, OPEN_MS + DOOR_BEAT_MS);
     }

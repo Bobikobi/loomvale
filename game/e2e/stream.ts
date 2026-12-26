@@ -130,7 +130,7 @@ async function main(): Promise<number> {
     }
     t0 = Date.now();
     // STREAM_PLAIN=1: the game without the painted land (the floor under first light: what the page costs before any of the land)
-    const query = process.env.STREAM_PLAIN === '1' ? '?debug&seed=7&frame=off' : `?debug&seed=7&frame=off&painted=${scene.id}&base=1&zoom=auto${process.env.STREAM_EXTRA ?? ''}`;
+    const query = process.env.STREAM_PLAIN === '1' ? '?debug&seed=7&frame=off&pace=brisk' : `?debug&seed=7&frame=off&painted=${scene.id}&base=1&zoom=auto&pace=brisk${process.env.STREAM_EXTRA ?? ''}`;
     const nav = page.send('Page.navigate', { url: `${url}${query}` });
     await nav;
     await page.waitFor(`!!document.querySelector('.title-screen button') || !!window.__fail`, 'the title screen', 300_000, false);

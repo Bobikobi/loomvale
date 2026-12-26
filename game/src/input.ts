@@ -266,10 +266,15 @@ export class Controls {
     return this.easyGait();
   }
 
-  /** Her walk with nothing asked but a direction: what the keys give, and what she walks through a door in. */
-  easyGait(): Gait {
+  /** The keys' walk with nothing asked but a direction. */
+  private easyGait(): Gait {
     if (this.calm) return 'slow_walk';
     return this.walkSwapped && !this.offersCalm ? 'slow_walk' : 'walk';
+  }
+
+  /** What she walks through a door in: the pace she goes at in the room behind it (`roomWalk`), hurried when she came hurrying. */
+  doorGait(): 'walk' | 'slow_walk' {
+    return this.calm && !this.shift && !this.running ? 'slow_walk' : 'walk';
   }
 
   /**
