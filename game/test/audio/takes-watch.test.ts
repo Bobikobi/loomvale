@@ -17,7 +17,7 @@ const ALL: Record<string, TakeSet> = { ...RECORDED, ...VOICES };
 
 /** Sounds that are one held note by nature, each with its reason. The name frees them of the two marks for a tone, and of no other. */
 const HELD: Readonly<Record<string, string>> = {
-  howl: 'a howl is one long note, near 1 kHz; the owner approved it by ear on 26.12',
+  howl: 'a howl is one long note, near 1 kHz: the second take reads as a hum at 999 Hz; the owner approved it by ear on 26.12',
   growl: 'a rolling growl is one low tone from its start to its end; the owner picked it by ear on 26.12',
 };
 
