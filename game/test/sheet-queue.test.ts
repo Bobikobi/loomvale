@@ -253,6 +253,21 @@ describe('what comes first', () => {
     expect(work).toBeGreaterThan(lastGait);
   });
 
+  it('the run, the jump and a blow she takes come before the other gaits: nobody presses a blow, so nothing else brings it forward', async () => {
+    const p = page();
+    scene(p, 'core/human').bind();
+    await p.run();
+    const order = p.asked.map((a) => keyOf(a.url));
+    const own = figureSheets(b, player('core/human'), '');
+    const verbOf = (key: string) => sprites[key]?.clip?.verb;
+    const seen = [...new Set(order.filter((k) => !own.includes(k)).map(verbOf))];
+    expect(seen.slice(0, 3)).toEqual(['run', 'jump', 'hit']);
+    // every view of the three is asked for before the next verb's first
+    const three = order.map((k, i) => (['run', 'jump', 'hit'].includes(verbOf(k) ?? '') ? i : -1)).filter((i) => i >= 0);
+    expect(three).toHaveLength(9);
+    expect(Math.max(...three)).toBe(own.length + 8);
+  });
+
   it('a sheet counts as out until its last band is laid', async () => {
     const p = page();
     scene(p, 'core/human').bind();
