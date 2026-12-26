@@ -3771,6 +3771,9 @@ export class WorldScene extends Phaser.Scene {
   /** the distance and pose length the walk pose on screen was chosen for (after a stop's correction), read by the bob so it stays in step with it */
   private poseNow: { walked: number; travel: number } | undefined;
 
+  /** the walk on screen: the art px of one round of its poses (two steps) and how far they run ahead of the distance walked. A footstep is heard by it (`hearSteps`) */
+  private strideNow: { cycle: number; ahead: number } | undefined;
+
   /** the walk pose last shown, for `holdPose` */
   private poseSeen: PoseSeen | undefined;
 
@@ -3967,6 +3970,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s) return;
     this.poseNow = undefined;
+    this.strideNow = undefined;
     if (this.gaitNow === 'still') this.poseSeen = undefined;
     if (this.carryFigure(true)) return;
     const k = this.playerFrame(s.facing, 'walk', this.look).key;
@@ -3988,11 +3992,15 @@ export class WorldScene extends Phaser.Scene {
           this.poseSeen = held.seen;
         } else this.poseSeen = undefined;
         if (found.poseTravel) this.poseNow = { walked, travel: found.poseTravel };
+        this.strideNow = { cycle: found.cycle, ahead: walked - this.body.walked };
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
     }
-    if (info?.stride) return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
+    if (info?.stride) {
+      this.strideNow = { cycle: (info.stride.travel_mpx * (info.frames - 1)) / 1000, ahead: 0 };
+      return this.faceFrame(undefined, poseFrame(this.body.walked, info.stride.travel_mpx / 1000, info.frames, this.paceMs));
+    }
     const walked = this.body.walked / ART_PX;
     this.faceFrame(strideFrame(walked % 1, Math.floor(walked), info?.frames ?? 1));
   }
@@ -5235,7 +5243,7 @@ export class WorldScene extends Phaser.Scene {
       this.paceX = (this.body.x - x) / delta;
       this.paceY = (this.body.y - y) / delta;
     }
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
+    const pressed = gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div);
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
@@ -5258,8 +5266,19 @@ export class WorldScene extends Phaser.Scene {
     this.gaitNow = this.body.moving ? gait : 'still';
     if (!this.body.moving && !was && !turned && !moved) return;
     this.drawBody();
-    if (this.body.moving) this.walkFrame();
-    else this.faceFrame();
+    if (!this.body.moving) return this.faceFrame();
+    const before = this.strideNow;
+    this.walkFrame();
+    this.hearSteps(s, { x, y, walked }, before, pressed, gait);
+  }
+
+  /** This frame's footsteps, each as the walk on screen sets a foot down: twice in one round of its poses, whatever the race, the gait and the view. An older sheet moves a leg a tile. */
+  private hearSteps(s: GameSession, from: { x: number; y: number; walked: number }, before: { cycle: number; ahead: number } | undefined, running: boolean, gait: Gait): void {
+    const { cycle, ahead } = this.strideNow ?? { cycle: 2 * ART_PX, ahead: 0 };
+    // the same walk goes on from the pose it showed; another sheet (a turn, another gait) is taken up where its own poses stand
+    const was = before?.cycle === cycle ? before.ahead : ahead;
+    const { x, y, walked } = this.body;
+    sound.footsteps(this.b, s.state.player.restored, { ...from, walked: from.walked + was }, { x, y, walked: walked + ahead }, ART_PX, running, { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 }, cycle);
   }
 
   /** The effects a batch of the kernel's events starts (effects.ts `spawnsOf`): a spark on a landed hit, a starburst on a critical blow. Motion only. */
@@ -7865,6 +7884,7 @@ export class WorldScene extends Phaser.Scene {
     if (moving && walk && cycle && poses > 0) {
       // one stride of the walk is one cycle of the carry, however many poses each has
       frame = poseFrame(this.body.walked, (walk.travel_mpx * (cycle - 1)) / poses / 1000, found.frames, this.paceMs);
+      this.strideNow = { cycle: (walk.travel_mpx * (cycle - 1)) / 1000, ahead: 0 };
     }
     this.showPlayer(found.key, frame, found.flip);
     return true;

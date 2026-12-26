@@ -100,7 +100,7 @@ export interface SoundApi {
   /** Prepares one reusable voice per placed board, when a scene builds or audio unlocks. */
   prepareSignCreaks(count: number): void;
   signCreak(board: number, gain: number, pan: number, cents: number): void;
-  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter): void;
+  footsteps(ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle?: number): void;
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
@@ -407,11 +407,11 @@ function signCreak(board: number, gain: number, pan: number, cents: number): voi
 }
 
 function footsteps(
-  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter,
+  ground: StepGround, restored: readonly string[], from: StepPosition, to: StepPosition, tilePx: number, running: boolean, body: StepEmitter, cycle = tilePx,
 ): void {
   if (to.walked <= from.walked || !context || context.state !== 'running' || isMuted || !graph) return;
   if (typeof document !== 'undefined' && document.hidden) return;
-  const contacts = footfallsBetween(from.walked, to.walked, tilePx);
+  const contacts = footfallsBetween(from.walked, to.walked, cycle);
   if (!contacts.length) return;
   // Each body has its own variation, derived from distance without keeping per-body audio state.
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
@@ -422,7 +422,7 @@ function footsteps(
     const y = Math.floor((from.y + (to.y - from.y) * along) / tilePx);
     const voice = stepVoiceAt(ground, restored, x, y);
     if (voice === 'none') continue;
-    const contact = Math.round(walked / (tilePx / 2));
+    const contact = Math.round(walked / (cycle / 2));
     playStep(context, graph.effects, voice, seed + contact, running, at, body);
     // A slow frame can deliver two contacts together. Give each its own onset.
     at += running ? 0.03 : 0.04;
