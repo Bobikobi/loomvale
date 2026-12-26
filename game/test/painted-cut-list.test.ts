@@ -96,7 +96,6 @@ const CUT: Record<string, Fate> = {
   'fx-wolf-seen': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'fx-wolf-eye': hidden('the name two of the drawn wolf\'s points are built from, no texture of its own'),
   'senses-glow': hidden(PIXEL_AIR),
-  'fx-pack-halo': hidden('switched off in the game (`setHalos` has no caller); it must be kept by hand the day it is switched on'),
   'fx-drift': hidden('a trial behind `?drift=sheet`'),
   'fx-frame': hidden('the classic dark frame; hold-levers.ts records that it reads zero on a painted land'),
   // hidden, and no ruling says so

@@ -1,0 +1,210 @@
+/**
+ * The halo of a thing that lies on the ground (the owner, 26.12; behind `?groundthings=` as lain.ts is): one soft band that hugs the thing's own outline, in the colour of its
+ * rarity (`--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
+ * covers or darkens the thing (a tree, a wall, a bank of mist, the night) does the same to it, and it is no lamp in the light map. One white picture a thing's picture and size,
+ * baked from its own silhouette when she first comes near (one a frame at most); the rarity is its tint alone.
+ */
+import type * as Phaser from 'phaser';
+import { T } from './config';
+import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
+import { MIST, MIST_CLEAR } from './mist-form';
+import { ART_PX } from './walking';
+
+/**
+ * `wide`: the band, art px. `alpha`: at the outline, at its strongest. `full` and `gone`: tiles from her, centre to centre; the key takes a thing from any of the eight tiles round
+ * her (1.41 at a corner). `seen`: the level of her own light's pool at which a thing is plainly seen at night.
+ */
+export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25 } as const;
+
+/** screen px a world px at the painted zoom: the halo's texel is one screen px */
+const PX = (PAINTED_SCREEN_PX_PER_ART_PX * ART_PX) / T;
+
+export interface Spot {
+  /** tiles; a tile's middle is at its number and a half */
+  x: number;
+  y: number;
+}
+
+/** A thing on the ground that may be marked. */
+export interface HaloThing {
+  image: Phaser.GameObjects.Image;
+  rarity?: string;
+  /** where the key takes it from, when that is not where it is drawn (a pack's tile) */
+  reach?: Spot;
+  /** it goes for good when taken (a pack's drop): its baked picture goes with the last of its kind */
+  passing?: boolean;
+}
+
+export interface HaloSky {
+  /** 0 by day, 1 at night */
+  night: number;
+  /** whether the valley's mist lies on this land */
+  mist: boolean;
+  /** how much the light she holds lights a point (world px), 0 to 1 */
+  levelAt(x: number, y: number): number;
+}
+
+const smooth = (from: number, to: number, v: number): number => {
+  const t = Math.max(0, Math.min(1, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** How near she is, `tiles` away: all of it where the key takes the thing, none from `gone` on. */
+export const nearness = (tiles: number): number => 1 - smooth(HALO.full, HALO.gone, tiles);
+
+/**
+ * How clear of the valley's mist a thing `dx`, `dy` tiles from her lies: the hole round her as the mist's own program measures it (mist-form.ts `away`), whole to `MIST_CLEAR` and
+ * none where the hole ends. A bank drifting over the thing covers the halo by being drawn over it, as it covers the thing.
+ */
+export function mistSeen(dx: number, dy: number): number {
+  const away = Math.hypot(dx, (dy - MIST.hole.middle / 64) * MIST.hole.tall);
+  return 1 - smooth(MIST_CLEAR, MIST.hole.to, away);
+}
+
+/** How much of the halo shows, 0 to 1: nearness, times what she can see of the thing through the mist and in the dark. */
+export function haloStrength(thing: Spot, her: Spot, sky: HaloSky, reach?: Spot): number {
+  const dx = thing.x - her.x;
+  const dy = thing.y - her.y;
+  const to = Math.hypot(dx, dy);
+  const near = nearness(reach ? Math.min(to, Math.hypot(reach.x - her.x, reach.y - her.y)) : to);
+  if (near === 0) return 0;
+  const clear = sky.mist ? mistSeen(dx, dy) : 1;
+  if (clear === 0) return 0;
+  const lit = sky.night > 0 ? 1 - sky.night + sky.night * smooth(0, HALO.seen, sky.levelAt(thing.x * T, thing.y * T)) : 1;
+  return near * clear * lit;
+}
+
+/**
+ * The band round a silhouette, alpha 0 to 255 a texel: whole on the thing and against its outline, falling to nothing `wide` texels out. Distances are a two-pass chamfer's
+ * (1 straight, the root of 2 across).
+ */
+export function haloBand(solid: Uint8Array, w: number, h: number, wide: number): Uint8ClampedArray {
+  const far = w + h;
+  const dist = Float32Array.from(solid, (on) => (on ? 0 : far));
+  const step = (k: number, x: number, y: number, cost: number): void => {
+    if (x >= 0 && y >= 0 && x < w && y < h) dist[k] = Math.min(dist[k]!, dist[y * w + x]! + cost);
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      step(k, x - 1, y, 1);
+      step(k, x, y - 1, 1);
+      step(k, x - 1, y - 1, Math.SQRT2);
+      step(k, x + 1, y - 1, Math.SQRT2);
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const k = y * w + x;
+      step(k, x + 1, y, 1);
+      step(k, x, y + 1, 1);
+      step(k, x + 1, y + 1, Math.SQRT2);
+      step(k, x - 1, y + 1, Math.SQRT2);
+    }
+  }
+  const out = new Uint8ClampedArray(solid.length);
+  dist.forEach((d, k) => {
+    out[k] = d <= 1 ? 255 : d > wide ? 0 : Math.round(255 * ((wide + 1 - d) / wide) ** 1.5);
+  });
+  return out;
+}
+
+interface Shown {
+  halo: Phaser.GameObjects.Image;
+  alpha: number;
+  frame: number;
+}
+
+export class GroundHalos {
+  private readonly shown = new Map<Phaser.GameObjects.Image, Shown>();
+  /** drops that wear each baked picture of a pack's thing */
+  private readonly worn = new Map<string, number>();
+  private readonly tints = new Map<string, number>();
+  private frames = 0;
+  private baked = false;
+
+  /** `forced`: a rarity every thing is marked as (the trial's stills alone) */
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly forced?: string,
+  ) {}
+
+  /** One frame: each thing's halo at its strength now; whatever is no longer listed goes out. */
+  frame(things: readonly HaloThing[], her: Spot, sky: HaloSky): void {
+    this.frames++;
+    this.baked = false;
+    for (const thing of things) {
+      const { image } = thing;
+      const strength = image.visible && image.alpha > 0 ? haloStrength({ x: image.x / T, y: image.y / T }, her, sky, thing.reach) : 0;
+      let entry = this.shown.get(image);
+      if (!entry && strength > 0 && !this.baked) entry = this.lay(thing);
+      if (!entry) continue;
+      entry.frame = this.frames;
+      this.show(entry, Math.round(strength * image.alpha * HALO.alpha * 64) / 64, image);
+    }
+    for (const [image, entry] of this.shown) if (entry.frame !== this.frames) this.show(entry, 0, image);
+  }
+
+  private show(entry: Shown, alpha: number, image: Phaser.GameObjects.Image): void {
+    if (alpha === entry.alpha) return;
+    entry.alpha = alpha;
+    entry.halo.setAlpha(alpha);
+    if (alpha > 0) entry.halo.setPosition(image.x, image.y).setRotation(image.rotation).setDepth(image.depth - 0.05);
+  }
+
+  private lay({ image, rarity, passing }: HaloThing): Shown | undefined {
+    const key = this.bake(image);
+    if (!key) return undefined;
+    const halo = this.scene.add.image(image.x, image.y, key).setScale(1 / PX).setTint(this.tint(this.forced ?? rarity ?? 'common')).setAlpha(0);
+    const entry = { halo, alpha: 0, frame: this.frames };
+    this.shown.set(image, entry);
+    if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
+    image.once('destroy', () => {
+      halo.destroy();
+      this.shown.delete(image);
+      if (!passing) return;
+      const left = this.worn.get(key)! - 1;
+      if (left > 0) this.worn.set(key, left);
+      else {
+        this.worn.delete(key);
+        this.scene.textures.remove(key);
+      }
+    });
+    return entry;
+  }
+
+  /** The white band round the picture as it is drawn, kept under a key of its picture and size. The key names no kit folder, so no light map and no cast is looked for. */
+  private bake(image: Phaser.GameObjects.Image): string | undefined {
+    const frame = image.frame;
+    const w = Math.round(image.displayWidth * PX);
+    const h = Math.round(image.displayHeight * PX);
+    const key = `halo:${`${image.texture.key}#${frame.name}`.replace(/[:/]/g, '.')}@${w}x${h}`;
+    if (this.scene.textures.exists(key)) return key;
+    this.baked = true;
+    const wide = HALO.wide * PAINTED_SCREEN_PX_PER_ART_PX;
+    const [bw, bh] = [w + 2 * (wide + 1), h + 2 * (wide + 1)];
+    const canvas = document.createElement('canvas');
+    canvas.width = bw;
+    canvas.height = bh;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, wide + 1, wide + 1, w, h);
+    const pixels = ctx.getImageData(0, 0, bw, bh);
+    const solid = new Uint8Array(bw * bh);
+    for (let k = 0; k < solid.length; k++) solid[k] = pixels.data[k * 4 + 3]! >= 128 ? 1 : 0;
+    haloBand(solid, bw, bh, wide).forEach((a, k) => pixels.data.set([255, 255, 255, a], k * 4));
+    ctx.putImageData(pixels, 0, 0);
+    this.scene.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  private tint(rarity: string): number {
+    let tint = this.tints.get(rarity);
+    if (tint === undefined) {
+      const colour = getComputedStyle(document.documentElement).getPropertyValue(`--ui-rarity-${rarity}`).trim();
+      this.tints.set(rarity, (tint = /^#[\da-f]{6}$/i.test(colour) ? Number.parseInt(colour.slice(1), 16) : 0xffffff));
+    }
+    return tint;
+  }
+}

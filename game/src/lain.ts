@@ -1,7 +1,7 @@
 /**
  * Trial, off by default (`?groundthings=a`; stills for the owner, 26.12): a start's own tool lies on the ground of a painted land as an object, with no star over it: the whole
  * picture (today its lowest 30% is cut off, as if half buried), a contact shade close under it, the cast shadow of the hour, and the grass round it pressed (painted-threads.ts
- * reads `pressed`). `lit`: the same, and the staff and the basket catch a torch that is near on their upper edge. Nothing is drawn anew: the pictures are the kit's own, turned
+ * reads `pressed`). `lit`: the same, and the staff catches a torch that is near on its upper edge. Each is marked by a halo when she is near (ground-halo.ts). Nothing is drawn anew: the pictures are the kit's own, turned
  * and laid at a real size beside the figure (object-sizes.ts: 28.6 art px a metre). Baked once a thing and kept.
  */
 import * as Phaser from 'phaser';
@@ -26,36 +26,32 @@ interface Pose {
   rest: Rest;
   /** art px a sheet px, where a find's size today (contact.ts GROUND_FIND) is not the one to lie at */
   factor?: number;
-  /** another picture of the kit in its place */
-  as?: string;
   /** a contact shade of its own, where the common one is hardly seen */
   shade?: typeof SHADE;
-  /** it catches a near torch on its upper edge (`lit`); `wall`: and down its side toward the torch, as a thing that stands up does */
-  edge?: true | 'wall';
+  /** it catches a near torch on its upper edge (`lit`) */
+  edge?: true;
 }
 
 /** the contact shade: its strongest alpha, its blur (art px) and how far south of the thing it lies (art px) */
 const SHADE: { alpha: number; sigma: number; down: number } = { alpha: 0.6, sigma: 1.5, down: 1 };
 const DEEP = { alpha: 0.85, sigma: 1.5, down: 2.5 };
-const SOFT = { alpha: 0.42, sigma: 2.4, down: 2 };
 
 /**
  * A walking staff of 1.5 m is 43 art px long (today 27). The axe keeps today's 28 (0.9 m is 26) and lies on its side, its haft 18 degrees off level, the blade toward the
  * viewer and the head to the east, out of the mist that lies over the west of its tile at the start.
- * The basket stands on its base, 18 wide as today, and wears the kit's woven basket: its own picture has a purple ring round it and reads as a barrel. The trowel (27 long, 0.3 m is
+ * The trowel (27 long, 0.3 m is
  * 9, at most 17) keeps the size it has in the hand.
  */
 const POSES: Readonly<Record<string, Pose>> = {
   'items/walking-staff': { tilt: FIND_LIES.tilt, rest: 'lying', factor: 0.5, edge: true },
   'items/axe': { tilt: 72, mirror: true, rest: 'lying', shade: DEEP },
   'items/trowel': { tilt: FIND_LIES.tilt, rest: 'lying' },
-  'items/basket': { tilt: 0, rest: 'standing', factor: 0.29, as: 'items/fine-basket', shade: SOFT, edge: 'wall' },
 };
 
 /** art px: how far round the thing the grass is pressed */
 const PRESSED = 3;
 /** The lit edge: its width in texels, its warm colour, its strongest alpha, and the tiles within which the torch is near (full, then gone). */
-const EDGE = { wide: 2, wall: 3, ink: [226, 134, 36], alpha: 0.85, near: 1.3, gone: 2 } as const;
+const EDGE = { wide: 2, ink: [226, 134, 36], alpha: 0.85, near: 1.3, gone: 2 } as const;
 
 /** The look a page's query asks for; undefined (develop's picture) for any other word. */
 export function lainOf(search: string): LainLook | undefined {
@@ -85,8 +81,8 @@ export function shadeOf(solid: Uint8Array, size: number, look = SHADE): Float32A
   return out;
 }
 
-/** The lit edge's alpha, 0 to 1 a texel: the uppermost `wide` texels of each of its columns, so neither its lower side nor the inside of a fork, full at the end the torch is on (-1 left, 1 right) and nothing at the far end. `wall`: also the outermost texels of its rows on the torch's side, full at the top and nothing at the base. */
-export function litEdge(solid: Uint8Array, size: number, side: -1 | 1, wall = false): Float32Array {
+/** The lit edge's alpha, 0 to 1 a texel: the uppermost `wide` texels of each of its columns, so neither its lower side nor the inside of a fork, full at the end the torch is on (-1 left, 1 right) and nothing at the far end. */
+export function litEdge(solid: Uint8Array, size: number, side: -1 | 1): Float32Array {
   const out = new Float32Array(solid.length);
   let [x0, x1] = [size, -1];
   solid.forEach((on, k) => {
@@ -97,19 +93,6 @@ export function litEdge(solid: Uint8Array, size: number, side: -1 | 1, wall = fa
     while (y < size && !solid[y * size + x]) y++;
     const to = x1 > x0 ? (x - x0) / (x1 - x0) : 1;
     for (let j = y; j < Math.min(size, y + EDGE.wide) && solid[j * size + x]; j++) out[j * size + x] = side > 0 ? to : 1 - to;
-  }
-  if (!wall) return out;
-  const [y0, y1] = [Math.floor(solid.indexOf(1) / size), Math.floor(solid.lastIndexOf(1) / size)];
-  for (let y = y0; y <= y1; y++) {
-    let x = side > 0 ? size - 1 : 0;
-    while (x >= 0 && x < size && !solid[y * size + x]) x -= side;
-    // only the side that faces the torch: past the middle a row's end is the top or the base, not the wall
-    if ((x - (x0 + x1) / 2) * side <= 0) continue;
-    const down = y1 > y0 ? 1 - (y - y0) / (y1 - y0) : 1;
-    for (let i = 0; i < EDGE.wall; i++) {
-      const k = y * size + x - side * i;
-      if (solid[k]) out[k] = Math.max(out[k]!, down * (1 - i / (EDGE.wall + 1)));
-    }
   }
   return out;
 }
@@ -133,11 +116,9 @@ export interface Lain {
 }
 
 /** The thing and its contact shade, or undefined where the look is not asked for, the thing has no pose here or its pixels cannot be read (then it lies as it does today). */
-export function layLain(scene: Phaser.Scene, x: number, y: number, own: string, depth: number): Lain | undefined {
+export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, depth: number): Lain | undefined {
   const look = app.painted ? lainOf(window.location.search) : undefined;
-  const pack = own.slice(0, own.indexOf(':') + 1);
-  const pose = POSES[own.slice(pack.length)];
-  const ref = pose?.as && scene.textures.exists(pack + pose.as) ? pack + pose.as : own;
+  const pose = POSES[ref.slice(ref.indexOf(':') + 1)];
   const sprites = app.bundle?.sprites as Record<string, { w: number; h: number; density: number }> | undefined;
   if (!look || !pose || !sprites?.[ref]) return undefined;
   const key = `lain:${ref}`;
@@ -190,7 +171,7 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, own: string, 
     if (look === 'lit' && pose.edge) {
       for (const side of [-1, 1] as const) {
         const warm = new Uint8ClampedArray(size * size * 4);
-        litEdge(solid, size, side, pose.edge === 'wall').forEach((a, k) => warm.set([...EDGE.ink, Math.round(a * 255)], k * 4));
+        litEdge(solid, size, side).forEach((a, k) => warm.set([...EDGE.ink, Math.round(a * 255)], k * 4));
         put(scene, `painted:lain-edge${side}-${ref}`, warm, size);
       }
     }

@@ -1284,6 +1284,10 @@ export class PaintedMount {
   private fogUnits = new Map<string, { unit: StreamUnitMeta; quad?: Phaser.GameObjects.Shader }>();
   /** the valley's mist (painted-mist.ts), in place of every fog program on a land that wears it; its trees of the kit looked at twice a second; `mistFed`: a land laid whole has given it its pieces */
   private mist?: PaintedMist;
+  /** whether the valley's mist lies on this land (mist-form.ts `mistOver`) */
+  get mistOn(): boolean {
+    return this.mist !== undefined;
+  }
   private mistFed = false;
   private mistKitAt = -Infinity;
   /** the kit's trees at every stage they can stand at: a stump grows into an oak again */

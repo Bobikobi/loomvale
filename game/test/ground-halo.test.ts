@@ -1,0 +1,64 @@
+/** The halo of a thing on the ground (src/ground-halo.ts): a band that hugs the outline, as strong as she is near and as far as she sees the thing. */
+import { describe, expect, test, vi } from 'vitest';
+
+vi.mock('phaser', () => ({}));
+const { HALO, haloBand, haloStrength, mistSeen, nearness } = await import('../src/ground-halo');
+
+const N = 31;
+const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
+/** her at the middle of tile 5,5 */
+const her = { x: 5.5, y: 5.5 };
+const at = (dx: number, dy = 0): { x: number; y: number } => ({ x: her.x + dx, y: her.y + dy });
+const sky = (night = 0, level = 0, mist = false) => ({ night, mist, levelAt: () => level });
+
+describe('the band', () => {
+  const band = haloBand(block(), N, N, 9);
+  const at15 = (x: number): number => band[15 * N + x]!;
+
+  test('it is strongest against the outline and falls to nothing at its far edge', () => {
+    expect(at15(18)).toBe(255);
+    for (let x = 19; x <= 26; x++) expect(at15(x)).toBeLessThan(at15(x - 1));
+    expect(at15(26)).toBeGreaterThan(0);
+    expect(at15(27)).toBe(0);
+  });
+
+  test('it follows the outline on every side and is no disc', () => {
+    expect([at15(8), band[8 * N + 15], band[22 * N + 15]]).toEqual([at15(22), at15(22), at15(22)]);
+    // past a corner it is farther, so weaker, than past a side at the same step
+    expect(band[22 * N + 22]!).toBeLessThan(at15(22));
+  });
+});
+
+describe('the strength', () => {
+  test('full where the key takes the thing, none from three tiles on, one falling curve between', () => {
+    expect([0, 1, Math.SQRT2].map(nearness)).toEqual([1, 1, 1]);
+    expect([HALO.gone, 4].map(nearness)).toEqual([0, 0]);
+    expect(nearness(2)).toBeGreaterThan(nearness(2.5));
+    expect(nearness(2.5)).toBeGreaterThan(0);
+  });
+
+  test('near by day it shows, far it does not', () => {
+    expect(haloStrength(at(1), her, sky())).toBe(1);
+    expect(haloStrength(at(3.5), her, sky())).toBe(0);
+  });
+
+  test('in the mist there is none, though she is inside two tiles of it', () => {
+    expect(mistSeen(1, 0)).toBe(1);
+    // north of her the mist's hole is shorter
+    expect(haloStrength(at(0, -1.9), her, sky(0, 0, true))).toBe(0);
+    expect(haloStrength(at(1.9), her, sky(0, 0, true))).toBeGreaterThan(0);
+    expect(haloStrength(at(0, -1.9), her, sky())).toBeGreaterThan(0);
+  });
+
+  test('in the dark outside her light there is none, and in it there is', () => {
+    expect(haloStrength(at(1), her, sky(1, 0))).toBe(0);
+    expect(haloStrength(at(1), her, sky(1, HALO.seen))).toBe(1);
+    expect(haloStrength(at(1), her, sky(0.5, 0))).toBeCloseTo(0.5, 5);
+  });
+
+  test('a dropped thing is as near as its picture or its pack, whichever is nearer', () => {
+    expect(haloStrength(at(2.9), her, sky(), at(1))).toBe(1);
+    expect(haloStrength(at(1), her, sky(), at(2.9))).toBe(1);
+    expect(haloStrength(at(2.9), her, sky(), at(3))).toBeLessThan(0.1);
+  });
+});

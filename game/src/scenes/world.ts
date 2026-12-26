@@ -75,6 +75,8 @@ import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
 import { catchTorch, lainOf } from '../lain';
+import { GroundHalos, type HaloThing } from '../ground-halo';
+import { poolLevelAt } from '../pool-casters';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -638,6 +640,8 @@ export class WorldScene extends Phaser.Scene {
   private mote: Phaser.GameObjects.Image | undefined;
   /** the trial of things that stand out by themselves (lain.ts): no star is shown */
   private readonly noStars = lainOf(window.location.search) !== undefined;
+  /** the halos of things on the ground (ground-halo.ts), with the trial alone; `halorarity` marks every one as that rarity, for the trial's stills */
+  private readonly halos = lainOf(window.location.search) ? new GroundHalos(this, new URLSearchParams(window.location.search).get('halorarity') ?? undefined) : undefined;
   /** the stars over the start's own tools while they lie on the ground, by spot */
   private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
@@ -4561,6 +4565,7 @@ export class WorldScene extends Phaser.Scene {
     // her sheet's map is asked for every frame, the pool made or not: the day's sun reads it too (normal-maps.ts), and the day has none until its first dusk
     this.askNormals();
     this.placeLantern(s);
+    this.placeHalos(s);
     this.flamesOverPool();
     if (RICH.motion && !app.painted) this.idle(s, time);
     this.workTick(s);
@@ -5778,6 +5783,22 @@ export class WorldScene extends Phaser.Scene {
     }
     this.mote ??= this.makeStar();
     this.showStar(this.mote, want, time);
+  }
+
+  /** The halo of each start's tool that lies as an object and of each dropped thing, as near as she is and as far as she sees it. */
+  private placeHalos(s: GameSession): void {
+    const painted = app.painted;
+    if (!this.halos || !painted) return;
+    const things: HaloThing[] = this.packs?.lying() ?? [];
+    for (const tool of toolsLying(this.b, s.state)) {
+      const image = this.digs.get(tool.id);
+      if (image?.getData('lain')) things.push({ image, rarity: this.b.items[tool.item]?.rarity });
+    }
+    this.halos.frame(things, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, {
+      night: this.night,
+      mist: painted.mistOn,
+      levelAt: (x, y) => poolLevelAt(x, y, this.pool?.lastLights.filter((l) => l.held) ?? [], this.night, POOL_ART),
+    });
   }
 
   /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots. */
