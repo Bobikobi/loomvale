@@ -1371,6 +1371,24 @@
         "y": 6
       },
       {
+        "id": "core/rig-pit-road",
+        "sprite": "core/base-kit:props/hazard_pit",
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "x": 4,
+        "y": 6
+      },
+      {
+        "id": "core/rig-pit-heath",
+        "sprite": "core/base-kit:props/hazard_pit",
+        "w": 1,
+        "h": 1,
+        "solid": false,
+        "x": 31,
+        "y": 24
+      },
+      {
         "id": "core/doorstep-pit",
         "sprite": "core/base-kit:props/hazard_pit",
         "w": 1,
