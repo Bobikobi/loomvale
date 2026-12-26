@@ -75,6 +75,21 @@ test('nothing is asked for before the kind is near; then once, also when she cro
   expect(context.decodeAudioData).toHaveBeenCalledTimes(2);
 });
 
+test('a tree hits the ground with the take that belongs to its break', async () => {
+  const { audio, made, fetcher } = rig();
+  vi.stubGlobal('fetch', fetcher);
+  const all = new Recordings(audio);
+  all.of('treebreak').near();
+  all.of('treehit').near();
+  await new Promise((done) => setTimeout(done));
+  for (let i = 0; i < 30; i += 1) {
+    expect(all.of('treebreak').play({} as AudioNode)).toBe(true);
+    expect(all.of('treehit').play({} as AudioNode)).toBe(true);
+    const [start, hit] = made.slice(-2);
+    expect(RECORDED.treehit.takes.findIndex(([from]) => from === hit!.from)).toBe(RECORDED.treebreak.takes.findIndex(([from]) => from === start!.from));
+  }
+});
+
 test('a file that would not come is asked for again a minute later', async () => {
   const { player, fetcher, context } = rig(async () => new Response(null, { status: 404 }));
   const axe = player('axe');

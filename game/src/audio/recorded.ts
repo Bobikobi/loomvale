@@ -13,11 +13,13 @@ export const RECORDED = {
   shovel: { file: 'sounds/shovel.mp3', gain: 0.1441, pace: 0.05, takes: [[0.1, 0.763], [1, 0.793], [1.9, 0.753], [2.8, 0.769], [3.7, 0.757]] },
   /** a tree starts to go: the trunk breaks, and creaks on its way down; as long as the fall */
   treebreak: { file: 'sounds/treebreak.mp3', gain: 0.3095, pace: 0.03, takes: [[0.1, 0.68], [0.9, 0.66], [1.7, 0.51]] },
-  /** the trunk lands: its hit is a hundredth of a second into the take, its boughs follow */
+  /** the trunk lands: its hit is a hundredth of a second into the take, its boughs follow; the take of the same number as the break before it */
   treehit: { file: 'sounds/treehit.mp3', gain: 0.4275, pace: 0.05, takes: [[0.1, 1.809], [2.05, 1.516], [3.7, 2]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);
+
+const START: Partial<Record<RecordedId, RecordedId>> = { treehit: 'treebreak' };
 
 /** One player a kind, made when the kind is first asked for. */
 export class Recordings {
@@ -27,7 +29,11 @@ export class Recordings {
 
   of(id: RecordedId): TakePlayer {
     let player = this.players.get(id);
-    if (!player) this.players.set(id, (player = new TakePlayer(this.context, RECORDED[id])));
+    if (!player) {
+      const start = START[id];
+      player = new TakePlayer(this.context, RECORDED[id], undefined, undefined, start && this.of(start));
+      this.players.set(id, player);
+    }
     return player;
   }
 }

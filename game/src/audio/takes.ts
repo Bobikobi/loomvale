@@ -48,6 +48,8 @@ export class TakePlayer {
     private readonly set: TakeSet,
     private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
     private readonly draw: () => number = Math.random,
+    /** The kind this one is the end of: it plays the take of the same number, since the two were heard and approved together. */
+    private readonly start?: TakePlayer,
   ) {}
 
   /** One is about to sound: asks once for the file, and after a while again if it would not come. */
@@ -69,7 +71,7 @@ export class TakePlayer {
   play(destination: AudioNode, { gain = 1, pan = 0, lowpass, rate = 1, share = 1, at = this.context.currentTime }: TakeOptions = {}): boolean {
     this.near();
     if (!this.buffer) return false;
-    const take = nextTake(this.last, this.set.takes.length, this.draw);
+    const take = this.start?.last ?? nextTake(this.last, this.set.takes.length, this.draw);
     this.last = take;
     const [from, seconds] = this.set.takes[take]!;
     const source = this.context.createBufferSource();
