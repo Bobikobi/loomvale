@@ -5,13 +5,14 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { RECORDED, type RecordedId, Recordings, type VoiceId, VOICES } from '../../src/audio/recorded';
 import { playStep, recordedStep, renderStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
-import { nextTake, TakePlayer, type TakeSet } from '../../src/audio/takes';
+import { PURR } from '../../src/room-sound';
+import { nextOften, nextTake, TakePlayer, type TakeSet } from '../../src/audio/takes';
 
 const ALL: Record<string, TakeSet> = { ...RECORDED, ...VOICES };
 const KINDS = Object.keys(ALL);
 /** Sounds of one take, each with its reason: every other has two, so it never comes twice in a row. */
 const ONE_TAKE: Readonly<Record<string, string>> = {
-  growl: 'the wolf\'s warning: the owner picked one of five on 26.12, a stand-in until a better one is found',
+  growl: 'the wolf\'s warning: the owner picked this one alone on 26.12, over every other that was found',
 };
 /** An effect is heard over and over and has three takes; a voice of the land comes half a minute apart, and two are enough. */
 const tooFew = (id: string, takes: number): boolean => !(id in ONE_TAKE) && takes < (id in VOICES ? 2 : 3);
@@ -76,9 +77,9 @@ test('no sound plays the same take twice in a row, but the one of a single take'
 });
 
 test('only an approved voice has a file: the other animals are silent', () => {
-  expect((Object.keys(VOICES) as VoiceId[]).sort()).toEqual(['cricket', 'frog', 'owl', 'songbird']);
+  expect((Object.keys(VOICES) as VoiceId[]).sort()).toEqual(['cricket', 'crow', 'frog', 'hare-thump', 'owl', 'purr', 'roe', 'songbird', 'sparrow']);
   const all = new Recordings(rig().audio);
-  for (const id of ['woodpecker', 'dove', 'sparrow', 'crow', 'roe', 'hare', 'purr'] as string[]) expect(all.voice(id as VoiceId), id).toBeUndefined();
+  for (const id of ['woodpecker', 'dove', 'sparrow-lift', 'crow-lift', 'roe-run', 'hare-run'] as string[]) expect(all.voice(id as VoiceId), id).toBeUndefined();
 });
 
 test('no take comes twice in a row, and every one comes', () => {
@@ -92,6 +93,30 @@ test('no take comes twice in a row, and every one comes', () => {
     }
     expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: count }, (_, i) => i));
   }
+});
+
+test('the owner\'s growl before a leap comes about every second time, the other four share the rest, and none twice in a row', () => {
+  const { takes, lastOften } = RECORDED.snarl;
+  expect(lastOften).toBe(true);
+  let x = 26;
+  const draw = () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const heard = takes.map(() => 0);
+  let last: number | undefined;
+  for (let i = 0; i < 4_000; i += 1) {
+    const next = nextOften(last, takes.length, draw);
+    expect(next).not.toBe(last);
+    heard[(last = next)]! += 1 / 4_000;
+  }
+  expect(heard[4]).toBeGreaterThan(0.44);
+  expect(heard[4]).toBeLessThan(0.5);
+  for (const share of heard.slice(0, 4)) expect(Math.abs(share - (1 - heard[4]!) / 4)).toBeLessThan(0.03);
+});
+
+test('the two halves of the purr take turns at the loop\'s own pace, and each runs on into the next', () => {
+  const { takes, pace } = VOICES.purr!;
+  expect(pace).toBe(0);
+  expect(takes).toHaveLength(2);
+  for (const [, seconds] of takes) expect(seconds - PURR.stretch / 1_000).toBeCloseTo(0.35, 2);
 });
 
 test('nothing is asked for before the kind is near; then once, also when she crosses between two grounds again and again', async () => {

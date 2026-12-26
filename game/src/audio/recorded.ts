@@ -19,10 +19,10 @@ export const RECORDED = {
   treehit: { file: 'sounds/treehit.mp3', gain: 0.7649, pace: 0.05, takes: [[0.1, 1.75], [1.95, 1.6], [3.65, 1.8]] },
   /** a wolf far off; the telegraph asks for it at half its level (`howl_pct`) */
   howl: { file: 'sounds/howl.mp3', gain: 0.398, pace: 0.03, takes: [[0.1, 5.358], [5.6, 5.561], [11.3, 2.157]] },
-  /** a wolf about to leap, asked for at 0.8 */
-  snarl: { file: 'sounds/snarl.mp3', gain: 0.5453, pace: 0.05, takes: [[0.1, 1.574], [1.8, 1.569], [3.5, 2.245], [5.85, 2.044]] },
-  /** the wolf has seen her: one take of a dog, until a better one is found */
-  growl: { file: 'sounds/growl.mp3', gain: 0.4347, pace: 0.06, takes: [[0.1, 1.72]] },
+  /** a wolf about to leap, asked for at 0.8; the last take, the owner's pick, is its own growl and comes about every second time */
+  snarl: { file: 'sounds/snarl.mp3', gain: 0.5453, pace: 0.05, lastOften: true, takes: [[0.1, 1.574], [1.8, 1.569], [3.5, 2.245], [5.85, 2.044], [8, 1.8]] },
+  /** the wolf has seen her: one take, a large dog over its food */
+  growl: { file: 'sounds/growl.mp3', gain: 0.2456, pace: 0.06, takes: [[0.1, 2.07]] },
 } as const satisfies Record<string, TakeSet>;
 export type RecordedId = keyof typeof RECORDED;
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED, id);
@@ -35,6 +35,15 @@ export const VOICES: Partial<Record<VoiceId, TakeSet>> = {
   songbird: { file: 'sounds/songbird.mp3', gain: 0.3186, pace: 0.03, takes: [[0.1, 3.054], [3.3, 3.591], [7, 3.575]] },
   frog: { file: 'sounds/frog.mp3', gain: 0.2253, pace: 0.05, takes: [[0.1, 2.145], [2.35, 4.895]] },
   cricket: { file: 'sounds/cricket.mp3', gain: 0.1603, pace: 0.03, takes: [[0.1, 3.169], [3.4, 2.945]] },
+  // the drawn animals and the cat play on the effects bus, and their gains take back that one
+  /** the last take is two that answer each other */
+  crow: { file: 'sounds/crow.mp3', gain: 0.5229, pace: 0.03, takes: [[0.1, 0.842], [1.05, 0.598], [1.75, 0.491], [2.35, 0.844], [3.3, 0.435], [3.85, 5.6]] },
+  /** the quiet chirps alone: the owner refused the loud ones */
+  sparrow: { file: 'sounds/sparrow.mp3', gain: 0.1529, pace: 0.03, takes: [[0.1, 0.35], [0.55, 0.349], [1, 0.329], [1.45, 0.346], [1.9, 0.338], [2.35, 1.873]] },
+  roe: { file: 'sounds/fawn.mp3', gain: 0.242, pace: 0.03, takes: [[0.1, 0.379], [0.6, 0.387]] },
+  'hare-thump': { file: 'sounds/hare-thump.mp3', gain: 0.5212, pace: 0.05, takes: [[0.1, 0.328], [0.55, 0.308]] },
+  /** one loop in two stretches that take turns, each fading in over the end of the other (`PURR`, room-sound.ts): at its own pace, or the seams open */
+  purr: { file: 'sounds/purr.mp3', gain: 0.5071, pace: 0, takes: [[0.1, 2.401], [2.65, 2.401]] },
 };
 
 const START: Partial<Record<RecordedId, RecordedId>> = { treehit: 'treebreak' };

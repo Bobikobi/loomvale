@@ -70,7 +70,19 @@ howl.mp3: "Howl_Echo.wav" by taure, https://freesound.org/people/taure/sounds/38
 snarl.mp3, dogs: "dog growls.wav" by klangfabrik, https://freesound.org/people/klangfabrik/sounds/434049/ (two takes)
   "dog.wav" by vollkornbrot, https://freesound.org/people/vollkornbrot/sounds/256646/
   "Dog snarl.mp3" by strongbot, https://freesound.org/people/strongbot/sounds/341090/
-growl.mp3, a dog: "barkGrowl.wav" by GB01, https://freesound.org/people/GB01/sounds/142641/ - CC BY 3.0
+  "snarling dog" by ThaisMontanariCabral, https://freesound.org/people/ThaisMontanariCabral/sounds/266394/
+growl.mp3, a large dog guarding its food: "Audio S3 (large dog, food guarding)", PLoS ONE 5(12): e15175, 2010, by Tamás Faragó, Péter Pongrácz, Ádám Miklósi, Ludwig Huber, Zsófia Virányi and Friederike Range,
+  https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0015175 - CC BY 2.5
+crow.mp3: "Carrion Crows.wav" by Benboncan, https://freesound.org/people/Benboncan/sounds/96950/ - CC BY 3.0 (two takes)
+  "crows.wav" by soundbytez, https://freesound.org/people/soundbytez/sounds/108766/ - CC BY 3.0
+  "Kraehenruf.mp3" by cfrooos, https://freesound.org/people/cfrooos/sounds/181088/
+  "Crows-Clean_mixdown.wav" by 16coreyn, https://freesound.org/people/16coreyn/sounds/389609/
+  "Corbeau 2.wav" by trouxel, https://freesound.org/people/trouxel/sounds/250094/
+sparrow.mp3: "sparrows.in.the.open.mp3" by dobroide, https://freesound.org/people/dobroide/sounds/4221/ - CC BY 3.0 (four takes)
+  "sparrows.wav" by ERH, https://freesound.org/people/ERH/sounds/30338/ - CC BY 3.0 (two takes)
+fawn.mp3: "Green Ln, Malton YO17 8TL, UK - young roe deer ..." by david m, https://archive.org/details/aporee_51253_58493 - CC BY 3.0
+hare-thump.mp3, a rabbit: "Rabbit Thump on Soil" by kessir, https://freesound.org/people/kessir/sounds/386007/
+purr.mp3: "catpurr_hatzebi.wav" by arndklotz, https://freesound.org/people/arndklotz/sounds/42959/ - CC BY 3.0
 owl.mp3: "Tawny Owl (echoed).wav" by nigelcoop, https://freesound.org/people/nigelcoop/sounds/72718/
   "owl.wav" by Anthousai, https://freesound.org/people/Anthousai/sounds/398734/
   "Owl Hooting.mp3" by howebzar, https://freesound.org/people/howebzar/sounds/415153/ (two takes)
@@ -83,3 +95,4 @@ cricket.mp3: "CricketFallEveningNov2011.wav" by kvgarlic, https://freesound.org/
   "6_27_07 cricket 1.mp3" by alyceobvious, https://freesound.org/people/alyceobvious/sounds/112339/
 
 CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+CC BY 2.5: Creative Commons Attribution 2.5, https://creativecommons.org/licenses/by/2.5/

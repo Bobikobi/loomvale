@@ -18,13 +18,18 @@ const ALL: Record<string, TakeSet> = { ...RECORDED, ...VOICES };
 /** Sounds that are one held note by nature, each with its reason. The name frees them of the two marks for a tone, and of no other. */
 const HELD: Readonly<Record<string, string>> = {
   howl: 'a howl is one long note, near 1 kHz: the second take reads as a hum at 999 Hz; the owner approved it by ear on 26.12',
-  growl: 'a rolling growl is one low tone from its start to its end; the owner picked it by ear on 26.12',
+  growl: 'a rolling growl is one low tone from its start to its end; the owner picked it by ear on 26.12 (record chat:2026-12-26:f685bde93f)',
+  snarl: 'the fifth take rolls on one low tone near 240 Hz as the growl does; the owner approved it by ear on 26.12 (record chat:2026-12-26:f685bde93f)',
+};
+/** Sounds that live in the band called harsh, each with its reason. The name frees them of that mark, and of no other. */
+const SHARP: Readonly<Record<string, string>> = {
+  sparrow: 'small quiet chirps lie between 2 and 5 kHz whole; the owner refused the loud ones and approved these by ear on 26.12 (record chat:2026-12-26:20d87f8302)',
 };
 
 /** What is wrong with a take, or nothing. */
 function wrong(id: string, take: Take): string | undefined {
   const held = id in HELD;
-  const { mark, why } = verdict({ ...take, life: take.life ?? Infinity, end: 0, hums: held ? [] : take.hums });
+  const { mark, why } = verdict({ ...take, life: take.life ?? Infinity, end: 0, hums: held ? [] : take.hums, ...(id in SHARP && { harsh: 0 }) });
   if (mark !== 'GOOD') return `${mark}: ${why}`;
   if (!held && take.drone && take.drone.under > BARS.drone) return `DRONE: ${take.drone.hz} Hz never falls under ${take.drone.under} dB`;
   return undefined;
@@ -39,14 +44,14 @@ test('each recording was measured as it is now', () => {
   }
 });
 
-test('no take hums, drones, goes on as still noise or is harsh, but a held note by its name', () => {
+test('no take hums, drones, goes on as still noise or is harsh, but those let in by name', () => {
   const bad = Object.entries(MEASURED).flatMap(([id, { takes }]) => takes.flatMap((take) => { const why = wrong(id, take); return why ? [`${id} at ${take.from} s: ${why}`] : []; }));
   expect(bad).toEqual([]);
   // a name in the list that no longer needs it comes off
-  for (const id of Object.keys(HELD)) expect(MEASURED[id]!.takes.some((take) => wrong('another', take)), id).toBe(true);
+  for (const id of Object.keys({ ...HELD, ...SHARP })) expect(MEASURED[id]!.takes.some((take) => wrong('another', take)), id).toBe(true);
 });
 
-test('the same howl and the same growl under any other name are refused', () => {
+test('the same howl, growl and snarl under any other name are refused', () => {
   for (const id of Object.keys(HELD)) {
     const take = MEASURED[id]!.takes.find((t) => wrong('another', t))!;
     expect(wrong(id, take)).toBeUndefined();
@@ -54,6 +59,13 @@ test('the same howl and the same growl under any other name are refused', () => 
   }
   // the name frees a held note only: a howl that is harsh noise is refused as well
   expect(wrong('howl', { ...MEASURED.howl!.takes[0]!, harsh: 0.9, noise: 0.8, loud: -10 })).toMatch(/HARSH/);
+});
+
+test('the same chirp under any other name is refused, and its own name frees it of that mark alone', () => {
+  const chirp = MEASURED.sparrow!.takes[0]!;
+  expect(wrong('crow', chirp)).toMatch(/HARSH/);
+  expect(wrong('sparrow', chirp)).toBeUndefined();
+  expect(wrong('sparrow', { ...chirp, steady: 2, noise: 0.9, life: 1 })).toMatch(/NOISE/);
 });
 
 test('a tone that never stops under a call is found, and a call that falls silent has none', () => {

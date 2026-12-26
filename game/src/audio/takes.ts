@@ -11,6 +11,8 @@ export interface TakeSet {
   gain: number;
   /** how far a take's pace wanders to each side, a share: its pitch and its length together */
   pace: number;
+  /** The last take is the one to be known by: it comes about every second time, and the others share the rest. */
+  lastOften?: true;
 }
 
 export interface TakeOptions {
@@ -31,11 +33,21 @@ const RETRY = 60;
 /** The fade of a take that is cut short, s. */
 const FADE = 0.05;
 
+/** How often a `lastOften` take follows another: 0.9 of the times makes it 0.9 / 1.9, or 47%, of all, and no fixed turn. */
+const OFTEN = 0.9;
+
 /** The take after `last` of `count`: any but the same one again. */
 export function nextTake(last: number | undefined, count: number, draw: () => number): number {
   if (last === undefined) return Math.min(count - 1, Math.floor(draw() * count));
   if (count < 2) return 0;
   return (last + 1 + Math.min(count - 2, Math.floor(draw() * (count - 1)))) % count;
+}
+
+/** The next take of a set whose last one comes about every second time; never one twice in a row. */
+export function nextOften(last: number | undefined, count: number, draw: () => number): number {
+  const often = count - 1;
+  if (last !== often && draw() < OFTEN) return often;
+  return nextTake(last === often ? undefined : last, often, draw);
 }
 
 export class TakePlayer {
@@ -71,7 +83,7 @@ export class TakePlayer {
   play(destination: AudioNode, { gain = 1, pan = 0, lowpass, rate = 1, share = 1, at = this.context.currentTime }: TakeOptions = {}): boolean {
     this.near();
     if (!this.buffer) return false;
-    const take = this.start?.last ?? nextTake(this.last, this.set.takes.length, this.draw);
+    const take = this.start?.last ?? (this.set.lastOften ? nextOften : nextTake)(this.last, this.set.takes.length, this.draw);
     this.last = take;
     const [from, seconds] = this.set.takes[take]!;
     const source = this.context.createBufferSource();
