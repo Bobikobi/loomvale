@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { GroundHalos, HALO, coverPoints, liftShare, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
+const { GroundHalos, HALO, coverPoints, liftShare, tintOf, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 
 const N = 31;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
@@ -196,5 +196,9 @@ describe('the second halo over a tree', () => {
     // a tile north or south of her body's point her picture does not reach it
     expect([liftShare({ x: her.x, y: her.y + 1 }, her, 1), liftShare({ x: her.x, y: her.y - 1 }, her, 1)]).toEqual([1, 1]);
     expect(liftShare({ x: her.x + 1, y: her.y }, her, 0)).toBe(0);
+  });
+
+  test('an ink is read in either length, as the build writes it', () => {
+    expect([tintOf(' #5af'), tintOf('#55aaff'), tintOf('#86ff9e'), tintOf(''), tintOf('rgb(1,2,3)')]).toEqual([0x55aaff, 0x55aaff, 0x86ff9e, 0xffffff, 0xffffff]);
   });
 });

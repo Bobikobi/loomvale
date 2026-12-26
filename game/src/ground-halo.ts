@@ -186,6 +186,13 @@ interface Shown {
   frame: number;
 }
 
+/** A CSS colour as a tint, white for anything but a hex one. The build's minifier writes `#55aaff` as `#5af`, so both lengths are read. */
+export function tintOf(colour: string): number {
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(colour.trim())?.[1];
+  if (!hex) return 0xffffff;
+  return Number.parseInt(hex.length === 3 ? hex.replace(/./g, '$&$&') : hex, 16);
+}
+
 export class GroundHalos {
   private readonly shown = new Map<Phaser.GameObjects.Image, Shown>();
   /** drops that wear each baked picture of a pack's thing */
@@ -319,8 +326,7 @@ export class GroundHalos {
     let tint = this.tints.get(rarity);
     if (tint === undefined) {
       const style = getComputedStyle(document.documentElement);
-      const colour = (style.getPropertyValue(`--halo-${rarity}`) || style.getPropertyValue(`--ui-rarity-${rarity}`)).trim();
-      this.tints.set(rarity, (tint = /^#[\da-f]{6}$/i.test(colour) ? Number.parseInt(colour.slice(1), 16) : 0xffffff));
+      this.tints.set(rarity, (tint = tintOf(style.getPropertyValue(`--halo-${rarity}`) || style.getPropertyValue(`--ui-rarity-${rarity}`))));
     }
     return tint;
   }
