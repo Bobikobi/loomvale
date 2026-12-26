@@ -16,7 +16,6 @@ import {
   type Bundle,
   type FightOutcome,
   type GameEvent,
-  attrAt,
   type Hazard,
   type Slot,
   appearSlots,
@@ -99,7 +98,7 @@ import { Flame, Sway, installMotion } from '../motion';
 import { deviceAt, FOLLOW_PER_FRAME_60, followLerp } from '../free-place';
 import { poolLightsUnder } from '../hold-rows';
 import { STONE_GLIDE_MS, STONE_STEPS, type StoneView, stoneView } from '../stone';
-import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteAt, moteBeside, moteFind, toolsLying } from '../mist';
+import { type Clear, mistChanged, mistClears, mistDensity, mistFill, mistRadius, mistStep, MOTE_ART_PX, moteBeside, toolsLying } from '../mist';
 import { FOG_ATLAS, FOG_ATLAS_W, FOG_FEATHER, FOG_OFFSETS, FOG_TILE, fogPixels } from '../fog';
 import { AIR_DENSITY, BANK_AT, BANK_DRIFT, BANK_PERIOD, BANK_TILE, BANK_WEIGHT, CLOUD_BUCKETS, CLOUD_TILE, bankPixels, cloudBucket, cloudCover, cloudDrift, cloudRows, fogStrength } from '../sky';
 import { DIRS, type Dir } from '../input';
@@ -634,8 +633,6 @@ export class WorldScene extends Phaser.Scene {
   /** the town's chimney tops in world px, and the one column of single puffs that stands for the town's smoke (NEXT 16 d) */
   private chimneys: { x: number; y: number }[] = [];
   private smokeMark: Phaser.GameObjects.Image[] = [];
-  /** the explorer's mote of light: leads through the mist to a find picked up by hand */
-  private mote: Phaser.GameObjects.Image | undefined;
   /** the stars over the start's own tools while they lie on the ground, by spot */
   private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
@@ -682,7 +679,7 @@ export class WorldScene extends Phaser.Scene {
   private wheel = 0;
   private wheelGlide: Phaser.Tweens.Tween | undefined;
   private wheelAt = 0;
-  private nodes = new Map<string, Phaser.GameObjects.Sprite>();
+  readonly nodes = new Map<string, Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
@@ -1255,6 +1252,7 @@ export class WorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.HIDDEN, pauseFireAnswers);
       sound.crackle(0);
+      sound.bed('fire', 0);
       sound.hiss(0);
       sound.weather(0, 0, false);
       sound.musicLevel(1);
@@ -2403,8 +2401,9 @@ export class WorldScene extends Phaser.Scene {
     this.cast.smallContact = new URLSearchParams(window.location.search).get('birdcontact') === '1';
     // nothing that changes every frame is painted into a layer (cast-layer.ts): a thing that walks casts
     // through its own image, a thing on a beat (a sway, a flame, a blink) from its first frame
-    const walks = new Set<Phaser.GameObjects.GameObject>(this.hazards.map((h) => h.spr));
-    const beats = new Set<Phaser.GameObjects.GameObject>([...this.cycles.map((c) => c.spr), ...this.blinks.map((b) => b.spr), ...this.maskSway.sprites]);
+    const walks = new Set<Phaser.GameObjects.GameObject>([...this.hazards.map((h) => h.spr), ...(this.walker ? [this.walker.img] : [])]);
+    // (the town's people are on one, whoever they are: one who idles from a sheet shows another frame eight times a second)
+    const beats = new Set<Phaser.GameObjects.GameObject>([...this.cycles.map((c) => c.spr), ...this.blinks.map((b) => b.spr), ...this.maskSway.sprites, ...this.people]);
     for (const obj of this.children.list) {
       if (!(obj instanceof Phaser.GameObjects.Image) && !(obj instanceof Phaser.GameObjects.Sprite)) continue;
       if (obj === this.player || obj === this.cutout) continue;
@@ -2809,8 +2808,8 @@ export class WorldScene extends Phaser.Scene {
     else if (!shown && i >= 0) this.people.splice(i, 1);
   }
 
-  /** How a person's shadow is laid: through its own image while they walk, so the layer of the standing shadows is not painted again each frame, and in that layer where they stand. */
-  private castAs(img: Standing, mode: 'moving' | 'drawn'): void {
+  /** How a person's shadow is laid: through its own image while they walk, so the layer of the standing shadows is not painted again each frame, and in that layer where they stand, from their sheet's first frame: an idle lays no new paint. */
+  private castAs(img: Standing, mode: 'moving' | 'rest'): void {
     const caster = this.cast?.of(img);
     if (caster) caster.mode = mode;
   }
@@ -2830,7 +2829,7 @@ export class WorldScene extends Phaser.Scene {
     else this.npcAt.set(h.tile, h.id);
     if (h.alive) {
       h.alive.walking = false;
-      this.castAs(h.img, 'drawn');
+      this.castAs(h.img, 'rest');
       // their own life sets its picture again on the next frame
       h.alive.shown = { ref: '', frame: -1, flip: false };
     }
@@ -4514,6 +4513,7 @@ export class WorldScene extends Phaser.Scene {
     if (!s || !s.started) {
       app.painted?.stepAirAndRain?.(time);
       sound.crackle(0);
+      sound.bed('fire', 0);
       sound.hiss(0);
       this.attract(delta);
       return;
@@ -4526,7 +4526,7 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterAdvance(s.tick);
     this.fightFrame(s);
     const clears = this.drawMist(s, real);
-    this.placeMote(s, clears, time);
+    this.placeToolStars(s, time);
     this.placeSmoke(s, clears, time);
     this.placePredators(s);
     if (this.wild) {
@@ -5502,10 +5502,10 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ day, night and the things in the dark
 
-  /** The campfire, the stream, the ruins and a burning fire sound as loud as the player is near them (soundscape.ts). */
+  /** The campfire, the stream and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
-    const scape = soundscape(this.b, shownOf(s), s.tick, this.player.x / T, this.player.y / T - 0.5, this.room !== undefined);
-    for (const id of ['fire', 'stream', 'dread'] as const) sound.bed(id, scape[id].level, scape[id].pan);
+    const scape = soundscape(this.b, shownOf(s), s.tick, this.player.x / T, this.player.y / T - 0.5);
+    for (const id of ['fire', 'stream'] as const) sound.bed(id, scape[id].level, scape[id].pan);
     this.crackle = scape.crackle;
     sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
     // the rain's hiss on the fire that crackles or on the camp's built fire, the louder of the two; a crackling one takes the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
@@ -5794,49 +5794,19 @@ export class WorldScene extends Phaser.Scene {
   }
 
 
-  /**
-   * The explorer's mote (NEXT 16 c): a find picked up by hand that this start can see in the mist's thickening or
-   * beyond lies hidden, so a mote of light stands on the way to it, at the pocket's edge from where the character is,
-   * and at the find once it is near: on it at the classic scale, at its top right edge on a painted land. Gone once the find is taken, or, by day, when the find stands in the clear;
-   * by dark it also marks the nearest find she can see in the clear (`moteFind`), for the same start.
-   * The start's own tools have stars of their own (`placeToolStars`).
-   */
-  private placeMote(s: GameSession, clears: Clear[], time: number): void {
-    const tools = this.placeToolStars(s, time);
-    let want: { x: number; y: number } | undefined;
-    if (attrAt(this.b, s.state, 'senses') > 0) {
-      // a tool with a star of its own is not marked twice
-      const find = moteFind(this.b, s.state, clears, s.pos, isNight(this.b, s.tick), this.digs.keys(), (id) => this.ready(s, id) && !tools.has(id));
-      // a find in the clear is one she sees: the mote stands at it, never on the way
-      if (find) want = this.starAt(s, find.id, find.clear ? Infinity : (clears[0]?.r ?? 5));
-    }
-    if (!want) {
-      this.mote?.setVisible(false);
-      return;
-    }
-    this.mote ??= this.makeStar();
-    this.showStar(this.mote, want, time);
-  }
-
-  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour; answers their spots. */
-  private placeToolStars(s: GameSession, time: number): ReadonlySet<string> {
+  /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour. */
+  private placeToolStars(s: GameSession, time: number): void {
     const lying = new Set(toolsLying(this.b, s.state).map((t) => t.id));
     for (const [id, star] of this.toolStars) if (!lying.has(id)) star.setVisible(false);
     for (const id of lying) {
-      const want = this.starAt(s, id, Infinity);
-      if (!want) continue;
+      const inst = this.b.instances[id];
+      if (!inst) continue;
+      // in the middle of the tool's tile, and on a painted land at the top right edge of its picture
+      const [dx, dy] = app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : [0, 0];
       let star = this.toolStars.get(id);
       if (!star) this.toolStars.set(id, (star = this.makeStar()));
-      this.showStar(star, want, time);
+      this.showStar(star, { x: inst.x + 0.5 + dx, y: inst.y + 0.5 + dy }, time);
     }
-    return lying;
-  }
-
-  /** Where the star of a find stands, in tiles: at the find, or on the way to one farther than `reach` (`moteAt`). */
-  private starAt(s: GameSession, id: string, reach: number): { x: number; y: number } | undefined {
-    const inst = this.b.instances[id];
-    if (!inst) return undefined;
-    return moteAt(s.pos, [inst.x, inst.y], reach, app.painted ? moteBeside(this.b.items[this.b.treasures[inst.source]?.finds[0]?.item ?? '']?.sprite) : undefined);
   }
 
   private makeStar(): Phaser.GameObjects.Image {

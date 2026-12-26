@@ -1,2 +1,0 @@
-## 2026-12-25 ✅ A lamp lights still water by a colour table of its own, so the river stays blue by a flame
-On still water the light a lamp adds is held against its own green: red at most 1.4 of it, blue at least 0.9 (`WATER_LAMP` in `light.ts`), never past noon for a lamp the ground is held to noon by; ground and pieces keep their light. It was fitted on the night hold of #1898 and needs it. Retry when a lamp's colour, the night's grade or the water's night colour changes. Record: ruling:2026-12-25:a2ae753ad9. #2064.

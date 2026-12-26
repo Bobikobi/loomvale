@@ -1,6 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { INDOOR_CUTOFF, INDOOR_SHARE, windBedOf } from '../../src/audio/beds';
+import { FIRE_WAIT } from '../../src/audio/fire';
+
+// how each steady sound follows its cause, for the day a recording takes its place: here they all sound
+vi.mock('../../src/audio/steady-on', () => ({ steadyOn: () => true }));
 
 class FakeNode {
   readonly outputs: FakeNode[] = [];
@@ -114,6 +118,14 @@ async function startAudio(rainLevel = 0, windLevel = 0) {
   const rainOut = rainCutoff.outputs[0] as FakeGain;
   const windOut = windBand.outputs[0] as FakeGain;
   return { sound, context, rain, wind, rainCutoff, drip, windBand, rainOut, windOut };
+}
+
+/** The fire's recording comes: a fire was heard for its wait, and the file answers. */
+async function fireComes(context: FakeContext, heard: () => void) {
+  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
+  Object.assign(context, { decodeAudioData: () => Promise.resolve({ duration: 40 }) });
+  for (let s = 0; s <= FIRE_WAIT; s += 1, context.currentTime += 1) heard();
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
 }
 
 afterEach(() => {
@@ -336,42 +348,75 @@ test('a bed built after the feed ended starts at the day\'s level, not the last 
   expect(rainOut.gain.targets.at(-1)!.value).toBeCloseTo(0.2 * 0.34);
 });
 
-test("a house's walls stand between the player and every sound of the place outside: the night, the stream, a prowl and a fire", async () => {
+test('what lies steadily outside is shut out of a house: the crickets, the stream, a prowl and a fire; what happens there comes in dull', async () => {
   const { sound, context, rainOut } = await startAudio();
   const bus = rainOut.outputs[0] as FakeGain;
   // what the place's own beds play into
-  const beds = context.panners.slice(0, 4);
+  const beds = context.panners.slice(0, 2);
   sound.ambience('night');
   const night = context.gains.find((g) => g.gain.linearRampToValueAtTime.mock.calls.some(([v]) => v === 1))!;
+  await fireComes(context, () => sound.crackle(0.8));
   sound.crackle(0.8);
   sound.hiss(0.3);
-  const fires = context.panners.slice(4);
+  const fires = context.panners.slice(2);
   expect(fires).toHaveLength(2);
-  const walls = beds[0]!.outputs[0] as FakeGain;
-  for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([walls]);
-  const tone = walls.outputs[0] as FakeFilter;
-  expect(tone.outputs).toEqual([bus]);
-  // outside they are not there
-  expect(walls.gain.value).toBe(1);
+  const steady = beds[0]!.outputs[0] as FakeGain;
+  for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([steady]);
+  expect(steady.outputs).toEqual([bus]);
+  const calls = context.gains.find((g) => g.outputs[0] instanceof FakeFilter && g.outputs[0].outputs[0] === bus)!;
+  const tone = calls.outputs[0] as FakeFilter;
+  // outside the walls are not there
+  expect(steady.gain.value).toBe(1);
+  expect(calls.gain.value).toBe(1);
   expect(tone.frequency.value).toBe(context.sampleRate / 2);
 
   sound.weather(0, 0, true);
-  expect(walls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
-  expect(INDOOR_SHARE).toBeLessThan(1);
+  expect(steady.gain.targets.at(-1)!.value).toBe(0);
+  expect(calls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
   expect(tone.frequency.targets.at(-1)!.value).toBe(INDOOR_CUTOFF);
   // asked again and again while she is in, nothing is set anew
   sound.weather(0, 0, true);
   sound.rain(0.4, true);
-  expect(walls.gain.targets).toHaveLength(1);
+  expect(steady.gain.targets).toHaveLength(1);
   sound.weather(0, 0, false);
-  expect(walls.gain.targets.at(-1)!.value).toBe(1);
+  expect(steady.gain.targets.at(-1)!.value).toBe(1);
+  expect(calls.gain.targets.at(-1)!.value).toBe(1);
   expect(tone.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
+});
+
+test('of the camp fire and a burning one near it the louder is heard, as one voice', async () => {
+  const { sound, context } = await startAudio();
+  await fireComes(context, () => sound.bed('fire', 0.4, -0.5));
+  const before = context.sources.length;
+  sound.bed('fire', 0.4, -0.5);
+  sound.crackle(0.9, 0.3);
+  expect(context.sources).toHaveLength(before + 1);
+  expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(0.3);
+  sound.crackle(0);
+  expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
+  sound.bed('fire', 0);
+  expect(context.gains.at(-1)!.gain.targets.at(-1)!.value).toBe(0);
+});
+
+test('of two fires about as near the one heard stays, however its flame flickers, until the other is clearly louder', async () => {
+  const { sound, context } = await startAudio();
+  await fireComes(context, () => sound.crackle(0.9, 0.6));
+  sound.crackle(0.9, 0.6);
+  const side = () => (context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value;
+  for (const level of [1, 0.8, 0.95, 0.78]) {
+    sound.bed('fire', 1, -0.6);
+    sound.crackle(level, 0.6);
+    expect(side()).toBeCloseTo(0.6);
+  }
+  sound.crackle(0.5, 0.6);
+  expect(side()).toBeCloseTo(-0.6);
 });
 
 test("the room's own fire comes through no wall: an open hearth is bright, one behind iron has no highs", async () => {
   const { sound, context, rainOut } = await startAudio();
   const bus = rainOut.outputs[0] as FakeGain;
   sound.weather(0, 0, true);
+  await fireComes(context, () => sound.hearth(0.6, 0.2));
   sound.hearth(0.6, 0.2);
   expect(context.panners.at(-1)!.outputs).toEqual([bus]);
   const open = context.gains.at(-1)!;
