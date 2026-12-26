@@ -999,8 +999,8 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
     if (!today.has(s.id)) err(`map.remap.slots.${i}.id`, `"${s.id}" is no slot of today's map, so nothing saved in it can be carried`);
   });
   const now = frame ?? 1;
-  if (now >= 3 || earlier) {
-    if (now >= 3 && !moved && !remap) err('map', `a map of frame ${frame} needs a \`moved\` or \`remap\` step into today's frame`);
+  if (now >= 2 || earlier) {
+    if (now >= 2 && !moved && !remap) err('map', `a map of frame ${frame} needs a \`moved\` or \`remap\` step into today's frame`);
     const frames = new Set<number>();
     let previous = 1;
     for (const [i, step] of (earlier ?? []).entries()) {
@@ -1030,6 +1030,18 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
         });
         step.remap.slots.forEach((slot, n) => {
           if (!targets.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is no slot of frame ${step.frame}, so nothing saved in it can be carried`);
+        });
+        (step.slots ?? []).forEach((slot, n) => {
+          if (slot.x + slot.w > step.width || slot.y + slot.h > step.height) err(`${where}.slots.${n}`, `"${slot.id}" reaches outside frame ${step.frame} (${step.width}x${step.height})`);
+        });
+        // the next step's remap starts from this frame: it lists the same ground, so the two may not disagree
+        const next = earlier![i + 1] ?? { frame: now, remap };
+        const later = new Map((next.frame === step.frame + 1 ? (next.remap?.slots ?? []) : []).map((s) => [s.id, s]));
+        (step.slots ?? []).forEach((slot, n) => {
+          const same = later.get(slot.id);
+          if (same && (same.x !== slot.x || same.y !== slot.y || same.w !== slot.w || same.h !== slot.h)) {
+            err(`${where}.slots.${n}`, `"${slot.id}" lies elsewhere in the remap into frame ${next.frame}: both name where it lay in frame ${step.frame}`);
+          }
         });
       }
     }

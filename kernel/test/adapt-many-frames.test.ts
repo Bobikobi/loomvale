@@ -9,14 +9,15 @@ import { assemble } from '../../tools/src/assemble.js';
 import { readBoard } from '../../tools/src/board.js';
 import { checkFrame } from '../../tools/src/check.js';
 import { loadAll } from '../../tools/src/load.js';
-import { loadBundle, loadPixelBundle } from '../../tools/test/helpers/world.js';
+import { loadBundle } from '../../tools/test/helpers/world.js';
+import { classic, paintedBundle } from './helpers/painted-frame';
 
 type Slot = { id: string; x: number; y: number; w: number; h: number };
 type Spot = { kind: string; x: number; y: number };
 type Earlier = NonNullable<Bundle['map']['earlier']>[number];
 
-const shipped = loadBundle();
-const classic = loadPixelBundle();
+/** Frame 2 from its fixture, never the live map: these numbers stay true when the shipped map goes on to frame 3. */
+const shipped = paintedBundle();
 const OPEN = Object.entries(shipped.map.legend).find(([, tile]) => !tile.solid)![0];
 const BERRY = 'core/berry';
 const TOOL = 'core/axe';
@@ -340,7 +341,8 @@ describe('checkFrame history', () => {
   const messages = (bundle: Bundle): string[] => checkFrame(bundle, {}).map((issue) => issue.message);
   const valid = () => grownShipped([structuredClone(shippedStep)]);
 
-  test('the shipped frame-2 map keeps its clean result, and the content merger passes earlier through', () => {
+  test('the shipped map is clean, so is the painted frame 2, and the content merger passes earlier through', () => {
+    expect(checkFrame(loadBundle(), {})).toEqual([]);
     expect(checkFrame(shipped, {})).toEqual([]);
     expect(checkFrame(valid(), {})).toEqual([]);
     const { files } = loadAll();
@@ -398,6 +400,22 @@ describe('checkFrame history', () => {
     const missingTarget = valid();
     missingTarget.map.earlier![0]!.slots = missingTarget.map.earlier![0]!.slots!.filter((slot) => slot.id !== missingTarget.map.earlier![0]!.remap!.slots[0]!.id);
     expect(messages(missingTarget)).toContain(`"${missingTarget.map.earlier![0]!.remap!.slots[0]!.id}" is no slot of frame 2, so nothing saved in it can be carried`);
+  });
+
+  test('a frame 2 map without its step is refused', () => {
+    const bare = { ...shipped, map: { ...shipped.map, remap: undefined } } as Bundle;
+    expect(messages(bare)).toEqual(["a map of frame 2 needs a `moved` or `remap` step into today's frame"]);
+  });
+
+  test('a slot of an earlier frame lies inside it, and where the next remap says it lay', () => {
+    const a = { id: 'core/a', x: 2, y: 2, w: 2, h: 2 };
+    const step = (slots: Slot[]): Earlier[] => [{ frame: 2, width: 16, height: 16, remap: { slots: [a] }, slots }];
+    const check = (slots: Slot[], from: Slot) => messages(openBundle(3, 20, 20, { remap: { slots: [from] }, slots: [a], earlier: step(slots) }));
+    const there = { ...a, x: 10 };
+    expect(check([there], there)).toEqual([]);
+    expect(check([there], a)).toEqual(['"core/a" lies elsewhere in the remap into frame 3: both name where it lay in frame 2']);
+    const out = { ...a, x: 15 };
+    expect(check([out], out)).toEqual(['"core/a" reaches outside frame 2 (16x16)']);
   });
 
   test('a moved earlier step has no target slots', () => {
