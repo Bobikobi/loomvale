@@ -8,7 +8,7 @@
  * What this cannot see: that the line still runs, that the sound reaches the ear (gain, distance, a muted place), that it sounds like the
  * thing, and a call site that plays for another thing than the one it names.
  */
-import { resourceKind, treasureKind, type Bundle, type WorkKind } from '@game/kernel';
+import { resourceKind, type Bundle, type WorkKind } from '@game/kernel';
 import { SFX_IDS, type SfxId } from '../../../game/src/audio/sfx';
 import { STEP_BODIES, STEP_VOICE, STEP_VOICES } from '../../../game/src/audio/steps';
 import { steadyOn } from '../../../game/src/audio/steady-on';
@@ -129,7 +129,8 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
     for (const ref of refs) for (const [moment, id, site] of work[kind]) onSprite(ref, moment, id, site);
   };
   for (const r of Object.values(b.resources)) worked([r.sprite, ...(r.sprite_more ?? []), r.sprite_hours], resourceKind(r));
-  for (const r of Object.values(b.reactions)) worked([r.sprite], treasureKind(r));
+  // a node a reaction makes appear is worked like any node
+  for (const r of Object.values(b.reactions)) if ('appear' in r.then) worked([r.then.appear.sprite], resourceKind({ tool: r.then.appear.tool }));
   if (Object.values(b.treasures).some((t) => t.tool === 'trowel')) worked([`${BASE_KIT}:props/dig_spot`], 'dig');
 
   for (const c of Object.values(b.camps)) {
