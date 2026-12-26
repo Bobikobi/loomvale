@@ -33,6 +33,13 @@ describe('things that lie on the ground', () => {
     expect(litEdge(solid, N, -1)[8 * N + 7]).toBeCloseTo(1, 5);
   });
 
+  test('a thing that stands up is lit down its side toward the torch alone, and not at its base', () => {
+    const left = litEdge(block(), N, -1, true);
+    expect(left[10 * N + 7]).toBeCloseTo(0.5, 5);
+    expect(left[10 * N + 13]).toBe(0);
+    expect(left[12 * N + 7]).toBe(0);
+  });
+
   test('a torch lights it from near and not from two tiles', () => {
     expect([0.5, 1, 2, 5].map(edgeShare)).toEqual([1, 1, 0, 0]);
   });
