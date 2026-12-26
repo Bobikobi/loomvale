@@ -5798,6 +5798,10 @@ export class WorldScene extends Phaser.Scene {
     }
     // the light she holds alone, listed once a frame and by night only
     const held = this.night > 0 ? (this.pool?.lastLights.filter((l) => l.held) ?? []) : [];
+    // the trial's stills alone: the moved axe stands far from where she woke, so it is shown and listed here
+    const moved = new URLSearchParams(window.location.search).has('haloat') ? this.digs.get('core/bank-axe') : undefined;
+    moved?.setAlpha(1);
+    if (moved && !things.some((t) => t.image === moved)) things.push({ image: moved });
     this.halos.frame(things, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, {
       night: this.night,
       mist: painted.mistOn,
