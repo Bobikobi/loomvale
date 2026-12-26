@@ -14,6 +14,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 type Way = readonly [number, number];
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,11 +45,11 @@ const newcomer = started.state;
 function ground(shut: boolean, restored: string[]) {
   const state = { ...newcomer, player: { ...newcomer.player, restored } };
   const walkable = makeWalkable(b, true);
-  const s = { tick: 0, pos: [23, 11] as [number, number], state };
+  const s = { tick: 0, pos: [23, 16] as [number, number], state };
   const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), s, x, y, from, true);
   const lines = standingBlocks(shut ? blocks : { ...blocks, lines: blocks.lines.filter((l) => l.id !== NOOK) }, restored)!;
-  const all = kitFeetOf(b, footIn, {}, feet)({ tick: 0, state } as never, landDiscs(1, 1)(lines, [scene, () => scene.feet], [trees, () => trees]));
-  const discs = all.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 400 && d.y < 1100);
+  const all = kitFeetOf(b, footIn, {}, feet)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(lines, [scene, () => scene.feet], [trees, () => trees]));
+  const discs = all.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 720 && d.y < 1420);
   // the outline of the land is made once and taken over by every body
   const first = new Walker() as unknown as { outline: unknown; learn(d: readonly Disc[]): void };
   first.learn(discs);
@@ -69,8 +70,8 @@ const starts = (x0: number, x1: number, y0: number, y1: number): Way[] => {
   for (let x = x0; x <= x1; x += 8) for (let y = y0; y <= y1; y += 3) all.push([x, y]);
   return all;
 };
-const ROAD = starts(1180, 1392, 706, 745);
-const COURT = starts(1390, 1500, 765, 830);
+const ROAD = starts(1180, 1392, 1026, 1065);
+const COURT = starts(1390, 1500, 1085, 1150);
 
 describe.each([['shut', []], ['restored', ['core/arch-way']]] as [string, string[]][])('the arch %s', (_name, restored) => {
   const [before, now] = [ground(false, restored), ground(true, restored)];
@@ -89,7 +90,7 @@ describe.each([['shut', []], ['restored', ['core/arch-way']]] as [string, string
   });
 
   test.each(PACES)('no walk south-east in or north-west out is lost, at %i ms a tile', (ms) => {
-    for (const [from, way, there] of [[ROAD, [1, 1], (e: Way) => e[1] > 790], [COURT, [-1, -1], (e: Way) => e[0] < 1300]] as [Way[], Way, (e: Way) => boolean][]) {
+    for (const [from, way, there] of [[ROAD, [1, 1], (e: Way) => e[1] > 1110], [COURT, [-1, -1], (e: Way) => e[0] < 1300]] as [Way[], Way, (e: Way) => boolean][]) {
       const was = through(before, from, way, ms, there).made.filter(([x, y]) => now.free(x, y));
       expect(was.length).toBeGreaterThan(100);
       expect(was.filter(([x, y]) => !there(now.walk(x, y, way, ms)))).toEqual([]);
@@ -98,11 +99,11 @@ describe.each([['shut', []], ['restored', ['core/arch-way']]] as [string, string
 
   test('the line shuts the strip alone, and leaves no free place walled in behind it', () => {
     const flood = (g: typeof now) => {
-      const seen = new Set(['1180,720']);
-      const queue: Way[] = [[1180, 720]];
+      const seen = new Set(['1180,1040']);
+      const queue: Way[] = [[1180, 1040]];
       for (const [x, y] of queue) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as const) {
         const [nx, ny] = [x + dx, y + dy];
-        if (nx < 1090 || nx > 1800 || ny < 450 || ny > 1050 || seen.has(`${nx},${ny}`) || !g.free(nx, ny)) continue;
+        if (nx < 1090 || nx > 1800 || ny < 770 || ny > 1370 || seen.has(`${nx},${ny}`) || !g.free(nx, ny)) continue;
         seen.add(`${nx},${ny}`);
         queue.push([nx, ny]);
       }
@@ -111,7 +112,7 @@ describe.each([['shut', []], ['restored', ['core/arch-way']]] as [string, string
     const has = flood(now);
     const gone = [...flood(before)].filter((k) => !has.has(k)).map((k) => k.split(',').map(Number) as [number, number]);
     expect(gone.length).toBeGreaterThan(0);
-    expect(gone.filter(([x, y]) => x < 1320 || x > 1390 || y > 728)).toEqual([]);
+    expect(gone.filter(([x, y]) => x < 1320 || x > 1390 || y > 1048)).toEqual([]);
     expect(gone.filter(([x, y]) => now.free(x, y))).toEqual([]);
   });
 });

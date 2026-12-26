@@ -1,7 +1,7 @@
 /**
  * A place she may stand is a place she may act from (fix desk, 18.12; DECISIONS 2026-12-18). A position report is
  * judged by the kit-feet rule (kernel 0.46.0, #1013): the tiles of a fixed prop are open at that resolution. The
- * painted walker stops on such a tile to face the tree beside it (the first oak at [19,13] is felled from [19,12],
+ * painted walker stops on such a tile to face the tree beside it (the first oak at [19,18] is felled from [19,17],
  * inside the rubble `core/knight`), and the press must not then be refused for standing where the report said she may.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -25,13 +25,13 @@ beforeAll(() => {
 describe('standing to act', () => {
   test('the first oak is felled from the rubble tile the walker stops on', () => {
     const oak = b.instances['core/oak-trees#0']!;
-    expect([oak.x, oak.y]).toEqual([19, 13]);
-    // the premise: the whole-tile rule shuts [19,12], the kit-feet rule opens it
-    expect(makeWalkable(b)(19, 12, s0.player)).toBe(false);
-    expect(walkableFor(b, true)(19, 12, s0.player)).toBe(true);
-    const moved = step(b, s0, { t: 'move', at: [19, 12] }, TICK);
+    expect([oak.x, oak.y]).toEqual([19, 18]);
+    // the premise: the whole-tile rule shuts [19,17], the kit-feet rule opens it
+    expect(makeWalkable(b)(19, 17, s0.player)).toBe(false);
+    expect(walkableFor(b, true)(19, 17, s0.player)).toBe(true);
+    const moved = step(b, s0, { t: 'move', at: [19, 17] }, TICK);
     if (!moved.ok) throw new Error(moved.error);
-    const r = step(b, moved.state, { t: 'gather', node: 'core/oak-trees#0', at: [19, 12] }, TICK);
+    const r = step(b, moved.state, { t: 'gather', node: 'core/oak-trees#0', at: [19, 17] }, TICK);
     if (!r.ok) throw new Error(r.error);
     expect(r.events.some((e) => e.e === 'busy')).toBe(true);
   });

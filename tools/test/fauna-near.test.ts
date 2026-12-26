@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { Bundle } from '@game/kernel';
 
+import { paintedTopRows } from '../../game/src/map-shift';
 import { countFauna } from '../src/fauna-count.js';
 import { lay } from '../src/fauna-spots.js';
 import { loadBundle } from './helpers/world.js';
@@ -57,7 +58,7 @@ describe('the laid spots', () => {
     for (const [id, k] of Object.entries(bundle.map.creatures!.kinds)) {
       if (!k.hunt) continue;
       let tiles = 0;
-      for (let y = 0; y < bundle.map.height; y++) {
+      for (let y = paintedTopRows(bundle.map); y < bundle.map.height; y++) {
         for (let x = 0; x < bundle.map.width; x++) {
           const tag = bundle.map.legend[bundle.map.ground[y]![x]!]?.tag;
           if (tag && k.behaviour!.habitat.includes(tag)) tiles += 1;

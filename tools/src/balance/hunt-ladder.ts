@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Bundle, EFFORT_TIERS, type Params, activitiesOf, clamp, computeValues, dangerAt, effortTier, idiv, mulDiv, mulDivUp, payFor } from '@game/kernel';
 import { TILE_TAGS } from '@game/schema';
+import { paintedTopRows } from '../../../game/src/map-shift';
 import { thresholdsOf } from './curve';
 import { RARITY_NAMES, type Rules } from './rules';
 
@@ -996,10 +997,10 @@ export function readLadder(file = LADDER_FILE): Ladder {
   return loadLadder(JSON.parse(readFileSync(file, 'utf8')));
 }
 
-/** CREATURE_BEHAVIOUR 3: the map's tiles of each ground tag, solid ones counted. */
+/** CREATURE_BEHAVIOUR 3: the map's tiles of each ground tag, solid ones counted; the rows on top that wait for their paint are no ground yet. */
 export function tagTiles(map: Bundle['map']): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const row of map.ground) {
+  for (const row of map.ground.slice(paintedTopRows(map))) {
     for (const ch of row) {
       const tag = map.legend[ch]?.tag;
       if (tag !== undefined) out[tag] = (out[tag] ?? 0) + 1;
@@ -1012,6 +1013,7 @@ export function tagTiles(map: Bundle['map']): Record<string, number> {
 export function tagTilesByBand(bundle: Bundle): Record<string, [number, number, number]> {
   const out: Record<string, [number, number, number]> = {};
   bundle.map.ground.forEach((row, y) => {
+    if (y < paintedTopRows(bundle.map)) return;
     for (let x = 0; x < row.length; x++) {
       const tag = bundle.map.legend[row[x]!]?.tag;
       if (tag === undefined) continue;

@@ -29,6 +29,7 @@ import {
   type State,
   adaptState,
   bagGrid,
+  carryLog,
   itemSize,
   newState,
   placeRoom,
@@ -106,6 +107,14 @@ interface OldStep {
 const OLD_OPENING = JSON.parse(readFileSync(new URL('./fixtures/old-opening-kernel-0.52.0.json', import.meta.url), 'utf8')) as OldOpening;
 const OLD_STEPS = (JSON.parse(readFileSync(new URL('./fixtures/old-steps-kernel-0.52.0.json', import.meta.url), 'utf8')) as { madeBy: string; steps: OldStep[] }).steps;
 const BERRY = 'core/berry';
+/** The files name the tiles of the map they were played on. */
+const OLD_FRAME = 2;
+/** A log of the files as a phone hands it over today: it moves the tiles of its own log when it loads the save (`carryLog`, DECISIONS 2026-12-26). */
+function carried(log: { a: Action; tick: number }[]): { a: Action; tick: number }[] {
+  const moved = carryLog(bundle, OLD_FRAME, log);
+  if (!moved) throw new Error('the map of the files does not carry to today\'s');
+  return moved;
+}
 const unitsOf = (state: State, item: string): number => state.player.bag[item] ?? 0;
 const berriesOnGround = (state: State): number => Object.values(state.player.ground ?? {}).reduce((n, pile) => n + (pile[BERRY] ?? 0), 0);
 
@@ -520,9 +529,10 @@ describe('what the layout can change', () => {
 });
 
 describe('a phone opening from before the crossing', () => {
-  /** The opening kernel 0.52.0 played on a phone: its log and the state text it ended on, exactly as that kernel wrote them. */
+  /** The opening kernel 0.52.0 played on a phone: the state text it ended on exactly as that kernel wrote it, and its log with the tiles moved to today's map, as the phone sends it. */
   async function oldPhoneUpload(): Promise<{ seed: typeof SEED; log: { a: Action; tick: number }[]; state: string }> {
-    return structuredClone(OLD_OPENING.phone);
+    const { seed, log, state } = structuredClone(OLD_OPENING.phone);
+    return { seed, log: carried(log), state };
   }
 
   test('the fixture is the old kernel\'s own: kernel 0.52.0, the bag full in the old cells, a pickup cut short', () => {
@@ -642,7 +652,16 @@ describe('an account a server of kernel 0.52.0 kept: its own books, played by th
   });
 
   test('without a crossing row the old books are not proved: the stored state is a 0.52.0 one, and the replay is today\'s', () => {
-    const proof = proveAccount(bundle, { seed: SEED, log: OLD_OPENING.account.actionLog, state: OLD_OPENING.account.record.state, ledger: OLD_OPENING.account.goldLedger });
+    // the rows name today's tiles, so the walk itself plays: what does not agree is the kernel's
+    const rows = OLD_OPENING.account.actionLog;
+    // a server's row may hold a batch of moves, `{ kind: 'moves', moves }`
+    const log = rows.map((row) => {
+      const batch = row.action as unknown as { kind?: string; moves: { kind: 'move'; at: [number, number]; tick: number }[] };
+      if (batch.kind !== 'moves') return { ...row, action: carried([{ a: row.action as Action, tick: row.tick }])[0]!.a };
+      const moves = batch.moves.map((m) => ({ ...m, at: (carried([{ a: { t: 'move', at: m.at }, tick: m.tick }])[0]!.a as { at: [number, number] }).at }));
+      return { ...row, action: { ...batch, moves } as unknown as Action };
+    });
+    const proof = proveAccount(bundle, { seed: SEED, log, state: OLD_OPENING.account.record.state, ledger: OLD_OPENING.account.goldLedger });
     expect(proof.problems.join('\n')).toContain('the replay does not land on the stored state');
   });
 
@@ -710,7 +729,8 @@ describe('the steps the old bag cut short: a state before, an action, a tick and
       const before = JSON.parse(fx.before) as State;
       const oldAfter = JSON.parse(fx.after) as State;
       const brought = adaptState(bundle, before)!;
-      const played = step(bundle, brought, fx.action, fx.tick, { validateTravel: true });
+      const [now] = carried([{ a: fx.action, tick: fx.tick }]);
+      const played = step(bundle, brought, now!.a, fx.tick, { validateTravel: true });
       if (!played.ok) throw new Error(`${fx.name}: today's rules refuse the step: ${played.error}`);
       let more = 0;
       for (const item of fx.track) {

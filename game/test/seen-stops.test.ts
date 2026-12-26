@@ -22,6 +22,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { BODY_BOX, type Disc, type Open, boxFree, canEnter } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAND = join(GAME, 'public', 'painted', 'valley-v1');
@@ -55,15 +56,15 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 };
 /** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
 const BARE_TILES: readonly string[] = [
-  '8,1', '10,1', '17,1', '27,1', '39,1', '8,2', '10,2', '12,2', '14,2', '19,2', '20,2', '21,2', '22,2', '23,2', '27,2', '39,2',
-  '8,3', '10,3', '26,3', '35,3', '9,4', '13,4', '26,4', '1,5', '7,5', '9,5', '14,5', '15,5', '16,5', '18,5', '19,5', '20,5',
-  '21,5', '22,5', '24,5', '25,5', '14,6', '18,6', '10,7', '7,8', '9,8', '19,8', '23,8', '24,8', '28,8', '7,9', '9,9', '11,9',
-  '19,9', '20,9', '22,9', '25,9', '28,9', '30,9', '31,9', '32,9', '10,10', '13,10', '20,10', '21,10', '23,10', '24,10', '29,10', '30,10',
-  '30,11', '39,11', '26,12', '28,12', '31,12', '9,13', '17,13', '21,13', '22,13', '25,13', '28,13', '29,13', '30,13', '38,13', '9,14', '11,14',
-  '24,14', '39,14', '2,15', '3,15', '11,15', '14,15', '30,15', '39,15', '2,16', '4,16', '12,16', '32,16', '37,16', '39,16', '3,17', '11,17',
-  '30,17', '31,17', '35,17', '36,17', '2,18', '11,18', '17,18', '31,18', '33,18', '35,18', '3,19', '4,19', '10,19', '24,19', '26,19', '34,19',
-  '35,19', '5,20', '16,20', '38,20', '4,21', '39,21', '4,22', '11,22', '27,22', '4,23', '36,23', '37,23', '5,24', '13,24', '35,24', '6,25',
-  '9,25', '36,25', '37,25', '6,26', '7,26', '8,26', '9,26', '38,26', '18,27', '38,27', '39,28',
+  '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '27,7', '39,7',
+  '8,8', '10,8', '26,8', '35,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
+  '21,10', '22,10', '24,10', '25,10', '14,11', '18,11', '10,12', '7,13', '9,13', '19,13', '23,13', '24,13', '28,13', '7,14', '9,14', '11,14',
+  '19,14', '20,14', '22,14', '25,14', '28,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '23,15', '24,15', '29,15', '30,15',
+  '30,16', '39,16', '26,17', '28,17', '31,17', '9,18', '17,18', '21,18', '22,18', '25,18', '28,18', '29,18', '30,18', '38,18', '9,19', '11,19',
+  '24,19', '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
+  '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '33,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24', '34,24',
+  '35,24', '5,25', '16,25', '38,25', '4,26', '39,26', '4,27', '11,27', '27,27', '4,28', '36,28', '37,28', '5,29', '13,29', '35,29', '6,30',
+  '9,30', '36,30', '37,30', '6,31', '7,31', '8,31', '9,31', '38,31', '18,32', '38,32', '39,33',
 ];
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
@@ -117,7 +118,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   if (!started.ok) throw new Error(started.error);
   const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
   const walkable = makeWalkable(b, true);
-  const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 11], state }, x, y, from, true);
+  const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
   const footIn = (ref: string): Foot => {
     const info = b.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
@@ -127,7 +128,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     return footOf(data, info.w, info.h, 4 / info.density!)!;
   };
   const trees = painted<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-  const discs = kitFeetOf(b, footIn, {}, painted<{ feet: string[] }>('rests').feet)({ tick: 0, state } as never, landDiscs(1, 1)(standingBlocks(blocks, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
+  const discs = kitFeetOf(b, footIn, {}, painted<{ feet: string[] }>('rests').feet)({ tick: 0, state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks, ['core/old-bridge'])!, [scene, () => scene.feet], [trees, () => trees]));
   const near = new Map<number, Disc[]>();
   const cell = (tx: number, ty: number): number => ty * 1000 + tx;
   for (const d of discs) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
@@ -169,9 +170,9 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
         const id = `${tx},${ty}`;
         if (walkable(tx, ty, state.player) || things.has(id) || bare.has(id)) continue;
         const within = (at: number, t: number): number => Math.min(Math.max(at, t * 64 + 2), t * 64 + 62);
-        // the land's picture begins one tile in; at its own edge the world ends, and that is seen
+        // the land's picture begins one tile in, below the rows that wait for their paint; at its own edge the world ends, and that is seen
         const cx = (dx ? x + dx * (BODY_BOX.w / 2 + 2) : within(x, tx)) - 64;
-        const cy = (dy ? y + dy * (BODY_BOX.h / 2 + 2) : within(y, ty)) - 64;
+        const cy = (dy ? y + dy * (BODY_BOX.h / 2 + 2) : within(y, ty)) - 64 * (1 + PAINTED_TOP_ROWS);
         if (cx <= 0 || cy < 0 || cx >= scene.width || cy + SOLES >= scene.height) continue;
         if (!seen(cx, cy)) bare.add(id);
       }
@@ -192,8 +193,8 @@ test('no shut tile stops a walk on bare ground but the ones named, and that list
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
 const PLAYED: readonly (readonly [tile: string, from: readonly [number, number], way: readonly [number, number], far: number])[] = [
   // round the log's west end and on down, and under the log from side to side
-  ['13,9', [828, 548], [0, 1], 40],
-  ['13,9', [880, 584], [-1, 0], 44],
+  ['13,14', [828, 868], [0, 1], 40],
+  ['13,14', [880, 904], [-1, 0], 44],
 ];
 test.each(PLAYED)('the bare ground of tile %s is walked on: from %j the way %j is free', (_, [x, y], [dx, dy], far) => {
   expect(ground.reached(x, y), 'the place is on the walk').toBe(true);

@@ -11,6 +11,7 @@ import { REPO_ROOT } from '../src/load';
 import { type Cover, pieceCover, setCovers } from '../src/node-crowns';
 import { openPaintedScene } from '../src/painted-store';
 import { HIDDEN, SHELTER, crownOf, hiddenAt, shelterIssues, shelterTrees } from '../src/shelter-trees';
+import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 
 /** The trunk of a tree whose animal stands on the point of land tile (4, 4), scene (288, 320), without a step aside. */
 const TRUNK = [288, 308, 6] as const;
@@ -110,11 +111,11 @@ describe('the valley', () => {
     const tall = setCovers(bundle).filter((c) => c.who.startsWith('prop ') && c.w >= 48).sort((a, z) => z.h - a.h)[0]!;
     const prop = bundle.map.props.find((p) => tall.who.endsWith(`(${p.x},${p.y})`))!;
     const hit = kept.trees.find((t) => hiddenAt(t.stand, shapes).share < 0.1)!;
-    const [x, y] = [hit.cell[0] + 1 - Math.floor((prop.w ?? 1) / 2), hit.cell[1] + 3 - (prop.h ?? 1)];
+    const [x, y] = [hit.cell[0] + 1 - Math.floor((prop.w ?? 1) / 2), hit.cell[1] + 3 + PAINTED_TOP_ROWS - (prop.h ?? 1)];
     const issues = shelterIssues({ ...bundle, map: { ...bundle.map, props: [...bundle.map.props, { ...prop, id: 'core/set-before', x, y }] } });
     expect(issues.length).toBeGreaterThan(0);
     expect(issues[0]).toMatchObject({ level: 'error', file: SHELTER });
-    expect(issues.some((i) => i.where === `tree:${hit.cell[0] + 1},${hit.cell[1] + 1}` && i.message.includes('core/set-before'))).toBe(true);
+    expect(issues.some((i) => i.where === `tree:${hit.cell[0] + 1},${hit.cell[1] + 1 + PAINTED_TOP_ROWS}` && i.message.includes('core/set-before'))).toBe(true);
     expect(HIDDEN).toBeLessThan(0.5);
   });
 

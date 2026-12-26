@@ -58,7 +58,7 @@ const KNOWN: readonly string[] = [
   '0a3f1871f1e6 bush', '609ca31b4558 bush', '64f30154408a ruin', 'c094cf6226f7 bush', '631bc3545271 bush', 'fcf41da0b6f5 rock', '0b5fe6aed784 bush', '1171afa2c011 bush',
   '0dd395507a18 ruin', 'e4d645d38815 pine', '5c9c54b21726 rock', '04bfb7f4c92f rock', '5e6387693c21 pine',
   '36f57c8203ee oak', 'ccb4dec087d8 bush', '4ccd47cacfe1 ruin', 'b6ce350b6188 bush', '811750fa0c6a bush', 'd90244f13228 bush',
-  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,26', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
+  'a2f5e5ac948c oak', 'core/base-kit:props/grass_tall 10,31', 'eb6c6dcb1c17 oak', 'ee1b4744ea2a bush', 'ae20542de8d5 rock', '99d16a821ea1 rock',
   '51d92d735b9a bush', '88018af1cc37 bush', '3d666e38d08d bush', 'f838b384414b bush', 'a6b152951221 rock', 'd860395b2f89 pine', '9e0c31fc5c94 bush',
 ];
 /** the places in all, of about 166,700 */
@@ -348,21 +348,21 @@ describe('the posts stop a body and leave the way through the arch open', () => 
   const setUp = (footed: readonly string[]) => {
     const start = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!start.ok) throw new Error(start.error);
-    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1));
-    return { state: start.state, discs: discs.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 400 && d.y < 1100) };
+    const discs = kitFeetOf(bundle, readFoot(bundle), {}, footed)({ tick: 0, state: start.state } as never, trunkDiscsOf([...scene.feet, ...trees, ...lines], 1, 1 + PAINTED_TOP_ROWS));
+    return { state: start.state, discs: discs.filter((d) => d.x > 1000 && d.x < 1900 && d.y > 720 && d.y < 1420) };
   };
 
-  test('the map lets a jump from 20,11 land on 21,11, and the tile map goes from 20,11 to 23,11 in 5 steps at most', () => {
+  test('the map lets a jump from 20,16 land on 21,16, and the tile map goes from 20,16 to 23,16 in 5 steps at most', () => {
     const { state } = setUp(FOOTED);
     const tile = makeWalkable(bundle);
-    // on the painted land the middle of 21,11 lies on the drawn feet of the ruin's ring, so the scene's own test refuses this hop there, with the posts' feet or without them
-    expect(jumpTarget(bundle, tile, new Map(), { pos: [20, 11], tick: 0, state, facing: 'right' })).toEqual([21, 11]);
-    const steps = new Map([['20,11', 0]]);
+    // on the painted land the middle of 21,16 lies on the drawn feet of the ruin's ring, so the scene's own test refuses this hop there, with the posts' feet or without them
+    expect(jumpTarget(bundle, tile, new Map(), { pos: [20, 16], tick: 0, state, facing: 'right' })).toEqual([21, 16]);
+    const steps = new Map([['20,16', 0]]);
     for (const at of steps.keys()) {
       const [x, y] = at.split(',').map(Number) as [number, number];
       for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) if (!steps.has(`${nx},${ny}`) && tile(nx, ny, state.player)) steps.set(`${nx},${ny}`, steps.get(at)! + 1);
     }
-    expect(steps.get('23,11')).toBeLessThanOrEqual(5);
+    expect(steps.get('23,16')).toBeLessThanOrEqual(5);
   });
 
   test('a jump from a walk or a run loses no landing but those that end on a post or fly through one', () => {
@@ -373,13 +373,13 @@ describe('the posts stop a body and leave the way through the arch open', () => 
     const feet = makeWalkable(bundle, true);
     const tile = makeWalkable(bundle);
     const under = (x: number, y: number) => feet(x, y, state.player);
-    const s = { pos: [20, 11] as [number, number], tick: 0, state };
+    const s = { pos: [20, 16] as [number, number], tick: 0, state };
     const walk: Open = (x, y, from) => canEnter(bundle, feet, new Map(), s, x, y, from, true);
     const ground = (discs: readonly Disc[]): FlightGround => ({ rule: flightRule(bundle, under), air: (x, y) => under(x, y) || isGap(bundle, x, y), walk, land: (x, y) => tile(x, y, state.player), shut: () => false, discs });
     const odd: string[] = [];
     for (const gait of ['walk', 'run'] as const) {
       let [had, has, lost] = [0, 0, 0];
-      for (let x = 1180; x <= 1560; x += 10) for (let y = 706; y <= 830; y += 6) {
+      for (let x = 1180; x <= 1560; x += 10) for (let y = 1026; y <= 1150; y += 6) {
         if (!boxFree(x, y, walk, now.discs)) continue;
         for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const) {
           const way = [dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy)] as const;

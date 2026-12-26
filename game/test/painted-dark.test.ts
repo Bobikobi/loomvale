@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { PAINTED_DEFAULT, paintedQuery } from '../src/trial';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 /**
  * Every page mounts one valley, the painted one (public #919): the default query names it on its own map with the phone camera, nothing but main.ts
@@ -72,8 +73,8 @@ describe('the painted valley is the first place', () => {
     for (const fetcher of ['painted.ts', 'painted-stream.ts', 'early-fetch.ts']) expect(names.has(fetcher), `${fetcher} is statically reachable from the page's entry`).toBe(false);
   });
 
-  test("the game's map is the painted valley's: one ring of walls round the scene's 39 x 28 cells, as the default's base=1 needs (painted-presence.ts baseOf)", () => {
+  test("the game's map is the painted valley's: one ring of walls round the scene's 39 x 28 cells and the rows that wait for their paint on top, as the default's base=1 needs (painted-presence.ts baseOf)", () => {
     const map = (JSON.parse(readFileSync(resolve(__dirname, '../../content/core/map.json'), 'utf8')) as { map: { width: number; ground: string[] } }).map;
-    expect([map.width, map.ground.length]).toEqual([39 + 2, 28 + 2]);
+    expect([map.width, map.ground.length]).toEqual([39 + 2, 28 + PAINTED_TOP_ROWS + 2]);
   });
 });

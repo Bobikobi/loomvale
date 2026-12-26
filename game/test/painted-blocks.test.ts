@@ -21,6 +21,7 @@ import { type BlockLine, type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clea
 import { walkableCell } from '../src/painted-link';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, FACE_DISC_RADIUS, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, Walker, boxFree, canEnter, nearestClearTile, trunkDiscsOf } from '../src/walking';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
@@ -33,12 +34,13 @@ const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', '
 interface Box { x: number; y: number; w: number; h: number }
 interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
 const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
-const open: Open = (x, y) => walkableCell(scene.cells[y - O]?.[x - O]);
-const without = trunkDiscsOf(scene.feet, O, O);
-const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, O);
+const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
+const open: Open = (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]);
+const without = trunkDiscsOf(scene.feet, O, OY);
+const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
 /** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
 const UNTIL = blocks.lines.flatMap((l) => (l.until === undefined ? [] : [l.until]));
-const openedLines = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, UNTIL))], O, O);
+const openedLines = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, UNTIL))], O, OY);
 const openedSlots = map.slots.filter((s) => UNTIL.includes(s.id));
 const openedTiles: Open = (x, y, from) => open(x, y, from) || openedSlots.some((s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h);
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -63,8 +65,8 @@ const walkerOn = (land: readonly Disc[]): Walker => {
   return w as unknown as Walker;
 };
 /** a body's point, in the world's art px, for drawn feet at scene px (x, y) */
-const bodyAt = (x: number, y: number): P => [x + O * ART_PX, y - FOOT_DRAWN + O * ART_PX];
-const feetOf = (w: { x: number; y: number }): P => [w.x - O * ART_PX, w.y + FOOT_DRAWN - O * ART_PX];
+const bodyAt = (x: number, y: number): P => [x + O * ART_PX, y - FOOT_DRAWN + OY * ART_PX];
+const feetOf = (w: { x: number; y: number }): P => [w.x - O * ART_PX, w.y + FOOT_DRAWN - OY * ART_PX];
 const segments = (pts: P[], closed?: boolean): [P, P][] => pts.slice(0, -1).map((p, i) => [p, pts[i + 1]!] as [P, P]).concat(closed ? [[pts[pts.length - 1]!, pts[0]!]] : []);
 const cross = (a: P, b: P, c: P, d: P): boolean => {
   const s = (p: P, q: P, r: P): number => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
@@ -432,7 +434,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
       return rings.some((ring) => insidePoly([sx, sy], ring)) || blockFeet(blocks).some(([fx, fy, r]) => { const [bx, by] = bodyAt(fx, fy); return Math.hypot(x - bx, y - by) < r + FOOT_RADIUS; });
     };
     let checked = 0;
-    for (let tx = 1; tx < 41; tx++) for (let ty = 1; ty < 30; ty++) {
+    for (let tx = 1; tx < 41; tx++) for (let ty = 1; ty < 35; ty++) {
       const x = tx * ART_PX + ART_PX / 2;
       const y = ty * ART_PX + ART_PX / 2;
       if (!shut(x, y)) continue;
@@ -453,7 +455,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
       const H = Math.ceil((scene.rows * ART_PX) / STEP);
       const free = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < W && j < H && boxFree(...bodyAt(i * STEP, j * STEP), open, discs);
       const seen = new Set<number>();
-      const start = [Math.round(((6 - O) * ART_PX + 32) / STEP), Math.round(((7 - O) * ART_PX + 32 + FOOT_DRAWN) / STEP)] as const;
+      const start = [Math.round(((6 - O) * ART_PX + 32) / STEP), Math.round(((12 - OY) * ART_PX + 32 + FOOT_DRAWN) / STEP)] as const;
       const stack: [number, number][] = [[start[0], start[1]]];
       while (stack.length) {
         const [i, j] = stack.pop()!;
@@ -471,8 +473,8 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     const rings = blocks.lines.filter((l) => l.closed).map((l) => l.pts as P[]);
     const lost = [...before].filter((k) => !after.has(k)).map((k) => [(k % W) * STEP, Math.floor(k / W) * STEP] as P);
     // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
-    // and the strip of sand below the bridge's south tile 9,7 was stood on through the parapet only: no tile beside it leads there
-    const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 7; };
+    // and the strip of sand below the bridge's south tile 9,12 was stood on through the parapet only: no tile beside it leads there
+    const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 12; };
     const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
@@ -573,7 +575,7 @@ describe('nothing the game needs lies inside a closed ring', () => {
     const rings = blocks.lines.filter((l) => l.closed).map((l) => ({ id: l.id, poly: l.pts as P[] }));
     const tileIn = (tx: number, ty: number, poly: P[]): boolean => {
       // a tile (world) is inside when its centre, or any of its 5 x 5 sampled points, is in the ring in scene px
-      for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (insidePoly([(tx - O + i / 4) * ART_PX, (ty - O + j / 4) * ART_PX], poly)) return true;
+      for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (insidePoly([(tx - O + i / 4) * ART_PX, (ty - OY + j / 4) * ART_PX], poly)) return true;
       return false;
     };
     // a solid prop is a thing she cannot stand on or in anyway (a rubble heap, a hazard): inside a ring it loses nothing she can walk to
@@ -590,7 +592,7 @@ describe('nothing the game needs lies inside a closed ring', () => {
       let shut = 0;
       for (let x = s.x; x < s.x + s.w; x++) for (let y = s.y; y < s.y + s.h; y++) {
         tiles++;
-        if (rings.some((r) => insidePoly([(x - O + 0.5) * ART_PX, (y - O + 0.5) * ART_PX], r.poly))) shut++;
+        if (rings.some((r) => insidePoly([(x - O + 0.5) * ART_PX, (y - OY + 0.5) * ART_PX], r.poly))) shut++;
       }
       if (shut === tiles) inRing.push(`slot ${s.id}: every tile of ${tiles} inside a ring`);
     }
@@ -636,7 +638,7 @@ describe('what she uses beside a line she can still use', () => {
     for (const t of map.stones.spots) tiles.push({ what: `stone ${t.kind}`, x: t.x, y: t.y });
     for (const sl of map.slots) for (let x = sl.x; x < sl.x + sl.w; x++) for (let y = sl.y; y < sl.y + sl.h; y++) tiles.push({ what: `slot ${sl.id}`, x, y });
     for (const t of tiles) {
-      const [cx, cy] = [(t.x - O) * ART_PX, (t.y - O) * ART_PX];
+      const [cx, cy] = [(t.x - O) * ART_PX, (t.y - OY) * ART_PX];
       for (const [fx, fy] of feet) expect(Math.abs(fx - cx - 32) < 32 && Math.abs(fy - cy - 32) < 32 && (t.what.startsWith('prop') || t.what.startsWith('stone')), `${t.what} ${t.x},${t.y} on a foot`).toBe(false);
     }
   });
@@ -673,13 +675,13 @@ describe('the yard fence and the stone beside the hut (they land with the yard p
   });
 
   test('the door, the stones and the ground round the yard stay reachable from the start as without the two lines', () => {
-    const without2 = trunkDiscsOf([...scene.feet, ...blockFeet({ ...blocks, lines: blocks.lines.filter((l) => !yard.includes(l)) })], O, O);
+    const without2 = trunkDiscsOf([...scene.feet, ...blockFeet({ ...blocks, lines: blocks.lines.filter((l) => !yard.includes(l)) })], O, OY);
     const STEP = 8;
     const W = Math.ceil((scene.cols * ART_PX) / STEP);
     const H = Math.ceil((scene.rows * ART_PX) / STEP);
     const flood = (discs: readonly Disc[]): Set<number> => {
       const seen = new Set<number>();
-      const stack: [number, number][] = [[Math.round(((6 - O) * ART_PX + 32) / STEP), Math.round(((7 - O) * ART_PX + 32 + FOOT_DRAWN) / STEP)]];
+      const stack: [number, number][] = [[Math.round(((6 - O) * ART_PX + 32) / STEP), Math.round(((12 - OY) * ART_PX + 32 + FOOT_DRAWN) / STEP)]];
       while (stack.length) {
         const [i, j] = stack.pop()!;
         const k = j * W + i;
@@ -692,7 +694,7 @@ describe('the yard fence and the stone beside the hut (they land with the yard p
     const before = flood(without2);
     const after = flood(withLines);
     // the house door of the yard (scene 2028,1114) and the two stones near it, a step from the spot they are used from, and the ends of the fence
-    const spots: [string, P][] = [['the house door', [2028, 1126]], ['stone 34,17', [2144, 1100]], ['stone 29,16', [1824, 1040]], ['fence west end', [1895, 1100]], ['fence east end', [2010, 1141]], ['south of the fence', [1960, 1165]]];
+    const spots: [string, P][] = [['the house door', [2028, 1126]], ['stone 34,22', [2144, 1100]], ['stone 29,21', [1824, 1040]], ['fence west end', [1895, 1100]], ['fence east end', [2010, 1141]], ['south of the fence', [1960, 1165]]];
     for (const [what, [x, y]] of spots) {
       const k = Math.round(y / STEP) * W + Math.round(x / STEP);
       // a spot standable without the lines must be reached with them (a spot nobody can stand on is not this test's)
@@ -766,7 +768,7 @@ describe('what the walk tests left unjudged', () => {
     const rings = blocks.lines.filter((l) => l.closed);
     const shut: string[] = [];
     for (const [id, n] of [...Object.entries(bundle.instances), ...appearSlots(bundle)]) {
-      const ring = rings.find((r) => insidePoly([(n.x - O + 0.5) * ART_PX, (n.y - O + 0.5) * ART_PX], r.pts as P[]));
+      const ring = rings.find((r) => insidePoly([(n.x - O + 0.5) * ART_PX, (n.y - OY + 0.5) * ART_PX], r.pts as P[]));
       if (ring) shut.push(`${id} at ${n.x},${n.y} in ${ring.id}`);
     }
     expect(shut).toEqual([]);
@@ -781,7 +783,7 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
   const enter = (restored: string[]): Open => {
     const started = step(bundle, newState(bundle, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!started.ok) throw new Error(started.error);
-    const s = { tick: 0, pos: [23, 11], state: { ...started.state, player: { ...started.state.player, restored } } } as unknown as Parameters<typeof canEnter>[3];
+    const s = { tick: 0, pos: [23, 16], state: { ...started.state, player: { ...started.state.player, restored } } } as unknown as Parameters<typeof canEnter>[3];
     return (x, y, from) => canEnter(bundle, walkable, new Map(), s, x, y, from, true);
   };
   /** The land with these places restored, made once for each set: the game hands the walker one list until a foot changes, and a new list every frame has the outline made again every frame (the walks below then run for minutes). */
@@ -789,25 +791,25 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
   const lines = (restored: string[]): Disc[] => {
     const key = restored.join(' ');
     let land = lands.get(key);
-    if (!land) lands.set(key, (land = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, restored))], O, O)));
+    if (!land) lands.set(key, (land = trunkDiscsOf([...scene.feet, ...blockFeet(standingBlocks(blocks, restored))], O, OY)));
     return land;
   };
-  /** Up from the middle of tile 23,11 for 4 s: the row her body ends in. */
+  /** Up from the middle of tile 23,16 for 4 s: the row her body ends in. */
   const up = (tiles: string[], line: string[], tx = 23): number => {
     const land = lines(line);
     const tilesOpen = enter(tiles);
     const w = walkerOn(land);
     w.x = (tx + 0.5) * ART_PX;
-    w.y = 11.5 * ART_PX;
+    w.y = 16.5 * ART_PX;
     for (let f = 0; f < 240; f++) w.frame([0, -1], DT, LIGHT_STEP_MS, tilesOpen, land);
     return w.y / ART_PX;
   };
 
-  test.each([23, 24])('up from %i,11: stopped while the way is shut, and through to the arch mouth once it is open', (tx) => {
-    expect(up([], [], tx)).toBeGreaterThan(11);
-    expect(up([ARCH], [ARCH], tx)).toBeLessThan(6.5);
+  test.each([23, 24])('up from %i,16: stopped while the way is shut, and through to the arch mouth once it is open', (tx) => {
+    expect(up([], [], tx)).toBeGreaterThan(16);
+    expect(up([ARCH], [ARCH], tx)).toBeLessThan(11.5);
     // the fault: the kernel's tiles open and the drawn heap's line still there
-    expect(up([ARCH], [], tx)).toBeGreaterThan(9);
+    expect(up([ARCH], [], tx)).toBeGreaterThan(14);
   });
 
   // the open way is five rows of free tiles as wide as the whole arch, so its pillars stand on free tiles and only their own feet can stop her (#1744: she walked through both)

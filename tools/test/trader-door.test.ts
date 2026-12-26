@@ -15,14 +15,14 @@ beforeAll(() => {
   bundle = loadBundle();
 });
 
-const DOOR: [number, number] = [18, 1];
-const STEP: [number, number] = [18, 2];
+const DOOR: [number, number] = [18, 6];
+const STEP: [number, number] = [18, 7];
 /** where the same door and its step stood before the move */
-const OLD_STEP: [number, number] = [17, 2];
-const OLD_DOOR: [number, number] = [17, 1];
+const OLD_STEP: [number, number] = [17, 7];
+const OLD_DOOR: [number, number] = [17, 6];
 
 describe("Pell's shop door", () => {
-  test('is the slot at (18, 1): the keeper stands in the door and the step in front of it is open ground', () => {
+  test('is the slot at (18, 6): the keeper stands in the door and the step in front of it is open ground', () => {
     const slot = bundle.map.slots.find((s) => s.id === 'core/trader-stall')!;
     expect([slot.x, slot.y, slot.w, slot.h]).toEqual([DOOR[0], DOOR[1], 1, 1]);
     expect(npcTile(bundle, 'core/trader')).toEqual(DOOR);

@@ -82,7 +82,7 @@ function esc(text: string): string {
 }
 
 function chunkAt(key: string): [number, number] | undefined {
-  if (!/^\d+,\d+$/.test(key)) return undefined;
+  if (!/^\d+,-?\d+$/.test(key)) return undefined;
   const [x, y] = key.split(',').map(Number) as [number, number];
   return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : undefined;
 }
@@ -158,8 +158,8 @@ export function mapSvg(b: Bundle, o: MapDraw): string {
 
   // the ground shown: the 8x8 chunks walked, and the whole of every region and named area entered (G66)
   const areas = b.map.slots.filter((slot) => slot.kind === 'area' && slot.label !== undefined && o.seen.has(slot.id));
-  const first = firstRow(b.map);
-  const lit = (x: number, y: number) => o.chunks.has(chunkKey(x, y, first)) || enteredSource.some((r) => inRect(x, y, r)) || areas.some((slot) => inRect(x, y, slot));
+  const ground = firstRow(b.map);
+  const lit = (x: number, y: number) => o.chunks.has(chunkKey(x, y, ground)) || enteredSource.some((r) => inRect(x, y, r)) || areas.some((slot) => inRect(x, y, slot));
   parts.push(`<g shape-rendering="crispEdges">${groundPaths(b, S, topRows, H, lit)}</g>`);
 
   // the few built things a chart would mark: a roof, a well, a trader's awning
