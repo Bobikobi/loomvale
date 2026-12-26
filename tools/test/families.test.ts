@@ -130,7 +130,8 @@ describe('each row refuses its break', () => {
 
   test('F5 waiting list: the same gap under another family, or with no row, is an error', () => {
     for (const waiting of [[], [{ ...tools2, family: 'wear' }], [{ ...tools2, tier: 1 }]]) {
-      const hit = errors(checkFamilies(b, {}, waiting));
+      // a row that names a tier already filled is its own error (the stale row, below)
+      const hit = errors(checkFamilies(b, {}, waiting)).filter((i) => i.where !== 'families.waiting');
       expect(hit).toHaveLength(1);
       expect(hit[0]!.message).toContain('wear holds 4 recipes at tier 2, more than 3 times the 1');
     }

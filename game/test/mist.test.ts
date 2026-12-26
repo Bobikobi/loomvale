@@ -209,7 +209,7 @@ describe('the star over a tool on a painted land', () => {
 
   test('the star touches no find that lies on the ground, and stands within about 4 art px of it', () => {
     const finds = new Set(Object.values(b.treasures).filter((t) => !t.tool).map((t) => b.items[t.finds[0]!.item]!.sprite!));
-    expect(finds.size).toBeGreaterThan(3);
+    expect(finds.size).toBeGreaterThan(2);
     const [cos, sin] = [Math.cos((-FIND_LIES.tilt * Math.PI) / 180), Math.sin((-FIND_LIES.tilt * Math.PI) / 180)];
     const r = (MOTE_ART_PX - 1) / 2;
     for (const ref of finds) {

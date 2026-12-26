@@ -45,6 +45,8 @@ export function playedState(b: Bundle, seed: number, at: [number, number]): Stat
     while (s.nodes[node]?.taken !== undefined);
   };
   act({ t: 'start', starter: 'core/forager', name: 'Walker' });
+  // the west bank lays a walking staff where its basket lay; the frozen account fought with nothing in its hand
+  delete s.player.worn['hand'];
   // agility speeds work now (DECISIONS.md, 2026-11-20): the preparation runs at the old pace, so the frozen account is the one the hashes were recorded on
   const agility = s.player.attrs.agility;
   s.player.attrs.agility = 0;
