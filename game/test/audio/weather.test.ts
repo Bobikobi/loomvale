@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { INDOOR_CUTOFF, INDOOR_SHARE, windBedOf } from '../../src/audio/beds';
-import { FIRE_WAIT } from '../../src/audio/fire';
+import { FIRE_WAIT, ROOM_RUMBLE } from '../../src/audio/fire';
 
 // how each steady sound follows its cause, for the day a recording takes its place: here they all sound
 vi.mock('../../src/audio/steady-on', () => ({ steadyOn: () => true }));
@@ -420,11 +420,17 @@ test("the room's own fire comes through no wall: an open hearth is bright, one b
   sound.hearth(0.6, 0.2);
   expect(context.panners.at(-1)!.outputs).toEqual([bus]);
   const open = context.gains.at(-1)!;
-  expect(open.outputs[0]).toBe(context.panners.at(-1));
+  // without the recording's rumble, by two filters in a row; the fire outside keeps it
+  const [first, second] = [open.outputs[0] as FakeFilter, open.outputs[0]!.outputs[0] as FakeFilter];
+  expect([first, second].map((f) => [(f as unknown as { type: string }).type, f.frequency.value])).toEqual([['highpass', ROOM_RUMBLE], ['highpass', ROOM_RUMBLE]]);
+  expect(second.outputs[0]).toBe(context.panners.at(-1));
+  sound.crackle(0.5);
+  expect(context.gains.at(-1)).not.toBe(open);
+  expect(context.gains.at(-1)!.outputs[0]).toBe(context.panners.at(-1));
   expect(sound.state().hearth).toBe(0.6);
   sound.hearth(0);
   sound.hearth(0.6, 0.2, 700);
-  const tone = context.gains.at(-1)!.outputs[0] as FakeFilter;
+  const tone = context.gains.at(-1)!.outputs[0]!.outputs[0]!.outputs[0] as FakeFilter;
   expect(tone).toBeInstanceOf(FakeFilter);
   expect(tone.frequency.value).toBe(700);
   expect(tone.outputs).toEqual([context.panners.at(-1)]);
