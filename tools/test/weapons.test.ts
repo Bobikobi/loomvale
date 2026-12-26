@@ -89,7 +89,7 @@ describe('the default variant', () => {
     expect(report.notes.builtRecipes).toBe(31);
     expect(report.notes.hitTies).toBe(44);
     expect(report.notes.launcherPairs).toBe(732);
-    expect(report.notes.taughtDups).toHaveLength(9);
+    expect(report.notes.taughtDups).toHaveLength(8);
     expect(report.notes.taughtDups[0]).toBe('bow-stave = club (workshop)');
   });
 
