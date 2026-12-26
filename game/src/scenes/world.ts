@@ -75,7 +75,7 @@ import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
 import { catchTorch, lainOf } from '../lain';
-import { GroundHalos, type HaloThing, coverPoints } from '../ground-halo';
+import { GroundHalos, type HaloThing, coverPoints, haloStrength } from '../ground-halo';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
@@ -5814,8 +5814,11 @@ export class WorldScene extends Phaser.Scene {
       d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
       const axe = this.digs.get('core/bank-axe');
       // the stills stand her far from where she woke, so the find has not faded in yet
+      const was = axe?.alpha;
+      const first = things[0]?.image;
+      const s0 = first ? haloStrength({ x: first.x / T, y: first.y / T }, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, { night: this.night, mist: painted.mistOn, now: 0, levelAt: () => 0 }) : -1;
       axe?.setAlpha(1);
-      d.textContent = `${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
+      d.textContent = `was ${was?.toFixed(3)} same ${first === axe} s ${s0.toFixed(2)} night ${this.night.toFixed(2)} mist ${painted.mistOn} | ${things.length} things, now ${Math.round(this.time.now)}, her ${(this.body.x / ART_PX).toFixed(2)},${(this.body.y / ART_PX).toFixed(2)} | ${axe ? this.halos.tell(axe) : 'no axe'}`;
     }
   }
 
