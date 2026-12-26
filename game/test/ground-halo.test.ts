@@ -185,15 +185,16 @@ describe('the second halo over a tree', () => {
   });
 
   test('walking past a thing by night, the halo passes over and under without a jump', () => {
-    let last = liftShare({ x: her.x - 1.5, y: her.y - 0.6 }, her, 1);
+    let last = liftShare({ x: her.x - 1.5, y: her.y - 0.3 }, her, 1);
     let least = last;
     for (let dx = -1.5; dx <= 1.5; dx += 0.05) {
-      const now = liftShare({ x: her.x + dx, y: her.y - 0.6 }, her, 1);
+      const now = liftShare({ x: her.x + dx, y: her.y - 0.3 }, her, 1);
       expect(Math.abs(now - last)).toBeLessThan(0.3);
       least = Math.min(least, (last = now));
     }
     expect([least, last]).toEqual([0, 1]);
-    expect(liftShare({ x: her.x, y: her.y + 1 }, her, 1)).toBe(1);
+    // a tile north or south of her body's point her picture does not reach it
+    expect([liftShare({ x: her.x, y: her.y + 1 }, her, 1), liftShare({ x: her.x, y: her.y - 1 }, her, 1)]).toEqual([1, 1]);
     expect(liftShare({ x: her.x + 1, y: her.y }, her, 0)).toBe(0);
   });
 });
