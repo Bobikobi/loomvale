@@ -69,7 +69,7 @@ describe('a fixture that breaks each rule', () => {
   };
   // a pocket with no axe on its ground or its spots, no shop that sells one, and a fire that asks for more logs than the valley's trees give
   edit('pockets/west-bank.json', (j) => {
-    j.pocket!.ground = [{ item: 'core/basket', qty: 1 }];
+    j.pocket!.ground = [{ item: 'core/branch', qty: 1 }];
   });
   rmSync(join(root, 'core', 'treasures', 'bank-axe.json'));
   edit('shops/trader-shop.json', (j) => {
@@ -112,9 +112,9 @@ describe('a fixture that breaks each rule', () => {
     j.pocket!.pocket = 9;
     j.pocket!.pocket_grown = 6;
   });
-  // a reward a pocket's ground lays: Pell's herbs give a basket the west bank lays, and Maru's trowel names the trowel itself in its place
+  // a reward a pocket's ground lays: Pell's herbs give a branch the west bank lays, and Maru's trowel names the trowel itself in its place
   edit('quests/herbs-for-pell.json', (j) => {
-    (j.quest!.reward as Record<string, unknown>).items = [{ item: 'core/basket', qty: 1 }];
+    (j.quest!.reward as Record<string, unknown>).items = [{ item: 'core/branch', qty: 1 }];
   });
   edit('quests/three-fruits.json', (j) => {
     (j.quest!.reward as { items: { instead: string }[] }).items[0]!.instead = 'core/trowel';

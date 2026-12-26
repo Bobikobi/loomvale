@@ -58,7 +58,7 @@
         "effect": "gather_speed_pct",
         "value": 15,
         "slot": true,
-        "icon": "core/basket"
+        "icon": "core/reed-sandals"
       },
       {
         "id": "road-forager",

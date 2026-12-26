@@ -22,7 +22,7 @@ export function fightArena(base: Bundle): Bundle {
 /**
  * Play an account into a full bag and a history of gathering and quests. The arena
  * places ordinary herb/reed/berry/stone nodes together, then 36 fallen logs.
- * Start supplies the legacy forager's basket and axe. Dropping each log keeps room
+ * Start supplies the legacy forager's axe. Dropping each log keeps room
  * for the next; the real 180 s refill leaves all 36 logs resting after this walk.
  * Normal automatic quest accounting finishes first-pickings and opens the bridge.
  */

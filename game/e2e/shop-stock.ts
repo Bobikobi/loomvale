@@ -82,7 +82,7 @@ const AT_PELL = `(() => {
     for (let dy = -r; dy <= r + slot.h; dy++)
       for (let dx = -r; dx <= r + slot.w; dx++) {
         const at = [slot.x + dx, slot.y + dy];
-        if (s.check({ t: 'buy', npc: 'core/trader', item: 'core/basket', qty: 1, at }) === undefined) {
+        if (s.check({ t: 'buy', npc: 'core/trader', item: 'core/trowel', qty: 1, at }) === undefined) {
           s.pos = at;
           return at;
         }
@@ -233,7 +233,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   expectGroups(
     c,
     [
-      ['Tools', ['Basket', 'Trowel', 'Axe', 'Walking staff']],
+      ['Tools', ['Trowel', 'Axe', 'Walking staff']],
       ['To wear', ['Satchel', 'Hare-fur hood', 'Roe-leather jerkin', 'Roe-leather leggings', 'Hare-leather shoes']],
       ['Food and drink', ['Redberry', 'Herb tea', 'Berry mash']],
       ['Medicine', ['First-aid kit']],

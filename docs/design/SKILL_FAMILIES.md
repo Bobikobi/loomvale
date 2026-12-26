@@ -91,7 +91,7 @@ Work is the sum of `active_ms` down a recipe's inputs, per unit made, the gather
 | School | What it is for | Recipes (tier) | Work per piece | Steps |
 |---|---|---|---|---|
 | Handcraft | to wear | traveller's cap (1, a look); reed sandals, reed hat, satchel, lucky charm (2) | 10 s; 14 to 27 s | 2; 2 to 3 |
-| Handcraft | tools | hammerstone, fishing rod, knapped pick (1); flint trowel, reed basket (2); stone trowel, fine basket (3) | 2 to 10.5 s; 10.5 to 11.5 s; 27.5 to 33 s | 1 to 2; 2; 3 |
+| Handcraft | tools | hammerstone, fishing rod, knapped pick (1); flint trowel (2); stone trowel (3) | 2 to 10.5 s; 10.5 to 11.5 s; 27.5 to 33 s | 1 to 2; 2; 3 |
 | Handcraft | goods for other recipes | reed cord, stone flakes (1); dyed cord, woven mat, stone blade (2) | 3 s; 7 to 15 s | 1; 2 |
 | Handcraft | remedies | bandage (1) | 6 s | 2 |
 | Cooking | food | berry mash, herb tea, grilled fish, mushroom skewer, sunleaf mushrooms, herb stew (1) | 3 to 6 s | 1 to 2 |
@@ -116,7 +116,7 @@ A family lives inside a craft school as the recipe `family` key (#776). It is na
 | School | Family | What it makes now | Its materials now | What plugs in later |
 |---|---|---|---|---|
 | Handcraft | `wear` | the reed pair, the satchel, the lucky charm, the traveller's cap; the hide chain and the woven reed coat (CLOTHING) | reed, leather, fur; cloth when the land gives a fibre | mail and plate with the metal wave, made by the same family. Jewelry moves to its own family with precious metal |
-| Handcraft | `tools` | the hammerstone, picks, trowels, baskets, the fishing rod | stone, reed; wood | metal tools with the metal wave |
+| Handcraft | `tools` | the hammerstone, picks, trowels, the fishing rod | stone, reed; wood | metal tools with the metal wave |
 | Handcraft | `arms` | nothing yet. It opens with the weapon wave: spear, sling, club, shield (WEAPONS) | wood, stone, sinew | metal blades and shields with the metal wave |
 | Cooking | `food` | the six dishes | plants, fish; meat with the hunt | metal pots with the metal wave |
 | Cooking | `remedies` | nothing yet. Herb tea and the bandage move here when it opens | herbs | stills and vials |

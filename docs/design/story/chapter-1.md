@@ -244,9 +244,10 @@ without a word. A race changes how a beat is seen, never whether (G70).
 The game keeps the plain waking lines of 17.10, one per pocket (the
 manager's ruling, 05.12): "You wake in a clear patch of mist. A walking
 staff lies in the grass." (north meadow), "... A trowel lies in the grass."
-(slid bank), "... A basket and an axe lie by the path." (west bank). The
-hook at the stair stands on them alone: a tool lay in the grass, nobody said
-whose, and on the long night a silhouette of your kind holds up the same
+(slid bank), "... Herbs grow thick on the bank by the bridge." (west bank,
+which names no tool since the basket left; an axe still lies by the wake).
+The hook at the stair stands on them alone: a tool lay in the grass, nobody
+said whose, and on the long night a silhouette of your kind holds up the same
 one. The stranger lines approved on 2026-10-10 ("It isn't yours. It fits you
 perfectly.") stay unused.
 

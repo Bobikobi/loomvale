@@ -30,7 +30,7 @@
         "effect": "craft_chance_pct",
         "value": 10,
         "slot": true,
-        "icon": "core/reed-basket"
+        "icon": "core/satchel"
       },
       {
         "id": "quick-knots",
@@ -58,7 +58,7 @@
         "effect": "craft_chance_pct",
         "value": 15,
         "slot": true,
-        "icon": "core/fine-basket"
+        "icon": "core/woven-reed-coat"
       },
       {
         "id": "quick-seams",

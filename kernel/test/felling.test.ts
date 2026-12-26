@@ -49,7 +49,7 @@ describe('felling', () => {
   test('a tree is worked with an axe and trains the felling verb', () => {
     expect(b.resources['core/oak-trees']!.tool).toBe('axe');
     expect(nodeVerb(b.resources['core/oak-trees']!)).toBe('fell');
-    expect(nodeVerb({ tool: 'basket' })).toBe('gather');
+    expect(nodeVerb({ tool: 'trowel' })).toBe('gather');
     expect(nodeVerb({})).toBe('gather');
     expect(b.verbs.fell).toBe('core/woodcutting');
   });

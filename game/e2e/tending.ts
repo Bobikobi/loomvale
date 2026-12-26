@@ -434,7 +434,7 @@ async function start(page: Page, name: string): Promise<void> {
   await page.waitFor('!!window.__game.session && window.__game.session.started', 'the character to wake', 10_000);
   // the name is cut at the bridge's stone, and this script is not about the stone: it is cut here
   await page.eval(carveIn(name));
-  // the west bank's basket and axe lie on the ground by the wake: this script tests what comes later, so they are handed over
+  // the west bank's axe lies on the ground by the wake: this script tests what comes later, so it is handed over
   await page.eval(TAKE_GROUND);
 }
 

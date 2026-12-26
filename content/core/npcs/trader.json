@@ -15,11 +15,11 @@
     "dialogue": {
       "first": [
         "Ha, a new face! I am Pell. I left years ago; the roads brought me back.",
-        "A basket, a trowel, some food. And I buy what you find, at a fair price. Mostly.",
+        "A trowel, an axe, some food. And I buy what you find, at a fair price. Mostly.",
         "Herbs for me: I pay in coin, and a recipe too."
       ],
       "stranger": [
-        "Baskets, trowels, food. I buy what you find.",
+        "Trowels, axes, food. I buy what you find.",
         "They say bells ring in the deep ruins at night. Nobody has sold me one yet."
       ],
       "acquaintance": [
@@ -92,7 +92,6 @@
       {
         "ask": "What each tool opens",
         "lines": [
-          "Basket: berries, herbs, mushrooms. Anything that grows low and soft.",
           "Trowel: the ground itself. Dig where the old stones lie.",
           "Axe: oaks and fallen wood. A tree gives logs, and logs give fire.",
           "Staff: opens nothing, finds a little more. Sharp eyes, I call it."

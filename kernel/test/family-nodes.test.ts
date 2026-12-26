@@ -54,7 +54,7 @@ describe('the wear and tools groups', () => {
 
   test('the built pieces carry the family their node reaches: the satchel and the charm wear, the stone and reed tools tools', () => {
     for (const id of ['core/satchel', 'core/lucky-charm', 'core/reed-hat', 'core/reed-sandals', 'core/woven-reed-coat']) expect(b.recipes[id]!.family, id).toBe('wear');
-    for (const id of ['core/hammerstone', 'core/fishing-rod', 'core/knapped-pick', 'core/flint-trowel', 'core/reed-basket', 'core/stone-trowel', 'core/fine-basket']) {
+    for (const id of ['core/hammerstone', 'core/fishing-rod', 'core/knapped-pick', 'core/flint-trowel', 'core/stone-trowel']) {
       expect(b.recipes[id]!.family, id).toBe('tools');
     }
     // the goods other recipes use, the bandage and the dishes belong to no family

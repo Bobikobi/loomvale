@@ -3205,7 +3205,7 @@
         "w": 1,
         "h": 1,
         "label": "Pell's shop",
-        "description": "Pell sells baskets, trowels and food, and buys what you find."
+        "description": "Pell sells tools and food, and buys what you find."
       },
       {
         "id": "core/ruins-gate",
@@ -3410,15 +3410,6 @@
             "y": 3
           }
         ]
-      },
-      {
-        "id": "core/bank-basket",
-        "kind": "ruin",
-        "tag": "meadow",
-        "x": 5,
-        "y": 7,
-        "w": 1,
-        "h": 1
       },
       {
         "id": "core/bank-axe",

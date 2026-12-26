@@ -29,7 +29,6 @@
     "respawn_ms": 90000,
     "count": 2,
     "sprite": "core/base-kit:props/mushroom_patch",
-    "tool": "basket",
     "level": 2,
     "game": "pick",
     "hours": [
