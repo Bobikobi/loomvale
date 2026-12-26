@@ -15,7 +15,7 @@ const SIDES: readonly Tile[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 /** The world given, with what the script uses in the human's first outfit (an opening may hold only what its own steps gave it), the stones cut small so the bag takes them all. */
 export function outfitted(world: Bundle): Bundle {
   const races = structuredClone(world.races);
-  races['core/human']!.outfit = [...world.camps['core/campfire']!.inputs, { item: STONE, qty: 4 }, { item: 'core/snare', qty: 1 }];
+  races['core/human']!.outfit = [...world.camps['core/campfire']!.inputs, { item: STONE, qty: 4 }, { item: 'core/snare', qty: 1 }, { item: 'core/basket', qty: 1 }];
   const items = { ...world.items, [STONE]: { ...world.items[STONE]!, size: [1, 1] as [number, number] } };
   return { ...world, races, items, tag: `${world.tag}+outfitted` };
 }
