@@ -175,13 +175,13 @@ test('a sound made in a new file is not missed: it comes into the list above fir
   expect(makers).toEqual(MAKERS);
 });
 
-test('the owner\'s rain passes by the rain\'s own bar', () => {
-  // six seconds of the storm's rain, 16 kHz, 16 bit, cut from the loop with no fades
-  const file = readFileSync(fileURLToPath(new URL('./fixtures/rain-stormy.wav', import.meta.url)));
+test.each(['light', 'stormy', 'heavy'])('the %s rain passes by the rain\'s own bar', (name) => {
+  // six seconds of the rain, 16 kHz, 16 bit, cut from the loop with no fades
+  const file = readFileSync(fileURLToPath(new URL(`./fixtures/rain-${name}.wav`, import.meta.url)));
   const rate = file.readUInt32LE(24);
   const data = file.indexOf('data') + 8;
   const samples = Float32Array.from({ length: (file.length - data) >> 1 }, (_, i) => file.readInt16LE(data + 2 * i) / 32_768);
   const h = listen(samples, rate);
-  console.info(line('the storm\'s rain', h));
+  console.info(line(`the ${name} rain`, h));
   expect(verdict(h, BARS.rainLife).mark).toBe('GOOD');
 });
