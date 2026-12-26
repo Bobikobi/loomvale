@@ -18,8 +18,11 @@ import { ART_PX } from './walking';
  */
 export const HALO = { wide: 3, alpha: 0.85, full: 1.5, gone: 3, seen: 0.25, through: 0.55, leaves: 0.5 } as const;
 
-/** frames before the first picture is baked: the waking's own frames are full */
+/** frames before the first halo is laid: the waking's own frames are full */
 const WAKING = 30;
+
+/** how often, at most, a thing's cover is asked again, ms; and over all things one is asked a frame at most */
+const ASK = 500;
 
 /** screen px a world px at the painted zoom: the halo's texel is one screen px */
 const PX = (PAINTED_SCREEN_PX_PER_ART_PX * ART_PX) / T;
@@ -47,7 +50,9 @@ export interface HaloSky {
   mist: boolean;
   /** how much the light she holds lights a point (world px), 0 to 1 */
   levelAt(x: number, y: number): number;
-  /** the depth of the tree's crown or trunk that hides a thing, asked once when its halo is laid; undefined where none does */
+  /** the clock, ms */
+  now: number;
+  /** the depth of the tree's crown or trunk that hides a thing now (a tree is felled, another grows); undefined where none does */
   cover?(image: Phaser.GameObjects.Image): number | undefined;
 }
 
@@ -147,8 +152,13 @@ interface Layer {
 interface Shown {
   /** under the thing */
   under: Layer;
-  /** over the tree that hides the thing, where one does */
-  over?: Layer & { depth: number };
+  /** over the tree that hides the thing, made when one first does */
+  over?: Layer;
+  /** that tree's depth, by the last ask */
+  cover?: number;
+  asked: number;
+  key: string;
+  tint: number;
   frame: number;
 }
 
@@ -158,7 +168,6 @@ export class GroundHalos {
   private readonly worn = new Map<string, number>();
   private readonly tints = new Map<string, number>();
   private frames = 0;
-  private baked = false;
 
   /** `forced`: a rarity every thing is marked as (the trial's stills alone) */
   constructor(
@@ -166,27 +175,44 @@ export class GroundHalos {
     private readonly forced?: string,
   ) {}
 
-  /** One frame: each thing's halo at its strength now; whatever is no longer listed goes out. */
+  /** One frame: each thing's halo at its strength now; whatever is no longer listed goes out. One halo is laid and one cover asked a frame at most. */
   frame(things: readonly HaloThing[], her: Spot, sky: HaloSky): void {
     this.frames++;
-    this.baked = false;
+    let laid = false;
+    let asked = false;
     for (const thing of things) {
       const { image, reach } = thing;
       const at = { x: image.x / T, y: image.y / T };
       const strength = image.visible && image.alpha > 0 ? haloStrength(at, her, sky, reach) : 0;
       let entry = this.shown.get(image);
-      if (!entry && strength > 0 && !this.baked && this.frames > WAKING) entry = this.lay(thing, sky);
+      if (!entry && strength > 0 && !laid && this.frames > WAKING) {
+        entry = this.lay(thing);
+        laid = true;
+      }
       if (!entry) continue;
       entry.frame = this.frames;
+      const far = howFar(at, her, reach);
+      if (!asked && sky.cover && strength > 0 && far <= HALO.full + HALO.leaves && sky.now - entry.asked >= ASK) {
+        asked = true;
+        this.ask(entry, image, sky);
+      }
       const full = strength * image.alpha * HALO.alpha;
       this.show(entry.under, full, image, image.depth - 0.05);
-      if (entry.over) this.show(entry.over, strength > 0 ? full * throughShare(howFar(at, her, reach)) : 0, image, entry.over.depth);
+      if (entry.over) this.show(entry.over, entry.cover === undefined ? 0 : full * throughShare(far), image, entry.over.halo.depth);
     }
     for (const [image, entry] of this.shown) {
       if (entry.frame === this.frames) continue;
       this.show(entry.under, 0, image, 0);
       if (entry.over) this.show(entry.over, 0, image, 0);
     }
+  }
+
+  private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
+    entry.asked = sky.now;
+    entry.cover = sky.cover!(image);
+    if (entry.cover === undefined) return;
+    entry.over ??= this.layer(image, entry.key, entry.tint);
+    entry.over.halo.setDepth(entry.cover + 0.01);
   }
 
   /** Sets a layer only when its strength has moved by a step that can be seen. */
@@ -198,13 +224,15 @@ export class GroundHalos {
     if (alpha > 0) layer.halo.setPosition(image.x, image.y).setRotation(image.rotation).setDepth(depth);
   }
 
-  private lay({ image, rarity, passing }: HaloThing, sky: HaloSky): Shown | undefined {
+  private layer(image: Phaser.GameObjects.Image, key: string, tint: number): Layer {
+    return { halo: this.scene.add.image(image.x, image.y, key).setScale(1 / PX).setTint(tint).setAlpha(0), alpha: 0 };
+  }
+
+  private lay({ image, rarity, passing }: HaloThing): Shown | undefined {
     const key = this.bake(image);
     if (!key) return undefined;
     const tint = this.tint(this.forced ?? rarity ?? 'common');
-    const layer = (): Layer => ({ halo: this.scene.add.image(image.x, image.y, key).setScale(1 / PX).setTint(tint).setAlpha(0), alpha: 0 });
-    const depth = sky.cover?.(image);
-    const entry: Shown = { under: layer(), over: depth === undefined ? undefined : { ...layer(), depth: depth + 0.01 }, frame: this.frames };
+    const entry: Shown = { under: this.layer(image, key, tint), asked: -ASK, key, tint, frame: this.frames };
     this.shown.set(image, entry);
     if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
     image.once('destroy', () => {
@@ -229,7 +257,6 @@ export class GroundHalos {
     const h = Math.round(image.displayHeight * PX);
     const key = `halo:${`${image.texture.key}#${frame.name}`.replace(/[:/]/g, '.')}@${w}x${h}`;
     if (this.scene.textures.exists(key)) return key;
-    this.baked = true;
     const wide = HALO.wide * PAINTED_SCREEN_PX_PER_ART_PX;
     const [bw, bh] = [w + 2 * (wide + 1), h + 2 * (wide + 1)];
     const canvas = document.createElement('canvas');

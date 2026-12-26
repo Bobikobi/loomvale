@@ -2,14 +2,14 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { HALO, coverPoints, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
+const { GroundHalos, HALO, coverPoints, haloBand, haloStrength, howFar, mistSeen, nearness, throughShare } = await import('../src/ground-halo');
 
 const N = 31;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 15) <= 2 && Math.abs(Math.floor(k / N) - 15) <= 2 ? 1 : 0));
 /** her at the middle of tile 5,5 */
 const her = { x: 5.5, y: 5.5 };
 const at = (dx: number, dy = 0): { x: number; y: number } => ({ x: her.x + dx, y: her.y + dy });
-const sky = (night = 0, level = 0, mist = false) => ({ night, mist, levelAt: () => level });
+const sky = (night = 0, level = 0, mist = false) => ({ night, mist, levelAt: () => level, now: 0 });
 
 describe('the band', () => {
   const band = haloBand(block(), N, N, 9);
@@ -81,5 +81,62 @@ describe('behind a tree', () => {
     expect(pts).toHaveLength(15);
     expect([Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))]).toEqual([94, 106]);
     expect([Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]).toEqual([48, 52]);
+  });
+});
+
+describe('the second halo over a tree', () => {
+  /** a picture as the halos read and set one */
+  const picture = (x: number, y: number) => {
+    const p = {
+      x, y, depth: 3, alpha: 0, rotation: 0, visible: true, displayWidth: 16, texture: { key: 'lain:a' }, frame: { name: 0 },
+      once: () => p,
+      setScale: () => p,
+      setTint: () => p,
+      destroy: () => {},
+      setRotation: () => p,
+      setAlpha: (a: number) => ((p.alpha = a), p),
+      setDepth: (d: number) => ((p.depth = d), p),
+      setPosition: () => p,
+      displayHeight: 16,
+    };
+    return p;
+  };
+
+  test('it goes out when the tree is felled and comes back when one stands again, asked at most twice a second and once a frame', () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
+    const made: ReturnType<typeof picture>[] = [];
+    const scene = { textures: { exists: () => true }, add: { image: () => (made.push(picture(0, 0)), made.at(-1)!) } };
+    const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
+    const things = [1, 2].map(() => {
+      const image = picture((her.x + 1) * 16, her.y * 16);
+      image.alpha = 1;
+      return { image: image as unknown as Parameters<typeof halos.frame>[0][number]['image'] };
+    });
+    let tree: number | undefined = 40;
+    let asks = 0;
+    let now = 0;
+    const run = (frames: number): void => {
+      for (let i = 0; i < frames; i++) halos.frame(things, her, { ...sky(), now: (now += 20), cover: () => (asks++, tree) });
+    };
+    run(31);
+    expect([made.length, asks]).toEqual([2, 1]);
+    run(1);
+    // the second thing's halo and each one's second image
+    expect([made.length, asks]).toEqual([4, 2]);
+    const over = (): number[] => [made[1]!.alpha, made[3]!.alpha];
+    expect(over().every((a) => a > 0)).toBe(true);
+    expect(made[1]!.depth).toBeCloseTo(40.01, 5);
+    run(20);
+    expect(asks).toBe(2);
+    tree = undefined;
+    run(30);
+    expect(over()).toEqual([0, 0]);
+    expect(made[0]!.alpha).toBeGreaterThan(0);
+    tree = 40;
+    run(30);
+    expect(over().every((a) => a > 0)).toBe(true);
+    expect(made.length).toBe(4);
+    vi.unstubAllGlobals();
   });
 });

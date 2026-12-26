@@ -5802,6 +5802,7 @@ export class WorldScene extends Phaser.Scene {
       night: this.night,
       mist: painted.mistOn,
       levelAt: (x, y) => poolLevelAt(x, y, held, this.night, POOL_ART),
+      now: this.time.now,
       cover: (image) => {
         // the kit's trees are what an axe fells
         const trees = [...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : []));
