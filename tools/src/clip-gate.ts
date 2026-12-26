@@ -9,6 +9,8 @@
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
  * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, or up to its own number for a sheet a decision entry names (`clip-gate-known.ts`), and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
  * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * `footfalls` (a figure or a townsperson with `--sheet`): the steps one cycle holds, read from the cells (`clip-gate-footfalls.ts`), printed with their pictures and held to
+ * `steps_per_cycle` and to `compare.ours.steps_per_s`; a meta that names no count is judged by the cells, and with neither the lines that count steps fail.
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
  * `--joints <joints.json>` (a front walk of more than 30 drawings a second): `{ sheet_sha256, cells: [{ hands: [[x, y], [x, y]], feet: [[x, y], [x, y]] }] }`, one entry a cell of `--sheet`, its pixels. With it
@@ -87,15 +89,14 @@ import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
 import { knownSlipOf } from './clip-gate-known.js';
 import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
-import { checkSteps, type StepInputs, NO_STEP_COUNT, stepsPerCycle } from './clip-gate-steps.js';
+import { footfalls } from './clip-gate-footfalls.js';
+import { checkSteps, type StepInputs, NO_STEP_COUNT, PACE_TOLERANCE, stepsPerCycle } from './clip-gate-steps.js';
 import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
 import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
 export const CAMERA_DEG = (Math.asin(SQUASH) * 180) / Math.PI;
-/** How far a clip's pace may sit from the game's, as a share (the order of 2026-12-08). */
-const PACE_TOLERANCE = 0.02;
 /** The most the planted foot's speed may differ from the ground speed, as a share: the manager's ruling of 2026-12-08, to recalibrate after five real clips (DECISIONS). */
 const SLIP_MAX = 0.1;
 /**
@@ -1002,8 +1003,12 @@ export function main(argv: string[]): number {
   const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
   const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
     ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
+  // a figure's or a townsperson's steps a cycle are read from its cells; a meta that names none is judged by them
+  const counts = body?.startsWith('figure-') === true || body?.startsWith(TOWNSPERSON) === true;
+  const read = counts && steps.sheet && !derived ? footfalls(steps.sheet, steps.cellWidth, view.view) : undefined;
+  const filled = meta && read && stepsPerCycle(meta) === undefined ? { ...meta, steps_per_cycle: read.count } : meta;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...checkMeta(filled, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells), ...(counts ? { count: { view: view.view } } : {}) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
     ...compared, ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);

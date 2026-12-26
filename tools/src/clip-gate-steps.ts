@@ -25,8 +25,11 @@ import type { PNG } from 'pngjs';
 
 import { FIGURE_ART_H } from '../../game/src/contact';
 import type { Check } from './clip-gate.js';
+import { type Footfalls, footfalls } from './clip-gate-footfalls.js';
 import type { KnownSlip } from './clip-gate-known.js';
 
+/** How far a clip's pace may sit from the game's, as a share (the order of 2026-12-08). */
+export const PACE_TOLERANCE = 0.02;
 /** The most the drawing may slide a planted foot over the ground in one stance, art px, the worst foot (the ruling of 2026-12-23; until then the whole slip was held to 0.1 of a step). */
 export const STEP_SLID_MAX_ART_PX = 1;
 /** The most ground that may pass under a sole that stays on its row, art px, front and back views: less than a pose of any gait covers, so a sole may keep its row for one pose only. */
@@ -228,7 +231,7 @@ const over0 = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 /** The steps the meta says one cycle holds. Never a default: a sheet of three or four footfalls counted as two reads a wrong step length. */
 export const stepsPerCycle = (meta: { steps_per_cycle?: unknown } | undefined): number | undefined => (over0(meta?.steps_per_cycle) ? meta.steps_per_cycle : undefined);
-export const NO_STEP_COUNT = 'the meta must give steps_per_cycle: the steps one cycle of the sheet holds';
+export const NO_STEP_COUNT = 'the meta must give steps_per_cycle: the steps one cycle of the sheet holds (the cells did not say)';
 
 /** Reads every planted foot of the take's steady sideways stretches. Throws when the log or the sheet cannot be read together. */
 export function readSteps(rows: readonly Row[], cells: readonly Cell[], stepsPerCycle: number): StepSlip {
@@ -357,14 +360,36 @@ function besideToday(ours: StepSlip, today: StepsToday, cells: readonly Cell[], 
 
 /** What the command line gives: the sheet's pixels (or why there are none) and the log's text. */
 export interface StepInputs { sheet?: PNG; cellWidth?: number; log?: string }
+/**
+ * The `footfalls` line: the count read from the cells beside the one the meta names, as `steps_per_cycle` and as the steps a second of its own `compare` block over
+ * `cycle_ms`. Both numbers are printed when they differ. Cells that give no reading leave the meta's count to stand.
+ */
+function footfallsLine(read: Footfalls | undefined, meta: StepMeta): Check {
+  const id = 'footfalls';
+  const bar = `the steps one cycle of the sheet holds, read from its cells, is the meta's steps_per_cycle and its compare.ours.steps_per_s over cycle_ms (within ${PACE_TOLERANCE * 100}%)`;
+  const source = 'the order of 2026-12-26, tools/src/clip-gate-footfalls.ts';
+  if (!read) return { id, pass: true, info: true, value: 'not read from the cells', bar, source };
+  const ours = (meta.compare as { ours?: { steps_per_s?: unknown } } | undefined)?.ours?.steps_per_s;
+  const cycle = over0(meta.cycle_ms) ? meta.cycle_ms : undefined;
+  const named = stepsPerCycle(meta);
+  const claims = [named, over0(ours) && cycle !== undefined ? (ours * cycle) / 1000 : undefined].filter((v) => v !== undefined);
+  const pass = claims.every((v) => Math.abs(v - read.count) <= PACE_TOLERANCE * read.count);
+  const value = {
+    cells: read.count, pictures: read.pictures, steps_per_cycle: named ?? 'not named',
+    ...(cycle === undefined ? {} : { cells_steps_per_s: Number(((read.count * 1000) / cycle).toFixed(2)) }),
+    ...(over0(ours) ? { compare_steps_per_s: ours } : {}),
+  };
+  return { id, pass, value, bar, source, ...(read.note === undefined ? {} : { note: read.note }) };
+}
+
 /** What the clip's meta says of the same body: a log or a sheet that disagrees belongs to another take. */
-export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; cycle_ms?: unknown; ground_speed_art_px_per_s?: unknown; standing_height_art_px?: unknown }
+export interface StepMeta { steps_per_cycle?: unknown; poses?: unknown; cycle_ms?: unknown; ground_speed_art_px_per_s?: unknown; standing_height_art_px?: unknown; compare?: unknown }
 
 /**
  * `foot-hold`, the front and back views of a figure's gait. A gait with a float must hold: the ground that passes under a sole on its row stays under the bar. A gait with a foot always down
  * cannot at a pace whose step is longer than the leg's reach as the picture shows it: its line prints the share of the step that must slide in any drawing, with no bar, until its pace is ruled on.
  */
-function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta): Check {
+function footHold(body: string, sheet: PNG | undefined, cellWidth: number | undefined, unread: string, meta: StepMeta, perCycle: number | undefined): Check {
   const id = 'foot-hold';
   const source = 'the ruling of 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
   const floats = FLOATS.includes(body);
@@ -382,7 +407,6 @@ function footHold(body: string, sheet: PNG | undefined, cellWidth: number | unde
     const value = { slides_art_px: Number((held.passes * pose).toFixed(1)), poses_on_one_row: held.poses, pose_art_px: Number(pose.toFixed(2)) };
     if (held.poses === 0) return fail({ ...value, unread: 'no sole was found' });
     if (floats) return { id, pass: held.passes * pose <= FOOT_HOLD_MAX_ART_PX + 1e-9, value, bar, source };
-    const perCycle = stepsPerCycle(meta);
     if (perCycle === undefined) return fail({ ...value, unread: NO_STEP_COUNT });
     const step = (pose * poses) / perCycle;
     const reach = REACH_SHARE * TOWARD_VIEWER * (over0(meta.standing_height_art_px) ? meta.standing_height_art_px : FIGURE_ART_H);
@@ -392,8 +416,8 @@ function footHold(body: string, sheet: PNG | undefined, cellWidth: number | unde
   }
 }
 
-/** The lines. A missing or unreadable input fails: a clip whose feet were not read has not passed. `hold` names the gait of a front or back view, `today` the take beside a clip about something else than its walk. */
-export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, hold, meta = {}, today, known }: { slip?: boolean; hold?: string; meta?: StepMeta; today?: StepsToday; known?: (tex: string) => KnownSlip | undefined } = {}): Check[] {
+/** The lines. `count` asks for the `footfalls` line, of a figure or a townsperson, and names the clip's view. A missing or unreadable input fails: a clip whose feet were not read has not passed. `hold` names the gait of a front or back view, `today` the take beside a clip about something else than its walk. */
+export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true, hold, meta = {}, today, known, count }: { slip?: boolean; hold?: string; meta?: StepMeta; today?: StepsToday; known?: (tex: string) => KnownSlip | undefined; count?: { view?: string } } = {}): Check[] {
   const source = 'the rulings of 2026-12-22 and 2026-12-23 (DECISIONS), tools/src/clip-gate-steps.ts';
   const shadowBar = `no flat dark band wider than ${SHADOW.wide} px of a 128 px cell under the feet, any picture (a video's drop shadow left in the cells)`;
   const slipBar = `the drawing slides a planted foot at most ${STEP_SLID_MAX_ART_PX} art px in one stance, the worst foot (slid_art_px); of_it_held is the pose count and the screen, no bar; read from a take of ${STEPS_MIN_FPS} frames a second or more`;
@@ -408,7 +432,9 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
   }
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: string): void => void checks.push({ id, pass, value, bar, source });
-  const perCycle = stepsPerCycle(meta);
+  const read = count && cells ? footfalls(sheet!, cellWidth, count.view) : undefined;
+  if (count && cells) checks.push(footfallsLine(read, meta));
+  const perCycle = stepsPerCycle(meta) ?? read?.count;
   if (slip) {
     if (!cells) add('step-slip', false, unread, slipBar);
     else if (log === undefined) add('step-slip', false, 'no --steps: the log of a 60 frames a second take', slipBar);
@@ -447,7 +473,7 @@ export function checkSteps({ sheet, cellWidth, log }: StepInputs, { slip = true,
       }
     }
   }
-  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta));
+  if (hold !== undefined) checks.push(footHold(hold, cells && sheet, cellWidth, unread, meta, perCycle));
   if (!cells) add('sheet-shadow', false, unread, shadowBar);
   else {
     const found = cells.flatMap((c, i) => (c.shadow > widest(c.width) ? [i] : []));

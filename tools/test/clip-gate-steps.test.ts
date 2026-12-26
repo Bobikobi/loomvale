@@ -314,3 +314,42 @@ describe("step-slip of a clip about something else, beside today's game", () => 
     expect(line(ours.filter((_, i) => i % 2 === 0), beside())).toMatchObject({ pass: false, value: { unread: expect.stringContaining('hides') } });
   });
 });
+
+describe('footfalls: the steps one cycle of the sheet holds, read from its cells', () => {
+  /** The first human's jog as film c of 26.12 showed it: the side cells (5 pictures), its take, and the back cells (8 pictures) of the same gait. */
+  const png = (name: string): PNG => PNG.sync.read(readFileSync(join(FIXTURES, `${name}.png`)));
+  const [side, back] = [png('jog-side-cells'), png('jog-back-cells')];
+  /** What film c's meta says: no count, but 4.69 steps a second over a 426.9 ms cycle, which is two. */
+  const meta = { poses: 5, cycle_ms: 426.9, ground_speed_art_px_per_s: 123.08, compare: { ours: { steps_per_s: 4.69 } } };
+  const feet = (sheet: PNG, over: object = {}, view = 'side'): Check => checkSteps({ sheet }, { slip: false, meta: { ...meta, ...over }, count: { view } }).find((c) => c.id === 'footfalls')!;
+
+  test('the back sheet holds four steps, and a meta that says two fails with both numbers', () => {
+    expect(feet(back, {}, 'back')).toMatchObject({ pass: false, value: { cells: 4, steps_per_cycle: 'not named', cells_steps_per_s: 9.37, compare_steps_per_s: 4.69, pictures: expect.any(Array) } });
+    expect(feet(back, { steps_per_cycle: 2, compare: undefined }, 'back')).toMatchObject({ pass: false, value: { cells: 4, steps_per_cycle: 2 } });
+    expect(feet(back, { steps_per_cycle: 4, compare: undefined }, 'back')).toMatchObject({ pass: true });
+  });
+
+  test('the side sheet holds two: the landing drawn over two pictures is one step, and the near leg is named', () => {
+    expect(feet(side)).toMatchObject({ pass: true, value: { cells: 2, pictures: [[2], [4, 0]] }, note: 'the near leg leads in every contact' });
+  });
+
+  test('that landing drawn twice is what step-slip refuses', () => {
+    const { columns, rows } = JSON.parse(readFileSync(join(FIXTURES, 'jog-side-take.json'), 'utf8')) as { columns: string[]; rows: unknown[][] };
+    const log = JSON.stringify({ rows: rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]]))) });
+    const line = checkSteps({ sheet: side, log }, { meta: { ...meta, steps_per_cycle: 2 } }).find((c) => c.id === 'step-slip')!;
+    expect(line).toMatchObject({ pass: false, value: { slid_art_px: { worst: 11.81 } } });
+  });
+
+  test('a meta with no count is judged by the count of the cells', () => {
+    const { columns, rows } = JSON.parse(readFileSync(join(FIXTURES, 'jog-side-take.json'), 'utf8')) as { columns: string[]; rows: unknown[][] };
+    const log = JSON.stringify({ rows: rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]]))) });
+    const line = checkSteps({ sheet: side, log }, { meta, count: { view: 'side' } }).find((c) => c.id === 'step-slip')!;
+    expect(line).toMatchObject({ value: { slid_art_px: { worst: 11.81 } } });
+  });
+
+  test('cells that show no swing give no count', () => {
+    const still = sheetOf(4, () => [[56, 60, 14, 62, 'lit']]);
+    expect(feet(still)).toMatchObject({ pass: true, info: true, value: 'not read from the cells' });
+    expect(feet(still, {}, 'front')).toMatchObject({ info: true });
+  });
+});
