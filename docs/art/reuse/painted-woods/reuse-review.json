@@ -10,9 +10,10 @@
   },
   "made": [
     "valley-v1.woods.png: the cuts, reduced by premultiplied Lanczos with the alpha cut at 110/255 (the way the figure is reduced at build time), no recolour, no flip (a lit-left painted tree mirrored turns its sun the wrong way: DECISIONS 2026-12-06 S1b)",
-    "valley-v1.woods.json: where each tree stands (scene px, its foot), its place on the sheet, its crown width, its trunk disc"
+    "valley-v1.woods.json: where each tree stands (scene px, its foot), its place on the sheet, its crown width, its trunk disc",
+    "since 2026-12-26 its `stones`: the fall that closes the road before the broken arch until the arch is mended, and three stones west of the ring; the plate's own stones at their own size, no recolour, no flip"
   ],
-  "tools": "docs/art/reuse/painted-woods/place.py (seeded placement from the plate's own ground, objects and walls), pack.py (cut and pack), apart.py (another tree where a copy stood too near), woodlib.py",
+  "tools": "docs/art/reuse/painted-woods/place.py (seeded placement from the plate's own ground, objects and walls), pack.py (cut and pack), apart.py (another tree where a copy stood too near), stones.py (the fallen stones, cut from pieces 161, 237, 296, 307, 314, 331, 524 and 570, added to the sheet after the trees; run it again after pack.py), woodlib.py",
   "palette": "the plate's own colours, unchanged",
   "status": "keep",
   "note": "trees stand still (the plate's own trees lean 1 to 3 art px in the wind; these do not)"

@@ -205,10 +205,10 @@ describe("the woods' trees carry a normal map (#1204 step 4c: the plate's pieces
 
   test('each tree is its own frame: a tree is lit from its own outline, and the sheet between the trees is flat', () => {
     const sheet = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.png')));
-    const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as { trees: { sx: number; sy: number; w: number; h: number }[] };
+    const data = JSON.parse(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods.json'), 'utf8')) as Record<'trees' | 'stones', { sx: number; sy: number; w: number; h: number; kind?: string }[]>;
     const map = PNG.sync.read(readFileSync(join(REPO_ROOT, 'game/painted/valley-v1.woods_n.png')));
     expect([map.width, map.height]).toEqual([sheet.width, sheet.height]);
-    expect(map.data.equals(normalRects(sheet, data.trees, 'painted:valley-v1.woods').data)).toBe(true);
+    expect(map.data.equals(normalRects(sheet, [...data.trees, ...data.stones], 'painted:valley-v1.woods').data)).toBe(true);
     // a tree's left edge turns left and its right edge right
     const t = data.trees[1]!;
     const row = t.sy + Math.floor(t.h / 2);
