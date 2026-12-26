@@ -5,5 +5,5 @@
   "source": "a 128 x 128 art px crop of our own painted ground at map tile 23,11; no outside picture",
   "cut": "what differs from that ground by more than 24 stays, single px left out, reduced to 0.8 (docs/art/reuse/painted-woods/woodlib.py, reduce), one-pixel holes in it take the drawing's own colour",
   "palette": "the painting's own colours",
-  "status": "trial"
+  "status": "accepted by day, record chat:2026-12-26:b5f8038d66"
 }
