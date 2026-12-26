@@ -123,3 +123,34 @@ describe('an account with rows on both sides of a shift', () => {
     expect(proveAccount(grown, booksOf(store, SECRET)).problems).toEqual([]);
   });
 });
+
+describe('a server rolled back to the map of before', () => {
+  /** A state the grown world wrote, under this kernel, read by a server on the map of before: what every endpoint answers, and the row left behind. */
+  async function rolledBack(kernel: string): Promise<{ store: MemoryStore; was: string; statuses: number[] }> {
+    const clock = { now: 1_000_000 };
+    const store = new MemoryStore(after, { ...newState(after, SEED), kernel }, clock.now);
+    const was = JSON.stringify([store.record, store.actionLog, store.goldLedger]);
+    const base = await serve(before, store, clock);
+    const statuses: number[] = [];
+    for (const [path, body] of [['/state', undefined], ['/session', {}], ['/action', { version: 1, action: { t: 'sort' } }], ['/moves', { version: 1, moves: [] }]] as const) {
+      const headers = { authorization: 'Bearer test', 'content-type': 'application/json' };
+      statuses.push((await fetch(`${base}${path}`, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) })).status);
+    }
+    return { store, was, statuses };
+  }
+
+  test('a state of a later frame and a newer kernel is refused with 503 and left as it was', async () => {
+    const [major, minor] = KERNEL_VERSION.split('.').map(Number) as [number, number];
+    const { store, was, statuses } = await rolledBack(`${major}.${minor + 1}.0`);
+    expect(store.record.state.frame).toBeGreaterThan(before.map.frame ?? 1);
+    expect(statuses).toEqual([503, 503, 503, 503]);
+    expect(JSON.stringify([store.record, store.actionLog, store.goldLedger])).toBe(was);
+  });
+
+  test('the kernel alone refuses it: under the same version the state is written down to the older content, its frame still the later one', async () => {
+    const { store, statuses } = await rolledBack(KERNEL_VERSION);
+    expect(statuses[0]).toBe(200);
+    expect(store.record.state.content).toBe(before.tag);
+    expect(store.record.state.frame).toBe(after.map.frame);
+  });
+});
