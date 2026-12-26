@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { KERNEL_VERSION, NO_BASKET_KERNEL, type Bundle } from '@game/kernel';
+import { KERNEL_VERSION, NO_BASKET_KERNEL, widenSeed, type Bundle } from '@game/kernel';
 import { takeOpening } from '../src/handover.js';
 import { crossesReplayBreak } from '../src/ledger.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -21,7 +21,7 @@ beforeAll(() => {
 
 describe('a log from before the basket left', () => {
   test('is refused at the step that takes the basket up, and the account starts fresh', () => {
-    const taken = takeOpening(b, { seed: OLD.seed, log: OLD.log, state: OLD.state }, 4040, 1_000_000);
+    const taken = takeOpening(b, { seed: OLD.seed, log: OLD.log, state: OLD.state }, widenSeed(4040), 1_000_000);
     expect(taken.kept).toBe(false);
     if (taken.kept) return;
     const picked = (OLD.log as { a: { t: string } }[]).findIndex((entry) => entry.a.t === 'dig');
