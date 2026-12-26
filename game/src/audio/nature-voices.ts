@@ -1,6 +1,5 @@
 import { seeded } from '../flicker';
-import { STRIKE_DISTANCE, type BirdCall, type ThunderKind, type ThunderStrike } from './nature-schedule';
-import { falloff } from './spatial';
+import type { BirdCall } from './nature-schedule';
 
 export type NatureVoice = BirdCall | 'owl' | 'frog' | 'insects' | 'leaves';
 
@@ -121,64 +120,4 @@ export function renderNatureVoice(voice: NatureVoice, sampleRate: number): Float
   const peak = NATURE_PEAK[voice];
   for (let i = 1; i < samples.length - 1; i += 1) samples[i] = samples[i]! * peak;
   return samples;
-}
-
-/** The sum of crack and roll weights is one. Peak is the hard per-channel cap before the shared gains. */
-export const THUNDER_SHAPES = {
-  'crack-roll': { peak: 0.28, duration: 5.6, attack: 0.32, bass: 102, crack: 0.56, peals: [1, 2] },
-  peals: { peak: 0.22, duration: 5.1, attack: 0.25, bass: 86, crack: 0.40, peals: [3, 5] },
-  'rolling-rumble': { peak: 0.18, duration: 7.1, attack: 0.57, bass: 76, crack: 0.14, peals: [2, 4] },
-  'distant-grumble': { peak: 0.11, duration: 4.7, attack: 0.82, bass: 53, crack: 0.06, peals: [1, 3] },
-} as const satisfies Record<ThunderKind, { peak: number; duration: number; attack: number; bass: number; crack: number; peals: readonly [number, number] }>;
-
-export function renderThunderVoice(kind: ThunderKind, strike: ThunderStrike, sampleRate: number): readonly [Float32Array, Float32Array] {
-  const shape = THUNDER_SHAPES[kind];
-  const draw = seeded(strike.seed ^ 0x3fd158b5);
-  const near = falloff(strike.distanceMetres, ...STRIKE_DISTANCE);
-  const duration = shape.duration * (0.8 + 0.4 * draw());
-  const attack = shape.attack * (0.8 + 0.4 * draw());
-  const bassRate = pole(shape.bass * (0.9 + 0.2 * draw()), sampleRate);
-  const crackRate = pole((320 + 1_600 * near) * (0.75 + 0.5 * draw()), sampleRate);
-  const crackLength = (0.12 + 0.2 * draw()) * (1.5 - near / 2);
-  const crackRise = 0.008 + 0.024 * draw();
-  const echo = 0.1 + 0.14 * draw();
-  const echoSamples = Math.round((0.17 + 0.42 * draw()) * sampleRate);
-  const [few, many] = shape.peals;
-  const pealCount = few + Math.floor(draw() * (many - few + 1));
-  const peals = Array.from({ length: pealCount }, (_, i) => ({
-    at: i === 0 ? 0 : (i - 0.25 + 0.5 * draw()) * duration * 0.56 / pealCount,
-    strength: i === 0 ? 1 : 0.45 + 0.50 * draw(),
-  }));
-  const rollRate = 0.55 + 0.65 * draw();
-  const dry = new Float32Array(Math.ceil(duration * sampleRate) + 1);
-  let bass = 0;
-  let crack = 0;
-  let peal = 0;
-  for (let i = 1; i < dry.length - 1; i++) {
-    const t = i / sampleRate;
-    if (peal + 1 < peals.length && t >= peals[peal + 1]!.at) peal++;
-    const { at, strength } = peals[peal]!;
-    const age = t - at;
-    const noise = draw() * 2 - 1;
-    bass += bassRate * (noise - bass);
-    crack += crackRate * (noise - crack);
-    const hitLength = Math.min(crackLength, (peals[peal + 1]?.at ?? Infinity) - at);
-    const hit = strength * envelope(age, hitLength, crackRise, hitLength - crackRise) * Math.tanh(3 * (crack - bass));
-    const swell = 0.66 + 0.34 * Math.sin(CIRCLE * rollRate * t + 0.5);
-    const body = envelope(t, duration, attack, duration * 0.43) * swell * Math.tanh(15 * bass);
-    dry[i] = shape.crack * hit + (1 - shape.crack) * body;
-  }
-  const left = new Float32Array(dry.length + echoSamples);
-  const right = new Float32Array(left.length);
-  const angle = (1 + strike.pan) * Math.PI / 4;
-  const leftGain = Math.cos(angle);
-  const rightGain = Math.sin(angle);
-  const level = shape.peak * (0.64 + 0.36 * near) / (1 + echo);
-  for (let i = 1; i < left.length - 1; i++) {
-    const direct = dry[i] ?? 0;
-    const reflected = echo * (dry[i - echoSamples] ?? 0);
-    left[i] = level * (leftGain * direct + rightGain * reflected);
-    right[i] = level * (rightGain * direct + leftGain * reflected);
-  }
-  return [left, right];
 }

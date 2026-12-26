@@ -5,22 +5,24 @@
  * and hands the levels to the sound bus.
  */
 import { OWN_FIRE, type Bundle, campTile, cardAt, fireBurns, minuteOfDay, tagAt, type PublicState } from '@game/kernel';
-import { FROG_RANGE, GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround } from './audio/nature-schedule';
-import { falloff, panFor } from './audio/spatial';
+import { BROOK_WIDTH, DISTANCES, carried, sideOf, type SoundRow } from './audio/distance';
+import { GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround } from './audio/nature-schedule';
 import { BOWL_FLAMES } from './bowl-flames';
 import { seedOf } from './flicker';
 
-/** [near, far] in tiles: full volume inside near, silent beyond far. */
-export const FIRE_RANGE = [1.5, 12] as const;
-export const STREAM_RANGE = [1.5, 6] as const;
-/** A burning fire crackles within six tiles of it, louder nearer, and not at all once it is out. */
-export const CRACKLE_RANGE = [1.5, 6] as const;
+/** A sound of the place as heard: its level, its side, and its highs (Hz) once the way has taken some. */
+interface Placed {
+  level: number;
+  pan: number;
+  highs?: number;
+}
 
 export interface Scape {
-  fire: { level: number; pan: number };
-  stream: { level: number; pan: number };
+  fire: Placed;
+  /** the nearest brook; the wide river is calm and has no sound (audio/distance.ts) */
+  stream: Placed;
   /** the nearest burning fire heard, and its id, so the scene can breathe it with the fire's flicker; `bowl` when it is a stone fire bowl, which always burns and has a voice of its own size */
-  crackle: { level: number; pan: number; id?: string; bowl?: true };
+  crackle: Placed & { id?: string; bowl?: true };
 }
 
 interface Spot {
@@ -30,7 +32,37 @@ interface Spot {
 
 interface GroundSpots {
   water: Spot[];
+  brook: Spot[];
   grove: Spot[];
+}
+
+/** The water no wider than a brook: a stretch of water that is wider anywhere is a river all along, with its narrows and the pools beside it. */
+export function brooks(water: readonly Spot[]): Spot[] {
+  const key = (x: number, y: number): string => `${x},${y}`;
+  const thin = new Map(water.map((w) => [key(w.x, w.y), w]));
+  const side = BROOK_WIDTH + 1;
+  const river = water.filter(({ x, y }) => {
+    for (let i = 0; i < side * side; i += 1) if (!thin.has(key(x + (i % side), y + Math.floor(i / side)))) return false;
+    return true;
+  });
+  for (const { x, y } of river) thin.delete(key(x, y));
+  // from its wide places to all the water that hangs together with it, over a tile of ground too; `river` grows as it is walked
+  for (const { x, y } of river) {
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        const near = thin.get(key(x + dx, y + dy));
+        if (near && thin.delete(key(near.x, near.y))) river.push(near);
+      }
+    }
+  }
+  return [...thin.values()];
+}
+
+/** What `row` leaves of a sound `dx`, `dy` tiles from the player. */
+function placed(row: SoundRow, dx: number, dy: number): Placed {
+  const far = Math.hypot(dx, dy);
+  const { level, highs } = carried(row, far);
+  return { level, pan: level > 0 ? sideOf(dx, far, row.whole) : 0, ...(level > 0 && highs !== undefined ? { highs } : {}) };
 }
 
 const tilesCache = new WeakMap<Bundle, GroundSpots>();
@@ -38,7 +70,7 @@ const tilesCache = new WeakMap<Bundle, GroundSpots>();
 function tiles(b: Bundle): GroundSpots {
   let found = tilesCache.get(b);
   if (!found) {
-    found = { water: [], grove: [] };
+    found = { water: [], brook: [], grove: [] };
     for (let y = 0; y < b.map.height; y += 1) {
       for (let x = 0; x < b.map.width; x += 1) {
         const tag = tagAt(b.map, x, y);
@@ -46,6 +78,7 @@ function tiles(b: Bundle): GroundSpots {
         else if (tag === 'grove') found.grove.push({ x, y });
       }
     }
+    found.brook = brooks(found.water);
     tilesCache.set(b, found);
   }
   return found;
@@ -64,9 +97,9 @@ function nearest(spots: readonly Spot[], x: number, y: number): { distance: numb
   return { distance: best, spot: at };
 }
 
-function groundSound(spots: readonly Spot[], x: number, y: number, far: number): NearbyGround {
+function groundSound(spots: readonly Spot[], x: number, y: number, whole: number): NearbyGround {
   const { distance, spot } = nearest(spots, x, y);
-  return { distance, pan: spot ? panFor(spot.x + 0.5 - x, far) : 0 };
+  return { distance, pan: spot ? sideOf(spot.x + 0.5 - x, distance, whole) : 0 };
 }
 
 /** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out. */
@@ -81,8 +114,8 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
     sunrise,
     cover,
     warmMeadow: tagAt(b.map, tx, ty) === 'meadow' && cardAt(b, tx, ty)?.climate !== 'cold',
-    water: groundSound(ground.water, x, y, FROG_RANGE[1]),
-    grove: groundSound(ground.grove, x, y, GROVE_RANGE[1]),
+    water: groundSound(ground.water, x, y, DISTANCES.frogs.whole),
+    grove: groundSound(ground.grove, x, y, GROVE_RANGE[0]),
     at: [x, y],
     hunter,
   };
@@ -96,28 +129,26 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   // the campfire sounds only once it is built
   const fireBuilt = Object.entries(b.camps).some(([id, c]) => c.slot === 'fire' && state.player.camp.includes(id));
   const fire = fireBuilt ? campTile(b, 'fire') : undefined;
-  if (fire) {
-    const d = Math.hypot(fire[0] + 0.5 - x, fire[1] + 0.5 - y);
-    scape.fire = { level: falloff(d, FIRE_RANGE[0], FIRE_RANGE[1]), pan: panFor(fire[0] + 0.5 - x, FIRE_RANGE[1]) };
-  }
+  if (fire) scape.fire = placed(DISTANCES.bigFire, fire[0] + 0.5 - x, fire[1] + 0.5 - y);
 
-  const water = groundSound(tiles(b).water, x, y, STREAM_RANGE[1]);
-  scape.stream = { level: falloff(water.distance, ...STREAM_RANGE), pan: water.pan };
+  const { spot: brook } = nearest(tiles(b).brook, x, y);
+  if (brook) scape.stream = placed(DISTANCES.brook, brook.x + 0.5 - x, brook.y + 0.5 - y);
 
-  // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b): the nearest alone
-  // is heard, by its distance and not its level (inside the near ring every level is 1), so two never add up
-  let closest: number = CRACKLE_RANGE[1];
-  const hear = (cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+  // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b), each as far as its size
+  // carries: the loudest alone is heard, and of two as loud the nearer, so two never add up
+  let closest = Infinity;
+  const hear = (row: SoundRow, cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+    const at = placed(row, cx - x, cy - y);
     const d = Math.hypot(cx - x, cy - y);
-    if (d >= closest) return;
+    if (at.level <= 0 || at.level < scape.crackle.level || (at.level === scape.crackle.level && d >= closest)) return;
     closest = d;
-    scape.crackle = { level: falloff(d, CRACKLE_RANGE[0], CRACKLE_RANGE[1]), pan: panFor(cx - x, CRACKLE_RANGE[1]), ...who };
+    scape.crackle = { ...at, ...who };
   };
   for (const p of b.map.props) {
-    if (p.sprite in BOWL_FLAMES) hear(p.x + p.w / 2, p.y + p.h / 2, { bowl: true });
-    else if (p.fire === true && p.id !== undefined && fireBurns(state, p.id, tick)) hear(p.x + p.w / 2, p.y + p.h / 2, { id: p.id });
+    if (p.sprite in BOWL_FLAMES) hear(DISTANCES.bowl, p.x + p.w / 2, p.y + p.h / 2, { bowl: true });
+    else if (p.fire === true && p.id !== undefined && fireBurns(state, p.id, tick)) hear(DISTANCES.bigFire, p.x + p.w / 2, p.y + p.h / 2, { id: p.id });
   }
   const own = state.player.own;
-  if (own !== null && fireBurns(state, OWN_FIRE, tick)) hear(own.at[0] + 0.5, own.at[1] + 0.5, { id: OWN_FIRE });
+  if (own !== null && fireBurns(state, OWN_FIRE, tick)) hear(DISTANCES.smallFire, own.at[0] + 0.5, own.at[1] + 0.5, { id: OWN_FIRE });
   return scape;
 }

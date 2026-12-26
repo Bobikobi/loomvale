@@ -65,7 +65,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
-import { INDOOR_CUTOFF, INDOOR_SHARE } from '../audio/beds';
+import type { DistanceId } from '../audio/distance';
 import { BLOW_GAIN } from '../audio/heard';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
@@ -152,7 +152,7 @@ import { SnareLayer } from './snares';
 import { PackLayer, pickup as pickPackDrop } from './packs';
 import { WildLife } from './wildlife';
 import { passageAt } from '../sea';
-import { BIRDS, CUE_LOOK, cueGain } from '../cues';
+import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
@@ -2735,7 +2735,7 @@ export class WorldScene extends Phaser.Scene {
   /** The latch of a character's door, softer than her own, from where the door is. */
   private latchHome(h: Homebody): void {
     const [x, y] = [(h.door[0] + 0.5) * T, (h.door[1] + 1) * T];
-    sound.sfx('latch', { gain: HOME_LATCH, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / (10 * T))), heard: this.heardAt(x, y, 'world') });
+    sound.sfx('latch', { gain: HOME_LATCH, heard: this.heardAt(x, y, 'world') });
   }
 
   /** The way from a character's place to the sill of their door, through the middle of the drawn opening where the land draws one. */
@@ -4969,14 +4969,12 @@ export class WorldScene extends Phaser.Scene {
   private playCue(hit: { cue: string; x: number; y: number }): void {
     const look = CUE_LOOK[hit.cue as keyof typeof CUE_LOOK];
     if (!look) return;
-    const s = this.session;
-    if (!s) return;
+    if (!this.session) return;
     const x = hit.x * T + T / 2;
     const y = hit.y * T + T / 2;
-    const at = this.worldToPage(x, y);
-    const pan = Math.max(-0.8, Math.min(0.8, (at.x / Math.max(1, this.scale.width / pixelRatio()) - 0.5) * 1.2));
-    const far = Math.max(Math.abs(hit.x - s.pos[0]), Math.abs(hit.y - s.pos[1]));
-    sound.sfx(look.sfx, { pan, gain: cueGain(far) });
+    // a cue comes once, on the edge of a square reach: heard by the square's own distance, so one at a corner is not silent
+    const heard = this.heardAt(x, y, 'world');
+    sound.sfx(look.sfx, { heard: { ...heard, tiles: Math.max(Math.abs(heard.dx!), Math.abs(y - this.player.y) / T) } });
     const depth = look.over ? DEPTH.motes + 1 : DEPTH.flat;
     if (hit.cue === 'birds_lift') this.liftBirds(x, y, look.ms, depth);
     else this.ripple(x, y + 3, look.ms, depth);
@@ -5458,9 +5456,9 @@ export class WorldScene extends Phaser.Scene {
   /** The campfire, the stream and a burning fire sound as loud as the player is near them (soundscape.ts). */
   private hearPlace(s: GameSession): void {
     const scape = soundscape(this.b, shownOf(s), s.tick, this.player.x / T, this.player.y / T - 0.5);
-    for (const id of ['fire', 'stream'] as const) sound.bed(id, scape[id].level, scape[id].pan);
+    for (const id of ['fire', 'stream'] as const) sound.bed(id, scape[id].level, scape[id].pan, scape[id].highs);
     this.crackle = scape.crackle;
-    sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan);
+    sound.crackle(scape.crackle.level * this.crackleGain(), scape.crackle.pan, scape.crackle.highs);
     // the rain's hiss on the fire that crackles or on the camp's built fire, the louder of the two; a crackling one takes the answer's own gain (0.25 x steam in a heavy rain), as near as the crackle is
     const heard = scape.crackle.id === undefined ? undefined : this.fires.get(scape.crackle.id);
     // a stone bowl's fire hisses as one at full wood, and is as quiet as the others while the answers rest (a pause, a room, motion off)
@@ -5496,7 +5494,7 @@ export class WorldScene extends Phaser.Scene {
     // the crackle breathes on a short beat, not every frame
     if (this.crackle.level > 0 && time >= this.crackleAt) {
       this.crackleAt = time + 50;
-      sound.crackle(this.crackle.level * this.crackleGain(time), this.crackle.pan);
+      sound.crackle(this.crackle.level * this.crackleGain(time), this.crackle.pan, this.crackle.highs);
     }
   }
 
@@ -5535,9 +5533,8 @@ export class WorldScene extends Phaser.Scene {
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;
-    // in a house the howl comes through its walls
-    const walls = this.room ? { gain: heard.far.gain * INDOOR_SHARE, lowpass: INDOOR_CUTOFF } : { gain: heard.far.gain };
-    sound.sfx(heard.far.sfx, { ...walls, pan: heard.far.pan, heard: { owner: 'world' } });
+    const { sfx, gain, tiles, dx } = heard.far;
+    sound.sfx(sfx, { gain, heard: { owner: 'world', tiles, dx } });
     if (heard.far.first) app.ui.toast(HOWL_LINE, 'info');
   }
 
@@ -5549,7 +5546,7 @@ export class WorldScene extends Phaser.Scene {
     if (fresh.length === 0) return;
     app.ui.meterHit(t.hit_ms);
     this.bittenClip();
-    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55, pan: 0 });
+    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55 });
   }
 
   /**
@@ -5634,7 +5631,7 @@ export class WorldScene extends Phaser.Scene {
     const reach = snapAt(elapsed, art.snap.stop);
     if (!art.snap.contact && elapsed >= SNAP_LEAD_MS) {
       art.snap.contact = true;
-      sound.sfx('snap', { gain: 0.6, pan: 0 });
+      sound.sfx('snap', { gain: 0.6 });
     }
     if (reach === undefined) delete art.snap;
     return reach;
@@ -5652,7 +5649,7 @@ export class WorldScene extends Phaser.Scene {
       if (!blow) continue;
       const wolf = this.hazards.find((x) => x.rule?.id === (blow.foe ?? blow.from));
       const drawn = blow.by === 'foe' && wolf !== undefined && this.leaptNow(wolf, now);
-      for (const s of blow.sounds) if (!(drawn && s.id === 'snap')) sound.sfx(s.id, { gain: s.gain, pan: 0 });
+      for (const s of blow.sounds) if (!(drawn && s.id === 'snap')) sound.sfx(s.id, { gain: s.gain });
       if (!blow.foe || !wolf?.art || !wolf.spr.visible) continue;
       wolf.art.freezeUntil = now + blow.stopMs;
       if (blow.flashMs > 0) this.effects.flash(wolf.spr, blow.flashMs, now);
@@ -5961,8 +5958,7 @@ export class WorldScene extends Phaser.Scene {
     const { slot } = near;
     const wx = (slot.x + Math.random() * slot.w) * T;
     const wy = (slot.y + Math.random() * slot.h) * T;
-    const pan = Math.max(-0.8, Math.min(0.8, (wx / T - px) / 8));
-    sound.sfx('whisper', { pan, heard: this.heardAt(wx, wy, 'world') });
+    sound.sfx('whisper', { heard: this.heardAt(wx, wy, 'world') });
     const el = document.createElement('div');
     el.className = 'whisper';
     el.textContent = pickOf(WHISPERS);
@@ -6358,7 +6354,7 @@ export class WorldScene extends Phaser.Scene {
     const art = h.art;
     if (!art) return;
     const winding = h.spr.visible && (art.held === true || windingUp(art, this.time.now));
-    if (winding && !art.winding) sound.sfx('snarl', { gain: 0.8, pan: Math.max(-0.6, Math.min(0.6, (h.spr.x - this.player.x) / 40)), heard: this.heardAt(h.spr.x, h.spr.y, 'world') });
+    if (winding && !art.winding) sound.sfx('snarl', { gain: 0.8, heard: this.heardAt(h.spr.x, h.spr.y, 'world') });
     art.winding = winding;
   }
 
@@ -6430,11 +6426,11 @@ export class WorldScene extends Phaser.Scene {
         // the jaws shut: the snap; the paws land: the thud and the drawn puff of dust where they come down
         if (!leap.contact && at >= BITE_FRAMES.contact) {
           leap.contact = true;
-          sound.sfx('snap', { gain: 0.6, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
+          sound.sfx('snap', { gain: 0.6, heard: this.heardAt(x, y, 'world') });
         }
         if (!leap.landed && at >= BITE_FRAMES.down) {
           leap.landed = true;
-          sound.sfx('thud', { gain: 0.5, pan: Math.max(-0.6, Math.min(0.6, (x - this.player.x) / 40)) });
+          sound.sfx('thud', { gain: 0.5, heard: this.heardAt(x, y, 'world', 'landing') });
           // the sheet is drawn at the rich pixel size, so a painted land keeps it (it hides the 16 px air: painted.ts `hideAir`)
           const { ms, frame: size, pivot } = EFFECTS['landing-dust'];
           const dust = this.effects.play('landing-dust', x + rootShift(leap.found, baseOf(h.spr)), y, now - DUST_FROM * ms, y + 0.5);
@@ -7561,30 +7557,29 @@ export class WorldScene extends Phaser.Scene {
     if (!inst) return;
     const x = inst.x * T + T / 2;
     const y = inst.y * T + T * 0.6;
-    const at = this.worldToPage(x, y);
-    const pan = Math.max(-0.8, Math.min(0.8, (at.x / Math.max(1, this.scale.width / pixelRatio()) - 0.5) * 1.2));
+    const heard = this.heardAt(x, y, 'self');
     const img = this.nodes.get(w.node) ?? this.digs.get(w.node);
     // the axe and the pick are heard by the animals near them; a trowel and a hand are not
     if ((w.kind === 'fell' || w.kind === 'mine') && this.session) this.wild?.blow([inst.x, inst.y], this.session.tick);
     // one sound per blow (SOUND.md section 1.3): past the middle the crack is the blow
     if (w.kind === 'fell') {
       // the wood starts to give: a crack under the blows past the middle
-      if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.25 + 0.5 * progress });
-      else sound.sfx('thud', { pan, gain: BLOW_GAIN.thud });
+      if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.25 + 0.5 * progress });
+      else sound.sfx('thud', { heard, gain: BLOW_GAIN.thud });
       this.burst('fx-chip', x, y, 6);
       if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
       // the stone starts to give as the wood does: a crack under the blows past the middle, more chips each time
-      if (progress > 0.5) sound.sfx('crack', { pan, gain: 0.2 + 0.4 * progress });
-      else sound.sfx('strike', { pan, gain: BLOW_GAIN.strike });
+      if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.2 + 0.4 * progress });
+      else sound.sfx('strike', { heard, gain: BLOW_GAIN.strike });
       this.burst('fx-dust', x, y, 5);
       this.burst('fx-spark', x, y - 4, 3);
       this.burst('fx-grit', x, y - 2, 2 + Math.round(progress * 4));
     } else if (w.kind === 'pick') {
-      sound.sfx('pluck', { pan, gain: 0.7 });
+      sound.sfx('pluck', { heard, gain: 0.7 });
       this.burst('fx-leaf', x, y - 2, 4);
     } else {
-      sound.sfx('dig', { pan, gain: BLOW_GAIN.dig });
+      sound.sfx('dig', { heard, gain: BLOW_GAIN.dig });
       this.burst('fx-dirt', x, y, 6);
     }
     if (!img) return;
@@ -7602,7 +7597,7 @@ export class WorldScene extends Phaser.Scene {
     const inst = placedAt(this.b, id)!;
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
-    sound.sfx('crack', { gain: 0.8 });
+    sound.sfx('crack', { gain: 0.8, heard: this.heardAt(x, y, 'self', 'fall') });
     this.crash([inst.x, inst.y]);
     this.burst('fx-grit', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
@@ -7620,9 +7615,9 @@ export class WorldScene extends Phaser.Scene {
     const inst = placedAt(this.b, id)!;
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.9) * T;
-    sound.sfx('crack', { gain: 0.9 });
+    sound.sfx('crack', { gain: 0.9, heard: this.heardAt(x, y, 'self', 'fall') });
     const land = (): void => {
-      sound.sfx('thud', { gain: 1 });
+      sound.sfx('thud', { heard: this.heardAt(x, y, 'self', 'fall') });
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
@@ -7689,7 +7684,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // the far bell, once: after the first mend a save has ever had, never before it and never on a reload
       if (e.e === 'restore' && this.session && farBellDue(this.session.state.player.restored, e.restore)) {
-        this.time.delayedCall(FAR_BELL.delayMs, () => sound.sfx('bell', { gain: FAR_BELL.gain, lowpass: FAR_BELL.lowpass, detune: FAR_BELL.detune }));
+        this.time.delayedCall(FAR_BELL.delayMs, () => sound.sfx('bell', { lowpass: FAR_BELL.lowpass, detune: FAR_BELL.detune, heard: { owner: 'world', tiles: FAR_BELL.tiles } }));
       }
       if (e.e === 'fire') {
         // the fire the player just kindled has no sprite until the next refresh: build it now, so its sparks land on it
@@ -8612,10 +8607,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Where a tile is on the page, for UI that points at the world. */
-  /** Where a world point is as the player's character hears it: tiles away (the larger axis) and whether it is in view. */
-  private heardAt(wx: number, wy: number, owner: Owner): Heard {
-    const tiles = Math.max(Math.abs(wx - this.player.x), Math.abs(wy - this.player.y)) / T;
-    return { owner, tiles, offscreen: !this.cameras.main.worldView.contains(wx, wy) };
+  /** Where a world point is as the player's character hears it; `as` names its row of the distance table when it is not its effect's own. */
+  private heardAt(wx: number, wy: number, owner: Owner, as?: DistanceId): Heard {
+    const dx = (wx - this.player.x) / T;
+    return { owner, tiles: Math.hypot(dx, (wy - this.player.y) / T), dx, as };
   }
 
   /** Where a predator stands as the player hears it, for its growl when it sees the player (SOUND.md section 1.4). */

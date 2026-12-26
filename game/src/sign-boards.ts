@@ -1,14 +1,11 @@
 /** The placed boards already drawn by the world, with one transform per moving board. */
 import type * as Phaser from 'phaser';
 import { sound } from './audio';
-import { falloff, panFor } from './audio/spatial';
+import { DISTANCES, carried, sideOf } from './audio/distance';
 import { T } from './config';
 import { seedOf } from './flicker';
 import { creakAtPeak, signAngle, signAtRest, signStepSeconds, signTuning, SIGN_SWING, signWind } from './sign-swing';
 import { TILE_PX, type Wind } from './wind';
-
-const CREAK_NEAR = 1.5;
-const CREAK_FAR = 6;
 
 type BoardImage = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
@@ -72,7 +69,7 @@ export class SignBoards {
       if (!windy && b.time === -Infinity && image.rotation === 0 && b.velocity === 0) continue;
       const onScreen = b.right >= view.x && b.left <= view.right && b.bottom >= view.y && b.top <= view.bottom;
       if (!image.visible || (!onScreen && (!audible || !windy ||
-        (image.x - playerX) ** 2 + (image.y - playerY) ** 2 >= (CREAK_FAR * T) ** 2))) {
+        (image.x - playerX) ** 2 + (image.y - playerY) ** 2 >= (DISTANCES.sign.gone * T) ** 2))) {
         b.time = -Infinity;
         continue;
       }
@@ -107,8 +104,10 @@ export class SignBoards {
       if (strength === 0) continue;
       const dx = (image.x - playerX) / T;
       const dy = (image.y - playerY) / T;
-      const gain = 0.45 * strength * falloff(Math.hypot(dx, dy), CREAK_NEAR, CREAK_FAR);
-      if (gain > 0) sound.signCreak(i, gain, panFor(dx, CREAK_FAR), b.tuning.cents);
+      const far = Math.hypot(dx, dy);
+      // the creak has no highs for the way to take: its voice ends at 600 Hz
+      const gain = 0.45 * strength * carried(DISTANCES.sign, far).level;
+      if (gain > 0) sound.signCreak(i, gain, sideOf(dx, far, DISTANCES.sign.whole), b.tuning.cents);
     }
   }
 }

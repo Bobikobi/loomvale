@@ -72,7 +72,7 @@ interface Voice {
   bed: AudioBufferSourceNode;
   gain: GainNode;
   pan: StereoPannerNode;
-  tone: BiquadFilterNode | undefined;
+  tone: BiquadFilterNode;
   timer: ReturnType<typeof setTimeout> | undefined;
   /** until then it still rises, s of the audio clock */
   rising: number;
@@ -89,7 +89,7 @@ export class FireSound {
     private readonly draw: () => number = Math.random,
   ) {}
 
-  /** The fire at a level 0..1 and a pan -1..1; 0 lets it fade and go. `cutoff` (Hz) is a fire behind iron, without its highs: the voice keeps the one it starts with. */
+  /** The fire at a level 0..1 and a pan -1..1; 0 lets it fade and go. `cutoff` (Hz) is where its highs end: behind iron, or far off. */
   set(level: number, pan = 0, cutoff?: number): void {
     const clamped = Math.max(0, Math.min(1, level));
     if (clamped === 0) {
@@ -103,6 +103,7 @@ export class FireSound {
     }
     const now = this.context.currentTime;
     const voice = this.voice ?? this.start(buffer, now, cutoff);
+    voice.tone.frequency.setTargetAtTime(cutoff ?? this.context.sampleRate / 2, now, GLIDE);
     voice.gain.gain.setTargetAtTime(clamped * FIRE_TOP, now, now < voice.rising ? RISE : GLIDE);
     voice.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, GLIDE);
   }
@@ -112,12 +113,10 @@ export class FireSound {
     const pan = this.context.createStereoPanner();
     const bed = this.context.createBufferSource();
     gain.gain.value = 0;
-    const tone = cutoff === undefined ? undefined : this.context.createBiquadFilter();
-    if (tone && cutoff !== undefined) {
-      tone.type = 'lowpass';
-      tone.frequency.value = cutoff;
-      gain.connect(tone).connect(pan).connect(this.destination);
-    } else gain.connect(pan).connect(this.destination);
+    const tone = this.context.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = cutoff ?? this.context.sampleRate / 2;
+    gain.connect(tone).connect(pan).connect(this.destination);
     bed.buffer = buffer;
     bed.loop = true;
     bed.loopStart = FIRE_BED.from;
@@ -126,7 +125,7 @@ export class FireSound {
     bed.onended = () => {
       bed.disconnect();
       gain.disconnect();
-      tone?.disconnect();
+      tone.disconnect();
       pan.disconnect();
     };
     bed.start(now, FIRE_BED.from + this.draw() * (FIRE_BED.to - FIRE_BED.from));

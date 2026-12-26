@@ -104,8 +104,8 @@ export interface SoundApi {
   /** Steps on a room's boards, one for each contact of the walk, in order: the wood voice, each at its own level (room-sound.ts). */
   boards(contacts: readonly { contact: number; level: number }[], body: StepEmitter): void;
   ambience(kind: AmbienceKind | null): void;
-  /** Sets a position bed (campfire, stream, a wolf's prowl) to a level 0..1 and a stereo pan -1..1. */
-  bed(id: BedId, level: number, pan?: number): void;
+  /** Sets a position bed (campfire, stream, a wolf's prowl) to a level 0..1 and a stereo pan -1..1; `highs` (Hz) is what the way has left of a fire's. */
+  bed(id: BedId, level: number, pan?: number, highs?: number): void;
   /** Sets local rain, wind and, during play, the land and hour for nature sounds. `windStrength` is the day's (air.ts): the wind bed is heard only on a strong one. */
   weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void;
   /** Feeds the rain bed the level of the drops every frame (0..1): the sound then rises and falls with them. */
@@ -116,8 +116,8 @@ export interface SoundApi {
   storm(seed: number, tick: number, charge: number, sheltered: boolean, settings?: Settings): number;
   /** How many thunders `storm` has brought so far, with the sound on or off. */
   readonly thunders: number;
-  /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
-  crackle(level: number, pan?: number): void;
+  /** Sets a burning fire's crackle to a level 0..1 and a pan -1..1, with its highs up to `highs` Hz; at 0 it stops and holds no node. */
+  crackle(level: number, pan?: number, highs?: number): void;
   /** Sets the hiss of rain on a burning fire to a level 0..1 and a pan -1..1; at 0 it stops and holds no node. */
   hiss(level: number, pan?: number): void;
   /** Sets the fire of the room the player is in to a level 0..1 and a pan -1..1, dull under `cutoff` Hz behind iron; at 0 it stops and holds no node. */
@@ -137,7 +137,6 @@ let graph: AudioGraph | null = null;
 let signCreakCount = 0;
 const signCreaks: SignCreak[] = [];
 const lightning = new LightningClock();
-const THUNDER_BUFFER_LEAD_MS = 2_500;
 let preferenceLoaded = false;
 let isMuted = false;
 let volume = 1;
@@ -161,7 +160,7 @@ const played: Record<string, number> = {};
 const silenced: Record<string, number> = {};
 /** when each effect last sounded, in ms of the page's clock, for the gap of a repeated cause */
 const lastSounded: Partial<Record<SfxId, number>> = {};
-const bedRequests: Record<BedId, { level: number; pan: number }> = {
+const bedRequests: Record<BedId, { level: number; pan: number; highs?: number }> = {
   fire: { level: 0, pan: 0 },
   stream: { level: 0, pan: 0 },
   prowl: { level: 0, pan: 0 },
@@ -173,7 +172,7 @@ let shelterRequest = false;
 /** which of the two fires is the one heard, and how much louder the other must be to take its place */
 let fireAtCamp = false;
 const FIRE_SWAP = 1.35;
-let crackleRequest = { level: 0, pan: 0 };
+let crackleRequest: { level: number; pan: number; highs?: number } = { level: 0, pan: 0 };
 let hissRequest = { level: 0, pan: 0 };
 let hearthRequest: { level: number; pan: number; cutoff?: number } = { level: 0, pan: 0 };
 let lastPlayed: string | null = null;
@@ -375,7 +374,7 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   loadPreference();
   asked[id] = (asked[id] ?? 0) + 1;
   const { heard, ...rest } = options;
-  const how = hearing(id, heard);
+  const how = hearing(id, heard, shelterRequest);
   const now = typeof performance === 'undefined' ? Date.now() : performance.now();
   if (!how || !gapAllows(id, now, lastSounded[id])) {
     silenced[id] = (silenced[id] ?? 0) + 1;
@@ -386,6 +385,7 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   playSfx(context, graph.effects, id, context.currentTime, {
     ...rest,
+    pan: how.pan ?? rest.pan,
     gain: (rest.gain ?? 1) * how.gain,
     lowpass,
     detune: rest.detune ?? Math.random() * 80 - 40,
@@ -439,9 +439,9 @@ function boards(contacts: readonly { contact: number; level: number }[], body: S
   }
 }
 
-function bed(id: BedId, level: number, pan = 0): void {
+function bed(id: BedId, level: number, pan = 0, highs?: number): void {
   loadPreference();
-  bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan };
+  bedRequests[id] = { level: Math.max(0, Math.min(1, level)), pan, highs };
   if (!graph || context?.state !== 'running') return;
   if (id === 'fire') setFire(graph);
   else graph.beds.set(id, bedRequests[id].level, pan);
@@ -452,8 +452,8 @@ function setFire(audio: AudioGraph): void {
   // the crackle flickers with its flame: of two fires about as near, the one heard stays until the other is clearly louder, so the sound does not jump from side to side
   const [heard, other] = fireAtCamp ? [bedRequests.fire, crackleRequest] : [crackleRequest, bedRequests.fire];
   if (other.level > heard.level * FIRE_SWAP) fireAtCamp = !fireAtCamp;
-  const { level, pan } = fireAtCamp ? bedRequests.fire : crackleRequest;
-  audio.fire.set(level, pan);
+  const { level, pan, highs } = fireAtCamp ? bedRequests.fire : crackleRequest;
+  audio.fire.set(level, pan, highs);
 }
 
 function weather(rain: number, wind: number, sheltered: boolean, nature?: NatureFrame, windStrength?: number): void {
@@ -492,16 +492,16 @@ function storm(seed: number, tick: number, charge: number, sheltered: boolean, s
   }
   const audible = !isMuted && context?.state === 'running' ? graph?.nature : undefined;
   const reduced = motionReduced(settings, phoneAsksReducedMotion());
-  const { lift, thunder } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced, audible !== undefined);
-  audible?.updateThunder(thunder, sheltered);
-  const next = lightning.nextStrike;
-  if (next && charge >= THUNDER_CHARGE && next.atMs - tick <= THUNDER_BUFFER_LEAD_MS) audible?.prepareThunder(next);
+  const { lift, struck, cut } = lightning.update(seed, tick, charge, performance.now(), sheltered, reduced);
+  if (cut) graph?.nature.dropThunder();
+  audible?.updateThunder(struck, sheltered);
+  if (charge >= THUNDER_CHARGE) audible?.stormNear();
   return lift;
 }
 
-function crackle(level: number, pan = 0): void {
+function crackle(level: number, pan = 0, highs?: number): void {
   loadPreference();
-  crackleRequest = { level: Math.max(0, Math.min(1, level)), pan };
+  crackleRequest = { level: Math.max(0, Math.min(1, level)), pan, highs };
   if (graph && context?.state === 'running') setFire(graph);
 }
 
@@ -541,7 +541,6 @@ function ambience(kind: AmbienceKind | null): void {
 function setMuted(muted: boolean): void {
   loadPreference();
   isMuted = muted;
-  if (muted) lightning.silence();
   writeSoundPreference(storage(), { muted, volume });
   syncMusic();
   if (muted) graph?.nature.reset();

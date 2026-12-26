@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { tagAt } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { DISTANCES } from '../src/audio/distance';
 import {
-  BIRD_CALLS, DUSK, FROG_RANGE, GROVE_RANGE, NEAR_STRIKE_METRES, STRIKE_DISTANCE, SUNRISE, THUNDER_KINDS, THUNDER_CHARGE,
-  birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs, thunderKind,
-  type BirdCall, type ThunderKind,
+  BIRD_CALLS, DUSK, GROVE_RANGE, STRIKE_DISTANCE, SUNRISE, THUNDER_CHARGE,
+  birdSchedule, frogLevel, insectLevel, leafLevel, nextThunderStrike, owlAt, pickBird, thunderDelayMs,
+  type BirdCall,
 } from '../src/audio/nature-schedule';
-import { NATURE_PEAK, THUNDER_SHAPES, renderNatureVoice, renderThunderVoice, type NatureVoice } from '../src/audio/nature-voices';
+import { NATURE_PEAK, renderNatureVoice, type NatureVoice } from '../src/audio/nature-voices';
 import { seeded } from '../src/flicker';
 import { flashAt, lightningStrokes, LightningClock } from '../src/lightning';
 import { AUTO_SETTINGS, motionReduced } from '../src/settings';
@@ -58,7 +59,7 @@ describe('nature by place and hour', () => {
     const x = waterColumn(b.map.ground[y]!, y);
     const centre = natureAt(b, 0, x + 0.5, y + 0.5, 0);
     expect(centre.water).toEqual({ distance: 0, pan: 0 });
-    const [near, far] = FROG_RANGE;
+    const { whole: near, gone: far } = DISTANCES.frogs;
     const loud = frogLevel(DUSK, centre.water.distance, false);
     const closer = frogLevel(DUSK, near + 2, false);
     const quieter = frogLevel(DUSK, far - 2, false);
@@ -130,27 +131,11 @@ describe('thunder', () => {
     for (const strike of sequence(12)) {
       expect(flashAt(strike, strike.atMs - 1)).toBe(0);
       expect(flashAt(strike, strike.atMs)).toBeGreaterThan(0);
-      expect(strike.soundAtMs - strike.atMs).toBeCloseTo(strike.distanceMetres * 1_000 / 343);
+      expect(strike.soundAtMs - strike.atMs - strike.leadMs).toBeCloseTo(strike.distanceMetres * 1_000 / 343);
+      if (strike.leadMs > 0) continue;
       const last = lightningStrokes(strike).at(-1)!;
       expect(strike.atMs + last.offsetMs + last.durationMs).toBeLessThan(strike.soundAtMs);
     }
-  });
-
-  test('varies the sound kind and its seed without immediate repeats, even after skipping strikes', () => {
-    let previous: ThunderKind | undefined;
-    let previousSeed: number | undefined;
-    const kinds = new Set<ThunderKind>();
-    for (const strike of sequence(12).filter((_, i) => i % 3 !== 1)) {
-      const kind = thunderKind(strike, previous);
-      expect(kind).not.toBe(previous);
-      expect(strike.seed).not.toBe(previousSeed);
-      if (kind === 'crack-roll') expect(strike.distanceMetres).toBeLessThanOrEqual(NEAR_STRIKE_METRES);
-      if (kind === 'distant-grumble') expect(strike.distanceMetres).toBeGreaterThan(NEAR_STRIKE_METRES);
-      previous = kind;
-      previousSeed = strike.seed;
-      kinds.add(kind);
-    }
-    expect(kinds).toEqual(new Set(THUNDER_KINDS));
   });
 });
 
@@ -182,6 +167,7 @@ describe('lightning', () => {
         counts.add(strokes.length);
         let previous: number | undefined;
         for (const { offsetMs, durationMs } of strokes) {
+          if (next.leadMs > 0 && offsetMs <= next.leadMs) previous = undefined;
           if (previous !== undefined) {
             const gap = offsetMs - previous;
             expect(gap).toBeGreaterThanOrEqual(50);
@@ -202,27 +188,61 @@ describe('lightning', () => {
     expect(counts).toEqual(new Set([1, 2, 3, 4]));
   });
 
+  test('the nearest strike, 50 m off: two faint flickers, the bright stroke, then its thunder at once, and no flash limit broken', () => {
+    let seen = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      const drawn = nextThunderStrike(seed, THUNDER_CHARGE, 0)!;
+      if (drawn.leadMs === 0) continue;
+      seen++;
+      const at = { ...drawn, distanceMetres: 50, soundAtMs: drawn.atMs + drawn.leadMs + thunderDelayMs(50) };
+      const strokes = lightningStrokes(at);
+      for (const { durationMs } of strokes) expect(durationMs).toBeGreaterThan(20);
+      const [first, second, bright] = strokes;
+      expect([first!.offsetMs, bright!.offsetMs]).toEqual([0, at.leadMs]);
+      expect(second!.lift).toBeLessThan(bright!.lift / 4);
+      const blow = at.soundAtMs - at.atMs - bright!.offsetMs;
+      expect(blow).toBeGreaterThan(0);
+      expect(blow).toBeLessThan(200);
+      strokes.forEach((s, i) => { if (i >= 3) expect(s.offsetMs - strokes[i - 3]!.offsetMs - strokes[i - 3]!.durationMs).toBeGreaterThan(1_000); });
+      expect(flashAt(at, at.atMs + 12, false, true)).toBe(0);
+      expect(flashAt(at, at.atMs + at.leadMs + 12, false, true)).toBe(0);
+    }
+    expect(seen).toBeGreaterThan(400 / 14 / 2);
+  });
+
   test.each([
     motionReduced({ ...AUTO_SETTINGS, reducedMotion: true }, false),
     motionReduced(AUTO_SETTINGS, true),
   ])('either reduced-motion preference removes the flash while the shared strike still arrives', (reduced) => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number, charge = THUNDER_CHARGE) =>
-      clock.update(1318, strike.atMs + delta, charge, now, false, reduced, true);
+      clock.update(1318, strike.atMs + delta, charge, now, false, reduced);
     expect(flashAt(strike, strike.atMs + 12, false, reduced)).toBe(0);
     frame(-1, 0);
-    frame(0, 1);
-    expect(frame(12, 13).lift).toBe(0);
+    expect(frame(0, 1).struck).toEqual(strike);
+    expect(frame(12, 13)).toEqual({ lift: 0 });
     const delay = strike.soundAtMs - strike.atMs;
-    expect(frame(12, delay).thunder).toBeUndefined();
-    expect(frame(12, delay + 1, 0).thunder).toEqual(strike);
-    expect(frame(12, delay + 2, 0).thunder).toBeUndefined();
+    frame(12, delay);
+    expect(clock.rolls).toBe(0);
+    frame(12, delay + 1, 0);
+    expect(clock.rolls).toBe(1);
+    frame(12, delay + 2, 0);
+    expect(clock.rolls).toBe(1);
+  });
+
+  test('a jump of the clock says that the strike under way is cut, so its thunder does not come', () => {
+    const clock = new LightningClock();
+    const frame = (delta: number, now: number) => clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false);
+    expect(frame(-1, 0).cut).toBeFalsy();
+    expect(frame(0, 1).cut).toBeFalsy();
+    expect(frame(3_600_000, 2).cut).toBe(true);
+    expect(frame(7_200_000, 3).cut).toBeFalsy();
   });
 
   test('clock resets cannot fit a second strike inside the same flash window', () => {
     const clock = new LightningClock();
     const frame = (delta: number, now: number) =>
-      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false, false).lift;
+      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false).lift;
     frame(-1, 0);
     frame(0, 1);
     expect(frame(12, 13)).toBeGreaterThan(0);
@@ -230,22 +250,6 @@ describe('lightning', () => {
     frame(-1, 14);
     frame(0, 15);
     expect(frame(12, 27)).toBe(0);
-  });
-
-  test('silencing pending thunder leaves its flash independent of audio', () => {
-    const clock = new LightningClock();
-    const frame = (delta: number, now: number) =>
-      clock.update(1318, strike.atMs + delta, THUNDER_CHARGE, now, false, false, true);
-    frame(-1, 0);
-    frame(0, 1);
-    clock.silence();
-    expect(frame(12, 13).lift).toBeGreaterThan(0);
-    expect(clock.rolls).toBe(0);
-    expect(frame(12, 2 + strike.soundAtMs - strike.atMs).thunder).toBeUndefined();
-    // the thunder came all the same: whoever stands outside answers it once
-    expect(clock.rolls).toBe(1);
-    frame(12, 3 + strike.soundAtMs - strike.atMs);
-    expect(clock.rolls).toBe(1);
   });
 });
 
@@ -262,15 +266,4 @@ function checkVoice(samples: Float32Array, cap: number): void {
 
 test.each(Object.keys(NATURE_PEAK) as NatureVoice[])('%s starts and ends at zero and stays below -3 dBFS', (voice) => {
   checkVoice(renderNatureVoice(voice, 48_000), NATURE_PEAK[voice]);
-});
-
-test.each(THUNDER_KINDS)('%s varies by seed, has zero ends and stays below -3 dBFS on both channels', (kind) => {
-  const strike = nextThunderStrike(1318, THUNDER_CHARGE, 0)!;
-  const [left, right] = renderThunderVoice(kind, strike, 48_000);
-  checkVoice(left, THUNDER_SHAPES[kind].peak);
-  checkVoice(right, THUNDER_SHAPES[kind].peak);
-  const [other] = renderThunderVoice(kind, { ...strike, seed: strike.seed ^ 1 }, 48_000);
-  checkVoice(other, THUNDER_SHAPES[kind].peak);
-  expect(left[200]).not.toBe(other[200]);
-  expect(left[200]).not.toBe(right[200]);
 });

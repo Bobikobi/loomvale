@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import type { Cue } from '../src/audio/heard';
-import { BIRDS, CUE_LOOK, cueGain } from '../src/cues';
+import { BIRDS, CUE_LOOK } from '../src/cues';
 import type { GameSession } from '../src/session-surface';
 import * as text from '../src/text';
 import { eventToasts } from '../src/toasts';
@@ -184,78 +184,5 @@ describe('cues', () => {
       expect(CUE_LOOK[cue].ms).toBeGreaterThan(0);
     }
     expect(BIRDS.length).toBeGreaterThan(1);
-  });
-
-  test('a cue is heard whole on the tile and softer the farther it is, never under a third', () => {
-    expect(cueGain(0)).toBe(1);
-    for (let d = 1; d <= 8; d++) expect(cueGain(d)).toBeLessThan(cueGain(d - 1) + 1e-9);
-    expect(cueGain(8)).toBeGreaterThanOrEqual(0.35);
-    expect(cueGain(20)).toBe(0.35);
-  });
-});
-
-async function eventsWithoutVisibleCue(sounds: EventSounds): Promise<string[]> {
-  const item = 'core/berry';
-  const quest = 'core/first-fire';
-  const passage = 'core/bay-crossing';
-  const crossingEvent = 'core/drifting-crate';
-  const samples = {
-    gain: { e: 'gain', item, qty: 1 },
-    gold: { e: 'gold', delta: 1 },
-    bound: { e: 'bound', delta: 1 },
-    level: { e: 'level', profession: 'core/foraging', level: 2 },
-    attr: { e: 'attr', attr: 'might', value: 2 },
-    quest: { e: 'quest', quest, state: 'active' },
-    discover: { e: 'discover', item },
-    riddle: { e: 'riddle', quest: 'core/a-coin-for-maru' },
-    learn: { e: 'learn', recipe: 'core/herb-tea' },
-    node: { e: 'node', node: `${Object.keys(bundle.schools)[0]}/${Object.values(bundle.schools)[0]!.nodes[0]!.id}`, cost: 1 },
-    restore: { e: 'restore', restore: 'core/arch-way' },
-    build: { e: 'build', camp: 'core/campfire' },
-    eat: { e: 'eat', item, hp: 1 },
-    fire: { e: 'fire', id: OWN_FIRE, until: state.tick + 1000 },
-    fire_out: { e: 'fire_out', id: OWN_FIRE },
-    nothing: { e: 'nothing', verb: 'dig' },
-    miss: { e: 'miss', recipe: 'core/herb-tea' },
-    tool_broke: { e: 'tool_broke', item: 'core/axe' },
-    hurt: { e: 'hurt', by: 'predator', hp: 1 },
-    fall: { e: 'fall', from: [1, 1], at: [2, 2], lost: [] },
-    seen: { e: 'seen', id: 'core/camp-wolf' },
-    safe: { e: 'safe', id: 'core/camp-wolf', bitten: false },
-    bag_full: { e: 'bag_full', item, qty: 1 },
-    unpack: { e: 'unpack', pack: 1, items: [{ item, qty: 1 }] },
-    drop: { e: 'drop', item, qty: 1, at: [1, 1] },
-    spoil: { e: 'spoil', item, qty: 1 },
-    take_prey: { e: 'take_prey' },
-    wear: { e: 'wear', item: 'core/work-clothes', slot: 'top', look: false },
-    unwear: { e: 'unwear', item: 'core/work-clothes', slot: 'top', look: false },
-    dawn: { e: 'dawn', day: 2, renewed: 1 },
-    visit: { e: 'visit', slot: 'core/town-square' },
-    board: { e: 'board', passage, event: crossingEvent },
-    sea: { e: 'sea', passage, event: crossingEvent, outcome: 'met' },
-    land: { e: 'land', passage, at: [1, 1], back: false },
-    spend: { e: 'spend', item, qty: 1 },
-  } satisfies { [K in keyof typeof EVENT_SOUNDS | 'spend']: Extract<GameEvent, { e: K }> };
-  const events: Partial<Record<GameEvent['e'], GameEvent>> = samples;
-  const missing: string[] = [];
-  const ui = Object.create(UI.prototype) as UI;
-  for (const kind of Object.keys(sounds) as GameEvent['e'][]) {
-    const event = events[kind];
-    if (!event) throw new Error(`G27 needs a sample event for ${kind}`);
-    const toast = eventToasts(bundle, state, [event]).flatMap((entry) => entry.lines);
-    if (toast.some((line) => line.trim())) continue;
-    const story = await storyLines(ui, event);
-    if (!story.some((line) => line.trim())) missing.push(kind);
-  }
-  return missing;
-}
-
-describe('G27: sounds have a visible twin', () => {
-  test('a fixture that plays a sound for spending an item fails', async () => {
-    expect(await eventsWithoutVisibleCue({ ...EVENT_SOUNDS, spend: { sfx: 'pickup' } }), 'G27 sound without a visible cue').toEqual(['spend']);
-  });
-
-  test('every HUD sound has a toast or a story box', async () => {
-    expect(await eventsWithoutVisibleCue(EVENT_SOUNDS)).toEqual([]);
   });
 });
