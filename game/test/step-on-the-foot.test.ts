@@ -57,10 +57,11 @@ function walk(race: string, gait: Gait, facing: Dir, own: object = {}) {
   while (body.walked < 6 * cycle - 1) {
     const { x, y, walked } = body;
     const was = shown;
+    const ahead = world.strideAhead;
     body.x = body.walked += 1;
     world.time.now += 50;
     world.walkFrame();
-    world.hearSteps(session, x, y, walked, false, gait);
+    world.hearSteps(session, x, y, walked + ahead, false, gait);
     if (shown.key === was.key && shown.frame < was.frame) round += 1;
     const now = last();
     for (let i = 0; i < now.feet; i += 1) heard.push(shown.frame);
