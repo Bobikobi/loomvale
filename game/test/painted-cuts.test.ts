@@ -76,6 +76,22 @@ describe('which drawing a thing wears', () => {
     expect(cuts.skin('core/base-kit:props/reeds', 4.5 * 16, 27 * 16)).toMatch(/^cut\d+:/);
   });
 
+  test('the pit lies flat, so it wears no light map and takes the ground\'s light; a heap of stones has one', () => {
+    const made = new Set<string>();
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage: () => {}, fillRect: () => {} }) }) });
+    const textures = { exists: (k: string) => made.has(k), addCanvas: (k: string) => void made.add(k) } as unknown as PhaserNS.Textures.TextureManager;
+    const own = { ...b, sprites: { ...b.sprites } } as typeof b;
+    const cuts = new PaintedCuts(textures, own, { data, sheet: {} as HTMLCanvasElement, normal: {} as HTMLCanvasElement }, X0, Y0);
+    const mapped = (kind: string): boolean | undefined => {
+      const s = placed.find((q) => q.kind === kind)!;
+      const nk = cuts.skin(`core/base-kit:${kind}`, (s.x + 0.5) * 16, (s.y + 1) * 16)!;
+      expect(made.has(nk), kind).toBe(true);
+      return (own.sprites as Record<string, { normal?: boolean }>)[nk]!.normal;
+    };
+    expect(mapped('props/hazard_pit')).toBeUndefined();
+    expect(mapped('props/rubble')).toBe(true);
+  });
+
   test('a picked bush keeps the outline of the bush it was', () => {
     for (const s of spots.filter((q) => q.kind === 'props/bush_berry')) {
       const full = data.pieces[cutAt(data, picks, s.kind, s.x, s.y)!]!;
