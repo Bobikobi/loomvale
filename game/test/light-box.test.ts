@@ -37,9 +37,9 @@ function pool(whole: boolean) {
   p.blends = { gain: 1, max: 2 };
   p.images = [img];
   p.wholeMap = whole;
-  p.boxFor = () => ({ key: 'b', tex: { has: () => true } });
+  p.boxFor = () => ({ key: 'b' });
   p.fill = () => undefined;
-  (p as unknown as { boxes: unknown[] }).boxes = Array.from({ length: 12 }, () => ({ key: 'b', tex: { has: () => true } }));
+  (p as unknown as { boxes: unknown[] }).boxes = Array.from({ length: 12 }, () => ({ key: 'b' }));
   return { p, fills, crops };
 }
 const world = { base: [0.1, 0.1, 0.2], night: 1, clock: 0 };

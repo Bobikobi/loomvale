@@ -28,7 +28,7 @@ import { type BoxCard, BoxGl, cardOf, holdLand, sameLand } from './pool-box-gl';
 import { type BoxInputs, type BoxTexels, fillBoxAll, fillBoxQuick, layShare } from './pool-box';
 import { HER_SHADOW, type HerLight, type HerSun, herSuns } from './her-shadow';
 
-import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolLitHalf, poolRadiusArt, poolTexelValue, waterGain } from './light';
+import { CASTER_LIGHT, FLAME_LEVELS, type Hand, PAINTED_LIGHTS, PAINTED_POOL, type PaintedLightKind, flameLevel, lampOf, lightDepth, lightNow, momentLevel, noonBound, paintedPoolTexel, poolGain, poolGroundDistance, poolRadiusArt, poolTexelValue, waterGain } from './light';
 import { flameBase, type ContactFoot, contactFoot, keepKeyOf, type BodyLight, type ReadyLight, bodyTexels, type CasterCover, type CasterLight, type CasterRaster, type CasterView, type SheetMaps, keyHead, casterKey, casterLut, casterShadeHeight, casterSlots, contactFeet, contactGrid, contactGridAll, coverCaster, type HerShade, herShade, hasRim, rimOf, bodyKeep, standsIn, lightBody, liftTable, rasterCaster, readyLights, shadeGroups, shadeLut, shadePatch, steadyKeyFor, steadyLights, type SteadyBounds, pieceLevel } from './pool-casters';
 import { type Standing, FACE_SHARE } from './standing';
 
@@ -500,7 +500,7 @@ export class PaintedPool {
   artMap = false;
   /** a measure's lever (`hold=nopoolpasses`, hold-levers.ts): the full-view passes are not drawn; the light map and the bodies' light are */
   noPasses = false;
-  /** a measure's lever (`hold=wholelights`, light-box.ts): the map is blackened whole at each drawing, not only where the passes read it, and every light's box is laid whole */
+  /** a measure's lever (`hold=wholelights`, light-box.ts): the map is blackened whole at each drawing, not only where the passes read it */
   wholeMap = false;
   /** each light's glass colour this frame (its colour over its brightest channel) and how far it burns (its share of the hour), by the lights' order (glassTexel) */
   private glassLit: { tint: readonly number[]; burn: number }[] = [];
@@ -639,15 +639,6 @@ export class PaintedPool {
     });
     for (const b of rest) b.away = true;
     this.boxes = [...out, ...rest];
-  }
-
-  /** The frame of box `b` that holds the light of radius `R` and no more of the square than that (light.ts poolLitHalf): every box is as large as the widest light needs, and the rest of it is clear. */
-  private litFrame(b: Box, R: number): string {
-    const c = this.size / 2;
-    const [w, h] = poolLitHalf(R).map((v) => Math.min(c, v)) as [number, number];
-    const name = `lit${w}x${h}`;
-    if (!b.tex.has(name)) b.tex.add(name, 0, c - w, c - h, 2 * w, 2 * h);
-    return name;
   }
 
   /** A target the card draws into, read between its texels as the canvases are; undefined, its name free again and the card given up, when it could not be made. */
@@ -1080,7 +1071,7 @@ export class PaintedPool {
       if (b) map.fill(0x000000, 1, black.x, black.y, black.w, black.h);
       else map.fill(0x000000, 1);
     }
-    for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, this.wholeMap ? '__BASE' : this.litFrame(this.boxes[k]!, radii[k]!), at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
+    for (let k = 0; k < lights.length; k++) map.stamp(this.boxes[k]!.key, undefined, at[k]![0] * up, at[k]![1] * up, { scale: up, blendMode: this.blends.max });
     this.boxesLaid = lights.length;
     // the bodies only the moment's light would reach: black where they are drawn, so the passes leave them as they are
     const takeOut = (): void => {

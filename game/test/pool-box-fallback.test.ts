@@ -16,7 +16,7 @@ vi.mock('phaser', () => {
 type Img = { data: Uint8ClampedArray; width: number; height: number };
 
 /** A pool on stub canvases that tells what it stamped last: each stamp's place, and every texel that does something (neither clear nor the white that keeps all). */
-function rig(onCard: boolean, target: () => unknown = () => ({ setFilter: () => undefined, has: () => true, drawingContext: {} })) {
+function rig(onCard: boolean, target: () => unknown = () => ({ setFilter: () => undefined, drawingContext: {} })) {
   const shown = new Map<string, Img>();
   let stamps: string[] = [];
   const map: Record<string, unknown> = new Proxy({}, {
@@ -45,7 +45,6 @@ function rig(onCard: boolean, target: () => unknown = () => ({ setFilter: () => 
     addDynamicTexture: target,
     createCanvas: (key: string) => ({
       setFilter: () => undefined,
-      has: () => true,
       refresh: () => undefined,
       getContext: () => ({
         createImageData: (w: number, h: number): Img => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
