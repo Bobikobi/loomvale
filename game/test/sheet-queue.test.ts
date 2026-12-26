@@ -329,6 +329,24 @@ describe('what comes first', () => {
     expect(p.bandsLaidSoFar() - before).toBe(1);
   });
 
+  it('a jump pressed while the three run sheets are out is asked for at once, though it stood in the pressed rank already', async () => {
+    const p = page();
+    const w = scene(p, 'core/human');
+    w.bind();
+    const own = figureSheets(b, player('core/human'), '');
+    let at = 0;
+    const wait = bounded();
+    while (own.some((k) => !p.made.has(k))) {
+      wait();
+      while (at < p.asked.length) await p.answer(p.asked[at++]!);
+      p.step();
+    }
+    expect(p.asked.slice(own.length).map((a) => sprites[keyOf(a.url)]!.clip!.verb)).toEqual(['run', 'run', 'run']);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    w.world.playClip('jump');
+    expect(p.asked.slice(own.length + 3).map((a) => keyOf(a.url))).toEqual([clipFor(sprites, 'jump', 'core/human', 'down', 0)!.key]);
+  });
+
   it('the rest leaves a frame to the land\'s own upload, eight running at the most', async () => {
     const p = page();
     scene(p, 'core/human').bind();
