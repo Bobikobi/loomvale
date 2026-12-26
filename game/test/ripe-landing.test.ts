@@ -6,16 +6,29 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { type State, type Tile, isGap, makeWalkable, newState, step } from '@game/kernel';
+import { type Action, type State, type Tile, isGap, makeWalkable, newState, step } from '@game/kernel';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { app } from '../src/app';
 import { hopLanding } from '../src/flight';
 import { footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, blockFeet, closedRings, insidePolygon, landDiscs } from '../src/painted-blocks';
+import { WorldScene } from '../src/scenes/world';
 import { ART_PX, FOOT_DRAWN, FOOT_RADIUS, type Disc, type Open, boxFree, canEnter, jumpTarget, trunkDiscsOf } from '../src/walking';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
 
 const PAINTED = join(dirname(fileURLToPath(import.meta.url)), '..', 'painted');
 const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(PAINTED, ...path), 'utf8')) as T;
@@ -88,26 +101,56 @@ test('her very first press on the west bank: from the waking tile, facing the he
   expect(kernelJump([wake.x, wake.y], [herb.x, herb.y])).toMatchObject({ ok: true });
 });
 
-test('PROBE', () => {
-  const n = { presses: 0, node: 0, nodeRefused: 0, nodeOverlap: 0, overlap: 0, inside: 0, nodeInside: 0 };
-  const list: string[] = [];
-  const per: Record<string, number[]> = {};
-  for (let y = ART_PX + 8; y < (base.map.height - 1) * ART_PX; y += 16) for (let x = ART_PX + 8; x < (base.map.width - 1) * ART_PX; x += 16) {
-    const at = tileOf(x, y);
-    if (!tiles(at[0], at[1], state.player) || !free(x, y)) continue;
-    for (const way of FACING) {
+test.each([
+  { land: 'painted', feetOf: () => feet, asked: [6, 8] },
+  // with no painted ground a ready node is a wall to the walk, and so to the jump
+  { land: 'pixel', feetOf: undefined, asked: undefined },
+])('the jump key itself, on $land ground', ({ feetOf, asked }) => {
+  const { wake } = base.pockets['core/west-bank']!;
+  const acts: Action[] = [];
+  const toast = vi.fn();
+  app.ui = { toast } as unknown as typeof app.ui;
+  app.painted = (feetOf && { inBlock, trunkDiscs: [] }) as unknown as typeof app.painted;
+  const session = { bundle: base, state, tick: 0, pos: [wake.x, wake.y], facing: 'down', act: (a: Action) => { acts.push(a); return new Promise(() => undefined); } };
+  const world = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b: base, session, nodeAt, walkable: tiles, walkGround: feetOf ? under : tiles, kitFeet: feetOf, body: { x: mid(wake.x), y: mid(wake.y), moving: false },
+    room: undefined, falling: false, hop: null, hopAsked: false, paceX: 0, paceY: 0, canControl: () => true,
+  }) as unknown as { jump(): void };
+  world.jump();
+  expect(acts).toEqual(asked ? [{ t: 'jump', at: asked }] : []);
+  expect(toast).toHaveBeenCalledTimes(asked ? 0 : 1);
+});
+
+test('from every free place beside a ready plant or stone she lands clear of every foot, and the kernel says yes; a tree and a fish in the water are refused as before', () => {
+  const presses: Record<string, { all: number; refused: number }> = {};
+  const onFoot: string[] = [];
+  const unkind: string[] = [];
+  const asked = new Set<string>();
+  for (const node of nodes) for (const way of FACING) {
+    const from: Tile = [node.x - way[1], node.y - way[2]];
+    if (!tiles(from[0], from[1], state.player)) continue;
+    for (let y = from[1] * ART_PX + 8; y < (from[1] + 1) * ART_PX; y += 16) for (let x = from[0] * ART_PX + 8; x < (from[0] + 1) * ART_PX; x += 16) {
+      if (!free(x, y)) continue;
+      const count = (presses[node.source] ??= { all: 0, refused: 0 });
+      count.all++;
       const to = lands(x, y, way);
-      n.presses++;
-      const node = base.instances[nodeAt.get(`${at[0] + way[1]},${at[1] + way[2]}`) ?? ''];
-      const ripe = node?.kind === 'resource';
-      if (ripe) { n.node++; const p = (per[node.source] ??= [0, 0, 0]); p[0]!++; if (!to) { n.nodeRefused++; p[1]!++; } else if (!free(...to)) p[2]!++; }
-      if (!to || boxFree(...to, () => true, near(x, y))) continue;
-      n.overlap++;
-      if (ripe) n.nodeOverlap++;
-      const deep = near(x, y).filter((d) => Math.hypot(d.x - to[0], d.y - to[1]) < d.r);
-      if (deep.length) { n.inside++; if (ripe) n.nodeInside++; }
-      list.push(`${x},${y} ${way[0]} ${to.join()} ${ripe ? node.source : '-'} ${deep.length ? 'IN' : ''}`);
+      if (!to) { count.refused++; continue; }
+      const press = `${node.source} from ${x},${y} ${way[0]} to ${to.join()}`;
+      if (!free(...to)) onFoot.push(press);
+      const at = tileOf(...to);
+      const pair = `${from.join()} ${at.join()}`;
+      if (asked.has(pair)) continue;
+      asked.add(pair);
+      const said = kernelJump(from, at);
+      if (!said.ok) unkind.push(`${press}: ${said.error}`);
     }
   }
-  console.log('PROBE', JSON.stringify(n), JSON.stringify(per), '\n', list.filter((l) => !l.includes(' - ') || l.endsWith('IN')).slice(0, 80).join('\n'), '\n', new Set(list.map((l) => l.split(' ')[2])).size, 'middles');
-}, 120_000);
+  console.log('presses toward a ready node:', JSON.stringify(presses));
+  expect(onFoot).toEqual([]);
+  expect(unkind).toEqual([]);
+  const open = Object.entries(presses).filter(([source]) => !solid(source) && source !== 'core/river-fish');
+  // 2582 presses on 26.12: 942 at trees and fish, all refused, and 16 of the other 1640, at reeds and mushrooms with something drawn beside them; before, every one was refused
+  expect(open.reduce((n, [, p]) => n + p.all, 0)).toBeGreaterThan(1500);
+  expect(open.reduce((n, [, p]) => n + p.refused, 0)).toBeLessThanOrEqual(16);
+  for (const [source, p] of Object.entries(presses)) if (solid(source) || source === 'core/river-fish') expect(p.refused, source).toBe(p.all);
+}, 60_000);
