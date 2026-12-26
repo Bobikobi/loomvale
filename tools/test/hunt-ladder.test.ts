@@ -42,6 +42,7 @@ import {
   xpAudit,
   xpProposal,
 } from '../src/balance/hunt-ladder';
+import { paintedTopRows } from '../../game/src/map-shift';
 import { thresholdsOf } from '../src/balance/curve';
 import type { Rules } from '../src/balance/rules';
 import { loadWorld } from '../src/balance/world';
@@ -108,6 +109,21 @@ describe('the loader', () => {
     const ground = bundle.map.ground.map((row, i) => (i === y ? row.replace('.', ':') : row));
     const smaller = onMap(readLadder(), { ...bundle, map: { ...bundle.map, ground } });
     expect(smaller.kinds.find((k) => k.id === 'hare')!.habitat_tiles).toBe(tiles.meadow! - 1);
+  });
+
+  it('counts no row that waits for its paint, and every row once they are open (paintedTopRows says which)', () => {
+    const { map } = bundle;
+    const waiting = paintedTopRows(map);
+    const byHand = (from: number): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const ch of map.ground.slice(from).join('')) { const tag = map.legend[ch]?.tag; if (tag !== undefined) out[tag] = (out[tag] ?? 0) + 1; }
+      return out;
+    };
+    expect(tagTiles(map)).toEqual(byHand(waiting));
+    // the rule can fail: with rows waiting, the whole map counts more; with none, it is the whole map
+    if (waiting > 0) expect(tagTiles(map)).not.toEqual(byHand(0));
+    // a map of an older frame has no row that waits: every row of it counts
+    expect(tagTiles({ ...map, frame: 1 })).toEqual(byHand(0));
   });
 
   it('every content item a tool names exists in content', () => {
