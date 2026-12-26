@@ -374,7 +374,7 @@ The Creators menu shows points, records and commits for accepted content (`.gith
 
 ## Your own art (optional)
 
-Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next to it.
+Sprites live in a kit: `content/kit/<your-handle>/kit.json` plus PNG files next to it. What each drawing sounds like goes in `sounds.json` beside it ([SOUNDS.md](SOUNDS.md)): `pnpm check` asks.
 
 - Two grids. A new sprite is drawn at 64 art pixels per tile and says `"density": 4` in its kit entry: items and tiles 64x64, character frames 128x128 (the animation tool's frame, from `tools/anim/anim.json`), props up to 384x384 (six tiles a side). The 16 pixel grid (no `density`, or `"density": 1`: items and tiles 16x16, character frames 16x24, props up to 64x64) is closed to new art: the whole game is drawn rich (DECISIONS.md, 2026-10-23), `pnpm check` refuses a new sprite on it, and only the core kit's sprites still waiting for their redraw keep it, by name in `tools/src/kit/rich.ts`. A size that belongs to the other grid is an error: a 64x64 tile with no `density: 4` is refused, and the message says so.
 - Character work poses have two frames, tool raised, then tool down: 128x128 at density 4, 32x32 at density 1.

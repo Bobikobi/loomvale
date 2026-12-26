@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { assemble } from '../src/assemble';
+import { readBoard } from '../src/board';
+import { RATCHETS, readList } from '../src/decisions/ratchets';
+import { loadAll, REPO_ROOT } from '../src/load';
+import { checkSound, soundInput, soundProblems, type SoundInput, type SoundKit } from '../src/sound/check';
+import { BASE_KIT, heardKey, SITES, type SiteName } from '../src/sound/heard';
+import { SOUND_OWED } from '../src/sound/owed';
+
+const { files } = loadAll();
+const assembled = assemble(files, readBoard());
+const { input, lost } = soundInput(files, assembled, true);
+const core = input.kits.find((k) => k.id === BASE_KIT)!;
+
+/** The repo's own input with the core kit changed, and the errors it gives. */
+function errors(change: { sprites?: SoundKit['sprites']; table?: SoundKit['table']; owed?: readonly string[] } = {}): string[] {
+  const kit: SoundKit = { ...core, sprites: { ...core.sprites, ...change.sprites }, table: { ...core.table, ...change.table } };
+  const next: SoundInput = { ...input, owed: change.owed ?? input.owed, kits: input.kits.map((k) => (k === core ? kit : k)) };
+  return soundProblems(next).filter((i) => i.level === 'error').map((i) => i.message);
+}
+
+describe('the sound rule: nothing drawn enters before it is asked what it sounds like', () => {
+  it('passes on the repo as it stands, and finds every line of the game it reads', () => {
+    expect(lost).toEqual([]);
+    expect(errors()).toEqual([]);
+  });
+
+  it('fails on the crow as it stands, taken off the waiting list, and passes on the campfire, from one run', () => {
+    const found = errors({ owed: SOUND_OWED.filter((n) => !n.startsWith('creatures/crow:')) });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('creatures/crow has no sound answer for lives, moves');
+    expect(found[0]).toContain('"lives": "silent: <why>"');
+    expect(core.table['props/campfire_lit']).toEqual({ lives: 'fire', acted: 'sfx:sizzle' });
+    expect(found.some((m) => m.startsWith('props/campfire_lit '))).toBe(false);
+  });
+
+  it('refuses a new prop without an answer, and says how to answer', () => {
+    const found = errors({ sprites: { 'props/bird_bath': {} } });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('props/bird_bath is drawn and has no sound answer');
+    expect(found[0]).toContain('"props/bird_bath": { "silent": "<why>" }');
+  });
+
+  it('refuses a new item, creature, move and walking body without one', () => {
+    const found = errors({
+      sprites: {
+        'items/shell': {},
+        'creatures/newt_idle_front': { creature_clip: { creature: 'core/newt' } },
+        'chars/human_wave_front': { clip: { race: 'core/human', verb: 'wave' } },
+        'chars/miller_down': {},
+      },
+    });
+    expect(found.map((m) => m.split(' ')[0]).sort()).toEqual(['bodies/miller', 'creatures/newt', 'items/shell', 'moves/wave']);
+  });
+
+  it('takes a variant of a drawn thing under the thing’s own row', () => {
+    expect(errors({ sprites: { 'props/rock_small_d': {}, 'items/stone': {} } })).toEqual([]);
+  });
+
+  it('refuses "silent" without a reason', () => {
+    expect(errors({ sprites: { 'props/bird_bath': {} }, table: { 'props/bird_bath': { silent: 'no' } } })[0]).toContain('without a reason');
+    expect(errors({ sprites: { 'props/bird_bath': {} }, table: { 'props/bird_bath': { lives: 'silent' } } })[0]).toContain('without a reason');
+  });
+
+  it('refuses a name that is no sound of the game', () => {
+    expect(errors({ table: { 'props/reeds': { acted: 'sfx:swish' } } })[0]).toContain('which is no sound of the game');
+  });
+
+  it('refuses an effect that exists and that no code plays for that kind', () => {
+    const found = errors({ table: { 'props/reeds': { acted: 'sfx:hammer' } } });
+    expect(found[0]).toContain('no code plays it for this kind');
+    expect(found[0]).toContain('it plays sfx:pluck');
+  });
+
+  it('refuses "silent" where the game plays something', () => {
+    expect(errors({ table: { 'props/reeds': { silent: 'reeds standing in the water' } } })[0]).toContain('is not silent: the game plays sfx:pluck');
+  });
+
+  it('refuses a name on the waiting list that has its answer, one that draws nothing, and a moment that is none', () => {
+    expect(errors({ owed: [...SOUND_OWED, 'creatures/wolf:lives'] })[0]).toContain('has its answer for lives now');
+    expect(errors({ owed: [...SOUND_OWED, 'creatures/dragon:lives'] })[0]).toContain('no drawn kind or no moment');
+    expect(errors({ owed: [...SOUND_OWED, 'creatures/crow:sings'] })[0]).toContain('no drawn kind or no moment');
+    expect(errors({ table: { 'rooms/broom': { silent: 'a broom leaning on the wall' } } })[0]).toContain('take "rooms/broom" off SOUND_OWED');
+  });
+
+  it('refuses a row for a kind that nothing draws', () => {
+    expect(errors({ table: { 'props/gazebo': { silent: 'a thing nobody drew' } } })[0]).toContain('draws no such kind');
+  });
+
+  it('asks a new object of a painted room', () => {
+    const found = soundProblems({ ...input, rooms: [...input.rooms, 'rooms/music_box'] }).map((i) => i.message);
+    expect(found.filter((m) => m.startsWith('rooms/'))).toEqual([expect.stringContaining('rooms/music_box is drawn and has no sound answer')]);
+  });
+
+  it('warns a creator’s kit in the same words, and never fails it', () => {
+    const mine: SoundKit = { id: 'someone/kit', file: 'content/kit/someone/sounds.json', sprites: { 'items/shell': {} }, table: {} };
+    const found = soundProblems({ ...input, kits: [...input.kits, mine] }).filter((i) => i.file === mine.file);
+    expect(found).toEqual([expect.objectContaining({ level: 'warning', message: expect.stringContaining('items/shell is drawn and has no sound answer') })]);
+  });
+
+  it('keeps every line of the game it reads alive: a line that is gone is an error', () => {
+    for (const name of Object.keys(SITES) as SiteName[]) expect(SITES[name].has.test(readFileSync(join(REPO_ROOT, SITES[name].file), 'utf8')), name).toBe(true);
+    expect(checkSound(files, assembled, true)).toEqual(soundProblems(input));
+  });
+
+  it('holds the waiting list to what it was: it only gets shorter', () => {
+    expect(SOUND_OWED.length).toBeLessThanOrEqual(OWED_TODAY);
+    expect(new Set(SOUND_OWED).size).toBe(SOUND_OWED.length);
+    const ratchet = RATCHETS.find((r) => r.name === 'SOUND_OWED')!;
+    expect(readList(readFileSync(join(REPO_ROOT, ratchet.file), 'utf8'), ratchet)).toEqual([...SOUND_OWED]);
+    expect(input.heard.get(heardKey(BASE_KIT, 'creatures/crow'))).toBeUndefined();
+  });
+});
+
+/** The list's length on the day the rule came in (26.12.2026). */
+const OWED_TODAY = 141;

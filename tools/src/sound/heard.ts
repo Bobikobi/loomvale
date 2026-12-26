@@ -1,0 +1,214 @@
+/**
+ * What the game really plays for each drawn kind, read from the code and the content, so `pnpm check` can refuse an answer nothing plays.
+ * Two sources: data (a node's work, a map fire, a bowl of fire, the ground under a step) and call sites, the lines of the game that play a
+ * sound for one thing, each found again by its text. A voice switched off in `steady-on.ts` is not heard.
+ *
+ * What this cannot see: that the line still runs, that the sound reaches the ear (gain, distance, a muted place), that it sounds like the
+ * thing, and a call site that plays for another thing than the one it names.
+ */
+import { resourceKind, treasureKind, type Bundle, type WorkKind } from '@game/kernel';
+import { SFX_IDS, type SfxId } from '../../../game/src/audio/sfx';
+import { STEP_BODIES, STEP_VOICE, STEP_VOICES } from '../../../game/src/audio/steps';
+import { steadyOn } from '../../../game/src/audio/steady-on';
+import { kindsOfSprite, type Moment, type SoundSprite } from './kinds';
+
+/** A word that names a sound: an effect (`sfx:pluck`), the fire's recording, a body's footsteps, the step of one ground, the sign's creak, and the two places' voices that wait for a recording. */
+export const SOUND_WORDS: readonly string[] = [...SFX_IDS.map((id) => `sfx:${id}`), 'fire', 'steps', ...Object.keys(STEP_VOICES).map((v) => `step:${v}`), 'creak', 'stream', 'leaves'];
+
+export const BASE_KIT = 'core/base-kit';
+
+/** Kit id and kind, as one key. */
+export const heardKey = (kit: string, kind: string): string => `${kit}|${kind}`;
+export type Heard = Map<string, Map<Moment, Set<string>>>;
+
+/** A line of the game that plays a sound for one thing. */
+export interface Site {
+  file: string;
+  has: RegExp;
+}
+
+const WORLD = 'game/src/scenes/world.ts';
+const FEEDBACK = 'game/src/ui/feedback.ts';
+const FIGHT = 'game/src/fight-feel.ts';
+const SOUNDSCAPE = 'game/src/soundscape.ts';
+const sfx = (id: SfxId): string => `sound\\.sfx\\('${id}'`;
+const line = (file: string, text: string): Site => ({ file, has: new RegExp(text) });
+const cue = (event: string, id: SfxId): Site => line(FEEDBACK, `\\b${event}: \\{ sfx: '${id}'`);
+const blow = (kind: string, id: SfxId): Site => line(WORLD, `w\\.kind === '${kind}'\\)[\\s\\S]{0,600}?${sfx(id)}`);
+
+export const SITES = {
+  pickup: cue('gain', 'pickup'),
+  journal: cue('discover', 'journal'),
+  drop: cue('drop', 'thud'),
+  hurt: cue('hurt', 'thud'),
+  fall: cue('fall', 'bell'),
+  seen: cue('seen', 'growl'),
+  sizzle: cue('fire', 'sizzle'),
+  douse: cue('fire_out', 'douse'),
+  fellThud: blow('fell', 'thud'),
+  fellCrack: blow('fell', 'crack'),
+  mineStrike: blow('mine', 'strike'),
+  mineCrack: blow('mine', 'crack'),
+  pick: blow('pick', 'pluck'),
+  dig: line(WORLD, `sound\\.sfx\\('dig', \\{ pan, gain: BLOW_GAIN\\.dig`),
+  tug: line(WORLD, sfx('tug')),
+  catch: line(WORLD, sfx('plop')),
+  fishRise: line('game/src/cues.ts', `fish_rise: \\{ sfx: 'plop'`),
+  hammer: line(WORLD, sfx('hammer')),
+  latch: line(WORLD, sfx('latch')),
+  setStone: line(WORLD, `t: 'setdown'[\\s\\S]{0,200}?${sfx('step')}`),
+  liftStone: line(WORLD, sfx('pickup')),
+  jump: line(WORLD, `e\\.e === 'jump'\\)[\\s\\S]{0,600}?${sfx('step')}`),
+  footsteps: line(WORLD, `sound\\.footsteps\\(`),
+  boards: line('game/src/room-sound.ts', `sound\\.boards\\(`),
+  ruinSand: line(WORLD, `tile\\.tag === 'ruin' && baseName\\(tile\\.sprite\\) === 'sand'`),
+  howl: line('game/src/telegraph.ts', `predator: \\{ far: 'howl'`),
+  snarl: line(WORLD, sfx('snarl')),
+  bite: line(WORLD, sfx('snap')),
+  paws: line(WORLD, sfx('thud')),
+  playerBlow: line(FIGHT, `id: 'rustle'[\\s\\S]{0,200}?id: 'thud'[\\s\\S]{0,200}?id: 'crack'`),
+  guarded: line(FIGHT, `'fight_guard' \\? \\{ id: 'strike'`),
+  voice: line('game/src/ui/dialog.ts', sfx('voice')),
+  campFire: line(SOUNDSCAPE, `c\\.slot === 'fire'`),
+  mapFire: line(SOUNDSCAPE, `p\\.fire === true`),
+  bowls: line(SOUNDSCAPE, `p\\.sprite in BOWL_FLAMES`),
+  signCreak: line('game/src/sign-boards.ts', `sound\\.signCreak\\(`),
+  unlit: line(WORLD, `FIRE_UNLIT_SPRITE = 'core/base-kit:props/campfire_unlit'`),
+  hearth: line('game/src/room-sound.ts', `stone_hearth: \\{[\\s\\S]{0,80}?iron_stove: \\{`),
+} satisfies Record<string, Site>;
+export type SiteName = keyof typeof SITES;
+
+/** The bodies that talk: the two named people, under their own names and as the town draws them. */
+const SPEAKERS = ['elder', 'maru', 'trader', 'pell'] as const;
+
+export interface HeardInput {
+  bundle: Bundle;
+  kits: readonly { id: string; sprites: Readonly<Record<string, SoundSprite>> }[];
+  /** the painted lands' kinds (`painted/oak`) */
+  painted: readonly string[];
+  /** a repo file's text, or '' when there is none */
+  source: (file: string) => string;
+}
+
+/** The sprites of the bowls of fire, as bowl-flames.ts names them. */
+function bowlSprites(source: string): string[] {
+  const table = /BOWL_FLAMES[^=]*=\s*\{([\s\S]*?)\n\};/.exec(source)?.[1] ?? '';
+  return [...table.matchAll(/'([^']+:props\/[^']+)':/g)].map((m) => m[1]!);
+}
+
+export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { heard: Heard; lost: SiteName[] } {
+  const heard: Heard = new Map();
+  const lost = (Object.keys(SITES) as SiteName[]).filter((n) => !SITES[n].has.test(source(SITES[n].file)));
+  const gone = new Set(lost);
+  const add = (kit: string, kind: string, moment: Moment, word: string, site: SiteName): void => {
+    if (gone.has(site)) return;
+    const key = heardKey(kit, kind);
+    const row = heard.get(key) ?? new Map<Moment, Set<string>>();
+    heard.set(key, row);
+    row.set(moment, (row.get(moment) ?? new Set<string>()).add(word));
+  };
+  const sprites = new Map(kits.map((k) => [k.id, k.sprites]));
+  /** adds to the kind of a sprite named `<kit>:<sprite>` */
+  const onSprite = (ref: string | undefined, moment: Moment, id: string, site: SiteName): void => {
+    if (ref === undefined) return;
+    const [kit, name] = ref.split(':') as [string, string];
+    const s = sprites.get(kit)?.[name];
+    if (s) for (const kind of kindsOfSprite(name, s)) add(kit, kind, moment, id, site);
+  };
+
+  const work: Record<WorkKind, [Moment, string, SiteName][]> = {
+    fell: [['acted', 'sfx:thud', 'fellThud'], ['acted', 'sfx:crack', 'fellCrack'], ['falls', 'sfx:crack', 'fellCrack'], ['falls', 'sfx:thud', 'fellThud']],
+    mine: [['acted', 'sfx:strike', 'mineStrike'], ['acted', 'sfx:crack', 'mineCrack']],
+    pick: [['acted', 'sfx:pluck', 'pick']],
+    dig: [['acted', 'sfx:dig', 'dig']],
+    fish: [['acted', 'sfx:tug', 'tug'], ['acted', 'sfx:plop', 'catch']],
+  };
+  const worked = (refs: readonly (string | undefined)[], kind: WorkKind): void => {
+    for (const ref of refs) for (const [moment, id, site] of work[kind]) onSprite(ref, moment, id, site);
+  };
+  for (const r of Object.values(b.resources)) worked([r.sprite, ...(r.sprite_more ?? []), r.sprite_hours], resourceKind(r));
+  for (const r of Object.values(b.reactions)) worked([r.sprite], treasureKind(r));
+  if (Object.values(b.treasures).some((t) => t.tool === 'trowel')) worked([`${BASE_KIT}:props/dig_spot`], 'dig');
+
+  for (const c of Object.values(b.camps)) {
+    onSprite(c.sprite, 'acted', 'sfx:hammer', 'hammer');
+    if (c.slot !== 'fire') continue;
+    onSprite(c.sprite, 'lives', 'fire', 'campFire');
+    onSprite(c.sprite, 'acted', 'sfx:sizzle', 'sizzle');
+    onSprite(c.sprite, 'acted', 'sfx:douse', 'douse');
+  }
+  for (const r of Object.values(b.restores)) onSprite(r.after, 'acted', 'sfx:hammer', 'hammer');
+  onSprite(`${BASE_KIT}:props/campfire_unlit`, 'acted', 'sfx:sizzle', gone.has('unlit') ? 'unlit' : 'sizzle');
+  for (const p of b.map.props) {
+    if (b.sprites[p.sprite]?.sign_pivot) onSprite(p.sprite, 'moves', 'creak', 'signCreak');
+    if (p.fire !== true) continue;
+    onSprite(p.sprite, 'lives', 'fire', 'mapFire');
+    onSprite(p.sprite, 'acted', 'sfx:sizzle', 'sizzle');
+    onSprite(p.sprite, 'acted', 'sfx:douse', 'douse');
+  }
+  for (const ref of bowlSprites(source('game/src/bowl-flames.ts'))) onSprite(ref, 'lives', 'fire', 'bowls');
+
+  // every item is picked up with the one cue and dropped with the one thud
+  for (const kit of kits) {
+    for (const [name, s] of Object.entries(kit.sprites)) {
+      if (!name.startsWith('items/')) continue;
+      for (const kind of kindsOfSprite(name, s)) {
+        add(kit.id, kind, 'acted', 'sfx:pickup', 'pickup');
+        add(kit.id, kind, 'acted', 'sfx:journal', 'journal');
+        add(kit.id, kind, 'falls', 'sfx:thud', 'drop');
+      }
+    }
+  }
+  for (const l of Object.values(b.params.liftables)) {
+    onSprite(l.sprite, 'acted', 'sfx:pickup', 'liftStone');
+    onSprite(l.sprite, 'falls', 'sfx:step', 'setStone');
+  }
+
+  for (const t of Object.values(b.map.legend)) {
+    const voice = t.sprite.endsWith(':tiles/bridge') ? 'wood' : STEP_VOICE[t.tag];
+    if (!t.solid && voice !== 'none') onSprite(t.sprite, 'acted', `step:${voice}`, 'footsteps');
+    if (t.tag === 'water' && steadyOn('river')) onSprite(t.sprite, 'lives', 'stream', 'footsteps');
+  }
+  // drawn in place of ground the legend names: boards in the rooms, the sand inside the ruins
+  onSprite(`${BASE_KIT}:tiles/planks`, 'acted', 'step:wood', 'boards');
+  onSprite(`${BASE_KIT}:tiles/sand_ruin`, 'acted', `step:${STEP_VOICE.ruin}`, 'ruinSand');
+  // what hurts to step on: the blow's own thud
+  for (const prop of ['hazard_pit', 'hazard_trap']) onSprite(`${BASE_KIT}:props/${prop}`, 'acted', 'sfx:thud', 'hurt');
+
+  // a fish rising on the water is the trout's move; its catch is the fishing's
+  add(BASE_KIT, 'creatures/trout', 'moves', 'sfx:plop', 'fishRise');
+  add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:howl', 'howl');
+  add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:growl', 'seen');
+  add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:snarl', 'snarl');
+  add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:snap', 'bite');
+  add(BASE_KIT, 'creatures/wolf', 'moves', 'sfx:thud', 'paws');
+  // what is done to it: the player's blow
+  for (const id of ['sfx:thud', 'sfx:crack']) add(BASE_KIT, 'creatures/wolf', 'acted', id, 'playerBlow');
+
+  const move = (verb: string, id: string, site: SiteName): void => add(BASE_KIT, `moves/${verb}`, 'moves', id, site);
+  for (const verb of ['jog', 'run', 'sneak', 'slow_walk', 'carry']) move(verb, 'steps', 'footsteps');
+  move('jump', 'sfx:step', 'jump');
+  move('dig', 'sfx:dig', 'dig');
+  move('quarry', 'sfx:strike', 'mineStrike');
+  move('quarry', 'sfx:crack', 'mineCrack');
+  move('fell', 'sfx:thud', 'fellThud');
+  move('fell', 'sfx:crack', 'fellCrack');
+  move('fish', 'sfx:tug', 'tug');
+  move('fish', 'sfx:plop', 'catch');
+  move('pickup', 'sfx:pickup', 'pickup');
+  move('lift', 'sfx:pickup', 'liftStone');
+  for (const id of ['sfx:rustle', 'sfx:thud', 'sfx:crack']) move('strike', id, 'playerBlow');
+  move('guard', 'sfx:strike', 'guarded');
+  for (const verb of ['hit', 'hit_heavy', 'hit_behind']) move(verb, 'sfx:thud', 'hurt');
+  for (const verb of ['die', 'down']) move(verb, 'sfx:bell', 'fall');
+
+  for (const race of Object.keys(STEP_BODIES)) add(BASE_KIT, `bodies/${race.slice(race.indexOf('/') + 1)}`, 'moves', 'steps', 'footsteps');
+  for (const who of SPEAKERS) add(BASE_KIT, `bodies/${who}`, 'acted', 'sfx:voice', 'voice');
+
+  // the doors the player walks through are the painted houses'
+  if (painted.includes('painted/house')) add(BASE_KIT, 'painted/house', 'acted', 'sfx:latch', 'latch');
+  if (steadyOn('leaves')) for (const kind of ['painted/bush', 'painted/oak', 'painted/pine']) add(BASE_KIT, kind, 'moves', 'leaves', 'footsteps');
+  for (const id of ['stone_hearth', 'iron_stove']) add(BASE_KIT, `rooms/${id}`, 'lives', 'fire', 'hearth');
+
+  return { heard, lost };
+}
