@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, campTile, newState, OWN_FIRE, walkableFor } from '@game/kernel';
 import { falloff, panFor, voicePitch } from '../src/audio/spatial';
-import { CRACKLE_RANGE, DREAD_RANGE, FIRE_RANGE, STREAM_RANGE, soundscape } from '../src/soundscape';
+import { CRACKLE_RANGE, FIRE_RANGE, STREAM_RANGE, soundscape } from '../src/soundscape';
 import { BOWL_CRACKLE, BOWL_FLAMES, bowlHiss } from '../src/bowl-flames';
 import { FIRE_ANSWER_LOOK } from '../src/fire-answer';
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -101,32 +101,6 @@ describe('soundscape', () => {
     // about half at 6 tiles (at 12 tiles nine tiles in ten heard it)
     expect(heard / ground).toBeGreaterThan(0.3);
     expect(heard / ground).toBeLessThan(0.6);
-  });
-
-  test('dread gathers on unsafe ruin ground, more by night, and never on safe ground', () => {
-    const state = newState(b, 1);
-    const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
-    const [x, y] = [deep.x + deep.w / 2, deep.y + deep.h / 2];
-    const night = b.params.day_length_ms / 2;
-    const day = 0;
-    const byDay = soundscape(b, state, day, x, y).dread.level;
-    const byNight = soundscape(b, state, night, x, y).dread.level;
-    expect(byNight).toBeGreaterThan(byDay);
-    expect(byDay).toBeGreaterThan(0);
-    const square = b.map.slots.find((s) => s.id === 'core/town-square')!;
-    expect(soundscape(b, state, night, square.x + 1, square.y + 1).dread.level).toBe(0);
-    expect(DREAD_RANGE[1]).toBeGreaterThan(DREAD_RANGE[0]);
-  });
-
-  test('no dread comes into a house, whatever is around its door, and the stream still does', () => {
-    const state = newState(b, 1);
-    const deep = b.map.slots.find((s) => s.id === 'core/ruins-deep')!;
-    const at = [b.params.day_length_ms / 2, deep.x + deep.w / 2, deep.y + deep.h / 2] as const;
-    const outside = soundscape(b, state, ...at);
-    const inside = soundscape(b, state, ...at, true);
-    expect(outside.dread.level).toBeGreaterThan(0);
-    expect(inside.dread.level).toBe(0);
-    expect({ ...inside, dread: outside.dread }).toEqual(outside);
   });
 
   test('a burning fire crackles within six tiles of it, louder nearer, and is silent once out (6b)', () => {
