@@ -17,7 +17,7 @@ export const FIRE_POPS: readonly (readonly [from: number, seconds: number])[] = 
 export const FIRE_TOP = 2.5;
 /**
  * Inside a room the recording loses its rumble under this, Hz: nineteen twentieths of what it is between two crackles, and in a quiet room the ear takes it for noise (the owner, 26.12).
- * Two filters in a row: after one the stove still measures as noise (game/test/audio/ear.ts). OPEN, for the owner's ear. In the open the fire keeps its rumble, approved as it is.
+ * Two filters in a row, 4 dB quieter between the crackles than one. OPEN, for the owner's ear. In the open the fire keeps its rumble, approved as it is.
  */
 export const ROOM_RUMBLE = 180;
 const RUMBLE_CUTS = 2;
