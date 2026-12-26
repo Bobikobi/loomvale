@@ -10,6 +10,7 @@
 import type * as Phaser from 'phaser';
 
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
+import { keepAlpha, WHOLE_PX } from './sheet-alpha';
 
 /** A sheet's normal map's url, beside the sheet's own. */
 export function normalUrl(url: string): string {
@@ -44,8 +45,8 @@ function pixelsOf(src: CanvasImageSource & { width: number; height: number }): I
 }
 
 /**
- * The same, in steps: the picture is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for the whole sheet's read (held-torch.ts spreads
- * it over frames). The generator returns the pixels as `pixelsOf` does.
+ * The same, in steps: a picture over `WHOLE_PX` is read in bands of rows (about `SLICE_PX` pixels each), one band a step, so no step holds the page for a large sheet's read
+ * (held-torch.ts spreads it over frames). A smaller one is read whole in one step: a band of it costs what the whole does. The generator returns the pixels as `pixelsOf` does.
  */
 const SLICE_PX = 8192;
 
@@ -61,7 +62,7 @@ function* pixelsSteps(src: CanvasImageSource & { width: number; height: number }
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx || !w || !h) return undefined;
   const data = new Uint8ClampedArray(w * h * 4);
-  const rows = Math.max(1, Math.floor(SLICE_PX / w));
+  const rows = w * h <= WHOLE_PX ? h : Math.max(1, Math.floor(SLICE_PX / w));
   try {
     for (let y = 0; y < h; y += rows) {
       const bh = Math.min(rows, h - y);
@@ -316,6 +317,7 @@ export class NormalMaps {
       }
       yield;
     }
+    keepAlpha(sheet, { w: a.width, h: a.height, alpha });
     workStage.at = 'ready';
     this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
     this.lend(key, tex, img);
