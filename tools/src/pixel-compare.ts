@@ -22,10 +22,10 @@
  * the same on every run, so a change to how an animal moves, or to what it does, is not covered by a frozen run: it needs its own clip or test.
  * Every frame that differs prints where: each clump of pixels the controls do not explain, its box and how many levels it is off, the faint ones (5 levels or fewer) apart; `--out`
  * keeps the two sides of the worst such frame, of the first and of the last differing one.
- * The walk scenes mx, my and we take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
+ * The walk scenes mx, my, we and mn take `hold=nothreads` on every side: the grass's blades are grown and looked over in small time slices, and on a walk they differ between two runs of one
  * build (19.12: on 2 to 44 of 75 frames, up to 3307 px, nearly all of it single blades in the frames that were kept), so the blades of a moving view are NOT covered by this tool.
  * With the blades off a walk still has one noise: a patch beside her where she passes a bush or the stone arch (19 of 75 frames on mx, 35 on my, up to 14328 px). It comes or
- * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my, we) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
+ * stays away as a whole from run to run, so a few controls can all miss it. RULE: a walk scene (mx, my, we, mn) is judged with six controls, `--controls 6`. Why (20.12, #1497, mx): with
  * three controls all of them read 0 and B was called DIFFERENT on 19 frames, up to 6970 px; with six, four of them showed those same counts on the same 19 frames and B read 0.
  * The still scenes keep three.
  * `--bisect` runs the control alone, level by level, and prints what is still moving at each (and where in the frame): the first level at 0 shows what the one before it left moving.
@@ -41,7 +41,7 @@
  * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings the
  * lake's water into view after the hour has moved; refused when no water comes in). It does not catch a picture on the card left behind while its water was out of view: each tile the
  * view moves paints the shadows again (cast-layer.ts SNAP) and sends every unit in view, so the old picture lasts less than a tile, at the frame's edge (24.12: a planted fault read 0 px,
- * from two starts). game/test/waterstill.test.ts counts the uploads instead.
+ * from two starts). game/test/waterstill.test.ts counts the uploads instead. mn (a walk past the town's lamps at night: lights come into view and leave it; refused when none does).
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -70,6 +70,8 @@ export interface SceneDef {
   minuteThen?: number;
   /** the walk must bring still water into view: none at the first picture, some at the last (still.shades.inView), else the run is refused. A build from before that count is not asked */
   waterComes?: boolean;
+  /** lights of the night pool must come into view and leave it on the walk, one of them from before others that stay in the list, else the run is refused (lightsMissed) */
+  lightsTurn?: boolean;
   /** `hold=` levers this scene always takes, on every side (A, B and the controls): a layer its pictures cannot hold still */
   holds?: readonly string[];
 }
@@ -88,6 +90,7 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
   { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
   { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 21], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
+  { id: 'mn', what: 'a walk to the right past the town\'s lamps, night, lantern lit', minute: 1350, tile: [22, 7], lantern: true, walk: { key: 'ArrowRight', every: 2 }, lightsTurn: true, holds: ['nothreads'] },
 ];
 /** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
 export const MINUTE_STEPS = 240;
@@ -439,6 +442,27 @@ export function waterMissed(before: number | null, after: number | null): string
   return after ? null : 'the walk brought no water into view';
 }
 
+/** In the page: the night pool's lights of this frame in their order, but for what she holds: each its kind and place. */
+export const POOL_LIGHTS = `window.__game.world.pool.lastLights.filter((l) => !l.held).map((l) => l.kind + '@' + l.x + ',' + l.y)`;
+/** What came and went over the pictures' lists of lights, and how many that stayed took another place in the list. */
+export function lightTurns(lists: readonly (readonly string[])[]): { came: number; went: number; moved: number } {
+  const t = { came: 0, went: 0, moved: 0 };
+  for (let k = 1; k < lists.length; k++) {
+    const was = lists[k - 1]!;
+    const now = lists[k]!;
+    t.came += now.filter((l) => !was.includes(l)).length;
+    t.went += was.filter((l) => !now.includes(l)).length;
+    t.moved += now.filter((l, i) => was.includes(l) && was.indexOf(l) !== i).length;
+  }
+  return t;
+}
+/** What is wrong with a walk past the lamps, or null: a walk on which the same lights stay in view says nothing of a light that comes or leaves. */
+export function lightsMissed(t: { came: number; went: number; moved: number }): string | null {
+  if (!t.came) return 'no light came into view on the walk';
+  if (!t.went) return 'no light left the view on the walk';
+  return t.moved ? null : 'no light that stayed took another place in the list';
+}
+
 /** In the page: null when the camera follows her and the view holds her, else what is wrong. */
 export const VIEW_AWAY = `(() => {
   const w = window.__game.world, v = w.cameras.main.worldView, p = w.player;
@@ -535,13 +559,21 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     await holdsHer('before the first picture');
     const from = scene.walk ? await body() : undefined;
     const water = scene.waterComes ? await page.eval<number | null>(WATER_IN_VIEW) : null;
+    const lights: string[][] = scene.lightsTurn ? [await page.eval<string[]>(POOL_LIGHTS)] : [];
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
     for (let i = 0; i < frames; i++) {
       for (let k = 0; k < (scene.walk?.every ?? 1); k++) await page.eval(`window.__step(${dt})`);
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
+      if (scene.lightsTurn) lights.push(await page.eval<string[]>(POOL_LIGHTS));
     }
     await holdsHer('after the last picture');
+    if (scene.lightsTurn) {
+      const t = lightTurns(lights);
+      console.log(`[${label}] scene ${scene.id}: ${lights[0]!.length} lights before the walk, ${t.came} came, ${t.went} left, ${t.moved} that stayed took another place in the list`);
+      const missed = lightsMissed(t);
+      if (missed) throw new PixelRunError(`scene ${scene.id}: ${missed}`);
+    }
     if (scene.waterComes) {
       const now = await page.eval<number | null>(WATER_IN_VIEW);
       console.log(`[${label}] scene ${scene.id}: units with water in view ${water ?? 'not counted'} before the walk, ${now ?? 'not counted'} after it`);
