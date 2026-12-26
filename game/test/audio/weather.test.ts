@@ -39,6 +39,7 @@ class FakeFilter extends FakeNode {
 
 class FakeSource extends FakeNode {
   loop = false;
+  readonly playbackRate = new FakeParam();
   readonly start = vi.fn();
   readonly stop = vi.fn();
 }
@@ -430,18 +431,25 @@ test("the room's own fire comes through no wall: an open hearth is bright, one b
   expect(tone.outputs).toEqual([context.panners.at(-1)]);
 });
 
-test('steps on boards are one short voice a contact, and a softer one is the same voice, quieter', async () => {
+test('steps on boards are silent until their recording has come, then one voice a contact, and a softer one is quieter', async () => {
   const { sound, context } = await startAudio();
-  const peak = () => Math.max(...(context.sources.at(-1) as unknown as { buffer: { getChannelData(): Float32Array } }).buffer.getChannelData().map(Math.abs));
+  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
+  Object.assign(context, { decodeAudioData: () => Promise.resolve({ duration: 4 }) });
+  const player = { id: 'player', race: 'core/human' };
+  const level = () => (context.sources.at(-1)!.outputs[0] as FakeGain).gain.value;
   const before = context.sources.length;
-  sound.boards([{ contact: 5, level: 1 }], { id: 'player', race: 'core/human' });
+  sound.boards([{ contact: 4, level: 1 }], player);
+  expect(context.sources).toHaveLength(before);
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  sound.boards([{ contact: 5, level: 1 }], player);
   expect(context.sources).toHaveLength(before + 1);
-  const loud = peak();
-  sound.boards([{ contact: 5, level: 0.5 }], { id: 'player', race: 'core/human' });
-  expect(peak()).toBeCloseTo(loud / 2);
-  sound.boards([], { id: 'player', race: 'core/human' });
+  const loud = level();
+  expect(loud).toBeGreaterThan(0);
+  sound.boards([{ contact: 5, level: 0.5 }], player);
+  expect(level()).toBeCloseTo(loud / 2);
+  sound.boards([], player);
   sound.setMuted(true);
-  sound.boards([{ contact: 6, level: 1 }], { id: 'player', race: 'core/human' });
+  sound.boards([{ contact: 6, level: 1 }], player);
   expect(context.sources).toHaveLength(before + 2);
   sound.setMuted(false);
 });
