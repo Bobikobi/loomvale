@@ -9,6 +9,7 @@
  */
 import type * as Phaser from 'phaser';
 
+import { isElfSheet, notSkin, skinSteps } from './elf-skin';
 import { type SheetColours, type SheetMaps, coloursSteps } from './pool-casters';
 
 /** A sheet's normal map's url, beside the sheet's own. */
@@ -95,16 +96,18 @@ export function offerMap(key: string, make: () => HTMLCanvasElement): void {
 
 /** How many sheets' maps are on their way at once when they are fetched ahead. */
 const FETCHES = 2;
+/** The share of a frame's budget after which no further step of an elf's skin begins, so the last one begun still ends inside the budget. */
+const SKIN_SHARE = 0.5;
 
 export class NormalMaps {
   private readonly asked = new Set<string>();
   private readonly ready = new Map<string, SheetMaps>();
   private readonly textures: Phaser.Textures.TextureManager;
-  private readonly sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>;
+  private readonly sprites: Readonly<Record<string, { url: string; w?: number; h?: number; normal?: true; emissive?: true }>>;
   /** how many maps came and how many could not be had (a measure's counters) */
   readonly counts = { asked: 0, ready: 0, failed: 0 };
 
-  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; normal?: true; emissive?: true }>>) {
+  constructor(textures: Phaser.Textures.TextureManager, sprites: Readonly<Record<string, { url: string; w?: number; h?: number; normal?: true; emissive?: true }>>) {
     this.textures = textures;
     this.sprites = sprites;
   }
@@ -123,8 +126,18 @@ export class NormalMaps {
   private waiting: string[] = [];
   private readonly coming = new Set<string>();
   private readonly reading = new Map<string, Generator<void>>();
+  private wantSkins = false;
+  /** the sheets whose maps are here and whose skin is still being found, a generator each; and the one of them that shows now, which goes first */
+  private readonly skinning = new Map<string, Generator<void>>();
+  private skinFirst = '';
   /** a map was given to the card since the last `pump` */
   private gave = false;
+
+  /** An elf's sheets are read for their bare skin too (elf-skin.ts): on while the player is an elf. Turned on later, the sheets already here are read as well. */
+  set skins(on: boolean) {
+    if (on && !this.wantSkins) for (const [key, maps] of this.ready) this.queueSkin(key, maps);
+    this.wantSkins = on;
+  }
 
   /** Wants the maps of these sheets before any of them shows, in this order; `pump` does the work. A later call puts its own list in the place of what still waits. */
   ahead(keys: Iterable<string>): void {
@@ -139,7 +152,7 @@ export class NormalMaps {
 
   /**
    * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
-   * one already (each is an upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * one already (each is an upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first. The skin of the elf's sheet that shows goes before the reads, every other sheet's after them all; a frame that looks for skin does nothing else.
    */
   pump(budgetMs: number): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
@@ -157,8 +170,12 @@ export class NormalMaps {
     // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
     const gave = this.gave;
     this.gave = false;
+    if (gave || this.pumpSkin(this.skinFirst, budgetMs * SKIN_SHARE)) return;
     const next = this.reading.entries().next().value;
-    if (!next || gave) return;
+    if (!next) {
+      this.pumpSkin(this.skinning.keys().next().value, budgetMs * SKIN_SHARE);
+      return;
+    }
     const [key, steps] = next;
     const t0 = performance.now();
     do {
@@ -167,6 +184,30 @@ export class NormalMaps {
       this.gave = false;
       return;
     } while (performance.now() - t0 < budgetMs);
+  }
+
+  private queueSkin(key: string, maps: SheetMaps): void {
+    if (maps.colours && !maps.glow && !maps.skin && !this.skinning.has(key) && isElfSheet(key)) this.skinning.set(key, this.findSkin(key, maps, maps.colours));
+  }
+
+  /** One frame's share of finding the skin of the sheet under `key`, true when there was some to find. */
+  private pumpSkin(key: string | undefined, budgetMs: number): boolean {
+    const steps = key === undefined ? undefined : this.skinning.get(key);
+    if (key === undefined || !steps) return false;
+    const t0 = performance.now();
+    do {
+      if (!steps.next().done) continue;
+      this.skinning.delete(key);
+      // the marks go up to the card when the body is next filled: no map is given in the frame after
+      this.gave = true;
+      return true;
+    } while (performance.now() - t0 < budgetMs);
+    return true;
+  }
+
+  private *findSkin(key: string, maps: SheetMaps, colours: SheetColours): Generator<void> {
+    const { w = maps.aw, h = maps.ah } = this.sprites[key] ?? {};
+    maps.skin = yield* skinSteps(colours, maps.alpha, maps.aw, maps.ah, w, h, notSkin(key));
   }
 
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
@@ -184,7 +225,10 @@ export class NormalMaps {
       key = sheet;
     }
     const r = this.ready.get(key);
-    if (r) return r;
+    if (r) {
+      if (this.skinning.has(key)) this.skinFirst = key;
+      return r;
+    }
     // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read the moment it lands
     const steps = this.reading.get(key);
     if (steps) {
@@ -317,8 +361,11 @@ export class NormalMaps {
       yield;
     }
     workStage.at = 'ready';
-    this.ready.set(key, { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow });
+    const maps: SheetMaps = { normal: n.data, nw: n.width, nh: n.height, alpha, aw: a.width, ah: a.height, colours, glow };
+    this.ready.set(key, maps);
     this.lend(key, tex, img);
+    // the skin is found after, a little a frame (`pump`): a sheet shown before its turn is read whole in one frame already, and shows without it until then
+    if (this.wantSkins) this.queueSkin(key, maps);
   }
 }
 

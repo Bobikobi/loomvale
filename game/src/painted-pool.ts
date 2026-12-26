@@ -185,6 +185,10 @@ export interface PoolCaster {
   drawn?: boolean;
   /** its night lift by its twin (light.ts twinLift, body-twins.ts): the knee holds it under white from the base times this, and the pool's light takes over it (bodyMean); left out, 1 */
   lift?: number;
+  /** how far it is the light itself, 0 to 1 in sixteenths (the elf in the elf's own light): it takes the light whole and even (pool-casters.ts lightBody); left out, as every body */
+  glow?: number;
+  /** how far an elf's bare skin shines by itself, 0 to 1 (skinTexel): a fixed share of `glow`, so the key carries `glow` alone */
+  skin?: number;
   /** the world's thing it stands for: once the pool lays its night shadow (`PaintedPool.laid`), the cast layer lays none of its own (contact step 3, #1204) */
   by?: object;
 }
@@ -1609,7 +1613,7 @@ export class PaintedPool {
 
   /** What a body's texture was filled for: its frame and place, the lights, whether it is a lamp's post and whether the rims are left the ground's light (the one key fillCaster stamps and the steady pieces are read fresh by). */
   private shownOf(cs: PoolCaster, place: string, lightsKey: string): string {
-    return `${place};${lightsKey}${cs.lift && cs.lift !== 1 ? `;t${cs.lift}` : ''}${cs.post ? ';post' : ''}${cs.piece === undefined ? '' : `;own${cs.piece}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${cs.maps.glow ? `;f${this.flameKey}` : ''}`;
+    return `${place};${lightsKey}${cs.lift && cs.lift !== 1 ? `;t${cs.lift}` : ''}${cs.glow ? `;g${cs.glow}${cs.skin && cs.maps.skin ? 's' : ''}` : ''}${cs.post ? ';post' : ''}${cs.piece === undefined ? '' : `;own${cs.piece}`}${this.noRim ? ';norim' : ''}${this.noGlass ? ';noglass' : ''}${cs.maps.glow ? `;f${this.flameKey}` : ''}`;
   }
 
   /**
@@ -1625,7 +1629,7 @@ export class PaintedPool {
       return had.raster.count ? had : undefined;
     }
     // laid again only when the body's frame or place changed (its covers come after it, below); else its uncovered pixels are taken back
-    const same = had?.raster !== undefined && had.place !== undefined && had.full !== undefined && keyHead(had.place) === keyHead(place);
+    const same = had?.raster !== undefined && had.place !== undefined && had.full !== undefined && keyHead(had.place) === keyHead(place) && !had.raster.skin === !cs.maps.skin;
     const r = same ? had.raster! : rasterCaster(cs.view, cs.maps, ART, landOx, landOy, had?.raster);
     if (same) {
       r.mask.set(had.full!.subarray(0, r.w * r.h));
@@ -1660,7 +1664,7 @@ export class PaintedPool {
       ct.tex.refresh();
       return ct;
     }
-    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built));
+    const body = (this.bodyLight = lightBody(r, ready, this.bodyLight, cs.lift, cs.built, cs.glow));
     // a lamp's lit glass shows at its own light's colour while that light burns (glassTexel): only on its own post, so no other light colours it
     const ownAt = r.glass && r.c && !this.noGlass ? ready.findIndex((l) => l.own && !l.base) : -1;
     const lit = ownAt >= 0 ? this.glassLit[ownAt] : undefined;
@@ -1751,6 +1755,8 @@ export class PaintedPool {
       const px = this.gpuBody.light(cs.view, cs.maps, r, ready, luts, LUT_MAX, cs.drawn ? WHITE : liftedBase(base, cs.lift), PAINTED_POOL.passes, ART, landOx, landOy, grade, {
         twin: cs.lift,
         built: cs.built,
+        glow: cs.glow,
+        skin: cs.skin,
         rim: this.rimmed(cs),
         glass: ownAt >= 0 ? this.glassLit[ownAt] : undefined,
         poolBase: base,
@@ -1764,6 +1770,8 @@ export class PaintedPool {
         this.rimmed(cs) ? 'rim' : '',
         cs.maps.rows ? 'rows' : '',
         cs.maps.glow ? 'flame' : '',
+        cs.glow ? 'glow' : '',
+        cs.skin && cs.maps.skin ? 'skin' : '',
         ownAt >= 0 ? 'glass' : '',
         keep ? 'keep' : '',
         grade ? 'grade' : '',
