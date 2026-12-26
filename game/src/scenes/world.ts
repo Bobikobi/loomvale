@@ -76,7 +76,6 @@ import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt 
 import { castsShadow, kitRest, type Rest, sunAt, sunTableOf } from '../cast';
 import { catchTorch, lainOf } from '../lain';
 import { GroundHalos, type HaloThing } from '../ground-halo';
-import { poolLevelAt } from '../pool-casters';
 import { CastLayer, type Caster } from '../cast-layer';
 import { campMarkers } from '../camp-markers';
 import { restoreArtShown, slotCovered } from '../restore-art';
