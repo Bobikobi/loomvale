@@ -39,8 +39,8 @@
  *
  * Scenes (the speed sweep's, #1397): a = town square at noon; b = the same at night with the lantern lit; c = the camp at night with a built fire.
  * By name only: w and n (the lake at noon and at night), mx and my (a walk to the right and a walk down below the town's walls: a moving view), we (a walk that brings the
- * lake's water into view after the hour has moved; refused when no water comes in), mn (a walk past the town's
- * lamps at night: lights come into view and leave it; refused when none does). The walk to the lake does not catch a picture on the card left behind while its water was out of view: each tile the
+ * lake's water into view after the hour has moved; refused when no water comes in), mn (a walk past the town's lamps and back,
+ * at night: lights come into view and leave it; refused when none does). The walk to the lake does not catch a picture on the card left behind while its water was out of view: each tile the
  * view moves paints the shadows again (cast-layer.ts SNAP) and sends every unit in view, so the old picture lasts less than a tile, at the frame's edge (24.12: a planted fault read 0 px,
  * from two starts). game/test/waterstill.test.ts counts the uploads instead.
  * Exit codes: 0 equal, 1 differs, 2 bad use, 3 the browser, the load or a scene failed.
@@ -66,7 +66,7 @@ export interface SceneDef {
   fireAt?: readonly [number, number];
   lantern: boolean;
   /** this arrow key is held from the first picture on, and a picture is taken every `every` steps: the view moves with her, by the game's own walk and camera */
-  walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number };
+  walk?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; every: number; back?: { key: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp' | 'ArrowDown'; after: number } };
   /** once the picture has settled, the hour moves to this minute and is given MINUTE_STEPS to land before the first picture: what the walk then brings into view must show the new hour's shadows */
   minuteThen?: number;
   /** the walk must bring still water into view: none at the first picture, some at the last (still.shades.inView), else the run is refused. A build from before that count is not asked */
@@ -91,7 +91,7 @@ export const EXTRA_SCENES: readonly SceneDef[] = [
   { id: 'mx', what: 'a walk to the right below the walls, noon', minute: 780, tile: [22, 7], lantern: false, walk: { key: 'ArrowRight', every: 2 }, holds: ['nothreads'] },
   { id: 'my', what: 'a walk down, the walls leaving the view, noon', minute: 780, tile: [33, 8], lantern: false, walk: { key: 'ArrowDown', every: 2 }, holds: ['nothreads'] },
   { id: 'we', what: 'a walk to the lake, its water coming into view after the hour has moved', minute: 780, minuteThen: 960, tile: [18, 21], lantern: false, walk: { key: 'ArrowLeft', every: 2 }, waterComes: true, holds: ['nothreads'] },
-  { id: 'mn', what: 'a walk to the right past the town\'s lamps, night, lantern lit', minute: 1350, tile: [22, 7], lantern: true, walk: { key: 'ArrowRight', every: 2 }, lightsTurn: true, holds: ['nothreads'] },
+  { id: 'mn', what: 'a walk to the left past the town\'s lamps and back, night, lantern lit', minute: 1350, tile: [25, 3], lantern: true, walk: { key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } }, lightsTurn: true, holds: ['nothreads'] },
 ];
 /** the steps an hour that moved gets (`minuteThen`): the light, the cast shadows and their copies are laid within a second; the same count on every run */
 export const MINUTE_STEPS = 240;
@@ -562,7 +562,13 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
     const water = scene.waterComes ? await page.eval<number | null>(WATER_IN_VIEW) : null;
     const lights: string[][] = scene.lightsTurn ? [await page.eval<string[]>(POOL_LIGHTS)] : [];
     if (scene.walk) await page.key(scene.walk.key, 'keyDown');
+    let turn: [number, number] | undefined;
     for (let i = 0; i < frames; i++) {
+      if (scene.walk?.back?.after === i) {
+        turn = await body();
+        await page.key(scene.walk.key, 'keyUp');
+        await page.key(scene.walk.back.key, 'keyDown');
+      }
       for (let k = 0; k < (scene.walk?.every ?? 1); k++) await page.eval(`window.__step(${dt})`);
       const r = await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
       out.push(Buffer.from(r.data, 'base64'));
@@ -582,7 +588,7 @@ export async function captureScene(dist: string, scene: SceneDef, frames: number
       if (missed) throw new PixelRunError(`scene ${scene.id}: ${missed}`);
     }
     if (from) {
-      const to = await body();
+      const to = turn ?? (await body()); // a walk that turns back is measured to its turn
       const gone = Math.hypot(to[0] - from[0], to[1] - from[1]);
       console.log(`[${label}] scene ${scene.id}: she walked ${gone.toFixed(2)} tiles, ${from.map((v) => v.toFixed(2)).join(',')} to ${to.map((v) => v.toFixed(2)).join(',')}`);
       if (gone < WALK_MIN_TILES) throw new PixelRunError(`scene ${scene.id}: she walked ${gone.toFixed(2)} tiles in ${frames} pictures, at least ${WALK_MIN_TILES} are needed (more --frames, or something stands in the way)`);

@@ -397,6 +397,8 @@ test('a walk past the lamps is refused when no light comes, none leaves, or none
   // the last of the list leaves and another comes at its end: every other keeps its place
   expect(lightsMissed(lightTurns([['a', 'b'], ['a'], ['a', 'c']]))).toMatch(/another place/);
   expect(EXTRA_SCENES.filter((s) => s.lightsTurn).map((s) => s.id)).toEqual(['mn']);
+  // it turns back over its own way inside the 75 pictures a walk is asked for with: the lamps that came leave again
+  expect(EXTRA_SCENES.find((s) => s.id === 'mn')!.walk).toEqual({ key: 'ArrowLeft', every: 2, back: { key: 'ArrowRight', after: 40 } });
 });
 
 describe('the tweens of a frozen run', () => {
