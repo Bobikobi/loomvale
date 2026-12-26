@@ -100,7 +100,6 @@ export class SheetQueue {
     const job = this.jobs.get(key);
     if (!job || job.rank < RANK.pressed) return;
     job.press = ++this.presses;
-    if (job.rank === RANK.pressed) return;
     job.rank = RANK.pressed;
     this.send();
   }
