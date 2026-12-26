@@ -111,7 +111,7 @@ import { StillWater, type StillBaked } from './waterstill-layers';
 import { type WaterReach, markWater, reachOf, unitRects } from './water-rects';
 import { inflateBlob } from './baked';
 import { BROWSER_EARLY, EarlyImages } from './early-fetch';
-import { PaintedStream, STREAM, decodeLayer, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
+import { PaintedStream, STREAM, decodeLayer, fileKey, layerKey, type StreamLayerMeta, type StreamUnitMeta, type WindSheets } from './painted-stream';
 import { CLUMP_BLEED, clumpCountOf, clumpLeanNow, clumpMasks, cutClumps, isLeafy, type ClumpBush } from './painted-clumps';
 import { type PartClump, clumpSpans, easePush, enterable, partTarget } from './painted-bush-part';
 import { BushMesh, type MeshLike, MESH_SHEET_MAX, blankRelief, layoutMesh, meshGeometry, paintMesh } from './painted-clump-mesh';
@@ -2133,8 +2133,7 @@ export class PaintedMount {
 
   /** the early fetch's key of a unit file (mountPainted starts the units round the start before the boot) */
   private earlyKeyOf(url: string): string | undefined {
-    const m = /tiles\/(.+)-(\d+)-(\d+)\.webp$/.exec(url);
-    return m ? `painted:${m[1]}@${m[2]},${m[3]}` : undefined;
+    return this.tiles && url.startsWith(`${this.base}/`) ? fileKey(this.tiles.units, url.slice(this.base.length + 1)) : undefined;
   }
 
   /**

@@ -114,6 +114,14 @@ interface KeyRec<Blob, Bitmap> {
 
 export const unitKey = (u: { ux: number; uy: number }): string => `${u.ux},${u.uy}`;
 export const layerKey = (u: { ux: number; uy: number }, layer: string): string => `painted:${layer}@${u.ux},${u.uy}`;
+/**
+ * The key of the unit layer a picture's file belongs to, by the land's own index and never by the file's name: a land that grew rows on top keeps its old files' names
+ * (`objects-0-0`) one unit row further down, and a key read off the name handed the lower unit the sheet of the one above it.
+ */
+export const fileKey = (units: readonly StreamUnitMeta[], file: string): string | undefined => {
+  for (const u of units) for (const l of u.layers) if (l.file === file) return layerKey(u, l.name);
+  return undefined;
+};
 export const layerBytes = (l: StreamLayerMeta): number => l.w * l.h * 4;
 /**
  * A unit layer's picture decoded at the size its index gives, turned over and plain. The land's last column is narrower than its files, which are padded with black: a shader that spreads
