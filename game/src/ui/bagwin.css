@@ -390,6 +390,18 @@
   white-space: nowrap;
 }
 
+/* a narrow window has room for one of the two buttons between Feet and the tools (a hand's and a belt's): they stand one over the other */
+@media (min-width: 900px) and (max-width: 1639.98px), (min-width: 900px) and (max-height: 960px) {
+  .panel.bagwin .worn-stage .kit-toggle {
+    flex-direction: column;
+    left: 46%;
+  }
+
+  .panel.bagwin .worn-stage .kit-toggle button {
+    min-height: 40px;
+  }
+}
+
 /* ---- the phone on its side: the thin frame of today's phone window, the outfit's stage as wide as its slots and figure need,
    then a column of filters, the grid the whole height, a column of the tools in hand and at the belt. The foot is one thin line
    under the stage. Height is what a phone lacks, so nothing is stacked over or under the grid. */

@@ -107,7 +107,12 @@ const LOOK = `(() => {
     boxes, inside,
     labels: slots.filter((e) => e.querySelector('.lab')).map((e) => ({ name: e.dataset.slot, slot: r(e), label: r(e.querySelector('.lab')) })),
     taps,
-    scroll: [...panel.querySelectorAll('.panel-body, .bw-foot')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.className.toString().split(' ')[0]),
+    scroll: [...panel.querySelectorAll('.panel-body, .bw-foot')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => {
+      // named with what sticks out the farthest: "it scrolls" alone does not say what to mend
+      const box = e.getBoundingClientRect();
+      const out = [...e.querySelectorAll('*')].filter(vis).map((x) => { const b = x.getBoundingClientRect(); return { x, by: Math.round(Math.max(b.right - box.right, b.bottom - box.bottom)) }; }).sort((a, b) => b.by - a.by)[0];
+      return e.className.toString().split(' ')[0] + ' (' + [e.scrollWidth, e.scrollHeight] + ' in ' + [e.clientWidth, e.clientHeight] + (out ? ', ' + (out.x.className || out.x.tagName) + ' by ' + out.by + ' px' : '') + ')';
+    }),
     words: [...panel.querySelectorAll('.lab, .bw-hlab, .bw-filter, .bw-sort, .bw-free')].filter((e) => vis(e) && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()),
   };
 })()`;
