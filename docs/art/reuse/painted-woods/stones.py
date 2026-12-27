@@ -11,13 +11,13 @@ import woodlib as W
 
 # (plate object, the stone's left top inside it) or (plate object,) for the whole piece; then where its left and its lowest row lie, scene px
 FALL = [((314, 14, 98), 1411, 686), ((570, 0, 0), 1445, 687), ((307, 137, 105), 1433, 679), ((314, 43, 126), 1472, 691), ((314, 111, 125), 1427, 680), ((314, 51, 98), 1511, 690),
-        ((314, 79, 130), 1524, 692), ((307, 159, 84), 1452, 658), ((237, 42, 0), 1430, 634), ((524, 0, 3), 1476, 640), ((296,), 1452, 616), ((307, 179, 49), 1492, 655),
-        ((331,), 1474, 612), ((314, 75, 136), 1492, 618), ((307, 224, 45), 1462, 592)]
+        ((314, 79, 130), 1524, 692), ((307, 159, 84), 1452, 658), ((237, 42, 0), 1430, 634), ((524, 0, 3), 1476, 640), ((307, 179, 49), 1492, 655),
+        ((237, 66, 40), 1451, 617), ((161, 50, 72), 1485, 618), ((307, 224, 45), 1462, 592)]
 SINGLE = [('nook-w', (307, 128, 76), 1254, 692), ('nook-c', (314, 155, 111), 1284, 702), ('nook-e', (161, 55, 85), 1302, 703)]
 # a single stone laid a second time from the same frame, far from the first: where its left and its lowest row lie, scene px. They close two strips between the walls of the moor and the terraces
 AGAIN = [('moor-fall', 'nook-w', 2334, 1086), ('terr-fall', 'nook-c', 2226, 1520)]
 # a loose stone lies on a tile of the fall that no other of its stones reaches the edge of: 23,14 at its head and at its foot in the west, 24,14 at its foot in the east, 24,15 at its head in the east
-LOOSE = [('arch-loose-head', (161, 74, 73), 1452, 573), ('arch-loose-west', (161, 81, 86), 1414, 606), ('arch-loose-east', (307, 217, 53), 1518, 604), ('arch-loose-corner', (314, 67, 118), 1510, 650)]
+LOOSE = [('arch-loose-head', (161, 74, 73), 1452, 573), ('arch-loose-west', (161, 81, 86), 1414, 606), ('arch-loose-east', (161, 32, 74), 1515, 606), ('arch-loose-corner', (314, 67, 118), 1510, 650)]
 # the fall's pictures: the north part (both tiles of its row), then the row before the player from the south, its west tile and its east one. The stone on the seam of the two is a picture of its own, so a
 # player beside it on the opened tile is drawn before it. The names go to the lines of the blocks file (`pieces`)
 SEAM = (307, 159, 84)
@@ -30,7 +30,7 @@ SOUTH_SORT = 12
 BRIGHT, LEAST, SHEET_H, FREE_X = 88, 60, 128, 782
 # where each picture lies on the sheet, right of the trees
 AT = {'arch-fall-west': (782, 0), 'arch-fall-east': (868, 0), 'arch-fall-north': (782, 80), 'arch-fall-seam': (944, 76), 'arch-loose-head': (840, 80), 'arch-loose-west': (864, 80), 'arch-loose-east': (889, 80),
-      'arch-loose-corner': (906, 80), 'nook-w': (944, 0), 'nook-c': (944, 32), 'nook-e': (944, 54)}
+      'arch-loose-corner': (911, 80), 'nook-w': (944, 0), 'nook-c': (944, 32), 'nook-e': (944, 54)}
 
 
 def stone(piece, x0, y0):

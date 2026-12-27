@@ -139,7 +139,7 @@
       "height": 16,
       "until": "core/arch-way#north",
       "pieces": ["arch-fall-north", "arch-loose-head", "arch-loose-west", "arch-loose-east"],
-      "why": "The north part of the fall (x1414-1533, y552-618), right before the old heap, on the tiles 23,14 and 24,14: a few stones and three loose ones, at the head and at the foot of the two tiles, where a player is stopped while they are shut. The line lies inside the stones. It goes, drawing and line, when the player breaks it.",
+      "why": "The north part of the fall (x1414-1535, y552-618), right before the old heap, on the tiles 23,14 and 24,14: a few stones and three loose ones, at the head and at the foot of the two tiles, where a player is stopped while they are shut. The line lies inside the stones. It goes, drawing and line, when the player breaks it.",
       "pts": [[1456, 606], [1478, 602], [1504, 610]]
     },
     {
