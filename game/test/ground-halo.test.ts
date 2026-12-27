@@ -197,6 +197,14 @@ describe('the second halo over a tree', () => {
     answer = { depth: 40, leaves: false };
     night(3);
     expect(made[1]!.alpha).toBe(0);
+    // it walks past, every second pose a new one: the halo stays out, and is back once when the body is gone
+    const seen: boolean[] = [];
+    for (let k = 0; k < 60; k++) {
+      answer = k >= 40 ? undefined : k % 2 ? 'unread' : { depth: 40, leaves: false };
+      night(5);
+      seen.push(made[1]!.alpha > 0);
+    }
+    expect([seen.slice(0, 40).includes(true), seen.filter((on, k) => k > 0 && on !== seen[k - 1]).length, seen.at(-1)]).toEqual([false, 1, true]);
     vi.unstubAllGlobals();
   });
 
