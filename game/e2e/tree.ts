@@ -186,7 +186,7 @@ async function newGame(page: Page, url: string, viewport: Viewport, race: string
   await page.waitFor(`!!window.__game?.session?.started`, 'the game', 30_000);
   await page.eval(TAKE_GROUND);
   for (let i = 0; i < 40; i++) {
-    if (!(await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`))) break;
+    if (!(await page.eval<boolean>(`!!document.querySelector('.dialog')`))) break;
     if (viewport.mobile) await page.tap('.tbtn.a');
     else await page.press('Enter');
     await sleep(220);

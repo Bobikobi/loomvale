@@ -166,8 +166,8 @@ async function trade(page: Page, viewport: Viewport, npc: string): Promise<Count
   await page.eval(`window.__game.ui.closeAll(); void window.__game.ui.talk(${JSON.stringify(npc)})`);
   for (let i = 0; i < 40; i++) {
     if (await page.eval<boolean>(`!!document.querySelector('.panel.shop')`)) break;
-    const trading = await page.eval<boolean>(`[...document.querySelectorAll('#ui .dialog-options button')].some((b) => b.textContent.includes('Trade') && b.getBoundingClientRect().width > 0)`);
-    if (trading) await tap(page, '#ui .dialog-options button', 'Trade');
+    const trading = await page.eval<boolean>(`[...document.querySelectorAll('.dialog-options button')].some((b) => b.textContent.includes('Trade') && b.getBoundingClientRect().width > 0)`);
+    if (trading) await tap(page, '.dialog-options button', 'Trade');
     else if (viewport.mobile) await page.tap('.tbtn.a');
     else await page.press('Enter');
     await sleep(200);
@@ -209,7 +209,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   await page.eval(carveIn('Counter'));
   await page.eval(TAKE_GROUND);
   for (let i = 0; i < 40; i++) {
-    if (!(await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`))) break;
+    if (!(await page.eval<boolean>(`!!document.querySelector('.dialog')`))) break;
     if (viewport.mobile) await page.tap('.tbtn.a');
     else await page.press('Enter');
     await sleep(220);

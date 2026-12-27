@@ -56,7 +56,7 @@ window.__fish = (() => {
   view.phase = (node, phase, now) => { if (phases[phases.length - 1] !== phase) phases.push(phase); own(node, phase, now); };
   return {
     phases() { return phases; },
-    dialog() { return !!document.querySelector('#ui .dialog'); },
+    dialog() { return !!document.querySelector('.dialog'); },
     prompt() { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent : ''; },
     /** A fishing spot with a bank tile beside it, and the way to face the water from there. */
     bank() {
@@ -103,7 +103,7 @@ async function start(page: Page): Promise<void> {
 
 /** Reads every box of the opening to its end. */
 async function readThrough(page: Page): Promise<void> {
-  const open = `document.querySelector('#ui .dialog') ? 'box' : 'none'`;
+  const open = `document.querySelector('.dialog') ? 'box' : 'none'`;
   for (let presses = 0; presses < 40; presses++) {
     let now = await page.waitFor<string>(open, 'the opening', 10_000);
     if (now === 'none') {

@@ -304,10 +304,10 @@ export class FreeWalk {
     let closed = false;
     for (let i = 0; i < 24; i++) {
       const open = await this.page.eval<boolean>(`(() => {
-        const box = document.querySelector('#ui .dialog');
+        const box = document.querySelector('.dialog');
         if (!box) return false;
         // the choices are in the box from its first frame, hidden until the lines are read: no box shown
-        const choice = box.querySelector('#ui .dialog-options');
+        const choice = box.querySelector('.dialog-options');
         if (choice && !choice.hidden) return false;
         box.click();
         return true;

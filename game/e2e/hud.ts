@@ -89,7 +89,7 @@ window.__hud = (() => {
     const half = (feet.y - head.y) / 4;
     if (cuts(r, feet.x - half, head.y, feet.x + half, feet.y)) seen.onPlayer += 1;
     if (r.top < feet.y) seen.above += 1;
-    const box = document.querySelector('#ui .dialog');
+    const box = document.querySelector('.dialog');
     const br = box ? box.getBoundingClientRect() : null;
     if (br && br.height > 0 && cuts(r, br.left, br.top, br.right, br.bottom)) seen.overBox += 1;
     const p = document.querySelector('.prompt');
@@ -99,7 +99,7 @@ window.__hud = (() => {
   new MutationObserver(() => {
     const toasts = [...document.querySelectorAll('.toast')];
     seen.most = Math.max(seen.most, toasts.length);
-    if (document.querySelector('#ui .dialog')) seen.underBox = Math.max(seen.underBox, toasts.length);
+    if (document.querySelector('.dialog')) seen.underBox = Math.max(seen.underBox, toasts.length);
     for (const t of toasts) if (!known.has(t)) { known.add(t); seen.shown.push(t.textContent); place(t); }
   }).observe(document.body, { subtree: true, childList: true });
   return {
@@ -108,12 +108,12 @@ window.__hud = (() => {
     toasts() { return document.querySelectorAll('.toast').length; },
     prompt() { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent : ''; },
     dialog() {
-      const d = document.querySelector('#ui .dialog');
+      const d = document.querySelector('.dialog');
       if (!d) return null;
-      const o = d.querySelector('#ui .dialog-options');
+      const o = d.querySelector('.dialog-options');
       return {
-        text: d.querySelector('#ui .dialog-text')?.textContent ?? '',
-        typed: !d.querySelector('#ui .dialog-arrow')?.hidden,
+        text: d.querySelector('.dialog-text')?.textContent ?? '',
+        typed: !d.querySelector('.dialog-arrow')?.hidden,
         options: o && !o.hidden ? [...o.querySelectorAll('button')].map((b) => b.textContent ?? '') : [],
       };
     },
@@ -188,7 +188,7 @@ async function choose(page: Page, label: string): Promise<void> {
   for (let i = 0; i < 40; i++) {
     const d = await page.eval<{ options: string[] } | null>('__hud.dialog()');
     if (d && d.options.some((o) => o.includes(label))) {
-      await page.tap('#ui .dialog-options button', label);
+      await page.tap('.dialog-options button', label);
       return;
     }
     if (d && d.options.length > 0) throw new Error(`the box offers ${d.options.join(' | ')}, not "${label}"`);

@@ -135,7 +135,7 @@ async function toTheValley(page: Page, base: string): Promise<void> {
   firstLoad.mount = Date.now() - t2;
   for (let k = 0; k < 40; k++) {
     const up = await page.eval<number>(
-      `(() => { const o = document.querySelector('#ui .dialog-options button'); if (o) { o.click(); return 1; } const d = document.querySelector('#ui .dialog, .story-box'); if (d) { d.click(); return 2; } return 0; })()`,
+      `(() => { const o = document.querySelector('.dialog-options button'); if (o) { o.click(); return 1; } const d = document.querySelector('.dialog, .story-box'); if (d) { d.click(); return 2; } return 0; })()`,
     );
     if (up === 0) break;
     await sleep(350);

@@ -121,7 +121,7 @@ async function coversNothing(page: Page, where: string): Promise<void> {
 
 /** The waking lines, read to their end by presses beside the box alone, a mouse's or a finger's: each goes on, and none reaches the world. */
 async function readBeside(page: Page): Promise<number> {
-  const open = `document.querySelector('#ui .dialog-behind')`;
+  const open = `document.querySelector('.dialog-behind')`;
   await until(page, `${STARTED} && ${open}`, 'the waking box');
   const [x, y, from] = await page.eval<[number, number, string]>(`[Math.round(innerWidth * 0.3), Math.round(innerHeight * 0.45), window.__game.session.pos.join()]`);
   let presses = 0;

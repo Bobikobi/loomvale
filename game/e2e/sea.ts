@@ -85,7 +85,7 @@ const openBoat = (page: Page) => page.eval(`void (window.__game.session.state.pl
 
 async function clearDialog(page: Page): Promise<void> {
   for (let i = 0; i < 30; i++) {
-    const open = await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`);
+    const open = await page.eval<boolean>(`!!document.querySelector('.dialog')`);
     if (!open) return;
     await page.press('Enter');
     await sleep(80);
@@ -122,7 +122,7 @@ async function board(page: Page): Promise<void> {
 async function sailOn(page: Page): Promise<void> {
   await page.tap('.sea-sail');
   await page.waitFor(
-    `(() => { const s = window.__game.session; return !!document.querySelector('#ui .dialog') || !s.state.player.aboard || !s.busy; })()`,
+    `(() => { const s = window.__game.session; return !!document.querySelector('.dialog') || !s.state.player.aboard || !s.busy; })()`,
     'the segment to end',
     30_000,
   );

@@ -65,7 +65,7 @@ const WHERE = `(() => {
     pos: [...s.pos],
     facing: s.facing,
     room: r && r.ready ? { pos: [...r.pos], facing: r.facing } : null,
-    covered: !!document.querySelector('.panel, #ui .dialog'),
+    covered: !!document.querySelector('.panel, .dialog'),
     prompt: (() => { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent.slice(1).trim() : ''; })(),
   };
 })()`;
@@ -106,7 +106,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   await page.eval(carveIn('Counter'));
   await page.eval(TAKE_GROUND);
   for (let i = 0; i < 40; i++) {
-    if (!(await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`))) break;
+    if (!(await page.eval<boolean>(`!!document.querySelector('.dialog')`))) break;
     await a();
     await sleep(220);
   }
@@ -156,8 +156,8 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   await a();
   for (let i = 0; i < 40; i++) {
     if (await page.eval<boolean>(`!!document.querySelector('.panel.shop')`)) break;
-    const trading = await page.eval<boolean>(`[...document.querySelectorAll('#ui .dialog-options button')].some((b) => b.textContent.includes('Trade') && b.getBoundingClientRect().width > 0)`);
-    if (trading) await tap(page, '#ui .dialog-options button', 'Trade');
+    const trading = await page.eval<boolean>(`[...document.querySelectorAll('.dialog-options button')].some((b) => b.textContent.includes('Trade') && b.getBoundingClientRect().width > 0)`);
+    if (trading) await tap(page, '.dialog-options button', 'Trade');
     else await a();
     await sleep(200);
   }
@@ -186,7 +186,7 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
   await shot('bought');
   log(`bought a trowel inside for ${paid} mg, the price in the content`);
   await page.tapAt(16, Math.floor(viewport.height / 2));
-  await page.waitFor(`!document.querySelector('.panel.shop') && !document.querySelector('#ui .dialog')`, 'the shop to close', 5000);
+  await page.waitFor(`!document.querySelector('.panel.shop') && !document.querySelector('.dialog')`, 'the shop to close', 5000);
 
   // down the runner and out through the door: the valley is back, the player on the step, facing out
   await walk.holdTo(BEFORE_PELLS_DOOR, 'the runner before the door');

@@ -97,11 +97,11 @@ async function clearOfFigure(page: Page, selectors: string, what: string): Promi
 
 async function talkClearsFigure(page: Page): Promise<void> {
   await page.eval(`__game.ui.closeAll(); void __game.ui.talk('core/trader')`);
-  for (let i = 0; i < 12 && !(await page.eval<boolean>(`!!document.querySelector('#ui .dialog-options:not([hidden]) button')`)); i++) {
+  for (let i = 0; i < 12 && !(await page.eval<boolean>(`!!document.querySelector('.dialog-options:not([hidden]) button')`)); i++) {
     await page.eval(`__game.controls.press('a')`);
     await sleep(200);
   }
-  await page.waitFor(`!!document.querySelector('#ui .dialog-options:not([hidden]) button')`, "Pell's choices", 10_000);
+  await page.waitFor(`!!document.querySelector('.dialog-options:not([hidden]) button')`, "Pell's choices", 10_000);
   await clearOfFigure(page, '.dialog, .dialog-name', "Pell's choices");
   await page.screenshot(join(OUT, 'landscape-talk.png'));
   await page.eval(`__game.ui.closeAll()`);
@@ -162,11 +162,11 @@ async function tradeWindowsSayMore(page: Page): Promise<void> {
   await page.eval(`(() => { const top = document.querySelector('.panel.stall .window-top'); top.scrollTop = top.scrollHeight; })()`);
   await page.waitFor(`document.querySelector('.panel.stall > .panel-body > .window-more').hidden`, 'the mark to go at the end of the note', 5000);
   await page.eval(`(() => { __game.ui.closeAll(); void __game.ui.talk('core/trader'); })()`);
-  for (let i = 0; i < 12 && !(await page.eval<boolean>(`!!document.querySelector('#ui .dialog-options:not([hidden]) button')`)); i++) {
+  for (let i = 0; i < 12 && !(await page.eval<boolean>(`!!document.querySelector('.dialog-options:not([hidden]) button')`)); i++) {
     await page.eval(`__game.controls.press('a')`);
     await sleep(200);
   }
-  await page.tapWhere(byText('#ui .dialog-options button', 'rade'), 'Trade', 10_000);
+  await page.tapWhere(byText('.dialog-options button', 'rade'), 'Trade', 10_000);
   await page.waitFor(`!!document.querySelector('.panel.shop .wallet')`, 'the shop', 10_000);
   await says("the shop's bag", '.panel.shop .kit-grid', '.panel.shop .kit-grid-room');
   const wallet = await page.eval<string>(`document.querySelector('.panel.shop .wallet').textContent`);

@@ -171,8 +171,8 @@ class StealthPlayer {
   async clearPlainDialog(): Promise<void> {
     for (let i = 0; i < 20; i++) {
       const dialog = await this.page.eval<{ open: boolean; options: string[] }>(`(() => {
-        const d = document.querySelector('#ui .dialog');
-        return { open: !!d, options: d ? [...d.querySelectorAll('#ui .dialog-options button')].map((b) => b.textContent ?? '') : [] };
+        const d = document.querySelector('.dialog');
+        return { open: !!d, options: d ? [...d.querySelectorAll('.dialog-options button')].map((b) => b.textContent ?? '') : [] };
       })()`);
       if (!dialog.open) return;
       if (dialog.options.length > 0) throw new Error(`unexpected dialogue choice: ${dialog.options.join(' | ')}`);
@@ -185,15 +185,15 @@ class StealthPlayer {
   async choose(label: string): Promise<void> {
     for (let i = 0; i < 40; i++) {
       const options = await this.page.eval<string[]>(`(() => {
-        const d = document.querySelector('#ui .dialog');
-        return d ? [...d.querySelectorAll('#ui .dialog-options button')].map((b) => b.textContent ?? '') : [];
+        const d = document.querySelector('.dialog');
+        return d ? [...d.querySelectorAll('.dialog-options button')].map((b) => b.textContent ?? '') : [];
       })()`);
       const found = options.find((option) => option.includes(label));
       if (found) {
-        await this.page.tap('#ui .dialog-options button', label);
+        await this.page.tap('.dialog-options button', label);
         return;
       }
-      if (await this.page.eval<boolean>('!!document.querySelector("#ui .dialog")')) await this.page.press('Enter');
+      if (await this.page.eval<boolean>('!!document.querySelector(".dialog")')) await this.page.press('Enter');
       await sleep(100);
     }
     throw new Error(`dialogue never offered "${label}"`);
@@ -202,7 +202,7 @@ class StealthPlayer {
   /** One tile in a direction, holding the input until the feet stand on it and letting go there (NEXT 22 d). */
   async step(dir: Dir): Promise<State['pos']> {
     await this.page.waitFor('!__stealth.state().busy && !__stealth.state().moving', 'the player to stand still', 10_000);
-    if (await this.page.eval<boolean>('!!document.querySelector("#ui .dialog")')) await this.clearPlainDialog();
+    if (await this.page.eval<boolean>('!!document.querySelector(".dialog")')) await this.clearPlainDialog();
     const before = await this.state();
     const want = [before.pos[0] + VEC[dir][0], before.pos[1] + VEC[dir][1]];
     // a box can open by itself under a walk here (a task done): it holds the body where it stands, so it is
@@ -277,7 +277,7 @@ async function run(page: Page, url: string): Promise<void> {
   await page.eval('__stealth.setHour(21)');
   // dark out in the wild lights the torch and opens no box (ui.ts lightAtNight, G31)
   await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit at dark', 5000);
-  if (await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`)) throw new Error('a box opened when dark came');
+  if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened when dark came');
   await page.waitFor(`(() => { const p = __stealth.predator(); return !!p && !!p.heading && (p.heading[0] !== 0 || p.heading[1] !== 0); })()`, 'the wolf on its round', 30_000);
   if (await page.eval<boolean>('!!__game.session.state.player.chase')) throw new Error('the wolf began a chase on the approach');
 

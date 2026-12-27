@@ -65,7 +65,7 @@ export async function wake(page: Page, url: string, pocket: WakePocket = 'core/w
 /** Presses Enter until no dialog is open (thirty at most). */
 export async function closeBoxes(page: Page): Promise<void> {
   for (let i = 0; i < 30; i++) {
-    const open = await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`);
+    const open = await page.eval<boolean>(`!!document.querySelector('.dialog')`);
     if (!open) break;
     await page.press('Enter');
     await sleep(80);

@@ -93,7 +93,7 @@ window.__tend = (() => {
   window.__tendWarnings = 0;
   let box = null, counted = false;
   new MutationObserver(() => {
-    const d = document.querySelector('#ui .dialog');
+    const d = document.querySelector('.dialog');
     if (d !== box) { box = d; counted = false; }
     if (d && !counted && (d.textContent || '').includes(${JSON.stringify(WARNING)})) { counted = true; window.__tendWarnings++; }
   }).observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -198,7 +198,7 @@ window.__tend = (() => {
     toasts() { return [...document.querySelectorAll('.toast')].map((e) => e.textContent).join(' | '); },
     /** Every word on the page that speaks of the fire, for the no-digit check at a stage. */
     fireText() {
-      const d = document.querySelector('#ui .dialog');
+      const d = document.querySelector('.dialog');
       return [this.tracker(), this.prompt(), this.toasts(), d ? d.textContent : ''].join(' | ');
     },
     warnings() { return window.__tendWarnings; },
@@ -234,8 +234,8 @@ class Tender {
   async clearPlainDialog(): Promise<void> {
     for (let i = 0; i < 30; i++) {
       const dialog = await this.page.eval<{ open: boolean; options: string[] }>(`(() => {
-        const d = document.querySelector('#ui .dialog');
-        return { open: !!d, options: d ? [...d.querySelectorAll('#ui .dialog-options button')].map((b) => b.textContent ?? '') : [] };
+        const d = document.querySelector('.dialog');
+        return { open: !!d, options: d ? [...d.querySelectorAll('.dialog-options button')].map((b) => b.textContent ?? '') : [] };
       })()`);
       if (!dialog.open) return;
       if (dialog.options.length > 0) throw new Error(`unexpected dialogue choice: ${dialog.options.join(' | ')}`);
@@ -248,16 +248,16 @@ class Tender {
   async choose(label: string): Promise<void> {
     for (let i = 0; i < 40; i++) {
       const options = await this.page.eval<string[]>(`(() => {
-        const d = document.querySelector('#ui .dialog');
-        return d ? [...d.querySelectorAll('#ui .dialog-options button')].map((b) => b.textContent ?? '') : [];
+        const d = document.querySelector('.dialog');
+        return d ? [...d.querySelectorAll('.dialog-options button')].map((b) => b.textContent ?? '') : [];
       })()`);
       const found = options.find((option) => option.includes(label));
       if (found) {
-        await this.page.tap('#ui .dialog-options button', label);
+        await this.page.tap('.dialog-options button', label);
         return;
       }
       if (options.length > 0) throw new Error(`dialogue offered ${options.join(' | ')}, not "${label}"`);
-      if (await this.page.eval<boolean>('!!document.querySelector("#ui .dialog")')) await this.page.press('Enter');
+      if (await this.page.eval<boolean>('!!document.querySelector(".dialog")')) await this.page.press('Enter');
       await sleep(100);
     }
     throw new Error(`dialogue never offered "${label}"`);
@@ -268,11 +268,11 @@ class Tender {
     await this.page.eval(`void __game.ui.talk(${JSON.stringify(npc)})`);
     for (let i = 0; i < 40; i++) {
       const options = await this.page.eval<string[]>(`(() => {
-        const d = document.querySelector('#ui .dialog');
-        return d ? [...d.querySelectorAll('#ui .dialog-options button')].map((b) => b.textContent ?? '') : [];
+        const d = document.querySelector('.dialog');
+        return d ? [...d.querySelectorAll('.dialog-options button')].map((b) => b.textContent ?? '') : [];
       })()`);
       if (options.length > 0) return options;
-      if (await this.page.eval<boolean>('!!document.querySelector("#ui .dialog")')) await this.page.press('Enter');
+      if (await this.page.eval<boolean>('!!document.querySelector(".dialog")')) await this.page.press('Enter');
       await sleep(100);
     }
     throw new Error(`${npc} offered no options`);
@@ -297,7 +297,7 @@ class Tender {
       `(() => {
         const done = [...document.querySelectorAll('.panel.day-summary .btn')].find((b) => b.textContent === 'On we go');
         if (done) done.click();
-        return !__game.ui.blocking && !document.querySelector("#ui .dialog");
+        return !__game.ui.blocking && !document.querySelector(".dialog");
       })()`,
       what,
       10_000,
@@ -543,7 +543,7 @@ async function run(page: Page, url: string): Promise<void> {
   // Stepping out of the fire's light after dark lights the torch and opens no box (G31).
   await me.place(OUTSIDE);
   await page.waitFor('__game.world.lanternFor > __game.session.tick', 'the torch lit outside the fire', 5000);
-  if (await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`)) throw new Error('a box opened out of the fire light');
+  if (await page.eval<boolean>(`!!document.querySelector('.dialog')`)) throw new Error('a box opened out of the fire light');
   await page.eval('__tend.chase(true)');
   const chaseLogs = await me.logs();
   const chased = await me.build();
@@ -613,7 +613,7 @@ async function run(page: Page, url: string): Promise<void> {
   // the option is the title in every state; that the vigil gone out is not met is the tracker's check above
   if (!options.some((o) => o.includes('The long night'))) throw new Error(`Maru takes a vigil that went out: ${options.join(' | ')}`);
   await me.snap('went-out');
-  await page.tap('#ui .dialog-options button', 'Goodbye');
+  await page.tap('.dialog-options button', 'Goodbye');
   await me.idle('Maru to say goodbye');
   if (await page.eval<string>(`__game.session.state.player.quests[${JSON.stringify(QUEST)}]`) !== 'active') throw new Error('the unmet vigil left the journal');
   if (page.errors.length > 0) throw new Error(`page errors:\n${page.errors.join('\n')}`);

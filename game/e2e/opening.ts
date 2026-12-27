@@ -171,7 +171,7 @@ window.__e2e = (() => {
           for (const [k, v] of Object.entries(now.quests)) if (prev.quests[k] !== v) mark('quest ' + k + ' ' + v);
           if (now.n > prev.n) mark('place or recipe');
         }
-        const box = !!document.querySelector('#ui .dialog');
+        const box = !!document.querySelector('.dialog');
         if (box && !boxed) mark('box');
         boxed = box;
         prev = now;
@@ -271,11 +271,11 @@ window.__e2e = (() => {
       g().sound.sfx(id);
     },
     dialog() {
-      const d = document.querySelector('#ui .dialog');
+      const d = document.querySelector('.dialog');
       if (!d) return null;
-      const o = d.querySelector('#ui .dialog-options');
-      return { text: d.querySelector('#ui .dialog-text')?.textContent ?? '',
-        typed: !d.querySelector('#ui .dialog-arrow')?.hidden || !!(o && !o.hidden),
+      const o = d.querySelector('.dialog-options');
+      return { text: d.querySelector('.dialog-text')?.textContent ?? '',
+        typed: !d.querySelector('.dialog-arrow')?.hidden || !!(o && !o.hidden),
         options: o && !o.hidden ? [...o.querySelectorAll('button')].map((b) => b.textContent) : [] };
     },
   };
@@ -648,10 +648,10 @@ class Player {
           if (!pick) return seen;
           throw new Error(`no option "${pick ?? ''}" in [${d.options.join(' | ')}] after: ${seen.join(' / ')}`);
         }
-        if (this.touch) await this.page.tap('#ui .dialog-options button', d.options[want]);
+        if (this.touch) await this.page.tap('.dialog-options button', d.options[want]);
         else {
           await this.page
-            .waitFor('!!(document.activeElement && document.querySelector("#ui .dialog-options")?.contains(document.activeElement))', 'option focus', 3000)
+            .waitFor('!!(document.activeElement && document.querySelector(".dialog-options")?.contains(document.activeElement))', 'option focus', 3000)
             .catch(() => undefined);
           for (let k = 0; k < want; k++) await this.page.press('ArrowDown');
           await this.page.press('Enter');
@@ -1210,12 +1210,12 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     await me.done('building the fire');
     // the fire opens the old bridge's story: the purse lines, then the stone's box with its empty line (the name is cut here, for every start)
     const purseLines = await me.talkThrough();
-    await page.waitFor(`!!document.querySelector('#ui .dialog input.name')`, 'the stone asks for a name', 10_000);
-    const stoneAsk = await page.eval<string>(`document.querySelector('#ui .dialog .dialog-text').textContent`);
+    await page.waitFor(`!!document.querySelector('.dialog input.name')`, 'the stone asks for a name', 10_000);
+    const stoneAsk = await page.eval<string>(`document.querySelector('.dialog .dialog-text').textContent`);
     if (!stoneAsk.includes('Cut your name there')) throw new Error(`the stone's box does not say the name is the player's: "${stoneAsk}"`);
-    await page.tap('#ui .dialog input.name');
+    await page.tap('.dialog input.name');
     await page.type('Tess');
-    await page.tap('#ui .dialog-options button', 'Cut it');
+    await page.tap('.dialog-options button', 'Cut it');
     const cut = await me.talkThrough();
     const mended = [...purseLines, ...cut];
     await me.idle('the bridge story');
@@ -1328,7 +1328,7 @@ async function play(browser: Browser, url: string, run: Run): Promise<void> {
     const sign = await me.talkThrough();
     // whole houses stand at the held slot: the box says its one line and no name (places.ts emptyPlaceWords)
     if (!sign.includes('Dust and silence. This place is waiting for a reason to wake.') || sign.some((l) => l.includes('Ruined house'))) throw new Error(`the held place (core/town-edge, NAME_HELD) does not say its one line, or says its name: ${sign.join(' / ')}`);
-    if (await page.eval<boolean>(`!!document.querySelector('#ui .dialog-options button')`)) throw new Error('the ruin sign offers an option');
+    if (await page.eval<boolean>(`!!document.querySelector('.dialog-options button')`)) throw new Error('the ruin sign offers an option');
     await me.snap('ruin-sign');
     log('pressed the held houses: the box says its one line, with no name and no guide');
 

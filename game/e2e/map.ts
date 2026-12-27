@@ -112,7 +112,7 @@ async function run(page: Page, url: string, viewport: Viewport): Promise<void> {
   // the pocket's tools lie on the ground by the wake: this script tests what comes later, so they are handed over
   await page.eval(TAKE_GROUND);
   for (let i = 0; i < 40; i++) {
-    if (!(await page.eval<boolean>(`!!document.querySelector('#ui .dialog')`))) break;
+    if (!(await page.eval<boolean>(`!!document.querySelector('.dialog')`))) break;
     if (viewport.mobile) await page.tap('.tbtn.a');
     else await page.press('Enter');
     await sleep(220);
