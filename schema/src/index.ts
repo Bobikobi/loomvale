@@ -51,7 +51,7 @@ export const Rarity = Type.Union(RARITIES.map((r) => Type.Literal(r)), {
  * (`work: "mine"`) may require a hammer or a pick, a dig spot never (QUARRYING 2).
  * The hammer and the pick are the human's and the skeleton's outfit tools (DECISIONS.md, 2026-10-22).
  */
-export const TOOL_KINDS = ['basket', 'trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
+export const TOOL_KINDS = ['trowel', 'axe', 'staff', 'hammer', 'pick', 'rod'] as const;
 export const ToolKind = Type.Union(TOOL_KINDS.map((k) => Type.Literal(k)));
 
 export const STATIONS = ['fire', 'workshop'] as const;
@@ -3203,6 +3203,25 @@ export const MapBody = Type.Object(
           maxItems: 100,
           description:
             'Tiles a prop that can be searched stood on before it moved: a logged `search` or `take` beside one of them is played again as it was, so an opening or an account that searched it there still replays. A live one there is refused as too far away. A prop that moves twice has a row for each tile.',
+        },
+      ),
+    ),
+    moved_people: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            npc: { ...Id, description: 'The id of the character, e.g. "core/trader".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            door: Type.Optional(Type.Tuple([Int(0, 1023), Int(0, 1023)], { description: 'The tile the door of their home stood on then, when it moved too.' })),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the character on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.',
         },
       ),
     ),

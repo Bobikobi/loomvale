@@ -23,7 +23,7 @@ function started(): State {
 describe("Maru's door", () => {
   test('is a house tile above a free step, and Maru stands beside the step, not on it', () => {
     const home = b.npcs['core/elder']!.home!;
-    expect(home.door).toEqual([13, 1]);
+    expect(home.door).toEqual([13, 6]);
     const walkable = makeWalkable(b);
     const view = { restored: [], camp: [] };
     expect(walkable(home.door[0], home.door[1], view)).toBe(false);
@@ -35,17 +35,19 @@ describe("Maru's door", () => {
 
   test("is on the land's door list beside Pell's, whose place is her door", () => {
     const doors = doorsOf(b, (id) => npcTile(b, id));
-    expect([...doors.entries()].sort()).toEqual([['13,1', 'core/elder'], ['18,1', 'core/trader']]);
-    expect(doorTileOf(b, 'core/elder', (id) => npcTile(b, id))).toEqual([13, 1]);
-    expect(doorTileOf(b, 'core/trader', (id) => npcTile(b, id))).toEqual([18, 1]);
+    expect([...doors.entries()].sort()).toEqual([['13,6', 'core/elder'], ['18,6', 'core/trader']]);
+    expect(doorTileOf(b, 'core/elder', (id) => npcTile(b, id))).toEqual([13, 6]);
+    expect(doorTileOf(b, 'core/trader', (id) => npcTile(b, id))).toEqual([18, 6]);
   });
 
   test('is near within some tiles of either door, so the boards behind it are asked for on the way', () => {
     const doors = doorsOf(b, (id) => npcTile(b, id));
-    expect(nearDoor(doors.keys(), 13, 1 + DOOR_NEAR)).toBe(true);
-    expect(nearDoor(doors.keys(), 18 + DOOR_NEAR, 2)).toBe(true);
-    expect(nearDoor(doors.keys(), 13, 2 + DOOR_NEAR)).toBe(false);
-    expect(nearDoor(doors.keys(), 19 + DOOR_NEAR, 2)).toBe(false);
+    const tiles = [...doors.keys()].map((at) => at.split(',').map(Number) as [number, number]);
+    const [west, east] = tiles.sort((one, other) => one[0] - other[0]) as [[number, number], [number, number]];
+    expect(nearDoor(doors.keys(), west[0], west[1] + DOOR_NEAR)).toBe(true);
+    expect(nearDoor(doors.keys(), east[0] + DOOR_NEAR, east[1])).toBe(true);
+    expect(nearDoor(doors.keys(), west[0], west[1] + DOOR_NEAR + 1)).toBe(false);
+    expect(nearDoor(doors.keys(), east[0] + DOOR_NEAR + 1, east[1])).toBe(false);
   });
 
   test("opens with the key and not without, while Pell's door is always open", () => {

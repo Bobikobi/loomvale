@@ -12,17 +12,17 @@ beforeAll(() => {
 
 describe('tool benefits', () => {
   test('derives resource and dig-site lists from the bundle', () => {
-    expect(itemBenefit(bundle, 'core/basket')).toBe('Tier 1 basket · gathers bell bushes & forest mushrooms & sun herbs & wild herbs · 60 uses');
+    expect(itemBenefit(bundle, 'core/axe')).toBe('Tier 1 axe · fells fallen logs & oak trees · 50 uses');
     expect(itemBenefit(bundle, 'core/trowel')).toBe('Tier 1 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · 40 uses');
 
     const withReeds: Bundle = {
       ...bundle,
       resources: {
         ...bundle.resources,
-        'test/reeds': { ...bundle.resources['core/wild-herbs']!, id: 'test/reeds', title: 'Reeds' },
+        'test/reeds': { ...bundle.resources['core/oak-trees']!, id: 'test/reeds', title: 'Reeds' },
       },
     };
-    expect(itemBenefit(withReeds, 'core/basket')).toContain('gathers bell bushes & forest mushrooms & reeds & sun herbs & wild herbs');
+    expect(itemBenefit(withReeds, 'core/axe')).toContain('fells fallen logs & oak trees & reeds');
   });
 });
 
@@ -36,12 +36,11 @@ describe('the opening recut B', () => {
 
   test('the stall names the roads each tool opens, open or ready to take', () => {
     const s = inTown();
-    // whom to help first is the player's: both neighbours' roads are open at once
-    expect(toolOpens(bundle, s, 'basket')).toEqual(['Herbs for Pell', 'Where the bells rang']);
+    // both neighbours' finds are picked by hand: no tool on the stall is their road
+    for (const kind of ['axe', 'staff']) expect(toolOpens(bundle, s, kind)).toEqual([]);
     // a start's own task is not a road for anyone else, and Maru's coin waits for his bells
     expect(toolOpens(bundle, s, 'trowel')).toEqual([]);
     s.player.quests['core/three-fruits'] = 'done';
-    expect(toolOpens(bundle, s, 'basket')).toEqual(['Herbs for Pell']);
     expect(toolOpens(bundle, s, 'trowel')).toEqual(['The coin under the lantern']);
     s.player.quests['core/a-coin-for-maru'] = 'active';
     expect(toolOpens(bundle, s, 'trowel')).toEqual(['The coin under the lantern']);
@@ -71,7 +70,6 @@ describe('the opening recut B', () => {
   });
 
   test('a tool with no uses lasts', () => {
-    expect(itemBenefit(bundle, 'core/fine-basket')).toBe('Tier 3 basket · gathers bell bushes & forest mushrooms & sun herbs & wild herbs · lasts · +30% gathering speed');
     expect(itemBenefit(bundle, 'core/stone-trowel')).toBe('Tier 3 trowel · digs deep ruins & gate rubble & hall rubble & under the hill lantern · lasts · +30% gathering speed');
     expect(itemBenefit(bundle, 'core/flint-trowel')).toContain(' · 80 uses · ');
   });
@@ -188,14 +186,14 @@ describe('hud unlocks', () => {
 describe('the sell list', () => {
   test('prices one unit as the kernel does: a worn tool that is the last unit pays for the uses it has left', () => {
     const s = newState(bundle, 1);
-    s.player.bag = { 'core/basket': 1, 'core/flint-trowel': 1, 'core/reed': 2, 'core/stone-flakes': 3, 'core/stone-trowel': 1 };
-    s.player.wear = { 'core/basket': 5, 'core/flint-trowel': 20 };
+    s.player.bag = { 'core/trowel': 1, 'core/flint-trowel': 1, 'core/reed': 2, 'core/stone-flakes': 3, 'core/stone-trowel': 1 };
+    s.player.wear = { 'core/trowel': 5, 'core/flint-trowel': 20 };
     const each = (id: string) => payFor(bundle.params, bundle.values[id]!, bundle.made.includes(id));
     // made goods pay the made share and the gathered reed the raw share (CR-18)
     expect(bundle.made).toEqual(expect.arrayContaining(['core/flint-trowel', 'core/stone-flakes', 'core/stone-trowel']));
     expect(each('core/reed')).toBe(payFor(bundle.params, bundle.values['core/reed']!));
     expect(each('core/stone-flakes')).toBe(payFor(bundle.params, bundle.values['core/stone-flakes']!, true));
-    // the shop basket has no value and is never bought back; the lasting trowel pays in full
+    // the shop trowel has no value and is never bought back; the lasting trowel pays in full
     expect(sellable(bundle, s)).toEqual([
       { item: 'core/flint-trowel', each: mulDiv(each('core/flint-trowel'), 80 - 20, 80) },
       { item: 'core/reed', each: each('core/reed') },
@@ -281,7 +279,7 @@ describe('class and tier (crafting wave 4)', () => {
   test('a base class by its word, a family in brackets, the tier after it', () => {
     expect(classLine(bundle, 'core/berry')).toBe('Plant (berry), tier 1');
     expect(classLine(bundle, 'core/woven-mat')).toBe('Fibre, tier 2');
-    expect(classLine(bundle, 'core/fine-basket')).toBe('Tool, tier 3');
+    expect(classLine(bundle, 'core/stone-trowel')).toBe('Tool, tier 3');
     expect(className(bundle, undefined)).toBe('Other');
   });
 
@@ -304,7 +302,7 @@ describe('class and tier (crafting wave 4)', () => {
     expect(stationText(bundle, bundle.recipes['core/herb-tea']!)).toBe('the fire');
     expect(stationText(bundle, bundle.recipes['core/reed-cord']!)).toBe('the workshop');
     expect(stationText(bundle, bundle.recipes['core/woven-mat']!)).toBe('a workshop of tier 2');
-    expect(stationText(bundle, bundle.recipes['core/fine-basket']!)).toBe('a workshop of tier 3');
+    expect(stationText(bundle, bundle.recipes['core/stone-trowel']!)).toBe('a workshop of tier 3');
   });
 
   test("the station's tier is the gate, and it names the part that fits", () => {
@@ -315,12 +313,12 @@ describe('class and tier (crafting wave 4)', () => {
     expect(gate('core/reed-cord')).toBeUndefined();
     expect(gate('core/herb-tea')).toBeUndefined();
     expect(gate('core/woven-mat')).toBe('Needs a workshop of tier 2: the workbench.');
-    expect(gate('core/fine-basket')).toBe('Needs a workshop of tier 3: the workshop.');
+    expect(gate('core/stone-trowel')).toBe('Needs a workshop of tier 3: the workshop.');
     s.player.camp = ['core/campfire', 'core/workbench'];
     expect(gate('core/woven-mat')).toBeUndefined();
-    expect(gate('core/fine-basket')).toBe('Needs a workshop of tier 3: the workshop.');
+    expect(gate('core/stone-trowel')).toBe('Needs a workshop of tier 3: the workshop.');
     s.player.camp = ['core/campfire', 'core/workshop'];
-    expect(gate('core/fine-basket')).toBeUndefined();
+    expect(gate('core/stone-trowel')).toBeUndefined();
   });
 
   test('the gate says what the kernel refuses', () => {
@@ -345,7 +343,7 @@ describe('bag categories (CR-11)', () => {
       'core/stone',
       'core/berry',
       'core/reed-hat',
-      'core/basket',
+      'core/trowel',
       'core/old-coin',
       'core/stew-scrap',
       'core/lucky-charm',
@@ -356,7 +354,7 @@ describe('bag categories (CR-11)', () => {
     expect(bagGroups(bundle, ids)).toEqual([
       { label: 'Food', ids: ['core/herb-tea', 'core/berry'] },
       { label: 'Materials', ids: ['core/stone', 'core/herb'] },
-      { label: 'Tools', ids: ['core/basket', 'core/stone-trowel'] },
+      { label: 'Tools', ids: ['core/stone-trowel', 'core/trowel'] },
       { label: 'To wear', ids: ['core/lucky-charm', 'core/reed-hat'] },
       { label: 'Treasures', ids: ['core/old-coin'] },
       { label: 'Recipe scraps', ids: ['core/stew-scrap'] },

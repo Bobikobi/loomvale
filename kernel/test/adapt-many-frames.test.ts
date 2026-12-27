@@ -11,6 +11,7 @@ import { checkFrame } from '../../tools/src/check.js';
 import { loadAll } from '../../tools/src/load.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { classic, paintedBundle } from './helpers/painted-frame';
+import { shiftedMap } from './helpers/shifted-map';
 
 type Slot = { id: string; x: number; y: number; w: number; h: number };
 type Spot = { kind: string; x: number; y: number };
@@ -59,50 +60,6 @@ function openBundle(
   return { ...shipped, tag: `open-frame-${frame}`, map, instances: {}, pockets: {}, restores: {}, camps: {}, npcs: {} } as Bundle;
 }
 
-/** The shipped frame grown by five rows at the top: all authored map coordinates and wake coordinates move down. */
-function grownShipped(earlier: Earlier[]): Bundle {
-  const dy = 5;
-  const map = structuredClone(shipped.map);
-  map.height += dy;
-  map.ground = [...Array<string>(dy).fill(OPEN.repeat(map.width)), ...map.ground];
-  if (map.levels) map.levels = [...Array<string>(dy).fill('0'.repeat(map.width)), ...map.levels];
-  map.spawn.y += dy;
-  for (const row of map.slots) {
-    row.y += dy;
-    for (const tile of row.tiles ?? []) tile.y += dy;
-  }
-  for (const row of map.props) {
-    row.y += dy;
-    if (row.portal) row.portal.y += dy;
-  }
-  for (const row of map.creatures?.spots ?? []) {
-    row.y += dy;
-    for (const tile of row.route ?? []) tile[1] += dy;
-  }
-  for (const row of map.stones?.spots ?? []) row.y += dy;
-  for (const row of map.retired_fires ?? []) row.y += dy;
-  for (const row of map.moved_nodes ?? []) row.y += dy;
-  for (const row of map.moved_props ?? []) row.y += dy;
-  for (const row of map.moved_stones ?? []) row.y += dy;
-  for (const row of map.regions ?? []) row.y += dy;
-  if (map.plan) {
-    for (const region of map.plan.regions ?? []) for (const cell of region.cells) cell[1] += dy;
-    for (const path of map.plan.paths ?? []) for (const tile of path.via) tile[1] += dy;
-    for (const route of map.plan.routes ?? []) for (const tile of route.via) tile[1] += dy;
-    for (const tile of map.plan.rests ?? []) tile.y += dy;
-    for (const exit of map.plan.exits ?? []) if (exit.at) exit.at[1] += dy;
-  }
-  map.frame = 3;
-  map.moved = { dx: 0, dy };
-  delete map.remap;
-  map.earlier = earlier;
-  const pockets = Object.fromEntries(Object.entries(shipped.pockets).map(([id, pocket]) => [id, { ...pocket, wake: { ...pocket.wake, y: pocket.wake.y + dy } }]));
-  const instances = Object.fromEntries(Object.entries(shipped.instances).map(([id, instance]) => [id, { ...instance, y: instance.y + dy }]));
-  const npcs = structuredClone(shipped.npcs);
-  for (const npc of Object.values(npcs)) if (npc.home) npc.home.door[1] += dy;
-  return { ...shipped, tag: 'grown-frame-3', map, pockets, instances, npcs };
-}
-
 const shippedStep: Earlier = {
   frame: 2,
   width: shipped.map.width,
@@ -110,6 +67,7 @@ const shippedStep: Earlier = {
   remap: structuredClone(shipped.map.remap!),
   slots: shipped.map.slots.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
 };
+const grownShipped = (earlier: Earlier[]): Bundle => shiftedMap(shipped, { dx: 0, dy: 5 }, earlier, 'grown-frame-3');
 const grown = grownShipped([shippedStep]);
 
 function savedOn(bundle: Bundle, tiles: Tile[], spots: Spot[] = []): State {
