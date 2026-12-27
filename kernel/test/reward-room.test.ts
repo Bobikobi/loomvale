@@ -60,7 +60,7 @@ describe('a quest reward with no room', () => {
     s.player.made['core/herb-stew'] = 1;
     fillCells(s);
     expect(placeRoom(bundle, s, 'core/branch')).toBe(0);
-    expect(step(bundle, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'Your bag is full: no room for the branch.' });
+    expect(step(bundle, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'Your bag is full: no room for the dry branch.' });
   });
 
   test('a bag with a free cell the reward does not fit names the reward, as every other gain does', () => {
@@ -142,7 +142,7 @@ describe('a refused hand-in is mended by laying one thing down', () => {
     const { s, at } = atGiver(quest);
     s.player.made['core/herb-stew'] = 1;
     s.player.bag['core/branch'] = loadMax(bundle, s) - loadWeight(bundle, s);
-    expect(handIn(s, quest, at)).toEqual({ ok: false, error: 'Too heavy to take the branch. Lighten your load first.' });
+    expect(handIn(s, quest, at)).toEqual({ ok: false, error: 'Too heavy to take the dry branch. Lighten your load first.' });
     expect(handIn(drop(s, 'core/branch'), quest, at).ok).toBe(true);
   });
 });
@@ -157,11 +157,20 @@ test('every task with a reward is handed in by a player who holds what it asks a
     // what the task has her hold is what it takes back; its other steps (a night kept, a place seen) ask no room
     const carried = q.steps.filter((st) => st.kind === 'bring' || st.kind === 'find');
     for (const st of carried) s.player.bag[st.item] = (s.player.bag[st.item] ?? 0) + (st.kind === 'bring' ? st.qty : 1);
-    const r = handIn(s, q.id, at, { ...bundle, quests: { ...bundle.quests, [q.id]: { ...q, steps: carried } } });
-    if (!r.ok) refused.push(`${q.id}: ${r.error}`);
-    else for (const stack of q.reward.items!) expect(r.state.player.bag[rewardItem(bundle, r.state.player.pocket, stack)] ?? 0, q.id).toBeGreaterThanOrEqual(stack.qty);
+    const of: Bundle = { ...bundle, quests: { ...bundle.quests, [q.id]: { ...q, steps: carried } } };
+    let r = handIn(s, q.id, at, of);
+    if (!r.ok) {
+      refused.push(`${q.id}: ${r.error}`);
+      // one thing laid down, and the same press hands in
+      const laid = step(of, s, { t: 'drop', item: 'core/walking-staff', qty: 1, at: s.player.at }, 0);
+      if (laid.ok) r = handIn(laid.state, q.id, at, of);
+      expect(r.ok, q.id).toBe(true);
+      if (!r.ok) continue;
+    }
+    for (const stack of q.reward.items!) expect(r.state.player.bag[rewardItem(bundle, r.state.player.pocket, stack)] ?? 0, q.id).toBeGreaterThanOrEqual(stack.qty);
   }
-  expect(refused).toEqual([]);
+  // a second long staff does not go in beside a first day's: that one waits with its giver until the player makes room
+  expect(refused).toEqual(['core/three-fruits: No room for the walking staff. Make room in your bag first.']);
 });
 
 test('what the sea gives a full bag lies on the tile the boat left from', () => {
