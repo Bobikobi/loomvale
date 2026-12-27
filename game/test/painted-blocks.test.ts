@@ -817,8 +817,8 @@ describe('what the walk tests left unjudged', () => {
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
     expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(12);
-    // starts behind a wall, on ground no walk comes to
-    expect(tally.slide.behind.sort()).toEqual(['hut-walls -1,-1', 'hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1']);
+    // starts behind a wall, on ground no walk comes to (terr-L-top: the wall's top between its two rims, in the tiles 38,18 and 39,18)
+    expect(tally.slide.behind.sort()).toEqual(['hut-walls -1,-1', 'hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1', 'terr-L-top -1,1']);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);
