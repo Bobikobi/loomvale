@@ -17,6 +17,7 @@ import { describe, expect, test } from 'vitest';
 import { appearSlots, makeWalkable, newState, step } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
+import bodyGround from '../src/body-ground.json';
 import { type BlockLine, type BlocksFile, BLOCK_RADIUS, blockFeet, chainOf, clearedPieces, standingBlocks } from '../src/painted-blocks';
 import { walkableCell } from '../src/painted-link';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -35,7 +36,9 @@ interface Box { x: number; y: number; w: number; h: number }
 interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
 const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
-const open: Open = (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]);
+/** the shut tiles her body walks on all the same (body-ground.ts); the water tiles of that ground are the shore test's */
+const bodyTiles = new Set(bodyGround.tiles.map(([x, y]) => `${x},${y}`));
+const open: Open = (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
 const without = trunkDiscsOf(scene.feet, O, OY);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
 /** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
@@ -51,7 +54,7 @@ type P = [number, number];
 /** What the walk tests did not judge, counted so a later line cannot pass by being skipped (the last describe bounds each count). */
 const tally = {
   zeroWalkLines: [] as string[], cornerOf: [] as string[], cornerAt: [] as { name: string; x: number; y: number; dir: readonly [number, number] }[],
-  slide: { candidates: 0, inside: 0, corner: 0, scene: 0, river: [] as string[], pastParapet: [] as string[], judged: 0 },
+  slide: { candidates: 0, inside: 0, corner: 0, scene: [] as string[], river: [] as string[], pastParapet: [] as string[], judged: 0 },
 };
 
 /** A new body that takes over the outline already made of its land: the game makes it once, and these walks make thousands of bodies, which without this run for hours. */
@@ -558,7 +561,7 @@ describe('sliding along a line', () => {
         for (let f = 0; f < 12; f++) bare.frame(dir, DT, LIGHT_STEP_MS, open, without);
         if (Math.hypot(bare.x - bmx, bare.y - bmy) < 0.2 * ((ART_PX * 12 * DT) / LIGHT_STEP_MS)) {
           if (line.id === 'bridge-south' && sameStop(bx, by, dir)) tally.slide.river.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
-          else tally.slide.scene++;
+          else tally.slide.scene.push(`${line.id} ${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
           continue;
         }
         const w = walkerOn(withLines);
@@ -748,8 +751,8 @@ describe('what the walk tests left unjudged', () => {
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, scene, river } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
-    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
-    expect(inside + scene).toBeLessThanOrEqual(4);
+    expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
+    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(4);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);

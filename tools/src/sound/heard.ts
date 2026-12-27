@@ -8,14 +8,16 @@
  * thing, and a call site that plays for another thing than the one it names.
  */
 import { resourceKind, type Bundle, type WorkKind } from '@game/kernel';
+import { VOICES } from '../../../game/src/audio/recorded';
 import { RECORDED_ONLY, SFX_IDS, type SfxId } from '../../../game/src/audio/sfx';
 import { STEP_BODIES, STEP_VOICE, STEP_VOICES } from '../../../game/src/audio/steps';
 import { steadyOn } from '../../../game/src/audio/steady-on';
+import { WILD_CARDS } from '../../../game/src/audio/wild-calls';
 import { hammerOf } from '../../../game/src/work-sounds';
 import { kindsOfSprite, type Moment, type SoundSprite } from './kinds';
 
-/** A word that names a sound: an effect (`sfx:pluck`), the fire's recording, a body's footsteps, the step of one ground, the sign's creak, and the two places' voices that wait for a recording. */
-export const SOUND_WORDS: readonly string[] = [...[...SFX_IDS, ...RECORDED_ONLY].map((id) => `sfx:${id}`), 'fire', 'steps', ...Object.keys(STEP_VOICES).map((v) => `step:${v}`), 'creak', 'rain', 'stream', 'leaves'];
+/** A word that names a sound: an effect (`sfx:pluck`), the recorded voice of an animal (`voice:crow`), the fire's recording, a body's footsteps, the step of one ground, the sign's creak, and the two places' voices that wait for a recording. */
+export const SOUND_WORDS: readonly string[] = [...[...SFX_IDS, ...RECORDED_ONLY].map((id) => `sfx:${id}`), ...Object.keys(VOICES).map((id) => `voice:${id}`), 'fire', 'steps', ...Object.keys(STEP_VOICES).map((v) => `step:${v}`), 'creak', 'rain', 'stream', 'leaves'];
 
 export const BASE_KIT = 'core/base-kit';
 
@@ -76,6 +78,9 @@ export const SITES = {
   howl: line('game/src/telegraph.ts', `predator: \\{ far: 'howl'`),
   snarl: line(WORLD, `winding && !art\\.winding\\) sound\\.sfx\\('snarl'`),
   bite: line(WORLD, `for \\(const bite of fresh\\)[^\\n]*sound\\.sfx\\('snap'`),
+  // the drawn animals' voices and the cat's: which kind has which is read from the game's own cards
+  wild: line(WORLD, `of heard\\) sound\\.voice\\(voice, row, \\{ owner: 'world'`),
+  purr: line('game/src/room-sound.ts', `sound\\.voice\\('purr'`),
   paws: line(WORLD, `leap\\.landed = true;\\s*sound\\.sfx\\('thud'`),
   playerBlow: line(FIGHT, `id: 'swing'[\\s\\S]{0,200}?id: 'blow'[\\s\\S]{0,200}?id: 'crack'`),
   guarded: line(FIGHT, `'fight_guard' \\? \\{ id: 'strike'`),
@@ -207,6 +212,13 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
 
   // a fish rising on the water is the trout's move; its catch is the fishing's
   add(BASE_KIT, 'creatures/trout', 'moves', 'sfx:fishrise', 'fishRise');
+  // a voice without its recording is silent, so it is not heard here either
+  for (const [kind, { call, flee }] of Object.entries(WILD_CARDS)) {
+    const creature = `creatures/${kind.slice(kind.indexOf('/') + 1)}`;
+    if (call && VOICES[call.voice]) add(BASE_KIT, creature, 'lives', `voice:${call.voice}`, 'wild');
+    for (const id of [flee.voice, flee.alarm]) if (id && VOICES[id]) add(BASE_KIT, creature, 'moves', `voice:${id}`, 'wild');
+  }
+  if (VOICES.purr) add(BASE_KIT, 'rooms/sleeping_cat', 'lives', 'voice:purr', 'purr');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:howl', 'howl');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:growl', 'seen');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:snarl', 'snarl');

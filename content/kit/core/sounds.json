@@ -9,6 +9,10 @@
     "Claude (Anthropic)"
   ],
   "sounds": {
+    "creatures/crow": { "lives": "voice:crow" },
+    "creatures/hare": { "moves": "voice:hare-thump" },
+    "creatures/roe": { "lives": "voice:roe" },
+    "creatures/sparrow": { "lives": "voice:sparrow" },
     "creatures/trout": { "lives": "silent: a fish under the water makes no call", "moves": "sfx:fishrise" },
     "creatures/wolf": { "lives": "sfx:howl", "moves": "sfx:thud", "acted": "sfx:blow" },
     "bodies/elder": { "acted": "sfx:voice" },
@@ -300,6 +304,7 @@
     "rooms/shelf_red_pot": { "silent": "a jar, cup or bowl standing at rest" },
     "rooms/shelf_tin": { "silent": "a jar, cup or bowl standing at rest" },
     "rooms/shop_window": { "lives": "rain" },
+    "rooms/sleeping_cat": { "lives": "voice:purr" },
     "rooms/slippers": { "silent": "cloth, leather or a mat lying still" },
     "rooms/small_bucket": { "silent": "a basket, bucket or sack standing at rest" },
     "rooms/small_ladle": { "silent": "a tool or a utensil hung, lying or leaning, which nobody takes" },

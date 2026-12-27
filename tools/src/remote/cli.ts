@@ -21,9 +21,10 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { placeBlob, putBlob, sha256, writableBlobStore } from '../blob-store';
 import { readSize, readStills } from '../still-list';
 import { KINDS, STAGES, TEST_STEPS, type Job, type Kind, type Result, type Stage, type TestStep } from './runner';
 
@@ -333,6 +334,33 @@ async function waitFor(repo: string, id: number, maxMinutes: number): Promise<Ru
   }
 }
 
+/** Code and pages differ from branch to branch, and a trial patches them in place in its own copy of a build: they stay plain files. */
+const OWN_FILES = /\.(js|css|html|map)$/;
+/** Joins a downloaded build's files over 4 KB to the machine's store. A file that cannot be linked stays the plain file it is, and is counted. */
+export function shareGameDist(root: string, store: string): { linked: number; plain: number } {
+  const report = { linked: 0, plain: 0 };
+  const blobs = writableBlobStore(store, root);
+  const visit = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else if (entry.isFile() && !OWN_FILES.test(entry.name)) {
+        try {
+          if (lstatSync(path).size <= 4096) continue;
+          if (!blobs) throw new Error('no store');
+          const bytes = readFileSync(path);
+          placeBlob(putBlob(blobs, sha256(bytes), bytes), path);
+          report.linked++;
+        } catch {
+          report.plain++;
+        }
+      }
+    }
+  };
+  visit(root);
+  return report;
+}
+
 /** Brings the files and prints the answer; its code is the command's. */
 async function bring(repo: string, run: Run, outArg: string | undefined): Promise<number> {
   const out = outDir(outArg, run.head_branch?.split('/').pop() ?? String(run.id));
@@ -356,7 +384,13 @@ async function bring(repo: string, run: Run, outArg: string | undefined): Promis
   const built = result?.kind === 'test' && result.steps.some((s) => s.name === 'build' && s.exit === 0) && has('game-dist');
   if (built) {
     console.log(`bringing the painted build (${megabytes('game-dist')} MB)`);
-    await download('game-dist', join(part, 'game-dist'));
+    const dist = join(part, 'game-dist');
+    await download('game-dist', dist);
+    const store = process.env.LOOMVALE_BLOB_DIR;
+    if (store) {
+      const { linked, plain } = shareGameDist(dist, store);
+      console.log(`one store for the machine: ${linked} files linked${plain ? `, ${plain} could not be and stay plain` : ''}`);
+    }
   }
   // an empty folder the caller made gives way
   if (existsSync(out)) rmdirSync(out);
