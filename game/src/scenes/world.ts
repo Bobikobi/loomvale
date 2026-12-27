@@ -84,12 +84,12 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
-import { NO_TOWN, type TownTiles, bodyShare, smallThing, sunsAt, townTiles } from '../town-bodies';
+import { NO_TOWN, type TownTiles, bodyShare, smallThing, sunsAt, takenTint, townTiles } from '../town-bodies';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
-import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
+import { PAINTED_LIGHT_KINDS, PAINTED_POOL, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
 import { BOWL_CRACKLE, type BurningBowl, bowlHiss, burnBowl, stepBowl } from '../bowl-flames';
 import { GATES, HOLE, NIGHT_LAYERS, LIGHT_POOL, READ, heldLight, poolAt, poolHour, houseWindowLights, lampLights, windowLights, type Lamp, bankAt, cloudAt, dappleAt, frameAlpha, frameAt, nightAt, shadeAt, sunDustAt, tableOf, wearsBodyLight } from '../light';
@@ -587,6 +587,9 @@ const GAZE_ASK_MS = 250;
 
 /** No person has a twin (BodyTwins.update): shared, never written. */
 const NO_TWINS: ReadonlyMap<Standing, number> = new Map();
+
+/** The animals of the scene now, asked once a frame for the pool's bodies and the town's tints. */
+type Beasts = ReadonlySet<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>;
 
 /** What a walked frame hands to the sound of her steps, kept and written over: it makes no object of its own. */
 const STEPS = { from: { x: 0, y: 0, walked: 0 }, to: { x: 0, y: 0, walked: 0 }, body: { id: 'player', race: '', level: 1 } };
@@ -7050,10 +7053,10 @@ export class WorldScene extends Phaser.Scene {
    * The sprites the night's pool lights by their own normal maps (the depth track, #1204): the player, the animals and the town's people a light reaches, each once its sheet's
    * map is here (`askNormals`), back to front.
    */
-  private poolCasters(lights: readonly PoolLight[]): PoolCaster[] {
+  private poolCasters(lights: readonly PoolLight[], wild: Beasts = new Set(this.wild?.sprites())): PoolCaster[] {
     this.beginCovers();
     try {
-      return this.poolCastersIn(lights);
+      return this.poolCastersIn(lights, wild);
     } finally {
       this.endCovers(); // a throw inside the gather must not leave it open: the records would serve every later call
     }
@@ -7077,13 +7080,28 @@ export class WorldScene extends Phaser.Scene {
     return this.shareAt(x, y, !walks);
   }
 
+  private townTinted = false;
+
+  /** The figures of the town (her, its people, its animals) take a part of the lamps' light, by a tint each (town-bodies.ts takenTint): no map, no drawing of its own. */
+  private tintTown(lights: readonly PoolLight[], base: readonly number[] | undefined, wild: Beasts): void {
+    // with no light burning (all day) nothing is asked after the one frame that takes the tints off
+    if (!lights.length && !this.townTinted) return;
+    this.townTinted = lights.length > 0;
+    for (const p of [this.player, ...this.townCasters(), ...wild]) {
+      const share = base ? this.bodyShare(p, wild) : 1;
+      const tint = share < 1 ? takenTint(base!, PAINTED_POOL.lamp, poolLevelAt(p.x, p.y, lights, this.night, POOL_ART), share) : 0xffffff;
+      if (tint === 0xffffff) p.clearTint();
+      else p.setTint(tint);
+    }
+  }
+
   /** The share of its own light a body standing at a world point takes from the pool (town-bodies.ts): none in the town, all of it outside; `?hold=townbodies` lights them all, the before. */
   private shareAt(x: number, y: number, still: boolean): number {
     if (app.painted?.hold.has('townbodies')) return 1;
     return bodyShare((this.town ??= this.readTown()), x / 16, y / 16, still);
   }
 
-  private poolCastersIn(lights: readonly PoolLight[]): PoolCaster[] {
+  private poolCastersIn(lights: readonly PoolLight[], wild: Beasts): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number; small: boolean })[] = [];
@@ -7092,10 +7110,8 @@ export class WorldScene extends Phaser.Scene {
     const trees = new Set<Phaser.GameObjects.GameObject>(woods?.sprites ?? []);
     // the figures take a thing's shade from the ground under their soles (pool-casters.ts standsIn)
     const people = this.townCasters();
-    const beasts = this.wild?.sprites() ?? [];
-    const wild = new Set<Phaser.GameObjects.GameObject>(beasts);
-    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...beasts, ...people]);
-    for (const spr of [this.player, ...beasts, ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
+    const figures = new Set<Phaser.GameObjects.GameObject>([this.player, ...wild, ...people]);
+    for (const spr of [this.player, ...wild, ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
       // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds; only a small still thing stays, filled once and kept
@@ -7644,9 +7660,11 @@ export class WorldScene extends Phaser.Scene {
         lift(this.player);
         for (const p of this.townCasters()) lift(p);
       }
+      const beasts: Beasts = new Set(this.wild?.sprites());
+      this.tintTown(given, ground, beasts);
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in
-      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given);
+      const casters = q.get('normals') === '0' || !poolHour(minuteOfDay(this.b, s.tick), this.stormLamps) ? [] : this.poolCasters(given, beasts);
       this.pool.update(this.cameras.main.worldView, brief ? [...given, brief] : given, { unlit: brief ? this.unlitBodies(brief, given) : undefined, base: painted.groundLight(), night: this.night, noon: painted.lampTop(), clock: (window as unknown as { __clock?: number }).__clock ?? this.time.now, standing: painted.standing(), casters, rooms: painted.doors?.litRooms(), grade: this.grade?.active ? this.grade.grade : undefined, bodyTop: painted.bodyLight(), veil: this.rainWash?.visible ? washVeil(this.rainWash.alpha) : undefined, shadowBlur: this.cast?.multiply?.blur });
       if (!given.length) this.preparePools(this.pool, painted, minuteOfDay(this.b, s.tick));
       return;

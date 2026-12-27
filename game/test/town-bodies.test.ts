@@ -6,7 +6,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PaintedPool, type PoolCaster, type PoolLight } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
-import { NO_TOWN, TOWN_FADE, TOWN_STANDS, bodyShare, fromTown, smallThing, sunsAt, townTiles } from '../src/town-bodies';
+import { NO_TOWN, TOWN_FADE, TOWN_STANDS, TOWN_TAKES, bodyShare, fromTown, smallThing, sunsAt, takenTint, townTiles } from '../src/town-bodies';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -196,4 +196,28 @@ test('drawn over the edge and back, her light is laid by her share: no picture j
   expect(there.at(-1)).toBeCloseTo(0.5, 5);
   for (let i = 1; i < there.length; i++) expect(Math.abs(there[i]! - there[i - 1]!)).toBeLessThan(0.07);
   expect([...back].reverse()).toEqual(there);
+});
+
+test('a figure takes a part of the lamp\'s light and all of the night\'s: no tint in the dark or outside the town', () => {
+  const base = [0.34, 0.31, 0.41], lamp = [0.72, 0.5, 0.19];
+  expect(takenTint(base, lamp, 0, 0)).toBe(0xffffff);
+  expect(takenTint(base, lamp, 1, 1)).toBe(0xffffff);
+  const t = takenTint(base, lamp, 1, 0);
+  [t >> 16, (t >> 8) & 255, t & 255].forEach((v, c) => expect((v / 255) * (base[c]! + lamp[c]!)).toBeCloseTo(base[c]! + TOWN_TAKES * lamp[c]!, 2));
+});
+
+test('with no light burning the figures\' tints are taken off once, and nothing is asked after', () => {
+  const calls: string[] = [];
+  const figure = (name: string) => ({ x: 18.5 * 16, y: 8.5 * 16, setTint: () => calls.push(`${name} on`), clearTint: () => calls.push(`${name} off`) });
+  const world = Object.assign(Object.create(WorldScene.prototype) as { tintTown(l: readonly PoolLight[], base: readonly number[], wild: ReadonlySet<unknown>): void }, {
+    player: figure('she'), night: 1, townTinted: false, townCasters: () => [figure('elder')], bodyShare: () => 0,
+  });
+  const base = [0.34, 0.31, 0.41];
+  world.tintTown([], base, new Set());
+  expect(calls).toEqual([]);
+  world.tintTown([{ x: 18.5 * 16, y: 8.5 * 16, kind: 'fire' }], base, new Set());
+  expect(calls).toEqual(['she on', 'elder on']);
+  world.tintTown([], base, new Set());
+  world.tintTown([], base, new Set());
+  expect(calls).toEqual(['she on', 'elder on', 'she off', 'elder off']);
 });

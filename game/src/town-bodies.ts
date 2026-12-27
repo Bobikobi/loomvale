@@ -69,6 +69,26 @@ export function bodyShare(town: TownTiles, x: number, y: number, still: boolean)
   return Math.round(t * t * (3 - 2 * t) * TOWN_FADE.steps) / TOWN_FADE.steps;
 }
 
+/**
+ * The part of a lamp's light a figure takes in the town, where the pool does not light it: the ground's whole light made it half again as bright as its own relief had. Read from two
+ * places by the town's south lamps against the relief-lit figure (0.30 and 0.33 of the light over the night's).
+ */
+export const TOWN_TAKES = 0.32;
+
+/**
+ * The tint that leaves a figure TOWN_TAKES of the lamp's light under it: `base` the ground's own light, `lamp` the colour the lamp adds, `level` how much of it falls at the feet (0 to 1).
+ * White where no lamp reaches, so the night's own dark is never darkened, and white at a whole `share` (outside the town).
+ */
+export function takenTint(base: readonly number[], lamp: readonly number[], level: number, share: number): number {
+  let out = 0;
+  for (let c = 0; c < 3; c++) {
+    const b = Math.max(0.02, base[c]!), l = lamp[c]! * level;
+    const kept = 1 - ((1 - TOWN_TAKES) * l * (1 - share)) / (b + l);
+    out = out * 256 + Math.round(255 * kept);
+  }
+  return out;
+}
+
 /** Suns with their shadows at a share of themselves: what the pool lays of a body's shadow, and the rest the cast layer lays. */
 export const sunsAt = <S extends { alpha: number }>(suns: readonly S[], share: number): readonly S[] =>
   share >= 1 ? suns : share <= 0 ? [] : suns.map((s) => ({ ...s, alpha: s.alpha * share }));
