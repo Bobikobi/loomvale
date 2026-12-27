@@ -664,9 +664,9 @@
     background-color: var(--ui-gold-2);
   }
 
-  /* the stall's places and the shop's purse run to the right edge: they start under the cross's foot */
-  .panel.split-window:is(.shop, .stall) .window-top .window-band {
-    min-height: 68px;
+  /* the stall's places run to the right edge: they start under the cross's foot */
+  .panel.split-window.stall .window-top .window-band {
+    min-height: 48px;
   }
 
   /* what the band took comes back between the rows, so the line under them stays whole */
@@ -682,11 +682,11 @@
   }
 
   .panel.shop .shop-jump {
-    top: 68px;
+    top: 40px;
   }
 
   .panel.shop .shop-group {
-    scroll-margin-top: 116px;
+    scroll-margin-top: 88px;
   }
 }
 
@@ -998,39 +998,10 @@
   padding-top: 24px;
 }
 
-/* the cross of the tree, the gear and the two counters belongs to the strip above: it comes in to the line of the tree's own tools, clear of
-   the cord and the knot */
-.window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
+/* the tree's cross belongs to the strip above: it comes in to the line of the tree's own tools, clear of the cord and the knot */
+.window-menu:has(+ .panel.skills) .btn.close {
   top: calc(100% + 38px);
   right: max(40px, env(safe-area-inset-right));
-}
-
-/* the cross stands beside the gear's right slots, over none of them: both rows of slots come in by the same step */
-@media (min-width: 1280px) {
-  .worn-stage {
-    padding-inline: 62px;
-  }
-}
-
-/* a narrow desk's gear has no room beside its slots: the cross keeps to the corner there */
-@media (min-width: 900px) and (max-width: 1279px) {
-  .window-menu:has(+ .panel.split-window.bag) .btn.close {
-    top: calc(100% + 4px);
-    right: 8px;
-  }
-}
-
-@media (min-width: 1280px) and (max-height: 960px) {
-  .worn-stage {
-    padding-inline: 52px;
-  }
-}
-
-@media (min-width: 900px) and (max-height: 960px) {
-  /* the stall's note starts under the cross */
-  .panel.split-window.stall .window-top .cell-title {
-    margin-bottom: 18px;
-  }
 }
 
 /* the title's plate hangs in front of the crest's threads */
@@ -1355,7 +1326,7 @@ body:has(.panel.dock-window) #game canvas {
     padding-top: 12px;
   }
 
-  .window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
+  .window-menu:has(+ .panel.skills) .btn.close {
     top: calc(100% + 26px);
     right: max(28px, env(safe-area-inset-right));
   }
@@ -1408,13 +1379,8 @@ body:has(.panel.dock-window) #game canvas {
     bottom: 26px;
   }
 
-  .window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
+  .window-menu:has(+ .panel.skills) .btn.close {
     top: calc(100% + 24px);
-  }
-
-  /* the bag's last column ends where the tree's cross begins: beside the bag it stands a step further out */
-  .window-menu:has(+ .panel.split-window) .btn.close {
-    right: max(22px, env(safe-area-inset-right));
   }
 
   .panel.skills .tree-build {
@@ -1997,5 +1963,61 @@ body:has(.panel.dock-window) #game canvas {
   .panel.map .map-foot {
     grid-column: 2;
     grid-row: 5;
+  }
+}
+
+/* the cross of the gear and the two counters comes in from the corner as the tree's does, on the screens where what lies under it can make
+   room; on a narrow or square one it keeps to the corner */
+@media (min-width: 1900px) and (min-height: 961px) {
+  .window-menu:has(+ .panel.split-window) .btn.close {
+    top: calc(100% + 38px);
+    right: max(40px, env(safe-area-inset-right));
+  }
+
+  /* it stands beside the gear's right slots: both rows of slots come in by the same step */
+  .worn-stage {
+    padding-inline: 62px;
+  }
+}
+
+@media (min-width: 1360px) and (max-height: 960px) and (min-aspect-ratio: 3/2) {
+  .window-menu:has(+ .panel.split-window) .btn.close {
+    top: calc(100% + 26px);
+    right: max(28px, env(safe-area-inset-right));
+  }
+
+  .worn-stage {
+    padding-inline: 52px;
+  }
+
+  /* the stall's note starts under it */
+  .panel.split-window.stall .window-top .cell-title {
+    margin-bottom: 18px;
+  }
+}
+
+@media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
+  /* just past the bag's last column */
+  .window-menu:has(+ .panel.split-window) .btn.close {
+    top: calc(100% + 24px);
+    right: max(22px, env(safe-area-inset-right));
+  }
+
+  /* the stall's places and the shop's purse run to the right edge: they start under the cross's foot */
+  .panel.split-window:is(.shop, .stall) .window-top .window-band {
+    min-height: 68px;
+  }
+
+  .panel.shop .shop-jump {
+    top: 68px;
+  }
+
+  .panel.shop .shop-group {
+    scroll-margin-top: 116px;
+  }
+
+  /* so does the column of the tools in the hand and at the belt */
+  .panel.split-window.bagwin .bw-strip .bw-hung {
+    margin-top: 64px;
   }
 }
