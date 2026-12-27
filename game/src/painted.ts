@@ -69,7 +69,7 @@ import { standingFrame } from './work';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
-import type { Bundle, MapDef } from '@game/kernel';
+import type { Bundle, MapDef, PublicState } from '@game/kernel';
 import { DEFAULT_WIND, TILE_PX, gustStrengthAt, leanNow, leanSignal, type Wind } from './wind';
 import { groundLightOf, waterLook, FOAM, gust, FOG_CLEAR, FOG_LAYERS, fogColour, fogLetThrough, FOG_NOISE, fogNoise, fogNoiseSteps, sparkleOf, warmthOf, type FogData } from './look';
 import { installMeadow, meadowUnits, type MeadowUnit } from './painted-meadow';
@@ -6474,7 +6474,7 @@ export class PaintedMount {
     const stand = s && this.world.restStand(s)?.key;
     this.bodyFor.sheet = stand ? p.texture.key : '';
     this.bodyFor.facing = facing;
-    const key = stand ?? (s ? walkLookSheet(this.bundle, s.state, window.location.search) : '');
+    const key = stand ?? (s ? walkLookSheet(this.bundle, s.state as PublicState, window.location.search) : '');
     const tex = textures.exists(key) ? textures.get(key) : p.texture;
     let pts = this.bodies.get(tex.key);
     if (!pts) {
