@@ -13,6 +13,8 @@ FALL = [((314, 14, 98), 1411, 686), ((570, 0, 0), 1445, 687), ((307, 137, 105), 
         ((314, 79, 130), 1524, 692), ((307, 159, 84), 1452, 658), ((237, 42, 0), 1430, 634), ((524, 0, 3), 1476, 640), ((296,), 1452, 616), ((307, 179, 49), 1492, 655),
         ((331,), 1474, 612), ((314, 75, 136), 1492, 618), ((307, 224, 45), 1462, 592)]
 SINGLE = [('nook-w', (307, 128, 76), 1254, 692), ('nook-c', (314, 155, 111), 1284, 702), ('nook-e', (161, 55, 85), 1302, 703)]
+# a single stone laid a second time from the same frame, far from the first: where its left and its lowest row lie, scene px. They close two strips between the walls of the moor and the terraces
+AGAIN = [('moor-fall', 'nook-w', 2340, 1086), ('terr-fall', 'nook-c', 2226, 1520)]
 # the fall's three pictures, north to south: the lowest row a stone of each may have. No stone of a picture is under one of a picture north of it, so drawn in this order they are the fall whole
 PARTS = [('arch-fall-north', 618), ('arch-fall-middle', 658), ('arch-fall-south', 692)]
 # a stone sorts this many rows over its lowest one, so a figure whose soles touch it is drawn before it
@@ -86,6 +88,8 @@ if __name__ == '__main__':
         sheet[down:down + h, at:at + w] = g
         up = SOUTH_SORT if name == 'arch-fall-south' else SORT
         rows.append({'id': name, 'src': src, 'x': x + w // 2, 'y': low - up, 'sx': at, 'sy': down, 'w': w, 'h': h, 'fx': w // 2, 'fy': h - up, 'kind': 'props/rubble'})
+    for name, of, x, low in AGAIN:
+        one = next(r for r in rows if r['id'] == of); rows.append({**one, 'id': name, 'x': x + one['fx'], 'y': low - SORT})
     data['sheet'] = {'w': int(sheet.shape[1]), 'h': SHEET_H}; data['stones'] = rows
     Image.fromarray(sheet).save(f'{folder}/valley-v1.woods.png', optimize=True)
     json.dump(data, open(f'{folder}/valley-v1.woods.json', 'w'), separators=(',', ':'))

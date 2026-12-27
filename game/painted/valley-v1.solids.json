@@ -214,8 +214,8 @@
    "line": "moor-wall-one"
   },
   {
-   "at": [2313, 1090],
-   "line": "moor-stones-one"
+   "at": [2331, 1088],
+   "line": "moor-fall"
   },
   {
    "at": [2273, 1134],
@@ -234,8 +234,8 @@
    "line": "moor-wall-south"
   },
   {
-   "at": [2248, 1538],
-   "line": "terr-pebbles"
+   "at": [2234, 1538],
+   "line": "terr-fall"
   },
   {
    "at": [2342, 1718],

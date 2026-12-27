@@ -874,15 +874,15 @@
       "id": "moor-wall-one",
       "kind": "terrace wall",
       "height": 24,
-      "why": "The moor wall of 37,21 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
+      "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
       "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2375, 1010]]
     },
     {
-      "id": "moor-stones-one",
+      "id": "moor-fall",
       "kind": "heap",
-      "height": 10,
-      "why": "The loose stones between the two moor walls (scene x2300-2342, y1030-1078): they shut the strip behind them.",
-      "pts": [[2306, 994], [2308, 1012], [2324, 1024], [2331, 1036], [2314, 1054], [2303, 1063], [2302, 1078]]
+      "height": 20,
+      "why": "The foot of the moor wall of 37,21, the boulders piled against it and the fallen stones laid beside them down to the next wall (scene x2302-2396, y1025-1086): they shut the strip behind them.",
+      "pts": [[2306, 994], [2308, 1012], [2322, 1022], [2348, 1021], [2349, 1046], [2343, 1062], [2344, 1076]]
     },
     {
       "id": "moor-wall-two",
@@ -913,11 +913,11 @@
       "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2374, 1296], [2400, 1300], [2482, 1300]]
     },
     {
-      "id": "terr-pebbles",
+      "id": "terr-fall",
       "kind": "heap",
-      "height": 8,
-      "why": "The row of small stones across the strip between two terrace walls (scene x2240-2264, y1500-1515).",
-      "pts": [[2240, 1470], [2243, 1492], [2256, 1500], [2252, 1526]]
+      "height": 16,
+      "why": "The fallen stones laid across the strip between two terrace walls (scene x2226-2260, y1500-1520): the walls leave 25 px there.",
+      "pts": [[2238, 1476], [2236, 1490], [2230, 1501], [2231, 1512], [2236, 1526]]
     },
     {
       "id": "terr-low-east",

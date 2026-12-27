@@ -74,11 +74,13 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   };
 
   const rings = new Map<number, readonly Tile[]>();
+  const comes = new Map(named.told.map(([x, y, tx, ty]) => [key(x!, y!), [tx!, ty!] as Tile]));
   const ground: Tile[] = tiles.map(([x, y]): Tile => [x!, y!]);
   const wet = named.wet.map((t) => t.join(','));
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
-    if (land(x, y)) continue;
+    const by = comes.get(key(x, y));
+    if (land(x, y) && !by) continue;
     // the open tiles round it, in groups she walks between: the two banks of a stream are two, and the larger one is hers
     const groups: Tile[][] = [];
     for (const [dx, dy] of EIGHT) {
@@ -88,10 +90,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       for (const g of joined) groups.splice(groups.indexOf(g), 1);
       groups.push([...joined.flat(), at]);
     }
-    const beside = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y)).sort((p, q) => q.length - p.length)[0];
-    // open ground at its corners alone: the file says which of them is hers
-    const corner = named.corners.find(([cx, cy]) => cx === x && cy === y);
-    const ring = corner ? groups.find((g) => g.some((at) => same(at, [corner[2]!, corner[3]!]))) : beside;
+    const [widest] = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y)).sort((p, q) => q.length - p.length);
+    const ring = by ? groups.find((g) => g.some((at) => same(at, by))) : widest;
     if (ring) rings.set(key(x, y), ring);
   }
   // the ways in and out of each, by the tile on the other side
