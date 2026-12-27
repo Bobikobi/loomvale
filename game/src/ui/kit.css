@@ -1373,6 +1373,15 @@ body:has(.panel.dock-window) #game canvas {
     bottom: 26px;
     width: min(650px, calc(100% - 274px));
   }
+
+  /* the build is 24 px narrower than it was: the slots give it back, so a technique's name keeps its room */
+  .panel.skills .tree-slots {
+    gap: 4px;
+  }
+
+  .panel.skills .tree-slot {
+    padding-inline: 2px;
+  }
 }
 
 @media (max-width: 600px) {
