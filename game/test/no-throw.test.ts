@@ -40,5 +40,6 @@ test('someone the session really puts elsewhere is set down there at once, where
   }
   const wakes = [b.map.spawn, ...Object.values(b.pockets).map((p) => p.wake)].map(({ x, y }) => `${x},${y}`);
   expect(wakes.filter((at) => [...kept.values()].flat().includes(at)), 'she wakes there, whatever ground she fell on').toEqual([]);
+  expect([...kept.keys()].filter((at) => !ground.beside(...(at.split(',').map(Number) as [number, number]))), 'on open ground, the deck too, she always goes where she is put').toEqual([]);
   expect(moves).toBeGreaterThan(5000);
 });

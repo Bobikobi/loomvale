@@ -195,11 +195,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const leant = new Set<number>();
   /** the tiles that are no ground of the list (the deck, or the bank beside it) her box leans from, by the tile it leans over */
   const leansFrom = new Map<number, Tile[]>();
-  /** the tiles her box leans over from each, both ways */
-  const partners = new Map<number, Tile[]>();
   for (const [x, y, tx, ty] of names.lean ?? []) {
     leant.add(key(x!, y!)).add(key(tx!, ty!));
-    for (const [on, by] of [[[x!, y!], [tx!, ty!]], [[tx!, ty!], [x!, y!]]] as [Tile, Tile][]) partners.set(key(on[0], on[1]), [...(partners.get(key(on[0], on[1])) ?? []), by]);
     doors.get(key(x!, y!))?.add(key(tx!, ty!));
     doors.get(key(tx!, ty!))?.add(key(x!, y!));
     for (const [on, by] of [[[x!, y!], [tx!, ty!]], [[tx!, ty!], [x!, y!]]] as [Tile, Tile][]) if (!rings.has(key(by[0], by[1]))) leansFrom.set(key(on[0], on[1]), [...(leansFrom.get(key(on[0], on[1])) ?? []), by]);
@@ -230,7 +227,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   };
   return {
     beside: (x, y) => rings.get(key(x, y)),
-    holds: (x, y, at) => [...(rings.get(key(x, y)) ?? []), ...(partners.get(key(x, y)) ?? []).flatMap((t) => [t, ...(rings.get(key(t[0], t[1])) ?? [])])].some((t) => same(t, at)),
+    holds: (x, y, at) => [...(rings.get(key(x, y)) ?? []), ...(leansFrom.get(key(x, y)) ?? [])].some((t) => same(t, at)),
     den: (x, y) => dens.get(key(x, y)),
     open: (walk, x, y, from) => {
       const into = doors.get(key(x, y));
