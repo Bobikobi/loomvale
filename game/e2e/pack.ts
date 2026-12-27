@@ -33,8 +33,8 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-/** Row 6, raised in the page to level 4, so a jump left from it drops four levels onto (21, 6): death. */
-const DEEP: [number, number] = [22, 6];
+/** Row 11, raised in the page to level 4, so a jump left from it drops four levels onto (21, 11): death. */
+const DEEP: [number, number] = [22, 11];
 const BERRY = 'core/berry';
 const COUNT = 5;
 

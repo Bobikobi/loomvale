@@ -13,20 +13,20 @@ const { width } = b.map;
 const reached = (world: Bundle, from: Tile): Set<number> => new Set([...walkFrom(world, walkBitmap(world), from)].flatMap((d, i) => (d >= 0 ? [i] : [])));
 const wakes: Tile[] = [[b.map.spawn.x, b.map.spawn.y], ...Object.values(b.pockets).map((p): Tile => [p.wake.x, p.wake.y])];
 
-/** Empty ground between two of the trees, the oak at 1,13 and the wood's edge: a body slips in past the trunks' round feet, a rule that counts whole tiles does not. */
-const NOOK: Tile = [1, 12];
+/** Empty ground between two of the trees, the oak at 1,18 and the wood's edge: a body slips in past the trunks' round feet, a rule that counts whole tiles does not. */
+const NOOK: Tile = [1, 17];
 const shut = [...trees, NOOK];
 
 describe('the fig trees of the west glade', () => {
   it('are three, and stand in the way ready or picked', () => {
-    expect(trees).toEqual([[1, 11], [2, 12], [4, 12]]);
+    expect(trees).toEqual([[1, 16], [2, 17], [4, 17]]);
     expect(b.resources[FIG]!.solid).toBe(true);
   });
   it('shut their own three tiles and one empty nook, from every place a character wakes', () => {
     for (const from of wakes) {
       const now = reached(b, from);
       const lost = [...reached(open, from)].filter((i) => !now.has(i)).map((i) => [i % width, Math.floor(i / width)]);
-      expect(lost, `from ${from}`).toEqual([[1, 11], NOOK, [2, 12], [4, 12]]);
+      expect(lost, `from ${from}`).toEqual([[1, 16], NOOK, [2, 17], [4, 17]]);
     }
   });
   it('are each picked from open ground the player can walk to', () => {
@@ -45,12 +45,12 @@ describe('the fig trees of the west glade', () => {
   });
   it('leave the loose stone of the nook on open ground beside them, as every save had it', () => {
     const SPOT = 2;
-    expect(b.map.stones!.spots[SPOT]).toEqual({ x: 2, y: 14, kind: 'core/stone' });
-    for (const from of wakes) expect(reached(b, from).has(14 * width + 2), `from ${from}`).toBe(true);
-    const free = [[2, 13], [1, 14], [3, 14], [2, 15]].filter(([x, y]) => reached(b, wakes[0]!).has(y! * width + x!));
+    expect(b.map.stones!.spots[SPOT]).toEqual({ x: 2, y: 19, kind: 'core/stone' });
+    for (const from of wakes) expect(reached(b, from).has(19 * width + 2), `from ${from}`).toBe(true);
+    const free = [[2, 18], [1, 19], [3, 19], [2, 20]].filter(([x, y]) => reached(b, wakes[0]!).has(y! * width + x!));
     expect(free.length).toBeGreaterThanOrEqual(2);
-    // its nearest copy lies 5 tiles south, at 2,19
-    const closer = b.map.stones!.spots.filter((o, i) => i !== SPOT && o.kind === 'core/stone' && (o.x - 2) ** 2 + (o.y - 14) ** 2 < 25);
+    // its nearest copy lies 5 tiles south, at 2,24
+    const closer = b.map.stones!.spots.filter((o, i) => i !== SPOT && o.kind === 'core/stone' && (o.x - 2) ** 2 + (o.y - 19) ** 2 < 25);
     expect(closer).toEqual([]);
     const started = step(open, newState(open, 3), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
     if (!started.ok) throw new Error(started.error);
@@ -63,9 +63,9 @@ describe('the fig trees of the west glade', () => {
     };
     // untouched: it lies at its new place, and only there
     const whole = adaptState(b, started.state)!;
-    const up = lift(whole, [2, 14]);
+    const up = lift(whole, [2, 19]);
     expect(up.ok ? '' : up.error).toBe('');
-    expect(lift(whole, [1, 12]).ok).toBe(false);
+    expect(lift(whole, [1, 17]).ok).toBe(false);
     // carried away before: it does not come back, and what was carried stays in the bag
     const taken = structuredClone(started.state);
     taken.player.stones = { ...(taken.player.stones ?? { placed: {}, returns: [] }), taken: { [SPOT]: true } };
@@ -73,8 +73,8 @@ describe('the fig trees of the west glade', () => {
     const kept = adaptState(b, taken)!;
     expect(kept.player.stones!.taken[SPOT]).toBe(true);
     expect(kept.player.bag['core/stone']).toBe(1);
-    expect(lift(kept, [2, 14]).ok).toBe(false);
-    expect(lift(kept, [1, 12]).ok).toBe(false);
+    expect(lift(kept, [2, 19]).ok).toBe(false);
+    expect(lift(kept, [1, 17]).ok).toBe(false);
   });
   it('let go of a character saved on one of those tiles when it was open ground', () => {
     const started = step(open, newState(open, 3), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);

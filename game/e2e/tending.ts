@@ -28,25 +28,25 @@ const TYPES: Record<string, string> = {
 
 const QUEST = 'core/the-long-night';
 const LOG = 'core/log';
-/** The painted valley's east meadow: BUILD stands 15 tiles out of the town square, open wild ground on level 0 with its fire's ring watched by no wolf; STAND is east of it. (32,9) of the older map is a solid bank on the V1 valley, and row 9 climbs to level 1 at x 36. */
-const BUILD = [33, 11];
-const STAND = [34, 11];
+/** The painted valley's east meadow: BUILD stands 15 tiles out of the town square, open wild ground on level 0 with its fire's ring watched by no wolf; STAND is east of it. (32,9) of the older map is a solid bank on the V1 valley, and row 14 climbs to level 1 at x 36. */
+const BUILD = [33, 16];
+const STAND = [34, 16];
 /**
  * Tiles to stand on, each facing a tile inside the bank wolf's watch that holds a fire (open, wild, in no slot, no node on it: the
- * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,18). Build a fire comes after every other thing within
+ * kernel flow's own test, game/test/tending-flow.test.ts, finds the first, 16,23). Build a fire comes after every other thing within
  * a step (world.ts target), and a slot's nodes grow where they like inside it, so the first stand whose button reads Build a fire is
- * taken (GPU run of 28.11: from 15,18 a wild herb took A, from 16,17 a fallen log did).
+ * taken (GPU run of 28.11: from 15,23 a wild herb took A, from 16,22 a fallen log did).
  */
 const WOLF_STANDS: { at: [number, number]; facing: string }[] = [
-  { at: [16, 17], facing: 'down' },
-  { at: [14, 26], facing: 'up' },
-  { at: [15, 27], facing: 'up' },
-  { at: [16, 27], facing: 'up' },
-  { at: [7, 27], facing: 'right' },
-  { at: [13, 23], facing: 'right' },
+  { at: [16, 22], facing: 'down' },
+  { at: [14, 31], facing: 'up' },
+  { at: [15, 32], facing: 'up' },
+  { at: [16, 32], facing: 'up' },
+  { at: [7, 32], facing: 'right' },
+  { at: [13, 28], facing: 'right' },
 ];
 /** Out of the fire's light, east along the same row. */
-const OUTSIDE = [35, 11];
+const OUTSIDE = [35, 16];
 const WARNING = 'is burning low';
 
 function serve(): Promise<{ server: Server; url: string }> {

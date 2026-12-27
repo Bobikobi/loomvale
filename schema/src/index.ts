@@ -3206,6 +3206,25 @@ export const MapBody = Type.Object(
         },
       ),
     ),
+    moved_people: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            npc: { ...Id, description: 'The id of the character, e.g. "core/trader".' },
+            x: Int(0, 1023),
+            y: Int(0, 1023),
+            door: Type.Optional(Type.Tuple([Int(0, 1023), Int(0, 1023)], { description: 'The tile the door of their home stood on then, when it moved too.' })),
+            last_content: Type.String({ minLength: 1, maxLength: 40, description: 'The last release whose map had the character on this tile, e.g. "0.1.22". Display only: the kernel never reads it.' }),
+          },
+          { additionalProperties: false },
+        ),
+        {
+          maxItems: 100,
+          description:
+            'Tiles a character stood on before they moved, and the door of their home: a logged step made beside one of them (a trade, a dish, a task taken or handed in, a bed, a search at the door) is played again as it was, so an opening or an account that met them there still replays. A live one there is refused as too far away. A character who moves twice has a row for each tile.',
+        },
+      ),
+    ),
     moved_stones: Type.Optional(
       Type.Array(
         Type.Object(

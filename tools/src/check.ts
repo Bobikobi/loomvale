@@ -13,6 +13,7 @@ import {
   attrBonusMax,
   computeValues,
   huntGoods,
+  areaKey,
   idiv,
   itemCategory,
   makeWalkable,
@@ -964,7 +965,7 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
     if (!walkable(spot.x, spot.y, { restored: [], camp: [] }) || tagAt(b.map, spot.x, spot.y) === 'water') err(mapFile, where, `(${key}) is not ground a foot stands on: a stone lies where it can be lifted`);
     if (seen.has(key)) err(mapFile, where, `two stones lie at ${key}: one spot a tile`);
     seen.add(key);
-    const area = `${idiv(spot.x, c.area_tiles)},${idiv(spot.y, c.area_tiles)}`;
+    const area = areaKey(b, spot.x, spot.y);
     perArea[area] = (perArea[area] ?? 0) + 1;
   });
   for (const [area, n] of Object.entries(perArea).sort(([x], [y]) => (x < y ? -1 : 1))) {
