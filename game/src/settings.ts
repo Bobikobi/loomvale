@@ -46,9 +46,9 @@ export interface Effective {
   frameCap: 0 | 30 | 60 | 120;
 }
 
-/** Auto gives a cap of 120 only above this refresh in Hz... */
-export const HIGH_REFRESH_HZ = 100;
-/** ...and only when the p95 frame time in ms is under this, which leaves room in an 8.3 ms frame. */
+/** A phone's screen above this refresh in Hz is tried at its own rate under Auto (screen-rate.ts)... */
+export const TRIAL_ABOVE_HZ = 65;
+/** ...where the p95 of a frame's own work in ms is under this, which leaves room in a fast screen's frame. */
 export const HIGH_P95_MS = 6;
 /** Frames the world is watched before Auto may change the cap. */
 export const SETTLE_FRAMES = 120;
@@ -120,8 +120,8 @@ function qualityOfTier(tier: Device['tier']): Effective['quality'] {
 function autoCap(d: Device): Effective['frameCap'] {
   // a computer or laptop is never held back; Auto never resolves to 30 anywhere (owner 16.12, 18.12)
   if (!d.phone) return 0;
-  if (d.tier === 'high' && d.refreshHz > HIGH_REFRESH_HZ && d.p95 > 0 && d.p95 < HIGH_P95_MS) return 120;
-  return 60;
+  // a fast screen that held its own rate on trial gets it (0); never a rate that does not divide the screen's
+  return d.fast ? 0 : 60;
 }
 
 /** The preset and cap in force: a chosen value stands (a cap is bounded by the screen), Auto resolves from the device. */

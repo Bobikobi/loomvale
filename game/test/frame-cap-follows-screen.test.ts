@@ -4,8 +4,8 @@
  * Two things are checked, both without a browser:
  *   1. The cap the game resolves (settings.ts `resolve`) over a matrix of devices and every setting the player's window offers (Auto, 30, 60, 120, max):
  *      a computer or laptop under Auto or max has no cap at all, so the screen's own rate (60, 90, 120, 144, 165, 240 Hz) is the limit; a cap the player
- *      chose is the one he gets (a 120 on a 120 Hz or faster screen is 120, never 60); the one place Auto holds a screen at 60 is a phone that is not a
- *      fast high-tier one (battery), and it is named here so that a new path cannot join it unseen.
+ *      chose is the one he gets (a 120 on a 120 Hz or faster screen is 120, never 60); the one place Auto holds a screen at 60 is a phone whose
+ *      fast screen has not held its own rate on trial (screen-rate.ts; battery), and it is named here so that a new path cannot join it unseen.
  *   2. The places in the source that can limit the loop: `setFPSLimit` is called in one place only (perf.ts `applyCap`, fed by `resolve`), the Phaser
  *      config carries no `fps` block, and the `|| 60` fallback of game.ts only picks the frame time the load check judges against: it limits nothing.
  */
@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve as resolvePath } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Device, Tier } from '../src/device';
-import { HIGH_P95_MS, HIGH_REFRESH_HZ, resolve, type FrameCap, type Settings } from '../src/settings';
+import { HIGH_P95_MS, resolve, type FrameCap, type Settings } from '../src/settings';
 
 const TIERS: readonly Tier[] = ['low', 'mid', 'high'];
 /** What a screen reads as: 0 is "not measured yet" (the first second of a session), the rest the rates a screen has, measured or not rounded to a step. */
@@ -56,15 +56,11 @@ describe('a cap the player chose is the cap he gets', () => {
 });
 
 describe('the phone: the one place Auto holds a fast screen at 60', () => {
-  it('a high-tier phone on a screen above the line with room in its frame is let up to 120', () => {
-    expect(HIGH_REFRESH_HZ).toBeLessThan(120);
-    for (const refreshHz of REFRESH.filter((r) => r >= 120)) expect(resolve(setting('auto'), device({ tier: 'high', phone: true, refreshHz, p95: HIGH_P95_MS - 0.1 })).frameCap).toBe(120);
+  it('a phone whose screen held its own rate on trial has no cap, never 120', () => {
+    for (const d of devices(true)) expect(resolve(setting('auto'), { ...d, fast: true }).frameCap, `${d.tier} phone at ${d.refreshHz} Hz`).toBe(0);
   });
-  it('every other phone is held at 60 under Auto, and under nothing else', () => {
-    for (const d of devices(true)) {
-      const letUp = d.tier === 'high' && d.refreshHz > HIGH_REFRESH_HZ && d.p95 > 0 && d.p95 < HIGH_P95_MS;
-      expect(resolve(setting('auto'), d).frameCap, `${d.tier} phone at ${d.refreshHz} Hz, p95 ${d.p95}`).toBe(letUp ? 120 : 60);
-    }
+  it('every other phone is held at 60 under Auto, whatever the time between its frames reads', () => {
+    for (const d of devices(true)) expect(resolve(setting('auto'), d).frameCap, `${d.tier} phone at ${d.refreshHz} Hz, p95 ${d.p95}`).toBe(60);
   });
   it('max on a phone is no cap, whatever the tier', () => {
     for (const d of devices(true)) expect(resolve(setting('max'), d).frameCap).toBe(0);

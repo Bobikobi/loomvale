@@ -9,8 +9,8 @@ const mem = (): { store: Record<string, string>; getItem(k: string): string | nu
 };
 
 describe('resolve, Auto', () => {
-  it('high tier on a fast 120 Hz screen gives high and 120', () => {
-    expect(resolve(AUTO_SETTINGS, dev('high', 120, 4))).toEqual({ quality: 'high', frameCap: 120 });
+  it('high tier on a fast screen that held its rate gives high and no cap', () => {
+    expect(resolve(AUTO_SETTINGS, { ...dev('high', 120, 4), fast: true })).toEqual({ quality: 'high', frameCap: 0 });
   });
   it('high tier stays at 60 when the screen is 60, or the frames are slow, or not measured yet', () => {
     expect(resolve(AUTO_SETTINGS, dev('high', 60, 4)).frameCap).toBe(60);
