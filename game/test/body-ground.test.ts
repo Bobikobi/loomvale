@@ -173,6 +173,23 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(far).toEqual([]);
   });
 
+  test('nothing a player uses lies in the yard of the hut by the lake, and what lies round it is stood at as before', () => {
+    // its four tiles were shut until 27.12 (v0.1.22): the door, the table and the lamp are drawn there and nothing of the map stands there
+    const YARD = [[2, 20], [3, 20], [2, 21], [3, 21]] as const;
+    type Thing = { x: number; y: number; w?: number; h?: number; id?: string; kind?: string };
+    const m = b.map as unknown as { props: Thing[]; slots: Thing[]; stones: { spots: Thing[] }; creatures: { spots: Thing[] }; spawn: Thing };
+    const things = [...m.props, ...m.slots, ...m.stones.spots, ...m.creatures.spots, m.spawn];
+    const name = (t: Thing): string => `${t.id ?? t.kind ?? 'spawn'} ${t.x},${t.y}`;
+    const on = (t: Thing, x: number, y: number): boolean => x >= t.x && x < t.x + (t.w ?? 1) && y >= t.y && y < t.y + (t.h ?? 1);
+    expect(things.filter((t) => YARD.some(([x, y]) => on(t, x, y))).map(name)).toEqual([]);
+    for (const [x, y] of YARD) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+    const round = things.filter((t) => t.x >= 1 && t.x <= 5 && t.y >= 19 && t.y <= 22 && walkable(t.x, t.y, whole.player));
+    expect(round.length).toBeGreaterThan(2);
+    const open: Open = (x, y, from) => ground.open(landOf(whole), x, y, from);
+    const stood = (t: Thing): boolean => Array.from({ length: 256 }, (_, i) => boxFree(t.x * 64 + 2 + 4 * (i % 16), t.y * 64 + 2 + 4 * Math.floor(i / 16), open, lines)).some(Boolean);
+    expect(round.filter((t) => !stood(t)).map(name)).toEqual([]);
+  });
+
   test('is not entered from the bridge, and the water that touches the bridge is as shut as it was', () => {
     const land = landOf(whole);
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
