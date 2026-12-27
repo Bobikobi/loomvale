@@ -93,6 +93,14 @@ export function restBeside(scale: number): number {
 }
 
 /**
+ * The row a drawn wolf stands on, world units: a whole one on its way, and one art pixel's grid (a quarter) once it is beside the figure on the row of
+ * their soles. A whole unit there would put it over them or under them by where they happen to stand (prop-depth.ts FEET_TIE is a quarter).
+ */
+export function standRow(y: number, beside: boolean): number {
+  return beside ? Math.round(y * 4) / 4 : Math.round(y);
+}
+
+/**
  * The landing puff starts at this frame of the `landing-dust` sheet: its first three are low and flat, and with the ground line along the
  * pivot row (cut off below) they read as a stick under the paws. From here it is rounded clumps that rise and thin.
  */
