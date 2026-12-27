@@ -6559,7 +6559,7 @@ export class WorldScene extends Phaser.Scene {
     if (caster) caster.lift = lift - art.sunk;
     if (airborne(frame)) offTheGround.add(h.spr);
     else offTheGround.delete(h.spr);
-    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);
+    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now, y);
     // the walk goes by the ground covered, so the paws hold it at the hunt's pace, the circle's and the backing off
     const step = verb === 'walk' && !leap && !crouch ? PLANTED_STEP[h.creature] : undefined;
     art.stride = step ? strideOn(art.stride, [x, y], now, step, baseOf(h.spr)) : undefined;
@@ -6572,9 +6572,11 @@ export class WorldScene extends Phaser.Scene {
   /**
    * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
    * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
-   * almost straight, and a streak there stands up over it.
+   * almost straight, and a streak there stands up over it. The layer lies over the trees, as the eye's point does, so a stretch of it behind a crown, a wall or a body is left out
+   * by the question the eye asks (`standsOver`), from the wolf's own row (`row`), at the places it is drawn at. Points under an art px apart share an answer, so the asks go by the
+   * streak's length and not by the screen's rate: under ten a frame, while the leap lasts.
    */
-  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
+  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number, row: number): void {
     const art = h.art;
     if (!art) return;
     const trail = (art.trail ??= []);
@@ -6587,9 +6589,21 @@ export class WorldScene extends Phaser.Scene {
     while (trail.length > 0 && now - trail[0]!.t > TRAIL_MS) trail.shift();
     this.trailGfx ??= this.add.graphics().setDepth(DEPTH.glow + 0.25).setBlendMode(Phaser.BlendModes.ADD);
     const drawn = trailShape(trail);
+    const painted = app.painted?.baseMode && drawn.length > 1 ? app.painted : undefined;
+    let asked: { x: number; y: number } | undefined;
+    let answer = false;
+    const covered = (p: { x: number; y: number }): boolean => {
+      if (!painted || (asked && Math.hypot(p.x - asked.x, p.y - asked.y) < T / ART_PX)) return answer;
+      asked = p;
+      return (answer = painted.standsOver(p.x, p.y, row, true));
+    };
+    let before = drawn[0] !== undefined && covered(drawn[0]);
     for (let i = 1; i < drawn.length; i++) {
       const a = drawn[i - 1]!;
       const b = drawn[i]!;
+      const behind = before;
+      before = covered(b);
+      if (behind || before) continue;
       const age = (now - b.t) / TRAIL_MS;
       this.trailGfx.lineStyle(0.4, WOLF_EYES.red, 0.85 * (1 - age));
       this.trailGfx.lineBetween(a.x, a.y, b.x, b.y);
@@ -8059,7 +8073,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * B held (the key or the phone's B button, DECISIONS 2026-11-22): the charged throw begins. A large stone over the head
+   * B held (X, Backspace or the phone's B button, DECISIONS 2026-11-22): the charged throw begins. A large stone over the head
    * goes first, else a small one from the bag; the aim line grows with the power while the press is held. The aim starts the
    * way the figure faces; a drag (phone) or the mouse (desktop) moves it. With no stone in hand it says so.
    */
@@ -8139,6 +8153,15 @@ export class WorldScene extends Phaser.Scene {
   throwRelease(): void {
     this.kept.release('b', this.time.now);
     this.releaseCharge('key');
+  }
+
+  /** Esc while a throw is aimed, or waits for her hands: no stone leaves. True when there was a throw to take back. */
+  throwCancel(): boolean {
+    const waited = this.kept.dropThrow();
+    if (!this.charge) return waited;
+    this.charge = undefined;
+    this.aimLineGfx?.setVisible(false);
+    return true;
   }
 
   /** The charge `source` ended: the throw leaves at the power reached (full when the hold limit sent it). */

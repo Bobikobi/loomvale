@@ -398,11 +398,13 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (d.creator !== handle) err(f, 'creator', `files under content/extensions/${handle}/ must have creator "${handle}"`);
       if ((CORE_ONLY_TYPES as readonly string[]).includes(d.type)) err(f, 'type', `"${d.type}" files are part of the core and cannot be extensions`);
     } else if (top === 'kit') {
-      if (d.type !== 'kit') err(f, 'type', 'content/kit holds kit files only');
+      if (d.type !== 'kit' && d.type !== 'sounds') err(f, 'type', 'content/kit holds kit and sounds files only');
+      if (d.type === 'sounds' && d.creator !== f.rel.split('/')[1]) err(f, 'creator', `the sounds file under content/kit/${f.rel.split('/')[1]}/ must have creator "${f.rel.split('/')[1]}"`);
     } else {
       err(f, '', 'content files go under content/core, content/extensions/<your handle>/ or content/kit');
     }
     if (d.type === 'kit' && top !== 'kit') err(f, 'type', 'kit files go under content/kit/<creator>/');
+    if (d.type === 'sounds' && top !== 'kit') err(f, 'type', 'sounds files go under content/kit/<creator>/');
     if (!d.id.startsWith(`${d.creator}/`)) err(f, 'id', `ids start with your creator handle: "${d.creator}/..."`);
     if (origin[d.id]) err(f, 'id', `"${d.id}" is already used by ${origin[d.id]}`);
     origin[d.id] = file;
@@ -417,7 +419,7 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       if (classes[c.id]) err(f, `classes.${i}.id`, `class "${c.id}" is already defined in ${classes[c.id]!.file}`);
       classes[c.id] = { ...c, creator: d.creator, file };
     }
-    if (d.type !== 'creator') credits.push({ id: d.id, type: d.type, title: d.title, creator: d.creator, file, ai_tools: d.ai_tools ?? [] });
+    if (d.type !== 'creator' && d.type !== 'sounds') credits.push({ id: d.id, type: d.type, title: d.title, creator: d.creator, file, ai_tools: d.ai_tools ?? [] });
 
     // a treasure file is a dig spot or a searchable, never both and never neither
     if (d.type === 'treasure' && (d.dig === undefined) === (d.search === undefined)) {
@@ -447,6 +449,8 @@ export function assemble(files: Loaded[], board: Record<string, BoardEntry> = {}
       for (const p of chunkProblems((d as unknown as ChunkFile).chunk)) err(f, p.where, p.message);
     } else if (d.type === 'story') {
       // a story is the generator's input (tools/src/gen); the chunks it writes are the content, the story itself is not in the bundle
+    } else if (d.type === 'sounds') {
+      // what each drawn kind sounds like is read by `pnpm check` alone (tools/src/sound); the game does not load it
     } else if (d.type === 'kit') {
       kitFiles[d.id] = toRepoPath(f.abs);
       kits[d.id] = {

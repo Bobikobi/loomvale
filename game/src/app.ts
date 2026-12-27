@@ -31,6 +31,8 @@ export interface WorldView {
   throwPress?(): void;
   /** B released: the charged throw leaves at the power reached */
   throwRelease?(): void;
+  /** Esc while a throw is aimed or waits: it is taken back and the stone stays; true when there was one */
+  throwCancel?(): boolean;
   /** the phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved */
   throwDrag?(dx: number, dy: number): void;
   signText(slotId: string): SignInfo;

@@ -45,13 +45,15 @@ const RECIPES_ADDED_SINCE = new Set([
   'core/tan-roe-leather',
   'ceosisrael/wayfarers-scarf',
 ]);
+/** Whose recipes the hashes were recorded with: a later creator's recipe is left out, like the ids above. */
+const RECORDED_CREATORS = ['core/', 'ceosisrael/'];
 function developWorld(world: FightWorld): FightWorld {
   const old = structuredClone(world);
   for (const player of Object.values(old.players)) {
     player.state.kernel = RECORDED_KERNEL;
     player.state.content = RECORDED_CONTENT;
     // The arena starts with every start-known recipe, including those behind the open combat gate.
-    player.state.player.recipes = player.state.player.recipes.filter((id) => !RECIPES_ADDED_SINCE.has(id));
+    player.state.player.recipes = player.state.player.recipes.filter((id) => !RECIPES_ADDED_SINCE.has(id) && RECORDED_CREATORS.some((c) => id.startsWith(c)));
     // the day's tally (#806) did not exist when the hashes were recorded
     delete player.state.player.day;
     // nor did the pack a fall leaves (kernel 0.43); the bag it left is the recorded one
