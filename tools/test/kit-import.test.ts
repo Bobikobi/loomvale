@@ -8,7 +8,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, test } from 'vitest';
 
 import { speckProblem } from '../src/check.js';
-import { importSprite, paletteColourAt } from '../src/kit/import.js';
+import { importSprite, nearestPaletteIndex, paletteColourAt } from '../src/kit/import.js';
 import { CORE_PALETTE, hexToRgb, paletteWithRamps } from '../src/kit/palette.js';
 
 type Pixel = readonly [number, number, number] | null;
@@ -228,6 +228,34 @@ function enlarge(image: PNG, by: number): PNG {
 
 const own = { width: 64, height: 64, palette: CORE_PALETTE };
 
+/**
+ * The drawing of 27.12, as it was: a slanted pipe 46 px across, each pixel one of five browns (none a palette colour), two dark
+ * marks. The importer of that day made 8x9 pixels in 2 colours of it, and 46x46 in 5 colours of the same drawing enlarged 8 times.
+ */
+const SHADES_2712 = '2130040240410033010430401404430104123140424104412040404134323432211104243232400431213300442224343002' +
+  '3002432320321403012113330133421342323110111103412201342442144034333303301013102400041402400143122423' +
+  '0033332010223140142140420242121444214113114320023214232201013121344032003131320333011101431443214410' +
+  '0041311021241422431023443414144031401113404024443040112004340032444412344341424131303320130120121213' +
+  '1033111343231220202433032442400100220121323144';
+
+function drawing2712(): PNG {
+  const image = new PNG({ width: 64, height: 64 });
+  image.data.fill(0);
+  const browns = [[196, 160, 96], [176, 138, 80], [140, 100, 60], [216, 184, 120], [110, 78, 50]];
+  let next = 0;
+  for (let y = 0; y < 64; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      const across = Math.abs(x + y - 63);
+      const along = x - y;
+      if (across > 5 || along < -40 || along > 40) continue;
+      let color = browns[Number(SHADES_2712[next++])] ?? [0, 0, 0];
+      if (((along >= -12 && along < -7) || (along >= 6 && along < 11)) && across <= 1) color = [27, 27, 46];
+      image.data.set([...color, 255], (y * 64 + x) * 4);
+    }
+  }
+  return image;
+}
+
 describe('a picture already on the grid (a drawing made at its own size was destroyed, 27.12)', () => {
   test('comes in pixel for pixel, a spark of 4 pixels too, and says what it took it for', () => {
     const drawing = handDrawing();
@@ -236,6 +264,19 @@ describe('a picture already on the grid (a drawing made at its own size was dest
     expect(decodedPixels(decode(result.png))).toEqual(decodedPixels(drawing));
     expect(result.grid).toBe(1);
     expect(result.note).toContain('--blocks=');
+  });
+
+  test('the drawing that was lost comes in whole, and enlarged 8 times as it did before', () => {
+    const drawing = drawing2712();
+    const palette = CORE_PALETTE.map(hexToRgb);
+    const snapped = decodedPixels(drawing).map((p) => (p === null ? null : palette[nearestPaletteIndex(p[0], p[1], p[2], palette)]));
+
+    const whole = importSprite(PNG.sync.write(drawing), own);
+    expect(decodedPixels(decode(whole.png))).toEqual(snapped);
+    expect([whole.grid, whole.logical, whole.colors]).toEqual([1, [46, 46], 5]);
+
+    const large = importSprite(PNG.sync.write(enlarge(drawing, 8)), own);
+    expect([large.grid, large.logical, large.colors]).toEqual([8, [46, 46], 5]);
   });
 
   test('on a plain background loses the background and nothing else', () => {
