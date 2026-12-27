@@ -7,8 +7,11 @@ import { describe, expect, test } from 'vitest';
 import { spendWalk } from '../../server/src/api';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
+import blocks from '../painted/valley-v1.blocks.json';
 import named from '../src/body-ground.json';
 import { planFlight } from '../src/flight';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { type Disc, type Open, Walker } from '../src/walking';
 
@@ -21,12 +24,16 @@ const down = started.state;
 const whole = { ...down, player: { ...down.player, restored: ['core/old-bridge'] } };
 const landOf = (view: typeof down): Open => (x, y) => walkable(x, y, view.player);
 const all = Array.from({ length: b.map.width * b.map.height }, (_, i): [number, number] => [i % b.map.width, Math.floor(i / b.map.width)]);
+/** the drawn lines of the land as they stand with the bridge mended */
+const lines = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks as unknown as BlocksFile, whole.player.restored));
+const cuts: readonly (readonly number[])[] = named.cut;
+const isCut = (tx: number, ty: number): boolean => cuts.some(([x, y]) => x === tx && y === ty);
 const taken = all.filter(([x, y]) => ground.beside(x, y));
 const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
 
 describe('the ground her body walks on that the map calls shut', () => {
   test('is water by the map or a tile named for it, shut to the kernel, with open tiles beside it on one side of what is drawn', () => {
-    const names = [...named.tiles, ...named.cut].map((t) => t.join(','));
+    const names = [...named.tiles, ...cuts].map((t) => t.join(','));
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((t) => !taken.some((at) => at.join(',') === t)), 'a named tile that is open or has no open tile at its side: take it off').toEqual([]);
     expect(taken.length).toBeGreaterThan(names.length + 25);
@@ -60,22 +67,29 @@ describe('the ground her body walks on that the map calls shut', () => {
     let seed = 7;
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
     let told = 0;
-    for (const [tx, ty] of taken) {
+    // from the tile itself with nothing drawn to hold her, the cut tiles shut; and to each cut tile from the open tiles at its sides, held by the land's drawn lines
+    const from = taken.flatMap(([tx, ty]) => {
+      const ring = ground.beside(tx, ty)!;
+      if (!isCut(tx, ty)) return [{ at: [tx, ty] as const, pos: ring[0]!, held: undefined }];
+      return ring.filter(([x, y]) => x === tx || y === ty).map((t) => ({ at: t, pos: t, held: lines }));
+    });
+    for (const { at: [tx, ty], pos: first, held } of from) {
+      const way: Open = held ? open : (x, y, at) => !isCut(x, y) && open(x, y, at);
       const w = new Walker();
       [w.x, w.y] = [tx * 64 + 32, ty * 64 + 32];
-      let pos = ground.beside(tx, ty)![0]!;
+      let pos = first;
       // the server's own count of a walk's time, from a full purse as after a stand
       let [tick, movedAt] = [0, 0];
       let purse: NonNullable<ReturnType<typeof spendWalk>> = { at: 0, creditMs: b.params.move_reach_max * LIGHT_STEP_MS, leg: null };
       for (let leg = 0; leg < 60; leg++) {
         const [dx, dy] = AROUND[roll(AROUND.length)]!;
         for (let f = 0; f < 24; f++) {
-          const from = w.tile();
+          const was = w.tile();
           tick += 1000 / 60;
-          const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, open);
+          const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, way, held);
           const on = w.tile();
           // the scene's own rule (world.ts): off this ground each tile entered is told as it is
-          const tiles = [from, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
+          const tiles = [was, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
           for (const to of tiles) {
             expect(walkDistance(b, down, [...pos], [...to], 2), `body at ${w.x.toFixed(0)},${w.y.toFixed(0)}: told ${pos} then ${to}`).toBeDefined();
             const at = Math.round(tick);
