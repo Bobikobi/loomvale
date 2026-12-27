@@ -88,7 +88,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       for (const g of joined) groups.splice(groups.indexOf(g), 1);
       groups.push([...joined.flat(), at]);
     }
-    const [ring] = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y)).sort((p, q) => q.length - p.length);
+    const beside = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y)).sort((p, q) => q.length - p.length)[0];
+    // open ground at its corners alone: the file says which of them is hers
+    const corner = named.corners.find(([cx, cy]) => cx === x && cy === y);
+    const ring = corner ? groups.find((g) => g.some((at) => same(at, [corner[2]!, corner[3]!]))) : beside;
     if (ring) rings.set(key(x, y), ring);
   }
   // the ways in and out of each, by the tile on the other side

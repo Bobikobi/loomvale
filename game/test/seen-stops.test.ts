@@ -52,6 +52,8 @@ const PAINTED_IN: readonly string[] = [
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
+  'ruin-stub-east', 'ruin-north-break', 'boulder-fall-south', 'moor-wall-one', 'moor-stones-one', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-south',
+  'terr-pebbles', 'terr-low-east', 'hut-walls', 'yard-hut-walls', 'yard-rock-back', 'west-hut-walls', 'west-hut-stones', 'west-hut-lamp',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -68,9 +70,7 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
   'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
-  'stones of the ruins, painted into the ground (25,18: the hall\'s heap, closed all round); 25,14 is ruled shut (DECISIONS 2026-12-27)': ['19,13', '23,13', '24,13', '20,14', '22,14', '25,14', '21,15', '24,15', '25,18', '29,18', '27,27', '18,32'],
-  'walls of the moor and the terraces, painted into the ground: open, 35,24, 36,30 and 37,30 lead to ground behind them that nothing else reaches': ['37,21', '36,22', '35,23', '35,24', '38,25', '36,29', '36,30', '37,30', '38,31', '38,32'],
-  'a hut, its yard or a fence, painted into the ground (31,17: the scarecrow\'s, closed all round); 31,23 is ruled shut (DECISIONS 2026-12-27)': ['32,14', '3,20', '2,21', '31,17', '32,21', '31,22', '32,22', '31,23'],
+  'the fallen stones under the broken arch: the tiles open with its quarrying (#2159)': ['23,13', '24,13'],
   'a den whose wolf is drawn at night alone: the kernel keeps its tile shut by day as well': ['14,21', '15,25'],
   'a crown of the grove stands over it, one place of the walk is past the bar': ['16,25'],
 };

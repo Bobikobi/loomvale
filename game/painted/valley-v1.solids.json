@@ -196,6 +196,74 @@
   {
    "at": [2225, 1100],
    "line": "moor-wall-north"
+  },
+  {
+   "at": [1800, 858],
+   "line": "ruin-stub-east"
+  },
+  {
+   "at": [1697, 1424],
+   "line": "ruin-north-break"
+  },
+  {
+   "at": [1144, 1739],
+   "line": "boulder-fall-south"
+  },
+  {
+   "at": [2335, 1022],
+   "line": "moor-wall-one"
+  },
+  {
+   "at": [2313, 1090],
+   "line": "moor-stones-one"
+  },
+  {
+   "at": [2273, 1134],
+   "line": "moor-wall-two"
+  },
+  {
+   "at": [2288, 1090],
+   "line": "moor-wall-two-top"
+  },
+  {
+   "at": [2196, 1255],
+   "line": "moor-wall-mid"
+  },
+  {
+   "at": [2389, 1312],
+   "line": "moor-wall-south"
+  },
+  {
+   "at": [2248, 1538],
+   "line": "terr-pebbles"
+  },
+  {
+   "at": [2342, 1718],
+   "line": "terr-low-east"
+  },
+  {
+   "at": [2019, 623],
+   "line": "hut-walls"
+  },
+  {
+   "at": [1983, 1148],
+   "line": "yard-hut-walls"
+  },
+  {
+   "at": [1965, 1189],
+   "line": "yard-rock-back"
+  },
+  {
+   "at": [119, 1034],
+   "line": "west-hut-walls"
+  },
+  {
+   "at": [92, 1048],
+   "line": "west-hut-stones"
+  },
+  {
+   "at": [183, 1028],
+   "line": "west-hut-lamp"
   }
  ],
  "pieces": {
