@@ -29,7 +29,7 @@ export interface ThunderTake {
 
 /** Every take the owner has approved. A new one is one more row here, its file (an mp3: every browser decodes it), and its line in `sounds/LICENSE.txt` and in the credits. */
 export const THUNDER_TAKES: readonly ThunderTake[] = [
-  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.61, clear: 2, lead: 1.3 },
+  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.61, clear: 4, lead: 1.3 },
   { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.8 },
   { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1.05, clear: 2 },
   // too short a clap for a nearest strike

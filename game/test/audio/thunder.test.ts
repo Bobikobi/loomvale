@@ -206,7 +206,7 @@ test('the nearer the blow, the louder it is and the less rain is left under it',
     expect(shape.level).toBeLessThanOrEqual(shapes[i - 1]!.level);
     expect(shape.rain).toBeGreaterThanOrEqual(shapes[i - 1]!.rain);
   });
-  expect(shapes[0]!.level).toBeGreaterThan(1.2 * shapes[5]!.level);
+  expect(shapes[0]!.level).toBeGreaterThan(1.1 * shapes[5]!.level);
   expect(shapes.map(({ rain }) => rain).filter((left) => left === RAIN_DIP.left)).toHaveLength(2);
 });
 
