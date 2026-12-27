@@ -83,7 +83,7 @@ function ownPlaces(tile: Tile): { own: Place[]; down: string[] } {
 }
 
 test('the valley has nine open tiles a wall runs through', () => {
-  expect(cut.map(String).sort()).toEqual(['0']);
+  expect(cut.map(String).sort()).toEqual(['24,27', '26,27', '36,11', '36,12', '36,13', '36,14', '37,14', '37,8', '38,15']);
 });
 
 describe.each(cut)('the open tile %i,%i', (x, y) => {

@@ -29,11 +29,10 @@ const own = (t: Tile): Place => [(t[0] + 0.5) * ART_PX, isCut(t) ? t[1] * ART_PX
 /** Every place on a grid round the wall, walked the eight ways and jumped from: what goes over the wall, and where a body walks on no way. */
 function round(land: ReturnType<typeof valleyLand>, x0: number, x1: number) {
   const [crossed, caught]: [string[], string[]] = [[], []];
-  let [places, onTile, landings, climbed] = [0, 0, 0, 0];
+  let [places, landings, climbed] = [0, 0, 0];
   for (let x = x0; x < x1; x += 8) for (let y = Y0; y < Y1; y += 8) {
     if (!land.free(x, y)) continue;
     places++;
-    if (tileAt(x, y).join() === '37,14') onTile++;
     let walks = false;
     for (const way of WAYS) {
       const path = land.held(x, y, way, 30);
@@ -51,18 +50,29 @@ function round(land: ReturnType<typeof valleyLand>, x0: number, x1: number) {
       else if (levels) climbed++;
     }
   }
-  return { places, onTile, landings, climbed, crossed, caught };
+  return { places, landings, climbed, crossed, caught };
 }
 
 const today = valleyLand();
 
 test.each(STRIPS)('round the front wall, %i to %i: nobody is caught, no walk crosses the wall, and a jump comes down on its own tile\'s side', (x0, x1) => {
   const now = round(today, x0, x1);
-  console.log(`${now.places} places, ${now.onTile} of them on 37,14, ${now.landings} landings, ${now.climbed} of them up or down a level`);
+  console.log(`${now.places} places, ${now.landings} landings, ${now.climbed} of them up or down a level`);
   expect(now.crossed.slice(0, 12), `${now.crossed.length} crossings`).toEqual([]);
   expect(now.caught).toEqual([]);
   expect(now.landings).toBeGreaterThan(300);
-  if (x0 < 37 * ART_PX && x1 > 37.5 * ART_PX - 1) expect(now.onTile, 'the tile the wall runs through is stood on').toBeGreaterThan(0);
+});
+
+test('37,14, the tile the wall runs through, is stood on below the wall and on the ledge above it, and a held key leads away from every place there', () => {
+  const [above, below]: [Place[], Place[]] = [[], []];
+  for (let x = 37 * ART_PX + 2; x < 38 * ART_PX; x += 4) for (let y = 14 * ART_PX + 1; y < 15 * ART_PX; y += 2) if (today.free(x, y)) (over([x, y], own([37, 14])) ? below : above).push([x, y]);
+  console.log(`${below.length} places below the wall, ${above.length} above it`);
+  expect(below.length).toBeGreaterThan(0);
+  expect(above.length).toBeGreaterThan(0);
+  const away = ([x, y]: Place, far: number): boolean => WAYS.some((way) => { const [ex, ey] = today.held(x, y, way, 30).at(-1)!; return Math.hypot(ex - x, ey - y) > far; });
+  // on the ledge the jump leads away as well (two-heights.test.ts)
+  expect(below.filter((at) => !away(at, 48))).toEqual([]);
+  expect(above.filter((at) => !away(at, 24))).toEqual([]);
 });
 
 test('with the wall\'s line off the land she goes through it: the case can fail', () => {
