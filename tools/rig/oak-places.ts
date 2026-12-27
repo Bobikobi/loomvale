@@ -45,25 +45,12 @@ try {
     const clip = { x: Math.max(0, Math.min(1500, Math.round(f.x - 210))), y: Math.max(0, Math.min(660, Math.round(f.y - 290))), width: 420, height: 420, scale: 1 };
     writeFileSync(join(out, `${s.tag}.png`), Buffer.from((await raw.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip })).data, 'base64'));
   };
-  // the needless openings: the pose's typical place, and its worst
-  for (const [name, x, y, f] of [['beach', 636, 1256, 'down'], ['typical', 1780, 1712, 'up'], ['worst', 1332, 236, 'up'], ['new', 1884, 1724, 'up']] as const) {
-    await stand(x, y, f); await settle();
-    console.log('PLACE', name, JSON.stringify(await at()), await page.eval(K));
-    await shoot({ tag: name });
-    if (name !== 'beach') { await page.eval('(window.__game.game.loop.sleep(), 1)'); await shoot({ tag: name + '-jog', pose: ['human_jog_back', 2] }); await page.eval('(window.__game.game.loop.wake(), 1)'); }
-  }
-  // along the crown's edge, 4 art px at a time: what the window does at each
-  for (let k = 0; k <= 32; k++) {
-    await stand(1700 + k * 6, 1712, 'right'); if (k === 0) await settle(); else await sleep(900);
-    console.log('WALKED', k, JSON.stringify(await at()), await page.eval(K));
-    if (k % 4 === 0) await shoot({ tag: `walk${String(k / 4)}` });
-  }
   // a chop at an oak beside a crown
-  { const s = PLACES.find((q) => q[0] === 'at-1-13')!; await put(s[1], s[2], s[3]); await settle();
+  { const s = ['lake', 784, 1532, 'left', 'core/oak-trees#11'] as const; await put(s[1], s[2], s[3]); await settle();
     console.log('CHOP before', await page.eval(K));
     await page.eval(`(window.__game.world.startWork('${s[4]}'), 1)`);
     let swing: string[] = [];
-    for (let i = 0; i < 60; i++) { await sleep(50); swing.push(await page.eval<string>(`(() => { const w = window.__game.world; return w.player.frame.name + ' ' + ${K}; })()`)); if (i % 6 === 0) await shoot({ tag: `chop${String(i / 6)}` }); }
+    for (let i = 0; i < 90; i++) { await sleep(50); swing.push(await page.eval<string>(`(() => { const w = window.__game.world; return w.player.texture.key.split('/').pop() + ' ' + w.player.frame.name + ' ' + ${K}; })()`)); if (i % 9 === 0) await shoot({ tag: `chop${String(i / 9)}` }); }
     console.log('CHOP', swing.join('\nCHOP ')); }
   if (page.errors.length) console.log('page errors', page.errors.slice(0, 5));
 } finally { await browser.close().catch(() => undefined); local.server.close(); }
