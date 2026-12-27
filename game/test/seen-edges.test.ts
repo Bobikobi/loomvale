@@ -39,9 +39,6 @@ const BARE: Readonly<Record<string, readonly string[]>> = {
   ],
   'grass by the reeds': ['7,16>8,16', '7,17>8,17', '8,17>7,17', '8,17>8,18', '8,18>8,17'],
   'grass short of the town\'s low stone wall': ['12,8>13,8'],
-  'below the town\'s wall: she stops in open grass and on the path': [
-    '16,10>16,11', '16,11>16,10', '19,11>19,10', '20,11>20,10', '21,11>21,10', '22,10>22,11', '22,11>22,10', '24,11>24,10', '25,10>25,11', '25,11>25,10', '25,10>26,10', '26,10>25,10', '26,10>26,9', '26,9>27,9', '27,9>26,9',
-  ],
   'the south paving: the painted kerb is farther than the bar': ['14,29>14,28', '15,29>15,28', '16,28>16,29', '16,29>16,28', '17,28>17,29', '17,29>17,28', '18,28>18,29', '18,29>18,28'],
   'heather and path left of the east terrace wall': ['35,11>36,11', '36,11>35,11', '36,10>36,11', '36,11>36,10', '35,12>36,12', '35,13>36,13', '35,14>36,14', '36,15>36,14'],
   'the terrace: paving and grass short of its walls': ['36,8>37,8', '37,7>37,8', '37,8>37,7', '38,7>38,8', '37,15>37,14', '37,15>38,15', '38,15>37,15', '38,15>38,16', '38,16>38,15'],
@@ -56,8 +53,8 @@ function refused(x: number, y: number, x0: number, y0: number, open: Open, openT
   const [xs, ys] = [span(x, BODY_BOX.w / 2), span(y, BODY_BOX.h / 2)];
   const found = new Set<string>();
   const ask = (to: Tile, from: Tile): void => {
-    // `from` is under her box, so it is ground she stands on
-    if (open(to[0], to[1], from) || !openTile(to[0], to[1])) return;
+    // `from` has to be ground she can stand on (open on the map, or her body's own): beside any other shut tile the stop is the other file's
+    if (open(to[0], to[1], from) || !openTile(to[0], to[1]) || !open(from[0], from[1], from)) return;
     const axis = to[0] === from[0] ? 1 : 0;
     const [low, high] = from[axis] < to[axis] ? [from, to] : [to, from];
     const lowSide = (axis === 0 ? x0 : y0) < high[axis] * 64;
@@ -230,7 +227,9 @@ test('a level edge on a bare floor is found from both sides, and one with its ba
   expect(refused(74, 32, 70, 32, row, rowTile), 'her box over two tiles, the refused step behind her').toEqual([]);
   expect(refused(116, 32, 112, 32, row, rowTile), 'the refused step ahead of her').toEqual(['1,0>2,0']);
   // from ground only her body walks on (a tile the map holds shut) into an open one
-  expect(refused(116, 32, 112, 32, row, (x, y) => rowTile(x, y) && x !== 1), 'the side she comes from is shut on the map').toEqual(['1,0>2,0']);
+  expect(refused(116, 32, 112, 32, row, (x, y) => rowTile(x, y) && x !== 1), 'the side she comes from is shut on the map and her body walks it').toEqual(['1,0>2,0']);
+  const shut: Open = (x, y, from) => x !== 1 && row(x, y, from);
+  expect(refused(116, 32, 112, 32, shut, (x, y) => rowTile(x, y) && x !== 1), 'nobody stands in a shut tile: its stop is not an edge').toEqual([]);
   expect(gapAt(32, 56, [], () => false), 'nothing drawn').toBeGreaterThan(SEEN);
   // the bank drawn 10 px under her sole
   expect(gapAt(32, 56, [], (_, dy) => dy >= 10)).toBe(10);
