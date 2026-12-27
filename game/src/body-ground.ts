@@ -7,7 +7,7 @@
  * bridge stays the only way over. The table is made once for a land; a step reads one row of it.
  *
  * A tile a drawn wall cuts, with ground on both sides (`cut`), belongs to both: the wall's line alone keeps the sides apart, and she is told on the side she is on. A named tile with no open
- * tile at its side takes those of the named tile next to it, so shut ground two tiles deep is walked on too.
+ * tile at its side takes those of the named tile next to it, so shut ground two tiles deep is walked on too. `told` names the open tile she comes from where the tiles round it would say another.
  */
 import { type Bundle, isGap, stepRuleFor, type makeWalkable } from '@game/kernel';
 
@@ -42,6 +42,8 @@ export interface Names {
   cut: readonly (readonly number[])[];
   /** water tiles beside the bank that stay shut */
   wet: readonly (readonly number[])[];
+  /** x, y and the open tile she comes to it from, where the tiles round it do not say so (the wrong ones at its side, or itself open with no way onto it) */
+  told?: readonly (readonly number[])[];
 }
 
 const same = (a: Tile, b: Tile): boolean => a[0] === b[0] && a[1] === b[1];
@@ -86,6 +88,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     return is;
   };
 
+  const comes = new Map((names.told ?? []).map(([x, y, tx, ty]) => [key(x!, y!), [tx!, ty!] as Tile]));
   const rings = new Map<number, readonly Tile[]>();
   /** the sides of a tile a wall cuts, each a part of its ring */
   const sides = new Map<number, readonly (readonly Tile[])[]>();
@@ -105,10 +108,16 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const ground: Tile[] = [...tiles, ...cut];
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
-    if (land(x, y)) continue;
+    const by = comes.get(key(x, y));
+    if (land(x, y) && !by) continue;
     // the open tiles round it, on the side that has the more of them; a tile a wall cuts keeps every side
     const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
-    const groups = grouped(round).filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
+    const all = grouped(round);
+    if (by) {
+      rings.set(key(x, y), all.find((g) => g.some((at) => same(at, by))) ?? [by]);
+      continue;
+    }
+    const groups = all.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
     if (!groups[0]) continue;
     const both = cut.some((t) => same(t, [x, y]));
     if (both) sides.set(key(x, y), groups);

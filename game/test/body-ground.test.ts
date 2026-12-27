@@ -139,7 +139,7 @@ describe('the ground her body walks on that the map calls shut', () => {
   });
 
   // read with names of the test's own: the shut rows north of the square, and a tile of the town wall
-  const read = (names: { tiles?: number[][]; cut?: number[][] }): ReturnType<typeof bodyGroundOf> => bodyGroundOf(b, walkable, { tiles: [], cut: [], wet: [], ...names });
+  const read = (names: { tiles?: number[][]; cut?: number[][]; told?: number[][] }): ReturnType<typeof bodyGroundOf> => bodyGroundOf(b, walkable, { tiles: [], cut: [], wet: [], ...names });
 
   test('a named tile with no open tile at its side takes those of the named tile next to it, and no tile a step further in does', () => {
     const two = read({ tiles: [[20, 5], [20, 6], [20, 7]] });
@@ -151,6 +151,17 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(two.open(land, 20, 6, [20, 7])).toBe(true);
     expect(two.open(land, 20, 7, [20, 6])).toBe(true);
     expect(two.open(land, 19, 6, [20, 6]), 'the shut tile beside it').toBe(false);
+  });
+
+  test('a named tile with a row in told belongs to the open tile named there, not to the one at its side', () => {
+    // by the ruin's hut: 31,21 at its side lies behind the wall, and she comes from the corner
+    const [bare, by] = [read({ tiles: [[31, 22]] }), read({ tiles: [[31, 22]], told: [[31, 22, 30, 23]] })];
+    const has = (g: typeof by, x: number, y: number): boolean => g.beside(31, 22)!.some((t) => t[0] === x && t[1] === y);
+    expect([has(bare, 31, 21), has(bare, 30, 23)]).toEqual([true, false]);
+    expect([has(by, 31, 21), has(by, 30, 23)]).toEqual([false, true]);
+    const land = landOf(down);
+    expect([by.open(land, 31, 22, [30, 23]), by.open(land, 30, 23, [31, 22])], 'in and out by that corner').toEqual([true, true]);
+    expect([by.open(land, 31, 22, [31, 21]), by.open(land, 31, 21, [31, 22])], 'and not by the side').toEqual([false, false]);
   });
 
   test('a tile a wall cuts is stood on from both sides, she is told on the side she came from, and never on the other', () => {
