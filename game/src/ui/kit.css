@@ -1982,17 +1982,18 @@ body:has(.panel.dock-window) #game canvas {
 
 @media (min-width: 1360px) and (max-height: 960px) and (min-aspect-ratio: 3/2) {
   .window-menu:has(+ .panel.split-window) .btn.close {
-    top: calc(100% + 26px);
+    top: calc(100% + 28px);
     right: max(28px, env(safe-area-inset-right));
   }
 
+  /* the right slots alone make room: the left ones stay clear of the Work button at the figure's feet */
   .worn-stage {
-    padding-inline: 52px;
+    padding-inline: 18px 52px;
   }
 
   /* the stall's note starts under it */
   .panel.split-window.stall .window-top .cell-title {
-    margin-bottom: 18px;
+    margin-bottom: 20px;
   }
 }
 
