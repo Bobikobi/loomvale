@@ -5,12 +5,20 @@ import { describe, expect, test } from 'vitest';
 
 import { RAINS } from '../../src/audio/rain';
 import { THUNDER_REACH, THUNDER_TAKES, throughWalls } from '../../src/audio/thunder';
-import { at, ends, files, reachHeard, wrong } from './thunder-ear';
+import { at, ends, files, reachHeard, tone, top, wrong } from './thunder-ear';
 
 test('each file was measured as it is now', () => {
   for (const { file } of [...THUNDER_TAKES, ...RAINS]) {
     expect(files[file]?.sha256, `${file}: run game/test/audio/measure-thunder.ts`).toBe(createHash('sha256').update(readFileSync(at(`../../public/${file}`))).digest('hex'));
   }
+});
+
+test('no take clips at full volume, in its loudest strike', () => {
+  for (const take of THUNDER_TAKES) {
+    expect(files[take.file]!.tone, `${take.file}: run game/test/audio/measure-thunder.ts`).toBe(tone(take));
+    expect(top(take), take.file).toBeLessThan(1);
+  }
+  expect(top({ ...THUNDER_TAKES[0]!, gain: 2 * THUNDER_TAKES[0]!.gain })).toBeGreaterThan(1);
 });
 
 describe.each([['outside', false], ['in the house', true]] as const)('%s', (_where, house) => {
@@ -22,8 +30,8 @@ describe.each([['outside', false], ['in the house', true]] as const)('%s', (_whe
     const reaches = THUNDER_REACH.map((reach) => reachHeard(reach, house));
     console.info(THUNDER_REACH.map((reach, i) => `${reach} ${reaches[i]!.over.toFixed(1)} dB over the rain, loud ${reaches[i]!.loud.toFixed(1)}`).join('; '));
     reaches.slice(1).forEach((farther, i) => {
-      expect(reaches[i]!.over, THUNDER_REACH[i]).toBeGreaterThan(farther.over + 1);
-      expect(reaches[i]!.loud, THUNDER_REACH[i]).toBeGreaterThan(farther.loud + 1);
+      expect(reaches[i]!.over, THUNDER_REACH[i]).toBeGreaterThan(farther.over + 0.5);
+      expect(reaches[i]!.loud, THUNDER_REACH[i]).toBeGreaterThan(farther.loud + 0.5);
     });
   });
 

@@ -7,13 +7,13 @@ import { STRIKE_DISTANCE } from '../../src/audio/nature-schedule';
 import { RAINS, RAIN_TOP, rainMix } from '../../src/audio/rain';
 import { CLEAR_FROM, REACH_METRES, THUNDER_REACH, THUNDER_TAKES, throughWalls, thunderShape, type ThunderReach, type ThunderTake } from '../../src/audio/thunder';
 
-/** How far over the rain a thunder stands in its best half second, dB: what the owner heard and approved on 27.12, a far one and any nearer one, outside and in a house. */
-export const BAR = { far: { outside: 9, house: 9 }, nearer: { outside: 12, house: 15 } } as const;
+/** How far over the rain a thunder stands in its best half second, dB: what the two the owner heard and approved on 27.12 have by this very measure, a far one and any nearer one, outside and in a house. */
+export const BAR = { far: { outside: 10, house: 10 }, nearer: { outside: 11, house: 14 } } as const;
 
 const RATE = 48_000;
 
 export const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-export const { bands: EDGES, files } = JSON.parse(readFileSync(at('./thunder.json'), 'utf8')) as { bands: number[]; files: Record<string, { sha256: string; halves: number[][] }> };
+export const { bands: EDGES, files } = JSON.parse(readFileSync(at('./thunder.json'), 'utf8')) as { bands: number[]; files: Record<string, { sha256: string; tone?: string; peak?: number; halves: number[][] }> };
 const MIDDLE = EDGES.slice(1).map((to, i) => Math.sqrt(to * EDGES[i]!));
 /** The bands are judged by the octave: 250 to 500 Hz, to 1000, to 2000. */
 const octaves = (power: number[]) => [0, 3, 6].map((from) => power.slice(from, from + 3).reduce((a, b) => a + b, 0));
@@ -73,6 +73,11 @@ export const ends = (reach: ThunderReach): number[] => {
   const i = THUNDER_REACH.indexOf(reach);
   return [i === 0 ? STRIKE_DISTANCE[0] : REACH_METRES[THUNDER_REACH[i - 1]!] + 1, Math.min(REACH_METRES[reach], STRIKE_DISTANCE[1])];
 };
+/** The tallest sample a take reaches at full volume where its strike is loudest, 1 the most there is; the ambience bus halves it, the master takes 0.8, and a strike heard all the way to one side (0.6) keeps 0.951 in that ear. */
+export const top = (take: ThunderTake): number => files[take.file]!.peak! * take.gain * loudest(take).level * 0.5 * 0.8 * 0.951;
+export const loudest = (take: ThunderTake) => thunderShape({ atMs: 0, soundAtMs: 0, seed: 1, distanceMetres: ends(THUNDER_REACH.find((reach) => take.weight[reach])!)[0]!, leadMs: 0, pan: 0 });
+/** The filters a take passes there, as ffmpeg makes them: its peak was measured behind these, and a change of them asks for a new measuring. */
+export const tone = (take: ThunderTake): string => `highshelf=f=${CLEAR_FROM}:t=s:w=1:g=${take.clear ?? 0},lowpass=f=${Math.round(loudest(take).cutoff)}:t=q:w=1.122`;
 export const wrong = (take: ThunderTake, reach: ThunderReach, house: boolean) => ends(reach).flatMap((metres) => {
   const bar = BAR[reach === 'far' ? 'far' : 'nearer'][house ? 'house' : 'outside'];
   const { over } = heard(take, metres, house);

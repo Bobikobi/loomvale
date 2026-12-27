@@ -19,7 +19,7 @@ export interface ThunderTake {
   file: string;
   /** How often a strike of each reach draws it, against the other takes of that reach; a reach not named never does, while it has another. */
   weight: Partial<Record<ThunderReach, number>>;
-  /** Its own level, so the takes of a reach strike equally hard: the loudest tenth of a second of the file, brought to -11.5 dB (nearest), -15 (close; the short clap of close-3 -18), -16 (near) and -18 (far). close-1, close-2 and close-3 have their tallest spikes held lower in the file (1.6, 4 and 3 dB), so none clips at `THUNDER_TOP`. With `clear` it is then set so that the take stands over the heaviest rain at every distance it is drawn for: `thunder-over-rain.test.ts` holds it there. */
+  /** Its own level. With `clear` it is set so that the take stands over the heaviest rain at every distance it is drawn for and never clips: `thunder-over-rain.test.ts` holds both. close-1, close-2 and close-3 have their tallest spikes held lower in the file (1.6, 4 and 3 dB). */
   gain: number;
   /** How much its part over `CLEAR_FROM` is raised, dB: a take that is nearly all rumble is silent on a laptop's small speaker, and drowns in the rain. */
   clear?: number;
@@ -29,20 +29,20 @@ export interface ThunderTake {
 
 /** Every take the owner has approved. A new one is one more row here, its file (an mp3: every browser decodes it), and its line in `sounds/LICENSE.txt` and in the credits. */
 export const THUNDER_TAKES: readonly ThunderTake[] = [
-  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.61, clear: 4, lead: 1.3 },
-  { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.8 },
-  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 1.05, clear: 2 },
+  { file: 'sounds/thunder-tear.mp3', weight: { nearest: 6 }, gain: 0.56, clear: 1, lead: 1.3 },
+  { file: 'sounds/thunder-close-1.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.7 },
+  { file: 'sounds/thunder-close-2.mp3', weight: { nearest: 1, close: 3, near: 1 }, gain: 0.9, clear: 2 },
   // too short a clap for a nearest strike
-  { file: 'sounds/thunder-close-3.mp3', weight: { close: 3, near: 1 }, gain: 1, clear: 6 },
-  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 1.2, clear: 2.5 },
-  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 0.9, clear: 11 },
-  { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 1.2, clear: 2.5 },
-  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 0.9, clear: 7 },
+  { file: 'sounds/thunder-close-3.mp3', weight: { close: 3, near: 1 }, gain: 0.66, clear: 6.5 },
+  { file: 'sounds/thunder-near-1.mp3', weight: { near: 4, far: 1 }, gain: 0.78, clear: 5 },
+  { file: 'sounds/thunder-near-2.mp3', weight: { near: 4, far: 1 }, gain: 0.62, clear: 13 },
+  { file: 'sounds/thunder-far-1.mp3', weight: { near: 1, far: 5 }, gain: 0.95, clear: 5 },
+  { file: 'sounds/thunder-far-2.mp3', weight: { near: 1, far: 5 }, gain: 0.63, clear: 9.5 },
 ];
 
 /** The level of the nearest strike, as loud as its takes go without clipping; the ambience bus (0.5) and the master (0.8) are taken back in it. The farthest keeps a share of it: every thunder is heard while the heaviest rain falls (the owner, 27.12). */
 export const THUNDER_TOP = 5;
-export const FAR_SHARE = 0.64;
+export const FAR_SHARE = 0.67;
 /** The highs the air leaves of the farthest strike and of the nearest, Hz, and never fewer than `AIR_LEAST`: under that a far roll is lost in the rain. */
 export const AIR_CUTOFF = [900, 14_000] as const;
 export const AIR_LEAST = 1_600;
