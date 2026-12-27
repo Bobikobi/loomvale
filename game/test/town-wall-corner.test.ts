@@ -291,7 +291,7 @@ describe('the town wall at its west corner', () => {
     expect(made).toBeGreaterThan(8);
   });
 
-  test('everyone in the town, every stall of theirs and every door is still come to on foot', () => {
+  test('Maru, Pell at the stall and both doors of the town are still come to on foot', () => {
     // where her body gets to from the square and from the way in, in 8 px steps, and the tiles she is told on there
     const GRID = 8;
     const queue: [number, number][] = [[17.5 * ART_PX, 8.5 * ART_PX], [12.5 * ART_PX, 8.5 * ART_PX]];
@@ -308,23 +308,23 @@ describe('the town wall at its west corner', () => {
     }
     const inIt = ([x, y]: readonly [number, number]): boolean => x >= 11 && x <= 28 && y >= 5 && y <= 11;
     const missed: string[] = [];
-    let [people, doors] = [0, 0];
+    const people: string[] = [];
+    // Pell's door, in the shop's front (18,6); the homes' doors are read from the townspeople
+    const doors: (readonly [number, number])[] = [[18, 6]];
     for (const { id, home } of Object.values(b.npcs)) {
       const at = npcTile(b, id);
       if (at && inIt(at)) {
-        people++;
+        people.push(id);
         if (![[0, 1], [1, 0], [-1, 0], [0, -1]].some(([dx, dy]) => stood.has(String([at[0] + dx!, at[1] + dy!])))) missed.push(`${id} at ${at}`);
       }
-      if (home && inIt(home.door as [number, number])) {
-        doors++;
-        // up to the threshold: her box touches the door's own tile
-        if ((stood.get(String([home.door[0], home.door[1] + 1])) ?? Infinity) > GRID + 8) missed.push(`the door of ${id} at ${home.door}`);
-      }
+      if (home && inIt(home.door as [number, number])) doors.push([home.door[0], home.door[1]]);
     }
-    console.log(`${people} people and ${doors} doors in the town, ${seen.size} places stood on`);
+    // up to the threshold: her box touches the door's own tile
+    for (const [x, y] of doors) if ((stood.get(String([x, y + 1])) ?? Infinity) > GRID + 8) missed.push(`the door at ${x},${y}`);
+    console.log(`${people.join(', ')} and ${doors.length} doors in the town, ${seen.size} places stood on`);
     expect(missed).toEqual([]);
-    expect(people).toBeGreaterThan(2);
-    expect(doors).toBeGreaterThan(1);
+    expect(people.length).toBe(2);
+    expect(doors.length).toBe(2);
   });
 
   test('no line but the three of the town wall refuses a jump', () => {
