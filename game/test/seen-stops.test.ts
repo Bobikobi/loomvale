@@ -597,9 +597,9 @@ const OUTLINES = (JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley
 /** Lines that hold her further than `SEEN` from their outline, art px, each with its reason. A line that is mended comes off, and none may hold her further than here. */
 const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {
   'ruin-stones-west': [21.9, 'mended with the hall\'s levels (#2220)'],
-  'terr-low-east': [23.2, 'mended with the hall\'s levels (#2220)'],
+  'terr-low-east': [23.3, 'mended with the hall\'s levels (#2220)'],
   'terr-rim': [18.3, 'the terrace\'s rim: a still at the game\'s size judges it first'],
-  'terr-rim-top': [16.4, 'the terrace\'s rim: a still at the game\'s size judges it first'],
+  'terr-rim-top': [16.6, 'the terrace\'s rim: a still at the game\'s size judges it first'],
 };
 /** Lines no held key ends at. */
 const NOT_HELD: readonly string[] = ['terr-L-top', 'terr-rim-bend', 'town-maru-house'];
@@ -614,7 +614,7 @@ const toOutline = (x: number, y: number, outline: readonly (readonly [number, nu
   });
   return inside ? 0 : near;
 };
-/** The furthest from anything whose outline is read (her own line's thing or one beside it) that a line alone holds the middle of her lowest sole, in walks with each held key; undefined when no walk ends at it. */
+/** The furthest from anything whose outline is read (her own line's thing or one beside it) that a line holds the middle of her lowest sole, in walks with each held key; undefined when no walk ends at it. */
 const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [number, number])[])[] = Object.values(OUTLINES).flat()): number | undefined => {
   const mine = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...blocks, lines: [line] }, [{}, () => []], [{}, () => []]);
   const xs = mine.map((d) => d.x);
@@ -640,8 +640,7 @@ const furthest = (line: BlockLine, outlines: readonly (readonly (readonly [numbe
         still = Math.hypot(w.x - px, w.y - py) < 0.01 ? still + 1 : 0;
       }
       const [nx, ny] = [w.x + dx * 2, w.y + dy * 2];
-      // held by this line alone: by a tile or by another thing's foot the stop is not this line's
-      if (still < 12 || !touch(mine, nx, ny) || touch(near.slice(mine.length), nx, ny) || !boxFree(nx, ny, ground.open, [])) continue;
+      if (still < 12 || !touch(mine, nx, ny)) continue;
       const sole = [w.x - 64, w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)] as const;
       most = Math.max(most ?? 0, Math.min(...outlines.map((o) => toOutline(...sole, o))));
     }

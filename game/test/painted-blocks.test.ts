@@ -644,7 +644,8 @@ describe('sliding along a line', () => {
           // only a SHARP bend is a corner (the other segment turns more than 60 degrees from this one): a shallow joint is part of the same wall and a stop at it is a snag
           const sharp = ([c, d]: [P, P]): boolean => Math.abs(((d[0] - c[0]) * ux + (d[1] - c[1]) * uy) / (Math.hypot(d[0] - c[0], d[1] - c[1]) || 1)) < 0.5;
           // and so is the place where two things meet and she touches both: a wall against a pier, a wall beside a stone (27.12), each by name below
-          const touches = (l: (typeof blocks.lines)[number]): boolean => chainOf(l).some(([x, y]) => Math.hypot(fx - x, fy - y) < (l.r ?? BLOCK_RADIUS) + FOOT_RADIUS + 3);
+          // within the same reach as a bend of one line: she comes to rest up to 4 px off both
+          const touches = (l: (typeof blocks.lines)[number]): boolean => chainOf(l).some(([x, y]) => Math.hypot(fx - x, fy - y) < reach);
           const between = touches(line) && blocks.lines.some((other) => other !== line && touches(other));
           if (between || segments(line.pts as P[], line.closed).some((seg) => seg[0] !== a && sharp(seg) && distSeg([fx, fy], seg[0], seg[1]) < reach)) { tally.slide.corner++; tally.cornerOf.push(`${line.id} ${dir}`); tally.cornerAt.push({ name: `${line.id} ${dir}`, x: w.x, y: w.y, dir }); continue; }
         }

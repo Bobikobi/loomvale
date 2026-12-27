@@ -439,7 +439,9 @@ describe('a jump on the run obeys the same map as a step', () => {
         if (crossed) expect(far, `${said} over a line`).toBeLessThanOrEqual(ART_PX + 2 * FOOT_RADIUS + 1e-6);
       }
     }
-    expect(made).toBeGreaterThan(1000);
+    // 27.12: 990, where there were 1,039: 43 from the last row downwards came down with her soles under the picture's end (land-end-south), 5 lie over the town's west wall, a hut's and two
+    // terrace walls that have their lines since, and one crossed the west corner of the knoll's cliff
+    expect(made).toBeGreaterThan(980);
     // measured 0.557 over the whole valley, its woods with it
     expect(whole / made).toBeGreaterThan(0.5);
   });
