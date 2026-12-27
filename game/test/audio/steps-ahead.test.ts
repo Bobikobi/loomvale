@@ -51,12 +51,13 @@ test('none before the entry has settled, then one at a time, each in a quiet mom
   expect(looks).toBe(until);
 });
 
-test('an entry that never settles holds them back ten seconds and no longer', () => {
+test('an entry that never settles holds them back ten seconds of play and no longer, however long the title screen lasted', () => {
   const { ahead, quiet, asked } = rig();
-  ahead.look(SETTLED_BY - 0.01, () => false, () => [...FILES]);
+  ahead.look(300, () => false, () => [...FILES]);
+  ahead.look(300 + SETTLED_BY - 0.01, () => false, () => [...FILES]);
   quiet();
   expect(asked).toEqual([]);
-  ahead.look(SETTLED_BY, () => false, () => [...FILES]);
+  ahead.look(300 + SETTLED_BY, () => false, () => [...FILES]);
   quiet();
   expect(asked).toEqual(['step-stone']);
 });

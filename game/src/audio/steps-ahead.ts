@@ -5,7 +5,7 @@
 import type { RecordedId } from './recorded';
 import { BRIDGE_SPRITE, STEP_RECORDING, STEP_VOICE, type StepGround } from './steps';
 
-/** The entry may stay unsettled while she walks into new land: from this long after the first gesture the files come all the same, s. */
+/** The entry may stay unsettled while she walks into new land: from this long after the first look in play the files come all the same, s. */
 export const SETTLED_BY = 10;
 /** A busy phone may have no quiet moment: the next file then waits no longer than this, ms. */
 const QUIET_BY = 2_000;
@@ -27,15 +27,17 @@ const quietMoment: Quiet = (then) => {
 export class StepsAhead {
   private left: RecordedId[] | undefined;
   private busy = false;
+  private from: number | undefined;
 
   /** `fetched` asks for one file and settles when it is decoded, or when it would not come; `on` is false in a muted game. */
   constructor(private readonly fetched: (id: RecordedId) => Promise<void>, private readonly on: () => boolean, private readonly quiet: Quiet = quietMoment) {}
 
-  /** Four times a second. `now`: seconds since the first gesture; `settled` is asked until it has once said yes, and never again. */
+  /** Four times a second. `now`: a clock in seconds, counted from the first look, for the title screen may last; `settled` is asked until it has once said yes, and never again. */
   look(now: number, settled: () => boolean, files: () => RecordedId[]): void {
     if (this.busy || this.left?.length === 0) return;
     if (!this.left) {
-      if (now < SETTLED_BY && !settled()) return;
+      this.from ??= now;
+      if (now - this.from < SETTLED_BY && !settled()) return;
       this.left = files();
     }
     this.next();

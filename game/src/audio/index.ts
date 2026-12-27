@@ -424,7 +424,6 @@ function near(...ids: RecordedId[]): void {
 }
 
 function stepsAhead(ground: StepGround, settled: () => boolean): void {
-  // the context's clock starts with the first gesture
   if (!isMuted && context?.state === 'running') graph?.stepsAhead.look(context.currentTime, settled, () => stepFilesOf(ground));
 }
 
