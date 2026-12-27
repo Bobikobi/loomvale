@@ -37,7 +37,7 @@ interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: {
 const O = 1; // the game's one-tile ring: scene cell (cx, cy) is world tile (cx + 1, cy + 1)
 const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for their paint
 /** the shut tiles her body walks on all the same (body-ground.ts); the water tiles of that ground are the shore test's */
-const bodyTiles = new Set(bodyGround.tiles.map(([x, y]) => `${x},${y}`));
+const bodyTiles = new Set([...bodyGround.tiles, ...(bodyGround.cut as number[][])].map(([x, y]) => `${x},${y}`));
 /** opened in the map after the painting's cells were written: the ground before the town's notice board */
 const openedSince = new Set(['14,7']);
 const open: Open = (x, y) => openedSince.has(`${x},${y}`) || walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);

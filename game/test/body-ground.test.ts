@@ -9,7 +9,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { bodyGroundOf } from '../src/body-ground';
 import blocks from '../painted/valley-v1.blocks.json';
 import named from '../src/body-ground.json';
-import { planFlight } from '../src/flight';
+import { hopLanding, planFlight } from '../src/flight';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -27,6 +27,7 @@ const all = Array.from({ length: b.map.width * b.map.height }, (_, i): [number, 
 /** the drawn lines of the land as they stand with the bridge mended */
 const lines = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks as unknown as BlocksFile, whole.player.restored));
 const cuts: readonly (readonly number[])[] = named.cut;
+const toldBy: readonly (readonly number[])[] = named.told;
 const isCut = (tx: number, ty: number): boolean => cuts.some(([x, y]) => x === tx && y === ty);
 const taken = all.filter(([x, y]) => ground.beside(x, y));
 const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
@@ -39,13 +40,30 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(taken.length).toBeGreaterThan(names.length + 25);
     for (const [x, y] of taken) {
       expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
-      expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+      // a tile open in the map with no way onto it is named with the tile she comes from
+      if (!toldBy.some((t) => t[0] === x && t[1] === y)) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
       for (const [hx, hy] of ground.beside(x, y)!) {
         // two for a tile that lies behind another named one
         expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(isGap(b, x, y) ? 1 : 2);
         expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is open`).toBe(true);
       }
     }
+  });
+
+  test('a row of told is a tile named or water, not one a wall cuts, and the tile she comes from is open and at most two away', () => {
+    for (const [x, y, tx, ty] of toldBy as [number, number, number, number][]) {
+      expect(named.tiles.some(([nx, ny]) => nx === x && ny === y) || isGap(b, x, y), `${x},${y} is on no list`).toBe(true);
+      expect(isCut(x, y), `${x},${y} is cut and has both its sides`).toBe(false);
+      expect(walkable(tx, ty, down.player), `${x},${y}: ${tx},${ty} is open`).toBe(true);
+      expect(Math.max(Math.abs(tx - x), Math.abs(ty - y)), `${x},${y} from ${tx},${ty}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test('a jump from standing goes no further than two tiles, wherever she is told', () => {
+    const g = { air: () => true, walk: () => true, shut: () => false, discs: [] };
+    const from: [number, number] = [20 * 64 + 32, 6 * 64 + 32];
+    expect(hopLanding(g, from, [0, 1], [20, 9]), 'told on 20,8 and aimed one on').toBeUndefined();
+    expect(hopLanding(g, from, [0, 1], [20, 7])).toEqual([20 * 64 + 32, 7 * 64 + 32]);
   });
 
   test('a step into it is a step back out of it', () => {
