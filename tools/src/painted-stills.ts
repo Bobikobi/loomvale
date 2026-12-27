@@ -296,7 +296,7 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     return { png: await shot(page), facts };
   } finally {
     await page.eval(GO);
-    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
+    await page.eval(`(() => { const w = window.__game.world; window.__strike(0); delete w.room.setFlash; delete w.room.nearThunder; delete w.room.follow; delete w.room.fit; w.gloomForce = window.__gloom; w.room.leave(); return 1; })()`);
     await wait('the way out', `!window.__game.world.room`);
   }
 }
