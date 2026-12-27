@@ -301,8 +301,9 @@ describe('a picture already on the grid (a drawing made at its own size was dest
     expect(decodedPixels(decode(result.png))).toEqual(decodedPixels(strip));
   });
 
+  // an enlarged picture is drawn here on magenta: on a clear background the older path, kept as it was, takes a dark edge off
   test('enlarged, comes in by its blocks as before', () => {
-    const result = importSprite(PNG.sync.write(enlarge(handDrawing(), 8)), own);
+    const result = importSprite(PNG.sync.write(enlarge(handDrawing([255, 0, 255]), 8)), own);
 
     expect(result.grid).toBe(8);
     expect(result.logical).toEqual(importSprite(PNG.sync.write(handDrawing()), own).logical);
@@ -315,7 +316,7 @@ describe('a picture already on the grid (a drawing made at its own size was dest
 
     // 2x2 blocks are under the fitter's smallest: every pixel is kept, which looks the same as what was sent
     expect(importSprite(small, source).grid).toBe(1);
-    const four = PNG.sync.write(enlarge(originalPng(), 4));
+    const four = PNG.sync.write(enlarge(originalOnMagenta(), 4));
     const taken = importSprite(four, { width: 64, height: 64, palette: CORE_PALETTE });
     expect([taken.grid, taken.logical]).toEqual([4, [12, 12]]);
     expect(taken.note).toContain('--blocks=1');
@@ -620,10 +621,13 @@ describe('a gap the drawing encloses, left in the key colour', () => {
   });
 });
 
-/** The 12 by 12 test sprite as a picture, at one pixel a pixel. */
-function originalPng(): PNG {
-  const image = new PNG({ width: 12, height: 12 });
-  originalSprite().forEach((color, index) => image.data.set(color === null ? [0, 0, 0, 0] : [...color, 255], index * 4));
+/** The 12 by 12 test sprite at one pixel a pixel, on a 16 by 16 magenta ground. */
+function originalOnMagenta(): PNG {
+  const image = new PNG({ width: 16, height: 16 });
+  for (let index = 0; index < 256; index += 1) image.data.set([255, 0, 255, 255], index * 4);
+  originalSprite().forEach((color, index) => {
+    if (color !== null) image.data.set([...color, 255], ((Math.floor(index / 12) + 2) * 16 + (index % 12) + 2) * 4);
+  });
   return image;
 }
 

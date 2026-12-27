@@ -875,7 +875,10 @@ export function provedBlocks(image: ImageData): { grid: number; phaseX: number; 
   const differs = (a: number, b: number): boolean => {
     const solid = (data[a + 3] ?? 0) >= 128;
     if (solid !== (data[b + 3] ?? 0) >= 128) return true;
-    return solid && [0, 1, 2].some((c) => Math.abs((data[a + c] ?? 0) - (data[b + c] ?? 0)) > BLOCK_NOISE);
+    if (!solid) return false;
+    return Math.abs((data[a] ?? 0) - (data[b] ?? 0)) > BLOCK_NOISE
+      || Math.abs((data[a + 1] ?? 0) - (data[b + 1] ?? 0)) > BLOCK_NOISE
+      || Math.abs((data[a + 2] ?? 0) - (data[b + 2] ?? 0)) > BLOCK_NOISE;
   };
   const columns = new Float64Array(width);
   const rows = new Float64Array(height);
