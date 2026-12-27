@@ -126,6 +126,8 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
 export function hopLanding(g: Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'>, from: Point, way: readonly [number, number], tile: Tile): Point | undefined {
   const start = tileOf(from);
   const tiles = Math.abs(tile[0] - start[0]) + Math.abs(tile[1] - start[1]);
+  // told two tiles from her body (body-ground.ts) the key can aim at a third: no jump goes so far
+  if (tiles > 2) return undefined;
   const whole = tiles * ART_PX;
   const most = tiles > 1 ? OVER_WATER : OVER_LINE;
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < 2 * OVER_WATER && Math.abs(d.y - from[1]) < 2 * OVER_WATER);
