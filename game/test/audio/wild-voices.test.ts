@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { AmbiencePlayer } from '../../src/audio/ambience';
 import { DISTANCES, type DistanceId } from '../../src/audio/distance';
 import { heardBy } from '../../src/audio/heard';
-import { BIRD_ROW, birdSchedule, heardFrom, NIGHTFALL, owlAt, pickSpot, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
+import { BIRD_ROW, birdSchedule, NIGHTFALL, owlAt, pickSpot, type Spot, SUNRISE } from '../../src/audio/nature-schedule';
 import { CALLS_AT_ONCE, type HeardAnimal, WILD_CARDS, WildCalls, wildReach, type WildSound } from '../../src/audio/wild-calls';
 import { seeded } from '../../src/flicker';
 
@@ -17,11 +17,11 @@ describe('a call from a tree', () => {
 
   test.each(['owl', 'songbird', 'dove', 'woodpecker'] as const)('%s: farther is softer, gone at its end, to its own side, and heard from off the screen', (id) => {
     const row = DISTANCES[id];
-    const from = (dx: number) => heardFrom(row, pickSpot([{ x: 50 + dx, y: 50 }], HER, row, 0.5)!);
-    expect(from(6).level).toBeLessThan(from(3).level);
+    const from = (dx: number) => heardBy(id, pickSpot([{ x: 50 + dx, y: 50 }], HER, row, 0.5)!)!;
+    expect(from(6).gain).toBeLessThan(from(3).gain);
     expect(from(-6).pan).toBeLessThan(0);
     expect(from(6).pan).toBeGreaterThan(0);
-    expect(from(OFF_SCREEN).level).toBeGreaterThan(0.05);
+    expect(from(OFF_SCREEN).gain).toBeGreaterThan(0.05);
     expect(pickSpot([{ x: 50 + row.gone, y: 50 }], HER, row, 0.5)).toBeUndefined();
     expect(pickSpot([], HER, row, 0.5)).toBeUndefined();
   });
@@ -43,7 +43,7 @@ describe('a call from a tree', () => {
   test('the owl carries farther than any small bird, and each keeps its hours', () => {
     for (const id of Object.values(BIRD_ROW)) expect(DISTANCES.owl.gone).toBeGreaterThan(DISTANCES[id].gone);
     expect(owlAt(12 * 60, SUNRISE)).toBe(false);
-    expect(birdSchedule(NIGHTFALL, SUNRISE, 0, false).level).toBe(0);
+    expect(birdSchedule(NIGHTFALL, SUNRISE, 0).level).toBe(0);
   });
 });
 

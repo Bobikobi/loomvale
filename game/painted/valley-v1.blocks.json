@@ -984,7 +984,7 @@
       "kind": "hut",
       "height": 60,
       "why": "The upper hut, painted into the ground: its roof from behind, its walls from the front (scene x1957-2060, y545-625).",
-      "pts": [[1946, 556], [1960, 546], [2026, 546], [2054, 570], [2048, 598], [2038, 606], [1998, 611], [1988, 608]]
+      "pts": [[1946, 556], [1960, 546], [2026, 546], [2054, 570], [2048, 598], [2038, 606], [1998, 611], [1984, 606], [1960, 590], [1950, 572]]
     },
     {
       "id": "yard-hut-walls",
@@ -1164,16 +1164,16 @@
       "kind": "terrace wall",
       "height": 24,
       "r": 5,
-      "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): along the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides. Kept rising to the east, so a held key slides along it.",
-      "pts": [[1, 392], [47, 388], [62, 352], [95, 334], [110, 312], [137, 298], [155, 268], [178, 247], [213, 233], [249, 211]]
+      "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): along the lower of the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides: a foot that stuck out under the line would catch a held key. Kept rising to the east, so a held key slides along it.",
+      "pts": [[1, 412], [20, 406], [47, 392], [62, 360], [91, 352], [110, 320], [137, 308], [155, 272], [178, 260], [213, 246], [249, 213]]
     },
     {
       "id": "west-bank-high",
       "kind": "terrace wall",
       "height": 24,
       "r": 5,
-      "why": "The same bank above the stair gap, up to the water (scene x313-488, y60-168).",
-      "pts": [[313, 172], [345, 153], [368, 130], [403, 115], [446, 90], [462, 72], [488, 60]]
+      "why": "The same bank above the stair gap, to where its drawing ends beside the water (scene x313-466, y66-172).",
+      "pts": [[313, 172], [345, 153], [368, 130], [388, 108], [406, 106], [446, 90], [466, 66]]
     }
   ]
 }

@@ -135,12 +135,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
     if (high) {
       const level = levelAt(b.map, x, y);
-      const own = round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level);
-      // a tile with no open tile of its height at a side cannot be stood on by the kernel from there: she is told on its neighbour
-      const mine: Tile[] = own.some(([ax, ay]) => ax === x || ay === y) ? [[x, y], ...own] : own;
+      const mine: Tile[] = [[x, y], ...round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level)];
       const other = round.filter(([ax, ay]) => levelAt(b.map, ax, ay) !== level);
       const beyond = other.filter(([ax, ay]) => !stairs.has(key(ax, ay)));
-      if (!beyond.length || !mine.length) continue;
+      if (!beyond.length) continue;
       open2.add(key(x, y));
       sides.set(key(x, y), [mine, beyond]);
       rings.set(key(x, y), [...mine, ...other]);
@@ -226,7 +224,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       const near = discs.filter((d) => Math.abs(d.x - x) < 2 * ART_PX && Math.abs(d.y - y) < 2 * ART_PX);
       const into = (at: number, t: number): number => Math.min(Math.max(at, t * ART_PX + KEEP), (t + 1) * ART_PX - KEEP);
       // its own height is where a straight way leads on to a tile of that height, over no drawn foot
-      return sides.get(key(tile[0], tile[1]))![0]!.some((t) => !same(t, tile) && segmentFree([x, y], [into(x, t[0]), into(y, t[1])], () => true, near));
+      // (a tile that is itself cut has both heights, so reaching it says nothing)
+      return sides.get(key(tile[0], tile[1]))![0]!.some((t) => !same(t, tile) && !open2.has(key(t[0], t[1])) && segmentFree([x, y], [into(x, t[0]), into(y, t[1])], () => true, near));
     },
   };
 }

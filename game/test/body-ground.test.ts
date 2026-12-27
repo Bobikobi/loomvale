@@ -17,7 +17,9 @@ import { type Disc, type Open, Walker, boxFree } from '../src/walking';
 
 const b: Bundle = loadBundle();
 const walkable = makeWalkable(b, true);
+const began = performance.now();
 const ground = bodyGroundOf(b, walkable);
+const firstMs = performance.now() - began;
 const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
 if (!started.ok) throw new Error(started.error);
 const down = started.state;
@@ -159,6 +161,17 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(asked.every((a) => a.startsWith('10,9>'))).toBe(true);
   });
 
+  test('a body on a cut tile that is told on neither of its sides is told again in no time', () => {
+    let worst = 0;
+    for (const [x, y] of cuts as [number, number][]) for (const at of all.filter(([ax, ay]) => walkable(ax, ay, whole.player) && Math.max(Math.abs(ax - x), Math.abs(ay - y)) === 3)) {
+      const t = performance.now();
+      for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
+      worst = Math.max(worst, (performance.now() - t) / 20);
+    }
+    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; told() on neither side ${worst.toFixed(3)} ms at the worst`);
+    expect(worst).toBeLessThan(0.5);
+  });
+
   test('a jump onto an open tile a rim runs through comes down on the tile\'s own side of it, and she is told there', () => {
     const rims = (blocks as unknown as BlocksFile).lines.filter((l) => l.id.startsWith('terr-rim') || l.id.startsWith('west-bank')).flatMap((l) => l.pts.slice(1).map((q, i) => [l.pts[i]!, q].map(([x, y]) => [x! + 64, y! - 32 + 64 * (1 + PAINTED_TOP_ROWS)] as const)));
     const turn = (p: readonly number[], q: readonly number[], o: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (o[1]! - p[1]!) - (q[1]! - p[1]!) * (o[0]! - p[0]!));
@@ -168,7 +181,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     const walk: Open = (x, y, from) => ground.open(land, x, y, from);
     const air = (x: number, y: number): boolean => walkable(x, y, whole.player) || isGap(b, x, y);
     const rimmed = cuts.filter(([x, y]) => walkable(x!, y!, whole.player)) as [number, number][];
-    expect(rimmed.length).toBe(14);
+    expect(rimmed.length).toBe(13);
     const wrong: string[] = [];
     let [landed, below] = [0, 0];
     for (const [tx, ty] of rimmed) {

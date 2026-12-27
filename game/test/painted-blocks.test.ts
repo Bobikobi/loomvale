@@ -438,7 +438,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     }
     expect(bad).toEqual([]);
     // 27.12: narrow ends of the ground a named tile holds behind its wall, where no walk comes; by name
-    expect([...behind].sort()).toEqual(['moor-fall', 'moor-wall-one', 'ruin-arch-fall-middle', 'ruin-arch-fall-south', 'ruin-corner-beam', 'ruin-frag-sw', 'west-hut-walls']);
+    expect([...behind].sort()).toEqual(['moor-fall', 'ruin-arch-fall-middle', 'ruin-arch-fall-south', 'ruin-corner-beam', 'ruin-frag-sw', 'west-hut-walls']);
     // Measured 23.12: 4,125 starts, 349 of them shut in one of eight closed lines, 3,776 judged. The count of each ring is the measured one, each way: a new ring, a ring
     // that grew or one that opened moves its number, and the new number is written down with its reason, not retried.
     // 24.12: rock-506 26 to 28. The south ruin's wall stands through the slab heap's ring, and one spot beside its own feet on each of ruin-gate-e and ruin-north-wall
@@ -529,9 +529,11 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // and the strip of sand below the bridge's south tile 9,12 was stood on through the parapet only: no tile beside it leads there
     const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 12; };
     const strays = lost.filter((p) => ![...rings, ...HUTS].some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
+    // an open tile a terrace's rim runs through: behind the rim lies the higher ground, which the map's heights shut from below and the cells do not know of
+    const overRim = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)) as P; return bodyGround.cut.some((c) => c[0] === x && c[1] === y) && walkableCell(scene.cells[y - OY]?.[x - O]); };
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
-    expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
+    expect(strays.filter((p) => !near(p) && !overRim(p)).slice(0, 5)).toEqual([]);
   });
 });
 
@@ -788,7 +790,7 @@ describe('what the walk tests left unjudged', () => {
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
     expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(10);
     // starts behind a wall, on ground no walk comes to
-    expect(tally.slide.behind.sort()).toEqual(['moor-wall-mid -1,-1', 'moor-wall-mid 0,-1']);
+    expect(tally.slide.behind.sort()).toEqual(['hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1']);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);

@@ -25,6 +25,7 @@ import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { BODY_BOX, type Disc, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
+import named from '../src/body-ground.json';
 import { bodyGroundOf } from '../src/body-ground';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
@@ -68,7 +69,7 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
     '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
     '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
   ],
-  'the painting ends there': ['0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
+  'the painting ends there': ['0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
   'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159), and the nearest stone is seen at 17 px': ['23,13', '24,13', '24,14'],
@@ -427,11 +428,13 @@ test('the ground her body alone walks on leads to no open tile the map\'s own wa
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (walkable(x + dx, y + dy, at) && goes(x, y, x + dx, y + dy)) led.add(`${x + dx},${y + dy}`);
   }
   const past = new Set<string>();
+  const rims = new Set(named.cut.map((c) => c.join(',')));
   const stood = new Set<string>();
   for (let y = 0; y < b.map.height * 64; y += 4) for (let x = 0; x < b.map.width * 64; x += 4) if (ground.reached(x, y)) {
     const id = `${Math.floor(x / 64)},${Math.floor(y / 64)}`;
     stood.add(id);
-    if (walkable(Math.floor(x / 64), Math.floor(y / 64), at) && !led.has(id)) past.add(id);
+    // an open tile a terrace's rim runs through (`cut`) is stood on below its rim: nothing leads on from there, or the tiles past it were in the list too
+    if (walkable(Math.floor(x / 64), Math.floor(y / 64), at) && !led.has(id) && !rims.has(id)) past.add(id);
   }
   expect([...past]).toEqual([]);
   // the tile beside the arch is walked on, and the arch's own ground is not

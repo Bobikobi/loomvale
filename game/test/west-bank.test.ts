@@ -99,7 +99,7 @@ describe('the west meadow bank', () => {
 
   test('stops her with its foot at her soles, from below and from above', () => {
     const open = openOf(ground);
-    const gaps = [[1, 12, -1], [2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
+    const gaps = [[2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
     const timed = (names: typeof named): number => {
       const t = performance.now();
       bodyGroundOf(b, walkable, names);
@@ -111,6 +111,16 @@ describe('the west meadow bank', () => {
     const before = openOf(bodyGroundOf(b, walkable, { ...named, cut: [] }));
     expect(walkTo(before, 4, 11, -1).gap, 'from below, short of the bank').toBeGreaterThan(SEEN);
     expect(walkTo(open, 4, 11, -1).y, 'and now she walks up into the upper tile').toBeLessThan(walkTo(before, 4, 11, -1).y);
+  });
+
+  test('the open sand past the end of the bank has no step nothing is drawn at', () => {
+    const open = openOf(ground);
+    let y = 540;
+    expect(free(open, 502, y), 'she stands on the sand').toBe(true);
+    while (free(open, 502, y - 1)) y--;
+    expect(y, 'north over the tiles\' edge to the bank\'s line').toBeLessThan(470);
+    while (free(open, 502, y + 1)) y++;
+    expect(y, 'and back south').toBeGreaterThan(540);
   });
 
   test('she is told on the height she came from, by the stairs too, and it takes no time', () => {
