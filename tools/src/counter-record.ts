@@ -10,6 +10,9 @@
  * A scene is refused when the middle of the view is not at its place (`viewFault`), before its frames and after them: the counts are of what the view holds, so a view left at the waking
  * place counts that place under every scene's name. It is refused too when the land in the view is not all loaded (`landIn`, `GROUND_IN`): bare land draws less.
  *
+ * The frames count only once the page makes nothing ahead any more (`madeAhead`): for some 435 standing frames after the land has settled it makes the see-through masks' textures, each with its
+ * framebuffer, so a count taken inside them read 283 to 304 framebuffers per 1000 frames in every scene, whatever the scene did (27.12).
+ *
  * The clock is stepped from the scene's first frame on, so its land, hour and light come in by stepping (`until`), not by waiting for the page's own frames.
  */
 import { resolve } from 'node:path';
@@ -86,6 +89,24 @@ async function drain(page: Pick<Page, 'eval'>): Promise<number> {
     await step(page);
   }
   return DRAIN_STEPS;
+}
+
+/** The most steps the page's making-ahead may take before the frames count, and how many are taken between two looks at it. */
+export const AHEAD_STEPS = 900;
+export const AHEAD_BEAT = 30;
+/**
+ * The page still makes things ahead, a framebuffer at a time, while she stands: the filters' sizes (`stepPoolWarm`), then the see-through masks' textures (`stepSeeTexWarm`, one in three frames, about 435
+ * frames in the valley). A list not made yet counts as work to come, unless its hold is on; a build that knows no such list, and a land laid whole, have none.
+ */
+export const MAKING_AHEAD = `(() => { const P = window.__painted; if (!P.stream) return false; const on = (step, list, hold) => typeof P[step] === 'function' && !P.hold.has(hold) && (P[list] === undefined || P[list].length > 0); return on('stepPoolWarm', 'warmQ', 'nowarm4c') || on('stepSeeTexWarm', 'seeTexQ', 'noseetex'); })()`;
+/** Steps until nothing is made ahead any more, so the framebuffers counted are the scene's own and not the opening's. Returns the steps taken; a page still at it after `AHEAD_STEPS` is a fault. */
+export async function madeAhead(page: Pick<Page, 'eval'>, scene: string): Promise<number> {
+  for (let n = 0; n < AHEAD_STEPS; n += AHEAD_BEAT) {
+    if (!(await page.eval<boolean>(MAKING_AHEAD))) return n;
+    await step(page, AHEAD_BEAT);
+  }
+  if (!(await page.eval<boolean>(MAKING_AHEAD))) return AHEAD_STEPS;
+  throw new SceneFault(`the scene ${scene} did not take: the page still makes its mask textures ahead after ${AHEAD_STEPS} steps`);
 }
 
 /**
@@ -220,6 +241,7 @@ export async function recordCounters(o: CounterOptions): Promise<Record<string, 
       if (scene.crowd) console.log(`[${label}] ${scene.name} crowd: ${await page.eval<string>('JSON.stringify(window.__futureLoad)')}`);
       await closeBoxes(page);
       lap('drain', await drain(page));
+      lap('ahead', await madeAhead(page, scene.name));
       await step(page, o.warmSteps ?? WARM_STEPS);
       lap('warm', o.warmSteps ?? WARM_STEPS);
       // what stands in the page after the warm-up, printed so two runs whose counts differ can be told apart by what they hold

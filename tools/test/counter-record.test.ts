@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { GROUND_DONE, GROUND_IN, GROUND_OUT, landIn, placeScript, VIEW_AT, viewFault, type ViewAt } from '../src/counter-record';
+import { AHEAD_BEAT, AHEAD_STEPS, GROUND_DONE, GROUND_IN, GROUND_OUT, landIn, madeAhead, MAKING_AHEAD, placeScript, VIEW_AT, viewFault, type ViewAt } from '../src/counter-record';
 import { REPO_ROOT } from '../src/load';
 
 // read on the page at town-night, 24.12: the square's tile is 18,2, near the top of the map, so the camera stops 13 px under her foot (296,48)
@@ -77,6 +77,39 @@ describe('a scene is counted on land that is all in', () => {
     expect(groundIn('resident')).toBe(true);
     for (const state of ['uploading', 'decoding', 'absent']) expect(groundIn(state), state).toBe(false);
     expect(groundIn('resident', false)).toBe(false);
+  });
+});
+
+describe('a scene is counted once nothing is made ahead any more', () => {
+  /** The page's own answer, from what the painted land holds. */
+  const making = (painted: Record<string, unknown>, ...held: string[]): boolean =>
+    new Function('window', `return ${MAKING_AHEAD}`)({ __painted: { stream: {}, hold: new Set(held), stepPoolWarm() {}, stepSeeTexWarm() {}, ...painted } }) as boolean;
+
+  test('a list with sizes left, or not made yet, is work to come', () => {
+    expect(making({ warmQ: [], seeTexQ: [[128, 128, 9]] })).toBe(true);
+    expect(making({ warmQ: [[128, 128]], seeTexQ: [] })).toBe(true);
+    expect(making({ warmQ: [] })).toBe(true);
+    expect(making({ warmQ: [], seeTexQ: [] })).toBe(false);
+  });
+
+  test('a held list, a build without the lists and a land laid whole have nothing to wait for', () => {
+    expect(making({}, 'nowarm4c', 'noseetex')).toBe(false);
+    expect(making({ stepPoolWarm: undefined, stepSeeTexWarm: undefined })).toBe(false);
+    expect(making({ stream: undefined })).toBe(false);
+  });
+
+  /** A page that is done after `most` steps. */
+  const page = (most: number) => {
+    let steps = 0;
+    const evalJs = (js: string): unknown => (js === MAKING_AHEAD ? steps < most : (steps += Number(/i < (\d+)/.exec(js)![1])));
+    return { eval: <V>(js: string) => Promise.resolve(evalJs(js) as V) };
+  };
+
+  test('it is stepped until they are done, and refused when they never are', async () => {
+    expect(await madeAhead(page(0), 'camp-night')).toBe(0);
+    expect(await madeAhead(page(435), 'camp-night')).toBe(Math.ceil(435 / AHEAD_BEAT) * AHEAD_BEAT);
+    expect(await madeAhead(page(AHEAD_STEPS), 'camp-night')).toBe(AHEAD_STEPS);
+    await expect(madeAhead(page(Infinity), 'camp-night')).rejects.toThrow(`the scene camp-night did not take: the page still makes its mask textures ahead after ${AHEAD_STEPS} steps`);
   });
 });
 
