@@ -6,10 +6,9 @@ import type Phaser from 'phaser';
  * of the flames' glows (`roomGlowPicture`) brightens what stands by them. Both are made once a page for each room and kept; the night only moves their alpha.
  */
 
-/** The shade lies over the outer wall too (scenes/room.ts `shell`, 5000) and under everything that lights the room: the glows of its flames at `GLOW_DEPTH`, then a strike's light from the window. */
+/** The shade lies over the outer wall too (scenes/room.ts `shell`, 5000) and under the storm's flash (5001); the glows of the fire and the lamp follow it at `GLOW_DEPTH`, one after another. */
 export const SHADE_DEPTH = 5000.5;
 export const GLOW_DEPTH = 5000.6;
-export const STRIKE_DEPTH = 5000.7;
 
 /** The share of each colour channel. */
 export type Share = readonly [r: number, g: number, b: number];
@@ -125,29 +124,23 @@ export function roomShade(scene: Phaser.Scene, key: string, l: RoomLight | reado
  * adds light both read it. The night and the fire's flicker move only its alpha.
  */
 export function roomGlowPicture(scene: Phaser.Scene, key: string, glows: readonly RoomGlow[], box: RoomBox): string | undefined {
-  return roomGainPicture(scene, key, box, (x, y) => glowUnder(glows, x, y));
-}
-
-/** A picture of light over `box`, under `key`, from what `at` adds to each channel at each texel's middle. `texel`: how many units a texel spans, about; the picture is then laid at the box's own size. */
-export function roomGainPicture(scene: Phaser.Scene, key: string, box: RoomBox, at: (x: number, y: number) => Share, texel = 1): string | undefined {
   return roomPicture(scene, key, box, (x, y) => {
-    const [r, g, b] = at(x, y);
+    const [r, g, b] = glowUnder(glows, x, y);
     const a = Math.max(r, g, b);
     return a > 0 ? [r / a, g / a, b / a, a] : [0, 0, 0, 0];
-  }, texel);
+  });
 }
 
-/** A picture of one texel a unit (or every `texel` of them), smooth between them, from what `at` gives at each texel's middle. */
-function roomPicture(scene: Phaser.Scene, key: string, box: RoomBox, at: (x: number, y: number) => readonly [number, number, number, number], texel = 1): string | undefined {
+/** A picture of one texel a unit, smooth between them, from what `at` gives at each unit's middle. */
+function roomPicture(scene: Phaser.Scene, key: string, box: RoomBox, at: (x: number, y: number) => readonly [number, number, number, number]): string | undefined {
   if (scene.textures.exists(key)) return key;
-  const [w, h] = [Math.ceil(box.w / texel), Math.ceil(box.h / texel)];
-  const tex = scene.textures.createCanvas(key, w, h);
+  const tex = scene.textures.createCanvas(key, box.w, box.h);
   if (!tex) return undefined;
   const g = tex.getContext();
-  const img = g.createImageData(w, h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      img.data.set(at(box.x + ((x + 0.5) * box.w) / w, box.y + ((y + 0.5) * box.h) / h).map((v) => Math.round(255 * v)), (y * w + x) * 4);
+  const img = g.createImageData(box.w, box.h);
+  for (let y = 0; y < box.h; y++) {
+    for (let x = 0; x < box.w; x++) {
+      img.data.set(at(box.x + x + 0.5, box.y + y + 0.5).map((v) => Math.round(255 * v)), (y * box.w + x) * 4);
     }
   }
   g.putImageData(img, 0, 0);

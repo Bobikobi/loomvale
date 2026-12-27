@@ -7,7 +7,7 @@ import type { LightRow } from './painted';
 import { lightRowsOf, litAt } from './painted-table';
 import { type GradeRow, applyGrade, gradeAt } from './grade-shader';
 import { rainAnswer, type SteadyAir } from './air';
-import { isOvercast, sunStrength } from './painted-sun';
+import { isOvercast } from './painted-sun';
 import { BANK_RGB, fogStrength } from './sky';
 import { RAIN_RGB, bankFog } from './rain';
 import { stormGrade, stormLit } from './storm-light';
@@ -25,8 +25,6 @@ export interface Outside {
   fog: number;
   /** how thick the valley's own mist lies before the window, 0 to 1 */
   mist: number;
-  /** how deep a passing cloud's shade lies over the house, 0 to 1 (painted-cloud-shade.ts depthAt); left out, none */
-  cloud?: number;
   /** how dark a storm makes the day, in twentieths (storm-light.ts dayGloom); left out, none */
   gloom?: number;
 }
@@ -83,11 +81,11 @@ export function veilOf(o: Pick<Outside, 'fog' | 'mist'>): number {
   return VEIL_MOST * Math.min(1, Math.max(0, thick));
 }
 
-/** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist, and dimmed by a passing cloud as the shadows outside are. */
+/** The share of the sun's patch: the sun table's own measure of the shadows it casts at this hour, gone under an overcast sky and behind mist. */
 export function sunPatch(rows: readonly LightRow[], o: Outside): number {
   if (isOvercast(o.light)) return 0;
   const most = Math.max(...rows.map((r) => r.al));
-  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST) * sunStrength(1, o.cloud ?? 0)) : 0;
+  return most > 0 ? Math.max(0, (litAt(rows, o.minute).al / most) * (1 - o.night) * (1 - veilOf(o) / VEIL_MOST)) : 0;
 }
 
 /**

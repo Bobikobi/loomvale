@@ -92,7 +92,6 @@ import { type GradedRow, dawnOf, leafShadeTint, litAt, lightRowsOf, shadeTint, s
 export { litAt, lightRowsOf };
 import { GATES, HOUSE_NIGHT, houseHash, nightAt, paintedFogDepth, paintedLamps, poolAt, type Lamp } from './light';
 import { edgeTint } from './painted-sun-edge';
-import { bandsLaid } from './tex-bands';
 import { fadeBase, PAVED, pavingShare, rootBand, SEAT_WINDOW, seatsOnEarth, seatsOnStone } from './tree-seat-core';
 import haloData from './painted-halo.json';
 import { FALLOFF, sunAt, sunTableOf, type Sun } from './cast';
@@ -2172,7 +2171,6 @@ export class PaintedMount {
       if (this.litSince !== undefined && !this.hold.has('nobands') && this.startBands(key, pair, layer, unit)) return 'bands';
       // the upload is of the flipped bitmap (decodeLayer); the plain one stays as the image the CPU readers draw from
       const t = this.world.textures.exists(key) ? null : this.world.textures.addImage(key, pair[0] as unknown as HTMLImageElement);
-      bandsLaid.n++;
       if (t) t.source[0]!.image = pair[1] as unknown as HTMLImageElement;
       if (!this.keepsFlipped()) pair[0].close();
       this.layUnit(key, layer, unit);
@@ -2262,7 +2260,6 @@ export class PaintedMount {
       r.glTextureUnits!.bind(store, 0);
       r.glWrapper!.updateTexturing({ texturing: { flipY: store.flipY, premultiplyAlpha: store.pma } });
       put(r.gl!);
-      bandsLaid.n++;
       store.generateMipmap();
     });
   }
@@ -2302,7 +2299,6 @@ export class PaintedMount {
           r.glTextureUnits!.bind(tex, 0);
           r.glWrapper!.updateTexturing({ texturing: { flipY: tex.flipY, premultiplyAlpha: tex.pma } });
           gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, src);
-          bandsLaid.n++;
         });
       if (!cuts) put(img, 0);
       else
@@ -5824,11 +5820,6 @@ export class PaintedMount {
    */
   private readonly airFrames = new WeakMap<Phaser.Textures.Frame, Uint8Array>();
   private readonly airWalls = new WeakMap<Phaser.Textures.Frame, Map<number, Uint8Array>>();
-
-  /** How deep a passing cloud's shade lies at a world point now, 0 to 1: a room's window reads it for the sun on its floor. */
-  cloudOver(x: number, y: number): number {
-    return this.cloudShade?.depthAt(x, y) ?? 0;
-  }
 
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {

@@ -6,11 +6,11 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { type Action, type Bundle, type Seed, type State, newState, serialize, step, widenSeed } from '@game/kernel';
+import { type Action, type Bundle, type Seed, type State, newState, step, widenSeed } from '@game/kernel';
 
 import { RemoteSession, fetchWire } from '../../game/src/remote.js';
 import { loadBundle } from '../../tools/test/helpers/world.js';
-import { bookedGoldMg, checkAccount, createPgAuthStore, replayAccount, takeOpening } from '../src';
+import { bookedGoldMg, checkAccount, createPgAuthStore, takeOpening } from '../src';
 import { newToken, tokenHash } from '../src/auth/tokens';
 import { ForgedLog, gapIn, postScores, readBoard, scoresOf, weekStart } from '../src/boards.js';
 import { Player } from './sim/player.js';
@@ -48,22 +48,6 @@ describe('a log that replays (NEXT 18 g)', () => {
     const problems = checkAccount(bundle, { seed, state: richer, log, ledger });
     expect(problems.join(' ')).toMatch(/does not land on the stored state/);
     expect(problems.join(' ')).toMatch(/the ledger sums to/);
-  });
-
-  test('the books of an erased account still replay once the name is out of its start and its carve (migration 0008)', () => {
-    const seed = widenSeed(46);
-    const played: Action[] = [{ t: 'start', starter: 'core/forager', name: '' }, { t: 'carve', name: 'Tess' }];
-    let state = newState(bundle, seed);
-    for (const action of played) {
-      const result = step(bundle, state, action, 0);
-      if (!result.ok) throw new Error(result.error);
-      state = result.state;
-    }
-    const log = [{ t: 'start', starter: 'core/forager' }, { t: 'carve' }].map((action, index) => ({ seq: index + 2, action, tick: 0 }));
-    const replayed = replayAccount(bundle, seed, log);
-    if (!replayed.ok) throw new Error(replayed.problem);
-    // everything but the name is what was played
-    expect(serialize(replayed.replay.state)).toBe(serialize({ ...state, player: { ...state.player, name: '' } }));
   });
 
   test('a log with a hole in it is refused before anything is read from it', () => {

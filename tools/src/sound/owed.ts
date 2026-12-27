@@ -6,12 +6,12 @@
 export const SOUND_OWED: readonly string[] = [
   // townspeople who walk in silence (footsteps are the player's only): a real gap nobody has, so first on the list
   'bodies/ketil:moves', 'bodies/pell:moves', 'bodies/wenna:moves',
-  // crow and sparrow call; their wings wait for a recording
-  'creatures/crow:moves', 'creatures/sparrow:moves',
-  // the hare thumps as it goes and has no call yet; the roe calls, and no run through grass has been found for it
-  'creatures/hare:lives', 'creatures/roe:moves',
-  // the kit's curled cat; the painted room's purrs
-  'props/shop_cat',
+  // crow and sparrow: their sounds are with the owner
+  'creatures/crow:lives', 'creatures/crow:moves', 'creatures/sparrow:lives', 'creatures/sparrow:moves',
+  // roe and hare: a call or a thump is with the owner; no run through grass has been found yet
+  'creatures/hare:lives', 'creatures/hare:moves', 'creatures/roe:lives', 'creatures/roe:moves',
+  // the two curled cats, the painted room's and the kit's: a purr is with the owner
+  'rooms/sleeping_cat', 'props/shop_cat',
   // moves of a body that nothing sounds: a push, a throw's release, a dodge, the two landings
   'moves/dodge:moves', 'moves/land:moves', 'moves/land_hard:moves', 'moves/push:moves', 'moves/throw:moves',
   // fires that burn and are not heard: the plain food room's hearth and the torch's flame

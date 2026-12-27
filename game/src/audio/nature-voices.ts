@@ -1,9 +1,11 @@
 import { seeded } from '../flicker';
+import type { BirdCall } from './nature-schedule';
 
-export type NatureVoice = 'owl' | 'frog' | 'insects' | 'leaves';
+export type NatureVoice = BirdCall | 'owl' | 'frog' | 'insects' | 'leaves';
 
 /** Full-level caps before the shared ambience bus (0.5) and master (0.8). */
 export const NATURE_PEAK: Record<NatureVoice, number> = {
+  whistle: 0.09, trill: 0.078, chip: 0.072, coo: 0.065,
   owl: 0.065, frog: 0.085, insects: 0.045, leaves: 0.125,
 };
 
@@ -21,8 +23,20 @@ interface Call {
   flutter?: number;
 }
 
-type Animal = 'owl' | 'frog';
+type Animal = BirdCall | 'owl' | 'frog';
 const CALLS: Record<Animal, Call> = {
+  whistle: { duration: 0.52, overtone: 0.08, notes: [
+    { start: 0, duration: 0.22, from: 1_650, to: 2_450 },
+    { start: 0.26, duration: 0.26, from: 2_650, to: 1_900 },
+  ] },
+  trill: { duration: 0.43, overtone: 0.16, notes: Array.from({ length: 6 }, (_, i) => ({
+    start: i * 0.072, duration: 0.063, from: 2_200 + i * 105, to: 2_850 + i * 62,
+  })) },
+  chip: { duration: 0.085, overtone: 0.38, notes: [{ start: 0, duration: 0.085, from: 3_650, to: 2_450 }] },
+  coo: { duration: 0.81, overtone: 0.025, notes: [
+    { start: 0, duration: 0.36, from: 565, to: 480 },
+    { start: 0.41, duration: 0.4, from: 510, to: 405 },
+  ] },
   owl: { duration: 1.78, overtone: 0.08, notes: [
     { start: 0, duration: 0.26, from: 430, to: 390 },
     { start: 0.35, duration: 0.27, from: 450, to: 415 },

@@ -1,9 +1,0 @@
-{
-  "why": "Shut tiles of the valley's map (x, y) with bare ground drawn on them (DECISIONS 2026-12-27): her body walks there and the drawn feet and lines hold her (body-ground.ts). wet: water tiles beside the bank that stay shut, because the drawn line there lets a sole more than 6 px into the water.",
-  "tiles": [
-    [1, 10], [14, 11], [10, 12], [28, 13], [11, 14], [13, 15], [17, 18],
-    [38, 18], [14, 20], [30, 20], [12, 21], [30, 22], [35, 22], [17, 23], [24, 24],
-    [26, 24], [13, 29], [35, 29]
-  ],
-  "wet": [[11, 22], [8, 31], [9, 31]]
-}

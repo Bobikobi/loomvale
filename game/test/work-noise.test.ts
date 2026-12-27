@@ -28,7 +28,7 @@ beforeAll(() => {
 interface Tween { duration: number; onComplete?: () => void }
 interface Scene {
   blow(w: { node: string; kind: string; facing: string }, progress: number): void;
-  breakStone(id: string): void;
+  breakStone(at: { x: number; y: number }): void;
   fall(ghost: object, dir: string, id: string): void;
 }
 
@@ -92,8 +92,8 @@ test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at th
 });
 
 test('a rock is heard as it splits', () => {
-  const { id, tile } = worked('mine');
+  const { tile } = worked('mine');
   const { w, heard } = scene();
-  w.breakStone(id);
+  w.breakStone({ x: tile[0], y: tile[1] });
   expect(heard).toEqual([['crash', tile, 4_000]]);
 });

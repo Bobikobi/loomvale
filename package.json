@@ -12,7 +12,6 @@
     "fauna:count": "tsx tools/src/fauna-count.ts",
     "fauna:spots": "tsx tools/src/fauna-spots.ts",
     "sheet": "tsx tools/src/sheet.ts",
-    "blobs": "node --import tsx tools/src/blobs-cli.ts",
     "painted:fetch": "tsx tools/src/painted-store-cli.ts fetch",
     "painted:manifest": "tsx tools/src/painted-store-cli.ts manifest",
     "painted:gate": "tsx tools/src/painted-gate.ts",

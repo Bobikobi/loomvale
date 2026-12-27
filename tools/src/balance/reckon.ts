@@ -195,6 +195,7 @@ function questWork(b: Bundle, q: QuestDef, pocket: string, steps: (slot: string)
       if (r) {
         w.slots.add(r.place.slot);
         for (const i of r.inputs) item(i.item, i.qty, 0);
+        if (r.work) pay(b.verbs.dig, r.active_ms);
       }
     } else if (s.kind === 'build') {
       for (const c of campSlots) w.slots.add(c);

@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { DRINK_MUZZLE } from '../src/clips';
-import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, perches, shutTiles, waterAtMuzzle } from '../src/painted-wild';
+import { type DrawnWater, FISH_REACH, FISH_ROOM, SWIM_BODY, crownTiles, dryTiles, openWater, shutTiles, waterAtMuzzle } from '../src/painted-wild';
 import { LEASH } from '../src/wild-motion';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
@@ -201,12 +201,6 @@ describe('the trees the animals shelter at from the rain', () => {
     // the tile's own point is (224, 320) of the land
     expect(crown.lean![0]).toBeCloseTo(6 / 64);
     expect(crown.lean![1]).toBeCloseTo(10 / 64);
-  });
-
-  test('a bird sings from no tree that can be felled', () => {
-    const crowns = crownTiles({ format: 1, scene: 'land', from: {}, trees: [row, { ...row, cell: [5, 4] }] }, 'land', 64, 1, 2, 10);
-    expect(perches(crowns, new Set())).toHaveLength(2);
-    expect(perches(crowns, new Set([64]))).toEqual([{ x: 0.5 + 220 / 64, y: 1.5 + 250 / 64 }]);
   });
 
   test('a land without the file, or with another land\'s, has none', () => {

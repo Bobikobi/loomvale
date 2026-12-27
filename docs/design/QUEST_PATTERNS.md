@@ -193,8 +193,9 @@ valley. **Source:** a shipboard deduction game (Lucas Pope, 2018).
 ### The key is understanding
 The way is open from the start; what the player lacks is knowing how the world works.
 **Why:** the purest curiosity; the answer makes the player feel clever. **Here:** the arch
-by the ruins is only a door at night; nothing is unlocked, the player learns when to
-stand there (a `riddle` with a night slot). **Fails when:** clues are so thin that players
+by the ruins gives only at night; no key and no item, the player learns when to come and
+then clears the way by hand (a `riddle` with a night slot, then a `restore` opened by
+`work`). **Fails when:** clues are so thin that players
 brute-force it or leave for a wiki. **Source:** a time-loop exploration game (2019).
 
 ### Secrets that go where the player goes

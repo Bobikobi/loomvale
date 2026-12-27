@@ -5,9 +5,8 @@
  * Only cut pieces can be measured. A line whose thing is painted into the ground picture stands in PAINTED_IN by name as not measured: a picture at the game's size judges it, never this
  * file. The list only shrinks.
  *
- * The map's shut tiles are held to the drawing at her lowest sole, 44 px under the body's point (SOLE_DRAWN): where a walk from the first waking place comes to stand against one, the arch
- * shut, something drawn lies within 16 px of that sole. A cut thing, a wall, a crown, the drawn water and every foot that stops her are drawn things here; what is painted into the ground
- * picture is not measured. A tile that stops her further from anything is named in STOPS with what holds her there: a tile mended comes off the list, a new one is red.
+ * The map's shut tiles are held to the same 8 px where a walk from the first waking place comes to stand against them, the arch shut. The tiles that stop it on bare ground today are named in
+ * BARE_TILES: a tile mended comes off the list, a new one is red. Water, banks and crowns are not measured, so the list also holds shore tiles whose stop is seen; a frame of the game says which.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,14 +17,12 @@ import { type Bundle, makeWalkable, newState, step } from '@game/kernel';
 import { beforeAll, expect, test } from 'vitest';
 
 import { CONTENT_DIR } from '../../tools/src/load';
-import { TEXEL, type WaterAlpha, wetMask } from '../../tools/src/painted-shore';
 import { readPng } from '../../tools/src/pngcache';
 import { loadCoreBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { BODY_BOX, type Disc, type Open, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
-import { bodyGroundOf } from '../src/body-ground';
+import { BODY_BOX, type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,8 +44,8 @@ const SOLES = 12;
 const PAINTED_IN: readonly string[] = [
   'scarecrow-ring', 'well-fence', 'well-ring', 'hut-rail', 'ring-barrel', 'hut-table',
   'ruin-n-wall', 'ruin-col-1578', 'ruin-frag-sw', 'ruin-south-arc',
-  'terr-path-wall', 'terr-step', 'terr-back', 'terr-L', 'terr-L-top', 'terr-encl', 'terr-front',
-  'yard-stone', 'boulder-moor-wall', 'moor-wall-north', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
+  'terr-path-wall', 'terr-step', 'terr-back', 'terr-L', 'terr-encl', 'terr-front',
+  'yard-stone', 'boulder-moor-wall', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
@@ -57,38 +54,37 @@ const PAINTED_IN: readonly string[] = [
 const BARE_LINES: Readonly<Record<string, string>> = {
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
 };
-/** How far from her lowest sole the thing that stops her may be drawn, art px. */
-const SEEN = 16;
-/** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
-const STOPS: Readonly<Record<string, readonly string[]>> = {
-  'the town as the map has it: it waits for the new town': [
-    '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
-    '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
-  ],
-  'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,33'],
-  'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
-  'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
-  'stones of the ruins, painted into the ground (25,18: the hall\'s heap, closed all round); 25,14 is ruled shut (DECISIONS 2026-12-27)': ['19,13', '23,13', '24,13', '20,14', '22,14', '25,14', '21,15', '24,15', '25,18', '29,18', '27,27', '18,32'],
-  'walls of the moor and the terraces, painted into the ground: open, 35,24, 36,30 and 37,30 lead to ground behind them that nothing else reaches': ['37,21', '36,22', '35,23', '35,24', '38,25', '36,29', '36,30', '37,30', '38,31', '38,32'],
-  'a hut, its yard or a fence, painted into the ground (31,17: the scarecrow\'s, closed all round); 31,23 is ruled shut (DECISIONS 2026-12-27)': ['32,14', '3,20', '2,21', '31,17', '32,21', '31,22', '32,22', '31,23'],
-  'a den whose wolf is drawn at night alone: the kernel keeps its tile shut by day as well': ['14,21', '15,25'],
-  'a crown of the grove stands over it, one place of the walk is past the bar': ['16,25'],
-};
+/** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
+const BARE_TILES: readonly string[] = [
+  '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '27,7', '39,7',
+  '8,8', '10,8', '26,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
+  '21,10', '22,10', '24,10', '25,10', '14,11', '18,11', '10,12', '7,13', '9,13', '19,13', '23,13', '24,13', '28,13', '7,14', '9,14', '11,14',
+  '20,14', '22,14', '25,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '24,15', '29,15', '30,15',
+  // 29,16 and 29,17: the ruins' road to the river, held about 40 px before the water; they took the place of 28,16 and 28,17, and open they give a jump across (jump-water.test.ts)
+  '29,16', '30,16', '39,16', '29,17', '31,17', '9,18', '17,18', '25,18', '29,18', '30,18', '38,18', '9,19', '11,19',
+  '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
+  '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24',
+  '35,24', '5,25', '16,25', '38,25', '4,26', '39,26', '4,27', '11,27', '27,27', '4,28', '36,28', '37,28', '5,29', '13,29', '35,29', '6,30',
+  '9,30', '36,30', '37,30', '6,31', '7,31', '8,31', '9,31', '38,31', '18,32', '38,32', '39,33',
+];
+/**
+ * The dens whose wolf is drawn at night alone. The kernel keeps such a tile shut by day as well, so it stops a walk with no wolf to be seen: it is judged like bare ground. It comes off
+ * when a den's tile is open while its wolf is away; a den that moves is red here until its new tile is named.
+ */
+const DAY_DENS: readonly string[] = ['14,21', '15,25'];
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
 const WALL_TOP_FEET = 261;
 
 /** 1 where a cut thing is drawn; crowns and bushes are no reason for a line to stop anybody */
 const drawn = new Uint8Array(scene.width * scene.height);
-/** 1 where a crown or a bush is drawn */
-const leaves = new Uint8Array(scene.width * scene.height);
 const sheets = scene.tiles.units.map((u) => ({ wide: u.layers.find((l) => l.name === 'objects')!.w, alpha: inflateSync(readFileSync(join(LAND, u.alpha))) }));
 scene.objects.forEach((o, i) => {
-  const on = /^(oak|pine|bush)$/.test(o.kind) ? leaves : drawn;
+  if (/^(oak|pine|bush)$/.test(o.kind)) return;
   const [unit, sx, sy] = scene.tiles.pieces[i]!;
   const { wide, alpha } = sheets[unit]!;
   for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
     const [px, py] = [o.x0 + x, o.y0 + y];
-    if (px >= 0 && py >= 0 && px < scene.width && py < scene.height && alpha[(sy + y) * wide + sx + x]! > 127) on[py * scene.width + px] = 1;
+    if (px >= 0 && py >= 0 && px < scene.width && py < scene.height && alpha[(sy + y) * wide + sx + x]! > 127) drawn[py * scene.width + px] = 1;
   }
 });
 const walls = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-walls-alpha.json'), 'utf8')) as { runs: [x: number, y: number, n: number][] };
@@ -96,16 +92,14 @@ for (const [x, y, n] of walls.runs) drawn.fill(1, y * scene.width + x, y * scene
 /** the plate's own things alone, for the heaps as they were */
 const plate = drawn.slice();
 // the land's own stones laid again beside its trees (painted-woods.ts)
-type Laid = { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number };
-const woods = painted<{ stones: Laid[]; trees: Laid[] }>('woods');
+const woods = painted<{ stones: { id: string; x: number; y: number; w: number; h: number; sx: number; sy: number; fx: number; fy: number }[] }>('woods');
 const stoneSheet = readPng(join(GAME, 'painted', 'valley-v1.woods.png'));
-const lay = (s: Laid, on: Uint8Array): void => {
+const lay = (s: (typeof woods.stones)[number], on: Uint8Array): void => {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
     if (stoneSheet.data[((s.sy + y) * stoneSheet.width + s.sx + x) * 4 + 3]! > 127) on[(Math.round(s.y - s.fy) + y) * scene.width + Math.round(s.x - s.fx) + x] = 1;
   }
 };
 for (const s of woods.stones) lay(s, drawn);
-for (const t of woods.trees) lay(t, leaves);
 /** the same without the stones that go with a restore: what a line that stays is held to */
 const stays = plate.slice();
 const going = new Set(lines.filter((l) => l.until).flatMap((l) => l.pieces ?? []));
@@ -138,9 +132,7 @@ test('a line on bare grass is found, and the three heaps as they were are too', 
   expect(laid([[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 572], [1475, 573], [1445, 580], [1422, 572]], true), 'ruin-heap-nw').toBeGreaterThan(0);
 });
 
-/**
- * The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile it comes to stand against there with nothing drawn within `SEEN` px of her lowest sole.
- */
+/** The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile it comes to stand against there with nothing drawn within 8 px of the edge it touches. */
 function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
   // core content alone: a creator's townsperson is drawn, so the stop at them is seen, and the pinned list does not grow with them
   const b: Bundle = loadCoreBundle();
@@ -148,9 +140,7 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   if (!started.ok) throw new Error(started.error);
   const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
   const walkable = makeWalkable(b, true);
-  const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
-  const ground = bodyGroundOf(b, walkable);
-  const open: Open = (x, y, from) => ground.open(land, x, y, from);
+  const open: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
   const footIn = (ref: string): Foot => {
     const info = b.sprites[ref]!;
     const [, creator, , ...file] = info.url.split('/');
@@ -169,18 +159,13 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
   }
   const by = (x: number, y: number): readonly Disc[] => near.get(cell(Math.floor(x / 64), Math.floor(y / 64))) ?? [];
   const free = (x: number, y: number): boolean => boxFree(x, y, open, by(x, y));
-  // a kit thing that stands on its tile is seen there, but a wolf of the night is not drawn by day
+  // a kit thing that stands on its tile is seen there, but a wolf of the night is not drawn by day; a trunk of the land is seen at its foot
   const things = new Set(b.map.props.filter((p) => p.solid && !p.hazard?.window?.every((w) => w === 'night')).flatMap((p) => Array.from({ length: p.w * p.h }, (_, i) => `${p.x + (i % p.w)},${p.y + Math.floor(i / p.w)}`)));
-  const water = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-shore-alpha.json'), 'utf8')) as WaterAlpha;
-  const wet = wetMask(water);
-  const ink = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < scene.width && y < scene.height &&
-    (drawn[y * scene.width + x] === 1 || leaves[y * scene.width + x] === 1 || wet[Math.floor(y / TEXEL) * water.w + Math.floor(x / TEXEL)] === 1);
-  /** whether anything is drawn, or a foot of a drawn thing stands, within `SEEN` px of the sole of a body at (x, y) */
+  const measuredNot = lines.filter((l) => PAINTED_IN.includes(l.id)).flatMap(chainOf);
+  const trunk = [...scene.feet, ...trees];
   const seen = (x: number, y: number): boolean => {
-    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) <= SEEN + d.r)) return true;
-    const [sx, sy] = [x - 64, y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)];
-    for (let dy = -SEEN; dy <= SEEN; dy++) for (let dx = -SEEN; dx <= SEEN; dx++) if (dx * dx + dy * dy <= SEEN * SEEN && ink(sx + dx, sy + dy)) return true;
-    return false;
+    const reach = ([fx, fy, r]: readonly [number, number, number]): boolean => Math.hypot(fx - x, fy - Math.min(Math.max(fy, y), y + SOLES)) <= FAR + r;
+    return seenBy(x, y) || trunk.some(reach) || measuredNot.some(([fx, fy]) => reach([fx, fy, 0]));
   };
 
   const STEP = 4;
@@ -206,12 +191,12 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
       for (const tx of span(nx, BODY_BOX.w / 2)) for (const ty of span(ny, BODY_BOX.h / 2)) {
         const id = `${tx},${ty}`;
         if (walkable(tx, ty, state.player) || things.has(id) || bare.has(id)) continue;
-        // ground the map calls shut and her body walks on stops nobody
-        if (ground.beside(tx, ty) && open(tx, ty, [Math.floor(x / 64), Math.floor(y / 64)])) continue;
-        // soles off the picture stand on nothing that can be judged: the world ends there, and that is seen
-        const sole = y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS);
-        if (x <= 64 || sole < 0 || x >= scene.width + 64 || sole >= scene.height) continue;
-        if (!seen(x, y)) bare.add(id);
+        const within = (at: number, t: number): number => Math.min(Math.max(at, t * 64 + 2), t * 64 + 62);
+        // the land's picture begins one tile in, below the rows that wait for their paint; at its own edge the world ends, and that is seen
+        const cx = (dx ? x + dx * (BODY_BOX.w / 2 + 2) : within(x, tx)) - 64;
+        const cy = (dy ? y + dy * (BODY_BOX.h / 2 + 2) : within(y, ty)) - 64 * (1 + PAINTED_TOP_ROWS);
+        if (cx <= 0 || cy < 0 || cx >= scene.width || cy + SOLES >= scene.height) continue;
+        if (!seen(cx, cy)) bare.add(id);
       }
     }
   }
@@ -221,11 +206,10 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
 let ground: ReturnType<typeof walked>;
 beforeAll(() => { ground = walked(); }, 240_000);
 
-test('no shut tile stops a walk with nothing drawn at the soles but the ones named, each with its reason, and that list only shrinks', () => {
+test('no shut tile stops a walk on bare ground but the ones named, and that list only shrinks', () => {
   const now = ground.bare;
-  const named = Object.values(STOPS).flat();
-  expect(new Set(named).size, 'a tile is named once').toBe(named.length);
-  expect({ bare: now.filter((id) => !named.includes(id)), mended: named.filter((id) => !now.includes(id)) }, 'bare: draw what stops there, or open the tile; mended: take the tile off the list').toEqual({ bare: [], mended: [] });
+  expect(now.filter((id) => !BARE_TILES.includes(id) && !DAY_DENS.includes(id)), 'a new stop on bare ground: draw what stops there, or open the tile').toEqual([]);
+  expect([...BARE_TILES, ...DAY_DENS].filter((id) => !now.includes(id)), 'mended: take the tile off the list').toEqual([]);
 });
 
 /** Where a player who held a key was stopped with nothing drawn at the feet (26.12): the tile that was shut, a place before it, the way held, and how far the walk goes now at the least, art px. */
@@ -267,7 +251,7 @@ test('up-left held from the grass below the column goes on past the shut corner 
 });
 
 /**
- * The shut tiles that looked empty and are walked on (27.12), each walked by held keys as a player walks it: in from every side that is open and out again the other way. A leg is held until the
+ * The shut tiles that looked empty and are open (27.12), each walked by held keys as a player walks it: in from every side that is open and out again the other way. A leg is held until the
  * body's middle is past a line of the world (art px), and ends on the tile named.
  */
 const OPENED: readonly (readonly [tile: string, from: readonly [number, number], legs: readonly (readonly [way: 'left' | 'right' | 'up' | 'down', past: number, on: string])[]])[] = [
@@ -277,45 +261,6 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   // the ground below the boulder at the moor wall
   ['34,24', [2144, 1568], [['right', 2191, '34,24'], ['up', 1496, '34,23'], ['down', 1559, '34,24'], ['left', 2153, '33,24']]],
   ['34,24', [2190, 1632], [['up', 1574, '34,24'], ['down', 1624, '34,25']]],
-  // the tiles her body alone walks on (body-ground.json)
-  ['14,11', [872, 736], [['right', 944, '14,11'], ['left', 872, '13,11']]],
-  ['14,11', [984, 736], [['left', 912, '14,11'], ['right', 984, '15,11']]],
-  ['14,11', [928, 792], [['up', 720, '14,11'], ['down', 792, '14,12']]],
-  ['10,12', [728, 800], [['left', 656, '10,12'], ['right', 728, '11,12']]],
-  ['10,12', [672, 744], [['down', 816, '10,12'], ['up', 744, '10,11']]],
-  ['10,12', [696, 856], [['up', 784, '10,12'], ['down', 856, '10,13']]],
-  ['28,13', [1768, 840], [['right', 1840, '28,13'], ['left', 1768, '27,13']]],
-  ['28,13', [1824, 920], [['up', 872, '28,13'], ['down', 920, '28,14']]],
-  ['11,14', [680, 928], [['right', 752, '11,14'], ['left', 680, '10,14']]],
-  ['11,14', [736, 872], [['down', 944, '11,14'], ['up', 872, '11,13']]],
-  ['13,15', [808, 992], [['right', 880, '13,15'], ['left', 808, '12,15']]],
-  ['13,15', [864, 936], [['down', 1008, '13,15'], ['up', 936, '13,14']]],
-  ['17,18', [1064, 1184], [['right', 1136, '17,18'], ['left', 1064, '16,18']]],
-  ['17,18', [1120, 1128], [['down', 1200, '17,18'], ['up', 1128, '17,17']]],
-  ['38,18', [2408, 1184], [['right', 2480, '38,18'], ['left', 2408, '37,18']]],
-  ['38,18', [2464, 1240], [['up', 1168, '38,18'], ['down', 1240, '38,19']]],
-  ['35,22', [2216, 1440], [['right', 2276, '35,22'], ['left', 2216, '34,22']]],
-  ['35,22', [2248, 1384], [['down', 1456, '35,22'], ['up', 1384, '35,21']]],
-  ['35,29', [2216, 1888], [['right', 2288, '35,29'], ['left', 2216, '34,29']]],
-  ['35,29', [2272, 1944], [['up', 1872, '35,29'], ['down', 1944, '35,30']]],
-  ['13,29', [808, 1888], [['right', 880, '13,29'], ['left', 808, '12,29']]],
-  ['13,29', [868, 1832], [['down', 1904, '13,29'], ['up', 1832, '13,28']]],
-  ['1,10', [152, 672], [['left', 80, '1,10'], ['right', 152, '2,10']]],
-  ['1,10', [88, 616], [['down', 688, '1,10'], ['up', 616, '1,9']]],
-  ['14,20', [872, 1312], [['right', 944, '14,20'], ['left', 872, '13,20']]],
-  ['14,20', [948, 1256], [['down', 1328, '14,20'], ['up', 1256, '14,19']]],
-  ['30,20', [1896, 1312], [['right', 1968, '30,20'], ['left', 1896, '29,20']]],
-  ['30,20', [1952, 1256], [['down', 1328, '30,20'], ['up', 1256, '30,19']]],
-  ['12,21', [856, 1376], [['left', 784, '12,21'], ['right', 856, '13,21']]],
-  ['12,21', [788, 1320], [['down', 1392, '12,21'], ['up', 1320, '12,20']]],
-  ['30,22', [1896, 1452], [['right', 1968, '30,22'], ['left', 1896, '29,22']]],
-  ['30,22', [1956, 1384], [['down', 1456, '30,22'], ['up', 1384, '30,21']]],
-  ['17,23', [1064, 1504], [['right', 1136, '17,23'], ['left', 1064, '16,23']]],
-  ['17,23', [1120, 1448], [['down', 1520, '17,23'], ['up', 1448, '17,22']]],
-  ['24,24', [1512, 1568], [['right', 1584, '24,24'], ['left', 1512, '23,24']]],
-  ['24,24', [1568, 1512], [['down', 1584, '24,24'], ['up', 1512, '24,23']]],
-  ['26,24', [1640, 1568], [['right', 1712, '26,24'], ['left', 1640, '25,24']]],
-  ['26,24', [1696, 1512], [['down', 1584, '26,24'], ['up', 1512, '26,23']]],
 ];
 const HELD = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
 test.each(OPENED)('the opened tile %s is walked into and out of again by held keys', (tile, [x, y], legs) => {

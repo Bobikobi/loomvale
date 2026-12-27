@@ -37,10 +37,6 @@ describe('the list of scenes', () => {
   });
   it('takes a body off the middle of its tile, and no other tile', () => {
     expect(readStills([{ ...one, body: [18.31, 3.81] }])[0]!.body).toEqual([18.31, 3.81]);
-    expect(readStills([{ ...one, inside: { house: 'core/elder', cell: [12, 7] } }])[0]!.inside).toEqual({ house: 'core/elder', cell: [12, 7], strike: 0 });
-    expect(() => readStills([{ ...one, inside: { house: 'core/elder', cell: [12, 7], strike: 2 } }])).toThrow(/inside/);
-    expect(() => readStills([{ ...one, inside: { house: 'core/eldr', cell: [12, 7] } }])).toThrow(/no painted house/);
-    expect(() => readStills([{ ...one, inside: { house: 'core/elder', cell: [0, 0] } }])).toThrow(/nobody can stand/);
     expect(() => readStills([{ ...one, body: [19.2, 3.5] }])).toThrow(/inside the tile/);
     expect(() => readStills([{ ...one, body: [18.5] }])).toThrow(/inside the tile/);
   });

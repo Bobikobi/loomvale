@@ -7,7 +7,6 @@
  */
 import type * as Phaser from 'phaser';
 import { type Bundle, type Creature, type PublicState, THINK_MS, type WildEvent, type WildSense, type WildWorld, wildBlow, wildNoise, wildShown, wildStep, wildWorld } from '@game/kernel';
-import type { HeardAnimal } from '../audio/wild-calls';
 import type { Caster } from '../cast-layer';
 import { type CreatureSprites, DRINK_MUZZLE, PLANTED_STEP, type Stride, creatureClipFor, creatureFrame, creaturePoint, creatureSheets, creatureX, strideOn, viewOfHeading } from '../clips';
 import { T } from '../config';
@@ -68,8 +67,6 @@ export class WildLife {
   private readonly grounds = new WeakMap<Phaser.GameObjects.GameObject, readonly [number, number]>();
   /** the brain's events of the last steps, for a sound or a test */
   readonly events: WildEvent[] = [];
-  /** the animals that took to flight since `heardNear` last asked */
-  private readonly fled = new Set<number>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -97,7 +94,6 @@ export class WildLife {
   reset(): void {
     this.world = this.fresh();
     this.perched.clear();
-    this.fled.clear();
     for (const d of this.drawn.values()) this.hide(d);
   }
 
@@ -127,7 +123,6 @@ export class WildLife {
     if (dry && dry !== this.dryNow) this.world.dry = [...(this.dryNow = dry)];
     const ev = wildStep(this.b, this.world, state, sense, tick);
     if (ev.length) {
-      for (const e of ev) if (e.e === 'flee') this.fled.add(e.id);
       this.events.push(...ev);
       if (this.events.length > 64) this.events.splice(0, this.events.length - 64);
     }
@@ -210,26 +205,6 @@ export class WildLife {
     const out: Phaser.GameObjects.Sprite[] = [];
     for (const d of this.drawn.values()) if (d.spr.visible) out.push(d.spr);
     return out;
-  }
-
-  /** The animals drawn within their kind's `reach` of a point (tiles) and those of them that fled since the last time; one farther off costs a subtraction, and one that is not drawn has no sound. */
-  heardNear(x: number, y: number, reach: (kind: string) => number): { near: HeardAnimal[]; fled: HeardAnimal[] } {
-    const near: HeardAnimal[] = [];
-    const fled: HeardAnimal[] = [];
-    const tick = this.world.pulse * this.b.params.wild.tick_ms;
-    for (const a of this.world.animals) {
-      const far = reach(a.kind);
-      if (far <= 0) continue;
-      // one that bolts already stands where its run ends, farther off than it is drawn
-      const bolts = this.fled.has(a.c.id);
-      if ((!bolts && (Math.abs(a.c.at[0] + 0.5 - x) > far || Math.abs(a.c.at[1] + 0.5 - y) > far)) || !wildShown(a)) continue;
-      const { at } = wildDrawnAt(a, tick);
-      const heard: HeardAnimal = { kind: a.kind, at: [at[0] + 0.5, at[1] + 0.5] };
-      near.push(heard);
-      if (bolts) fled.push(heard);
-    }
-    this.fled.clear();
-    return { near, fled };
   }
 
   /** The animals shown now, nearest first to a tile. */

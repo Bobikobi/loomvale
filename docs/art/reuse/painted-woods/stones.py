@@ -1,7 +1,8 @@
 """Cuts fallen stones out of the valley's own painted plate and adds them to the woods sheet as its `stones` (game/painted/valley-v1.woods.png and .woods.json).
 python3 stones.py PLATE_DIR OUT_DIR   (PLATE_DIR: a built painted land, as woodlib.py reads it; OUT_DIR: game/painted). Run after pack.py and after apart.py --write, which write the trees alone.
 No drawing, no model, no recolour, no scaling: every pixel is the plate's own, a single stone of a heap or a small heap whole. The fall that closes
-the road before the broken arch until it is mended is three pictures of a few stones each, by how far north they lie, so that a part of it can go alone; the three `nook` stones lie west of the stone ring for good."""
+the road before the broken arch until the player breaks it is four pictures of a few stones each, by the map tile they lie on, so that a part of it can go alone and takes the whole of its tile with it;
+the four `loose` stones lie where a tile still shut would stop a walk on bare ground, each gone with its own part; the three `nook` stones lie west of the stone ring for good."""
 import json, sys
 from collections import deque
 import numpy as np
@@ -13,15 +14,21 @@ FALL = [((314, 14, 98), 1411, 686), ((570, 0, 0), 1445, 687), ((307, 137, 105), 
         ((314, 79, 130), 1524, 692), ((307, 159, 84), 1452, 658), ((237, 42, 0), 1430, 634), ((524, 0, 3), 1476, 640), ((296,), 1452, 616), ((307, 179, 49), 1492, 655),
         ((331,), 1474, 612), ((314, 75, 136), 1492, 618), ((307, 224, 45), 1462, 592)]
 SINGLE = [('nook-w', (307, 128, 76), 1254, 692), ('nook-c', (314, 155, 111), 1284, 702), ('nook-e', (161, 55, 85), 1302, 703)]
-# the fall's three pictures, north to south: the lowest row a stone of each may have. No stone of a picture is under one of a picture north of it, so drawn in this order they are the fall whole
-PARTS = [('arch-fall-north', 618), ('arch-fall-middle', 658), ('arch-fall-south', 692)]
+# a loose stone lies on a tile of the fall that no other of its stones reaches the edge of: 23,14 at its head and at its foot in the west, 24,14 at its foot in the east, 24,15 at its head in the east
+LOOSE = [('arch-loose-head', (161, 74, 73), 1452, 573), ('arch-loose-west', (161, 81, 86), 1414, 606), ('arch-loose-east', (307, 217, 53), 1518, 604), ('arch-loose-corner', (314, 67, 118), 1510, 650)]
+# the fall's pictures: the north part (both tiles of its row), then the row before the player from the south, its west tile and its east one. The stone on the seam of the two is a picture of its own, so a
+# player beside it on the opened tile is drawn before it. The names go to the lines of the blocks file (`pieces`)
+SEAM = (307, 159, 84)
+WEST = [(314, 14, 98), (570, 0, 0), (307, 137, 105), (314, 111, 125), (237, 42, 0)]
+PARTS = [('arch-fall-north', lambda k, low: low <= 618), ('arch-fall-seam', lambda k, low: k == SEAM), ('arch-fall-west', lambda k, low: k in WEST), ('arch-fall-east', lambda k, low: low > 618 and k != SEAM and k not in WEST)]
 # a stone sorts this many rows over its lowest one, so a figure whose soles touch it is drawn before it
 SORT = 4
-# the south part lies before a line she comes nearer to than its lowest stones (her foot at y 682 beside the stones at 690): it sorts on that row, or it is drawn over her
+# the west and the east part lie before a line she comes nearer to than their lowest stones (her foot at y 682 beside the stones at 690): they sort on that row, or they are drawn over her
 SOUTH_SORT = 12
 BRIGHT, LEAST, SHEET_H, FREE_X = 88, 60, 128, 782
 # where each picture lies on the sheet, right of the trees
-AT = {'arch-fall-south': (782, 0), 'arch-fall-middle': (782, 64), 'arch-fall-north': (865, 64), 'nook-w': (924, 0), 'nook-c': (924, 32), 'nook-e': (924, 54)}
+AT = {'arch-fall-west': (782, 0), 'arch-fall-east': (868, 0), 'arch-fall-north': (782, 80), 'arch-fall-seam': (944, 76), 'arch-loose-head': (840, 80), 'arch-loose-west': (864, 80), 'arch-loose-east': (889, 80),
+      'arch-loose-corner': (906, 80), 'nook-w': (944, 0), 'nook-c': (944, 32), 'nook-e': (944, 54)}
 
 
 def stone(piece, x0, y0):
@@ -78,13 +85,13 @@ if __name__ == '__main__':
     sheet = np.zeros((SHEET_H, was.shape[1], 4), np.uint8); trees = max(t['sy'] + t['h'] for t in data['trees']); sheet[:trees] = was[:trees]
     if any(t['sx'] + t['w'] > FREE_X for t in data['trees']): raise SystemExit(f'a tree of the sheet reaches past column {FREE_X}: move FREE_X')
     sheet[:, FREE_X:] = 0
-    falls = [(name, *heap(plate, [k for k in FALL if low < k[2] <= high])) for (name, high), low in zip(PARTS, [0] + [h for _, h in PARTS])]
+    falls = [(name, *heap(plate, [k for k in FALL if of(k[0], k[2])])) for name, of in PARTS]
     rows = []
-    for name, g, x, low, src in falls + [(n, cut(plate, k), x, b, [k[0]]) for n, k, x, b in SINGLE]:
+    for name, g, x, low, src in falls + [(n, cut(plate, k), x, b, [k[0]]) for n, k, x, b in LOOSE + SINGLE]:
         h, w = g.shape[:2]; at, down = AT[name]
         if at + w > sheet.shape[1] or down + h > SHEET_H or sheet[down:down + h, at:at + w].any(): raise SystemExit(f'{name} ({w}x{h}) does not fit at {at},{down}')
         sheet[down:down + h, at:at + w] = g
-        up = SOUTH_SORT if name == 'arch-fall-south' else SORT
+        up = SOUTH_SORT if name in ('arch-fall-west', 'arch-fall-east') else SORT
         rows.append({'id': name, 'src': src, 'x': x + w // 2, 'y': low - up, 'sx': at, 'sy': down, 'w': w, 'h': h, 'fx': w // 2, 'fy': h - up, 'kind': 'props/rubble'})
     data['sheet'] = {'w': int(sheet.shape[1]), 'h': SHEET_H}; data['stones'] = rows
     Image.fromarray(sheet).save(f'{folder}/valley-v1.woods.png', optimize=True)
