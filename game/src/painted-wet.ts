@@ -16,7 +16,7 @@ import { GroundRead, MIRROR_KEY, PANES, PuddleMarks, PuddleMirror, type MirrorPi
 import { WetGround } from './painted-wet-ground';
 import { BAKED_GLSL, NOISE_GLSL, PRINTS, PuddleRings, RINGS, TOUCH, WetSoles, shoreOpen, type MirrorBox, type Print, type Toucher } from './puddle-core';
 import type { GroundKinds, WaterMask } from './painted-kinds';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, patchKind, patchRegions, patchView, type WetWrite } from './wet-view-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, darkUnder, patchKind, patchRegions, patchView, type WetWrite } from './wet-view-core';
 
 /** art px to a world px */
 const ART = 4;
@@ -52,6 +52,10 @@ export const LOOK = {
   crest: 0.35,
   edge: 0.1,
 } as const;
+/** the pieces that lie on the ground or are sunk in it and get wet with it: without them a loose stone stands out pale from the wet ground */
+export const WET_PIECES: ReadonlySet<string> = new Set(['rock', 'snag']);
+/** the share of its colour a piece keeps on ground this dark (0 to 1): the ground's own loss, a little less in blue */
+export const wetPiece = (dark: number): [number, number, number] => [1 - LOOK.dark * dark, 1 - (LOOK.dark - 0.01) * dark, 1 - (LOOK.dark - 0.03) * dark];
 /** the sky a puddle throws back, before the hour's light: a pale cool blue */
 const SKY_RGB = [0.66, 0.78, 0.9] as const;
 
@@ -109,7 +113,8 @@ void main () {
   // a half-wet patch fills the low dark grain first
   float dark = clamp(wet.r - grain * 3.0 * wet.r * (1.0 - wet.r), 0.0, 1.0);
   float off = 1.0 - dark * ${LOOK.dark.toFixed(3)};
-  gl_FragColor = vec4(vec3(0.0, 0.012, 0.035) * dark, 1.0 - off);
+  // the cool of wet ground is the hour's own light given back: by night next to nothing, so warm lamplight on it stays warm
+  gl_FragColor = vec4(vec3(0.0, 0.012, 0.035) * uLight * dark, 1.0 - off);
   if (wet.g <= 0.004) return;
   float open = ground.b;
   if (open <= 0.02) return;
@@ -334,6 +339,16 @@ export class PaintedWet {
   /** How many patches in view show anything, for a test rig. */
   get wet(): number {
     return this.window.wet;
+  }
+
+  /** Moves on with every change of the land's wetness; 0 before the first rain. */
+  get revision(): number {
+    return this.field?.revision ?? 0;
+  }
+
+  /** How dark the wet ground is round a painting point (art px), 0 to 1. */
+  darkAt(x: number, y: number): number {
+    return this.field ? darkUnder(this.field, this.shares, x, y) : 0;
   }
 
   /** How often the mirror picture was drawn, for a counter. */

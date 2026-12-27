@@ -58,7 +58,7 @@ import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
-import { PaintedWet, type WetBody, type WetUnit } from './painted-wet';
+import { PaintedWet, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
 import { wholeDay, type Fall } from './wet-core';
 import type { MirrorPiece } from './painted-puddle';
 import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
@@ -5496,7 +5496,11 @@ export class PaintedMount {
       }
       const spr = this.sprites[i];
       if (spr) {
-        const rgb = packRgb((LEAFY.has(o.kind) ? leafShadeTint : shadeTint)(l, v));
+        const own = (LEAFY.has(o.kind) ? leafShadeTint : shadeTint)(l, v);
+        const stone = this.wetStones?.get(i);
+        if (stone) stone.dry = own;
+        const wet = stone && wetPiece(stone.dark);
+        const rgb = packRgb(wet ? own.map((c, k) => c * wet[k]!) : own);
         spr.setTint(rgb);
         // a bush drawn as a mesh takes the same tint, whenever the sprite's is set (the hour, a caster that moved)
         this.meshes.get(spr)?.setTint(rgb);
@@ -5805,12 +5809,34 @@ export class PaintedMount {
   /** A picture rig's own clock and days of rain for the wet ground; undefined gives it back the game's. */
   forceWet(force: PaintedMount['wetForce']): void {
     this.wetForce = force;
+    this.wetSeen = -1;
     this.wet?.destroy();
     this.wet = undefined;
   }
 
   /** a picture rig's held moment of a step (painted-wet.ts `pose`), `wetpose=` in the address */
   wetPose?: number;
+
+  /** the loose stones and fallen wood of the land by scene number, with their tint on dry ground and how dark the ground is under each; none before the first wet frame */
+  private wetStones?: Map<number, { dry: readonly number[]; dark: number }>;
+  private wetSeen = -1;
+
+  /** What lies on the ground is as wet as the ground at its foot. Looked at when a patch changed, at most twice a second, and tinted again only where it did. */
+  private wetPiecesTint(): void {
+    const revision = this.wet!.revision;
+    if (revision === this.wetSeen || (!revision && !this.wetStones)) return;
+    this.wetSeen = revision;
+    this.wetStones ??= new Map(this.scene.objects.flatMap((o, i) => (WET_PIECES.has(o.kind) && this.sprites[i] ? [[i, { dry: [16, 8, 0].map((k) => ((this.sprites[i]!.tintTopLeft >> k) & 255) / 255), dark: 0 }] as const] : [])));
+    for (const [i, stone] of this.wetStones) {
+      const o = this.scene.objects[i]!;
+      // steps a tint can show
+      const dark = Math.round(this.wet!.darkAt(o.fx, o.fy) * 32) / 32;
+      if (dark === stone.dark) continue;
+      stone.dark = dark;
+      const wet = wetPiece(dark);
+      this.sprites[i]!.setTint(packRgb(stone.dry.map((c, k) => c * wet[k]!)));
+    }
+  }
 
   private stepWet(time: number): void {
     const w = this.world;
@@ -5887,6 +5913,7 @@ export class PaintedMount {
       return all;
     };
     this.wet.step(land, { tick, view, units, loaded, walking: this.walking(), light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: (box) => this.wetPieces(box), her, drops });
+    this.wetPiecesTint();
   }
 
   private readonly wetDrops: number[] = [];

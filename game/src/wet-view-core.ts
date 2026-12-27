@@ -94,6 +94,19 @@ export const bakeRows = (height: number, row: number, first: boolean): number =>
 /** What the window reads of a field: one `WetField`, or the land's regions together. */
 export type WetRead = Pick<WetField, 'rect' | 'wetness' | 'puddle' | 'revision' | 'changedSince'>;
 
+/** How dark the ground is round a painting point (art px), 0 to 1: a blend between the middles of the four patches about it, so what stands across a patch's edge jumps nowhere. */
+export function darkUnder(field: Pick<WetRead, 'rect' | 'wetness'>, shares: Float32Array, x: number, y: number): number {
+  const { w, h } = field.rect;
+  const [u, v] = [x / PATCH_ART - 0.5, y / PATCH_ART - 0.5];
+  const [i, j] = [Math.floor(u), Math.floor(v)];
+  const at = (a: number, b: number): number => {
+    const k = Math.max(0, Math.min(h - 1, b)) * w + Math.max(0, Math.min(w - 1, a));
+    return (field.wetness[k]! / 255) * shares[k]!;
+  };
+  const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+  return mix(mix(at(i, j), at(i + 1, j), u - i), mix(at(i, j + 1), at(i + 1, j + 1), u - i), v - j);
+}
+
 /** how far, in patches, the line between two regions' weather wanders: a straight one would read as the region's rectangle */
 const BORDER = 3;
 

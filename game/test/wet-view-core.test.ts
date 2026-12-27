@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import ground from '../painted/valley-v1.ground.json';
 import { WetField, lowAt, patchAt, wholeDay, type RainDays, type WetKind } from '../src/wet-core';
-import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, bakeRows, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
+import { DARK_SHARE, NO_PUDDLE, PATCH_ART, RegionWetField, SET_SPOTS, WET_TEX, WetWindow, bakeRows, darkUnder, patchKind, patchRegions, patchView, type PatchView, type WetWrite } from '../src/wet-view-core';
 
 const DAY = 1_200_000;
 const RAIN: RainDays = { dayMs: DAY, falls: (d) => wholeDay(d === 1 ? 1 : 0, DAY) };
@@ -215,5 +215,17 @@ describe('the low spots set by hand', () => {
     expect(patchAt(7, 'stone', i, j, 0, spots)!.low).toBeGreaterThanOrEqual(1 - Math.SQRT1_2 / r);
     expect(patchAt(7, 'grass', i, j, 0, spots)!.low).toBe(0);
     for (let k = 0; k < 40; k++) if (Math.hypot(k + 0.5 - x, 30.5 - y) > r) expect(lowAt(7, k, 30, spots)).toBe(lowAt(7, k, 30));
+  });
+});
+
+describe('how wet the ground under a piece is', () => {
+  const two = { rect: { x: 0, y: 0, w: 2, h: 1 }, wetness: Uint8Array.of(0, 255) };
+  const shares = Float32Array.of(1, 0.5);
+  test("a patch's own at its middle, half way between two, and the last patch's beyond the land", () => {
+    const y = PATCH_ART / 2;
+    expect(darkUnder(two, shares, PATCH_ART / 2, y)).toBe(0);
+    expect(darkUnder(two, shares, PATCH_ART, y)).toBeCloseTo(0.25);
+    expect(darkUnder(two, shares, PATCH_ART * 1.5, y)).toBe(0.5);
+    expect(darkUnder(two, shares, PATCH_ART * 9, -50)).toBe(0.5);
   });
 });
