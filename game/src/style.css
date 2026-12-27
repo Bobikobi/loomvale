@@ -891,9 +891,11 @@ body {
 .prompt b {
   display: inline-grid;
   place-items: center;
-  width: 22px;
+  /* a circle for one letter, a pill for a key with a name */
+  min-width: 22px;
   height: 22px;
-  border-radius: 50%;
+  padding: 0 3px;
+  border-radius: 11px;
   background: var(--red2);
   color: var(--paper);
   border: 2px solid var(--ink);
