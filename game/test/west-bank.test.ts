@@ -16,7 +16,7 @@ import { bodyGroundOf } from '../src/body-ground';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
+import { type Disc, type Open, FOOT_DRAWN, SOLE_DRAWN, Walker, boxFree, canEnter } from '../src/walking';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(GAME, ...path), 'utf8')) as T;
@@ -113,6 +113,22 @@ describe('the west meadow bank', () => {
     const before = openOf(bodyGroundOf(b, walkable, { ...named, cut: [] }));
     expect(walkTo(before, 4, 11, -1).gap, 'from below, short of the bank').toBeGreaterThan(SEEN);
     expect(walkTo(open, 4, 11, -1).y, 'and now she walks up into the upper tile').toBeLessThan(walkTo(before, 4, 11, -1).y);
+  });
+
+  test('the one stop the oak makes above the bank (tile 7,7, held due east) is at her soles', () => {
+    // the oak's drawn foot stands 8.6 px from the bank's lip and her foot is 12.5 px wide: she does not fit between them (painted-blocks.test.ts names the start)
+    const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
+    const oak = landDiscs(1, 1 + PAINTED_TOP_ROWS)(undefined, [scene, () => scene.feet.filter(([x, y]) => x === 415 && y === 78)]);
+    expect(oak.length, "the oak's foot").toBe(1);
+    const w = new Walker();
+    [w.x, w.y] = [455, 443];
+    for (let f = 0; f < 180; f++) w.frame([1, 0], 1000 / 60, LIGHT_STEP_MS, openOf(ground), discs);
+    // her lowest sole to the oak's drawn foot or the lip, the nearer
+    const gap = Math.min(...[...faces, ...oak].map((d) => Math.hypot(d.x - w.x, d.y - w.y - (SOLE_DRAWN - FOOT_DRAWN)) - d.r));
+    const at = `held east from 455,443 she ends at ${w.x.toFixed(1)},${w.y.toFixed(1)}, ${gap.toFixed(1)} px from her lowest sole to the drawing`;
+    console.log(at);
+    expect(w.x, at).toBeLessThan(480);
+    expect(gap, at).toBeLessThanOrEqual(SEEN);
   });
 
   test('the open sand past the end of the bank has no step nothing is drawn at', () => {
