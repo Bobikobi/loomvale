@@ -56,7 +56,7 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 };
 /** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
 const BARE_TILES: readonly string[] = [
-  '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '27,7', '39,7',
+  '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '21,7', '22,7', '23,7', '27,7', '39,7',
   '8,8', '10,8', '26,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
   '21,10', '22,10', '24,10', '25,10', '14,11', '18,11', '10,12', '7,13', '9,13', '19,13', '23,13', '24,13', '28,13', '7,14', '9,14', '11,14',
   '20,14', '22,14', '25,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '24,15', '29,15', '30,15',
@@ -247,4 +247,32 @@ test('up-left held from the grass below the column goes on past the shut corner 
   for (let f = 0; f < 90; f++) w.frame([-1, -1], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
   expect(w.x, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1550);
   expect(w.y, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1190);
+});
+
+/**
+ * The shut tiles that looked empty and are open (27.12), each walked by held keys as a player walks it: in from every side that is open and out again the other way. A leg is held until the
+ * body's middle is past a line of the world (art px), and ends on the tile named.
+ */
+const OPENED: readonly (readonly [tile: string, from: readonly [number, number], legs: readonly (readonly [way: 'left' | 'right' | 'up' | 'down', past: number, on: string])[])][] = [
+  // the paving right of the small house: only its south side is open
+  ['20,7', [1312, 544], [['up', 496, '20,7'], ['down', 540, '20,8']]],
+];
+const HELD = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
+test.each(OPENED)('the opened tile %s is walked into and out of again by held keys', (tile, [x, y], legs) => {
+  expect(ground.reached(x, y), 'the start is on the walk').toBe(true);
+  const w = new Walker();
+  [w.x, w.y] = [x, y];
+  let on = '';
+  let been = false;
+  for (const [way, past, end] of legs) {
+    const [dx, dy] = HELD[way];
+    const there = (): boolean => (dx ? (w.x - past) * dx : (w.y - past) * dy) >= 0;
+    for (let f = 0; f < 240 && !there(); f++) w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+    on = `${Math.floor(w.x / 64)},${Math.floor(w.y / 64)}`;
+    expect(on, `${way} ends at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBe(end);
+    expect(there(), `${way} is stopped at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBe(true);
+    been ||= on === tile;
+  }
+  expect(been, 'the walk stood on the tile').toBe(true);
+  expect(on, 'the walk ends off the tile').not.toBe(tile);
 });
