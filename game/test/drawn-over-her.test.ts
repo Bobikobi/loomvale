@@ -16,6 +16,7 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { beforePiece, behindTrunk } from '../src/contact';
 import { drawingAt } from '../src/nodedrawing';
+import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
 import { airRow, resourceRow } from '../src/prop-depth';
 import { type FlightGround, flightAt, planFlight } from '../src/flight';
@@ -161,7 +162,7 @@ function treesToFell(b: Bundle): Thing[] {
     const f = frameOf(b, ref);
     const [w, h] = [Math.round(f.w * f.scale), Math.round(f.h * f.scale)];
     const bottom = inst.y * ART_PX;
-    const flip = mirroredAt(r.sprite.split('/').pop()!, inst.x, inst.y);
+    const flip = mirroredAt(r.sprite.split('/').pop()!, inst.x, inst.y - firstRow(b.map));
     const row = resourceRow(true, bottom, foot.below);
     return [{
       id, x0: Math.round((inst.x - 0.5) * ART_PX - w / 2), y0: bottom - h, w, h, foot: bottom - foot.below, kit: true, footAt: () => undefined, row: () => row,
