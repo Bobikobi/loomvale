@@ -63,7 +63,7 @@ import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
-import { BASE_FRAME } from './figure-base';
+import { BASE_FRAME, walkLookSheet } from './figure-base';
 import { baseScale, feetBelow, standingRows, standingTall, takesHour } from './kitart';
 import { standingFrame } from './work';
 import { familyOf } from './nodedrawing';
@@ -6463,18 +6463,18 @@ export class PaintedMount {
 
   /**
    * Her silhouette's points (figPts): the drawing she stands in the way she faces, whatever she does there, for a stride's leg and a raised axe are not where she is lost. A race's own walk sheet is another
-   * body than the one shown, on one leg in its first pose: counted by it, a crown over 0.69 of her head covered 0.48 (754,1556). Only a look with no stand of its own is read from its walk sheet, in the pose
-   * it rests in. A drawing is read once; which one is asked when she turns or another sheet plays.
+   * body than the one shown, on one leg in its first pose: counted by it, a crown over 0.69 of her head covered 0.48 (754,1556). Only a look with no stand of its own is read from its own walk sheet, in the
+   * pose it rests in. A drawing is read once; which one is asked when she turns or another sheet plays, and each time while no stand is here, for it may still be loading.
    */
   private readBody(p: Phaser.GameObjects.Sprite): void {
     const s = this.session;
     const facing = s?.facing ?? '';
     if (this.bodyFor.sheet === p.texture.key && this.bodyFor.facing === facing) return;
-    this.bodyFor.sheet = p.texture.key;
-    this.bodyFor.facing = facing;
     const { textures } = this.world;
-    const own = this.bundle.races[s?.state.player.race ?? '']?.sprite ?? '';
-    const key = (s && this.world.restStand(s)?.key) ?? own;
+    const stand = s && this.world.restStand(s)?.key;
+    this.bodyFor.sheet = stand ? p.texture.key : '';
+    this.bodyFor.facing = facing;
+    const key = stand ?? (s ? walkLookSheet(this.bundle, s.state, window.location.search) : '');
     const tex = textures.exists(key) ? textures.get(key) : p.texture;
     let pts = this.bodies.get(tex.key);
     if (!pts) {
