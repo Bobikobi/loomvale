@@ -75,6 +75,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     return is;
   };
 
+  const comes = new Map(named.told.map(([x, y, tx, ty]) => [key(x!, y!), [tx!, ty!] as Tile]));
   const rings = new Map<number, readonly Tile[]>();
   const dens = new Map<number, Hazard>();
   for (const h of hazardsOf(b)) if (h.kind === 'predator' && h.window.length > 0 && h.window.every((w) => w === 'night')) dens.set(key(h.rect.x, h.rect.y), h);
@@ -82,7 +83,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const wet = named.wet.map((t) => t.join(','));
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
-    if (land(x, y)) continue;
+    const by = comes.get(key(x, y));
+    if (land(x, y) && !by) continue;
     // the open tiles round it, in groups she walks between: the two banks of a stream are two, and the larger one is hers
     const groups: Tile[][] = [];
     for (const [dx, dy] of EIGHT) {
@@ -94,7 +96,8 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     }
     // a tile that touches land by its corners alone is told on those
     const sides = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
-    const [ring] = (sides.length > 0 ? sides : groups).sort((p, q) => q.length - p.length);
+    const [widest] = (sides.length > 0 ? sides : groups).sort((p, q) => q.length - p.length);
+    const ring = by ? (groups.find((g) => g.some((at) => same(at, by))) ?? [by]) : widest;
     if (ring) rings.set(key(x, y), ring);
   }
   // the ways in and out of each, by the tile on the other side
@@ -108,6 +111,11 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       if (other.some((p) => ring.some((q) => near(p, q)))) to.add(key(x + dx, y + dy));
     }
     doors.set(key(x, y), to);
+  }
+  // two banks share a water tile, and the ground of one is told: from the other her box leans over the tile's side, and the drawn line keeps her middle out
+  for (const [x, y, tx, ty] of named.lean) {
+    doors.get(key(x!, y!))?.add(key(tx!, ty!));
+    doors.get(key(tx!, ty!))?.add(key(x!, y!));
   }
   const off = (x: number, y: number, [tx, ty]: Tile): number =>
     Math.hypot(Math.max(tx * ART_PX - x, 0, x - (tx + 1) * ART_PX), Math.max(ty * ART_PX - y, 0, y - (ty + 1) * ART_PX));
