@@ -175,7 +175,6 @@ describe('the town wall at its west corner', () => {
     // every place on a grid, pressed the eight ways out of a walk and a run and the four ways from standing: none is taken, each landing is judged
     for (let x = 11 * ART_PX; x < 17 * ART_PX; x += 6) for (let y = 6 * ART_PX; y < 11 * ART_PX; y += 6) {
       if (!boxFree(x, y, walk, discs)) continue;
-      const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
       for (const told of standsTold(x, y)) for (const dx of [-1, 0, 1] as const) for (const dy of [-1, 0, 1] as const) {
         const far = Math.hypot(dx, dy);
         // of a tile the wall runs through, the tiles told on her own side
