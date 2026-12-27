@@ -11,7 +11,9 @@ describe('a light map that lands is read in the frame, in its turn', () => {
   let landing: (() => void)[] = [];
   const names = ['hare', 'roe', 'crow', 'trout', 'sparrow', 'wolf'];
   const HER = 'elf_walk';
-  const sprites = Object.fromEntries([...names, HER].map((k) => [k, { url: `${k}.png`, normal: true as const }]));
+  /** sheets that come into view one a frame, later */
+  const late = Array.from({ length: 12 }, (_, i) => `late${i}`);
+  const sprites = Object.fromEntries([...names, ...late, HER].map((k) => [k, { url: `${k}.png`, normal: true as const }]));
   let given: string[] = [];
   let clock = 0;
   /** ms the first read of a frame waits for the card, and each read after it */
@@ -114,6 +116,21 @@ describe('a light map that lands is read in the frame, in its turn', () => {
       by.push(given.length);
     }
     expect(by).toEqual([1, 2, 6]);
+  });
+
+  it('keeps no sheet flat for good while new ones land every frame: the oldest goes first', () => {
+    const maps = make();
+    // large sheets, one map a frame: the slowest the queue can go
+    sizes = Object.fromEntries([...names, ...late].map((k) => [k, 32768]));
+    frame(maps, names);
+    land();
+    for (let i = 0; i < late.length; i++) {
+      frame(maps, [...names, ...late.slice(0, i + 1)]);
+      land();
+    }
+    expect(given).toEqual([...names, ...late].slice(0, late.length));
+    for (let i = 0; i < names.length; i++) frame(maps, [...names, ...late]);
+    expect(given).toEqual([...names, ...late]);
   });
 
   it('reads her own sheet in the first frame that shows it after it lands, before the animals, and no other map in that frame', () => {
