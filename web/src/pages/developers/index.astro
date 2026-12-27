@@ -9,7 +9,8 @@ import { gapItem, prItem } from '../../data/dev-items';
 
 const { world, feed, gaps, github } = { world: hub.world ?? null, feed: hub.feed ?? [], gaps: hub.gaps ?? [], github: hub.sources.github };
 const meter = world ? meterView(world) : null;
-const items = feed.map(feedView);
+// the team's own pull requests carry no "Join the work": an outsider cannot push to them
+const items = feed.map((f) => ({ ...feedView(f), join: f.maker !== 'team' }));
 const pool = (hub.tasks ?? []).map(taskView);
 const chipWords = JSON.stringify(feedChipWords());
 // the bar's width is the one number the page writes into a rule; a style block keeps the page free of style attributes
@@ -61,7 +62,7 @@ const fill = meter ? `.meter i { width: ${meter.percent}%; }` : '';
           {i.missing.map((m) => (
             <p class="miss"><b>Still missing:</b> <code>{m.id}</code> {m.line}</p>
           ))}
-          <Controls what={`pull request ${i.number}`} />
+          <Controls what={`pull request ${i.number}`} join={i.join} />
           <div class="thread" data-thread hidden />
           <div class="thread" data-task hidden />
         </li>
