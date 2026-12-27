@@ -22,7 +22,7 @@ Run `pnpm paths:depth` to reproduce this table (twice gives the same table; the 
 Cooking: tools -; quests something-warm
 Digging: tools flint-trowel, rust-pick, stone-trowel, trowel, work-hammer; quests a-coin-for-maru, a-whole-one, buried-axe, glint-by-the-bridge
 Fishing: tools fishing-rod; quests -
-Foraging: tools basket, fine-basket, reed-basket; quests first-pickings, herbs-for-pell, the-south-bank, three-fruits
+Foraging: tools -; quests first-pickings, herbs-for-pell, the-south-bank, three-fruits
 Handcraft: tools -; quests -
 Woodcutting: tools axe; quests -
 
@@ -60,7 +60,7 @@ The progression map already sizes a path's **tree**: 32 nodes (12 on the main li
 |---|---|---|
 | Nodes | 32 | PROGRESSION.md 4.3 |
 | Tiers of what it makes or gathers | 3 | the three tiers Handcraft holds today; the same three bands of play before the far content |
-| Tools, for a gathering path | 3 grades (a plain one, one made at the workshop, a fine one) | Foraging has three baskets; Digging has five tools |
+| Tools, for a gathering path | 3 grades (a plain one, one made at the workshop, a fine one) | Foraging has none since the basket left (26.12); Digging has five tools |
 | Recipes, for a crafting path | 16, the top at level 7 | Handcraft is the model: 16 recipes, top level 7 |
 | Kinds of node, for a gathering path | 8 | Foraging has 10, Digging 11 |
 | Places | 8 | Digging has 21, Foraging 23 and Woodcutting 16; Fishing and Handcraft have 3 |

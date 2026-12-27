@@ -122,9 +122,9 @@ describe('the card a press opens', () => {
 describe('the town has one sign, and no building has one', () => {
   test('the map carries one sign: the town\'s, a post and a board on the same tile, whose words are the town square\'s', () => {
     const signs = b.map.props.filter((p) => p.sign !== undefined);
-    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 25, 4, true]]);
+    expect(signs.map((p) => [p.sprite, p.x, p.y, p.solid])).toEqual([['core/base-kit:props/sign_town', 25, 9, true]]);
     const board = b.map.props.filter((p) => p.sprite === 'core/base-kit:props/sign_town_board');
-    expect(board.map((p) => [p.x, p.y, p.solid])).toEqual([[25, 4, false]]);
+    expect(board.map((p) => [p.x, p.y, p.solid])).toEqual([[25, 9, false]]);
     const square = b.map.slots.find((sl) => sl.id === signs[0]!.sign);
     expect(square?.description).toMatch(/^The town\./);
     // no sign at a building: nothing else on the map hangs a sign

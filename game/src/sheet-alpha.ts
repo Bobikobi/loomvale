@@ -10,6 +10,8 @@
  * A larger source is read by the frame, as before.
  */
 export const SHEET_PX = 2_000_000;
+/** A small sheet: a read of one band or one frame of it costs what the whole does (1 to 2 ms in the first seconds of a game, issue #1019), so it is read in one piece. */
+export const WHOLE_PX = 262_144;
 
 /** A source's alpha, one byte a pixel, rows `w` wide. */
 export interface SheetAlpha {
@@ -67,10 +69,37 @@ export function sheetAlpha(source: CanvasImageSource): SheetAlpha | null {
   return out;
 }
 
+/** Another reader's whole read of the source, kept for everyone (normal-maps.ts). A canvas is left out: it can be drawn again. */
+export function keepAlpha(source: CanvasImageSource, read: SheetAlpha): void {
+  if (!('getContext' in source) && readsWhole(source) && !store.get(source as object)) store.set(source as object, read);
+}
+
 /** A frame cut out of a sheet's alpha as a mask, 1 where the alpha is over `over`; null when the frame does not lie whole in the sheet. */
 export function maskOfSheet(sheet: SheetAlpha, x: number, y: number, w: number, h: number, over: number): Uint8Array | null {
   if (x < 0 || y < 0 || x + w > sheet.w || y + h > sheet.h) return null;
   const out = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * w + i] = sheet.alpha[(y + j) * sheet.w + x + i]! > over ? 1 : 0;
   return out;
+}
+
+/**
+ * A frame's pixels for a reader that asks only their alpha (the colours are 0 where the frame is cut from the sheet's read). A read of one frame costs what a read of its whole
+ * small sheet costs: 330 frames of the animals were read in the first seconds of a game, about 3 ms each. A large sheet nobody has read yet is read by the frame, as before.
+ */
+export function frameRgba(source: CanvasImageSource, f: { cutX: number; cutY: number; cutWidth: number; cutHeight: number }): Uint8ClampedArray | undefined {
+  const { cutX, cutY, cutWidth: w, cutHeight: h } = f;
+  const { width, height } = source as unknown as { width: number; height: number };
+  const sheet = alphaKnown(source) || (readsWhole(source) && width * height <= WHOLE_PX) ? sheetAlpha(source) : null;
+  if (sheet && cutX >= 0 && cutY >= 0 && cutX + w <= sheet.w && cutY + h <= sheet.h) {
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[(y * w + x) * 4 + 3] = sheet.alpha[(cutY + y) * sheet.w + cutX + x]!;
+    return out;
+  }
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return undefined;
+  x.drawImage(source, cutX, cutY, w, h, 0, 0, w, h);
+  return x.getImageData(0, 0, w, h).data;
 }
