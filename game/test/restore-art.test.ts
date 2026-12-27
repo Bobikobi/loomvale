@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type Bundle, findSlot } from '@game/kernel';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { PAINTED_TOP_ROWS as N } from '../src/map-shift';
 import { restoreArtShown, restoresOutsideBase, slotCovered } from '../src/restore-art';
 
 const slot = { x: 4, y: 4, w: 2, h: 1 };
@@ -37,7 +38,7 @@ describe('the content under the painted base', () => {
     expect(Object.keys(slots).length).toBeGreaterThan(0);
     expect(restoresOutsideBase(b.map.width, b.map.ground.length, slots)).toEqual([]);
   });
-  test('the check finds a slot in the ring', () => {
-    expect(restoresOutsideBase(10, 10, { in: { x: 1, y: 1, w: 8, h: 8 }, edge: { x: 0, y: 3, w: 1, h: 1 }, wide: { x: 8, y: 8, w: 2, h: 1 } })).toEqual(['edge', 'wide']);
+  test('the check finds a slot in the ring or on the shut rows', () => {
+    expect(restoresOutsideBase(10, 10 + N, { in: { x: 1, y: 1 + N, w: 8, h: 8 }, edge: { x: 0, y: 3 + N, w: 1, h: 1 }, wide: { x: 8, y: 8 + N, w: 2, h: 1 }, above: { x: 4, y: N, w: 1, h: 1 } })).toEqual(['edge', 'wide', 'above']);
   });
 });

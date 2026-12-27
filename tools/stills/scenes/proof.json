@@ -1,7 +1,7 @@
 [
-  { "name": "noon", "at": [18, 3], "hour": "13:00" },
-  { "name": "night", "at": [18, 3], "hour": "22:30" },
-  { "name": "camp-fire", "at": [13, 11], "hour": "22:30", "fire": [13, 14] },
-  { "name": "woods-lantern", "at": [14, 10], "hour": "22:30", "light": "lantern" },
-  { "name": "rain", "at": [18, 3], "hour": "13:00", "sky": "rain" }
+  { "name": "noon", "at": [18, 8], "hour": "13:00" },
+  { "name": "night", "at": [18, 8], "hour": "22:30" },
+  { "name": "camp-fire", "at": [13, 16], "hour": "22:30", "fire": [13, 19] },
+  { "name": "woods-lantern", "at": [14, 15], "hour": "22:30", "light": "lantern" },
+  { "name": "rain", "at": [18, 8], "hour": "13:00", "sky": "rain" }
 ]

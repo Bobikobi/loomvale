@@ -266,17 +266,19 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     expect(leapSide(0, 0)).toBeUndefined();
   });
 
-  test('on each of the four diagonals the bite is the side view the wolf\'s heading shows, and its contact place is beside her on her row', () => {
+  test('on each of the four diagonals the bite is the side view the wolf\'s heading shows, and its contact place is beside her on the row of her soles', () => {
     const T = 16;
     const rest = restBeside(0.25 * (50 / 67));
+    // how far the soles are drawn under the point (wolf-foot-line.test.ts reads it off the sheets)
+    const soles = 3.25;
     for (const [dx, dy] of [[-T, -T], [T, -T], [-T, T], [T, T]] as const) {
       // `dx`, `dy`: the wolf's feet minus hers, so she is the other way
       const seen = viewOfHeading(denHeading([dx / T, dy / T], 'down', [0, 0]))!.dir;
       expect(leapSide(-dx, -dy), `${dx},${dy}`).toBe(seen);
       expect(besideNow(dy, T, true, false)).toBe(true);
-      const [px, py] = besideStand(dx, dy, rest, T, [0, 0]);
+      const [px, py] = besideStand(dx, dy, rest, T, [0, 0], soles);
       expect(dx + px).toBeCloseTo(Math.sign(dx) * rest, 9);
-      expect(dy + py).toBeCloseTo(0, 9);
+      expect(dy + py).toBeCloseTo(soles, 9);
       // it is there before the paws leave the ground: the way at the wolf's own speed against the shortest crouch
       const tell = timingOf(creatureClipFor(sprites, 'core/wolf', 'bite', 'left')!).tell[0];
       expect((Math.hypot(px, py) / BACK_PX_S) * 1000).toBeLessThan(tell);

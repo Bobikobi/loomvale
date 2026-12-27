@@ -44,15 +44,15 @@ describe('mapSlots', () => {
   });
 
   it("Maru stands beside his door's step, so the step is free and the door above it blocks (a door that opens needs both)", () => {
-    // the painted door is drawn at the step (13, 2); the house tile above it (13, 1) is solid, as Pell's door tile (18, 1) is above her step (18, 2)
+    // the painted door is drawn at the step (13, 7); the house tile above it (13, 6) is solid, as Pell's door tile (18, 6) is above her step (18, 7)
     const walkable = makeWalkable(bundle!);
     const view = { restored: [], camp: [] };
     const maru = npcTile(bundle!, 'core/elder')!;
-    expect(maru).not.toEqual([13, 2]);
-    expect(Math.abs(maru[0] - 13) + Math.abs(maru[1] - 2)).toBe(1);
+    expect(maru).not.toEqual([13, 7]);
+    expect(Math.abs(maru[0] - 13) + Math.abs(maru[1] - 7)).toBe(1);
     expect(walkable(maru[0], maru[1], view)).toBe(false);
-    expect(walkable(13, 2, view)).toBe(true);
-    expect(walkable(13, 3, view)).toBe(true);
-    expect(walkable(13, 1, view)).toBe(false);
+    expect(walkable(13, 7, view)).toBe(true);
+    expect(walkable(13, 8, view)).toBe(true);
+    expect(walkable(13, 6, view)).toBe(false);
   });
 });

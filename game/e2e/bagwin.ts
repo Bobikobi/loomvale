@@ -28,8 +28,8 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const DESKTOP = { width: 1920, height: 1080, mobile: false, scale: 1 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The opening's fullest bag with no pack: nine things (the axe in the hand and the basket at the belt take no cell). In small cells it no longer fills the bag: its small things are small. */
-const FULL = { 'core/axe': 1, 'core/basket': 1, 'core/log': 1, 'core/reed-basket': 1, 'core/trowel': 1, 'core/bellberry': 2, 'core/herb': 4, 'core/old-coin': 1, 'core/pottery-shard': 6, 'core/sunleaf': 1, 'core/berry': 2 };
+/** The opening's fullest bag with no pack: nine things (the axe in the hand and the hammerstone at the belt take no cell). In small cells it no longer fills the bag: its small things are small. */
+const FULL = { 'core/axe': 1, 'core/hammerstone': 1, 'core/log': 1, 'core/work-hammer': 1, 'core/trowel': 1, 'core/bellberry': 2, 'core/herb': 4, 'core/old-coin': 1, 'core/pottery-shard': 6, 'core/sunleaf': 1, 'core/berry': 2 };
 
 function serve(): Promise<{ server: Server; url: string }> {
   return new Promise((ok) => {
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
         let l = await look('bare-full');
         const bareFree = l.freeText;
         expect(l.cols === 8 && l.rows === 6 && bareFree >= 0 && bareFree < 48, `${view}: bare bag is 8 x 6 (${l.cols} x ${l.rows}, ${bareFree} free)`);
-        expect(l.items.length === 9, `${view}: nine things in cells, the axe and the basket hung (${l.items.length})`);
+        expect(l.items.length === 9, `${view}: nine things in cells, the axe and the hammerstone hung (${l.items.length})`);
 
         // 1b. the same bag with the satchel on the back: 12 x 8, the 48 new cells free
         await closeGear(page, phone);
@@ -225,7 +225,7 @@ async function main(): Promise<void> {
         // 3. a frame pack put on and taken off while the window stays open
         await closeGear(page, phone);
         // (a full 8 x 6 bag could not take the pack off: it would need a hole of its own, and the kernel refuses)
-        await page.eval(stock({ 'core/axe': 1, 'core/basket': 1, 'core/log': 1, 'core/berry': 2, 'core/trowel': 1 }));
+        await page.eval(stock({ 'core/axe': 1, 'core/hammerstone': 1, 'core/log': 1, 'core/berry': 2, 'core/trowel': 1 }));
         await page.eval(`__game.session.state.player.bag['core/frame-pack'] = 1`);
         await openGear(page, phone);
         await page.tap('.bw-item[data-item="core/frame-pack"]');
