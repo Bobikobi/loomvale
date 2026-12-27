@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "738 rows (710 with art, 28 n/a): 1 16px, 304 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "727 rows (699 with art, 28 n/a): 1 16px, 293 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 304,
+    "rich": 293,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -68,7 +68,7 @@
     },
     "item": {
       "16px": 0,
-      "rich": 69,
+      "rich": 64,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -76,7 +76,7 @@
     },
     "node": {
       "16px": 0,
-      "rich": 59,
+      "rich": 56,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -84,7 +84,7 @@
     },
     "node stage": {
       "16px": 0,
-      "rich": 8,
+      "rich": 5,
       "drawn clip": 0,
       "code-drawn": 0,
       "missing": 0,
@@ -5032,62 +5032,12 @@
     {
       "id": "core/base-kit:props/fog",
       "kind": "fog",
-      "where": "38 slots",
+      "where": "39 slots",
       "state": "16px",
       "frames": null,
       "note": "baked into a soft patch over each slot nothing fills; core/base-kit:props/fog",
       "source": "content/core/map.json",
       "sheet": "content/kit/core/props/fog.png"
-    },
-    {
-      "id": "ceosisrael/dried-herbs",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; ceosisrael/kit:items/dried_herbs",
-      "source": "content/extensions/ceosisrael/templates/dried-herbs.json",
-      "sheet": "content/kit/ceosisrael/items/dried_herbs.png"
-    },
-    {
-      "id": "ceosisrael/fig",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "gathered; ceosisrael/kit:items/fig",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/items/fig.png"
-    },
-    {
-      "id": "ceosisrael/sunleaf-mushrooms",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; ceosisrael/kit:items/sunleaf_mushrooms",
-      "source": "content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json",
-      "sheet": "content/kit/ceosisrael/items/sunleaf_mushrooms.png"
-    },
-    {
-      "id": "ceosisrael/travellers-cap",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; ceosisrael/kit:items/travellers_cap",
-      "source": "content/extensions/ceosisrael/recipes/travellers-cap.json",
-      "sheet": "content/kit/ceosisrael/items/travellers_cap.png"
-    },
-    {
-      "id": "ceosisrael/wayfarers-scarf",
-      "kind": "item",
-      "where": "carried",
-      "state": "rich",
-      "frames": null,
-      "note": "made; core/base-kit:items/bandage",
-      "source": "content/extensions/ceosisrael/recipes/wayfarers-scarf.json",
-      "sheet": "content/kit/core/items/bandage.png"
     },
     {
       "id": "core/axe",
@@ -5730,36 +5680,6 @@
       "sheet": "content/kit/core/items/woven-reed-coat.png"
     },
     {
-      "id": "ceosisrael/glade-figs#0",
-      "kind": "node",
-      "where": "1,16",
-      "state": "rich",
-      "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_tree.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs#1",
-      "kind": "node",
-      "where": "2,17",
-      "state": "rich",
-      "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree_b",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_tree_b.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs#2",
-      "kind": "node",
-      "where": "4,17",
-      "state": "rich",
-      "frames": null,
-      "note": "gives ceosisrael/fig; ceosisrael/kit:props/fig_tree_c",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_tree_c.png"
-    },
-    {
       "id": "core/bank-herbs#0",
       "kind": "node",
       "where": "6,13",
@@ -6318,36 +6238,6 @@
       "note": "gives core/herb; core/base-kit:props/herb_plant",
       "source": "content/core/resources/wild-herbs.json",
       "sheet": "content/kit/core/props/herb_plant.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs:empty",
-      "kind": "node stage",
-      "where": "3 nodes",
-      "state": "rich",
-      "frames": null,
-      "note": "ceosisrael/kit:props/fig_tree_empty",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_tree_empty.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs:empty 2",
-      "kind": "node stage",
-      "where": "3 nodes",
-      "state": "rich",
-      "frames": null,
-      "note": "ceosisrael/kit:props/fig_tree_empty_b",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_tree_empty_b.png"
-    },
-    {
-      "id": "ceosisrael/glade-figs:empty 3",
-      "kind": "node stage",
-      "where": "3 nodes",
-      "state": "rich",
-      "frames": null,
-      "note": "ceosisrael/kit:props/fig_tree_empty_c",
-      "source": "content/extensions/ceosisrael/resources/glade-figs.json",
-      "sheet": "content/kit/ceosisrael/props/fig_tree_empty_c.png"
     },
     {
       "id": "core/bell-bushes:empty",

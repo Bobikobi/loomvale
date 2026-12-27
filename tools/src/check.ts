@@ -103,6 +103,15 @@ export interface CheckResult {
   otherGamesSummary?: string;
 }
 
+/**
+ * The content without any creator's extension (content/extensions/). A pinned list and a generated page are read from this,
+ * so a creator's file adds nothing to either and asks its author to update nothing. The check itself reads everything: runCheck.
+ */
+export function assembleCore(root?: string): Assembled {
+  const files = loadAll(root).files.filter((f) => !f.rel.startsWith('extensions/'));
+  return assemble(files, root ? {} : readBoard());
+}
+
 /** `root` is the content folder; tests point it at a copy with extra files. */
 export function runCheck(root?: string): CheckResult {
   const { files, issues } = loadAll(root);
@@ -116,6 +125,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReactions(b, assembled.origin));
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
+    issues.push(...checkSideFinds(b, assembled.origin));
     issues.push(...checkWear(b));
     issues.push(...checkUngiven(b));
     issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
@@ -324,6 +334,11 @@ function computedRarity(b: Bundle, itemId: string, visiting: Set<string> = new S
     const gated = (r.hours ? 1 : 0) + (r.level >= 4 ? 1 : 0) + (r.respawn_ms >= SLOW_RESPAWN_MS ? 1 : 0);
     take(Math.min(3, gated));
   }
+  for (const r of Object.values(b.resources)) {
+    if (r.find?.item !== itemId) continue;
+    const bp = r.find.chance_bp;
+    take(bp >= 3000 ? 0 : bp >= 1000 ? 1 : bp >= 300 ? 2 : 3);
+  }
   for (const c of Object.values(b.recipes)) {
     if (!c.outputs.some((o) => o.item === itemId)) continue;
     const inputs = c.inputs.map((s) => computedRarity(b, s.item, visiting) ?? 0);
@@ -396,6 +411,83 @@ function checkEconomy(b: Bundle, origin: Record<string, string>): Issue[] {
         level: 'error',
       });
     }
+  }
+  return issues;
+}
+
+/** The effects and attributes that raise the chance of a rare find (kernel/src/step.ts rareFindPermille). */
+const raisesFinds = (b: Bundle, id: string): boolean => {
+  const wear = b.items[id]?.wear;
+  const set = wear?.set === undefined ? undefined : b.sets[wear.set];
+  return (wear?.effects ?? []).some((e) => e.effect === 'rare_find_pct') || set?.effect === 'rare_find_pct' || (wear?.attrs?.luck ?? 0) > 0;
+};
+
+/** Every item that can be had with no node's rare find: from another source, or made of such. */
+function hadWithoutFinds(b: Bundle): Set<string> {
+  const had = new Set([...itemSources(b)].filter(([, how]) => [...how].some((h) => h !== 'found while gathering' && h !== 'made')).map(([id]) => id));
+  for (const r of Object.values(b.reactions)) if ('appear' in r.then) had.add(r.then.appear.output);
+  for (const r of Object.values(b.races)) for (const o of r.outfit ?? []) had.add(o.item);
+  for (const p of Object.values(b.passages)) for (const id of rewardItems(p.events.map((e) => e.reward))) had.add(id);
+  for (let grew = true; grew; ) {
+    grew = false;
+    const add = (id: string) => {
+      if (had.has(id)) return;
+      had.add(id);
+      grew = true;
+    };
+    for (const c of Object.values(b.recipes)) if (c.inputs.every((i) => had.has(i.item))) c.outputs.forEach((o) => add(o.item));
+    // a finer grade comes out of the same hunt as the plain one
+    for (const [id, it] of Object.entries(b.items)) if (it.grade && had.has(it.grade.of)) add(id);
+  }
+  return had;
+}
+
+/**
+ * A node's rare find is a bonus and stays one (docs/design/COLLECTING.md 2): it is no second helping of the node's own
+ * output, its chance is under the ceiling, it is never above the node's tier (G41), nothing asks for an item that only
+ * such a find gives, and neither it nor what is made of it raises a find's chance (PROGRESSION 4.7 (a): no loop).
+ */
+export function checkSideFinds(b: Bundle, origin: Record<string, string>): Issue[] {
+  const issues: Issue[] = [];
+  const holders = Object.values(b.resources).filter((r) => r.find !== undefined);
+  if (holders.length === 0) return issues;
+  const had = hadWithoutFinds(b);
+  const asked = new Map<string, string>();
+  const ask = (item: string, by: string) => {
+    if (!asked.has(item)) asked.set(item, by);
+  };
+  // a template makes one recipe for each item that fits: it needs none of them while another of them can be had
+  const open = new Set(Object.values(b.recipes).filter((c) => c.template !== undefined && c.inputs.every((i) => had.has(i.item))).map((c) => c.template));
+  for (const c of Object.values(b.recipes)) if (c.template === undefined || !open.has(c.template)) for (const i of c.inputs) ask(i.item, c.id);
+  for (const c of Object.values(b.camps)) for (const i of c.inputs) ask(i.item, c.id);
+  for (const r of Object.values(b.restores)) for (const i of r.inputs) ask(i.item, r.id);
+  for (const q of Object.values(b.quests)) for (const st of q.steps) if (st.kind === 'bring' || st.kind === 'find') ask(st.item, q.id);
+  for (const p of Object.values(b.passages)) {
+    if (p.fare) ask(p.fare.item, p.id);
+    for (const e of p.events) if (e.act.kind === 'bring') ask(e.act.item, p.id);
+  }
+
+  for (const r of holders) {
+    const { item, chance_bp } = r.find!;
+    const err = (where: string, message: string) => issues.push({ file: origin[r.id] ?? r.file, where: `node.find.${where}`, message, level: 'error' });
+    if (item === r.output) err('item', `"${item}" is what the node surely gives: a rare find is another thing`);
+    if (chance_bp > b.params.find_chance_max_bp) err('chance_bp', `a chance of ${chance_bp} is over find_chance_max_bp (${b.params.find_chance_max_bp})`);
+    const tier = b.items[item]?.tier ?? 1;
+    const own = b.items[r.output]?.tier ?? 1;
+    if (tier > own) err('item', `"${item}" is tier ${tier} and the node gives tier ${own}: a find is never above its node's tier (G41)`);
+
+    // the roll does not know what the player has learned, and a page that keeps coming is no find (a dig leaves it out)
+    if (b.items[item]?.fragment) err('item', `"${item}" is a recipe's page: pages are dug, searched for or given, never a node's find`);
+
+    // what the find can become
+    const reach = new Set([item]);
+    for (const id of reach) {
+      for (const c of Object.values(b.recipes)) if (c.inputs.some((i) => i.item === id)) c.outputs.forEach((o) => reach.add(o.item));
+    }
+    const needed = [...reach].find((id) => asked.has(id) && !had.has(id));
+    if (needed !== undefined) err('item', `${asked.get(needed)} asks for "${needed}", which only a rare find gives: nobody may need one (COLLECTING 1)`);
+    const loop = [...reach].find((id) => raisesFinds(b, id));
+    if (loop !== undefined) err('item', `"${loop}" raises the chance of rare finds, and this find ${loop === item ? 'is it' : 'leads to it'}: no find feeds its own chance (PROGRESSION 4.7 (a))`);
   }
   return issues;
 }

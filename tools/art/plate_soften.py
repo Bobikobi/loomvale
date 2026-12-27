@@ -252,10 +252,21 @@ def soften(day, night):
     return apply_feather(day, weights, ext), apply_feather(night, weights, ext), len(plan), int((weights > 0).sum())
 
 
+def write_image(arr, path, **options):
+    """A new file takes the name: a placed tile may be a read-only link into the machine's store (tools/src/blob-store.ts), never written into."""
+    temp = os.path.join(os.path.dirname(path), f'.part-{os.getpid()}-{os.path.basename(path)}')
+    try:
+        Image.fromarray(arr).save(temp, **options)
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.remove(temp)
+
+
 def save(arr, prefix, out):
     for ux in range(GRID[0]):
         for uy in range(GRID[1]):
-            Image.fromarray(arr[uy * UNIT_H:(uy + 1) * UNIT_H, ux * UNIT_W:(ux + 1) * UNIT_W]).save(f'{out}/{prefix}-{ux}-{uy}.webp', lossless=True, quality=100, method=4)
+            write_image(arr[uy * UNIT_H:(uy + 1) * UNIT_H, ux * UNIT_W:(ux + 1) * UNIT_W], f'{out}/{prefix}-{ux}-{uy}.webp', lossless=True, quality=100, method=4)
 
 
 def region(e, b):

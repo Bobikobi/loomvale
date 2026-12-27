@@ -30,8 +30,8 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   it('fails on the crow as it stands, taken off the waiting list, and passes on the campfire, from one run', () => {
     const found = errors({ owed: SOUND_OWED.filter((n) => !n.startsWith('creatures/crow:')) });
     expect(found).toHaveLength(1);
-    expect(found[0]).toContain('creatures/crow has no sound answer for lives, moves');
-    expect(found[0]).toContain('"lives": "silent: <why>"');
+    expect(found[0]).toContain('creatures/crow has no sound answer for moves');
+    expect(found[0]).toContain('"moves": "silent: <why>"');
     expect(core.table['props/campfire_lit']).toEqual({ lives: 'fire', acted: 'sfx:sizzle' });
     expect(found.some((m) => m.startsWith('props/campfire_lit '))).toBe(false);
   });
@@ -60,7 +60,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   });
 
   it('hears a tree come down otherwise than a lying log', () => {
-    expect(errors({ table: { 'props/log_fallen': { acted: 'sfx:axe', falls: 'sfx:treebreak' } } })[0]).toContain('it plays sfx:branch or sfx:thud');
+    expect(errors({ table: { 'props/log_fallen': { acted: 'sfx:axe', falls: 'sfx:treebreak' } } })[0]).toContain('it plays sfx:branch or sfx:log-drop');
     expect(errors({ table: { 'props/tree_oak': { acted: 'sfx:axe', falls: 'sfx:branch' } } })[0]).toContain('it plays sfx:treebreak or sfx:treehit');
   });
 
@@ -76,11 +76,11 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   it('refuses an effect that exists and that no code plays for that kind', () => {
     const found = errors({ table: { 'props/reeds': { acted: 'sfx:hammer' } } });
     expect(found[0]).toContain('no code plays it for this kind');
-    expect(found[0]).toContain('it plays sfx:pluck');
+    expect(found[0]).toContain('it plays sfx:gather');
   });
 
   it('refuses "silent" where the game plays something', () => {
-    expect(errors({ table: { 'props/reeds': { silent: 'reeds standing in the water' } } })[0]).toContain('is not silent: the game plays sfx:pluck');
+    expect(errors({ table: { 'props/reeds': { silent: 'reeds standing in the water' } } })[0]).toContain('is not silent: the game plays sfx:gather');
   });
 
   it('refuses a name on the waiting list that has its answer, one that draws nothing, and a moment that is none', () => {
@@ -132,7 +132,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   });
 
   it('reads one creator’s table against all of that creator’s kits', () => {
-    const table = { 'items/shell': { acted: 'sfx:pickup', falls: 'sfx:thud' }, 'props/urn': { silent: 'clay standing still' } };
+    const table = { 'items/shell': { acted: 'sfx:pickup', falls: 'sfx:drop' }, 'props/urn': { silent: 'clay standing still' } };
     const kit = (id: string, name: string): SoundKit => ({ id, file: 'content/kit/someone/sounds.json', sprites: { [name]: {} }, table });
     const mine = [kit('someone/a', 'items/shell'), kit('someone/b', 'props/urn')];
     const found = soundProblems({ ...input, heard: new Map(), whole: true, kits: [...input.kits, ...mine] }).filter((i) => i.file === mine[0]!.file);
@@ -157,7 +157,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     const world = readFileSync(join(REPO_ROOT, SITES.paws.file), 'utf8');
     const own: [SiteName, RegExp][] = [
       ['paws', /sound\.sfx\('thud', \{ gain: 0\.5/], ['bite', /for \(const bite of fresh\)[^\n]*/], ['latch', /this\.rings\.hide\(\);\s*sound\.sfx\('latch'\);/],
-      ['logDrop', /else sound\.sfx\('thud', \{ heard: landed \}\);/], ['mineCrack', /sound\.sfx\('crack', \{ heard, gain: 0\.2 [^\n]*/],
+      ['logDrop', /else sound\.sfx\('log-drop', \{ heard: landed \}\);/], ['mineSplit', /sound\.sfx\('stone-split', [^\n]*/],
     ];
     for (const [site, call] of own) {
       expect(call.test(world), site).toBe(true);
@@ -170,7 +170,13 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(new Set(SOUND_OWED).size).toBe(SOUND_OWED.length);
     const ratchet = RATCHETS.find((r) => r.name === 'SOUND_OWED')!;
     expect(readList(readFileSync(join(REPO_ROOT, ratchet.file), 'utf8'), ratchet)).toEqual([...SOUND_OWED]);
-    expect(input.heard.get(heardKey(BASE_KIT, 'creatures/crow'))).toBeUndefined();
+    expect(input.heard.get(heardKey(BASE_KIT, 'rooms/candle'))).toBeUndefined();
+  });
+
+  it('hears an animal by its own voice, and only one that has its recording', () => {
+    expect([...input.heard.get(heardKey(BASE_KIT, 'creatures/crow'))!]).toEqual([['lives', new Set(['voice:crow'])]]);
+    expect([...input.heard.get(heardKey(BASE_KIT, 'creatures/hare'))!]).toEqual([['moves', new Set(['voice:hare-thump'])]]);
+    expect(errors({ table: { 'creatures/crow': { lives: 'voice:sparrow' } } })[0]).toContain('it plays voice:crow');
   });
 });
 

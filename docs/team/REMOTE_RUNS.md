@@ -24,6 +24,13 @@ Measured on 2026-12-22: 38 seconds from the machine's start to the first step, a
 | 90 | could not run: refused, never started, stopped, timed out, or no result came back. Never a pass, never a red test |
 | any other | the code of the first step that failed; the end of its log is printed |
 
+## One store for all builds of a machine
+
+Two builds of different branches share most of their pictures. With `LOOMVALE_BLOB_DIR=<folder>` in the shell, `pnpm remote` and `pnpm painted:fetch` keep each picture once, in that folder, and every build and checkout on the same disk holds a hard link to it (`tools/src/blob-store.ts`). Without the setting, or where the folder cannot be used, every file is a plain one, as before.
+
+- A linked file is read-only, because a write into it would reach every other build. To lay another picture over one in a build, also in a copy made with `cp -r`: `cp --remove-destination new.png <build>/...`. Never `chmod` one and write.
+- `pnpm blobs --sweep [--dry]` removes from the store what no build links to and is older than 7 days.
+
 ## Stills
 
 `pnpm remote stills` takes a list of scenes (a tile, an hour, and what differs from a clear still day: the sky, her light, a fire of hers, the map's fires that burn, a built camp, restored places, her race and where she wakes and looks, what she carries, every quest done, a trial's switch in the address, levers); the header of `tools/src/painted-stills.ts` and `tools/stills/scenes/proof.json` show the form. `--phone` or `--size` sets another frame than 1920 x 1080. The branch needs `pnpm stills` in it: merge develop first, or stand on a branch that has it and name the other with `--of BRANCH`, which draws that one alone. The pictures come into `<out>/stills`, with `stills.json`: the renderer and each scene's facts. A fact `corner` is the frame's top left in the world's art pixels (64 a tile); the painting starts one tile in, so a place in the painting's own pixels is that less 64 on each axis. A scene that did not take (the hour, the rain, a light that cannot burn there) has no picture and turns the run red; the others are there.

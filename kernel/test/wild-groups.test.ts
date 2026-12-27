@@ -4,11 +4,31 @@ import { describe, expect, test } from 'vitest';
 import { think } from '../src/wild/brain';
 import { drawBand, followTarget, groupDraws, groupPeriod, leaderOf, refillStep, regroupTarget, sizeInBand, spreadFlee, targetSize } from '../src/wild/groups';
 import { d2 } from '../src/wild/senses';
-import { type Creature, THINK_MS, WILD } from '../src/wild/types';
-import { HARE, NOISE, ROE, creature, deepFreeze, field, grid, lcg, player, view } from './wild-fixtures';
+import { type Creature, type WildKind, THINK_MS, WILD } from '../src/wild/types';
+import { HARE, NOISE, PACE, ROE, creature, deepFreeze, field, grid, lcg, player, view } from './wild-fixtures';
 
 const OPEN = grid(field(41));
 const ANCHOR = [20, 20] as const;
+const BIRD: WildKind = { ...ROE, id: 'core/sparrow', ear: 0, flight: 'fly', group: 'flock', looksBack: false, small: true };
+const BIRD_PACE = { ...PACE, run: THINK_MS };
+
+/** Three birds side by side; bird 1 alone senses a scare in the north, and `gap` thinks later bird 3 alone one in the east. How often each flew, and how many were in flight in the last 100 of 300 thinks. */
+function threeBirds(brain: typeof think, gap: number): { flights: number[]; late: number } {
+  const flock = ([[19, 20], [21, 20], [20, 22]] as [number, number][]).map((at, i) => creature({ id: i + 1, at, anchor: 'core/sparrow@20,20' }));
+  const flights = [0, 0, 0];
+  let late = 0;
+  for (let step = 1; step <= 300; step++) {
+    flock.forEach((bird, i) => {
+      const noises = [];
+      if (step === 5 && i === 0) noises.push({ at: [bird.at[0], bird.at[1] - 3] as [number, number], r: WILD.loud });
+      if (step === 5 + gap && i === 2) noises.push({ at: [bird.at[0] + 3, bird.at[1]] as [number, number], r: WILD.loud });
+      const out = brain(BIRD, bird, view(OPEN, { anchorAt: ANCHOR, kin: flock, noises, tick: step * THINK_MS, pace: BIRD_PACE }));
+      flights[i]! += out.events.filter((e) => e.e === 'flee').length;
+      if (step > 200 && bird.state === 'FLEE') late++;
+    });
+  }
+  return { flights, late };
+}
 
 function roe(id: number, at: [number, number], over: Partial<Creature> = {}): Creature {
   return creature({ id, at, anchor: 'core/roe@20,20', ...over });
@@ -87,6 +107,64 @@ describe('a group on the move', () => {
     // a solitary kind reads no group
     const hare = roe(4, [21, 20]);
     expect(think(HARE, hare, v).events).toEqual([]);
+  });
+
+  test('a flock relays one scare to a bird beyond the first bird’s reach', () => {
+    const first = creature({ id: 1, at: [14, 22], anchor: 'core/sparrow@20,20' });
+    const second = creature({ id: 2, at: [16, 28], anchor: first.anchor });
+    const far = creature({ id: 3, at: [22, 29], anchor: first.anchor });
+    const flock = [first, second, far];
+    const scare = { at: ANCHOR, r: WILD.loud };
+    for (const bird of [second, far]) expect(d2(bird.at, scare.at)).toBeGreaterThan(scare.r ** 2);
+    for (const bird of flock) {
+      if (bird === far) {
+        expect(d2(first.at, far.at)).toBeGreaterThan(WILD.spread ** 2);
+        expect(d2(second.at, far.at)).toBeLessThanOrEqual(WILD.spread ** 2);
+      }
+      const out = think(BIRD, bird, view(OPEN, { anchorAt: ANCHOR, kin: flock, noises: [scare], pace: BIRD_PACE }));
+      expect(out.events).toEqual([{ e: 'flee', id: bird.id }]);
+      expect(bird.state).toBe('FLEE');
+    }
+  });
+
+  test('a landed bird takes over a newer scare from a kin and no older one, whatever the place', () => {
+    const now = 100 * THINK_MS;
+    const rises = (mine: number | undefined, kins: number | undefined, src: [number, number]): Creature | undefined => {
+      const landed = creature({ id: 1, at: [20, 22], anchor: 'core/sparrow@20,20', scareTick: mine });
+      const kin = creature({ id: 2, at: [22, 22], anchor: landed.anchor, state: 'FLEE', since: 50 * THINK_MS, src, scareTick: kins });
+      const out = think(BIRD, landed, view(OPEN, { anchorAt: ANCHOR, kin: [landed, kin], tick: now, pace: BIRD_PACE }));
+      return out.events.some((e) => e.e === 'flee') ? landed : undefined;
+    };
+    const t = 40 * THINK_MS;
+    for (const src of [[20, 14], [26, 20]] as [number, number][]) {
+      expect(rises(t, t, src)).toBeUndefined();
+      expect(rises(t, t - THINK_MS, src)).toBeUndefined();
+      expect(rises(t, t + THINK_MS, src)?.scareTick).toBe(t + THINK_MS);
+      // never scared before, and a kin with no tick of its own: the tick it took flight stands in
+      expect(rises(undefined, t, src)?.scareTick).toBe(t);
+      expect(rises(undefined, undefined, src)?.scareTick).toBe(50 * THINK_MS);
+    }
+  });
+
+  test('two scares at two places, each sensed by one of three birds, lift no bird more than twice', () => {
+    for (let gap = 0; gap <= 40; gap++) {
+      const { flights, late } = threeBirds(think, gap);
+      expect(Math.min(...flights), `gap ${gap}: ${flights}`).toBeGreaterThanOrEqual(1);
+      expect(Math.max(...flights), `gap ${gap}: ${flights}`).toBeLessThanOrEqual(2);
+      expect(late, `gap ${gap}: in flight long after`).toBe(0);
+    }
+  });
+
+  test('a landed bird that senses a scare itself flies again and hands the new scare on', () => {
+    const scare = { at: ANCHOR, r: WILD.loud };
+    const now = 100 * THINK_MS;
+    const a = creature({ id: 1, at: [14, 22], anchor: 'core/sparrow@20,20', scareTick: now - 20 * THINK_MS });
+    const b = creature({ id: 2, at: [16, 28], anchor: a.anchor, scareTick: now - 20 * THINK_MS });
+    for (const bird of [a, b]) {
+      const out = think(BIRD, bird, view(OPEN, { anchorAt: ANCHOR, kin: [a, b], noises: [scare], tick: now, pace: BIRD_PACE }));
+      expect(out.events).toEqual([{ e: 'flee', id: bird.id }]);
+      expect(bird.scareTick).toBe(now);
+    }
   });
 
   test('herd scatters, then regroups within 3 of the anchor outside the avoid ring', () => {
