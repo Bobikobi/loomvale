@@ -279,7 +279,7 @@ export function windowOpened(layer: Layer): void {
     // closed before it was dressed: the leftover keeps the frame it has
     if (!box?.isConnected || box.closest('.wm-leaving') || still()) return;
     if (was) {
-      // it stands there whole from the first picture, and only its frame builds itself. The mark stays: taken off, the fade would start then
+      // it stands there whole from the first picture, and only its frame builds itself. The mark stays until it closes: taken off, the fade would start then
       box.classList.add('wm-change');
       carryShade(box, was);
     }
@@ -328,6 +328,8 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const beside = pieces.length ? besideStyle(box) : '';
   const carryOn = animationsOf(layer.el);
   layer.el.remove();
+  // the mark of a change of window holds its fades off, and this one fades out
+  box.classList.remove('wm-change');
   const ghost = el('wm-leaving');
   ghost.setAttribute('inert', '');
   ghost.append(layer.el);

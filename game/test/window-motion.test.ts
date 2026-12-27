@@ -188,7 +188,10 @@ describe('a window', () => {
     go('Skills');
     await vi.advanceTimersByTimeAsync(20);
     ui.closeAll();
-    expect(all('.wm-shade, .wm-shaded')).toEqual([]);
+    expect(all('.wm-shade, .wm-shaded')).toHaveLength(0);
+    // and fades out as any other
+    expect(all('.wm-leaving .ui-window')).toHaveLength(1);
+    expect(all('.wm-change')).toHaveLength(0);
     await settle();
     expect(motionNodes()).toEqual([]);
   });
