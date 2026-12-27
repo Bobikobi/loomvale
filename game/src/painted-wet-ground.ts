@@ -84,9 +84,19 @@ export class WetGround {
     if (job && gone(job.unit.key, job)) this.drop(job.unit.key);
   }
 
-  /** Whether this frame did a piece of the work. */
+  /** Whether this frame did its piece of the work, or may do none. */
   get busy(): boolean {
     return this.left <= 0;
+  }
+
+  /** This frame has other heavy work: none is done here. */
+  rest(): void {
+    this.left = 0;
+  }
+
+  /** Whether a unit's picture is whole. */
+  has(u: Unit): boolean {
+    return this.made.has(u.key);
   }
 
   get held(): number {

@@ -58,7 +58,7 @@ import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
-import { PaintedWet, type WetBody } from './painted-wet';
+import { PaintedWet, type WetBody, type WetUnit } from './painted-wet';
 import { wholeDay, type Fall } from './wet-core';
 import type { MirrorPiece } from './painted-puddle';
 import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
@@ -5843,11 +5843,12 @@ export class PaintedMount {
     }
     const v = w.cameras.main.worldView;
     const view = { x: (v.x - ox) * ART, y: (v.y - oy) * ART, w: v.width * ART, h: v.height * ART };
+    let all: WetUnit[] | undefined;
     const loaded = () =>
-      (this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }])
+      (all ??= (this.tiles && this.stream ? this.tiles.units : [{ x: 0, y: 0, w: this.scene.width, h: this.scene.height }])
         .map((u) => ({ x: u.x, y: u.y, w: u.w, h: u.h, key: 'ux' in u ? layerKey(u as StreamUnitMeta, 'ground') : 'painted:ground' }))
         // a ground picture still laid by bands is there under its name, and empty where they have not come
-        .filter((u) => w.textures.exists(u.key) && !this.bandJobs.has(u.key));
+        .filter((u) => w.textures.exists(u.key) && !this.bandJobs.has(u.key)));
     const units = () => loaded().filter((u) => u.x < view.x + view.w && u.x + u.w > view.x && u.y < view.y + view.h && u.y + u.h > view.y);
     const still = this.tiles?.still;
     const water = still && this.stillState === 'on' ? { key: 'painted:still-field', w: still.grid.w * ART, h: still.grid.h * ART, top: this.scene.height, mask: this.waterMask } : undefined;

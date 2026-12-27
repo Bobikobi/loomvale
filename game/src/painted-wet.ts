@@ -505,6 +505,8 @@ export class PaintedWet {
     this.light(now);
     this.units = now.units();
     this.plates.frame();
+    // the first quad builds the wet program: that frame makes no picture
+    if (!this.drawn && this.units.some((u) => this.plates.has(u))) this.plates.rest();
     const dry = NO_PUDDLE[land.scene] ?? [];
     const ready: [WetUnit, string][] = [];
     for (const u of this.units) {
@@ -519,7 +521,7 @@ export class PaintedWet {
     }
     if (!this.plates.busy && !now.walking) for (const u of now.loaded()) if (!this.plates.of(u, dry)) break;
     // a frame that works on the ground's pictures, or builds the first quad's program, draws no mirror and reads no ground
-    this.touches(now, view, this.plates.busy || (!this.drawn && ready.length > 0));
+    this.touches(now, view, this.plates.busy);
     const shown = new Set<string>();
     for (const [u, ground] of ready) {
       shown.add(u.key);
