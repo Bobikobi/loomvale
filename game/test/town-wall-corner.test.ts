@@ -85,14 +85,14 @@ describe('the town wall at its west corner', () => {
   test('a game saved on the tile that is shut now opens inside the wall', () => {
     const saved = { ...structuredClone(state), content: 'older', frame: b.map.frame };
     saved.player.at = [13, 8];
-    const at = adaptState(b, saved).player.at;
+    const at = adaptState(b, saved)!.player.at;
     expect(has([[13, 7], [14, 7], [14, 8]], at), `opens on ${at}`).toBe(true);
     saved.player.at = [14, 9];
-    const behind = adaptState(b, saved).player.at;
+    const behind = adaptState(b, saved)!.player.at;
     expect(has([[14, 8], [13, 7], [14, 7], [15, 9], [15, 8]], behind), `opens on ${behind}`).toBe(true);
     // and one saved before Maru stays where it is
     saved.player.at = [12, 8];
-    expect(adaptState(b, saved).player.at).toEqual([12, 8]);
+    expect(adaptState(b, saved)!.player.at).toEqual([12, 8]);
   });
 
   test('nothing of the map stands on the two shut tiles, and no townsperson walks over them', () => {

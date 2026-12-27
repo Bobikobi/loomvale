@@ -36,7 +36,7 @@ test.each(rows)('%s: whole beside it, never louder farther off, silent past its 
 });
 
 test('every row says why in a few words', () => {
-  for (const why of [...rows.map(([, row]) => row.why), ...Object.values(NO_PLACE)]) expect(why.split(' ').length).toBeLessThanOrEqual(6);
+  for (const why of [...rows.map(([, row]) => row.why), ...Object.values(NO_PLACE).map((row) => row.why), ...[...Object.values(DISTANCES), ...Object.values(NO_PLACE)].map((row) => row.inside[1])]) expect(why.split(' ').length).toBeLessThanOrEqual(6);
   expect(new Set<DistanceId>(rows.map(([id]) => id as DistanceId)).size).toBe(rows.length);
 });
 
@@ -58,7 +58,7 @@ test('the side follows where it stands: none in the middle, never one ear alone,
 const outOfOrder = (water: SoundRow, axe: SoundRow): boolean => water.gone >= axe.gone || [2, 4, 8, 16].some((tiles) => carried(water, tiles).level > carried(axe, tiles).level);
 
 test('a river that carries as far as an axe is refused, and the brook stands', () => {
-  expect(outOfOrder({ whole: 4, gone: 24, why: '' }, DISTANCES.work)).toBe(true);
+  expect(outOfOrder({ whole: 4, gone: 24, why: '', inside: ['shut', ''] }, DISTANCES.work)).toBe(true);
   expect(outOfOrder(DISTANCES.brook, DISTANCES.work)).toBe(false);
 });
 
