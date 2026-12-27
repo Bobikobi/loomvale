@@ -26,6 +26,8 @@ export const EVENT_SOUNDS = {
   discover: { sfx: 'journal' },
   riddle: { jingle: 'found' },
   learn: { sfx: 'perfect', detune: 200 },
+  // a node of the tree is learning too, so it says the same
+  node: { sfx: 'perfect', detune: 200 },
   restore: { jingle: 'quest' },
   build: { jingle: 'quest' },
   eat: { sfx: 'pluck', detune: -400 },
@@ -38,7 +40,7 @@ export const EVENT_SOUNDS = {
   fall: { sfx: 'bell', detune: -1200 },
   seen: { sfx: 'growl' },
   safe: { sfx: 'safe' },
-  bag_full: { sfx: 'back' },
+  bag_full: { sfx: 'bag' },
   unpack: { sfx: 'pickup' },
   drop: { sfx: 'thud', gain: 0.4 },
   spoil: { sfx: 'miss', detune: -300, gain: 0.65 },
@@ -88,7 +90,7 @@ export function feedback(root: HTMLElement, events: readonly GameEvent[], cheer:
         break;
       }
       case 'seen':
-        // heard from where the predator stands: whole beside the player, fainter and dulled when it is far or off-screen
+        // heard from where the predator stands: whole beside the player, fainter and duller the farther it is
         cue = { ...EVENT_SOUNDS.seen, heard: app.world?.hazardHeard?.(e.id) };
         break;
       case 'visit': {

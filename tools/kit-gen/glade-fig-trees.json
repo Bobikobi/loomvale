@@ -1,0 +1,113 @@
+{
+  "note": "The glade's fig as a small tree, three drawings and the picked state of each. No outline: on the painted valley they stand beside the painting's own trees, which have none. A picked tree is its ripe drawing, with leaves of its own crown over the figs.",
+  "entries": [
+    {
+      "name": "fig_tree",
+      "ref": "ceosisrael/kit:props/fig_tree",
+      "what": "small fig tree, round crown on a straight trunk",
+      "palette": "snap",
+      "style": "rich",
+      "width": 72,
+      "height": 88,
+      "anchor": "bottom",
+      "subject": "fig-tree",
+      "view": "three-quarter",
+      "ramps": [
+        "green",
+        "plum",
+        "bark"
+      ],
+      "outline": false
+    },
+    {
+      "name": "fig_tree_b",
+      "ref": "ceosisrael/kit:props/fig_tree",
+      "what": "small fig tree, two clumps on a leaning trunk",
+      "palette": "snap",
+      "style": "rich",
+      "width": 72,
+      "height": 88,
+      "anchor": "bottom",
+      "subject": "fig-tree",
+      "view": "three-quarter",
+      "ramps": [
+        "green",
+        "plum",
+        "bark"
+      ],
+      "outline": false
+    },
+    {
+      "name": "fig_tree_c",
+      "ref": "ceosisrael/kit:props/fig_tree",
+      "what": "small fig tree, a trunk that forks low, with a low side limb",
+      "palette": "snap",
+      "style": "rich",
+      "width": 72,
+      "height": 88,
+      "anchor": "bottom",
+      "subject": "fig-tree",
+      "view": "three-quarter",
+      "ramps": [
+        "green",
+        "plum",
+        "bark"
+      ],
+      "outline": false
+    },
+    {
+      "name": "fig_tree_empty",
+      "ref": "ceosisrael/kit:props/fig_tree",
+      "what": "the same tree with its figs picked: round crown on a straight trunk",
+      "palette": "snap",
+      "style": "rich",
+      "width": 72,
+      "height": 88,
+      "anchor": "bottom",
+      "subject": "fig-tree",
+      "view": "three-quarter",
+      "ramps": [
+        "green",
+        "plum",
+        "bark"
+      ],
+      "outline": false
+    },
+    {
+      "name": "fig_tree_empty_b",
+      "ref": "ceosisrael/kit:props/fig_tree",
+      "what": "the same tree with its figs picked: two clumps on a leaning trunk",
+      "palette": "snap",
+      "style": "rich",
+      "width": 72,
+      "height": 88,
+      "anchor": "bottom",
+      "subject": "fig-tree",
+      "view": "three-quarter",
+      "ramps": [
+        "green",
+        "plum",
+        "bark"
+      ],
+      "outline": false
+    },
+    {
+      "name": "fig_tree_empty_c",
+      "ref": "ceosisrael/kit:props/fig_tree",
+      "what": "the same tree with its figs picked: a trunk that forks low, with a low side limb",
+      "palette": "snap",
+      "style": "rich",
+      "width": 72,
+      "height": 88,
+      "anchor": "bottom",
+      "subject": "fig-tree",
+      "view": "three-quarter",
+      "ramps": [
+        "green",
+        "plum",
+        "bark"
+      ],
+      "outline": false
+    }
+  ]
+}

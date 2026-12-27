@@ -40,6 +40,11 @@ export function neededJobsFile(root: string, name: string, what: string): string
   return path;
 }
 
+/** The warning a command prints when what it writes stays on this machine, or null with a record. */
+export function onlyHere(root: string, name: string): string | null {
+  return record() === null ? `ONLY HERE: no private record on this machine (LOOMVALE_RECORD_DIR), so ${jobsFile(root, name)} is the one copy; it goes when this checkout is removed` : null;
+}
+
 /** Commit and push what a job wrote: whether it got there, and the line to print. Without a record there is nothing to save. */
 export function saveJobs(message: string): { ok: boolean; said: string } | null {
   const home = record();

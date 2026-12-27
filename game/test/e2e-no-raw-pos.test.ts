@@ -27,7 +27,7 @@ const ALLOWED: Record<string, { writes: number; why: string }> = {
   'load.ts': { writes: 2, why: 'one guarded pos, at, bind to the start of a straight line; one re-sync of pos from the saved place after a pick-up, not a teleport' },
   'sea.ts': { writes: 2, why: 'pos, at, bind to the boarding tile, in a guarded eval' },
   'shop-interior.ts': { writes: 1, why: 'pos with world.placePlayer, which places body and figure (the shop door step)' },
-  'preview-stutter.ts': { writes: 1, why: 'pos, saved place and body.place in a preview rig that reads the world by hand' },
+  'preview-stutter.ts': { writes: 1, why: 'pos, saved place and world.placePlayer in a preview rig that reads the world by hand' },
   'preview-trunks.ts': { writes: 1, why: 'pos, saved place and body.place, then drawBody, in a preview rig that reads the figure back itself' },
   'stepwalk.ts': { writes: 1, why: 'pos then s.report, the kernel walk report, not a placement of the drawn figure' },
   'map.ts': { writes: 1, why: 'pos and saved place of a tile in the map corner, then s.seeAt(): the map reads the session, no figure is filmed' },

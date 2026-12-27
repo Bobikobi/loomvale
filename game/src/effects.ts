@@ -1,6 +1,6 @@
 /**
- * The first effects of the valley (DECISIONS 2026-11-23, the SpriteCast trial's CC0 pack): a spark on a landed hit, a starburst on a
- * bite or a critical blow, a puff of dust where a jump or a thrown stone lands, and a camp fire's own flame. Four sheets of PVFX
+ * The first effects of the valley (DECISIONS 2026-11-23, the SpriteCast trial's CC0 pack): a spark on a landed hit, a starburst on the
+ * player's critical blow, a puff of dust where a jump or a thrown stone lands, and a camp fire's own flame. Four sheets of PVFX
  * Foundry (CC0 1.0, Pixel VFX Studio), laid at the rich scale, 64 art pixels to a tile; `game/public/fx/pvfx/SOURCE.md` names where
  * each came from.
  *
@@ -95,29 +95,15 @@ export interface Spawn {
 }
 
 /**
- * The effects a batch of the kernel's events starts:
- * - `hit` by the player: a spark on the struck foe's tile, a starburst when the blow is critical;
- * - `hit` by a foe, and `hurt` by a predator (the chase's bite): a starburst on the player's tile, the bite landing.
- * A fight's bite and the chase's bite that fall in one batch on one tile show once. A miss, a guard and a dodge play nothing.
- * The landing dust is not here: a jump and a thrown stone land later than they are told, so the scene lays it when they touch down
+ * The effects a batch of the kernel's events starts: a `hit` by the player sparks on the struck foe's tile, and bursts there when the blow is critical.
+ * A bite (a foe's `hit`, a predator's `hurt`) plays no effect of this layer: her body and the screen's edge say it. A miss, a guard and a dodge play
+ * nothing. The landing dust is not here: a jump and a thrown stone land later than they are told, so the scene lays it when they touch down
  * (`landingDust`).
  */
-export function spawnsOf(events: readonly GameEvent[], player: readonly [number, number]): Spawn[] {
+export function spawnsOf(events: readonly GameEvent[]): Spawn[] {
   const out: Spawn[] = [];
-  const bitten = new Set<string>();
-  const add = (id: EffectId, tile: readonly [number, number]): void => {
-    if (id === 'crit-hit') {
-      const k = `${tile[0]},${tile[1]}`;
-      if (bitten.has(k)) return;
-      bitten.add(k);
-    }
-    out.push({ id, tile: [tile[0], tile[1]] });
-  };
   for (const e of events) {
-    if (e.e === 'hit') {
-      if (e.striker.side === 'player') add(e.kind === 'critical' ? 'crit-hit' : 'hit-spark', e.at);
-      else add('crit-hit', e.at);
-    } else if (e.e === 'hurt' && e.by === 'predator') add('crit-hit', player);
+    if (e.e === 'hit' && e.striker.side === 'player') out.push({ id: e.kind === 'critical' ? 'crit-hit' : 'hit-spark', tile: [e.at[0], e.at[1]] });
   }
   return out;
 }
@@ -152,9 +138,10 @@ export type BurstTexture = 'fx-dust' | 'fx-spark' | 'fx-chip' | 'fx-leaf' | 'fx-
 /**
  * How a burst's bits fly: `fan` up and out and falling back (the work's chips), `ground` low and sideways along the ground (a stone
  * set down, a body landing), `rise` slowly up and fading (a light's motes, smoke), `step` a little at the feet as a step starts, `part`
- * together at first and then drifting apart (a few motes that must read as one thing), in gold; `part-pale` the same in the motes' own white.
+ * together at first and then drifting apart (a few motes that must read as one thing), in gold; `part-pale` the same in the motes' own white;
+ * `rise-lit` is `rise` over the light a new level lays by day (effect-layer.ts `moment`): no part names it.
  */
-export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step' | 'part' | 'part-pale';
+export type BurstStyle = 'fan' | 'ground' | 'rise' | 'step' | 'part' | 'part-pale' | 'rise-lit';
 
 /**
  * One part of a moment, laid on the moment's spot:
@@ -266,7 +253,8 @@ export const MOMENT_IDS = Object.keys(MOMENTS) as MomentId[];
 /** Where a moment is laid: on the player, on a tile, on a fire (its hearth), or on a foe's figure (its tile when it is not drawn). */
 export type MomentAt =
   | { on: 'player' }
-  | { on: 'tile'; tile: readonly [number, number] }
+  /** `off`: how far from the tile's middle, in tiles, for a body that stands off it */
+  | { on: 'tile'; tile: readonly [number, number]; off?: readonly [number, number] }
   | { on: 'fire'; id: string }
   /** where the animal just dressed whole lay (the event names no tile; the scene still has its picture) */
   | { on: 'carcass' }
@@ -369,6 +357,7 @@ export const BURST_FLIGHT: Readonly<Record<BurstStyle, { lifespan: [number, numb
   fan: { lifespan: [300, 600], speed: [14, 42], angle: [200, 340], gravityY: 70, scaleEnd: 0.6 },
   ground: { lifespan: [220, 420], speed: [10, 26], angle: [185, 355], gravityY: 40, scaleEnd: 0.6 },
   rise: { lifespan: [600, 1000], speed: [6, 16], angle: [250, 290], gravityY: -8, scaleEnd: 0.8 },
+  'rise-lit': { lifespan: [600, 1000], speed: [6, 16], angle: [250, 290], gravityY: -8, scaleEnd: 0.8 },
   part: { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
   'part-pale': { lifespan: [750, 950], speed: [6, 11], angle: [205, 335], gravityY: -4, scaleEnd: 0.8 },
   // the walk's own puff, as world.ts `puffAt` threw it before

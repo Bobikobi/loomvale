@@ -158,7 +158,7 @@ async function start(page: Page): Promise<void> {
   await page.waitFor('!!window.__game.session && window.__game.session.started', 'the character to wake', 10_000);
   // the name is cut at the bridge's stone, and this script is not about the stone: it is cut here
   await page.eval(carveIn('Tess'));
-  // the west bank's basket and axe lie on the ground by the wake: this script tests what comes later, so they are handed over
+  // the west bank's axe lies on the ground by the wake: this script tests what comes later, so it is handed over
   await page.eval(TAKE_GROUND);
 }
 
@@ -290,8 +290,8 @@ async function run(page: Page, url: string, phone: boolean): Promise<void> {
 }
 
 /**
- * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close). Each window opens, the strip
- * (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
+ * Gear and Skills have no header, so no cross of their own: on the phone on its side the strip's Close is the way out (queue key phone-bag-close), and it stands in the window's
+ * top right corner like every other window's. Each window opens, the strip (five entries and the Close) stays inside the 844 px screen with no two controls overlapping, the Close is the strip's last control in focus order, and one tap on it
  * leaves no window layer standing.
  */
 async function headerlessWindowsClose(page: Page): Promise<void> {
@@ -314,6 +314,21 @@ async function headerlessWindowsClose(page: Page): Promise<void> {
     })()`);
     if (strip.bad.length > 0) throw new Error(`${window}: the window strip is not whole at 844 px: ${strip.bad.join('; ')}`);
     if (!strip.lastIsClose) throw new Error(`${window}: the Close is not the strip's last control in focus order`);
+    const inside = await page.eval<boolean>(`(() => {
+      const panel = document.querySelector('.panel-layer > .panel').getBoundingClientRect();
+      const r = document.querySelector('.panel-layer .window-menu .btn.close').getBoundingClientRect();
+      return r.left >= panel.left && r.right <= panel.right + 0.5 && r.top >= panel.top && r.bottom <= panel.bottom;
+    })()`);
+    if (!inside) throw new Error(`${window}: the Close is not inside the window`);
+    const under = await page.eval<string[]>(`(() => {
+      const close = document.querySelector('.panel-layer .window-menu .btn.close');
+      const r = close.getBoundingClientRect();
+      return [...document.querySelectorAll('.panel-layer > .panel button, .panel-layer > .panel input')]
+        .filter((el) => !el.closest('.window-menu'))
+        .filter((el) => { const o = el.getBoundingClientRect(); return o.width > 0 && o.left < r.right - 0.5 && o.right > r.left + 0.5 && o.top < r.bottom - 0.5 && o.bottom > r.top + 0.5; })
+        .map((el) => el.getAttribute('aria-label') || el.textContent);
+    })()`);
+    if (under.length > 0 && window === 'Gear') throw new Error(`${window}: the Close covers ${under.join(', ')}`);
     const [width, height] = strip.size;
     if (width < 48 || height < 48) throw new Error(`${window}: the Close is ${strip.size.join(' x ')} px, under the 48 px touch size`);
     await page.tap('.window-menu .btn.close', 'Close');

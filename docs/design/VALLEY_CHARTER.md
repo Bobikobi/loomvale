@@ -132,7 +132,7 @@ today's value sits beside it. Frame times from the probe of section 4 come from 
 | B13 | Work behind the title | No task over 50 ms while the world builds behind the title | WRITTEN: the 27.11 bar "no frame over 50 ms" (DECISIONS 2026-11-27, which records it as not yet met) | MEASURED by that entry: five tasks of 51 to 171 ms at CPU x4 | Manager signs the run |
 | B14 | Lights in view | OPEN until a counter exists. Then: a number of lit pools at once in the 844 x 390 view | OPEN. No target is proposed without a count; a made-up number would gate nothing | NOT YET: no counter | Owner |
 | B15 | Particles in view | At most 600 rain drops (written in code). Other particle sources: OPEN until counted | WRITTEN for rain (`RAIN_MAX`); OPEN for the rest | NOT YET for the rest: no counter | Owner |
-| B16 | Transparent cover | The number of full-screen transparent layers at once: OPEN until counted. Until then each new full-screen layer shows its before and after frame time in its pull request, the way LIGHTING section 4 does | OPEN. Today's full-screen layers include the hour's shade, the pools, the fog banks, clouds, mist and the sun shaft; the count at one view is not taken | NOT YET | Owner |
+| B16 | Transparent cover | The number of full-screen transparent layers at once: OPEN until counted. Until then each new full-screen layer shows its before and after frame time in its pull request, the way LIGHTING section 4 does | OPEN. Today's full-screen layers include the hour's shade, the pools, the fog banks, clouds and mist (the sun shaft is off since 23.12); the count at one view is not taken | NOT YET | Owner |
 | B17 | Audio bytes and voices | 0 bytes of audio before the wake (the first download). After it the routine streams, and each state's loop is fetched only when its state first comes. A number of voices at once is set by the owner | RULED for bytes (section 6); the voice count is OPEN with the owner | The e2e `game/e2e/music.ts` reads the page's resource entries before the wake and after | MEASURED: 0 bytes before the wake; 1,299,841 bytes (the routine) after it by day; 2,418,101 bytes if all five states come. The voice count is not measured; SOUND.md reads the synthesiser's cost as 20 to 80 percent of a phone core, a guess from a desktop (SOUND.md section 5, unchecked) | Owner |
 | B18 | Who approves an exception | The owner, by a DECISIONS entry naming the budget, the amount over and the date it comes back. A builder or the manager never raises a budget | PROPOSED | Not applicable | Owner |
 
@@ -218,7 +218,7 @@ does not duplicate it, and its effect is not in these numbers.
 ## 5. What is out
 
 - **The wide world.** Anything past the valley's edge beyond the one outing (R8): the rest of the 2,280 lands, streaming of many lands, the world's generator.
-- **The 3D door (`/play3d/`) as a gate.** It is paused; the valley's bars are the classic game's. A rule decided for both doors is still carried across, as AGENTS.md says.
+- **The 3D door (`/play3d/`) as a gate.** It is locked (the owner, 2026-12-24): the valley's bars are the classic game's, and nothing is carried across until the owner opens it.
 - **A second phone or iOS Safari** as a measured target. The owner may add one.
 - **The developers' area (#727)** and **the fixed playtest note per release**: they sit beside the valley in the plan and are not moments of the route.
 - **Online play, accounts and the server's load.** Not a valley gate.

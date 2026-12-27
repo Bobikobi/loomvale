@@ -45,7 +45,7 @@ const pieces = new Map(props.map((p) => [p.sprite, pieceOf(p.sprite)]));
 // The pool and lamp placement read only the camera view's dimensions and edges.
 function fixedView(): Phaser.Geom.Rectangle {
   const bounds: Pick<Phaser.Geom.Rectangle, 'x' | 'y' | 'width' | 'height' | 'right' | 'bottom'> = {
-    x: 150, y: 80, width: 250, height: 180, right: 400, bottom: 260,
+    x: 150, y: 160, width: 250, height: 180, right: 400, bottom: 340,
   };
   return bounds as Phaser.Geom.Rectangle;
 }
@@ -64,7 +64,7 @@ function renderRig() {
     fill: () => { stamped.length = 0; }, stamp: (key: string) => stamped.push(key),
   };
   const pool = new PaintedPool({
-    renderer: { gl: { MAX: 1 }, addBlendMode() {}, blendModes: [] },
+    renderer: { gl: { MAX: 1, MIN: 0x8007 }, addBlendMode() {}, blendModes: [] },
     add: { image: () => image, renderTexture: () => target },
     cameras: { main: { zoom: 4 } },
     textures: {
@@ -102,7 +102,7 @@ function lampRun(refreshBeforeFirstFill: boolean) {
     };
   });
   app.bundle = { sprites: Object.fromEntries([...pieces].map(([sprite, { art }]) => [sprite, { ...art, emissive: true }])) } as unknown as typeof app.bundle;
-  app.painted = { baseMode: true, hold: new Set(), woodsCasters: () => undefined } as unknown as typeof app.painted;
+  app.painted = { baseMode: true, hold: new Set(), woodsCasters: () => undefined, riseOn: () => 0 } as unknown as typeof app.painted;
   const { pool, canvas, stamped } = renderRig();
   let mapsReady = false;
   const world = Object.assign(Object.create(WorldScene.prototype) as {
@@ -117,7 +117,7 @@ function lampRun(refreshBeforeFirstFill: boolean) {
   });
   const lamps = posts.flatMap((p) => lampsOf(p.texture.key).map((l) => lampPoint(l, pieces.get(p.texture.key)!.art, p.x, p.y)));
   const lights = lampLights(lamps, minute, view);
-  expect(lights.map((l) => [l.x, l.y, l.share])).toEqual([[344, 192, 1], [360, 192, 1]]);
+  expect(lights.map((l) => [l.x, l.y, l.share])).toEqual([[344, 272, 1], [360, 272, 1]]);
   const refresh = () => world.refreshFires({});
   const draw = () => pool.update(view, lights, { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters: world.poolCasters(lights) });
   const bodyPixels = () => stamped.slice(lights.length).map((key) => canvas.get(key)!);

@@ -6,7 +6,7 @@
  */
 import type { Bundle } from '@game/kernel';
 import { DIG_SPOT_SPRITE } from '../../game/src/config';
-import { drawingsOf, familyOf } from '../../game/src/nodedrawing';
+import { drawingsOf, emptiesOf, familyOf } from '../../game/src/nodedrawing';
 import type { Issue } from './load';
 import { INKLESS } from './kit/scale';
 import { OBJECT_SIZES, sizeProblem, type ObjectSize } from './kit/object-sizes';
@@ -36,7 +36,7 @@ export function placedProps(b: Bundle): Map<string, string> {
       continue;
     }
     const r = b.resources[i.source];
-    for (const ref of [...(r ? drawingsOf(r) : []), r?.sprite_empty, ...(r?.growth ?? [])]) add(ref, i.source);
+    for (const ref of [...(r ? [...drawingsOf(r), ...emptiesOf(r)] : []), ...(r?.growth ?? [])]) add(ref, i.source);
   }
   for (const r of Object.values(b.reactions)) if ('appear' in r.then) for (const v of ['', '_b', '_c', '_d']) add(r.then.appear.sprite + v, r.id); // with the drawn variants it is dealt in (plantlook.ts appearPictures)
   for (const c of Object.values(b.camps)) add(c.sprite, c.id);

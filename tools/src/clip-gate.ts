@@ -7,13 +7,16 @@
  * name with its extension, then `.gate.json`) and `<clip>.sheet.png`, twelve frames at one to one.
  * Exit 0 pass, 1 fail, 2 usage.
  * `--sheet <cells.png> --steps <log.json>` (a figure's clip): the drawn cells of the gait and the log of a 60 frames a second take of the built game. The planted feet are read from them
- * (`step-slip`: the slip in a stance as a share of the step, the median foot and the worst; seen from the side only) and the cells are searched for a video's drop shadow (`sheet-shadow`).
+ * (`step-slip`, seen from the side: what the drawing slides a foot in a stance, at most 1 art px, or up to its own number for a sheet a decision entry names (`clip-gate-known.ts`), and beside it what a held picture adds, no bar; `foot-hold`, seen from the front or back: a walk's
+ * and a run's sole may not keep its row while the ground passes, read from the cells alone) and the cells are searched for a video's drop shadow (`sheet-shadow`).
  * `--cell-width <px>` when a cell is not square. See `clip-gate-steps.ts`; a figure's clip without them fails those lines
  * (front and back views owe the sheet too: their cells come from the same videos).
+ * `--joints <joints.json>` (a front walk of more than 30 drawings a second): `{ sheet_sha256, cells: [{ hands: [[x, y], [x, y]], feet: [[x, y], [x, y]] }] }`, one entry a cell of `--sheet`, its pixels. With it
+ * `drawing-blink` and `step-change` are read, and such a walk may show up to 60; without it, or seen from another side, 30 stays the most. See `clip-gate-many.ts`.
  * `--feel <feel-log.json>` adds the game-feel lines of a real-time recording (frame time, set-off and stop, ...) to the record: see `clip-gate-feel.ts`.
  *
- * A walk drawn in place and seen from the front or the back (meta `view`, or `--view front|back`) slides by construction, so
- * the 10% slip bar cannot tell good from bad there: foot-slip and foot-drift print as INFO with their numbers, and a CADENCE
+ * Seen from the front or the back (meta `view`, or `--view front|back`) the meta's stride cannot tell a foot that holds from one that
+ * slides: foot-slip and foot-drift print as INFO with their numbers, a figure's feet are judged by `foot-hold`, and a CADENCE
  * line reports the step in art px, as a share of her standing height, and the steps a second (no bar: the owner picks the
  * tempo). Side views and clips that name no view keep the bar. The record says where the view came from (`view_from`).
  *
@@ -50,10 +53,19 @@
  *                                Give an outside reason for each departure from the range. Reasons for in-range measures fail.
  *                                A non-empty string or `--compare` is only for body none. For a body clip,
  *                                `--no-reference "<why>"` always records the reason and fails the check.
+ *                                A clip in which the figure walks but which is about something else (a mist, a light) gives
+ *                                { about, beside, builds: { today, ours }, steps? } instead: what it is about, the other clip of the pair
+ *                                (today's game on the same walk) and the folders of the two builds, from the clip's folder. The gate
+ *                                holds every walk sheet of both builds to origin/develop; one that differs, or a gait in `about`, fails.
+ *                                `steps` is the 60 frames a second log of the clip beside it: a shipped walk that slides a foot more than
+ *                                the bar of `step-slip` is then held to today's game. Both logs carry `build`, the sha of the build
+ *                                they were taken on (`buildSha`). See `clip-gate-subject.ts`.
  *   subject_feet_px[]            { frame, x, y }: the subject's feet point in clip pixels at the sampled frames; every point must lie in the
  *                                middle 60% of the frame (the clip's own size), or the subject walks out of the picture. Absent: the line
  *                                passes as `unchecked` (no recorder writes it yet); `none` and a flight pass as `n/a`. An empty list or a
  *                                malformed point fails. A derived cut (`--derived-from`) is out of scope: it takes its parent's checks
+ *   figure_seen[], no_figure      { frame, share } of her that is seen at moments through the clip, or why no figure is in it: a clip with body `none` owes one of the two. `cuts[]` { frame, why }:
+ *                                a jump of the whole picture that is meant; the gate finds the jumps in the frames. See `clip-gate-seen.ts`. A derived cut takes its parent's
  *   flight                       a bird's take-off (see `FlightMeta`): the walk's pace, ground speed and foot lines give way to the
  *                                travel and the shadow's foot against the path the game draws (the tile path eased into a curve), timing against the sampled escape, and the lift through the brace and the toe push
  */
@@ -73,7 +85,11 @@ import { WALK_PACE } from '../../game/src/townwalk';
 import { FULL_PX, TILE_PX } from './fauna-count.js';
 import { REPO_ROOT } from './load.js';
 import { checkFeel } from './clip-gate-feel.js';
+import { knownSlipOf } from './clip-gate-known.js';
+import { checkPosesPerSecond, type ManyInputs } from './clip-gate-many.js';
 import { checkSteps, type StepInputs } from './clip-gate-steps.js';
+import { changes, checkOnePlace, checkSeen, type SeenMeta } from './clip-gate-seen.js';
+import { checkSubject, stepsBeside, SUBJECT_BAR, type SubjectComparison } from './clip-gate-subject.js';
 import { CLIP_LIMITS } from './standards/clip-score.js';
 
 /** The camera's pitch the game draws the ground at: a circle on it shows as an ellipse of this height over width. */
@@ -133,7 +149,7 @@ interface MotionComparison {
   outside?: { measure: CompareMeasure; why: string }[];
 }
 
-export interface ClipMeta {
+export interface ClipMeta extends SeenMeta {
   /** the page's query string or whole URL the clip was recorded on (`?hold=` levers are read from it), and the levers by name */
   query?: string;
   url?: string;
@@ -151,8 +167,8 @@ export interface ClipMeta {
   ground_speed_art_px_per_s?: number;
   facings?: number;
   heading_samples?: { heading_deg: number; facing_deg: number }[];
-  compare?: string | MotionComparison;
-  /** Where the clip looks from: `front` or `back` (in place, slides by construction), or `side`. Absent keeps the strict bar. */
+  compare?: string | MotionComparison | SubjectComparison;
+  /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
   /** Steps in one cycle; two (left and right) when absent. */
   steps_per_cycle?: number;
@@ -333,7 +349,7 @@ const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: 
   body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
 
 /** The checks that read the meta alone. */
-export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string): Check[] {
+export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFlag?: string, drawings: ManyInputs = {}): Check[] {
   if (!meta) return [{ id: 'meta', pass: false, value: 'no --meta', bar: 'a render meta: the camera, the scale and the motion cannot be checked without it', source: ORDER }];
   const checks: Check[] = [];
   const add = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => void checks.push({ id, pass, value: value ?? 'missing', bar, source });
@@ -349,11 +365,11 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
     checks.push({ id: 'view', pass: true, info: true, value: { view, from }, bar: 'what the clip names; a side walk passed as front shows here',
       source: 'the ruling of 2026-12-13 (DECISIONS), amends 2026-12-08' });
   }
-  /** A planted foot of an in-place front or back cycle slides by construction: its numbers are reported, no bar holds. */
+  /** Front and back views: the meta's foot numbers are reported with no bar; a figure's feet are read from its cells (`foot-hold`). */
   const inPlace = view === 'front' || view === 'back';
   const addFoot = (id: string, pass: boolean, value: unknown, bar: unknown, source: string): void => {
     if (!inPlace) return add(id, pass, value, bar, source);
-    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar: an in-place ${view} cycle slides by construction (the strict bar stays for side views: ${bar})`, source });
+    checks.push({ id, pass: true, info: true, value: value ?? 'missing', bar: `no bar on the meta's number in a ${view} view${body?.startsWith('figure-') ? ': the feet are read from the cells, foot-hold' : ''} (the strict bar stays for side views: ${bar})`, source });
   };
 
   const game = gamePace(body);
@@ -373,8 +389,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
 
   const { poses, cycle_ms: cycle, ground_speed_art_px_per_s: ground } = meta;
   const posesPerS = positive(poses) && positive(cycle) ? (poses * 1000) / cycle : undefined;
-  add('poses-per-second', posesPerS !== undefined && posesPerS <= CLIP_LIMITS.POSES_PER_S_MAX + 1e-9, posesPerS === undefined ? undefined : Number(posesPerS.toFixed(2)),
-    `at most ${CLIP_LIMITS.POSES_PER_S_MAX}`, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:'));
+  checks.push(...checkPosesPerSecond(posesPerS, { body, view, poses }, drawings, at('tools/src/standards/clip-score.ts', 'POSES_PER_S_MAX:')));
 
   if (body?.startsWith(TOWNSPERSON)) {
     const steps = positive(cycle) ? ((positive(meta.steps_per_cycle) ? meta.steps_per_cycle : 2) * 1000) / cycle : undefined;
@@ -507,7 +522,8 @@ const COMPARE_RANGE_TOLERANCE = 1e-9;
 const nonBlank = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined, body = meta?.body, noReference?: string): Check {
+/** `subject` reads the builds of a clip about something else than its walk (`checkSubject`); without it such a clip fails. */
+export function checkCompare(meta: ClipMeta | undefined, compare: string | undefined, body = meta?.body, noReference?: string, subject?: () => { pass: boolean; value: unknown }): Check {
   const block: unknown = meta?.compare;
   const measured = { id: 'compare', bar: COMPARE_BAR, source: "the owner's order of 2026-12-20" };
   if (body !== 'none' && nonBlank(noReference)) {
@@ -515,6 +531,9 @@ export function checkCompare(meta: ClipMeta | undefined, compare: string | undef
   }
   if (body !== 'none' && (typeof block === 'string' || compare !== undefined)) {
     return { ...measured, pass: false, value: 'A comparison line no longer counts for a figure or creature. Provide a measured compare block (today, refs, ours).' };
+  }
+  if (isRecord(block) && 'about' in block) {
+    return { ...measured, bar: SUBJECT_BAR, ...(subject?.() ?? { pass: false, value: 'the builds were not read' }) };
   }
   if (isRecord(block)) {
     const refs = block.refs;
@@ -824,14 +843,16 @@ export function checkDerived(child: string, spec: DerivedSpec): Derived {
     const info = probe(part.parent);
     const record = (() => {
       try {
-        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown };
+        return JSON.parse(readFileSync(gatePath(part.parent), 'utf8')) as { pass?: unknown; clip_sha256?: unknown; checks?: unknown; derived?: unknown };
       } catch {
         return undefined;
       }
     })();
     const sha = sha256File(part.parent);
     const why = record === undefined ? 'no record' : record.pass !== true ? 'its record fails' : record.clip_sha256 === undefined ? 'its record holds no clip_sha256: run clip:gate on it again'
-      : record.clip_sha256 !== sha ? 'its record was written for another file' : undefined;
+      : record.clip_sha256 !== sha ? 'its record was written for another file'
+        : !isRecord(record) || (!isRecord(record.derived) && !['figure-seen', 'one-place'].every((id) => Array.isArray(record.checks) && record.checks.some((c) => isRecord(c) && c.id === id)))
+          ? 'its record is older than the lines figure-seen and one-place: run clip:gate on it again' : undefined;
     return { part, info, sha, record, why };
   });
   const checks: Check[] = [];
@@ -875,7 +896,7 @@ const boxOf = (text: string | undefined, name: string): Box => {
 };
 
 const USAGE = [
-  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--sheet <cells.png> [--cell-width <px>]] [--steps <log.json>] [--feel <feel-log.json>]',
+  'usage: pnpm clip:gate <clip.mp4> [--meta <render-meta.json>] [--body <creature|figure-gait|none>] [--view <front|back|side>] [--compare <what it is compared with>] [--no-reference "<why>"] [--sheet <cells.png> [--cell-width <px>]] [--steps <log.json>] [--joints <joints.json>] [--feel <feel-log.json>]',
   '       pnpm clip:gate <cut.mp4> --derived-from <parent.mp4> --crop x,y,w,h [--scale k] [--at x,y] [--derived-from <other.mp4> --crop ...] [--start s] [--ignore x,y,w,h]...',
 ].join('\n');
 
@@ -885,7 +906,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   const rest: string[] = [];
   const parts: { parent: string; crop?: Box; scale: number; at: { x: number; y: number } }[] = [];
   const ignore: Box[] = [];
-  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel', '--sheet', '--steps', '--cell-width'];
+  const valued = ['--meta', '--body', '--compare', '--no-reference', '--view', '--derived-from', '--crop', '--scale', '--at', '--start', '--ignore', '--feel', '--sheet', '--steps', '--cell-width', '--joints'];
   const from = process.env.INIT_CWD ?? process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -920,7 +941,7 @@ function parseArgs(argv: string[]): { clip: string; flags: Record<string, string
   }
   if (flags.feel !== undefined) throw new Error('--feel belongs to a clip of its own: a cut takes its verdict from its parents');
   if (flags['no-reference'] !== undefined) throw new Error('--no-reference belongs to a clip of its own: a cut takes its verdict from its parents');
-  if (['sheet', 'steps', 'cell-width'].some((f) => flags[f] !== undefined)) throw new Error('--sheet, --steps and --cell-width belong to a clip of its own: a cut takes its verdict from its parents');
+  if (['sheet', 'steps', 'cell-width', 'joints'].some((f) => flags[f] !== undefined)) throw new Error('--sheet, --steps, --cell-width and --joints belong to a clip of its own: a cut takes its verdict from its parents');
   if (['meta', 'body', 'compare', 'view'].some((f) => flags[f] !== undefined)) throw new Error('a cut takes its verdict from its parents: --meta, --body, --compare and --view belong to a clip of its own');
   const start = flags.start === undefined ? 0 : Number(flags.start);
   if (!Number.isFinite(start) || start < 0) throw new Error(`--start wants seconds (got "${flags.start}")`);
@@ -942,15 +963,22 @@ export function main(argv: string[]): number {
   let derived: Derived | undefined;
   let view: ReturnType<typeof resolveView> = {};
   let feelText: string | undefined;
+  let jumps: number[] | undefined;
   const steps: StepInputs = {};
+  let cells: Buffer | undefined;
+  let joints: string | undefined;
   try {
     // a record of an earlier run must not stand for a file this run could not read
     rmSync(gatePath(clip), { force: true });
     rmSync(sheetPath(clip), { force: true });
     if (flags.meta !== undefined) meta = JSON.parse(readFileSync(resolve(from, flags.meta), 'utf8')) as ClipMeta;
     if (flags.feel !== undefined) feelText = readFileSync(resolve(from, flags.feel), 'utf8');
-    if (flags.sheet !== undefined) steps.sheet = PNG.sync.read(readFileSync(resolve(from, flags.sheet)));
+    if (flags.sheet !== undefined) {
+      cells = readFileSync(resolve(from, flags.sheet));
+      steps.sheet = PNG.sync.read(cells);
+    }
     if (flags.steps !== undefined) steps.log = readFileSync(resolve(from, flags.steps), 'utf8');
+    if (flags.joints !== undefined) joints = readFileSync(resolve(from, flags.joints), 'utf8');
     if (flags['cell-width'] !== undefined) steps.cellWidth = Number(flags['cell-width']);
     info = probe(clip);
     if (spec) derived = checkDerived(clip, spec);
@@ -958,6 +986,7 @@ export function main(argv: string[]): number {
       view = resolveView(meta, flags.view);
       if (view.error) throw new Error(view.error);
       writeSheet(clip, info);
+      jumps = changes(clip);
     }
   } catch (error) {
     return console.error(`clip:gate could not read the clip or its meta: ${(error as Error).message}`), 2;
@@ -965,9 +994,14 @@ export function main(argv: string[]): number {
   const feel = feelText === undefined ? undefined : checkFeel(feelText);
   const body = flags.body ?? meta?.body;
   const stepped = readsSteps(meta, body, view.view);
+  const hold = body?.startsWith('figure-') && (view.view === 'front' || view.view === 'back') && meta?.flight === undefined ? body : undefined;
+  // judged before the feet: only a walk proved to be develop's own is held to today's game
+  const compared = derived ? [] : [checkCompare(meta, flags.compare, body, flags['no-reference'], () => checkSubject(meta!, clip, REPO_ROOT, body))];
+  const today = meta && compared[0]?.pass && isRecord(meta.compare) && 'about' in meta.compare
+    ? stepsBeside(meta, clip, REPO_ROOT, { sheet: cells, width: steps.cellWidth, log: flags.steps === undefined ? undefined : resolve(from, flags.steps) }) : undefined;
   const checks = derived ? derived.checks : [
-    ...checkMeta(meta, body, flags.view), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, meta }) : []), ...checkTickHold(meta), checkFraming(meta, info, body),
-    checkCompare(meta, flags.compare, body, flags['no-reference']), ...checkClip(info), ...(feel?.checks ?? []),
+    ...checkMeta(meta, body, flags.view, { sheet: cells, cellWidth: steps.cellWidth, joints }), ...(stepped || steps.sheet || body?.startsWith('figure-') ? checkSteps(steps, { slip: stepped, hold, meta, today, known: knownSlipOf(REPO_ROOT, cells) }) : []), ...checkTickHold(meta), checkFraming(meta, info, body), ...checkSeen(meta, body, jumps!.length + 1), checkOnePlace(meta, jumps!),
+    ...compared, ...checkClip(info), ...(feel?.checks ?? []),
   ];
   const pass = checks.every((c) => c.pass);
   const record = {

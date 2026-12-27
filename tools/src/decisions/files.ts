@@ -3,7 +3,8 @@
  * is exactly the entry as DECISIONS.md holds it, heading line included. Two pull requests that each add a file never
  * conflict; `pnpm decisions:fold` moves the files into DECISIONS.md in a release's prep pull request.
  *
- * Each file fails with one line, its first problem.
+ * Each file fails with one line, its first problem. Its name, its heading and an open fence break the fold, so they
+ * fail; its size alone is a notice up to twice the cap (entry-cap.ts).
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,26 +32,32 @@ export function decisionFiles(repo: string): DecisionFile[] {
     .sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
-/** The first thing wrong with the file, or null. */
-export function decisionFileProblem({ name, text }: DecisionFile): string | null {
+/** The first thing wrong with the file and how much it weighs, or null. */
+export function decisionFileIssue({ name, text }: DecisionFile): { message: string; level: Issue['level'] } | null {
+  const fails = (message: string) => ({ message: `${message} ${CHECK}`, level: 'error' as const });
   const named = NAME.exec(name)?.[1];
   if (named === undefined || Number.isNaN(Date.parse(named)) || new Date(named).toISOString().slice(0, 10) !== named) {
-    return `the name is not YYYY-MM-DD-<slug>.md with a real date and a slug of lowercase words joined by hyphens ${CHECK}`;
+    return fails('the name is not YYYY-MM-DD-<slug>.md with a real date and a slug of lowercase words joined by hyphens');
   }
   const first = text.split(/\r?\n/, 1)[0]!;
   const dated = HEADING.exec(first)?.[1];
-  if (dated === undefined) return `the first line is not "## YYYY-MM-DD <sign> <the choice, in one line>" with a sign of ✅ ❌ ⏸ 🔁 ${CHECK}`;
-  if (dated !== named) return `the heading says ${dated} and the name says ${named}: give both the same date ${CHECK}`;
+  if (dated === undefined) return fails('the first line is not "## YYYY-MM-DD <sign> <the choice, in one line>" with a sign of ✅ ❌ ⏸ 🔁');
+  if (dated !== named) return fails(`the heading says ${dated} and the name says ${named}: give both the same date`);
   const entries = readEntries(text);
-  if (entries.length !== 1) return `the file holds ${entries.length} "## " headings: one file is one entry ${CHECK}`;
+  if (entries.length !== 1) return fails(`the file holds ${entries.length} "## " headings: one file is one entry`);
   // an open fence would swallow the headings after it once the entry is in the log
-  if (readEntries(`${text}\n## next`).length !== 2) return `a code fence is not closed ${CHECK}`;
+  if (readEntries(`${text}\n## next`).length !== 2) return fails('a code fence is not closed');
   return overCap(entries[0]!);
+}
+
+/** The first thing wrong with the file, a notice included, or null. */
+export function decisionFileProblem(file: DecisionFile): string | null {
+  return decisionFileIssue(file)?.message ?? null;
 }
 
 export function checkDecisionFiles(files: readonly DecisionFile[]): Issue[] {
   return files.flatMap((f) => {
-    const message = decisionFileProblem(f);
-    return message === null ? [] : [{ file: `${DECISIONS_DIR}/${f.name}`, where: '', message, level: 'error' as const }];
+    const issue = decisionFileIssue(f);
+    return issue === null ? [] : [{ file: `${DECISIONS_DIR}/${f.name}`, where: '', ...issue }];
   });
 }

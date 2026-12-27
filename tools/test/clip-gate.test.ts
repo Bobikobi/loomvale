@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { WALK_PACE } from '../../game/src/townwalk';
 import { CAMERA_DEG, type ClipMeta, checkClip, checkCompare, checkFraming, checkMeta, checkTickHold, gamePace, gatePath, loopPeriod, main, resolveView, sha256File, sheetPath, sheetTimes } from '../src/clip-gate';
 
-type MotionComparison = Exclude<NonNullable<ClipMeta['compare']>, string>;
+type MotionComparison = Extract<NonNullable<ClipMeta['compare']>, { refs: unknown }>;
 
 const comparison = (): MotionComparison => ({
   today: 'the same route in the valley',
@@ -657,11 +657,11 @@ describe.skipIf(!ffmpeg)('on a real clip (skipped when ffmpeg or ffprobe is not 
         log.mockRestore();
       }
       const { checks } = JSON.parse(readFileSync(gatePath(clip), 'utf8')) as { checks: { id: string; pass: boolean }[] };
-      return Object.fromEntries(checks.filter((c) => ['step-slip', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
+      return Object.fromEntries(checks.filter((c) => ['step-slip', 'foot-hold', 'sheet-shadow', 'foot-drift'].includes(c.id)).map((c) => [c.id, c.pass]));
     };
     expect(lines('--view', 'side')).toEqual({ 'step-slip': false, 'sheet-shadow': false });
-    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'sheet-shadow': false });
-    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'sheet-shadow': false });
+    expect(lines('--view', 'front')).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
+    expect(lines('--view', 'front', '--sheet', cells)).toEqual({ 'foot-drift': true, 'foot-hold': false, 'sheet-shadow': false });
     expect(lines('--body', 'wolf')).toEqual({ 'foot-drift': false });
   }, 60_000);
 
@@ -686,7 +686,7 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
   const ff = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
   const parent = join(dir, 'parent.mp4');
   const other = join(dir, 'other.mp4');
-  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), ...extra }));
+  const passRecord = (clip: string, extra: object = {}) => writeFileSync(gatePath(clip), JSON.stringify({ pass: true, clip_sha256: sha256File(clip), checks: [{ id: 'figure-seen', pass: true }, { id: 'one-place', pass: true }], ...extra }));
   // two moving patterns: a few frames of shift change every pixel (made in beforeAll: a skipped suite still runs its body, and CI has no ffmpeg)
   const wave = (phase: string) => `nullsrc=size=640x360:rate=30:duration=3,geq=lum='128+100*sin(${phase})':cb=128:cr=128`;
   beforeAll(() => {
@@ -740,7 +740,7 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
     expect(run(args(child, '--ignore', '0,0,200,60'))).toBe(0);
   }, 60_000);
 
-  test('a parent whose record failed, is missing, is of another file or has no hash makes the cut fail', () => {
+  test('a parent whose record failed, is missing, is of another file, has no hash or is older than the two lines makes the cut fail', () => {
     const child = cut('rec.mp4');
     const original = readFileSync(gatePath(parent), 'utf8');
     try {
@@ -750,6 +750,10 @@ describe.skipIf(!ffmpeg)('a crop or cut of a gated clip (derived mode; skipped w
       expect(run(args(child))).toBe(1);
       writeFileSync(gatePath(parent), JSON.stringify({ pass: true, clip_sha256: sha256File(other) }));
       expect(run(args(child))).toBe(1);
+      // a pass from before the gate asked whether she is seen and whether the clip is one place
+      passRecord(parent, { checks: [{ id: 'length', pass: true }] });
+      expect(run(args(child))).toBe(1);
+      expect(record(child).checks[0].value[0].why).toContain('older than the lines figure-seen and one-place');
       rmSync(gatePath(parent));
       expect(run(args(child))).toBe(1);
     } finally {

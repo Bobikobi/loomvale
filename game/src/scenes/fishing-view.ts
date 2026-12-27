@@ -24,6 +24,8 @@ interface Cast {
   since: number;
   /** a ring spreads from the float from this time */
   ringAt: number;
+  /** the land laid that ring itself (`splash`) */
+  rung?: boolean;
 }
 
 /** Fish shapes sit just over the water; the line and float over every figure. */
@@ -37,6 +39,8 @@ export class FishingView {
     private readonly depths: { under: number; over: number },
     private readonly sprites: CreatureSprites,
     private readonly colours: FishingColours,
+    /** a painted land's own ring where the float lands; without it the view draws one */
+    private readonly splash?: (x: number, y: number) => void,
   ) {
     this.over = scene.add.graphics().setDepth(depths.over);
   }
@@ -92,7 +96,10 @@ export class FishingView {
     this.over.strokePath();
     // a ring spreads where the float lands
     const ringMs = now - live.ringAt;
-    if (spotAt && ringMs >= 0 && ringMs < 600) {
+    if (spotAt && ringMs >= 0 && ringMs < 600 && this.splash) {
+      if (!live.rung) this.splash(spotAt.x, spotAt.y + 2);
+      live.rung = true;
+    } else if (spotAt && ringMs >= 0 && ringMs < 600) {
       const k = ringMs / 600;
       this.over.lineStyle(1, c.paper, 0.8 * (1 - k)).strokeEllipse(spotAt.x, spotAt.y + 2, 4 + 10 * k, 2 + 4 * k);
     }

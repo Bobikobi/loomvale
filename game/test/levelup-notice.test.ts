@@ -1,4 +1,4 @@
-import { type Bundle } from '@game/kernel';
+import { type Action, type Bundle } from '@game/kernel';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
@@ -118,6 +118,18 @@ it('shows the slow walk HUD chip only while the keyboard toggle is on', async ()
   expect(cue.hidden).toBe(true);
 });
 
+it('in the calm way the walk key and its chip give the brisk walk, and a new pace ends both', async () => {
+  const game = await setup();
+  const cue = game.root.querySelector('.hud-slow-walk')!;
+  app.controls.setWalkPace('calm');
+  expect(cue.hidden).toBe(true);
+  game.key(`Key${WALK_TOGGLE_KEY}`);
+  expect(cue.hidden).toBe(false);
+  expect(cue.textContent).toBe('Brisk walk');
+  app.controls.setWalkPace('brisk');
+  expect(cue.hidden).toBe(true);
+});
+
 const word = (game: Awaited<ReturnType<typeof setup>>) => game.root.elements().filter((el) => el.classList.contains('banner') && el.classList.contains('level'));
 const box = () => ({ el: new MiniElement() as unknown as HTMLElement });
 
@@ -206,7 +218,7 @@ it('the HUD shows a unit\'s level and its things once the work lands, and never 
   expect(hud()[1]).not.toBe(before[1]);
 });
 
-it('what no step away takes back shows at once: the logs of a fire are gone from the bag as it is built', async () => {
+it('the logs of a fire stay in the bag until it stands, for a step away takes them back; what no step takes back, a thrown stone, is gone at once', async () => {
   const { session } = await setup();
   const p = session.state.player;
   p.bag['core/log'] = 2;
@@ -216,6 +228,12 @@ it('what no step away takes back shows at once: the logs of a fire are gone from
   session.pos = [...action.at];
   expect(session.act(action).ok).toBe(true);
   expect(session.busy).toBe(true);
-  expect(session.shown).toBe(session.state);
+  expect(session.shown.player.bag['core/log']).toBe(2);
+  session.state.player.busyUntil = session.tick;
   expect(session.shown.player.bag['core/log'] ?? 0).toBe(0);
+  session.state.player.bag['core/stone'] = 1;
+  expect(session.act({ t: 'throw', at: [...action.at], aim: [action.at[0], action.at[1] - 3], kind: 'core/stone' } as Action).ok).toBe(true);
+  expect(session.busy).toBe(true);
+  expect(session.shown).toBe(session.state);
+  expect(session.shown.player.bag['core/stone'] ?? 0).toBe(0);
 });

@@ -228,7 +228,7 @@ function valleyChildren() {
     const object = child();
     const x = T + o.x0 / ART;
     const y = T + o.y0 / ART;
-    const lean = pieceLean(o);
+    const lean = pieceLean(o, !!stands?.pieces[pieceOf(pics, o.i) ?? ""]);
     cull.add(object, paintedPieceBounds({ x: x + o.w / (2 * ART), y: y + o.h / ART }, o, ART));
     drawables.push({ object, bounds: [x - lean / ART, y, x + (o.w + lean) / ART, y + o.h / ART], label: `piece ${o.i}` });
     const id = pieceOf(pics, o.i);

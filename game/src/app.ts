@@ -13,13 +13,20 @@ import type { PaintedMount } from './painted';
 import type { KitAtlas } from './kit-atlas';
 import type { DepthGuard } from './depth-guard';
 import type { Trim } from './render-trim';
+import type { Box } from './signature';
 
 /** What the page UI asks of whichever world is on screen: the Phaser scene of /play/ or the three.js world of /play3d/. */
 export interface WorldView {
+  /** the room the player is in, while they are in one: `sleeping` while a night in its bed passes behind the dark */
+  readonly room?: { readonly sleeping: boolean } | undefined;
   bind(session: GameSession): void;
+  /** who will wake, said by the title (a picked race card, the saved game): a world that loads the figure's sheets asks for them now, before the player wakes */
+  askFigure?(race: string, look: number): void;
   interact(): void;
   /** the jump (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   jump?(): void;
+  /** act, jump or throw pressed while the player's hands are busy: kept for a moment and played when they are free (kept-press.ts); true when it was kept */
+  keepPress?(button: 'a' | 'jump' | 'b'): boolean;
   /** B held: the charged throw begins (DECISIONS 2026-11-22); the 3D door is paused (DECISIONS 2026-10-26) and has none until it returns */
   throwPress?(): void;
   /** B released: the charged throw leaves at the power reached */
@@ -28,6 +35,8 @@ export interface WorldView {
   throwDrag?(dx: number, dy: number): void;
   signText(slotId: string): SignInfo;
   screenOf(x: number, y: number): { x: number; y: number };
+  /** the player's figure in the page's pixels, for what must not stand over it; a view without it is not asked */
+  figureOnPage?(): Box | undefined;
   startWork(nodeId: string, onDone?: () => void): void | Promise<void>;
   dropWork(): void;
   /** Renderer settings for a world with its own frame loop. */
@@ -53,6 +62,8 @@ export interface App {
   /** the running Phaser game, for the frame cap */
   game?: Pick<Phaser.Game, 'loop'>;
   world?: WorldView;
+  /** who the title says will wake (a picked race card, the saved game), kept for a world that is not built yet: it asks for the figure's sheets when it is (`WorldView.askFigure`) */
+  picked?: { race: string; look: number };
   session?: GameSession;
   /** a trial mount of a painted ground, only behind `?debug&painted=` (painted.ts) */
   painted?: PaintedMount;

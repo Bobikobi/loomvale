@@ -1,0 +1,161 @@
+/**
+ * Work begun out of a walk shows its clip: every action a key starts that holds her, pressed on the move and answered at once or late. The scene's own `walk`, `playClip` and `drawClip` with its own
+ * clip player, 60 frames a second; the kernel's answer (she is busy for so long) is given, the ground is open.
+ */
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { type Action, type Bundle, newState, resourceKind, step, treasureKind } from '@game/kernel';
+
+import { app } from '../src/app';
+import { ClipPlayer, VERB_OF_AUTO } from '../src/clips';
+import { WorldScene } from '../src/scenes/world';
+import type { UI } from '../src/ui/ui';
+import { SpeedRamp } from '../src/walkfeel';
+import { TurnPace, Walker } from '../src/walking';
+import { loadBundle } from '../../tools/test/helpers/world';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/sound', async (original) => ({ ...await original<object>(), sound: new Proxy({}, { get: () => () => undefined }) }));
+
+const FRAME = 1000 / 60;
+let b: Bundle;
+beforeAll(() => { b = loadBundle(); });
+beforeEach(() => {
+  vi.stubGlobal('window', { location: { search: '' } });
+  app.ui = { toast: (text: string) => { throw new Error(text); }, blocking: false } as unknown as UI;
+  app.painted = undefined as unknown as typeof app.painted;
+});
+
+function hold(way: readonly [number, number], gait: 'run' | 'walk'): void {
+  const direction = () => (way[0] > 0 ? 'right' : null);
+  app.controls = { mode: 'standard', vector: () => way, direction, gait: () => gait, ask: () => ({ dir: way, share: way[0] || way[1] ? 1 : 0, gait }) } as unknown as typeof app.controls;
+}
+
+interface Scene {
+  body: Walker;
+  hopBusy: number;
+  session: { state: { player: { busyUntil: number } }; tick: number; replies: { at: number; give(): void }[] };
+  time: { now: number };
+  figure: ClipPlayer;
+  walk(s: unknown, ms: number): void;
+  drawClip(now: number): void;
+  playClip(verb: string, lasts: number): boolean;
+  liftStone(kind: string): void;
+  startWork(node: string): Promise<void>;
+  throwNow(aim: readonly [number, number], kind: string, power: number): void;
+}
+
+const node = (work: string): string => Object.entries(b.instances).find(([, i]) => VERB_OF_AUTO[i.kind === 'resource' ? resourceKind(b.resources[i.source]!) : treasureKind(b.treasures[i.source]!)] === work)![0];
+/** Every action a key starts that holds her and has a clip, and the sheet it plays. */
+const WORK: Record<string, { press(w: Scene): unknown; sheet: RegExp }> = {
+  'the lift of a large stone': { press: (w) => w.liftStone('core/large-stone'), sheet: /_lift_/ },
+  'a small stone picked up': { press: (w) => w.liftStone('core/stone'), sheet: /_pickup_/ },
+  'a throw': { press: (w) => w.throwNow([14, 12], 'core/stone', 500), sheet: /_throw_/ },
+  'a large stone pushed off': { press: (w) => w.throwNow([14, 12], 'core/large-stone', 500), sheet: /_push_/ },
+  'a gather': { press: (w) => w.startWork(node('pickup')), sheet: /_pickup_/ },
+  'a chop': { press: (w) => w.startWork(node('fell')), sheet: /_fell_/ },
+  'a rock broken': { press: (w) => w.startWork(node('quarry')), sheet: /_quarry_/ },
+  'a dig': { press: (w) => w.startWork(node('dig')), sheet: /_dig_/ },
+  'a line cast': { press: (w) => w.startWork(node('fish')), sheet: /_fish_/ },
+};
+/** How long the answer takes: at once on this machine, 150 ms late with an account. */
+const ANSWERS = { 'at once': 0, '150 ms late': 150 } as const;
+
+function rig(drawn: string[], late: number): Scene {
+  const started = step(b, newState(b, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  if (!started.ok) throw new Error(started.error);
+  const session = {
+    bundle: b, pos: [12, 12] as [number, number], facing: 'right', tick: 0, paused: false, waiting: false,
+    state: started.state,
+    get busy() { return this.tick < this.state.player.busyUntil; },
+    replies: [] as { at: number; give(): void }[],
+    act(action: Action) {
+      if (late === 0) return this.answer(action);
+      // as the account's session does: the player waits for the answer, and only then is she busy
+      this.waiting = true;
+      return new Promise((done) => this.replies.push({ at: this.tick + late, give: () => { this.waiting = false; done(this.answer(action)); } }));
+    },
+    answer(action: Action) {
+      const ms = 1200;
+      this.state = { ...this.state, player: { ...this.state.player, busyUntil: this.tick + ms } };
+      const events: object[] = [{ e: 'busy', verb: action.t, ms }];
+      if (action.t === 'throw') events.push({ e: 'stone_thrown', kind: action.kind, from: [12, 12], ms: 300 });
+      return { ok: true, state: this.state, events };
+    },
+    report: () => undefined,
+  };
+  const body = new Walker();
+  body.place([12, 12]);
+  const nothing = () => undefined;
+  return Object.assign(Object.create(WorldScene.prototype) as object, {
+    b, session, body, doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: 0, delayedCall: nothing }, held: new Set(), releases: [], figure: new ClipPlayer(), textures: { exists: () => true },
+    room: undefined, wakeHeld: undefined, entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, auto: null, fellAfterHop: null, lift: 0, lockedTold: '', look: 'right',
+    canWalk: () => true, gameStanding: () => [], stoneLayer: () => ({ takeInHand: nothing, hold: nothing }), stones: { takeInHand: nothing, hold: nothing },
+    puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, redrawStones: nothing,
+    showPlayer: (key: string) => { drawn.push(key); }, faceFrame: () => { drawn.push('standing'); }, walkFrame: () => { drawn.push('walking'); }, workFrame: () => { drawn.push('arm'); },
+  }) as unknown as Scene;
+}
+
+describe('work pressed on the move shows its clip', () => {
+  const moves = [['walk', 'held'], ['walk', 'let go'], ['run', 'held'], ['run', 'let go'], ['stand', 'let go']] as const;
+  const cases = Object.keys(WORK).flatMap((what) => moves.flatMap(([gait, key]) => (Object.keys(ANSWERS) as (keyof typeof ANSWERS)[]).map((answer) => [what, gait, key, answer] as const)));
+  test.each(cases)('%s from a %s, the key %s, answered %s', async (what, gait, key, answer) => {
+    const drawn: string[] = [];
+    const w = rig(drawn, ANSWERS[answer]);
+    const frame = async (): Promise<string | undefined> => {
+      w.time.now += FRAME;
+      w.session.tick = Math.round(w.time.now);
+      for (const r of w.session.replies.splice(0)) {
+        if (r.at <= w.session.tick) r.give();
+        else w.session.replies.push(r);
+      }
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      drawn.length = 0;
+      w.walk(w.session, FRAME);
+      w.drawClip(w.time.now);
+      return drawn.at(-1);
+    };
+    hold([gait === 'stand' ? 0 : 1, 0], gait === 'run' ? 'run' : 'walk');
+    for (let i = 0; i < 30; i++) await frame();
+    expect(w.body.moving, 'on the move before it').toBe(gait !== 'stand');
+    if (key === 'let go') hold([0, 0], 'walk');
+    void WORK[what]!.press(w);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    while (w.session.replies.length > 0) await frame();
+    for (let i = 1; i <= 6; i++) {
+      expect(await frame(), `frame ${i} after the answer`).toMatch(WORK[what]!.sheet);
+      expect(w.figure.active, 'the clip is under way').toBe(true);
+    }
+    expect(w.body.moving, 'she stands at it').toBe(false);
+  });
+
+  test('what is left of a jump she has landed from does not hold her: the walk takes the place of its landing', () => {
+    const drawn: string[] = [];
+    const w = rig(drawn, 0);
+    w.session.state.player.busyUntil = 1000;
+    w.hopBusy = 1000;
+    expect(w.playClip('land', 300)).toBe(true);
+    w.drawClip(w.time.now);
+    expect(drawn.at(-1)).toMatch(/_land_/);
+    hold([1, 0], 'run');
+    for (let i = 0; i < 3; i++) {
+      w.time.now += FRAME;
+      w.session.tick = Math.round(w.time.now);
+      w.walk(w.session, FRAME);
+      w.drawClip(w.time.now);
+    }
+    expect(w.body.moving).toBe(true);
+    expect(w.figure.active, 'the landing is over').toBe(false);
+    expect(drawn.at(-1)).toBe('walking');
+  });
+});

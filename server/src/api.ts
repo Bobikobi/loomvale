@@ -1,13 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, skyAt, step, walkCharge, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
+import { ATTRIBUTES, KERNEL_VERSION, STEP_MILLI, WEAR_SLOTS, adaptState, appearSlots, appears, dayOf, gaitStepMs, jumpCharge, step, walkCharge, weatherOn, type Action, type Bundle, type Gait, type GameEvent, type State, type Tile } from '@game/kernel';
 
 import { crossesReplayBreak, goldRowsOf, isGait, moveOf, readsAsKernel, type BookedStep, type LedgerRow } from './ledger';
 import { publicState, statePatch, type MergePatch, type PublicState } from './patch';
 import { cachedCounts, type AccountCounts } from './stats';
 
 /** The sky of a day over a region: clear, rain or fog. */
-type WeatherName = ReturnType<typeof skyAt>;
+type WeatherName = ReturnType<typeof weatherOn>;
 
 const BODY_LIMIT = 64 * 1024;
 const MOVE_LIMIT = 256;
@@ -207,6 +207,8 @@ export function isAction(value: unknown): value is Action {
       return hasOnlyKeys(value, ['t', 'recipe', 'at']) && typeof value.recipe === 'string' && isTile(value.at);
     case 'eat':
       return hasOnlyKeys(value, ['t', 'item']) && typeof value.item === 'string';
+    case 'treat':
+      return hasOnlyKeys(value, ['t', 'npc', 'at']) && typeof value.npc === 'string' && isTile(value.at);
     case 'feed':
       return hasOnlyKeys(value, ['t', 'fire', 'item', 'at'])
         && typeof value.fire === 'string'
@@ -264,7 +266,10 @@ export function isAction(value: unknown): value is Action {
     case 'push':
       return hasOnlyKeys(value, ['t', 'kind', 'at', 'target']) && typeof value.kind === 'string' && isTile(value.at) && isTile(value.target);
     case 'throw':
-      return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power));
+      // `prey` and `stands` name the small game the stone is aimed at (#923); whether it is there and in reach is the kernel's to judge
+      return hasOnlyKeys(value, ['t', 'kind', 'at', 'aim', 'power', 'prey', 'stands']) && (value.kind === undefined || typeof value.kind === 'string') && isTile(value.at) && isTile(value.aim) && (value.power === undefined || Number.isSafeInteger(value.power))
+        && (value.prey === undefined || (Number.isSafeInteger(value.prey) && (value.prey as number) >= 0))
+        && (value.stands === undefined || isTile(value.stands));
     case 'arrange':
       // two spots of the bag grid and nothing else; whether they lie on the bag, and what stands there, is the kernel's to judge (DECISIONS 2026-12-20)
       return hasOnlyKeys(value, ['t', 'from', 'to']) && isTile(value.from) && isTile(value.to);
@@ -302,9 +307,9 @@ function appearIds(bundle: Bundle, state: State): string[] {
     .sort();
 }
 
-/** The day's sky over the player's tile at this state's tick: the region's draw at its card's odds. */
+/** The day's weather over the player's tile at this state's tick. The reply says it for the day a save brought from its own weather too, which no phone can work out. */
 function skyOfState(bundle: Bundle, state: State): WeatherName {
-  return skyAt(bundle, state.seed, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
+  return weatherOn(bundle, state, state.player.at[0], state.player.at[1], dayOf(bundle, state.tick));
 }
 
 interface HealthBody {
@@ -351,7 +356,8 @@ function requirePlayer(record: PlayerRecord | undefined): PlayerRecord {
 }
 
 function checkClock(tick: number, record: PlayerRecord, now: number): void {
-  const allowed = now - record.acceptedAt + TICK_SLACK_MS;
+  // a server clock set back leaves the count under zero: what takes no game time is still played, the rest waits for the clock
+  const allowed = Math.max(0, now - record.acceptedAt + TICK_SLACK_MS);
   if (tick - record.state.tick > allowed) throw new RequestError('That game time is ahead of the time elapsed.', 409, 'clock-ahead');
 }
 
@@ -372,6 +378,7 @@ export function spendWalk(
   movementCreditMs: number,
   leg: Tile | null = null,
   gait: Gait = 'walk',
+  jumps = false,
 ): { at: number; creditMs: number; leg: Tile | null } | undefined {
   // the pace the load allows (the 23.10 decision) at the gait the step names: a heavy player cannot report a light walk
   const stepMs = gaitStepMs(bundle, state, gait);
@@ -379,7 +386,9 @@ export function spendWalk(
   const elapsedSinceMove = Math.max(0, tick - state.player.movedAt);
   const reach = Math.min(2 + Math.floor(elapsedSinceMove / stepMs), maxReach);
   // the octile length of the walk (G56): a free walk on a diagonal pays for its distance, not its staircase
-  const charge = walkCharge(bundle, state, from, target, reach, leg);
+  // a jump pays for its own way, over a stream or up a face as well, where there is no walk to charge
+  const milli = jumps ? jumpCharge(from, target) : undefined;
+  const charge = jumps ? (milli === undefined ? undefined : { milli, leg: null }) : walkCharge(bundle, state, from, target, reach, leg);
   if (charge === undefined) return { at: tick, creditMs: movementCreditMs, leg: null };
 
   const maxCreditMs = maxReach * stepMs;
@@ -398,6 +407,12 @@ function nextMovementCredit(...walk: Parameters<typeof spendWalk>): { at: number
 
 function actionTile(action: Action, current: Tile): Tile {
   return 'at' in action ? action.at : current;
+}
+
+/** The pace an action's own way is paid at: a jump keeps her run through the air, so it is paid as a run; a move names its gait; anything else is a walk. */
+export function paceOf(action: Action): Gait | undefined {
+  if (action.t === 'jump') return 'run';
+  return action.t === 'move' ? action.gait : undefined;
 }
 
 function refused(error: string): never {
@@ -430,8 +445,8 @@ export function newerKernel(stored: string | undefined, running: string): boolea
  * A state stored under content this server no longer runs, brought to today's content as the phone brings a
  * save (`adaptState`), and written back before anything reads it: `step` refuses a state whose content is not
  * the bundle's, so without this every new version of the world would lock every account out. The write is a
- * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of a kernel a replay cannot cross, `REPLAY_BREAKS`, adds
- * `fromKernel`, `toKernel` and the state it made, the point a proof restarts from), so the log has no gap and the replay plays it as it happened
+ * version of its own and one `action_log` row, `{ kind: 'adapt', from, to }` (the crossing of a kernel a replay cannot cross, `REPLAY_BREAKS`, or of
+ * a frame of the map, `map.frame`, adds `fromKernel`, `toKernel` and the state it made, the point a proof restarts from), so the log has no gap and the replay plays it as it happened
  * (`replayAccount`); it moves no gold. A request that named the version before
  * it is stale and reads the state again, as after any other write.
  */
@@ -448,7 +463,8 @@ async function adaptRecord(options: ApiOptions, playerId: string, record: Player
   // rules cannot walk the rows before it (a bag full in the old cells took less than it takes now, and every step stored a layout laid out in
   // them), so the row carries the state the server holds at that moment, without its secret seed (the seed has a column of its own, and the
   // replay brings it); every other adapt keeps its two-field row. Only the server writes this row: no request can name an `adapt`.
-  const crossed = crossesReplayBreak(record.state.kernel, state.kernel);
+  // The crossing of a map frame is such a row too, its two kernels often the same: the rows before it name the tiles of the map of before.
+  const crossed = crossesReplayBreak(record.state.kernel, state.kernel) || (record.state.frame ?? 1) !== (state.frame ?? 1);
   // without the character's name either: the name is carried by the log's own start or carve, which a replay reads, and a copy of it in a row
   // the erasure of an account leaves in place would be a second copy of what that first action already is (PRIVACY_FINDINGS F3)
   const { seed: _seed, ...rest } = state;
@@ -469,6 +485,8 @@ async function playerIdFor(request: IncomingMessage, resolve: ApiOptions['resolv
 }
 
 async function route(request: IncomingMessage, response: ServerResponse, options: ApiOptions): Promise<void> {
+  // a path such as `//` reads as an address with no host and throws: no endpoint has it
+  if (!URL.canParse(request.url ?? '/', 'http://localhost')) throw new RequestError('Not found.', 404);
   const url = new URL(request.url ?? '/', 'http://localhost');
   // sign-in reads its own query strings (an OAuth callback, an email link) and answers before the game's rules
   if (options.signIn && (await options.signIn.handle(request, response, url))) return;
@@ -552,6 +570,9 @@ async function route(request: IncomingMessage, response: ServerResponse, options
         body.tick,
         movementAt,
         movementCreditMs,
+        null,
+        paceOf(body.action),
+        body.action.t === 'jump',
       );
     }
     const result = step(options.bundle, state, body.action, body.tick, { validateTravel: true });

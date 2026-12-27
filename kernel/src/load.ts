@@ -73,6 +73,11 @@ export function gaitStepMs(bundle: Bundle, state: PublicState, gait: Gait): numb
   }
 }
 
+/** The least any player takes for a tile: the lightest load at a run. What a check that does not know the load allows. */
+export function fastestStepMs(bundle: Bundle): number {
+  return idiv(bundle.params.load.light_step_ms, bundle.params.gait.run_div);
+}
+
 /** Tiles within which a creature that listens turns its head at the player: the shared noise table, by gait or standing still. */
 export function noiseRadius(bundle: Bundle, gait: Gait | 'still'): number {
   return bundle.params.gait[`noise_${gait}`];

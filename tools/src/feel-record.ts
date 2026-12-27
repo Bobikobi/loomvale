@@ -34,7 +34,7 @@ import { T } from '../../game/src/config';
 import { LIGHT_STEP_MS } from '../../game/src/route-run';
 import { boxFree, type Disc } from '../../game/src/walking';
 import { checkFeel, type FeelFrame, type FeelInput, type FeelLog } from './clip-gate-feel';
-import { B6_CLOCKS, B6_READ } from './b6-rows';
+import { B6_CLOCKS, B6_READ, type GpuTimer } from './b6-rows';
 import { counterText, countersOf, msProof, MS_PROOF_LOAD, powerSource, withheld } from './feel-counters';
 import { anchorOf, CROSS_STOPS, DEFAULT_SCENE, SCENE_NAMES, SCENES, SceneFault, SKY_QUERY, SQUARE_STARTS, crossFault, logName, placeTile, sceneOf, settleScene, underClouds, type Scene } from './feel-scenes';
 
@@ -175,11 +175,11 @@ export interface Capture {
   pose: string[];
   view: string[];
   /** the screen y of the drawn figure's highest opaque pixel and the screen height of her standing height H (device px), every frame; absent from a capture that lacks them (a null is a frame the build's figure could not be read on) */
-  head?: number[];
+  head?: (number | null)[];
   figH?: (number | null)[];
   /** her standing height in art px as the build under test draws her (the recorder reads it off the sprite's own rows and scale), null when it could not be read; absent from a capture that lacks it */
   stand?: number | null;
-  /** the frame keys whose batch read of the head and sole rows threw (the per-pixel scan answered); absent or empty when none did */
+  /** the frame keys whose batch read of the head and sole rows threw (the per-pixel scan answered, or `(no rows)`: that pose has no head); absent or empty when none did */
   rowFault?: string[];
   /** [time, 'down' | 'up'] of every arrow key event */
   inputs: [number, 'down' | 'up'][];
@@ -190,7 +190,8 @@ export interface Capture {
 /**
  * The recorder's reader of a pose frame's first and last opaque row (her head, her sole), in sheet px, with the page's `R` and `g` in scope. Each frame key is read ONCE: the frame is drawn
  * onto a scratch canvas kept in memory and read with one getImageData (textures.getPixelAlpha reads a pixel a call, and on a canvas texture, which a torch copy of her sheet is, each call is
- * a readback: a scan of one frame cost 650 ms). The rows are the ones the per-pixel scan found, every second column from 0. The old per-pixel scan stays as the fallback when the batch
+ * a readback: a scan of one frame cost 650 ms). It is called only after the leg (RECORDER's `heights`): even the one read held a walking frame 5 to 13 ms at each new pose, a stall no player pays.
+ * The rows are the ones the per-pixel scan found, every second column from 0. The old per-pixel scan stays as the fallback when the batch
  * read throws, and the throw is kept in `R.rowFault`, so the heights are today's heights and a failure shows in the log, never a silent null.
  */
 export const ROWS_OF = `let scratch = null;
@@ -218,16 +219,22 @@ export const ROWS_OF = `let scratch = null;
   const rowsOf = (p, key) => {
     if (R.rows[key] !== undefined) return;
     let r;
-    try { r = scanOne(p); } catch (e) { (R.rowFault = R.rowFault || []).push(key + ': ' + e); r = scanOld(p); }
+    try { r = scanOne(p); } catch (e) {
+      (R.rowFault = R.rowFault || []).push(key + ': ' + e);
+      r = scanOld(p);
+    }
     R.rows[key] = r[0]; R.bots[key] = r[1];
   };
   const rowOf = (p, key) => { rowsOf(p, key); return R.rows[key]; };
   const botOf = (p, key) => { rowsOf(p, key); return R.bots[key]; };`;
 
-/** In the page: starts the recorder; read it with `window.__feel`, stop it with `window.__feel.stop = true`. */
+/**
+ * In the page: starts the recorder; stop it with `window.__feel.stop = true`, then read it with `window.__feel`. A walking frame only notes where her sprite stands and, at a pose's first
+ * sight, where its picture is; the pictures are read when `head`, `figH` or `stand` is first asked for after the stop (`heights`), so no frame of the leg pays for them.
+ */
 export const RECORDER = `(() => {
   const g = window.__game;
-  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], head: [], figH: [], rows: {}, bots: {}, stand: undefined, inputs: [], draws: null, counts: null, heap: [], t0: performance.now(), stop: false };
+  const R = window.__feel = { t: [], x: [], y: [], pose: [], view: [], rows: {}, bots: {}, inputs: [], draws: null, counts: null, heap: [], t0: performance.now(), stop: false };
   // what a frame counts, read on the game's own GL context (nothing in the game changes), as the count since the frame before: draw calls, texture binds, framebuffers made,
   // uploads and their bytes (an upload's bytes from its width, its height and four a pixel)
   // the totals live on the page, not in this run: the GL wrappers are put on once, and a second recording in the same page goes on from them
@@ -251,6 +258,29 @@ export const RECORDER = `(() => {
   }
   let last = TOT.calls;
   ${ROWS_OF}
+  // what a frame notes of her sprite, and each pose at its first sight: its texture's name, the picture and the cut of it (the picture itself is held, so a sheet the game drops meanwhile can still be read)
+  const at = { key: [], foot: [], sy: [], scroll: [], zoom: [] }, seen = {};
+  const sight = (p) => {
+    const f = p.frame;
+    return { texture: { key: p.texture.key }, frame: { name: f.name, realWidth: f.realWidth, realHeight: f.realHeight, x: f.x, y: f.y, cutX: f.cutX, cutY: f.cutY, cutWidth: f.cutWidth, cutHeight: f.cutHeight, source: { image: f.source && f.source.image } } };
+  };
+  let made;
+  const heights = () => {
+    if (made && made.head.length === at.key.length) return made;
+    const head = [], figH = [], none = {};
+    let stand;
+    for (let i = 0; i < at.key.length; i++) {
+      const key = at.key[i], p = seen[key], sy = at.sy[i], z = at.zoom[i], bot = botOf(p, key), read = bot >= 0, top = rowOf(p, key);
+      // a sheet the game dropped before the leg ended reads empty (getPixelAlpha answers null for a key that is gone): that pose has no head, the others keep theirs
+      if (!read && !none[key]) { none[key] = true; (R.rowFault = R.rowFault || []).push(key + ' (no rows)'); }
+      // her standing height as THIS build draws her, in art px: the opaque rows of her side-view idle frame (the view the walk is in, and the same one in every scene: the front and the back sheets stand 2 px apart) at the sprite's own scale, read once; null until she has stood in the side view in a picture that could be read, and for good when she never does
+      if (stand === undefined && read && sy > 0 && /_idle_(left|right)$/.test(p.texture.key)) stand = (bot - top + 1) * sy * ${ART_PX} / ${T};
+      head.push(!read ? null : (at.foot[i] + top * sy - at.scroll[i]) * z);
+      figH.push(typeof stand === 'number' ? stand * ${T} / ${ART_PX} * z : null);
+    }
+    return made = { head, figH, stand };
+  };
+  for (const k of ['head', 'figH', 'stand']) Object.defineProperty(R, k, { enumerable: true, get: () => heights()[k] });
   const frame = (now) => {
     if (R.stop) return;
     const b = g.world.body, p = g.world.player;
@@ -260,12 +290,9 @@ export const RECORDER = `(() => {
     if (R.draws) { R.draws.push(TOT.calls - last); last = TOT.calls; }
     if (R.counts) for (const k of ['binds', 'fbos', 'ups', 'upb']) { R.counts[k].push(n[k] - lastN[k]); lastN[k] = n[k]; }
     R.heap.push(performance.memory ? performance.memory.usedJSHeapSize : 0);
-    const cam = g.world.cameras.main, z = cam.zoom, sy = Math.abs(p.scaleY);
-    const key = p.texture.key + '#' + p.frame.name, top = rowOf(p, key);
-    // her standing height as THIS build draws her, in art px: the opaque rows of her side-view idle frame (the view the walk is in, and the same one in every scene: the front and the back sheets stand 2 px apart) at the sprite's own scale, read once; null until she has stood in the side view, and for good when she never does
-    if (R.stand === undefined && /_idle_(left|right)$/.test(p.texture.key)) { const bot = botOf(p, key); R.stand = bot >= top && sy > 0 ? (bot - top + 1) * sy * ${ART_PX} / ${T} : null; }
-    R.head.push((p.y - p.originY * p.displayHeight + top * sy - cam.scrollY) * z);
-    R.figH.push(typeof R.stand === 'number' ? R.stand * ${T} / ${ART_PX} * z : null);
+    const cam = g.world.cameras.main, key = p.texture.key + '#' + p.frame.name;
+    if (!seen[key]) seen[key] = sight(p);
+    at.key.push(key); at.foot.push(p.y - p.originY * p.displayHeight); at.sy.push(Math.abs(p.scaleY)); at.scroll.push(cam.scrollY); at.zoom.push(cam.zoom);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -433,6 +460,8 @@ export interface RecordOptions {
   anyLoad?: boolean;
   /** wrap the page's systems with clocks for the charter's B6 rows (b6-rows.ts): a few `performance.now()` calls a frame; the log then carries `b6_ms` */
   b6?: boolean;
+  /** where the B6 clocks' GPU timer sits (b6-rows.ts `gpuTimerOf`), default the whole step. Only `feel:split` sets it: the tools that judge a frame's GPU time rest on the step's. */
+  gpuTimer?: GpuTimer;
   /** how long to wait for the load to fall under the limit before refusing, ms (default `LOAD_WAIT_MS`) */
   loadWaitMs?: number;
   /** a label for the output lines */
@@ -474,6 +503,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
   const cores = cpus().length;
   const limit = o.maxLoad ?? MS_PROOF_LOAD;
   const label = o.label ?? 'feel';
+  const timer = o.gpuTimer ?? 'step';
   let scene: Scene;
   try {
     scene = sceneOf(o.scene ?? DEFAULT_SCENE);
@@ -585,16 +615,18 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     let clocked = false;
     if (o.b6) {
       try {
-        console.log(`[${label}] B6 clocks: ${await page.eval<string>(B6_CLOCKS())}`);
-        clocked = true;
+        const installed = await page.eval<string>(B6_CLOCKS(undefined, timer));
+        console.log(`[${label}] B6 clocks: ${installed}${timer === 'step' ? '' : `, the GPU timer at ${timer}`}`);
+        clocked = !installed.includes(`GPU ${timer} timer`);
       } catch (err) {
         console.log(`[${label}] B6 clocks not installed (the table is left out): ${(err as Error).message}`);
       }
     }
+    if (timer !== 'step' && !clocked) throw new FeelRunError(`the GPU timer at ${timer} could not be put on this build: no run`);
     await page.eval(RECORDER);
     // the clocks hold the steps since they were put on: the recorder's frames start here, so the clocks' do too
     if (clocked) await page.eval('(window.__b6 && (window.__b6.frames.length = 0, window.__b6.gpu && (window.__b6.gpu.length = 0)), 1)');
-    const t0 = await page.eval<number>('window.__feel.t0');
+    const [t0, pageNow] = await page.eval<[number, number]>('[window.__feel.t0, performance.now()]');
     const begin = Date.now();
     const crossLegs: string[] = [];
     if (scene.route === 'cross') {
@@ -638,8 +670,8 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
         console.log(`[${label}] B6 clocks could not be read (the table is left out): ${(err as Error).message}`);
       }
     }
-    // the batch read of her rows threw and the slow per-pixel scan answered: the heights are right, the frames of that scan are not (it stalls the page)
-    if (cap.rowFault?.length) console.log(`[${label}] WARNING the rows read fell back to the per-pixel scan (its frames stall): ${cap.rowFault.slice(0, 2).join('; ')}`);
+    // the batch read of her rows threw and the slow per-pixel scan answered: it ran after the leg, so the frames' times stand; a pose marked '(no rows)' has no head in the log
+    if (cap.rowFault?.length) console.log(`[${label}] WARNING the rows read fell back to the per-pixel scan, or found no rows: ${cap.rowFault.slice(0, 2).join('; ')}`);
     const unit = await page.eval<UnitRead>('({ budget: window.__budget || null, log: window.__unitlog || null, cost: window.__cost || null })');
     console.log(`[${label}] ${unitLine(unit)}`);
     // her height is the share bar's measure: a run that never read it would leave that bar printing `unchecked` (a pass), so it is no run
@@ -655,7 +687,7 @@ export async function recordFeel(o: RecordOptions): Promise<FeelLog & { meta: Re
     if (fault) throw new FeelRunError(`${fault} (the page: ${JSON.stringify(await page.eval('window.__walk.now()'))}; start tile ${start.join(',')}${crossLegs.length ? `; legs ${crossLegs.join(' ')}` : ''})`);
     // the figure's size is the build's own, read off its sprite: said beside the repo's pick so a base build at another size shows it
     console.log(`[${label}] her standing height as this build draws her: ${typeof cap.stand === 'number' ? `${cap.stand.toFixed(1)} art px` : 'unread (the share and the lines that need it will say so)'}`);
-    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
+    return { ...log, meta: { effective, renderer, software, dist: resolve(o.dist), scene: logName(scene), seed_query: scene.query, start_tile: start, mirrored: { x: pick.x, y: pick.y }, blocked_share: pick.blocked, minute_at_start: minuteAtStart, minute_at_end: minuteAtEnd, leg_ms: scene.leg_ms, leg_start_epoch_ms: Math.round(begin - (pageNow - t0)), ...(timer !== 'step' ? { gpu_timer: timer } : {}), warmup_ms: WARMUP_MS, ...(crossLegs.length ? { legs: crossLegs } : {}), recorded: new Date().toISOString(), unit: unitLine(unit) } };
   } catch (err) {
     if (err instanceof FeelRunError) throw err;
     if (err instanceof SceneFault) throw new FeelRunError(err.message);

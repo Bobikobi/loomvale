@@ -23,6 +23,8 @@ import { familyOf } from '../../game/src/nodedrawing';
 import { formatMaking, makingReport } from './making';
 import { PAINTED_CACHE, PAINTED_MANIFESTS, PAINTED_OUT, fetchAll } from './painted-store';
 import { buildInventory, checkLine } from './valley-inventory';
+import { borrowedLine, readBorrowedWaiting } from './borrowed-pictures';
+import { readWaiting, twinLine } from './twins';
 import { knownOff, measureRaceSheets, raceHeightLine } from './art/race-height';
 
 const [command, ...args] = process.argv.slice(2);
@@ -39,6 +41,10 @@ function check(): ReturnType<typeof runCheck> {
     } catch (err) {
       console.log(`race heights: not measured (${err instanceof Error ? err.message : String(err)})`);
     }
+    // one info line: the twins that still wait for a move or a second drawing (tools/src/twins.ts holds the rule)
+    console.log(twinLine(readWaiting(REPO_ROOT)));
+    // one info line: the items that still show another item's picture (tools/src/borrowed-pictures.ts holds the rule)
+    console.log(borrowedLine(readBorrowedWaiting(REPO_ROOT)));
     // one info line, never a failure: how many things a player meets in the valley are in each art state (docs/design/VALLEY_INVENTORY.md)
     try {
       // as `pnpm valley:inventory` counts it: under the painted base every page mounts
@@ -213,6 +219,11 @@ function creditsText(credits: { title: string; type: string; creator: string; fi
     '## Music',
     '',
     '- The music by state: our own tunes, played on the [FluidR3_GM](https://github.com/gleitz/midi-js-soundfonts) soundfont by Frank Wen - Creative Commons Attribution 3.0 (`game/public/music/LICENSE.txt`).',
+    '',
+    '## Sounds',
+    '',
+    '- The fire: cut from [fire in fireplace close1](https://freesound.org/people/kyles/sounds/454016/) by kyles - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
+    '- The thunder, each cut from its recording: [14May2008ClosestLightningStrike](https://freesound.org/people/csengeri/sounds/53505/) and [thunder20010505](https://freesound.org/people/csengeri/sounds/27074/) by csengeri, [Very close lightning](https://freesound.org/people/JoniHeinonen/sounds/169155/) by JoniHeinonen and [Sharp Clap of Thunder](https://freesound.org/people/lonemonk/sounds/239489/) by lonemonk - [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); [Thunder](https://freesound.org/people/Xythe/sounds/37299/) by Xythe, [thunder boom](https://freesound.org/people/cognito%20perceptu/sounds/347855/) by cognito perceptu, [Distant Thunder Clap, Gentle](https://freesound.org/people/mikala_oidua/sounds/347562/) by mikala_oidua and [Distant Thunder](https://freesound.org/people/sarson/sounds/195522/) by sarson - CC0 1.0 (`game/public/sounds/LICENSE.txt`).',
     '',
   );
   return lines.join('\n');

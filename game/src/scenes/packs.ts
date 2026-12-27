@@ -1,6 +1,7 @@
 /** The finds a fall left. The pack and its reach stay at the fall tile in the kernel. */
 import type * as Phaser from 'phaser';
 import { packDrops, packsAt, walkableFor, type Action, type Bundle, type PublicState, type Tile } from '@game/kernel';
+import { app } from '../app';
 import { T } from '../config';
 import { baseScale, kitImage } from '../kitart';
 import { frameBoxShare, groundFit } from '../painted-scale';
@@ -168,7 +169,7 @@ export class PackLayer {
     const scale = lifted || groundFit(ref) === 1 ? laid : Math.min(laid, baseScale(ref) * groundFit(ref));
     const x = drop.x * T;
     const y = drop.y * T;
-    const image = kitImage(this.scene, x, y, ref).setOrigin(0.5)
+    const image = kitImage(this.scene, x, y, app.painted?.skinOf(ref, x, y) ?? ref).setOrigin(0.5)
       .setDisplaySize(info.w * scale, info.h * scale).setDepth(y + drop.size * T / 2);
     return { drop, image, halo: this.halos ? this.drawHalo(drop) : undefined };
   }

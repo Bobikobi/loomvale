@@ -1,5 +1,0 @@
-## 2026-12-21 ✅ The painted valley's rain: each drop its own size, speed and landing time, hits that follow the ground, and one wind and one sound with the grass (the owner, 21.12; track #1641)
-
-The owner: rain "too fast, drops too coarse, hits look like they sit on the screen, no randomness in size, pace or hits, not matching the ground", then "in sync with sound, wind, atmosphere". Built from physics: drops 0.6-1.8 mm at 265-661 px/s, Poisson births, marks that grow with the drop, ground by water mask and cell list. Drops lean by the grass's gust; the sound follows them.
-**By day stronger (the owner, 22.12: "yes, but stronger by day", "too gentle"; strength C of three, the manager):** never by speed or length: opacity x2.6, a core lifted to white, 1.4 times the drops, marks x2.3. A streak's step over lake, grass and stone goes from 19, 17, 9 L* to about 42, 40, 25. Night stays.
-**Open:** x1.25 and 75 ms are art choices; the 3D door keeps its rain. **Retry when:** footage is measured. PR #1650.

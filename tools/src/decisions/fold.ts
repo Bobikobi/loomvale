@@ -48,7 +48,7 @@ export function foldText(log: string, files: readonly DecisionFile[]): string {
 export function fold(repo: string, base: string, git: GitRun = runGit): string[] {
   const files = decisionFiles(repo);
   if (files.length === 0) return [];
-  const issues = checkDecisionFiles(files);
+  const issues = checkDecisionFiles(files).filter((i) => i.level === 'error');
   if (issues.length > 0) throw new Error(issues.map((i) => `${i.file}: ${i.message}`).join('\n'));
   const landed = new Set(gitFolderTexts(base, DECISIONS_DIR, repo, git));
   const own = files.filter((f) => !landed.has(f.text));

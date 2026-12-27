@@ -7,7 +7,7 @@ causes. Work was done in the wrong place: pixels were lit in JavaScript, each ob
 pass, and every system walked the whole scene every frame. And no guard ran by itself: the frame gate was
 run by hand, by day only, with its absolute bar off, and the budget table in VALLEY_CHARTER section 3
 said NOT YET in every row. This page holds the rules that keep it from coming back. Every builder follows
-it, and it applies in both doors (the pixel game and `/play3d/`).
+it, and it applies in both doors (the pixel game and `/play3d/`). (The 3D door is locked, 2026-12-24: nothing there is owed.)
 
 ## 1. Where work belongs
 

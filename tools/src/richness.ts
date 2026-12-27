@@ -14,7 +14,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { type Bundle, type Rect, hazardsOf, watchOf } from '@game/kernel';
-import { drawingAt } from '../../game/src/nodedrawing';
+import { drawingAt, emptyOf } from '../../game/src/nodedrawing';
 import type { Issue } from './load';
 import { walkBitmap } from './reach';
 
@@ -75,7 +75,8 @@ export function richnessWindows(b: Bundle, p: RichnessParams = readRichnessParam
   for (const [id, inst] of Object.entries(b.instances)) {
     acts.push({ kind: inst.kind === 'treasure' ? 'dig' : inst.source, rect: tile(inst.x, inst.y) });
     const r = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
-    if (r && [drawingAt(b, id), r.sprite_empty].some((s) => s !== undefined && animated(s))) moves.push({ kind: inst.source, rect: tile(inst.x, inst.y) });
+    const standing = drawingAt(b, id);
+    if (r && standing && [standing, emptyOf(r, standing)].some((s) => s !== undefined && animated(s))) moves.push({ kind: inst.source, rect: tile(inst.x, inst.y) });
   }
   const passable = new Set(Object.values(b.restores).filter((r) => r.passable).map((r) => r.id));
   const npcSlots = new Map(Object.values(b.npcs).map((n) => [n.place.slot, n]));

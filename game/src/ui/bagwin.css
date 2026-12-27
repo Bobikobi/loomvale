@@ -550,7 +550,8 @@
     position: static;
     flex-direction: column;
     align-self: start;
-    margin: 0;
+    /* under the window's cross, which stands in the top right corner over this column */
+    margin: 52px 0 0;
     gap: 4px;
   }
 
@@ -571,6 +572,14 @@
 
   .panel.bagwin .bw-hunged .sprite {
     top: calc(50% - 8px);
+  }
+
+  /* the word takes the cell's foot, so the count goes to its upper corner, over the drawing */
+  .panel.bagwin .bw-hunged .count {
+    top: 2px;
+    bottom: auto;
+    right: 3px;
+    z-index: 2;
   }
 
   .panel.bagwin .bw-hlab {

@@ -311,8 +311,9 @@ nothing read below 15px, measure 64ch.
 
 A living window into the valley (DECISIONS.md 2026-10-10): the home page's
 classic door draws the core kit as CSS sprites at a whole-number scale, plays
-the opening's first quest once (the bridge mended, the builder's plate rising
-on its post) and then only idles. The 2px ink frame, no radius, stays on the
+the opening's first work once (the first tree felled, the whole bridge crossed,
+a fire built on the far bank; the builder's plate stands on its post) and then
+only idles. The 2px ink frame, no radius, stays on the
 two doors and outlined buttons only; the hard offset shadow is retired and
 `--frame-shadow` is gone from the sheet. One accent, green, means go. Sprites
 are drawn at whole-number scales, `image-rendering: pixelated`; the art is the
@@ -467,6 +468,17 @@ branch rule waits for the check that only this run reports. The label `full-ci`
 on a draft plays the browser jobs early (`.github/workflows/full-ci.yml`), and
 while it stays every later push of that draft runs in full. A preview deploy
 (the label `preview`) of a draft follows its light run.
+
+A push to `develop` whose tree a pull request already proved runs nothing again
+(since 2026-12-24): the job "Did a pull request prove this tree" asks GitHub for
+the merged pull request of the pushed commit. When that head has the same tree,
+holds all of `develop` before the push, and its own "Check, test, build and
+play" is green, every other job is skipped and the gate is green, and the run's
+summary names the pull request. Any other answer, or none, starts the full run.
+A push to `main` always runs in full. Two things follow: a skipped run saves no
+caches on `develop`, so after a change of `game/painted/*.json`, the lockfile or
+the art requirements each pull request fills its own once; and the deploy of
+`develop`'s preview starts a minute after the landing instead of an hour.
 
 `pnpm verify` gains `pnpm --filter web build` and the `web/` tests once the
 package exists (GRUNT item 4).

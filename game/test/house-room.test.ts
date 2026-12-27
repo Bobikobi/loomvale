@@ -1,0 +1,149 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type * as Phaser from 'phaser';
+import { describe, expect, test } from 'vitest';
+
+import { HouseRoom, type RoomSheet, houseGlows, houseLights, pictureBox } from '../src/house-room';
+import { CELL, HOUSES, houseBlocked, houseStairsTop } from '../src/room-house';
+import { SHADE_DEPTH, SHADE_FAR, glowUnder, shadeUnder } from '../src/room-shade';
+import { MOTES, type WindowLook } from '../src/room-window';
+
+const dir = join(__dirname, '..', 'painted', 'rooms');
+/** The rows a house has at least, by its sheet: every thing in it is an object of its own. */
+const LEAST: Readonly<Record<string, number>> = { 'maru-house': 81, 'pell-shop': 40 };
+/** What the walk map calls a piece, by its row in the house's sheet; the chimney is part of the wall and has no row. */
+const ROW: Readonly<Record<string, string>> = {
+  map: 'maru_map', bed: 'house_bed', desk: 'maru_desk', bucket: 'water_bucket', 'coat pegs': 'peg_rail', stairs: 'stair_rail', post: 'house_post', 'low wall, up the room': 'low_wall_side',
+  'low wall, along the front': 'low_wall_front', jar: 'tall_jar', sack: 'grain_sack', hearth: 'stone_hearth', mat: 'woven_floor_mat', 'broom and jug': 'broom',
+  shelf: 'goods_shelf',
+};
+
+describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) => {
+  const d = JSON.parse(readFileSync(join(dir, `${house.sheet}.json`), 'utf8')) as RoomSheet;
+  const png = readFileSync(join(dir, `${house.sheet}.png`));
+  const wide = png.readUInt32BE(16);
+  const high = png.readUInt32BE(20);
+  const inside = ([x, y, w, h]: readonly number[], [bx, by, bw, bh]: readonly number[]) => x! >= bx! && y! >= by! && x! + w! <= bx! + bw! && y! + h! <= by! + bh!;
+
+  test('one sheet of at most 1024 x 1024 holds every frame', () => {
+    expect(existsSync(join(dir, `${house.sheet}.png`))).toBe(true);
+    expect(Math.max(wide, high)).toBeLessThanOrEqual(1024);
+    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...d.candles.map((c) => c.frame), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
+    for (const f of frames) expect(inside(f, [0, 0, wide, high])).toBe(true);
+  });
+
+  test('every object is a row with an id of its own, a name, a foot, fixed or not, its frame and its source; what stands on another lies in that one\'s frame', () => {
+    expect(d.objects.length).toBeGreaterThanOrEqual(LEAST[house.sheet]!);
+    expect(new Set(d.objects.map((o) => o.id)).size).toBe(d.objects.length);
+    const stand = new Map(d.stand.map((s) => [s.id, s.frame]));
+    for (const o of d.objects) {
+      expect(o.name.length).toBeGreaterThan(2);
+      expect(o.foot).toHaveLength(2);
+      expect(typeof o.fixed).toBe('boolean');
+      expect(Object.keys(d.sources)).toContain(o.from);
+      if (o.on) expect(d.objects.some((h) => h.id === o.on)).toBe(true);
+      expect(inside(o.frame, stand.get(o.id) ?? stand.get(o.on ?? '') ?? d.room), o.id).toBe(true);
+    }
+  });
+
+  test('the walk map and the rows agree on what is fixed, and every piece of the map has its row', () => {
+    const rows = new Map(d.objects.map((o) => [o.id, o]));
+    for (const p of house.pieces) {
+      if (p.name === 'chimney') continue;
+      const row = rows.get(p.name === 'window' ? d.window.on : (ROW[p.name] ?? p.name.replaceAll(' ', '_')));
+      expect(row, p.name).toBeDefined();
+      expect(row!.fixed, p.name).toBe(p.fixed === true);
+    }
+  });
+
+  test('the walk map lies inside the picture, and coming up the stairs the player stands on free floor beside them', () => {
+    const box = pictureBox(d);
+    expect(box.x + box.w).toBeGreaterThan(house.cols * CELL);
+    expect(box.y + box.h).toBeGreaterThan(house.rows * CELL);
+    const top = houseStairsTop(house);
+    expect(top !== undefined).toBe(house.pieces.some((p) => p.act === 'stairs'));
+    if (top) expect(houseBlocked(house).has(`${top[0]},${top[1]}`)).toBe(false);
+  });
+
+  test('at night the light comes from the fire: the floor before it is lit, the floor across the room from it is dark and not black', () => {
+    const lights = houseLights(d, house);
+    const [fire] = lights;
+    const near = shadeUnder(lights, fire!.x - 12, fire!.y + 12)[0];
+    // over the stairs' head, which keeps a little light of its own
+    const far = shadeUnder(lights, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 48)[0];
+    expect(near).toBeGreaterThan(0.9);
+    expect(far).toBeLessThan(0.3);
+    expect(far).toBeGreaterThanOrEqual(SHADE_FAR[0]);
+  });
+
+  test('at night the way out is found: the floor inside the door, and the head of the stairs, keep half as much again as a dark corner', () => {
+    const lights = houseLights(d, house);
+    const [floor] = shadeUnder(lights, (house.door + 0.5) * CELL, house.rows * CELL - 4);
+    expect(floor).toBeGreaterThan(1.5 * SHADE_FAR[0]);
+    const stairs = house.pieces.find((p) => p.act === 'stairs')?.box;
+    if (stairs) expect(shadeUnder(lights, stairs[0] + stairs[2] / 2, stairs[1] + stairs[3] * 0.7)[0]).toBeGreaterThan(1.5 * SHADE_FAR[0]);
+  });
+
+  test('every flame has a glow of its own, and a flame far from it adds nothing there', () => {
+    const glows = houseGlows(d);
+    expect(glows.length).toBeGreaterThanOrEqual(1 + (d.lantern ? 1 : 0) + d.candles.length);
+    const [fire] = houseLights(d, house);
+    const [r, g, b] = glowUnder(glows, fire!.x, fire!.y);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+    expect(r).toBeLessThan(0.45);
+    expect(glowUnder(glows, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 84)[0]).toBeLessThan(0.02);
+  });
+});
+
+describe('the shaft of sun in a room', () => {
+  /** A drawn picture that keeps what it was told, and counts the times its place was set. */
+  const picture = (frame: string) => {
+    const it = { frame, visible: true, alpha: 1, depth: 0, blend: 0, moved: 0, x: 0, y: 0 };
+    const self: Record<string, unknown> = Object.assign(it, {
+      setOrigin: () => self, setScale: () => self, setTint: () => self, setFrame: () => self,
+      setDepth: (v: number) => { it.depth = v; return self; }, setBlendMode: (v: number) => { it.blend = v; return self; }, setAlpha: (v: number) => { it.alpha = v; return self; },
+      setVisible: (v: boolean) => { it.visible = v; return self; }, setPosition: (x: number, y: number) => { it.moved++; it.x = x; it.y = y; return self; },
+    });
+    return it;
+  };
+  const build = (sheet: string) => {
+    const made: ReturnType<typeof picture>[] = [];
+    const d = JSON.parse(readFileSync(join(dir, `${sheet}.json`), 'utf8')) as RoomSheet;
+    const scene = { textures: { get: () => ({ has: () => true }) }, add: { image: (_x: number, _y: number, _key: string, frame: string) => { const p = picture(frame); made.push(p); return p; } } };
+    return { made, room: new HouseRoom(scene as unknown as Phaser.Scene, d, 1), of: (frame: string) => made.filter((p) => p.frame === frame) };
+  };
+  const look = (sun: number, drops = 0): WindowLook => ({ glass: 0xffffff, veil: 0, veilTint: 0, drops, dropTint: 0, sun });
+
+  test('is as strong as the sun, with its dust beside it in depth, over the room and under the night', () => {
+    const { room, of } = build('pell-shop');
+    const shaft = of('shaft')[0]!;
+    const dust = of('mote');
+    expect(dust).toHaveLength(MOTES);
+    expect(shaft.visible || dust.some((m) => m.visible)).toBe(false);
+    room.window(look(0.6));
+    expect([shaft.visible, shaft.alpha, shaft.blend]).toEqual([true, 0.6, 1]);
+    expect(dust.every((m) => m.visible && m.alpha <= 0.6 && m.blend === 1 && m.depth > shaft.depth && m.depth < shaft.depth + 1)).toBe(true);
+    expect(dust[0]!.depth).toBeLessThan(SHADE_DEPTH);
+  });
+
+  test('is gone with the sun, and its dust is not moved while it is', () => {
+    const { room, of } = build('pell-shop');
+    room.window(look(1));
+    room.step(1000, false, true);
+    room.window(look(0, 8));
+    const moved = of('mote').map((m) => m.moved);
+    room.step(2000, false, true);
+    expect([...of('shaft'), ...of('mote')].some((p) => p.visible)).toBe(false);
+    expect(of('mote').map((m) => m.moved)).toEqual(moved);
+  });
+
+  test('without motion the dust hangs still, in sight', () => {
+    const { room, of } = build('pell-shop');
+    room.window(look(1));
+    const at = of('mote').map((m) => [m.x, m.y]);
+    room.step(5000, false, false);
+    expect(of('mote').map((m) => [m.x, m.y])).toEqual(at);
+    expect(of('mote').some((m) => m.alpha > 0.2)).toBe(true);
+  });
+});

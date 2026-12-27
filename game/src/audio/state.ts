@@ -15,9 +15,9 @@ export interface MusicSignals {
   night: boolean;
   /** the player stands off the town's cobbles */
   outsideTown: boolean;
-  /** something is attacking the player: today the predator's hunt */
+  /** something is attacking the player: the predator's hunt, or the fight with it */
   attacked: boolean;
-  /** the player is on a hunt of their own; never until the hunt is built */
+  /** the player is on a hunt of their own; never, while the game has no such state */
   hunting: boolean;
   /** the health bar now and its top, in milli-points */
   hp: number;
@@ -37,6 +37,44 @@ export function musicState(s: MusicSignals): MusicState {
   if (s.hunting) return 'hunting';
   if (s.night && s.outsideTown) return 'night';
   return 'routine';
+}
+
+/** How long the signals must ask for another state before the music changes. */
+export const HOLD_MS = 1_000;
+
+/**
+ * The state the music is on, so a signal that goes on and off within a second (a step over the town's edge, a bar
+ * at its low mark) changes nothing. The first state of a session is taken at once.
+ */
+export class MusicHold {
+  private now: MusicState | undefined;
+  /** since when another state than the music's has been asked for, whichever it was */
+  private since: number | undefined;
+
+  /** Call every frame with the state asked for and the scene's clock in ms: answers only when the music is to change. */
+  take(asked: MusicState, ms: number): { from: MusicState | undefined; to: MusicState } | undefined {
+    if (asked === this.now) {
+      this.since = undefined;
+      return undefined;
+    }
+    this.since ??= ms;
+    const from = this.now;
+    if (from !== undefined && ms - this.since < HOLD_MS) return undefined;
+    this.now = asked;
+    this.since = undefined;
+    return { from, to: asked };
+  }
+
+  /** The state whose music plays now, held through a flicker; undefined before the first. */
+  get playing(): MusicState | undefined {
+    return this.now;
+  }
+
+  /** A new session: its first state is taken at once. */
+  reset(): void {
+    this.now = undefined;
+    this.since = undefined;
+  }
 }
 
 /** The longest any change of music takes: a crossfade, never a cut. */
@@ -60,18 +98,20 @@ export const SONG_OF: Readonly<Record<MusicState, SongId>> = {
 };
 
 /**
- * The fight and the hunt, the one place their signals are read. Today a fight is the predator's hunt of the player
- * (`player.chase`, from its seeing the player to the player's safety); the player's own hunt is not built
- * (HUNTING.md), so it is never on. The combat and hunt code fills this in when it lands.
+ * The fight and the hunt, the one place their signals are read. A fight is the predator's hunt of the player
+ * (`player.chase`, from its seeing the player to the player's safety), or the valley's fight with it: that one runs
+ * on the scene's own copy of the state (fight-on.ts) and can start before the wolf has seen the player, so the scene
+ * says so (`fighting`: the player is striking at it). The game has no state for a hunt of the player's own (a thrown stone, a snare and a carcass
+ * are single acts), so that one is never on.
  */
-export function danger(state: PublicState): { attacked: boolean; hunting: boolean } {
+export function danger(state: PublicState, fighting = false): { attacked: boolean; hunting: boolean } {
   // a save from before the hunt has no chase at all: absent is no hunt, as null is
-  return { attacked: state.player.chase != null, hunting: false };
+  return { attacked: fighting || state.player.chase != null, hunting: false };
 }
 
 /** The signals of a session's state, with the night as the scene sees it. */
-export function signalsOf(bundle: Bundle, state: PublicState, night: boolean): MusicSignals {
-  const { attacked, hunting } = danger(state);
+export function signalsOf(bundle: Bundle, state: PublicState, night: boolean, fighting = false): MusicSignals {
+  const { attacked, hunting } = danger(state, fighting);
   return {
     night,
     outsideTown: !isTownTile(bundle, state.player.at),

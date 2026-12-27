@@ -7,10 +7,18 @@ import { type CasterCover, type CasterRaster, coverCaster } from './pool-casters
  * frames do not draw the whole pool again (track #1307: as a caster it did on almost every frame, and the night frame at the hearth went from 17 ms to 47).
  */
 
-/** A frame's pixels (`w` x `h`, on the art grid at `x`,`y`) with every pixel a cover stands before made clear. */
-export function cutFrame(rgba: Uint8ClampedArray, w: number, h: number, covers: readonly CasterCover[], x: number, y: number, art: number): Uint8ClampedArray<ArrayBuffer> {
+/** What stands before the logs alone, from a row of the frame down: a painted fire ring's stones, whose back ones the flame stands before. */
+export interface LogCovers {
+  row: number;
+  covers: readonly (CasterCover & { key: string })[];
+}
+
+/** A frame's pixels (`w` x `h`, on the art grid at `x`,`y`) with every pixel a cover stands before made clear; `low` holds the covers of the rows from `low.row` down. */
+export function cutFrame(rgba: Uint8ClampedArray, w: number, h: number, covers: readonly CasterCover[], x: number, y: number, art: number, low?: { row: number; covers: readonly CasterCover[] }): Uint8ClampedArray<ArrayBuffer> {
   const r = { x, y, w, h, mask: new Uint8Array(w * h).fill(1) };
   coverCaster(r as CasterRaster, covers, art, 0, 0);
+  // the rows from the logs down, on the same mask
+  if (low) coverCaster({ x, y: y + low.row, w, h: h - low.row, mask: r.mask.subarray(low.row * w) } as CasterRaster, low.covers, art, 0, 0);
   const out = new Uint8ClampedArray(rgba);
   for (let k = 0; k < w * h; k++) if (!r.mask[k]) out[k * 4 + 3] = 0;
   return out;
@@ -43,7 +51,7 @@ export class FlameOver {
    * `spr` may be answered (scaled `sx` x `sy` against its own frame, and turned about its origin: a fire's flare, lean and breath): the cut is keyed to the
    * unanswered frame, so a changed size or lean cuts and uploads nothing, and the copy is drawn with the same scale and turn on the image. It is as clear as `spr` is.
    */
-  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[]): void {
+  show(spr: Phaser.GameObjects.Sprite, covers: readonly (CasterCover & { key: string })[], art: number, sx = 1, sy = 1, split?: FlameSplit, shifts?: readonly number[], low?: LogCovers): void {
     const dw = spr.displayWidth / sx;
     const dh = spr.displayHeight / sy;
     const x = Math.round((spr.x - spr.originX * dw) * art);
@@ -51,7 +59,7 @@ export class FlameOver {
     const w = Math.round(dw * art);
     const h = Math.round(dh * art);
     const fr = spr.frame;
-    const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}`;
+    const shown = `${fr.name}|${x},${y},${w},${h}|${covers.map((c) => c.key).join('+')}${low ? `|${low.covers.map((c) => c.key).join('+')}` : ''}`;
     if (shown === this.shown && this.img) {
       this.place(spr, x, y, w, h, art, sx, sy, split, shifts);
       return;
@@ -75,7 +83,7 @@ export class FlameOver {
       rgba = ctx.getImageData(0, 0, w, h).data;
       this.frames.set(frame, rgba);
     }
-    ctx.putImageData(new ImageData(cutFrame(rgba, w, h, covers, x, y, art), w, h), 0, 0);
+    ctx.putImageData(new ImageData(cutFrame(rgba, w, h, covers, x, y, art, low && { row: Math.round((low.row * h) / fr.cutHeight), covers: low.covers }), w, h), 0, 0);
     this.tex.refresh();
     this.img ??= this.scene.add.image(0, 0, this.key);
     this.place(spr, x, y, w, h, art, sx, sy, split, shifts);

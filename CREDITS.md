@@ -122,6 +122,7 @@ Everyone whose work is in the valley. Written by `pnpm credits` from the content
 - A heap of branches (treasure) - `content/core/treasures/search-branch-heap.json`
 - A hollow log (treasure) - `content/core/treasures/search-hollow-log.json`
 - A hollow dead tree (treasure) - `content/core/treasures/search-hollow-tree.json`
+- Maru's desk (treasure) - `content/core/treasures/search-maru-desk.json`
 - The slid bank (treasure) - `content/core/treasures/slid-bank-dig.json`
 - A trowel in the grass (treasure) - `content/core/treasures/slid-trowel.json`
 - Base kit (kit) - `content/kit/core/kit.json`
@@ -134,7 +135,7 @@ AI tools: Claude Code: text-grid sprites and frames via a PIL script; Codex imag
 - Sunleaf mushrooms (recipe) - `content/extensions/ceosisrael/recipes/sunleaf-mushrooms.json`
 - Traveller's cap (recipe) - `content/extensions/ceosisrael/recipes/travellers-cap.json`
 - Wayfarer's scarf (recipe) - `content/extensions/ceosisrael/recipes/wayfarers-scarf.json`
-- Glade fig bushes (resource) - `content/extensions/ceosisrael/resources/glade-figs.json`
+- Glade fig trees (resource) - `content/extensions/ceosisrael/resources/glade-figs.json`
 - Dried herbs (template) - `content/extensions/ceosisrael/templates/dried-herbs.json`
 - CeosIsrael's kit art (kit) - `content/kit/ceosisrael/kit.json`
 
@@ -155,3 +156,7 @@ The bodies of the three races, posed and drawn to pixels by `tools/anim` (`pnpm 
 - [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) by Stefie Justprince - SIL Open Font License 1.1 (`game/public/fonts/OFL.txt`).
 - [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) by the Braille Institute of America - SIL Open Font License 1.1 (`game/public/fonts/atkinson-hyperlegible-next/OFL.txt`).
 - [Jersey 15](https://github.com/scfried/soft-type-jersey) by The Soft Type Project Authors - SIL Open Font License 1.1 (`game/public/fonts/jersey-15/OFL.txt`).
+
+## Music
+
+- The music by state: our own tunes, played on the [FluidR3_GM](https://github.com/gleitz/midi-js-soundfonts) soundfont by Frank Wen - Creative Commons Attribution 3.0 (`game/public/music/LICENSE.txt`).

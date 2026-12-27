@@ -1,0 +1,155 @@
+/**
+ * Where a character with a house is now (public #1521): at home in their hours (20:00 to 05:00 unless the home names its own) while their door opens to this player, at their place in the open the
+ * rest of the time.
+ *
+ * `homeNow` is the one place that decides it, for everyone, by one condition: the home's `hours`, and its own `when` (Maru's: the player holds his key). Before the key is found he has no way in, so he
+ * stays outside all night; a player who drops the key finds him outside again. So nobody is ever shut out from him: whoever cannot walk in finds him at his place.
+ *
+ * Pure: no Phaser and no clock of its own. The world scene asks once a game minute and moves him (`homeMove`, `wayAt`); his room asks as the player steps in. The kernel does not know of it:
+ * taking and handing in work asks for a tile beside his place, and the doorstep, where the session keeps a player who is inside, is one.
+ *
+ * Where it sits in the skill tree: nowhere a player grows in.
+ */
+import { type Bundle, type PublicState, holds, hourOf, minuteOfDay } from '@game/kernel';
+import { HOUSE_NIGHT } from './light';
+import { type Sheets, type View, personOf, sheetPath } from './townsfolk';
+import { WALK_PACE, type WalkPace } from './townwalk';
+
+/** The hours a home holds its owner when it names none: the night, as the kernel's `isNight` has it. */
+export const HOME_HOURS: readonly [number, number] = [20, 5];
+
+/** Whether an hour lies in a home's hours, from (inclusive) to (exclusive); a later from than to runs over midnight. */
+export function atHomeHour([from, to]: readonly [number, number], hour: number): boolean {
+  return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
+}
+
+/** Whether this character is at home at `tick`, for this player. False for everyone without a house. */
+export function homeNow(b: Bundle, state: PublicState, npcId: string, tick: number): boolean {
+  const home = b.npcs[npcId]?.home;
+  return home !== undefined && atHomeHour(home.hours ?? HOME_HOURS, hourOf(b, tick)) && (home.when === undefined || holds(b, state, home.when, tick));
+}
+
+/** ms of the valley's clock from their last step in to the first light in their window: the door swings shut (door-leaf.ts CLOSE_MS), then a breath in the dark while they light the lamp. */
+export const LAMP_MS = 1000;
+
+/**
+ * How lit the windows of a character's house are, 0 to 1, for a player they go home for: from a moment after they came in (`cameIn`, the tick; -Infinity where the clock jumped over it) until their hours end, dark
+ * by the minute they walk out. It comes and goes in the houses' own steps, one a game minute (light.ts houseLit). Undefined where they have no house or do not go home for this player (Maru without his
+ * key): their windows then keep the hours every house has.
+ */
+export function homeLamp(b: Bundle, state: PublicState, npcId: string, tick: number, inside: boolean, cameIn: number): number | undefined {
+  const home = b.npcs[npcId]?.home;
+  if (!home || (home.when !== undefined && !holds(b, state, home.when, tick))) return undefined;
+  const hours = home.hours ?? HOME_HOURS;
+  if (!inside || !atHomeHour(hours, hourOf(b, tick))) return 0;
+  const since = tick - cameIn - LAMP_MS;
+  if (since < 0) return 0;
+  const left = (hours[1] * 60 - minuteOfDay(b, tick) + 1440) % 1440;
+  const lit = Math.floor((since * 1440) / b.params.day_length_ms) + 1;
+  return Math.min(1, lit / HOUSE_NIGHT.fade, left / HOUSE_NIGHT.fade);
+}
+
+/** What stands on their tile in the open while they are away from it: the tile stays closed to a body, so something has to be there. A pot of their herb, from the kit. */
+export const LEFT_OUTSIDE = 'core/base-kit:props/potted_herb';
+
+/** ms of the valley's clock between two looks over which nobody walks: a load, a night slept or a visit to a room puts a character straight in their place. */
+export const JUMP_MS = 3000;
+
+const WALK_VIEWS: readonly View[] = ['left', 'back', 'front'];
+
+/** The pace a person walks between their place and their door at, or undefined while a walk sheet of theirs is missing: then they change place only where nobody sees it (`homeMove`). */
+export function homePace(person: string | undefined, sheets: Sheets | undefined): WalkPace | undefined {
+  const pace = person === undefined ? undefined : WALK_PACE[person];
+  return pace && sheets && WALK_VIEWS.every((v) => sheets.has('walk', v)) ? pace : undefined;
+}
+
+/**
+ * What a character's home still lacks before they may walk through its door: a walk sheet and a standing one (someone in the way stops them) from the side, from behind and from the front, and their own pace. Empty when nothing is missing.
+ * The build refuses a home that lacks any (tools/src/assemble.ts), so nobody is seen to change place with no walk.
+ */
+export function walkMissing(spriteRef: string, has: (ref: string) => boolean): string[] {
+  const spec = personOf(spriteRef);
+  if (!spec) return ['sheets of their own (game/src/townsfolk.ts PEOPLE)'];
+  const kit = spriteRef.slice(0, spriteRef.indexOf(':') + 1);
+  const missing = (['walk', 'idle'] as const).flatMap((set) => WALK_VIEWS.map((v) => `${kit}${sheetPath(spec.person, set, v)}`)).filter((ref) => !has(ref));
+  if (!WALK_PACE[spec.person]) missing.push(`a pace for "${spec.person}" (game/src/townwalk.ts WALK_PACE)`);
+  return missing;
+}
+
+export interface MoveAsk {
+  /** at home by `homeNow`, and where the character is drawn */
+  want: boolean;
+  inside: boolean;
+  /** the valley's clock jumped since the last look (JUMP_MS), or this is the first look */
+  jumped: boolean;
+  /** their place or their door is in the view */
+  seen: boolean;
+  /** a walk is drawn for them and motion is on */
+  walks: boolean;
+  /** nobody stands on the way between their place and their door, and nobody else is on a way of their own */
+  clear: boolean;
+}
+
+/**
+ * What a character does about it now: nothing, change place at once, or walk. Nobody is seen to change place with no walk: while none is drawn for them they stay where they were until their place and
+ * their door are out of view, or the player goes through a door. A walk waits while the player stands in the way.
+ */
+export function homeMove(a: MoveAsk): 'stay' | 'place' | 'walk' {
+  if (a.want === a.inside) return 'stay';
+  if (a.jumped || !a.seen) return 'place';
+  return a.walks && a.clear ? 'walk' : 'stay';
+}
+
+export type Point = readonly [number, number];
+
+/** The way in, in world px: from the character's place along the step to the middle of the door, then up to its sill. The way out is the same points from the other end. */
+export function wayIn(place: Point, doorX: number, sill: number): Point[] {
+  return [place, [doorX, place[1]], [doorX, Math.min(place[1], sill)]];
+}
+
+export interface OnWay {
+  x: number;
+  y: number;
+  view: View;
+  /** the left sheet mirrored: walking east */
+  flip: boolean;
+  done: boolean;
+}
+
+/** Where a character stands `walked` px along a way of straight legs, and the view they are seen from: east and west from the side, north from the back, south from the front. */
+export function wayAt(way: readonly Point[], walked: number): OnWay {
+  let left = Math.max(0, walked);
+  let at: OnWay = { x: way[0]![0], y: way[0]![1], view: 'front', flip: false, done: false };
+  for (let i = 1; i < way.length; i++) {
+    const [ax, ay] = way[i - 1]!;
+    const [bx, by] = way[i]!;
+    const len = Math.abs(bx - ax) + Math.abs(by - ay);
+    if (len === 0) continue;
+    const t = Math.min(1, left / len);
+    const side = ax !== bx;
+    at = { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, view: side ? 'left' : by < ay ? 'back' : 'front', flip: side && bx > ax, done: false };
+    if (left < len) return at;
+    left -= len;
+  }
+  return { ...at, done: true };
+}
+
+/** Whether a body at `p` stands on the way within `reach` px of any point of it from `walked` on. */
+export function onWay(way: readonly Point[], p: Point, reach: number, walked = 0): boolean {
+  let gone = 0;
+  for (let i = 1; i < way.length; i++) {
+    const [ax, ay] = way[i - 1]!;
+    const [bx, by] = way[i]!;
+    const len = Math.abs(bx - ax) + Math.abs(by - ay);
+    const from = len === 0 ? 1 : Math.max(0, (walked - gone) / len);
+    gone += len;
+    if (from > 1) continue;
+    const sx = ax + (bx - ax) * from;
+    const sy = ay + (by - ay) * from;
+    // the leg's nearest point to the body, for a leg along one axis
+    const nx = Math.min(Math.max(p[0], Math.min(sx, bx)), Math.max(sx, bx));
+    const ny = Math.min(Math.max(p[1], Math.min(sy, by)), Math.max(sy, by));
+    if (Math.abs(p[0] - nx) < reach && Math.abs(p[1] - ny) < reach) return true;
+  }
+  return false;
+}

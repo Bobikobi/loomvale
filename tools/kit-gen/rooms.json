@@ -401,6 +401,26 @@
    "seen": "a round green-glazed mug with a loop handle, full of dark tea, a sprig of leaves on it",
    "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
    "palette": "ramp-added"
+  },
+  {
+   "name": "hanging_lantern",
+   "ref": ".scratch/art-drafts/c6f4f8f118a9c582.png",
+   "what": "small iron lantern hanging on a chain",
+   "width": 20,
+   "height": 40,
+   "anchor": "bottom",
+   "style": "rich",
+   "ramps": [
+    "grey",
+    "fire"
+   ],
+   "subject": "core/props/hanging_lantern",
+   "verb": "still",
+   "view": "front",
+   "detail": "Not drawn from this spec: the head and the chain of the library drawing c6f4f8f118a9c582, our own lantern post, cut off its post by docs/art/reuse/rooms/fit.py at the drawing's own cells; lantern-day.py adds the day frame with the flame out.",
+   "seen": "a four-sided iron lantern with a stepped roof on three links of chain, amber glass with one candle flame",
+   "confirmed_by": "lane rooms, by eye, on the library drawing itself (22.12)",
+   "palette": "ramp-added"
   }
  ]
 }

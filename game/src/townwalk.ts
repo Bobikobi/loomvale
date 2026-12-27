@@ -17,7 +17,7 @@ export interface WalkPace {
   poses: number;
   /** art px the planted foot travels in one pose (gate g, the median of the cut) */
   stepArtPx: number;
-  /** art px a second: the stroll, 4.3 steps a second x 3 x `stepArtPx` (see WALK_PACE) */
+  /** art px a second: the person's own stroll (see WALK_PACE) */
   paceArtPxS: number;
 }
 
@@ -26,15 +26,17 @@ export const TILE_ART_PX = 64;
 
 /**
  * The townspeople's own paces: a stroll, not the player's 364 ms a tile. A pose lasts a drawn step and a six-pose cut is two steps, so the steps a second are the pace over three
- * drawn steps: every pace here is 4.3 steps a second x 3 x the person's `stepArtPx`, the one measured cadence (MOTION_TARGETS_1220 section A: 4.3 steps/s, walk rules 3.3-4.3).
+ * drawn steps: every six-pose pace here is 4.3 steps a second x 3 x the person's `stepArtPx`, the one measured cadence (MOTION_TARGETS_1220 section A: 4.3 steps/s, walk rules 3.3-4.3).
  * That is 1.40 body heights a second for Wenna (H 47), 1.28 for Corin (H 50) and 1.06 for Pell (H 49). The first paces (2.62, 2.32 and 1.77 H/s, 7.2-8.1 steps a second) read as
- * scurrying and are withdrawn (DECISIONS 2026-12-22). Maru keeps today's walk until a cut clears gate g's spread.
+ * scurrying and are withdrawn (DECISIONS 2026-12-22). Maru is old and leans on a staff: 16 poses are two short steps of 8, at 3 steps a second. He walks only where his three walk
+ * sheets are in the kit (home-hours.ts `homePace`).
  */
 // `ketil` is Corin: the person's file handle, which the `?walker=` lever takes.
 export const WALK_PACE: Readonly<Record<string, WalkPace>> = {
   wenna: { person: 'wenna', poses: 6, stepArtPx: 5.1, paceArtPxS: 65.8 },
   ketil: { person: 'ketil', poses: 6, stepArtPx: 4.96, paceArtPxS: 64 },
   pell: { person: 'pell', poses: 6, stepArtPx: 4.02, paceArtPxS: 51.9 },
+  maru: { person: 'maru', poses: 16, stepArtPx: 1.41, paceArtPxS: 34 },
 };
 
 export interface Walker {

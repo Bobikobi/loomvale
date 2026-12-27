@@ -23,7 +23,7 @@ The look in one place, for creators and for every session that draws or renders 
   - The movement set, the code feel layer and how a body is made to move: [ANIMATION.md](ANIMATION.md) (2026-10-29, proposal).
   - Grounds and height come with the open world's first ring ([OPEN_WORLD.md](OPEN_WORLD.md)).
 
-**Both doors (owner, 18.10).** The whole standard holds for the 3D game at `/play3d/` too, in its own means: the proportions as ratios to a character's height, the light and shadow, the night, height and the depth cues. Only the pixel numbers are 2D's alone. The pixel game is built first, and the 3D game follows it. The 3D game may be desktop-only where a phone would block a rule. How it is carried across: docs/team/NEXT.md section 8 e.
+**The 3D door is locked (the owner, 2026-12-24).** Nothing is built or carried across there until the owner opens it (decisions/2026-12-24-the-3d-door-is-locked.md). The standard holds for the pixel game.
 
 A section marked *proposal* is the art session's recommendation, not yet the owner's pick. The stills of section 10 were made at 32 px per tile; every art-pixel number below is already doubled for 64.
 
@@ -99,7 +99,7 @@ People and animals, seen by the owner on 20.10 on `frames/2026-10-21-nature-scal
   - fire: `#b8661f #eda83a #f8de62`
   - skin: `#d38c66 #f3c7a0`
   - purples: `#5b3373 #9a5bb0`
-- **Outline:** the one-pixel ink line `#1b1a2e` on every sprite (owner's decision of 23.10, PR #305): characters, items and props, at both densities. An outline is the sprite's own edge pixels recoloured to ink (`pnpm kit:ink`), not a ring added outside it. Ground tiles have none, and animals wear no outline (the owner's pick C of 31.10; the `creatures/` group is not measured). `pnpm check` measures it: a 64 px sprite needs ink on at least 95% of its edge pixels, and the 16 px sprites are reported in one summary line. **Figures:** the outline of a figure is by race, decided already: the halo is a trait of the race (DECISIONS 2026-11-12: light for the elf, black for the skeleton, none for the human; its round soft shape, 2026-12-08). The ink-or-none A/B of 2026-11-04 is closed by that and by DECISIONS 2026-12-16. **Ground circle (decided 16.12, built later):** a grey, semi-transparent circle on the ground under each figure, only to mark it; its size, grey and alpha are tried at the game's own frame when it is built.
+- **Outline:** the one-pixel ink line `#1b1a2e` on every sprite (owner's decision of 23.10, PR #305): characters, items and props, at both densities. An outline is the sprite's own edge pixels recoloured to ink (`pnpm kit:ink <kit folder>`), not a ring added outside it. Ground tiles have none, and animals wear no outline (the owner's pick C of 31.10; the `creatures/` group is not measured). `pnpm check` measures it: a 64 px sprite needs ink on at least 95% of its edge pixels, and the 16 px sprites are reported in one summary line. **Figures:** the outline of a figure is by race, decided already: the halo is a trait of the race (DECISIONS 2026-11-12: light for the elf, black for the skeleton, none for the human; its round soft shape, 2026-12-08). The ink-or-none A/B of 2026-11-04 is closed by that and by DECISIONS 2026-12-16. **Ground circle (decided 16.12, built later):** a grey, semi-transparent circle on the ground under each figure, only to mark it; its size, grey and alpha are tried at the game's own frame when it is built.
 - **Baked light comes from above.** Tops are lightest and undersides darkest, with left and right even. Light from the side is added while the game runs (section 4), and side light baked into the art would fight it.
 - **Never draw a shadow into a sprite.** The engine casts it from the sprite's own shape, starting at the lowest solid row: that row is where the thing touches the ground.
 
@@ -178,7 +178,7 @@ The owner, 18.10: "T2 fits".
 - **Height limit:** one step shows at most 3 levels (96 px). Higher than that is a mountain band, which cannot be walked.
 - **Walking** (decided 18.10, GAME_RULES G68). A rock face blocks both ways. Between levels only across a crossing tile, and the crossing varies by place: stairs, a ramp, a lift, a cable car, any tool that fits the place. Stepping off a face is refused, like a solid tile.
 - **Paths wind** (GAME_RULES G69). Generated ground and authored paths both: no straight run over 8 tiles (a bridge or a causeway up to 12), and a turn or a gap through trees, rocks or mountains at least that often. The ground builders and the art follow it.
-- **Both clients.** The 3D client already lifts its ground with noise (`game/src/play3d/scenery.ts`, the corner heights). With a height layer, both clients read the same data.
+- **The 3D client is locked (2026-12-24).** The height layer is read by the classic game; nothing is carried to `/play3d/` until the owner opens it.
 
 ## 7. More depth, cheapest first (decided: all six)
 

@@ -16,6 +16,8 @@ describe('templates/extension', () => {
 
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
   cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+  // the world lock, so the check walks the opening's legs with the townsperson standing (G59): without it a temp root is not checked
+  cpSync(join(CONTENT_DIR, 'world.lock.json'), join(root, 'world.lock.json'));
   cpSync(join(REPO_ROOT, 'templates', 'extension'), join(root, 'extensions', 'your-handle'), {
     recursive: true,
     filter: (src) => !src.endsWith('.md'),
@@ -70,12 +72,18 @@ describe('templates/extension beside the landed extensions', () => {
 
   cpSync(join(CONTENT_DIR, 'core'), join(root, 'core'), { recursive: true });
   cpSync(join(CONTENT_DIR, 'kit'), join(root, 'kit'), { recursive: true });
+  // the world lock, so the check walks the opening's legs with the townsperson standing (G59): without it a temp root is not checked
+  cpSync(join(CONTENT_DIR, 'world.lock.json'), join(root, 'world.lock.json'));
   cpSync(join(CONTENT_DIR, 'extensions'), join(root, 'extensions'), { recursive: true });
   cpSync(join(REPO_ROOT, 'templates', 'extension', 'npcs'), join(root, 'extensions', 'your-handle', 'npcs'), {
     recursive: true,
     filter: (src) => !src.endsWith('.md'),
   });
   const result = runCheck(root);
+
+  it("keeps the townsperson off the opening's way: the check passes with them in place (G59)", () => {
+    expect(result.issues.filter((i) => i.level === 'error')).toEqual([]);
+  });
 
   it('still has a free place to stand beside every extension', () => {
     const b = result.assembled.bundle!;

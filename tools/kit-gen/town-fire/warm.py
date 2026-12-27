@@ -42,6 +42,9 @@ MODES={
  # green 15 under red on the west pillar of the arch at noon, the painted pillars 30 to 37). Two pairs of light steps meet in one linen step (grey 3 and 4, stone 4 and 5): the ramp has no more between its light and its top
  'J':{GREY[0]:'#3d2618',GREY[1]:LIN[1],GREY[2]:LIN[3],GREY[3]:LIN[4],GREY[4]:LIN[4],GREY[5]:LIN[5],
       STONE[0]:'#3d2618',STONE[1]:LIN[1],STONE[2]:LIN[2],STONE[3]:LIN[3],STONE[4]:LIN[4],STONE[5]:LIN[4]},
+
+ # V: only the stray violet and blue left on a warmed shaft (a violet line down the right edge of the arch's east bowl), onto the shaft's own linen: its dark step and its mid step
+ 'V':{'#5b3373':LIN[0],'#275a99':LIN[2]},
 }
 def swap(mode):
     m={h(k):h(v) for k,v in MODES[mode].items()}; m[h('#172a52')]=h('#3d2618'); m[h('#0f1c3b')]=h('#2a1810')

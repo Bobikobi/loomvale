@@ -13,12 +13,13 @@ import type { Bundle, Instance, ReactionDef, ResourceDef } from './bundle';
 import { idiv } from './num';
 import { drawBasisPoints, type Seed } from './rng';
 import { type State, attrAt, hourOf, isNight, senseReach, techniqueValue , type PublicState } from './state';
+import { weatherOn } from './sky';
 import { spotOpen } from './step';
-import { regionAt, tagAt } from './world';
+import { gridOrigin, regionAt, tagAt } from './world';
 
 type At = readonly [number, number];
 
-/** What a reaction hangs on: a placed node or dig spot by its instance id, or a ground tile by "x,y". */
+/** What a reaction hangs on: a placed node or dig spot by its instance id, or a ground tile by "x,y" counted from `gridOrigin`: a name, never read back as a place. */
 export interface Anchor {
   id: string;
   x: number;
@@ -119,9 +120,11 @@ function index(b: Bundle): Index {
 export function anchorsOf(b: Bundle, r: ReactionDef): Anchor[] {
   const on = r.on;
   if ('tag' in on) {
+    // named by the tile as the ground counts it (`gridOrigin`): the name keys the draws, so the same water has the same luck after the map moved
+    const [ox, oy] = gridOrigin(b.map);
     const out: Anchor[] = [];
     for (let y = 0; y < b.map.height; y++) {
-      for (let x = 0; x < b.map.width; x++) if (tagAt(b.map, x, y) === on.tag) out.push({ id: `${x},${y}`, x, y });
+      for (let x = 0; x < b.map.width; x++) if (tagAt(b.map, x, y) === on.tag) out.push({ id: `${x - ox},${y - oy}`, x, y });
     }
     return out;
   }
@@ -161,12 +164,8 @@ export const WEATHER_ODDS: readonly (readonly [WeatherName, number])[] = [
 ];
 
 /**
- * The weather over a region on a game day: a pure function of the world's seed, the region, the day
- * and the region's odds, and of nothing of the player's. In the shared world everyone in a region sees
- * one sky, as large online games keep one weather per zone, and a replay here or on the server gives
- * the same day. The days are drawn apart, so tomorrow's sky is known today (the morning's forecast).
- * The phone never computes it: the seed is the server's, which sends the day's sky with its reply, as
- * it sends the appear nodes that stand (DECISIONS 2026-10-20, a drawn outcome is the server's to say).
+ * The weather over a region on a day, drawn under a key at the region's odds. The days are drawn apart, so
+ * tomorrow's sky is known today (the morning's forecast). Whose key: the world's, the same for everyone (sky.ts).
  */
 export function weatherOf(seed: Seed, region: string, day: number, odds: readonly (readonly [WeatherName, number])[] = WEATHER_ODDS): WeatherName {
   let roll = drawBasisPoints(seed, `weather@${region}`, day);
@@ -194,11 +193,6 @@ export function oddsOf(card: RegionCardDef | undefined): readonly (readonly [Wea
     ['fog', card.weather.fog],
     ['clear', 10_000 - card.weather.rain - card.weather.fog],
   ];
-}
-
-/** The day's sky over a tile: its region's draw at its card's odds. */
-export function skyAt(b: Bundle, seed: Seed, x: number, y: number, day: number): WeatherName {
-  return weatherOf(seed, regionOf(b, x, y), day, oddsOf(cardAt(b, x, y)));
 }
 
 /**
@@ -241,7 +235,7 @@ export function reactionHolds(b: Bundle, s: State, r: ReactionDef, anchor: Ancho
     if (reach(at, anchor.x, anchor.y) <= hintReach(b, s)) return false;
   }
   if (w.chance_pct !== undefined && drawBasisPoints(s.seed, `${r.id}@${anchor.id}`, dayOf(b, tick)) >= w.chance_pct * 100) return false;
-  if (w.weather !== undefined && skyAt(b, s.seed, anchor.x, anchor.y, dayOf(b, tick)) !== w.weather) return false;
+  if (w.weather !== undefined && weatherOn(b, s, anchor.x, anchor.y, dayOf(b, tick)) !== w.weather) return false;
   return true;
 }
 

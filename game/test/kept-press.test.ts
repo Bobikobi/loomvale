@@ -1,0 +1,272 @@
+/**
+ * A press a moment early is kept (kept-press.ts): act, jump and throw pressed 100, 200 and 300 ms before the end of a jump, a lift, a throw and a work are each
+ * played once when her hands are free, and never through a window, a door, a fall or a waking. The scene's own methods on the real kernel, 60 frames a second.
+ */
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { type Action, type Bundle, type State, makeWalkable, newState, step } from '@game/kernel';
+
+import { app } from '../src/app';
+import { WorldScene } from '../src/scenes/world';
+import type { UI } from '../src/ui/ui';
+import { SpeedRamp } from '../src/walkfeel';
+import { TurnPace, Walker } from '../src/walking';
+import { loadBundle } from '../../tools/test/helpers/world';
+
+vi.mock('phaser', () => {
+  const stub: unknown = new Proxy(class {}, {
+    get: (target, key) => key === 'then' ? undefined : key === 'prototype' ? target.prototype : stub,
+    apply: () => stub,
+  });
+  return new Proxy({ default: stub } as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'then' ? undefined : (target[key] ?? stub),
+    has: () => true,
+  });
+});
+vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map() }));
+vi.mock('../src/sound', async (original) => ({ ...await original<object>(), sound: new Proxy({}, { get: () => () => undefined }) }));
+
+const FRAME = 1000 / 60;
+type Button = 'a' | 'jump' | 'b';
+let b: Bundle;
+let woke: State;
+let way: [number, number] = [0, 0];
+let ui: { toast: ReturnType<typeof vi.fn>; blocking: boolean };
+
+beforeAll(() => {
+  const base = loadBundle();
+  const ground = Array.from({ length: 24 }, () => '.'.repeat(24));
+  const map = { ...base.map, width: 24, height: 24, ground, props: [], slots: [], spawn: { x: 0, y: 0 } };
+  delete (map as { levels?: unknown }).levels;
+  const started = step(base, newState(base, 7), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+  if (!started.ok) throw new Error(started.error);
+  woke = started.state;
+  b = { ...base, map, instances: {}, npcs: {}, restores: {}, pockets: {} } as Bundle;
+});
+beforeEach(() => {
+  way = [0, 0];
+  ui = { toast: vi.fn(), blocking: false };
+  app.ui = ui as unknown as UI;
+  app.painted = undefined as unknown as typeof app.painted;
+  app.controls = { mode: 'old', vector: () => way, gait: () => 'walk', direction: () => null } as unknown as typeof app.controls;
+});
+
+/** The scene with her hands and nothing drawn; `played` counts what her hands did. */
+function rig() {
+  const small = Object.keys(b.items).find((id) => b.items[id]!.tags?.includes('stone')) ?? 'core/stone';
+  const T0 = 100_000;
+  const session = {
+    bundle: b, pos: [12, 12] as [number, number], facing: 'right', tick: T0, paused: false, waiting: false,
+    state: { ...woke, tick: T0, player: { ...woke.player, at: [12, 12], bag: { ...woke.player.bag, [small]: 5 } } } as State,
+    get busy() { return this.tick < this.state.player.busyUntil; },
+    act(action: Action) {
+      const r = step(b, this.state, action, this.tick);
+      if (r.ok) this.state = r.state;
+      if (r.ok && action.t === 'jump') {
+        played.jump++;
+        played.to = action.at;
+      }
+      return r;
+    },
+  };
+  const played = { a: 0, jump: 0, b: 0, power: -1, aim: [0, 0] as readonly number[], to: [0, 0] as readonly number[] };
+  const body = new Walker();
+  body.place([12, 12]);
+  const walkable = makeWalkable(b);
+  const nothing = () => undefined;
+  const proto = WorldScene.prototype as unknown as { keepPress?: unknown };
+  const world = Object.assign(Object.create(WorldScene.prototype) as object, {
+    b, session, body, walkable, walkGround: walkable, nodeAt: new Map(), doors: new Map(), ramp: new SpeedRamp(), turnPace: new TurnPace(), time: { now: T0 }, room: undefined as unknown, wakeHeld: undefined as number | undefined,
+    entering: false, peek: { active: false }, falling: false, hop: null, hopAsked: false, fellAfterHop: null, lift: 0, look: 'right', auto: null as object | null,
+    kept: undefined as unknown, puffAt: nothing, dustAt: nothing, playMoment: nothing, arrive: nothing, drawBody: nothing, faceFrame: nothing, playClip: () => false, figureIsClipFigure: () => true, fallDown: nothing,
+    target: () => ({ label: 'test', tile: [13, 12], run: () => { played.a++; } }),
+    throwNow: (aim: readonly number[], _kind: string, power: number) => { played.b++; played.power = power; played.aim = aim; },
+    cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } }, packs: undefined as unknown,
+  }) as unknown as {
+    session: typeof session; time: { now: number }; auto: object | null; room: unknown; falling: boolean; entering: boolean; wakeHeld: number | undefined; kept: unknown; hopFrame(s: unknown, ms: number): void;
+    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; throwDrag(dx: number, dy: number): void; packs: unknown; keepMousePress?(pointer: unknown, tile: [number, number]): boolean; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
+  };
+  return {
+    world, session, played,
+    async init() {
+      if (proto.keepPress) world.kept = new (await import('../src/kept-press')).KeptPress();
+      else world.kept = { release: nothing };
+    },
+    /** the page's own way for a button, as ui.ts handles it */
+    press(x: Button) {
+      if (world.keepPress?.(x)) return;
+      if (x === 'a') world.interact();
+      else if (x === 'jump') world.jump();
+      else world.throwPress();
+    },
+    async frame() {
+      world.time.now += FRAME;
+      session.tick = Math.round(world.time.now);
+      world.hopFrame(session, FRAME);
+      world.playKept?.(session, FRAME);
+      await Promise.resolve();
+      await Promise.resolve();
+    },
+  };
+}
+type Rig = ReturnType<typeof rig>;
+
+/** Her hands busy until `ends` ms from now, by the thing itself. */
+const BUSY: Record<string, (r: Rig) => number> = {
+  jump: (r) => { r.world.jump(); r.played.jump = 0; return b.params.jump.air_ms; },
+  lift: (r) => hold(r, b.params.stones.lift_ms),
+  throw: (r) => hold(r, 500),
+  work: (r) => hold(r, 2000),
+};
+function hold(r: Rig, ms: number): number {
+  r.session.state = { ...r.session.state, player: { ...r.session.state.player, busyUntil: r.session.tick + ms } };
+  return ms;
+}
+
+async function early(cause: string, button: Button, before: number, between?: (r: Rig) => void): Promise<Rig> {
+  const r = rig();
+  await r.init();
+  const ms = BUSY[cause]!(r);
+  await Promise.resolve();
+  await Promise.resolve();
+  const at = r.world.time.now;
+  let pressed = false;
+  for (let i = 0; i < 200; i++) {
+    if (!pressed && r.world.time.now + FRAME > at + ms - before) {
+      r.press(button);
+      if (button === 'b') r.world.throwRelease();
+      pressed = true;
+      between?.(r);
+    }
+    await r.frame();
+  }
+  return r;
+}
+
+describe('a press a moment early', () => {
+  test('100, 200 and 300 ms before the end of a jump, a lift, a throw and a work: 0 lost, 0 played twice', async () => {
+    const got = { presses: 0, lost: 0, twice: 0 };
+    for (const cause of Object.keys(BUSY)) for (const button of ['a', 'jump', 'b'] as const) for (const before of [100, 200, 300]) {
+      const n = (await early(cause, button, before)).played[button];
+      got.presses++;
+      if (n === 0) got.lost++;
+      if (n > 1) got.twice++;
+    }
+    expect(got).toEqual({ presses: 36, lost: 0, twice: 0 });
+  });
+
+  test('a press half a second early is not played', async () => {
+    for (const button of ['a', 'jump', 'b'] as const) expect((await early('work', button, 500)).played[button], button).toBe(0);
+  });
+
+  test('only the last press is played', async () => {
+    const r = await early('lift', 'a', 200, (x) => x.press('jump'));
+    expect([r.played.a, r.played.jump]).toEqual([0, 1]);
+  });
+
+  test('a direction pressed since wins over an act, not over a jump; one held all along changes nothing', async () => {
+    const turn = () => { way = [0, 1]; };
+    expect((await early('lift', 'a', 200, turn)).played.a).toBe(0);
+    way = [0, 0];
+    expect((await early('lift', 'jump', 200, turn)).played.jump).toBe(1);
+    way = [1, 0];
+    expect((await early('lift', 'a', 200)).played.a).toBe(1);
+  });
+
+  test('never through a window, a door, a fall or a waking, even one that is over before her hands are free', async () => {
+    const doors: [string, (r: Rig, on: boolean) => void][] = [
+      ['window', (_r, on) => { ui.blocking = on; }],
+      ['door', (r, on) => { r.world.entering = on; }],
+      ['room', (r, on) => { r.world.room = on ? {} : undefined; }],
+      ['fall', (r, on) => { r.world.falling = on; }],
+      ['waking', (r, on) => { r.world.wakeHeld = on ? 0 : undefined; }],
+    ];
+    for (const [name, set] of doors) for (const button of ['a', 'jump', 'b'] as const) {
+      const r = rig();
+      await r.init();
+      hold(r, 200);
+      r.press(button);
+      set(r, true);
+      await r.frame();
+      set(r, false);
+      for (let i = 0; i < 40; i++) await r.frame();
+      expect(r.played[button], `${button} through a ${name}`).toBe(0);
+    }
+  });
+
+  test('a throw let go before her hands are free leaves at the power of its own hold, one still held charges from now', async () => {
+    const power = async (heldFrames: number) => {
+      const r = rig();
+      await r.init();
+      hold(r, 250);
+      r.press('b');
+      for (let i = 0; i < heldFrames; i++) await r.frame();
+      r.world.throwRelease();
+      for (let i = 0; i < 40; i++) await r.frame();
+      expect(r.played.b).toBe(1);
+      return r.played.power;
+    };
+    expect(await power(12)).toBeGreaterThan(await power(1));
+    const r = rig();
+    await r.init();
+    hold(r, 250);
+    r.press('b');
+    for (let i = 0; i < 20; i++) await r.frame();
+    expect(r.played.b).toBe(0);
+    r.world.throwRelease();
+    expect(r.played.b).toBe(1);
+  });
+
+  test('a jump and a throw kept while she turned go the way held now, in the first free frame', async () => {
+    const up = () => { way = [0, -1]; };
+    expect((await early('lift', 'jump', 200, up)).played.to).toEqual([12, 11]);
+    way = [0, 0];
+    const r = await early('lift', 'b', 200, up);
+    expect(r.played.aim[0]).toBe(12);
+    expect(r.played.aim[1]).toBeLessThan(12);
+  });
+
+  test('a drag while the throw waits is its aim', async () => {
+    const r = rig();
+    await r.init();
+    hold(r, 250);
+    r.press('b');
+    r.world.throwDrag(-40, 0);
+    r.world.throwRelease();
+    for (let i = 0; i < 40; i++) await r.frame();
+    expect(r.played.b).toBe(1);
+    expect(r.played.aim).toEqual([4, 12]);
+  });
+
+  test('a thumb that wobbles on one axis has pressed no new way', async () => {
+    let i = 0;
+    way = [0.9, 0.36];
+    const r = rig();
+    await r.init();
+    hold(r, 250);
+    r.press('a');
+    for (; i < 40; i++) {
+      way = [0.9, i % 2 ? 0.42 : 0.28];
+      await r.frame();
+    }
+    expect(r.played.a).toBe(1);
+  });
+
+  test('a click on a pack, on her own tile or with no stone throws nothing and leaves a waiting jump alone', async () => {
+    const clicks: [string, [number, number], (r: Rig) => void][] = [
+      ['a pack', [14, 12], (r) => { r.world.packs = { tap: () => ({ t: 'takepackitem' }) }; }],
+      ['her own tile', [12, 12], () => undefined],
+      ['no stone', [14, 12], (r) => { r.session.state = { ...r.session.state, player: { ...r.session.state.player, bag: {} } }; }],
+    ];
+    for (const [name, tile, set] of clicks) {
+      const r = rig();
+      await r.init();
+      hold(r, 200);
+      set(r);
+      r.press('jump');
+      expect(r.world.keepMousePress!({ x: 0, y: 0 }, tile), name).toBe(false);
+      for (let i = 0; i < 40; i++) await r.frame();
+      expect([r.played.jump, r.played.b], name).toEqual([1, 0]);
+    }
+  });
+});

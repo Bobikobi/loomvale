@@ -151,3 +151,67 @@ describe('the woods in the night\'s pool', () => {
     expect(sheet.reads.n).toBe(1);
   });
 });
+
+describe('the soft shade under a kit tree\'s crown', () => {
+  const tiny: WoodsData = { format: 1, scene: 'x', sheet: { w: 2, h: 1 }, trees: [], shade: { objects: [], strength: 0.3 } };
+
+  /** A land with one kit tree; `run` draws `ms` of game time in frames of 10 and gives the shade's alpha. */
+  function land(first = 'oak') {
+    let alpha = 1;
+    const im: Record<string, unknown> = new Proxy({}, { get: (_t, k) => (k === 'setAlpha' ? (a: number) => ((alpha = a), im) : k === 'x' || k === 'y' ? 0 : () => im) });
+    const world = { textures: { addCanvas: () => ({ add: () => undefined, setFilter: () => undefined }), exists: () => true }, add: { image: () => im }, noCast: new Set() };
+    const woods = new PaintedWoods({ data: tiny, sheet: {} } as unknown as WoodsLoad, 4);
+    woods.build(world as never, 0, 0);
+    const tree = { active: true, texture: { key: first }, getBounds: () => ({ centerX: 10, bottom: 20, width: 24 }) };
+    woods.shadeKit(tree as never, (key) => /^(oak|fig|fig-picked)$/.test(key));
+    const run = (ms: number, cloud: (() => number) | null = null): number => {
+      for (let t = 0; t < ms; t += 10) woods.stepCrowns(10);
+      woods.fade(cloud);
+      return alpha;
+    };
+    return { tree, run, woods };
+  }
+
+  it('goes with the felled crown: whole at the last blow, half gone while the crown lies, nothing after it', () => {
+    const { tree, run } = land();
+    expect(run(500)).toBe(1);
+    tree.texture.key = 'stump';
+    expect(run(200)).toBe(1);
+    const lying = run(570);
+    expect(lying).toBeGreaterThan(0.4);
+    expect(lying).toBeLessThan(0.6);
+    // the crown's picture is gone 1270 ms after the blow
+    expect(run(520)).toBe(0);
+    // the stump and the young tree keep nothing, under a cloud too
+    expect(run(60_000, () => 0.3)).toBe(0);
+    tree.texture.key = 'young';
+    expect(run(5000)).toBe(0);
+  });
+
+  it('comes back when the tree stands grown again', () => {
+    const { tree, run } = land();
+    tree.texture.key = 'stump';
+    run(2000);
+    tree.texture.key = 'oak';
+    const half = run(500);
+    expect(half).toBeGreaterThan(0.4);
+    expect(half).toBeLessThan(0.6);
+    expect(run(800)).toBe(1);
+    expect(run(10, () => 0.25)).toBeCloseTo(0.75, 5);
+  });
+
+  it('is not there at all on a land met with the stump, and comes back there too', () => {
+    const { tree, run, woods } = land();
+    tree.texture.key = 'stump';
+    woods.crownsStand();
+    expect(run(10)).toBe(0);
+    tree.texture.key = 'oak';
+    expect(run(1300)).toBe(1);
+  });
+
+  it('stays under a picked fig, which keeps its crown', () => {
+    const { tree, run } = land('fig');
+    tree.texture.key = 'fig-picked';
+    expect(run(5000)).toBe(1);
+  });
+});

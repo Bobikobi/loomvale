@@ -13,6 +13,7 @@ import {
   attrBonusMax,
   computeValues,
   huntGoods,
+  areaKey,
   idiv,
   itemCategory,
   makeWalkable,
@@ -21,12 +22,15 @@ import {
   missOutcome,
   rarityBudget,
   rarityRank,
+  frameRect,
   sheetGrid,
   tagAt,
   wearReqLevel,
 } from '@game/kernel';
 import { GOODS, RARITIES, TRAIT_SLOTS, type ChunkFile, type ParamsBody } from '@game/schema';
 import { checkFight } from './fight';
+import { MANY_POSES_PER_S_MAX, checkDrawings } from './clip-gate-many';
+import { CLIP_LIMITS } from './standards/clip-score';
 import { checkWild } from './wild';
 import { assemble, type Assembled } from './assemble';
 import { readBoard } from './board';
@@ -37,12 +41,14 @@ import { clipBaseProblems } from './kit/bases';
 import { CORE_KIT, richProblem, staleLeft } from './kit/rich';
 import { HELD_WAIVERS, heldProblems, heldRows } from './kit/held';
 import { scaleProblems } from './kit/scale';
+import { APPROVED_FILE, approvedIssues } from './kit/approved';
 import { checkColors } from './colors';
 import { ownStrays, strayIssue } from './art/stray';
 import { tagIssues } from './art/tags-check';
 import { angleOutsideIssues } from './angles/outside';
 import { ruleValueIssues } from './decisions/rule-values';
 import { nodeCrownIssues } from './node-crowns';
+import { shelterIssues } from './shelter-trees';
 import { valleyOverlapIssues } from './valley-overlap';
 import { checkOccluders } from './occluder-gate';
 import { checkWildNumbers, checkWildParams } from './wild-numbers';
@@ -50,18 +56,22 @@ import { raceHeightIssues } from './art/race-height';
 import { checkInk } from './ink-check';
 import { checkSideReach } from './side-reach-check';
 import { checkFacing } from './facing-check';
+import { MASK_SIDE } from '../../game/src/figure-mask';
+import { torchSheetOf } from '../../game/src/torch-compose';
 import { checkObjectSizes } from './object-sizes-check';
+import { checkRoomSizes } from './room-sizes-check';
 import { emissiveFileOf, emitterProblem, maskProblem } from './kit/emissive';
-import { mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf } from './kit/normals';
+import { domeProblem, mapClash, normalFileOf, normalProblem, normalsCover, paintedMapProblem, paintedSheetsOf, readNormalsLock, partnerOf, pieceOf } from './kit/normals';
 import { LOCK_FILE, REPO_ROOT, loadAll, toRepoPath, type Issue } from './load';
 import { baseOf } from './material';
 import { checkHazards } from './hazards';
 import { checkRegions } from './regions';
 import { checkDanger } from './danger';
 import { checkReactions } from './reactions';
-import { checkPlay, rewardItems } from './play';
+import { checkPlay, rewardItems, itemSources } from './play';
 import { checkDeadProps } from './deadprops';
-import { checkTwins } from './twins';
+import { borrowedIssues } from './borrowed-pictures';
+import { twinIssues } from './twins';
 import { checkPaintedHand } from './painted-hand';
 import { checkReach } from './reach';
 import { checkPayGap } from './paygap';
@@ -106,6 +116,7 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkCrafting(b, assembled.origin));
     issues.push(...checkNodeTools(b, assembled.origin));
     issues.push(...checkWear(b));
+    issues.push(...checkUngiven(b));
     issues.push(...checkPaintedNormals(root ?? REPO_ROOT));
     issues.push(...checkEquipment(b));
     issues.push(...checkHunt(b, assembled.origin));
@@ -124,6 +135,8 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkSideReach(assembled));
     issues.push(...checkFacing(assembled));
     issues.push(...checkObjectSizes(b, assembled.origin));
+    // the painted rooms are the repo's own, so a test's copy or a world of its own is not held to them
+    if (root === undefined) issues.push(...checkRoomSizes(REPO_ROOT));
     issues.push(...checkPlay(b, assembled.origin));
     issues.push(...checkRaces(b, assembled.origin));
     issues.push(...checkSchools(b, assembled.origin));
@@ -133,7 +146,10 @@ export function runCheck(root?: string): CheckResult {
     issues.push(...checkReach(b, assembled.origin));
     issues.push(...checkPayGap(b, assembled.origin));
     issues.push(...checkDeadProps(b, assembled.origin));
-    issues.push(...checkTwins(b, assembled.origin));
+    // the list of waiting pairs is the repo's own valley's, so a test's copy or a world of its own is not held to it
+    if (root === undefined) issues.push(...twinIssues(b, assembled.origin, REPO_ROOT));
+    // so is the list of the items that still show another item's picture
+    if (root === undefined) issues.push(...borrowedIssues(b, assembled.origin, REPO_ROOT));
     issues.push(...checkHazards(b, assembled.origin));
     issues.push(...checkRegions(b, assembled.origin));
     issues.push(...checkDanger(b, assembled.origin));
@@ -174,7 +190,7 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   }
   const atBase = base.ref ? gitReader(base.ref, RATCHETS.map((r) => r.file), repo) : null;
   issues.push(...checkRatchets(readHead, atBase ? (file) => atBase.get(file) ?? null : null));
-  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE], repo) : null;
+  const capBase = base.ref ? gitReader(base.ref, [DECISIONS_FILE, APPROVED_FILE], repo) : null;
   const log = readHead(DECISIONS_FILE);
   const baseLog = capBase?.get(DECISIONS_FILE) ?? null;
   issues.push(...checkDecisionsCap(log, baseLog));
@@ -188,11 +204,12 @@ export function runRepoCheck(opts: { root?: string; repo?: string; env?: Readonl
   issues.push(...checkOccluders(repo, opts.root));
   if (result.assembled.bundle) {
     const { map, params } = result.assembled.bundle;
-    issues.push(...nodeCrownIssues(result.assembled.bundle, repo));
+    issues.push(...nodeCrownIssues(result.assembled.bundle, repo), ...shelterIssues(result.assembled.bundle, repo));
     // the shipped valley whole: a world of parts (a test's, a creator's folder alone) lacks pieces the list names
     if (opts.root === undefined) issues.push(...checkPaintedHand(result.assembled.bundle));
     issues.push(...checkWildNumbers(map.creatures, result.assembled.origin[map.id] ?? 'content/core/map.json', repo), ...checkWildParams(params, repo));
   }
+  issues.push(...approvedIssues(readHead(APPROVED_FILE), capBase?.get(APPROVED_FILE) ?? null, repo));
   issues.push(...raceHeightIssues(repo));
   issues.push(...recordIssues(base.ref, repo));
   const otherGames = checkOtherGames(repo, env);
@@ -427,7 +444,7 @@ export function checkNodeTools(b: Bundle, origin: Record<string, string>): Issue
     if (tool === undefined) continue;
     const file = origin[id] ?? x.file;
     if (MINED_TOOLS.includes(tool)) {
-      err(file, 'reaction.then.appear.tool', `"${id}" makes a node appear that names ${a(tool)}, but an appearing node cannot say work: "mine", so it would train Foraging (kernel/src/state.ts nodeVerb): name a basket, an axe or a rod, or none (QUARRYING 2)`);
+      err(file, 'reaction.then.appear.tool', `"${id}" makes a node appear that names ${a(tool)}, but an appearing node cannot say work: "mine", so it would train Foraging (kernel/src/state.ts nodeVerb): name an axe or a rod, or none (QUARRYING 2)`);
     }
     if (!reachable(tool)) err(file, 'reaction.then.appear.tool', locked(id, tool));
   }
@@ -691,6 +708,27 @@ function inGameSources(b: Bundle): (id: string) => boolean {
 }
 
 /**
+ * An extension's item that nothing gives passes every other rule and no player ever holds it. Given: what `itemSources`
+ * names, a reaction's appear node, a race's first outfit, or a finer grade of a thing given (the hunt yields it in place
+ * of the plain one).
+ */
+function checkUngiven(b: Bundle): Issue[] {
+  const given = new Set([
+    ...itemSources(b).keys(),
+    ...Object.values(b.reactions).flatMap((r) => ('appear' in r.then ? [r.then.appear.output] : [])),
+    ...Object.values(b.races).flatMap((r) => (r.outfit ?? []).map((o) => o.item)),
+  ]);
+  return Object.entries(b.items)
+    .filter(([id, it]) => it.creator !== 'core' && !given.has(id) && !(it.grade && given.has(it.grade.of)))
+    .map(([id, it]) => ({
+      file: it.file,
+      where: `items.${id}`,
+      message: 'no player can get this item: no recipe, node, find, quest or shop gives it. Give it one, or leave it out of "items" until something does',
+      level: 'warning' as const,
+    }));
+}
+
+/**
  * Worn items and the premium marker (DECISIONS.md, 2026-10-09: the upgrade;
  * crafting and money): a worn item fits its class and its place, a work piece
  * carries small effects capped by its tier, a set can be worn whole, a look
@@ -927,7 +965,7 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
     if (!walkable(spot.x, spot.y, { restored: [], camp: [] }) || tagAt(b.map, spot.x, spot.y) === 'water') err(mapFile, where, `(${key}) is not ground a foot stands on: a stone lies where it can be lifted`);
     if (seen.has(key)) err(mapFile, where, `two stones lie at ${key}: one spot a tile`);
     seen.add(key);
-    const area = `${idiv(spot.x, c.area_tiles)},${idiv(spot.y, c.area_tiles)}`;
+    const area = areaKey(b, spot.x, spot.y);
     perArea[area] = (perArea[area] ?? 0) + 1;
   });
   for (const [area, n] of Object.entries(perArea).sort(([x], [y]) => (x < y ? -1 : 1))) {
@@ -942,15 +980,16 @@ function checkStones(b: Bundle, origin: Record<string, string>): Issue[] {
  * protected kind is never dressed; a grade is a plain good's twin; and no good of the hunt is sold.
  */
 /**
- * A map of a later frame says how a save of the frame before is carried (kernel/src/adapt.ts): by one shift (`moved`) or slot by
- * slot (`remap`), never both, and a remap names each old slot once, by an id that is still a slot today (a slot that left the
- * map carries nothing, so naming it is a mistake to catch here, not a tile lost quietly on the phone).
+ * A map of a later frame says how every earlier save is carried (kernel/src/adapt.ts): the ordered `earlier` steps,
+ * then today's one shift (`moved`) or slot-by-slot carry (`remap`). A remap names each source and target slot once,
+ * and a source id must still be a target in that step (a slot that left the map carries nothing, so naming it is a
+ * mistake to catch here, not a tile lost quietly on the phone).
  */
 export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
   const issues: Issue[] = [];
   const file = origin[b.map.id] ?? 'content';
   const err = (where: string, message: string) => issues.push({ file, where, message, level: 'error' });
-  const { frame, moved, remap } = b.map;
+  const { frame, moved, remap, earlier } = b.map;
   if (moved && remap) err('map.remap', 'a map carries saves by `moved` or by `remap`, not both');
   if ((moved || remap) && (frame ?? 1) <= 1) err(remap ? 'map.remap' : 'map.moved', 'only a map of frame 2 or more carries saves: raise `frame` with it');
   const today = new Set(b.map.slots.map((s) => s.id));
@@ -960,6 +999,72 @@ export function checkFrame(b: Bundle, origin: Record<string, string>): Issue[] {
     seen.add(s.id);
     if (!today.has(s.id)) err(`map.remap.slots.${i}.id`, `"${s.id}" is no slot of today's map, so nothing saved in it can be carried`);
   });
+  const now = frame ?? 1;
+  if (now >= 2 || earlier) {
+    if (now >= 2 && !moved && !remap) err('map', `a map of frame ${frame} needs a \`moved\` or \`remap\` step into today's frame`);
+    const frames = new Set<number>();
+    let previous = 1;
+    for (const [i, step] of (earlier ?? []).entries()) {
+      const where = `map.earlier.${i}`;
+      if (step.frame < 2) err(`${where}.frame`, 'an earlier step starts at frame 2, not frame 1');
+      if (step.frame >= now) err(`${where}.frame`, `frame ${step.frame} is not earlier than today's frame ${now}`);
+      if (frames.has(step.frame)) err(`${where}.frame`, `frame ${step.frame} is listed twice: each earlier frame has one step`);
+      else frames.add(step.frame);
+      if (step.frame < previous) err(`${where}.frame`, `earlier steps ascend by frame: ${step.frame} comes after ${previous}`);
+      previous = step.frame;
+
+      if (step.moved && step.remap) err(where, 'an earlier step carries saves by `moved` or by `remap`, not both');
+      else if (!step.moved && !step.remap) err(where, 'an earlier step needs `moved` or `remap` to carry saves');
+
+      if (step.moved && step.slots) err(`${where}.slots`, 'a moved step has no slots: its whole frame shifts together');
+      if (step.remap) {
+        if (!step.slots) err(`${where}.slots`, 'a remap step needs the slots of its own frame as targets');
+        const fromSeen = new Set<string>();
+        step.remap.slots.forEach((slot, n) => {
+          if (fromSeen.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is listed twice in this earlier remap`);
+          fromSeen.add(slot.id);
+        });
+        const targets = new Set<string>();
+        (step.slots ?? []).forEach((slot, n) => {
+          if (targets.has(slot.id)) err(`${where}.slots.${n}.id`, `"${slot.id}" is listed twice in this earlier frame's slots`);
+          targets.add(slot.id);
+        });
+        step.remap.slots.forEach((slot, n) => {
+          if (!targets.has(slot.id)) err(`${where}.remap.slots.${n}.id`, `"${slot.id}" is no slot of frame ${step.frame}, so nothing saved in it can be carried`);
+        });
+        (step.slots ?? []).forEach((slot, n) => {
+          if (slot.x + slot.w > step.width || slot.y + slot.h > step.height) err(`${where}.slots.${n}`, `"${slot.id}" reaches outside frame ${step.frame} (${step.width}x${step.height})`);
+        });
+        // the next remap lists the same ground, moved by the steps between: the two may not disagree. Where only moves follow, today's
+        // slots stand in for it loosely, since a slot may have been given a new place: slots copied from today without the move are caught
+        let n = i + 1;
+        let dx = 0;
+        let dy = 0;
+        while (earlier![n]?.moved) {
+          dx += earlier![n]!.moved!.dx;
+          dy += earlier![n]!.moved!.dy;
+          n++;
+        }
+        const into = earlier![n]?.frame ?? now;
+        const source = earlier![n]?.remap ?? (n === earlier!.length ? remap : undefined);
+        if (n === earlier!.length && moved) {
+          dx += moved.dx;
+          dy += moved.dy;
+          const last = new Map(b.map.slots.map((s) => [s.id, s]));
+          const at = (ox: number, oy: number) => (step.slots ?? []).filter((s) => last.get(s.id)?.x === s.x + ox && last.get(s.id)?.y === s.y + oy).length;
+          if ((dx !== 0 || dy !== 0) && at(0, 0) > at(dx, dy)) err(`${where}.slots`, `these are today's slots, already moved by ${dx},${dy}: give them where they lay in frame ${step.frame}`);
+        }
+        const later = new Map((source?.slots ?? []).map((s) => [s.id, s]));
+        (step.slots ?? []).forEach((slot, k) => {
+          const same = later.get(slot.id);
+          if (into > step.frame && same && (same.x !== slot.x + dx || same.y !== slot.y + dy || same.w !== slot.w || same.h !== slot.h)) {
+            err(`${where}.slots.${k}`, `"${slot.id}" lies elsewhere in the remap into frame ${into}: both name where it lay in frame ${step.frame}`);
+          }
+        });
+      }
+    }
+    for (let n = 2; n < now; n++) if (!frames.has(n)) err('map.earlier', `no earlier step carries saves into frame ${n}`);
+  }
   return issues;
 }
 
@@ -1110,6 +1215,41 @@ function sizeRule(name: string, m: number): { w: number; h: number; exact: boole
 const WIDE_FRAME = 192;
 const WIDE_CLIP = /^chars\/[a-z0-9]+_(carry|lift)_(left|front|back)$/;
 
+const GAIT_CLIP = /_(jog|slow_walk|run|sneak)_[a-z]+$/;
+
+/**
+ * A clip sheet of a figure may have a cell of its own (a drawing at another size, cut close): even sides, since its normal map is half its size, and the ground point on the
+ * middle column, since the game flips a frame about its middle. No larger than the mask that keeps her colours where something stands before her (figure-mask.ts). `ownCellProblem` holds the drawing off the cell's edge. Not the walk sheets (`stride`), which are the anim tool's.
+ */
+function ownCell(name: string, s: { w: number; h: number; density?: number; clip?: { anchor: readonly number[] } }): boolean {
+  if (s.clip === undefined || (s.density ?? 1) !== 4 || !name.startsWith('chars/') || fits(name, s.w, s.h, 4)) return false;
+  return s.w % 2 === 0 && s.h % 2 === 0 && s.w <= MASK_SIDE && s.h <= MASK_SIDE && s.clip.anchor[0]! * 2 === s.w;
+}
+
+/** A sheet cut in a cell of its own keeps one clear pixel all round in every frame: a drawing that reaches the edge was cut off, or shows a line of the next frame when it is drawn between pixels. */
+export function ownCellProblem(name: string, s: { w: number; h: number; frames: number; cols?: number; density?: number; clip?: { anchor: readonly number[] } }, png: { width: number; height: number; data: Uint8Array }): string | undefined {
+  if (!ownCell(name, s)) return undefined;
+  // the torch's pieces and their places are written in rows and columns of the 128 cell (held-torch.data.json): on another cell she would walk with her light on and no torch, or hold it off her hand
+  if (torchSheetOf(name) || /_torch_[a-z]+$/.test(name)) return `the torch in her hand is laid on this sheet by the rows of a 128x128 cell (game/src/held-torch.data.json): a ${s.w}x${s.h} cell needs the torch's pieces for it first`;
+  const lowest: number[] = [];
+  for (let f = 0; f < s.frames; f++) {
+    const at = frameRect(s, f);
+    let low = -1;
+    for (let y = s.h - 1; y >= 0 && low < 0; y--) for (let x = 0; x < s.w; x++) if ((png.data[((at.y + y) * png.width + at.x + x) * 4 + 3] ?? 0) > 0) low = y;
+    lowest.push(low);
+    for (let y = 0; y < s.h; y++) {
+      const step = y === 0 || y === s.h - 1 ? 1 : s.w - 1;
+      for (let x = 0; x < s.w; x += step) {
+        if ((png.data[((at.y + y) * png.width + at.x + x) * 4 + 3] ?? 0) > 0) return `frame ${f} reaches the edge of its ${s.w}x${s.h} cell at ${x},${y}: leave one clear pixel all round, or give the sheet a larger cell`;
+      }
+    }
+  }
+  // the game takes the row she stands on from the first frame (kitart.ts standingRows): a gait that begins with her feet in the air would lay every frame of it too low
+  const low = Math.max(...lowest);
+  if (GAIT_CLIP.test(name) && lowest[0] !== low) return `the first frame's feet stand on row ${lowest[0]} and the lowest frame's on row ${low}: a gait's sheet begins on the frame that stands lowest, the game reads the ground from it`;
+  return undefined;
+}
+
 function fits(name: string, w: number, h: number, m: number): boolean {
   if (m === 4 && WIDE_CLIP.test(name) && w === WIDE_FRAME && h === WIDE_FRAME) return true;
   const r = sizeRule(name, m);
@@ -1120,11 +1260,11 @@ function fits(name: string, w: number, h: number, m: number): boolean {
  * V-1, size: a sprite measures what its group says at its density (16 or 64 art pixels per tile). A size that
  * belongs to the other density is named as such, so a 64x64 tile that forgot `density: 4` is not read as a bad one.
  */
-export function spriteSizeProblem(name: string, s: { w: number; h: number; density?: number }): string | undefined {
+export function spriteSizeProblem(name: string, s: { w: number; h: number; density?: number; clip?: { anchor: readonly number[] } }): string | undefined {
   const density = s.density ?? 1;
   const m = DENSITY_SCALE[density];
   if (m === undefined) return `density is ${density}, it is 1 (16 art pixels per tile) or 4 (64 per tile)`;
-  if (fits(name, s.w, s.h, m)) return undefined;
+  if (fits(name, s.w, s.h, m) || ownCell(name, s)) return undefined;
   const other = density === 1 ? 4 : 1;
   const here = sizeRule(name, m);
   const there = sizeRule(name, DENSITY_SCALE[other]!);
@@ -1132,7 +1272,8 @@ export function spriteSizeProblem(name: string, s: { w: number; h: number; densi
   const hint = fits(name, s.w, s.h, DENSITY_SCALE[other]!)
     ? `; this size is a density ${other} size, so set "density": ${other} or draw it on the ${density === 1 ? '16' : '64'} px grid`
     : '';
-  return `${here.what} ${said(here)} at density ${density} (${said(there)} at density ${other}), this one is ${s.w}x${s.h}${hint}`;
+  const own = m === 4 && s.clip !== undefined && name.startsWith('chars/') ? `; a clip may have a cell of its own, both sides even, ${MASK_SIDE} at most, its anchor on the middle column` : '';
+  return `${here.what} ${said(here)} at density ${density} (${said(there)} at density ${other}), this one is ${s.w}x${s.h}${hint}${own}`;
 }
 
 /**
@@ -1146,6 +1287,29 @@ export function strideProblem(s: { w: number; h: number; frames: number; stride?
   if (ax * 2 !== s.w) return `the stride anchor x is ${ax}, the middle of a ${s.w} px frame is ${s.w / 2}`;
   if (ay < 1 || ay > s.h) return `the stride anchor y is ${ay}, it is a row of the ${s.h} px frame (1 to ${s.h})`;
   return undefined;
+}
+
+/** The joints file of a sheet: beside it, under its name. */
+export const jointsFileOf = (sheet: string): string => sheet.replace(/\.png$/, '.joints.json');
+
+/**
+ * A sheet may hold its poses for less than two frames of the screen (`hold_ms`) only when it is a front walk that `pnpm clip:gate` would let past 30 drawings a second: the same
+ * two numbers, read here on the picture in the kit (tools/src/clip-gate-many.ts), so the word in the kit file can never outlive the drawings it was given for, and at most 60 drawings a
+ * second at the pace of its gait (a jog's poses are laid `WALK_POSE_STRETCH` further apart, which only lowers it). A walk sheet over 30 a second that names none is refused too.
+ */
+export function shortHoldProblem(s: { w: number; h: number; frames: number; clip?: { view: string; verb: string; hold_ms?: number; travel_mpx?: number; fit_permille?: number } }, abs: string): string | undefined {
+  if (!s.clip || (!['jog', 'slow_walk'].includes(s.clip.verb) && s.clip.hold_ms === undefined)) return undefined;
+  const rate = s.clip.travel_mpx === undefined ? undefined : (s.clip.verb === 'jog' ? CLIP_LIMITS.PACE_WALK : CLIP_LIMITS.PACE_SLOW_WALK) / ((s.clip.travel_mpx * (s.clip.fit_permille ?? 1000)) / 1e6);
+  if (s.clip.hold_ms === undefined) {
+    if (rate === undefined || rate <= CLIP_LIMITS.POSES_PER_S_MAX) return undefined;
+    return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${CLIP_LIMITS.POSES_PER_S_MAX}; only a front walk of close drawings may show more, and it names its hold_ms`;
+  }
+  if (s.clip.view !== 'front' || !['jog', 'slow_walk'].includes(s.clip.verb)) return `only a front walk (jog or slow_walk) may name a hold_ms, this one is a ${s.clip.view} ${s.clip.verb}`;
+  if (rate === undefined) return 'a hold_ms is for a walk drawn for the distance: the clip names no travel_mpx';
+  if (rate > MANY_POSES_PER_S_MAX) return `the sheet shows ${rate.toFixed(1)} drawings a second at its gait's pace, at most ${MANY_POSES_PER_S_MAX}`;
+  const joints = jointsFileOf(abs);
+  const bad = checkDrawings({ sheet: readFileSync(abs), cellWidth: s.w, cellHeight: s.h, ...(existsSync(joints) ? { joints: readFileSync(joints, 'utf8') } : {}) }, s.frames).filter((c) => !c.pass);
+  return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
 }
 
 /**
@@ -1203,6 +1367,10 @@ export function checkKits(a: Assembled): Issue[] {
         const partnerAbs = partner && kit.sprites[partner.name] ? join(kit.dir, kit.sprites[partner.name]!.file) : undefined;
         const problem = normalProblem(normalsLock, `${kitId}:${name}`, abs, join(kit.dir, nf), `${kit.rel}/${nf}`, readPng(abs), partnerAbs);
         if (problem) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${problem}`, level: 'error' });
+        else {
+          const dome = domeProblem(`${kitId}:${name}`, readPng(abs), readPng(join(kit.dir, nf)));
+          if (dome) issues.push({ file: kitFile, where: `normals.${name}`, message: `${name} ${dome}`, level: 'error' });
+        }
       }
       let png: PNG;
       try {
@@ -1219,6 +1387,11 @@ export function checkKits(a: Assembled): Issue[] {
           message: `is ${png.width}x${png.height}, the kit says ${grid.width}x${grid.height} (${s.frames} frame${s.frames > 1 ? 's' : ''} of ${s.w}x${s.h}${grid.rows > 1 ? `, ${grid.cols} to a row` : ''})`,
           level: 'error',
         });
+      } else {
+        const hold = shortHoldProblem(s, abs);
+        if (hold) issues.push({ file: kitFile, where: `${where}.clip.hold_ms`, message: hold, level: 'error' });
+        const cut = ownCellProblem(name, s, png);
+        if (cut) issues.push({ file: `${kit.rel}/${s.file}`, where: '', message: cut, level: 'error' });
       }
       // A light the picture draws lies inside its frame, and its mask is the picture's own glowing pixels (tools/src/kit/emissive.ts)
       for (const e of s.emitters ?? []) {
@@ -1322,6 +1495,8 @@ export function formatIssues(result: CheckResult): string {
   return lines.join('\n');
 }
 
+type SheetPiece = { id: string; kind?: string; sx: number; sy: number; w: number; h: number };
+
 /** A painted land's sheet of plate pieces (the woods) carries a current normal map (tools/src/kit/normals.ts normalRects; the depth track, public #1204 step 4c). */
 export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   const lock = readNormalsLock(root);
@@ -1329,6 +1504,13 @@ export function checkPaintedNormals(root = REPO_ROOT): Issue[] {
   for (const p of paintedSheetsOf(root)) {
     const problem = paintedMapProblem(lock, p);
     if (problem) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${p.key} ${problem}`, level: 'error' });
+    if (problem) continue;
+    const { trees, pieces } = JSON.parse(readFileSync(p.data, 'utf8')) as { trees?: SheetPiece[]; pieces?: SheetPiece[] };
+    const [pic, map] = [readPng(p.sheet), readPng(p.map)];
+    for (const q of trees ?? pieces ?? []) {
+      const dome = domeProblem(`${p.key}#${q.kind ?? ''}`, pieceOf(pic, q), pieceOf(map, q));
+      if (dome) out.push({ file: toRepoPath(p.sheet), where: `normals.${p.key}`, message: `${q.id} ${dome}`, level: 'error' });
+    }
   }
   return out;
 }

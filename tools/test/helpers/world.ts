@@ -10,7 +10,7 @@ import {
   widenSeed,
 } from '@game/kernel';
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { assemble } from '../../src/assemble.js';
@@ -46,6 +46,16 @@ function layAsThen(data: Placed): boolean {
   return true;
 }
 
+type Housed = { type?: string; id?: string; npc?: { home?: { door: [number, number] } } };
+/** Where the door of a home stands on the frozen map: its step beside the owner's place there, as the build asks (`npc.home.door`). */
+const PIXEL_HOMES = JSON.parse(readFileSync(new URL('homes.json', PIXEL_VALLEY), 'utf8')) as Record<string, [number, number]>;
+function doorAsThen(data: Housed): boolean {
+  const door = data.type === 'npc' && data.id ? PIXEL_HOMES[data.id] : undefined;
+  if (!door || !data.npc?.home) return false;
+  data.npc.home.door = door;
+  return true;
+}
+
 /**
  * The first valley as it is drawn in pixels (the map and the three wake tiles of develop at ff32d25b, 28.11), frozen in
  * tools/test/fixtures/pixel-valley. A test of an ENGINE rule that borrows the valley as a world (a hazard's round, a
@@ -61,7 +71,7 @@ export function loadPixelBundle(): Bundle {
     const data = f.data as unknown as { type: string; id?: string; pocket?: { wake: { x: number; y: number } } };
     if (f.rel === 'core/map.json') f.data = map as typeof f.data;
     else if (data.type === 'pocket' && data.id && wakes[data.id] && data.pocket) data.pocket.wake = wakes[data.id]!;
-    else layAsThen(data as Placed);
+    else if (!doorAsThen(data as Housed)) layAsThen(data as Placed);
   }
   // the board as `runCheck` reads it, so the frozen bundle differs from the shipped one by the map and the wake tiles alone
   const bundle = assemble(files, readBoard()).bundle;
@@ -77,6 +87,11 @@ export function pinPixelValley(root: string): void {
     const data = JSON.parse(readFileSync(file, 'utf8')) as { pocket: { wake: { x: number; y: number } } };
     data.pocket.wake = wake;
     writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  }
+  for (const name of readdirSync(join(root, 'core', 'npcs'))) {
+    const file = join(root, 'core', 'npcs', name);
+    const data = JSON.parse(readFileSync(file, 'utf8')) as Housed;
+    if (doorAsThen(data)) writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
   }
   for (const id of Object.keys(PIXEL_PLACES)) {
     const file = join(root, 'core', 'resources', `${id.split('/')[1]}.json`);

@@ -25,11 +25,11 @@ export const luma = (c: readonly number[]): number => 0.3 * c[0]! + 0.59 * c[1]!
 
 /**
  * The water keeps its hue family through the dark (V5c, L7). The night ambient is a deep blue, and a teal water under it turns blue (hue 224 against 176-183 by day). The water's own
- * multiplier takes the excess blue back off: each channel by (the weakest ambient channel / its own) to the power `pull`, so the water lit by the hour's ambient has the ambient's
- * brightness and not its colour. It runs by how far the ambient has fallen (nothing from a mean of `to`, full below `from`), so a day's water is not touched. Only the water layer
+ * multiplier takes a third of the excess blue back off (all of it until 22.12.2026: the night's river was a dark green beside its own navy shallows): each channel by (the weakest ambient channel / its own) to the power `pull`, so the night's water is the painting's navy and
+ * not a violet. It runs by how far the ambient has fallen (nothing from a mean of `to`, full below `from`), so a day's water is not touched. Only the water layer
  * reads it; the ground keeps the night's blue.
  */
-export const WATER_HOLD = { from: 0.25, to: 0.4, pull: 1.1 } as const;
+export const WATER_HOLD = { from: 0.25, to: 0.4, pull: 0.35 } as const;
 export function waterHold(amb: readonly [number, number, number]): [number, number, number] {
   const mean = (amb[0] + amb[1] + amb[2]) / 3;
   const w = 1 - smooth(WATER_HOLD.from, WATER_HOLD.to, mean);
@@ -98,14 +98,19 @@ export function foamEdge(t: number, along: number): number {
   return FOAM.base + FOAM.amp * Math.sin((2 * Math.PI * t) / FOAM.period + along * FOAM.wave * 2 * Math.PI);
 }
 
+/** The light that falls on the fog at this hour, before the floor (fogColour). */
+export function lightOnFog(l: HourLight): [number, number, number] {
+  const k = 0.45 * l.elev;
+  return [l.amb[0] * 0.55 + l.sun[0] * k, l.amb[1] * 0.55 + l.sun[1] * k, l.amb[2] * 0.55 + l.sun[2] * k];
+}
+
 /**
  * The fog's colour at this hour, 0..1 per channel: the light that falls on it (the sky's ambient and a share of the sun, in the sun's own colour),
  * never darker than a floor, so a dark hour's fog is a pale haze with the hour's hue and not a black veil (the owner's "just looks dark", 10.11).
  */
 export const FOG_FLOOR = 0.3;
 export function fogColour(l: HourLight): [number, number, number] {
-  const k = 0.45 * l.elev;
-  const c: [number, number, number] = [l.amb[0] * 0.55 + l.sun[0] * k, l.amb[1] * 0.55 + l.sun[1] * k, l.amb[2] * 0.55 + l.sun[2] * k];
+  const c = lightOnFog(l);
   const y = luma(c);
   const gain = y < FOG_FLOOR ? FOG_FLOOR / Math.max(y, 1e-3) : 1;
   return [clamp(c[0] * gain), clamp(c[1] * gain), clamp(c[2] * gain)];

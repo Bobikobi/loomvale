@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { STEP_MS } from '../src/config';
-import { ART_PX, BODY_BOX, type Disc, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
+import { ART_PX, BODY_BOX, FACE_DISC_RADIUS, type Disc, type Open, Walker, boxFree, trunkDiscsOf } from '../src/walking';
 
 const LAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'painted', 'valley-v1');
 /** The base-mode land's tile origin in the valley's own tiles (painted-road.test.ts). */
@@ -45,8 +45,13 @@ function sample<T>(sites: readonly T[], count: number): T[] {
   return order.slice(0, count).map(([, , site]) => site);
 }
 
-/** How often, in the last third of a held walk, a frame's move points back against the move before it. */
-function reversals(x: number, y: number, deg: number, clock: readonly number[], open: Open, discs: readonly Disc[]): number {
+/** Whether the walker's guard holds her: it refuses every frame that meets anything until the key turns. */
+const guardHolds = (w: Walker): boolean => (w as unknown as { held?: { stalled: boolean } }).held?.stalled === true;
+/** Whether a stone face stands within 8 px of her box: the faces keep their own code, and a hold there is not this bar's. */
+const byStone = (w: Walker, discs: readonly Disc[]): boolean => discs.some((d) => d.r === FACE_DISC_RADIUS && Math.max(Math.abs(w.x - d.x) - BODY_BOX.w / 2 - d.r, Math.abs(w.y - d.y) - BODY_BOX.h / 2 - d.r) <= 8);
+
+/** How often, in the last third of a held walk, a frame's move points back against the move before it. A walk that ends held away from any stone is named in `stuck`. */
+function reversals(x: number, y: number, deg: number, clock: readonly number[], open: Open, discs: readonly Disc[], stuck?: string[]): number {
   const w = new Walker();
   w.x = x;
   w.y = y;
@@ -62,11 +67,12 @@ function reversals(x: number, y: number, deg: number, clock: readonly number[], 
     if (t > (HELD_MS * 2) / 3 && dx * last[0] + dy * last[1] < -0.25) count++;
     if (Math.hypot(dx, dy) > 0.2) last = [dx, dy];
   }
+  if (stuck && guardHolds(w) && !byStone(w, discs)) stuck.push(`held ${deg} deg from ${x.toFixed(1)},${y.toFixed(1)}`);
   return count;
 }
 
 /** Every start around a site, every angle, every clock: the walks that still reverse more than `most` times at the end. */
-function trembling(cx: number, cy: number, open: Open, discs: readonly Disc[], most: number): string[] {
+function trembling(cx: number, cy: number, open: Open, discs: readonly Disc[], most: number, stuck?: string[]): string[] {
   const found: string[] = [];
   for (const [name, clock] of CLOCKS) {
     for (const deg of ANGLES) {
@@ -75,7 +81,7 @@ function trembling(cx: number, cy: number, open: Open, discs: readonly Disc[], m
         const x = cx - ux * 34 - uy * side;
         const y = cy - uy * 34 + ux * side;
         if (!boxFree(x, y, open, discs)) continue;
-        if (reversals(x, y, deg, clock, open, discs) > most) found.push(`${name}, held ${deg} deg from ${x.toFixed(1)},${y.toFixed(1)}`);
+        if (reversals(x, y, deg, clock, open, discs, stuck) > most) found.push(`${name}, held ${deg} deg from ${x.toFixed(1)},${y.toFixed(1)}`);
       }
     }
   }
@@ -139,14 +145,17 @@ describe('no trembling between trunks', () => {
     expect(pairs.length).toBeGreaterThan(0);
     expect(walled.length).toBeGreaterThan(0);
     const found: string[] = [];
+    // a trembling bar cannot see a freeze (a held body turns back no more), so the walks the guard holds are counted beside it
+    const stuck: string[] = [];
     // A face of discs a few px apart gives a site for every pair of them: sites within 4 px of each other are one walk's worth (the starts beside each site already step 4 px).
     const seen = new Set<string>();
     const all = [...pairs, ...walled].filter(([x, y]) => !seen.has(`${Math.round(x / 4)},${Math.round(y / 4)}`) && seen.add(`${Math.round(x / 4)},${Math.round(y / 4)}`));
     const sites = FULL ? all : sample(all, SAMPLE);
     for (const [cx, cy] of sites) {
       const near = discs.filter((d) => Math.hypot(d.x - cx, d.y - cy) < 6 * ART_PX);
-      found.push(...trembling(cx, cy, open, near, WIGGLE));
+      found.push(...trembling(cx, cy, open, near, WIGGLE, stuck));
     }
     expect(found).toEqual([]);
+    expect({ heldByTheGuardWithNoStoneNear: stuck.length, first: stuck.slice(0, 3) }).toEqual({ heldByTheGuardWithNoStoneNear: 0, first: [] });
   }, FULL ? 3_600_000 : 120_000);
 });

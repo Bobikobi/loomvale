@@ -48,6 +48,14 @@ describe('the flame over the night\'s pool', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((k) => out[k * 4 + 3])).toEqual([255, 255, 0, 0, 255, 255, 0, 0]);
     expect([...cutFrame(frame, 4, 2, [], 0, 0, 1)]).toEqual([...frame]);
   });
+
+  test('in a painted ring loses its logs under the stones and keeps its flame before them', () => {
+    // the same frame and cover, the cover standing before the logs alone (the frame's second row)
+    const frame = new Uint8ClampedArray(4 * 2 * 4).fill(255);
+    const stones = { view: { bx: 2, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 2, cutH: 2, flipX: false }, alpha: new Uint8Array(4).fill(255), aw: 2, ah: 2 };
+    const out = cutFrame(frame, 4, 2, [], 0, 0, 1, { row: 1, covers: [stones] });
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((k) => out[k * 4 + 3])).toEqual([255, 255, 255, 255, 255, 255, 0, 0]);
+  });
 });
 
 const { WorldScene } = await import('../src/scenes/world');

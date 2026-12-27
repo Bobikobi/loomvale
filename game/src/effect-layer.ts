@@ -15,6 +15,7 @@ import {
 } from './effects';
 import { keptInPainted } from './idle-air';
 import { SUCCESS_LIGHT } from './jolt';
+import type { WaterRing } from './painted-bursts';
 import { RING_TOTAL_MS, ringPixels, ringsAt } from './ring';
 
 interface Live {
@@ -61,6 +62,17 @@ const FEET_SPREAD = 0.35;
 /** How far under a thrown bit's spot, in tiles, its ground row lies when the caller says none: the work's spots stand 0.6 down their tile, so it is just past the tile's foot, in front of the thing struck. */
 const BITS_DROP = 0.45;
 
+/** A new level's smooth light on a painted land (EffectLayer.levelLight). */
+export interface LevelPicture {
+  key: string;
+  scale: number;
+  depth: number;
+  weight: number;
+}
+
+/** A level's picture at this share of its strength or more is the day's: from there down the night's pool has the light and the sparks stay as they are. */
+const DAY_WEIGHT = 0.5;
+
 /** The ring's colour (the core palette's paper, as `splashAt` drew it). */
 const RING_RGB = 0xf5f4ef;
 
@@ -75,6 +87,13 @@ export class EffectLayer {
    * emitters are 16 px air and stay cut. False when it could not, and nothing is thrown.
    */
   thrower?: (texture: BurstTexture, style: BurstStyle, x: number, y: number, ground: number, n: number) => boolean;
+  /**
+   * Set by a painted land: the smooth light of a new level at a foot, its texture, its scale for one of `fx-glow`'s, its depth, and the share of its strength still laid (`weight`, 0 at night, when the
+   * pool lights the ground instead). No other moment has one: a finished quest and a safe place keep the stepped disc, which a painted land hides.
+   */
+  levelLight?: (x: number, foot: number) => LevelPicture | undefined;
+  /** Set by a painted land with the thrower: `n` rings of a kind on its water, smooth, for the layer's are squares of the 16 px grid. */
+  ringer?: (kind: WaterRing, x: number, y: number, n: number) => void;
   /** every moment played, oldest first, with the parts it could lay (for a test and the e2e); cleared with the layer */
   readonly played: { id: MomentId; at: number; parts: Part['fx'][] }[] = [];
 
@@ -163,7 +182,8 @@ export class EffectLayer {
   }
 
   /** The rings of `ring.ts` spreading on water from a spot (world units), drawn on the pixel grid, stepped by `update`. */
-  ring(x: number, y: number, now: number): void {
+  ring(x: number, y: number, now: number, kind: WaterRing = 'splash'): void {
+    if (this.ringer) return this.ringer(kind, x, y, kind === 'splash' ? 2 : 1);
     const g = this.scene.add.graphics().setPosition(x, y).setDepth(this.depths.water);
     const r = { g, born: now };
     this.rings.add(r);
@@ -178,15 +198,15 @@ export class EffectLayer {
     }
   }
 
-  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. */
-  light(x: number, y: number, scale = 2, key = 'fx-glow'): Phaser.GameObjects.Image | undefined {
+  /** The soft light on a thing just made or a body that rose: it rises, holds and fades within `SUCCESS_LIGHT_MS`, then is gone. `weight` is a share of its strength. */
+  light(x: number, y: number, scale = 2, key = 'fx-glow', weight = 1): Phaser.GameObjects.Image | undefined {
     if (!this.scene.textures.exists(key)) return undefined;
     const img = this.scene.add.image(x, y, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(this.depth).setAlpha(0).setScale(scale);
     this.scene.tweens.chain({
       targets: img,
       tweens: [
-        { alpha: SUCCESS_LIGHT.alpha, duration: SUCCESS_LIGHT.rise },
-        { alpha: SUCCESS_LIGHT.alpha, duration: SUCCESS_LIGHT.hold },
+        { alpha: SUCCESS_LIGHT.alpha * weight, duration: SUCCESS_LIGHT.rise },
+        { alpha: SUCCESS_LIGHT.alpha * weight, duration: SUCCESS_LIGHT.hold },
         { alpha: 0, duration: SUCCESS_LIGHT.fade },
       ],
       onComplete: () => img.destroy(),
@@ -236,18 +256,30 @@ export class EffectLayer {
   /** Lays a moment's parts on its spot and returns the ones it laid: a `ground` part on water, a flash with no body, a texture not made lay nothing. */
   moment(id: MomentId, spot: MomentSpot, now: number, motion: boolean): Part['fx'][] {
     const laid: Part['fx'][] = [];
+    // the row its bursts stand on, and what rises there: a level's light by day washes them out, so they lie over it and wear their look for it (painted-bursts.ts `litSpark`)
+    let row = spot.row ?? spot.y;
+    let overLight = false;
     for (const part of MOMENTS[id].parts) {
       // a burst and a ring are motion: with the motion group off only the light and the flash play
       if (!motion && (part.fx === 'burst' || part.fx === 'ground' || part.fx === 'ring')) continue;
       if (part.fx === 'burst') {
-        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, part.style, this.depth, (spot.row ?? spot.y) + 0.5)) laid.push('burst');
+        if (this.thrown(part.texture, spot.x, spot.y - part.up, part.n, overLight && part.style === 'rise' ? 'rise-lit' : part.style, this.depth, row + 0.5)) laid.push('burst');
       } else if (part.fx === 'ground') {
         if (spot.ground && this.thrown(spot.ground, spot.x, spot.y, part.n, part.style, this.depth, spot.y + 0.5)) laid.push('ground');
       } else if (part.fx === 'ring') {
         this.ring(spot.x, spot.y, now);
         laid.push('ring');
       } else if (part.fx === 'light') {
-        if (this.light(spot.x, spot.y - part.up, part.scale)) laid.push('light');
+        const own = id === 'level' ? this.levelLight?.(spot.x, spot.y) : undefined;
+        if (!own) {
+          if (this.light(spot.x, spot.y - part.up, part.scale)) laid.push('light');
+        } else if (own.weight <= 0 || this.light(spot.x, spot.y - part.up, part.scale * own.scale, own.key, own.weight)?.setDepth(own.depth)) {
+          laid.push('light');
+          if (own.weight >= DAY_WEIGHT) {
+            row = Math.max(row, own.depth);
+            overLight = true;
+          }
+        }
       } else if (spot.body) {
         this.flash(spot.body, part.ms, now);
         laid.push('flash');
@@ -279,6 +311,14 @@ export class EffectLayer {
         this.flashes.delete(f);
       } else this.follow(f, now);
     }
+  }
+
+  /**
+   * Lays every flash on its body again, once the update has placed everything and before the display list is sorted: a moment is played while the kernel's events are heard, and the body may be
+   * posed or moved after that in the same frame, where the copy of the bite that felled her stood beside her for one frame.
+   */
+  settle(now: number): void {
+    for (const f of this.flashes) this.follow(f, now);
   }
 
   /** How many one-shots are playing now (for a test). */

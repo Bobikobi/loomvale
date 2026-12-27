@@ -1,11 +1,12 @@
 /**
  * `tsx tools/src/site/scene.ts`, a step of `pnpm site`: draws the home page's living window from the core kit
  * (DECISIONS.md, 2026-10-10) into web/public/scene/, which git ignores. It writes the ground of the river
- * crossing as four frames side by side (water, banks and the swaying plants baked in, the way the game bakes its
- * ground frames) and copies, as they are, the sprites the stylesheet animates on top (web/src/styles/scene.css).
+ * crossing as four frames side by side (water, banks and plants baked in, the way the game bakes its
+ * ground frames) and the sprites the stylesheet animates on top (web/src/styles/scene.css). The window keeps the
+ * 16 px grid it was built on: a kit picture drawn at 64 px a tile is reduced to it, a 16 px one is taken as it is.
  * When the kit art changes, the window follows on the next build.
  */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { PNG } from 'pngjs';
 import { REPO_ROOT } from '../load';
@@ -15,7 +16,7 @@ const OUT = join(REPO_ROOT, 'web/public/scene');
 const T = 16;
 const FRAMES = 4;
 
-// 32 x 9 tiles. T forest, G grass, P path, S sand, W water, B bridge, X the broken plank (slot core/old-bridge).
+// 32 x 9 tiles. T forest, G grass, P path, S sand, W water, B bridge (slot core/old-bridge, whole from the start).
 // The path runs along row 5 and crosses the river (columns 15-17) on the bridge.
 const MAP = [
   'TTTTTTGGGGGGGGSWWWSGGGGGGGGGGTTT',
@@ -23,7 +24,7 @@ const MAP = [
   'TTGGGGGGGGGGGGSWWWSGGGGGGGGGGGGG',
   'GGGGGGGGGGGGGGSWWWSGGGGGGGGGGGGG',
   'GGGGGGGGGGGGGGSWWWSGGGGGGGGGGGGG',
-  'PPPPPPPPPPPPPPPBXBPPPPPPPPPPPPPP',
+  'PPPPPPPPPPPPPPPBBBPPPPPPPPPPPPPP',
   'GGGGGGGGGGGGGGSWWWSGGGGGGGGGGGGG',
   'GGGGGGGGGGGGGGSWWWSGGGGGGGGGGGGG',
   'GGGGGGGGGGGGGGSWWWSGGGGGGGGGGGGG',
@@ -47,10 +48,10 @@ const STAND: readonly [string, number, number, number, number][] = [
 ];
 // canopy crowns over the forest corners, in tiles
 const CANOPIES: readonly [number, number][] = [[0, 0], [2, 0], [4, 0], [0, 2], [29, 0]];
-// the sprites the stylesheet animates, copied as they are
+// the sprites the stylesheet animates
 const SPRITES = [
   'chars/player_left.png', 'chars/player_work_left.png', 'chars/player_idle_down.png', 'chars/elder_blink.png',
-  'props/campfire_lit.png', 'props/tree_oak.png', 'props/lantern_post.png', 'tiles/bridge.png',
+  'props/campfire_lit.png', 'props/tree_oak.png', 'props/stump.png', 'props/lantern_post.png',
 ];
 
 interface Img {
@@ -59,12 +60,38 @@ interface Img {
   data: Buffer;
 }
 
+const kit = JSON.parse(readFileSync(join(KIT, 'kit.json'), 'utf8')) as { kit: { sprites: Record<string, { file: string; density?: number }> } };
+/** Art pixels per pixel of the 16 px grid, by file: 4 for the kit's 64 px art. */
+const DENSITY = new Map(Object.values(kit.kit.sprites).map((s) => [s.file, s.density ?? 1]));
+
+/** The picture at one pixel for every n x n of its own: the mean colour of what is painted there, kept where half or more is. */
+function reduce(im: Img, n: number): Img {
+  if (n === 1) return im;
+  const out = blank(im.width / n, im.height / n);
+  for (let y = 0; y < out.height; y++) {
+    for (let x = 0; x < out.width; x++) {
+      const sum = [0, 0, 0, 0];
+      for (let i = 0; i < n * n; i++) {
+        const s = ((y * n + Math.floor(i / n)) * im.width + x * n + (i % n)) * 4;
+        const a = im.data[s + 3]!;
+        for (let c = 0; c < 3; c++) sum[c]! += im.data[s + c]! * a;
+        sum[3]! += a;
+      }
+      if (sum[3]! < (n * n * 255) / 2) continue;
+      const d = (y * out.width + x) * 4;
+      for (let c = 0; c < 3; c++) out.data[d + c] = Math.round(sum[c]! / sum[3]!);
+      out.data[d + 3] = 255;
+    }
+  }
+  return out;
+}
+
 const cache = new Map<string, Img>();
 function read(rel: string): Img {
   let im = cache.get(rel);
   if (!im) {
     const png = PNG.sync.read(readFileSync(join(KIT, rel)));
-    im = { width: png.width, height: png.height, data: png.data };
+    im = reduce({ width: png.width, height: png.height, data: png.data }, DENSITY.get(rel) ?? 1);
     cache.set(rel, im);
   }
   return im;
@@ -116,7 +143,7 @@ function seeded(seed: number): () => number {
 const tile = (name: string): Img => read(`tiles/${name}.png`);
 const prop = (name: string): Img => read(`props/${name}.png`);
 const at = (x: number, y: number): string | undefined => MAP[y]?.[x];
-const isWater = (c: string): boolean => 'WBX'.includes(c);
+const isWater = (c: string): boolean => 'WB'.includes(c);
 const SIDES: readonly [string, number, number][] = [['n', 0, -1], ['s', 0, 1], ['e', 1, 0], ['w', -1, 0]];
 
 function pick(c: string, v: number, f: number, x: number, y: number): Img | undefined {
@@ -127,8 +154,7 @@ function pick(c: string, v: number, f: number, x: number, y: number): Img | unde
   if (c === 'T') return tile(v < 0.5 ? 'forest' : v < 0.8 ? 'forest_1' : 'forest_2');
   if (c === 'P') return tile(v < 0.6 ? 'path' : v < 0.85 ? 'path_1' : 'path_2');
   if (c === 'S') return tile(v < 0.6 ? 'sand' : v < 0.85 ? 'sand_1' : 'sand_2');
-  if (c === 'W' || c === 'X') return frame(tile('water'), f + ((x + y) % 4), T);
-  if (c === 'B') return tile('bridge');
+  if (isWater(c)) return frame(tile('water'), f + ((x + y) % 4), T);
   return undefined;
 }
 
@@ -139,14 +165,6 @@ function edge(c: string, n: string, side: string): string | undefined {
   if (c === 'S' && isWater(n)) return `shore_${side}`;
   return undefined;
 }
-
-// the broken plank without the water baked into it, so the river runs under it
-const water = tile('water');
-const waterColours = new Set<number>();
-for (let i = 0; i < water.data.length; i += 4) if (water.data[i + 3]) waterColours.add(water.data.readUIntBE(i, 3));
-const plank = tile('bridge_broken');
-const broken: Img = { ...plank, data: Buffer.from(plank.data) };
-for (let i = 0; i < broken.data.length; i += 4) if (waterColours.has(broken.data.readUIntBE(i, 3))) broken.data[i + 3] = 0;
 
 const rnd = seeded(7);
 const variant = MAP.map((row) => [...row].map(() => rnd()));
@@ -160,7 +178,7 @@ for (let f = 0; f < FRAMES; f++) {
       const c = at(x, y)!;
       const t = pick(c, variant[y]![x]!, f, x, y);
       if (t) over(img, t, x * T, y * T);
-      if (c === 'X') over(img, broken, x * T, y * T);
+      if (c === 'B') over(img, tile('bridge'), x * T, y * T);
       for (const [side, dx, dy] of SIDES) {
         const n = at(x + dx, y + dy);
         const ref = n === undefined ? undefined : edge(c, n, side);
@@ -173,8 +191,9 @@ for (let f = 0; f < FRAMES; f++) {
   CANOPIES.forEach(([cx, cy], i) => over(img, prop(`canopy_${(i % 3) + 1}`), cx * T, cy * T - 6));
   for (const [name, tx, ty, fw, ox] of stand) {
     const sheet = prop(name);
-    const im = frame(sheet, sheet.width > fw ? Math.floor(f / 2) : 0, fw);
-    const x = fw <= 32 ? tx * T + Math.floor((T - fw) / 2) + ox : tx * T + ox;
+    const w = Math.min(fw, sheet.width);
+    const im = frame(sheet, sheet.width > w ? Math.floor(f / 2) : 0, w);
+    const x = w <= 32 ? tx * T + Math.floor((T - w) / 2) + ox : tx * T + ox;
     over(img, im, x, (ty + 1) * T - im.height);
   }
   over(strip, img, f * W * T, 0);
@@ -186,5 +205,10 @@ strip.data.copy(png.data);
 // the ground is opaque, and tiles repeat: RGB, no filter and the default deflate strategy write it smallest
 const bytes = PNG.sync.write(png, { colorType: 2, filterType: 0, deflateLevel: 9, deflateStrategy: 0 });
 writeFileSync(join(OUT, 'ground.png'), bytes);
-for (const rel of SPRITES) copyFileSync(join(KIT, rel), join(OUT, basename(rel)));
+for (const rel of SPRITES) {
+  const im = read(rel);
+  const out = new PNG({ width: im.width, height: im.height });
+  im.data.copy(out.data);
+  writeFileSync(join(OUT, basename(rel)), PNG.sync.write(out));
+}
 console.log(`scene: ground ${strip.width}x${strip.height} in ${FRAMES} frames (${bytes.length} bytes) and ${SPRITES.length} sprites in web/public/scene/`);

@@ -6,6 +6,7 @@ import { createGameApi, createPlayerRecord, createSignIn, discordProvider, googl
 import { countryLookup, type CountryLookup } from '../src/auth/country';
 import { ageGate, ageOn, consentAge, parseBirthDate, UNKNOWN_COUNTRY_AGE } from '../src/auth/age';
 import { takeOpening } from '../src/handover';
+import { MailRefused } from '../src/auth/mailer';
 import { LINK_SCRIPT } from '../src/auth/signin';
 import { pkceChallenge, tokenHash } from '../src/auth/tokens';
 import { loadBundle } from '../../tools/test/helpers/world.js';
@@ -65,6 +66,8 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
   google.clock = () => clock.now;
   const discord = new FakeDiscord();
   const outbox: Mail[] = [];
+  /** while on, no mail goes out */
+  const mailFault = { on: false, answered: true };
   // the redirect is built on the port, so the sign-in is made once the server listens
   const late: { signIn?: SignIn } = {};
   server = createGameApi({
@@ -81,7 +84,7 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
     bundle,
     // `ownKeys` leaves the key to the sign-in's own source, as the API runs it
     ...(options.ownKeys ? {} : { newSeed: () => SECRET_SEED }),
-    mailer: { name: 'test', send: (mail) => Promise.resolve(void outbox.push(mail)) },
+    mailer: { name: 'test', send: (mail) => (mailFault.on ? Promise.reject(mailFault.answered ? new MailRefused('the mail provider refused') : new Error('no answer in time')) : Promise.resolve(void outbox.push(mail))) },
     google: options.google === false ? undefined : googleProvider({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, fetch: google.fetch, timeoutMs: options.googleTimeoutMs }),
     discord: options.discord === false ? undefined : discordProvider({ clientId: DISCORD_CLIENT_ID, clientSecret: DISCORD_CLIENT_SECRET, fetch: discord.fetch, timeoutMs: options.discordTimeoutMs }),
     publicOrigin: base,
@@ -92,7 +95,7 @@ async function ready(options: { google?: boolean; discord?: boolean; discordTime
     now: () => clock.now,
   });
   // the browser stands on the game's page: its calls carry the game's origin, as a real one's do
-  return { clock, store, players, google, discord, outbox, base, signIn: late.signIn, browser: new Browser(base, APP) };
+  return { clock, store, players, google, discord, outbox, mailFault, base, signIn: late.signIn, browser: new Browser(base, APP) };
 }
 
 /** The game's address with what happened in the fragment, as the browser is sent back. */
@@ -399,6 +402,23 @@ describe('sign-in with Discord (gate 4)', () => {
     expect(stranger.jar.has('__Host-of_session')).toBe(false);
   });
 
+  test('a sign-in that races a close from another device makes no session on the closed account; the next one brings it back', async () => {
+    const w = await ready();
+    await googleSignIn(w);
+    await w.browser.request('/auth/signup', { method: 'POST', json: SIGNUP });
+    const accountId = [...w.store.accounts.keys()][0]!;
+    const create = w.store.createSession.bind(w.store);
+    w.store.createSession = async (...args) => {
+      await w.store.closeAccount(accountId, w.clock.now);
+      return create(...args);
+    };
+    const phone = { ...w, browser: new Browser(w.base, APP) };
+    expect(outcome(await googleSignIn(phone))).toBe('state');
+    expect(phone.browser.jar.has('__Host-of_session')).toBe(false);
+    w.store.createSession = create;
+    expect(outcome(await googleSignIn(phone))).toBe('restored');
+  });
+
   test('a proof of the address that joins an account with no weaker way in leaves its sessions alone', async () => {
     const w = await ready();
     await googleSignIn(w);
@@ -562,6 +582,33 @@ describe('sign-in by an email link (NEXT 18 e)', () => {
     await emailLink(w, 'someone@example.com');
   });
 
+  test('a mail that did not go out is not counted: when the provider is back the next request sends', async () => {
+    const w = await ready();
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ask = () => w.browser.request('/auth/email/start', { method: 'POST', json: { email: 'player@example.com' } });
+    w.mailFault.on = true;
+    for (let n = 0; n < 3; n++) expect((await ask()).status).toBe(500);
+    noise.mockRestore();
+    expect(w.store.links.size).toBe(0);
+    w.mailFault.on = false;
+    for (let n = 0; n < 4; n++) expect((await ask()).status).toBe(202);
+    expect(w.outbox).toHaveLength(3);
+  });
+
+  test('a mail provider that gave no answer may have sent the mail: its link stays good and is counted', async () => {
+    const w = await ready();
+    const noise = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ask = () => w.browser.request('/auth/email/start', { method: 'POST', json: { email: 'player@example.com' } });
+    w.mailFault.on = true;
+    w.mailFault.answered = false;
+    for (let n = 0; n < 3; n++) expect((await ask()).status).toBe(500);
+    noise.mockRestore();
+    expect(w.store.links.size).toBe(3);
+    w.mailFault.on = false;
+    expect((await ask()).status).toBe(202);
+    expect(w.outbox).toHaveLength(0);
+  });
+
   test('an address that already has an account signs in to it, whichever way it was proven first', async () => {
     const w = await ready();
     await googleSignIn(w);
@@ -576,7 +623,9 @@ describe('sign-in by an email link (NEXT 18 e)', () => {
 
   test('the request refuses a body with anything but the address, and an address that is not one', async () => {
     const w = await ready();
-    for (const json of [{ email: 'player@example.com', name: 'Tess' }, { email: 'not-an-address' }, { email: 42 }, {}]) {
+    for (const json of [{ email: 'player@example.com', name: 'Tess' }, { email: 'not-an-address' }, { email: 42 }, {},
+      // a NUL is no text the database holds, and a name beside an address reaches that address past its inbox's count
+      { email: 'pla\u0000yer@example.com' }, { email: 'x<player@example.com>' }, { email: 'x,player@example.com' }]) {
       const response = await w.browser.request('/auth/email/start', { method: 'POST', json });
       expect(response.status, JSON.stringify(json)).toBe(400);
     }
@@ -792,7 +841,8 @@ describe('the sign-up (NEXT 18 e; CR-49, CR-53)', () => {
     const unset = await ticket();
     expect((await signUp(unset, fifteen, 'IL')).status).toBe(403);
     // a value that is not one capital code (lower case, or two values joined) counts as no country
-    for (const value of ['il', 'IL, DE', 'ISR', '']) {
+    // and so does a code a proxy writes for an address it cannot place
+    for (const value of ['il', 'IL, DE', 'ISR', '', 'XX', 'ZZ', 'EU', 'AP']) {
       const w = await ticket({ countryHeader: 'x-country' });
       expect((await signUp(w, fifteen, value)).status, value).toBe(403);
     }
@@ -1038,6 +1088,17 @@ describe('the limits, the sweep and the retried sign-up (the 27.10 review)', () 
     expect((await start(w, 'p11@example.com', '198.51.100.2')).status).toBe(202);
     w.clock.now += 15 * 60 * 1000;
     expect((await start(w, 'p12@example.com', '203.0.113.7')).status).toBe(202);
+  });
+
+  test('the addresses of one IPv6 network count as one client; another network, and an IPv4 address, each on its own', async () => {
+    const w = await ready({ addressHeader: 'x-real-ip' });
+    const same = ['2001:db8:0:7::1', '2001:DB8:0:7::2', '2001:db8::7:0:0:0:3', '2001:0db8:0000:0007:1:2:3:4'];
+    for (let n = 0; n < 10; n++) expect((await start(w, `p${n}@example.com`, same[n % same.length])).status).toBe(202);
+    expect((await start(w, 'p10@example.com', '2001:db8:0:7:ffff::9')).status).toBe(429);
+    expect((await start(w, 'p11@example.com', '2001:db8:0:8::1')).status).toBe(202);
+    for (let n = 0; n < 10; n++) expect((await start(w, `q${n}@example.com`, n % 2 ? '192.0.2.7' : '::ffff:192.0.2.7')).status).toBe(202);
+    expect((await start(w, 'q10@example.com', '192.0.2.7')).status).toBe(429);
+    expect((await start(w, 'q11@example.com', '192.0.2.8')).status).toBe(202);
   });
 
   test('without the proxy\'s header named, an address header the client writes is not read', async () => {

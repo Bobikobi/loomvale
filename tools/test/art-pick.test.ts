@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 
 import { afterAll, describe, expect, test } from 'vitest';
 
+import { readPicks } from '../src/kit/picks.js';
 import { DraftIndex } from '../src/art/drafts.js';
 import { galleryCards, galleryHtml } from '../src/art/gallery.js';
 import { applyPicks, parsePicksFile, pickCli, planPicks } from '../src/art/pick.js';
@@ -78,7 +79,10 @@ describe('art:pick', () => {
     expect(kit.kit.sprites['tiles/snow']).toMatchObject({ file: 'tiles/snow.png', w: 64, h: 64, density: 4, ramps: ['grey'], source: { spec: 'tools/kit-gen/pools/ground.json', manifest: 'tools/kit-gen/rich-wave.manifest.jsonl:2' } });
     const lines = readFileSync(join(dir, 'tools/kit-gen/rich-wave.manifest.jsonl'), 'utf8').trim().split('\n');
     expect(lines).toHaveLength(2);
-    expect(JSON.parse(lines[1] ?? '')).toMatchObject({ sprite: 'tiles/snow', draft: ID(1), picked_by: 'elad', seed: 7 });
+    expect(JSON.parse(lines[1] ?? '')).toMatchObject({ sprite: 'tiles/snow', draft: ID(1), picked_by: 'elad' });
+    // how it was drawn is in the job files, and kit:gen finds it there
+    expect(lines[1]).not.toContain('"seed"');
+    expect(readPicks(join(dir, 'tools/kit-gen/rich-wave.manifest.jsonl'), dir)[1]?.seed).toBe(7);
     const drafts = DraftIndex.open(join(dir, 'tools/kit-gen/drafts.jsonl')).drafts;
     expect(drafts.get(ID(1))?.review).toBe('keep');
     expect(drafts.get(ID(2))).toMatchObject({ review: 'rework', review_note: 'less blue' });

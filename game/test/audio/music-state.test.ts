@@ -9,6 +9,8 @@ import { DEFAULT_SOURCE, MUSIC_PREF_NAME, readSource, writeSource } from '../../
 import {
   COMBAT_IN_MS,
   CROSSFADE_MS,
+  HOLD_MS,
+  MusicHold,
   SONG_OF,
   crossfadeMs,
   musicState,
@@ -83,6 +85,43 @@ describe('the crossfade', () => {
   });
 });
 
+describe('the hold before a change', () => {
+  const started = () => {
+    const hold = new MusicHold();
+    expect(hold.take('routine', 0)).toEqual({ from: undefined, to: 'routine' });
+    return hold;
+  };
+
+  test('a signal that goes on and off within a second changes nothing, however often', () => {
+    const hold = started();
+    for (let ms = 100; ms < 6_000; ms += 100) {
+      expect(hold.take(Math.floor(ms / 900) % 2 ? 'night' : 'routine', ms)).toBeUndefined();
+    }
+  });
+
+  test('a signal that stays changes the music after a second, once', () => {
+    const hold = started();
+    expect(hold.take('combat', 5_000)).toBeUndefined();
+    expect(hold.take('combat', 5_000 + HOLD_MS - 1)).toBeUndefined();
+    expect(hold.take('combat', 5_000 + HOLD_MS)).toEqual({ from: 'routine', to: 'combat' });
+    expect(hold.take('combat', 9_000)).toBeUndefined();
+  });
+
+  test('two states taking turns do not hold the old piece: the latest is taken after the second', () => {
+    const hold = started();
+    hold.take('combat', 1_000);
+    expect(hold.take('near-death', 1_500)).toBeUndefined();
+    expect(hold.take('combat', 1_900)).toBeUndefined();
+    expect(hold.take('near-death', 2_000)).toEqual({ from: 'routine', to: 'near-death' });
+  });
+
+  test('a new session takes its first state at once', () => {
+    const hold = started();
+    hold.reset();
+    expect(hold.take('night', 10)).toEqual({ from: undefined, to: 'night' });
+  });
+});
+
 describe('the signals of the game', () => {
   let b: Bundle;
   let s: State;
@@ -115,6 +154,11 @@ describe('the signals of the game', () => {
     });
     expect(musicState(signalsOf(b, chased, true))).toBe('combat');
     expect(musicState(signalsOf(b, s, true))).toBe('night');
+  });
+
+  test('the valley\'s fight is a fight, also before the wolf has seen the player', () => {
+    expect(s.player.chase).toBeNull();
+    expect(musicState(signalsOf(b, s, true, true))).toBe('combat');
   });
 
   test('a save that carries no chase at all is no fight', () => {

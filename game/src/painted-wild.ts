@@ -53,6 +53,16 @@ function isWet(water: DrawnWater, px: number, py: number, w: number, h: number):
   return true;
 }
 
+/** How far past its muzzle a drinking animal's water may begin, scene px: it stands in the middle of a bank tile, its muzzle a little short of the tile's edge. */
+export const MUZZLE_REACH = 10;
+
+/** The first drawn water at a muzzle (scene px) or just past it the way it faces (`toward` +1 or -1); undefined when it is not at the water's edge. */
+export function waterAtMuzzle(water: DrawnWater | undefined, px: number, py: number, toward: number): [number, number] | undefined {
+  if (!water) return undefined;
+  for (let d = 0; d <= MUZZLE_REACH; d++) if (isWet(water, px + d * toward, py, 1, 1)) return [px + d * toward, py];
+  return undefined;
+}
+
 /** The room the two fish of a fishing spot circle in, to each side of its middle, scene px: their loop (fishing.ts silhouettes, 6 by 2.7 world px) and half a drawn trout. */
 export const FISH_ROOM = { x: 38, y: 25 } as const;
 /** How far from its tile's middle a fishing spot's fish and float may be drawn, scene px: a tile and three quarters (the river is narrow at its north end, where only its middle has the room). */
@@ -94,6 +104,47 @@ export function dryTiles(water: DrawnWater | undefined, tile: number, x0: number
       const open = wet(px + tile / 2 - SWIM_BODY.half, py, SWIM_BODY.half * 2, tile) && wet(px, py + tile - SWIM_BODY.length, tile, SWIM_BODY.length);
       if (!open) out.push(y * width + x);
     }
+  }
+  return out;
+}
+
+/** A tree of the land an animal shelters at from the rain, in scene px: the land's own tile, the point a deer or a hare stands at before the trunk, the middle of its leaves and the row it is drawn by. */
+export interface ShelterTree {
+  cell: readonly [number, number];
+  stand: readonly [number, number];
+  crown: readonly [number, number];
+  foot: number;
+  /** the drawn piece it is, for whoever reads the file */
+  piece: string;
+}
+
+/** The land's file of them (`game/painted/<scene>.shelter.json`, written by `pnpm painted:shelter` from the shapes of its drawing). */
+export interface ShelterFile {
+  format: 1;
+  scene: string;
+  from: Record<string, string>;
+  trees: ShelterTree[];
+}
+
+/** A tree over a tile, in map tiles: the middle of the crown a bird goes up into, the row the tree's foot stands on (its own depth), and how far from the tile's own point an animal stands under it. */
+export interface Crown {
+  x: number;
+  y: number;
+  foot: number;
+  lean?: readonly [number, number];
+}
+
+/** The trees of a land's shelter file by their map tile (y * width + x), the scene lying at (x0, y0); none for a land without the file or with another's: its animals live in the rain as on a dry day. */
+export function crownTiles(data: unknown, sceneId: string, cell: number, x0: number, y0: number, width: number): Map<number, Crown> {
+  const file = data as Partial<ShelterFile> | undefined;
+  const out = new Map<number, Crown>();
+  if (file?.format !== 1 || file.scene !== sceneId || !Array.isArray(file.trees)) return out;
+  for (const t of file.trees) {
+    const [cx, cy] = t.cell;
+    out.set((cy + y0) * width + cx + x0, {
+      x: x0 + t.crown[0] / cell, y: y0 + t.crown[1] / cell, foot: y0 + t.foot / cell,
+      lean: [t.stand[0] / cell - cx - 0.5, t.stand[1] / cell - cy - 1],
+    });
   }
   return out;
 }

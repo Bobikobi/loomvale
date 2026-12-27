@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { dateScript } from './fixed-date';
 
 const CHROME_NAMES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
 
@@ -159,7 +160,8 @@ export class Browser {
     readonly port: number,
   ) {}
 
-  static async launch(): Promise<Browser> {
+  /** `extra`: flags of one script's own, like a browser with WebGL off. */
+  static async launch(extra: readonly string[] = []): Promise<Browser> {
     const draw = drawFlags(process.env);
     const profile = mkdtempSync(join(tmpdir(), 'loomvale-e2e-'));
     const args = [
@@ -172,6 +174,7 @@ export class Browser {
       // the JS heap read exact, not rounded: the recorders count the bytes a frame allocates from it
       '--enable-precise-memory-info',
       ...draw,
+      ...extra,
       // E2E_UNCAPPED=1: no vsync and no frame-rate limit, so a frame's interval is its own work and not a step of the 60 Hz clock (a rig that sets it reads intervals below 16.7 ms)
       ...(process.env.E2E_UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
       'about:blank',
@@ -327,6 +330,7 @@ export class Page {
       mobile: viewport.mobile,
     });
     if (viewport.mobile) await this.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await this.send('Page.addScriptToEvaluateOnNewDocument', { source: dateScript() });
     if (WARP > 1) await this.send('Page.addScriptToEvaluateOnNewDocument', { source: WARP_CLOCK });
     // E2E_CPU_SLOWDOWN=4 makes a fast machine render as slowly as CI does
     const slowdown = Number(process.env.E2E_CPU_SLOWDOWN ?? 1);

@@ -46,6 +46,10 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/dead_tree': { m: 7, art: 95, pick: '2026-11-30', source: `a dead standing tree; ${TWIN}` },
   'props/young_tree': { m: 2.3, art: 67, source: 'a young tree a few years old' },
   'props/sapling': { m: 1.9, art: 55, source: "a sapling at a person's height" },
+  // the pine's stages for the felling: the painting's grown dark pine stands 59 art px, and each stage is smaller than the next (the look lead, 24.12: a young one 0.65 to 0.7 of the grown)
+  'props/young_pine': { m: 1.4, art: 40, source: 'a young pine at the chest' },
+  'props/pine_sapling': { m: 0.9, art: 25, source: 'a pine a few years old, at the hip' },
+  'props/pine_stump': { m: 0.5, art: 14, source: 'a slim pine cut at the knee' },
   // built and raised things
   'props/town_fire_low_cold': { m: 1.85, art: 52.8, pick: '2026-12-21', source: "the town's fire basket on its legs; the owner's still of 21.12" },
   'props/town_fire_low_base': { m: 1.83, art: 52.4, pick: '2026-12-21', source: 'the same basket with its coals, at the same factor' },
@@ -63,8 +67,8 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   // bushes: the fruiting bush stands at the height of its emptied twin (the owner, 06.12: "the round bush with the red fruit is too big")
   'props/bush_berry': { m: 1.2, art: 36, pick: '2026-12-06', source: 'a berry bush at the waist' },
   'props/bush_empty': { m: 1.2, art: 36, pick: '2026-12-06', source: 'the berry bush, picked' },
-  'props/fig_bush': { m: 1.8, art: 50, source: "a fig grown as a bush, a person's height" },
-  'props/fig_bush_empty': { m: 1.8, art: 50, source: 'the fig bush, picked' },
+  'props/fig_tree': { m: 2.8, art: 80, source: 'a fig kept low for picking, its crown over a head (1 sheet px = 1 art px)' },
+  'props/fig_tree_empty': { m: 2.8, art: 80, source: 'the fig tree, picked' },
   // rocks and heaps
   'props/rock_mossy': { m: 1.1, art: 32, source: 'a boulder at the waist' },
   'props/rock_small': { m: 1, art: 30, source: 'a low boulder' },
@@ -81,7 +85,7 @@ export const OBJECT_SIZES: Readonly<Record<string, ObjectSize>> = {
   'props/campfire_lit': { m: 0.9, art: 25, flat: { m: 1.8, art: 51 }, source: 'a ring of stones 1.8 m across with its wood and flame, as wide as the painted ring' },
   'props/campfire_unlit': { m: 0.7, art: 19, flat: { m: 1.8, art: 51 }, source: 'the same ring with no flame: as wide as the burning one' },
   'props/dig_spot': { m: 0.3, art: 11, source: 'a low mound of turned earth' },
-  'props/hazard_pit': { m: 1.4, art: 40, source: 'a pit a person falls into, the depth of its mouth as seen from above' },
+  'props/hazard_pit': { m: 0.8, art: 23, flat: { m: 1.4, art: 45 }, source: 'a pit a person falls into, its mouth 1.4 m across' },
   // plants
   'props/reeds': { m: 1.8, art: 51, source: 'common reed at the water, a little over a person' },
   'props/grass_tall': { m: 1, art: 31, source: 'meadow grass at the waist' },
@@ -111,14 +115,17 @@ export const TOWN_PEOPLE: Readonly<Record<(typeof TOWN_PERSON_HANDLES)[number], 
   maru: { height: townPerson(46), rows: 65 },
   wenna: { height: 47, rows: 65 },
   ketil: { height: 50, rows: 65 },
-  pell: { height: townPerson(50), rows: 66 },
+  pell: { height: townPerson(50), rows: 96 },
 };
+
+/** A sheet still cut at other rows than its person's idle, by its path: Pell's walk keeps the first cut (66 rows) until the walks are drawn again. */
+const OWN_ROWS: Readonly<Record<string, number>> = { 'chars/pell_walk_left': 66 };
 
 /** Art px a sheet px of a town person's own sheet stands at, or undefined for any other path. */
 export function townPersonFactor(path: string): number | undefined {
   const who = /^chars\/([a-z]+)_/.exec(path)?.[1];
   const row = who === undefined ? undefined : (TOWN_PEOPLE as Readonly<Record<string, { height: number; rows: number } | undefined>>)[who];
-  return row === undefined ? undefined : row.height / row.rows;
+  return row === undefined ? undefined : row.height / (OWN_ROWS[path] ?? row.rows);
 }
 
 /**

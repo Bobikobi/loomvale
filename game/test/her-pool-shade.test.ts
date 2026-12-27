@@ -150,6 +150,33 @@ describe('each shadow names the light that casts it', () => {
   });
 });
 
+describe('a footprint is no larger than what stands on it', () => {
+  const fire = [{ x: 0, y: 0, radius: 400, strength: 1, kind: 'fire' as const }];
+  test('a bush of 8 art px stands on 8 rows, a wide thing on the whole depth', () => {
+    expect(herSuns(60, 0, fire, 1, 2, 8)[0]!.thick).toBe(8);
+    expect(herSuns(60, 0, fire, 1, 2, 60)[0]!.thick).toBe(HER_SHADOW.depth);
+    expect(herSuns(60, 0, fire, 1)[0]!.thick).toBe(HER_SHADOW.depth);
+  });
+  test('only the torch in her own hand casts from her heels', () => {
+    const torch = [{ x: 3, y: 0, radius: 400, strength: 1, kind: 'torch' as const, held: true }];
+    expect(herSuns(0, 0, torch, 1)[0]!.heel).toBe(true);
+    expect(herSuns(60, 0, fire, 1)[0]!.heel).toBeUndefined();
+  });
+  test('that shadow ends at the soles, with narrower ends than its middle', () => {
+    const w = 12;
+    const h = 30;
+    const r = { x: 100, y: 50, w, h, count: w * h, lying: false };
+    const mask = new Uint8Array(w * h).fill(1);
+    const block = herShade(r, leftSun(), mask)!;
+    const sh = herShade(r, { ...leftSun(), heel: true }, mask)!;
+    expect(block.y + block.h - 1).toBeGreaterThan(r.y + h - 1);
+    expect(sh.y + sh.h - 1).toBeLessThanOrEqual(r.y + h - 1);
+    const wide = (j: number): number => sh.s.subarray(j * sh.w, (j + 1) * sh.w).filter((v) => v > 0).length;
+    expect(wide(sh.h - 1)).toBeLessThan(wide(sh.h >> 1));
+    expect(wide(0)).toBeLessThan(wide(sh.h >> 1));
+  });
+});
+
 describe('a body standing in her shadow takes it, a body in front of it keeps its own light', () => {
   // her shade of light 1: land rows 100..109, columns 200..219, the whole share
   const shade: HerShade = { x: 200, y: 100, w: 20, h: 10, s: new Uint8Array(200).fill(SHARE_STEPS) };
@@ -164,6 +191,34 @@ describe('a body standing in her shadow takes it, a body in front of it keeps it
   test('its feet in front of the shadow (nearer the viewer): it keeps its own light', () => {
     expect(bodyKeep(piece(114), 2, [{ li: 1, sh: shade }])).toBeUndefined();
     expect(standsIn(piece(114), shade)).toBe(false);
+  });
+  // an oak's shade behind a figure: whole down to row 105, its soft margin to row 109
+  const oak: HerShade = { ...shade, s: new Uint8Array(200).fill(SHARE_STEPS, 0, 120) };
+  // a deep one, rows 100..179
+  const deep: HerShade = { ...shade, h: 80, s: new Uint8Array(1600).fill(SHARE_STEPS) };
+  const figure = (foot: number, sole: number) => ({ ...piece(foot), sole });
+  const kept = (foot: number, sh: HerShade): number => bodyKeep(figure(foot, 0), 2, [{ li: 1, sh }])?.[1] ?? 1;
+  test('a figure takes no shade by its rectangle alone: about its soles there must be a share', () => {
+    expect(standsIn(piece(107), oak)).toBe(true);
+    expect(standsIn(figure(107, 11), oak)).toBe(false);
+    expect(bodyKeep(figure(107, 11), 2, [{ li: 1, sh: oak }])).toBeUndefined();
+  });
+  test('a figure whose soles are in a shade takes one share on its whole body, no line across it', () => {
+    // its rows 104..107 lie over the shade and under its last whole row
+    const keep = bodyKeep(figure(101, 3), 2, [{ li: 1, sh: oak }])!;
+    expect(new Set(keep.filter((_, i) => i % 2 === 1)).size).toBe(1);
+    expect(keep[1]).toBeLessThan(1);
+    expect([...new Set(keep.filter((_, i) => i % 2 === 0))]).toEqual([1]);
+  });
+  test('half of its feet in the shade is half the share', () => {
+    expect(kept(140, deep)).toBe(0);
+    expect(kept(140, { ...deep, x: 207 })).toBe(0.5);
+  });
+  test('a walk over a hard edge darkens it bit by bit: no more than 0.15 of the light in a picture (3 art px)', () => {
+    let most = 0;
+    for (let foot = 80; foot < 200; foot++) most = Math.max(most, Math.abs(kept(foot + 3, deep) - kept(foot, deep)));
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(0.15);
   });
   test('the light it keeps is taken after the turn: the other lights are not raised to make up for it', () => {
     const levels = new Float32Array([0.5, 0.8]);

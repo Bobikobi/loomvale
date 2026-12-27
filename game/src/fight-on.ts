@@ -8,12 +8,12 @@
  * fight changes (her health, a drop, `player.fight`) is saved or sent: the server never sees it. The wolf is mirrored by tile from the
  * hazard's own round, so the hazard keeps steering it. The hazard's own bite stays on exactly as today, so her health, falls and saves are
  * unchanged (DECISIONS 2026-12-15): the fight adds only her strikes at the wolf (its health, the bar, the flash, the hit-stop, the words).
- * The wolf's own fight attacks fall on the private copy, which is topped up each pulse, and are never applied or shown, so no bite lands twice.
+ * The wolf's own fight attacks pass her by on the private copy (she is held in the kernel's mercy), so no bite lands twice and none takes her blow away.
  * No Phaser: the scene feeds a frame and draws the events it gets back.
  */
 import {
   type Bundle, type FightInput, type FightWorld, type FightWorldEvent, type PublicState, type Tile,
-  fightCreature, fightPlayer, fightTick, hazardsOf, hpCap, predatorAt, windowOpen,
+  fightCreature, fightPlayer, fightTick, hazardsOf, predatorAt, windowOpen,
 } from '@game/kernel';
 
 /** The account id the one local player fights under. */
@@ -21,6 +21,9 @@ export const FIGHT_PLAYER = 'account/local';
 
 /** The most pulses one frame catches up, so a long stall does not replay a whole fight. */
 const CATCH_UP = 8;
+
+/** How long after the player's own strike the fight still counts as theirs (`attacking`), in game ms. */
+export const STRUCK_MS = 5_000;
 
 /** What the screen gets of a fight: her strikes at the wolf, the wolf's fall and the engagement. The wolf's attacks on the private copy are dropped. */
 function shown(e: FightWorldEvent): boolean {
@@ -33,6 +36,7 @@ export class FightOn {
   /** the state and clock of the last frame: a strike pressed beside a wolf that has not seen her starts the fight from these */
   private last: { pub: PublicState; ms: number } | undefined;
   private pulse = -1;
+  private struckAt: number | undefined;
   private pending: FightInput[] = [];
   /** wolves that fell in this session: their hazards are shut on this copy, so none hunts from where it fell */
   readonly fallen = new Set<string>();
@@ -51,6 +55,15 @@ export class FightOn {
   /** The foe the local player fights now, for the bar's refresh. */
   get foe(): string | undefined {
     return this.world?.players[FIGHT_PLAYER]?.state.player.fight?.foe;
+  }
+
+  /**
+   * Whether the player is striking at a foe: engaged, and their own strike is fresh. For what the wolf's hunt (`player.chase`) does not say: a swing
+   * at a wolf that has not seen them. The copy's engagement alone is no danger: it is taken by distance, and it does not see a fire or a camp made
+   * since the fight began.
+   */
+  attacking(ms: number): boolean {
+    return this.foe !== undefined && this.struckAt !== undefined && ms - this.struckAt < STRUCK_MS;
   }
 
   /** Whether a fight world is held now (a wolf awake within its reach of her). */
@@ -78,6 +91,7 @@ export class FightOn {
     // a wolf that has not seen her is no fight until she swings at it
     if (!this.world) this.begin(pub, wolf.id, wolf.at, ms);
     this.pending.push({ player: FIGHT_PLAYER, v: 'attack', dir: facing, tick: this.pulse + 1 });
+    this.struckAt = ms;
     return true;
   }
 
@@ -97,19 +111,23 @@ export class FightOn {
       if (!wolf || Math.max(Math.abs(wolf.at[0] - at[0]), Math.abs(wolf.at[1] - at[1])) > b.params.combat.engage_tiles) return [];
       this.begin(pub, wolf.id, wolf.at, ms);
     }
-    const w = this.world!;
     const pulse = Math.floor(ms / b.params.wild.tick_ms);
     const out: FightWorldEvent[] = [];
     const from = Math.max(this.pulse + 1, pulse - CATCH_UP + 1);
     for (let t = from; t <= pulse; t++) {
+      // each pulse goes on from the one before it: from the frame's first world, a press taken by an earlier pulse would be forgotten
+      const w = this.world!;
       this.mirror(w, pub, ms);
+      // the wolf's bite is the hazard's, not the fight's: landing on the copy it would stagger her, and the blow under way would be lost unseen
+      const own = w.players[FIGHT_PLAYER];
+      if (own) own.cooldowns.mercy = t + 1;
       const inputs = this.pending.filter((i) => i.tick <= t);
       this.pending = this.pending.filter((i) => i.tick > t);
       const r = fightTick(b, w, inputs, t);
       this.world = r.world;
-      // her private copy never goes down: the wolf's bite is the hazard's, not the fight's
+      // what is left to stagger her is her own breath running out, which the screen does not show either: cleared, so it holds no press once her breath is back
       const me = r.world.players[FIGHT_PLAYER];
-      if (me) { me.state.player.hp = hpCap(b, me.state); me.stagger = 0; }
+      if (me) me.stagger = 0;
       for (const [id, f] of Object.entries(r.world.creatures)) this.health.set(id, f.health);
       for (const e of r.events) {
         if (e.e === 'foe_fall') this.fell(e.foe);
@@ -180,6 +198,7 @@ export class FightOn {
     this.fallen.clear();
     this.health.clear();
     this.world = undefined;
+    this.struckAt = undefined;
     this.pending = [];
   }
 
@@ -194,6 +213,7 @@ export class FightOn {
     const far = !wolf || Math.max(Math.abs(wolf.at[0] - pub.player.at[0]), Math.abs(wolf.at[1] - pub.player.at[1])) > b.params.combat.leash_tiles;
     if (far || (over && Object.values(w.creatures).every((f) => f.health === 0))) {
       this.world = undefined;
+      this.struckAt = undefined;
       this.pending = [];
       return;
     }

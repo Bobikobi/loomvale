@@ -1,7 +1,7 @@
 /**
  * A night in a character's bed (`home.bed`, the cellar Maru gives, DECISIONS 2026-12-21; G16, G32): lying down is the `sleep` action, taken from the step of
  * the home's door while the key is held, from 19:00 to dawn. The night is the sleeper's own: the step touches their health, their busy time and their hunt
- * clock, and nothing shared, so a second player in the valley loses no time when the first one sleeps. The bundle gets a test bed; no content file holds one yet.
+ * clock, and nothing shared, so a second player in the valley loses no time when the first one sleeps. The bundle gets a test bed too (Maru's own house holds one since PR 3b).
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
@@ -76,7 +76,10 @@ describe('lying down in a home bed', () => {
   });
 
   test('a house with no bed, and a place that is none, give none', () => {
-    const core = loadBundle();
+    const real = loadBundle();
+    const elder = real.npcs[ELDER]!;
+    const { bed: _bed, ...home } = elder.home!;
+    const core = { ...real, npcs: { ...real.npcs, [ELDER]: { ...elder, home } } };
     const s = ready();
     expect(error(step(core, s, { t: 'sleep', place: ELDER, at: stepTile }, at(21)))).toBe('There is no bed here.');
     expect(error(lie(s, at(21), 'core/trader'))).toBe('There is no bed here.');

@@ -6,9 +6,9 @@ import { isSignupName, openingReason, takeOpening } from '../handover';
 
 import { ageGate, parseBirthDate } from './age';
 import { AGE_COOKIE, clearCookie, cookie, FLOW_COOKIE, readCookie, SESSION_COOKIE, SIGNUP_COOKIE } from './cookies';
-import type { CountryLookup } from './country';
-import { inboxOf, RateLimit } from './limits';
-import type { Mailer } from './mailer';
+import { NOT_A_PLACE, type CountryLookup } from './country';
+import { clientOf, inboxOf, RateLimit } from './limits';
+import { MailRefused, type Mailer } from './mailer';
 import { PROVES_ADDRESS, SignInRefusal, WEAKER_WAYS, type OAuthProvider, type ProvenIdentity, type ProviderId } from './provider';
 import { CLOSED_ACCOUNT_GRACE_MS, type AuthStore } from './store';
 import { isToken, newToken, pkceChallenge, sameSecret, tokenHash } from './tokens';
@@ -34,7 +34,8 @@ export const SWEEP_EVERY_MS = MINUTE;
 const BODY_LIMIT = 4 * 1024;
 /** the sign-up carries the opening the phone played: up to 2000 steps and the state they end on (NEXT 18 d) */
 const SIGNUP_BODY_LIMIT = 512 * 1024;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** no space, no control character and none of the marks a mail header gives a meaning (RFC 5322 `specials`): `x<tess@site>` is a name beside an address */
+const EMAIL = /^[^\s@\p{Cc}<>()[\]\\,;:"]+@[^\s@\p{Cc}<>()[\]\\,;:"]+\.[^\s@\p{Cc}<>()[\]\\,;:"]+$/u;
 const COUNTRY = /^[A-Z]{2}$/;
 
 export interface SignInOptions {
@@ -215,6 +216,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     if (isToken(previous)) await store.revokeSession(tokenHash(previous), at);
     const token = newToken();
     if (!(await store.createSession(tokenHash(token), accountId, at, at + SESSION_TTL_MS, via))) {
+      // closed from another device between the look at the account and here: signing in again brings it back, and says so
+      if (await store.isClosed(accountId)) throw new SignInRefusal('That sign-in is no longer open. Start again.', 'state');
       throw new SignInRefusal('That address already has an account. Sign in the way you made it.', 'email-taken', 409);
     }
     return cookie(SESSION_COOKIE, token, SESSION_TTL_MS / 1000);
@@ -293,19 +296,30 @@ export function createSignIn(options: SignInOptions): SignIn {
     const email = normalEmail(body.email);
     const at = now();
     // a client asking for many links is told to wait: that says nothing about any address
-    if (!emailStartsByClient.take(clientAddress(request), at)) throw slowDown();
+    if (!emailStartsByClient.take(clientOf(clientAddress(request)), at)) throw slowDown();
     // the answer is the same whether a link went out, was held back, or the address has no account,
     // so the endpoint tells no one which addresses play here; the links counted are the ones still alive
     const send = linksByInbox.take(inboxOf(email), at) && (await store.countEmailLinks(email, at - LINK_TTL_MS + 1)) < LINKS_PER_ADDRESS;
     if (send) {
       const token = newToken();
       await store.saveEmailLink({ tokenHash: tokenHash(token), email, createdAt: at, expiresAt: at + LINK_TTL_MS });
-      await mailer.send({
+      const mail = {
         to: email,
         subject: 'Your Loomvale sign-in link',
         // the token after `#`: a browser never sends the fragment, so no server or proxy log ever holds it
         text: `Open this link to sign in to Loomvale. It works once, for ${LINK_TTL_MS / MINUTE} minutes:\n${options.publicOrigin}/auth/email/link#token=${token}\n\nIf you did not ask for it, ignore this message.`,
-      });
+      };
+      try {
+        await mailer.send(mail);
+      } catch (error) {
+        // no mail went out, so none is counted: else three failures answer "sent" for the rest of a link's life with nothing sent.
+        // With no answer the mail may still arrive: its link stays good, and counted
+        if (error instanceof MailRefused) {
+          linksByInbox.giveBack(inboxOf(email), at);
+          await store.dropEmailLink(tokenHash(token));
+        }
+        throw error;
+      }
     }
     sendJson(response, 202, { sent: true });
   }
@@ -395,7 +409,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   function countryOf(request: IncomingMessage): string | undefined {
     if (options.countryHeader) {
       const value = request.headers[options.countryHeader];
-      if (typeof value === 'string' && COUNTRY.test(value)) return value;
+      if (typeof value === 'string' && COUNTRY.test(value) && !NOT_A_PLACE.has(value)) return value;
     }
     return options.countryLookup?.(clientAddress(request));
   }
@@ -498,7 +512,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     const closed: Route = () => Promise.reject(new SignInRefusal(`Sign-in with ${provider === 'google' ? 'Google' : 'Discord'} is not open yet.`, 'not-open', 501));
     // every start writes a flow row, so one client address starts only so many (finding 6 of the 27.10 review)
     const start: Route = async (request, response, url) => {
-      if (!oauthStartsByClient.take(clientAddress(request), now())) throw slowDown();
+      if (!oauthStartsByClient.take(clientOf(clientAddress(request)), now())) throw slowDown();
       await (open ? oauthStart(response, open) : closed(request, response, url));
     };
     if (!open) return { start, callback: closed };
