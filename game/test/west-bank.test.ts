@@ -1,7 +1,7 @@
 /**
  * The earth bank of the west meadow is drawn on a slant, and the map's two heights meet on the tiles' edges: from below she stopped in the grass, up to 60 art px short of the bank.
- * The tiles with ground of both heights are named `cut` in `body-ground.json`, and the plate's face feet along the bank hold her. Held here: she reaches the bank from below and from
- * above, and it is crossed by the stairs alone.
+ * The tiles with ground of both heights are named `cut` in `body-ground.json`, and a drawn line through the plate's face feet along the bank holds her. Held here: she reaches the bank
+ * from below and from above, and it is crossed by the stairs alone.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -34,6 +34,8 @@ const SEEN = 16;
 const SOLES = 12;
 
 let discs: Disc[];
+/** the lips of the stone faces the plate itself has along the bank: what her soles are measured to, apart from the line that stops her */
+let faces: Disc[];
 let ground: ReturnType<typeof bodyGroundOf>;
 let firstMs = 0;
 beforeAll(() => {
@@ -42,22 +44,29 @@ beforeAll(() => {
   firstMs = performance.now() - t;
   const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
   discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(read<BlocksFile>('painted', 'valley-v1.blocks.json'), state.player.restored)!, [scene, () => scene.feet]);
+  faces = landDiscs(1, 1 + PAINTED_TOP_ROWS)(undefined, [scene, () => scene.feet.filter(([, , r]) => r < 1)]);
 });
 
 const openOf = (g: ReturnType<typeof bodyGroundOf>): Open => (x, y, from) => g.open(land, x, y, from);
 const free = (open: Open, x: number, y: number): boolean => boxFree(x, y, open, discs.filter((d) => Math.abs(d.x - x) < 64 && Math.abs(d.y - y) < 64));
 const middle = (tx: number, ty: number): [number, number] => [tx * 64 + 32, ty * 64 + 32];
 
-/** The tiles her body point comes to from the middle of `start`, in steps of 4 art px, with the stairs walled off. */
+/** the drawn gap of the bank, where the stairs go up (scene px, as the two lines end) */
+const GAP = { low: [249, 211], high: [313, 168] } as const;
+
+/** The tiles her body point comes to from the middle of `start`, in steps of 4 art px, with the stairs and the drawn gap walled off. */
 function reach(start: readonly [number, number]): Set<string> {
   const open = openOf(ground);
   const walled: Open = (x, y, from) => !(x === STAIRS[0] && y === STAIRS[1]) && open(x, y, from);
+  const shut = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ format: 'loomvale-painted-blocks/1', scene: 'valley-v1', lines: [{ id: 'gap', kind: 'heap', height: 24, pts: [[...GAP.low], [...GAP.high]] }] });
+  const all = [...discs, ...shut];
+  const near = (x: number, y: number): boolean => boxFree(x, y, walled, all.filter((d) => Math.abs(d.x - x) < 64 && Math.abs(d.y - y) < 64));
   const [w, h] = [12 * 64 / 4, 16 * 64 / 4];
   const seen = new Uint8Array(w * h);
   const queue: number[] = [];
   const tiles = new Set<string>();
   const visit = (i: number, j: number): void => {
-    if (i < 0 || j < 0 || i >= w || j >= h || seen[j * w + i] || !free(walled, i * 4, j * 4)) return;
+    if (i < 0 || j < 0 || i >= w || j >= h || seen[j * w + i] || !near(i * 4, j * 4)) return;
     seen[j * w + i] = 1;
     queue.push(j * w + i);
   };
@@ -71,12 +80,12 @@ function reach(start: readonly [number, number]): Set<string> {
   return tiles;
 }
 
-/** From the middle of a tile straight up or down until the body stops: how far from her lowest sole the nearest foot then lies, and where she is. */
+/** From the middle of a tile straight up or down until the body stops: how far from her lowest sole the nearest face foot of the plate then lies, and where she is. */
 function walkTo(open: Open, tx: number, ty: number, dy: 1 | -1): { gap: number; y: number } {
   let [x, y] = middle(tx, ty);
   expect(free(open, x, y), `${tx},${ty} stands free`).toBe(true);
   while (Math.abs(y - middle(tx, ty)[1]) < 4 * 64 && free(open, x, y + dy)) y += dy;
-  const gap = Math.min(...discs.map((d) => Math.max(0, Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) - d.r)));
+  const gap = Math.min(...faces.map((d) => Math.max(0, Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) - d.r)));
   return { gap, y };
 }
 
@@ -90,7 +99,7 @@ describe('the west meadow bank', () => {
 
   test('stops her with its foot at her soles, from below and from above', () => {
     const open = openOf(ground);
-    const gaps = [[2, 12, -1], [3, 11, -1], [4, 11, -1], [6, 10, -1], [7, 9, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
+    const gaps = [[2, 12, -1], [3, 11, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
     console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; gaps: ${gaps.join(', ')}`);
     expect(gaps.filter((g) => Number(g.split(' ')[2]) > SEEN)).toEqual([]);
     // as the tiles were before they were named: she stopped short of it

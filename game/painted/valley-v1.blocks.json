@@ -980,6 +980,20 @@
       "r": 8,
       "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
       "pts": [[616, 1300], [628, 1304], [624, 1312], [636, 1324], [640, 1320], [656, 1324], [652, 1332], [668, 1348], [668, 1364], [664, 1364], [668, 1368], [664, 1372], [668, 1384], [644, 1404], [640, 1436], [632, 1452], [620, 1452], [624, 1448], [624, 1440], [620, 1440], [620, 1432], [624, 1432], [620, 1404], [624, 1404], [628, 1368], [620, 1364], [620, 1348], [616, 1348], [616, 1336], [624, 1332], [620, 1328], [624, 1316], [612, 1308]]
+    },
+    {
+      "id": "west-bank-low",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): through the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides.",
+      "pts": [[-8, 386], [15, 385], [31, 389], [47, 391], [53, 371], [59, 349], [73, 339], [91, 343], [103, 313], [121, 307], [137, 307], [151, 269], [175, 245], [197, 235], [213, 239], [225, 223], [249, 211]]
+    },
+    {
+      "id": "west-bank-high",
+      "kind": "terrace wall",
+      "height": 24,
+      "why": "The same bank above the stair gap, up to the water (scene x313-488, y60-168).",
+      "pts": [[313, 168], [321, 163], [345, 151], [361, 143], [371, 121], [385, 121], [403, 117], [422, 104], [446, 92], [462, 70], [488, 60]]
     }
   ]
 }

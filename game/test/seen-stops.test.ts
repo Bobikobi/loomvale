@@ -52,6 +52,7 @@ const PAINTED_IN: readonly string[] = [
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
+  'west-bank-low', 'west-bank-high',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
