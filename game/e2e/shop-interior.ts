@@ -66,7 +66,7 @@ const WHERE = `(() => {
     facing: s.facing,
     room: r && r.ready ? { pos: [...r.pos], facing: r.facing } : null,
     covered: !!document.querySelector('.panel, .dialog'),
-    prompt: (() => { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.textContent.slice(1).trim() : ''; })(),
+    prompt: (() => { const p = document.querySelector('.prompt'); return p && !p.hidden ? p.lastChild.textContent.trim() : ''; })(),
   };
 })()`;
 

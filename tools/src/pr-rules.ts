@@ -332,7 +332,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
     const list = [...quests, ...deletedQuests];
     if (review === undefined) {
       problems.push(
-        `This pull request changes a quest (${list.slice(0, 3).join(', ')}${list.length > 3 ? ', ...' : ''}). Run the quest-designer skill (.claude/skills/quest-designer) on it and put its verdict in one line in the body, as "Quest review: <verdict>".`,
+        `This pull request changes a quest (${list.slice(0, 3).join(', ')}${list.length > 3 ? ', ...' : ''}). Run the quest-designer skill (.claude/skills/quest-designer) on it, or without that skill hold the quest to docs/design/GAME_RULES.md yourself. Put the verdict in one line in the body, as "Quest review: <verdict>".`,
       );
     } else if (NONE.test(review)) {
       problems.push(`The body says "Quest review: ${review}", but this pull request changes ${list.length} quest file${list.length === 1 ? '' : 's'}. Run the quest-designer skill and give its verdict.`);
@@ -345,7 +345,7 @@ export function decide(changes: readonly Change[], body: string, context: Review
   if (stories.length > 0) {
     if (story === undefined) {
       problems.push(
-        `This pull request changes text a player reads as the story (${stories.slice(0, 3).join(', ')}${stories.length > 3 ? ', ...' : ''}). Run the story-keeper skill (.claude/skills/story-keeper) on it, send what needs an answer to the manager, and put its verdict in one line in the body, as "Story review: <verdict>".`,
+        `This pull request changes text a player reads as the story (${stories.slice(0, 3).join(', ')}${stories.length > 3 ? ', ...' : ''}). Run the story-keeper skill (.claude/skills/story-keeper) on it, or without that skill hold your lines to rules S1 to S6 in docs/design/STORY.md yourself. Put the verdict in one line in the body, as "Story review: <verdict>", and ask in the pull request about anything you cannot settle.`,
       );
     } else if (NONE.test(story)) {
       problems.push(`The body says "Story review: ${story}", but this pull request changes ${stories.length} story file${stories.length === 1 ? '' : 's'}. Run the story-keeper skill and give its verdict.`);
