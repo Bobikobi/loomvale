@@ -501,9 +501,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // the river south of the bridge was walked on from the deck; the parapet ends that, and the drawn water is no ground
     // and the strip of sand below the bridge's south tile 9,12 was stood on through the parapet only: no tile beside it leads there
     const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 12; };
-    // behind the town's notice board, between Maru's house and the shut tile 15,6: her body's own ground (body-ground.json), and the board ends it
-    const behindBoard = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 14 && y === 6; };
-    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p) && !behindBoard(p));
+    const strays = lost.filter((p) => !rings.some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
     expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
