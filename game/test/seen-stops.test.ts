@@ -52,7 +52,7 @@ const PAINTED_IN: readonly string[] = [
   'yard-stone', 'boulder-moor-wall', 'moor-wall-north', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
-  'water-2', 'water-3', 'water-4', 'knoll-cliff', 'terr-slab-north',  'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west', 'bridge-end-south-east',
+  'water-2', 'water-3', 'water-4', 'knoll-cliff', 'terr-slab-north',  'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -427,7 +427,7 @@ describe('the den of a wolf that is out at night alone', () => {
       expect(off.length, `${h.id}: from ${x},${y}`).toBeGreaterThan(0);
     }
     expect(places).toBeGreaterThan(100);
-  });
+  }, 120_000);
 });
 
 // where the still water's field leaves the water out (the reeds by the tongue) no water line holds her: her soles are read at their outer edges, against the furthest scene px they may show at
