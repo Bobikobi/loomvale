@@ -1,5 +1,5 @@
 /**
- * A tree one can fell opens the see-through window as a painted crown does. By the lake's oak (body at 705,769) the painted crown behind it opened and the oak's own crown stayed whole over the
+ * A tree one can fell opens the see-through window as a painted crown does. By the lake's oak (body at 769,1546) the painted crown behind it opened and the oak's own crown stayed whole over the
  * head, so a body without a head stood there. Here the scene's own step is run over one kit tree and no piece of the painting.
  */
 import { expect, test, vi } from 'vitest';
