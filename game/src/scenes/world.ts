@@ -891,7 +891,7 @@ export class WorldScene extends Phaser.Scene {
   /** the middle of the burning fire that holds the night off her, looked for four times a second (fireside.ts) */
   private fireside: Spot | undefined;
   /**
-   * the hazard props (G30-G35): a wolf asleep by day and awake at night, a pit or a trap that shows only by day;
+   * the hazard props (G30-G35): a wolf asleep by day and awake at night, a pit that shows at every hour, a trap that shows only by day;
    * a walking wolf's eyes, their glow and their flare, and its run while it hunts
    */
   private hazards: {
@@ -6154,8 +6154,9 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * By day a hazard shows and can be walked around: the wolf sleeps, the trap
-   * and the pit are plain to see. At night the wolf is awake and the pit and
-   * the trap are lost in the dark (G30). The hour is the kernel's, not the shade's.
+   * and the pit are plain to see. At night the wolf is awake, the pit is drawn
+   * as by day under the night's own shade, and the trap is lost in the dark
+   * (G30). The hour is the kernel's, not the shade's.
    */
   private showHazards(s: GameSession): void {
     const night = isNight(this.b, s.tick);
@@ -6174,7 +6175,7 @@ export class WorldScene extends Phaser.Scene {
         halo?.setVisible(lit);
         if (h.art && !lit) h.gaze?.setVisible(false);
       } else {
-        spr.setAlpha(night ? 0.12 : 1);
+        spr.setAlpha(night && kind !== 'pit' ? 0.12 : 1);
       }
     }
   }
