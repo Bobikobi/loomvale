@@ -7,6 +7,7 @@ import { CLOSED_ACCOUNT_GRACE_MS } from '../src/auth/store';
 import { migrate } from '../src/migrate';
 import { newToken, tokenHash } from '../src/auth/tokens';
 import { loadBundle } from '../../tools/test/helpers/world.js';
+import { MemoryAuthStore } from './support/auth';
 import { LocalPhone, STARTS, playOpening } from './support/phone.js';
 
 /** Sign-in's tables against a real postgres (NEXT 18 e, migration 0003); skipped when none is given, as db.test.ts is. */
@@ -64,11 +65,41 @@ async function count(table: string, accountId: string): Promise<number> {
   return Number(rows[0]!.n);
 }
 
-function started(): State {
-  const result = step(bundle, newState(bundle, 17), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+function started(name = 'Tess'): State {
+  const result = step(bundle, newState(bundle, 17), { t: 'start', starter: 'core/forager', name }, 0);
   if (!result.ok) throw new Error(result.error);
   return result.state;
 }
+
+test('the in-memory sign-in store retains the opening books without the name at erasure', async () => {
+  const memory = new MemoryAuthStore();
+  const name = 'Memory Juniper';
+  const email = 'memory@example.com';
+  const ticket = { tokenHash: 'ticket', provider: 'google' as const, subject: 'memory', email, createdAt: NOW, expiresAt: NOW + MINUTE };
+  const record = createPlayerRecord(bundle, started(name), NOW);
+  const action = { t: 'start', starter: 'core/forager', name };
+  const opening = { kind: 'opening', seed: 17, log: [{ a: action, tick: 0 }] };
+  const result = await memory.createAccount({ name, email }, ticket, {
+    record, books: { action: opening, tick: 0, gold: [{ action, tick: 0, deltaMg: 25 }] },
+  });
+  if (typeof result === 'string') throw new Error(result);
+  const { accountId } = result;
+  await memory.closeAccount(accountId, NOW);
+  expect(await memory.eraseClosed(NOW + CLOSED_ACCOUNT_GRACE_MS - 1, CLOSED_ACCOUNT_GRACE_MS)).toBe(0);
+  expect(memory.games.get(accountId)?.books?.action).toEqual(opening);
+
+  const later = NOW + CLOSED_ACCOUNT_GRACE_MS;
+  expect(await memory.eraseClosed(later, CLOSED_ACCOUNT_GRACE_MS)).toBe(1);
+  expect(memory.games.has(accountId)).toBe(false);
+  const erased = memory.erasedBooks.get(accountId);
+  const unnamed = { t: 'start', starter: 'core/forager' };
+  expect(erased).toEqual({
+    seq: record.version, tick: 0, action: { ...opening, log: [{ a: unnamed, tick: 0 }] },
+    gold: [{ action: unnamed, tick: 0, deltaMg: 25 }],
+  });
+  expect(await memory.eraseClosed(later, CLOSED_ACCOUNT_GRACE_MS)).toBe(0);
+  expect(memory.erasedBooks.get(accountId)).toEqual(erased);
+});
 
 describe.skipIf(!DATABASE_URL)('sign-in in postgres (NEXT 18 e)', () => {
   test('an email link is spent by exactly one of two requests that race for it', async () => {
@@ -201,11 +232,12 @@ describe.skipIf(!DATABASE_URL)('sign-in in postgres (NEXT 18 e)', () => {
   });
 
   /** An account with a played game, a session, a board place and a ledger row, ready to be closed. */
-  async function played(name?: string): Promise<string> {
-    const record = createPlayerRecord(bundle, started(), NOW);
+  async function played(name = `Player ${++made}`): Promise<string> {
+    const record = createPlayerRecord(bundle, started(name), NOW);
     const accountId = await account(name, { record });
     await store.createSession(tokenHash(newToken()), accountId, NOW, NOW + MINUTE);
-    await createPgStore(pool).compareAndSet(accountId, 1, { ...record, version: 2 }, { action: { t: 'carve', name: 'Tess' }, tick: 0, gold: [{ deltaMg: 500, action: { t: 'carve', name: 'Tess' }, tick: 0 }] });
+    const action = { t: 'carve', name };
+    await createPgStore(pool).compareAndSet(accountId, 1, { ...record, version: 2 }, { action, tick: 0, gold: [{ deltaMg: 500, action, tick: 0 }] });
     await pool.query('insert into boards (week, board, rank, account_id, score) values ($1, $2, 1000000 + $3, $4, 10)', ['2026-10-19', 'gold', ++made, accountId]);
     return accountId;
   }
@@ -238,17 +270,40 @@ describe.skipIf(!DATABASE_URL)('sign-in in postgres (NEXT 18 e)', () => {
   test('after 30 days the details are erased, the ledger and the action log stay under the number, and a second run changes nothing', async () => {
     const later = NOW + CLOSED_ACCOUNT_GRACE_MS;
     await store.eraseClosed(later, CLOSED_ACCOUNT_GRACE_MS); // accounts earlier tests left closed
-    const accountId = await played();
-    const kept = await played();
+    const name = 'Erased Juniper';
+    const accountId = await played(name);
+    const kept = await played('Open Rowan');
+    const waiting = await played('Closed Hazel');
     await store.closeAccount(accountId, NOW);
+    await store.closeAccount(waiting, NOW + MINUTE);
+    const books = async (id: string) => ({
+      log: (await pool.query('select * from action_log where account_id = $1 order by seq', [id])).rows,
+      gold: (await pool.query('select * from gold_ledger where account_id = $1 order by id', [id])).rows,
+    });
+    const named = await books(accountId);
+    const openBooks = await books(kept);
+    const waitingBooks = await books(waiting);
+    expect(named.log).toHaveLength(1);
+    expect(named.gold).toHaveLength(1);
+    expect(JSON.stringify(named)).toContain(name);
+    expect(JSON.stringify(openBooks)).toContain('Open Rowan');
+    expect(JSON.stringify(waitingBooks)).toContain('Closed Hazel');
+
     expect(await store.eraseClosed(later, CLOSED_ACCOUNT_GRACE_MS)).toBe(1);
+    const erased = await books(accountId);
+    expect(JSON.stringify(erased)).not.toContain(name);
+    expect(erased).toEqual({
+      log: named.log.map((row) => ({ ...row, action: { t: 'carve' } })),
+      gold: named.gold.map((row) => ({ ...row, action: { t: 'carve' } })),
+    });
+    expect(await books(kept)).toEqual(openBooks);
+    expect(await books(waiting)).toEqual(waitingBooks);
 
     const row = (await pool.query<{ email: string | null; name: string | null; erased_at: Date | null }>('select email, name, erased_at from accounts where id = $1', [accountId])).rows[0]!;
     expect(row.email).toBeNull();
     expect(row.name).toBeNull();
     expect(row.erased_at).not.toBeNull();
     for (const table of ['sign_in_identities', 'sessions', 'player_state', 'boards']) expect(await count(table, accountId), table).toBe(0);
-    for (const table of ['action_log', 'gold_ledger']) expect(await count(table, accountId), table).toBeGreaterThan(0);
     expect(await store.isClosed(accountId)).toBe(false);
     expect(await store.reopenAccount(accountId)).toBe(false);
     // the open account is untouched
@@ -256,7 +311,8 @@ describe.skipIf(!DATABASE_URL)('sign-in in postgres (NEXT 18 e)', () => {
     expect(await count('player_state', kept)).toBe(1);
 
     const before = await pool.query('select * from accounts order by id');
-    expect(await store.eraseClosed(later + MINUTE, CLOSED_ACCOUNT_GRACE_MS)).toBe(0);
+    expect(await store.eraseClosed(later, CLOSED_ACCOUNT_GRACE_MS)).toBe(0);
+    expect(await books(accountId)).toEqual(erased);
     expect((await pool.query('select * from accounts order by id')).rows).toEqual(before.rows);
 
     // a second erased account does not collide on the empty name or email
