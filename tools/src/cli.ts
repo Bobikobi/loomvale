@@ -115,7 +115,7 @@ switch (command) {
     const publicDir = join(REPO_ROOT, 'game', 'public');
     const atlas = writeAtlas(b.sprites, publicDir);
     // TRIAL (track #132), never landed: the props and the items with their ink line made other, in two more atlases the page picks with `?ink=own|none`
-    const lined = new Map(Object.entries(b.sprites).flatMap(([ref, s]) => (/:(props|items)\//.test(ref) && s.clip === undefined ? [[s.url, s] as const] : [])));
+    const lined = new Map(Object.entries(b.sprites).flatMap(([ref, s]) => (/:(props|items)\//.test(ref) && (s as { clip?: unknown }).clip === undefined ? [[s.url, s] as const] : [])));
     for (const how of ['own', 'none'] as const) {
       let pixels = 0;
       writeAtlas(b.sprites, publicDir, `atlas-${how}`, (url, png) => {
