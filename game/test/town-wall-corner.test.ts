@@ -349,6 +349,19 @@ describe('the town wall at its west corner', () => {
     }
     expect(reached.slice(0, 8), `${reached.length} of ${walks}`).toEqual([]);
     expect(walks).toBeGreaterThan(500);
+    // held up at him from the south she comes to the bush before him, held right from the west to his side
+    const rest = (x: number, y: number, dir: readonly [number, number]): [number, number] => {
+      const w = new Walker();
+      [w.x, w.y] = [x, y];
+      for (let f = 0; f < 120; f++) w.frame(dir, 1000 / 60, LIGHT_STEP_MS, walk, discs);
+      return [w.x, w.y];
+    };
+    const south = rest(cx, sole + 64, [0, -1]);
+    const west = rest(cx - 90, sole - 48, [1, 0]);
+    const corner = rest(cx - 40, sole + 64, [1, -1]);
+    console.log(`she rests by Maru, in tiles: from the south ${south.map((v) => (v / ART_PX).toFixed(3))}, from the west ${west.map((v) => (v / ART_PX).toFixed(3))}, in the corner by the wall ${corner.map((v) => (v / ART_PX).toFixed(3))}`);
+    expect(Math.abs(cx - west[0]), 'beside him, not a step away').toBeLessThan(24);
+    expect(south[1] - (sole - 14 - 32), 'below him, behind the bush').toBeLessThan(36);
     const open12 = walk(at[0], at[1], [at[0], at[1] - 1]);
     expect(open12, 'the test can fail: his tile itself is walked on').toBe(true);
   }, 120_000);

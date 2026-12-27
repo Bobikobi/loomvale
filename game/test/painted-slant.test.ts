@@ -101,16 +101,10 @@ function slants(id: string, lines: BlocksFile['lines'], free: Open, all: readonl
   return { walks, dead: [...new Set(dead)] };
 }
 
-/** Narrow gaps between two things on ground the map shuts, met since her body walks there (27.12): she stops in the gap's end. Each is named, and the list only shrinks. */
-const GAPS: Readonly<Record<string, readonly string[]>> = {
-  'ruin-ring': ['1,1 at 1339,671'], // between the ring and the stones by the post
-  'west-hut-walls': ['1,0 at 77,1014'], // between the hut's wall and the stones before it
-};
-
 test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
   const { walks, dead } = slants(id, blocks.lines, open, all);
   if (walks === 0) unmet.push(id);
-  expect(dead).toEqual(GAPS[id] ?? []);
+  expect(dead).toEqual([]);
 }, 60_000);
 
 /** The fall before the broken arch as it can be taken from the south, a part at a time, with the tiles of the arch way open. */

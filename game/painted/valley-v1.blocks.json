@@ -640,7 +640,7 @@
       "r": 5,
       "closed": true,
       "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
-      "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
+      "pts": [[1318, 700], [1327, 692], [1337, 683], [1347, 672], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
     },
     {
       "id": "ruin-post-nook",
@@ -1030,7 +1030,7 @@
       "closed": true,
       "r": 3,
       "why": "The stones before the hut by the lake, painted into the ground (scene x78-105, y1030-1050).",
-      "pts": [[82, 1030], [92, 1022], [102, 1030], [98, 1036], [84, 1036]]
+      "pts": [[82, 1030], [90, 1017], [102, 1030], [98, 1036], [84, 1036]]
     },
     {
       "id": "west-hut-lamp",
@@ -1313,8 +1313,8 @@
       "kind": "bush",
       "height": 24,
       "r": 6,
-      "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end.",
-      "pts": [[701, 133], [744, 133]]
+      "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end. The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
+      "pts": [[701, 133], [738, 133], [756, 158]]
     },
     {
       "id": "town-rock-121",
