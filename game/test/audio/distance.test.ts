@@ -1,10 +1,11 @@
 /** The distance table follows common sense: loud things carry further, nearer is never quieter, and nothing is cut off as she walks away. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { BedId } from '../../src/audio/beds';
-import { carried, DISTANCES, type DistanceId, HIGHS, NO_PLACE, ROW_OF, sideOf, type SoundRow } from '../../src/audio/distance';
-import { BIRD_ROW, type Bird } from '../../src/audio/nature-schedule';
+import { heardBy } from '../../src/audio/heard';
+import { carried, DISTANCES, type DistanceId, HIGHS, NO_PLACE, ROW_OF, sideOf, type Reach, type SoundRow } from '../../src/audio/distance';
+import { type Bird, BIRDS } from '../../src/audio/nature-schedule';
 import { WILD_CARDS, type WildVoice } from '../../src/audio/wild-calls';
 import type { NatureVoice } from '../../src/audio/nature-voices';
 
@@ -36,8 +37,25 @@ test.each(rows)('%s: whole beside it, never louder farther off, silent past its 
 });
 
 test('every row says why in a few words', () => {
-  for (const why of [...rows.map(([, row]) => row.why), ...Object.values(NO_PLACE)]) expect(why.split(' ').length).toBeLessThanOrEqual(6);
+  for (const why of [...rows.map(([, row]) => row.why), ...Object.values(NO_PLACE).map((row) => row.why)]) expect(why.split(' ').length).toBeLessThanOrEqual(6);
   expect(new Set<DistanceId>(rows.map(([id]) => id as DistanceId)).size).toBe(rows.length);
+});
+
+describe('a sound keeps to its side of the wall', () => {
+  test.each(rows)('%s', (id, row: SoundRow) => {
+    const name = id as DistanceId;
+    // whatever the world or another player does outside, she hears none of it in a house, right at its door
+    for (const owner of ['world', 'other'] as const) expect(heardBy(name, { owner, tiles: 0 }, true)).toBeNull();
+    // and what is heard where she stands is what may be made there
+    expect(heardBy(name, { tiles: 0 }, true) !== null, 'in a room').toBe(row.where !== 'outside');
+    expect(heardBy(name, { owner: 'world', tiles: 0 }) !== null, 'on the street').toBe(row.where !== 'house');
+  });
+
+  test('a sound for both sides says why, and through a roof come the rain and the thunder alone', () => {
+    const reasons = [...rows.map(([, row]) => (row as SoundRow).where), ...Object.values(NO_PLACE).map(({ where }) => where)].filter((where) => typeof where === 'object');
+    for (const { both } of reasons) expect(both.length).toBeGreaterThan(5);
+    expect(Object.entries(NO_PLACE).filter(([, { where }]) => typeof where === 'object' && where.both.includes('roof')).map(([id]) => id)).toEqual(['rain', 'thunder']);
+  });
 });
 
 test('the side follows where it stands: none in the middle, never one ear alone, and no jump as she walks past', () => {
@@ -55,10 +73,10 @@ test('the side follows where it stands: none in the middle, never one ear alone,
 });
 
 /** What the order of the table forbids: a small steady water heard as far as an axe. */
-const outOfOrder = (water: SoundRow, axe: SoundRow): boolean => water.gone >= axe.gone || [2, 4, 8, 16].some((tiles) => carried(water, tiles).level > carried(axe, tiles).level);
+const outOfOrder = (water: Reach, axe: Reach): boolean => water.gone >= axe.gone || [2, 4, 8, 16].some((tiles) => carried(water, tiles).level > carried(axe, tiles).level);
 
 test('a river that carries as far as an axe is refused, and the brook stands', () => {
-  expect(outOfOrder({ whole: 4, gone: 24, why: '' }, DISTANCES.work)).toBe(true);
+  expect(outOfOrder({ whole: 4, gone: 24 }, DISTANCES.work)).toBe(true);
   expect(outOfOrder(DISTANCES.brook, DISTANCES.work)).toBe(false);
 });
 
@@ -67,7 +85,7 @@ const read = (file: string) => readFileSync(join(src, file), 'utf8');
 
 test('every bed, call and effect of the world has a row or a reason for none', () => {
   const place: Record<BedId | NatureVoice | WildVoice | Bird | 'purr', DistanceId | keyof typeof NO_PLACE> = {
-    fire: 'bigFire', stream: 'brook', prowl: 'prowl', ...BIRD_ROW, owl: 'owl', frog: 'frogs', insects: 'insects', leaves: 'leaves',
+    fire: 'bigFire', stream: 'brook', prowl: 'prowl', songbird: BIRDS.songbird.row, dove: BIRDS.dove.row, woodpecker: BIRDS.woodpecker.row, owl: 'owl', frog: 'frogs', insects: 'insects', leaves: 'leaves',
     sparrow: 'sparrow', 'sparrow-lift': 'sparrow', crow: 'crow', 'crow-lift': 'wings', roe: 'roe', 'roe-run': 'landing', 'hare-run': 'hare', 'hare-thump': 'hare', purr: 'purr',
   };
   for (const row of Object.values(place)) expect(row in DISTANCES || row in NO_PLACE, row).toBe(true);

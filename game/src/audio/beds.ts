@@ -21,37 +21,49 @@ export const INDOOR_CUTOFF = 1_300;
 /** The share of the thunder heard inside a house. */
 export const INDOOR_THUNDER = 0.4;
 
-/** The share of what happens outside (the bell, the owl, a far howl) heard inside a house. */
+/** The share of the rain heard inside a house. */
 export const INDOOR_SHARE = 0.5;
+/** A door shuts what is still sounding on its other side: 95% in about a third of a second. */
+const DOOR_GLIDE = 0.12;
 
 /**
- * The two ways a sound made outside takes to the player, both open outside. In a house `steady` is shut: what lies outside without an end (the stream, the crickets, a fire) is not
- * heard in a room, where it was taken for wind. `calls` is what happens outside (the bell, the owl): it comes through the walls quieter and without its highs.
+ * The ways a sound takes across a house's wall, all of them shut on the side she is not on: `steady` (the beds and voices of the land) and `street` (the effects of the world and of other players)
+ * are heard outside alone, `hearth` (a room's fire) and `room` (its cat) inside alone. Only the weather comes through: `weather` is the rain, quieter and without its highs in a house.
  */
 export class Walls {
   readonly steady: GainNode;
-  readonly calls: GainNode;
+  readonly street: GainNode;
+  readonly hearth: GainNode;
+  readonly room: GainNode;
+  readonly weather: GainNode;
   private readonly tone: BiquadFilterNode;
   private sheltered = false;
 
-  constructor(private readonly context: BaseAudioContext, destination: AudioNode) {
+  constructor(private readonly context: BaseAudioContext, ambience: AudioNode, effects: AudioNode) {
     this.steady = context.createGain();
-    this.calls = context.createGain();
+    this.street = context.createGain();
+    this.hearth = context.createGain();
+    this.room = context.createGain();
+    this.weather = context.createGain();
     this.tone = context.createBiquadFilter();
-    this.steady.gain.value = 1;
-    this.calls.gain.value = 1;
+    for (const open of [this.steady, this.street, this.weather]) open.gain.value = 1;
+    for (const shut of [this.hearth, this.room]) shut.gain.value = 0;
     this.tone.type = 'lowpass';
     this.tone.frequency.value = context.sampleRate / 2;
-    this.steady.connect(destination);
-    this.calls.connect(this.tone).connect(destination);
+    this.steady.connect(ambience);
+    this.street.connect(effects);
+    this.hearth.connect(ambience);
+    this.room.connect(effects);
+    this.weather.connect(this.tone).connect(ambience);
   }
 
   set(sheltered: boolean): void {
     if (sheltered === this.sheltered) return;
     this.sheltered = sheltered;
     const now = this.context.currentTime;
-    this.steady.gain.setTargetAtTime(sheltered ? 0 : 1, now, WEATHER_GLIDE);
-    this.calls.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
+    for (const outside of [this.steady, this.street]) outside.gain.setTargetAtTime(sheltered ? 0 : 1, now, DOOR_GLIDE);
+    for (const inside of [this.hearth, this.room]) inside.gain.setTargetAtTime(sheltered ? 1 : 0, now, DOOR_GLIDE);
+    this.weather.gain.setTargetAtTime(sheltered ? INDOOR_SHARE : 1, now, WEATHER_GLIDE);
     this.tone.frequency.setTargetAtTime(sheltered ? INDOOR_CUTOFF : this.context.sampleRate / 2, now, WEATHER_GLIDE);
   }
 }
@@ -64,11 +76,11 @@ const share = (v: number): number => Math.max(0, Math.min(1, v));
 
 /**
  * The wind bed at a gust 0..1 on a day of this wind strength: its gain and the pitch of its band (Hz). A calm or ordinary day is silent under any
- * gust, and on a strong one only the top of a gust is heard, rising from nothing. Inside a house half the gain, and the band stays low: a gust swells there and never whistles.
+ * gust, and on a strong one only the top of a gust is heard, rising from nothing.
  */
-export function windBedOf(wind: number, sheltered: boolean, strength: number = WIND_DAY.whole): { gain: number; band: number } {
+export function windBedOf(wind: number, strength: number = WIND_DAY.whole): { gain: number; band: number } {
   const heard = share((wind - WIND_GUST_FLOOR) / (1 - WIND_GUST_FLOOR)) * share((strength - WIND_DAY.silent) / (WIND_DAY.whole - WIND_DAY.silent));
-  return sheltered ? { gain: heard * 0.16, band: 260 + heard * 420 } : { gain: heard * 0.32, band: 260 + heard * 940 };
+  return { gain: heard * 0.32, band: 260 + heard * 940 };
 }
 
 export interface BedLevel {
@@ -85,18 +97,17 @@ export class BedPlayer {
   private twigs: ReturnType<typeof setTimeout> | undefined;
   private level: Record<MadeBed, number> = { stream: 0, prowl: 0 };
 
-  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. `twig`: what breaks under a wolf that is near, none in a muted game. */
+  /** `destination`: what lies outside, shut out of a house (`Walls`). `twig`: what breaks under a wolf that is near, none in a muted game. */
   constructor(
     private readonly context: AudioContext,
-    private readonly destination: AudioNode,
-    place: AudioNode = destination,
+    destination: AudioNode,
     private readonly twig: () => TakePlayer | undefined = () => undefined,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
       const pan = context.createStereoPanner();
       gain.gain.value = 0;
-      gain.connect(pan).connect(place);
+      gain.connect(pan).connect(destination);
       this.gains.set(id, gain);
       this.pans.set(id, pan);
     }
@@ -128,9 +139,9 @@ export class BedPlayer {
     return { ...this.level };
   }
 
-  setWind(wind: number, sheltered: boolean, strength?: number): void {
+  setWind(wind: number, strength?: number): void {
     const now = this.context.currentTime;
-    const bed = windBedOf(wind, sheltered, strength);
+    const bed = windBedOf(wind, strength);
     // under the floor every gust makes the same silent bed: the glide is asked for only when the bed itself changes
     if (bed.gain !== this.windBed.gain || bed.band !== this.windBed.band) {
       this.windGain.setTargetAtTime(bed.gain, now, WEATHER_GLIDE);

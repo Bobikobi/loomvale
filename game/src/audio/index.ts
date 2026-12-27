@@ -18,9 +18,9 @@ import { AUTO_SETTINGS, motionReduced, phoneAsksReducedMotion, type Settings } f
 import { jingles, songs } from './songs';
 import { playSfx, SignCreak } from './sfx';
 import { footfallsBetween, playStep, STEP_RECORDING, stepVoiceAt, type StepVoice, type StepEmitter, type StepGround, type StepPosition } from './steps';
-import type { DistanceId } from './distance';
+import { DISTANCES, ROW_OF, type DistanceId, type Where } from './distance';
 import { gapAllows, heardBy, hearing } from './heard';
-import type { Heard } from './heard';
+import type { Heard, Owner } from './heard';
 import type { SfxId, SfxOptions } from './sfx';
 import { readSoundPreference, soundVolume, writeSoundPreference } from './storage';
 import { PiecePlayer } from './pieces-player';
@@ -248,11 +248,11 @@ function ensureGraph(): AudioGraph {
   analyser.fftSize = 2048;
   master.connect(compressor).connect(audio.destination);
   compressor.connect(analyser);
-  // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
-  const walls = new Walls(audio, ambience);
+  // what sounds outside is shut out of a house and what sounds in a house out of the street; only the weather comes through
+  const walls = new Walls(audio, ambience, effects);
   const fireFile = new FireFile(audio);
   const recordings = new Recordings(audio);
-  const nature = new NaturePlayer(audio, ambience, walls.calls, recordings);
+  const nature = new NaturePlayer(audio, ambience, walls.weather, recordings);
   // the rain's way passes two levels: this one gives way to a growl, the next (nature-player.ts) to a near thunder
   const rainUnder = audio.createGain();
   rainUnder.connect(nature.rainWay);
@@ -263,13 +263,13 @@ function ensureGraph(): AudioGraph {
     ambience,
     player,
     pieces: new PiecePlayer(audio, player.input),
-    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls, recordings),
-    beds: new BedPlayer(audio, ambience, walls.steady, () => (isMuted ? undefined : recordings.of('twig'))),
+    ambiencePlayer: new AmbiencePlayer(audio, walls.steady, recordings),
+    beds: new BedPlayer(audio, walls.steady, () => (isMuted ? undefined : recordings.of('twig'))),
     fire: new FireSound(audio, walls.steady, fireFile),
-    plops: new PlopSound(audio, effects),
+    plops: new PlopSound(audio, walls.street),
     recordings,
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
-    hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
+    hearth: new FireSound(audio, walls.hearth, fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a growl and under a near blow of thunder
     rain: new RainSound(audio, rainUnder),
     rainUnder,
@@ -327,7 +327,7 @@ function syncRequests(): void {
     appliedAmbience = requestedAmbience;
   }
   for (const id of BED_IDS) audio.beds.set(id, bedRequests[id].level, bedRequests[id].pan);
-  audio.beds.setWind(windRequest, shelterRequest, windStrengthRequest);
+  audio.beds.setWind(windRequest, windStrengthRequest);
   audio.rain.day(rainPlayed());
   setFire(audio);
   audio.hiss.set(hissHeard(), hissRequest.pan);
@@ -408,12 +408,19 @@ function voicesNear(...ids: VoiceId[]): void {
   for (const id of ids) graph?.recordings.voice(id)?.near();
 }
 
+/** The way of a sound to her ears, by its row and whose it is: what is made under the sky ends at a house's door, what is made in a room stays in it. */
+function wayOf({ effects, walls }: AudioGraph, row: DistanceId | null, owner: Owner = 'self'): AudioNode {
+  const where: Where | undefined = row === null ? undefined : DISTANCES[row].where;
+  if (where === 'house') return walls.room;
+  return where === 'outside' || owner !== 'self' ? walls.street : effects;
+}
+
 function voice(id: VoiceId, row: DistanceId, heard: Heard, from?: readonly [number, number]): void {
   loadPreference();
   if (!context || context.state !== 'running' || isMuted || !graph) return;
   const how = heardBy(row, heard, shelterRequest);
   if (!how) return;
-  const playing = graph.recordings.voice(id)?.start(graph.effects, how, from !== undefined);
+  const playing = graph.recordings.voice(id)?.start(wayOf(graph, row, heard.owner), how, from !== undefined);
   if (!playing || !from) return;
   graph.nature.followed(playing, ({ at }) => {
     const dx = from[0] - at[0];
@@ -439,9 +446,10 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   const growls = isGrowl(id);
   // only the recording was approved louder in the rain, and only under it does the rain give way
   const over = growls ? growlOver(graph.rain.strength) : 1;
-  if (isRecordedOnly(id)) graph.recordings.of(id).soon(graph.effects, shaped);
-  const own = !isRecordedOnly(id) && (isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, { ...shaped, gain: shaped.gain * over }));
-  if (!own && !isRecordedOnly(id)) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
+  const way = wayOf(graph, heard?.as ?? ROW_OF[id], heard?.owner);
+  if (isRecordedOnly(id)) graph.recordings.of(id).soon(way, shaped);
+  const own = !isRecordedOnly(id) && (isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(way, { ...shaped, gain: shaped.gain * over }));
+  if (!own && !isRecordedOnly(id)) playSfx(context, way, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
   if (growls && own && isRecorded(id)) graph.rainBack = giveWay(graph.rainUnder.gain, context.currentTime, graph.recordings.of(id).lasts, graph.rainBack);
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
@@ -535,7 +543,7 @@ function weather(rain: number, wind: number, sheltered: boolean, nature?: Nature
   shelterRequest = sheltered;
   windStrengthRequest = windStrength;
   if (graph && context?.state === 'running') {
-    graph.beds.setWind(windRequest, sheltered, windStrength);
+    graph.beds.setWind(windRequest, windStrength);
     graph.rain.day(rainPlayed());
     graph.walls.set(sheltered);
     if (!isMuted && !globalThis.document?.hidden) graph.nature.update(nature, rainAnswer(rainRequest), windRequest, sheltered);

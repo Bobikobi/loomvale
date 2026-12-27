@@ -14,7 +14,7 @@ const LOOK = 250;
 
 /** A look at the night, `x` tiles from the water on a straight bank. */
 const look = (tick: number, x: number, hunter = Infinity): NatureFrame => ({
-  seed: 7, tick, minute: 22 * 60, sunrise: SUNRISE, cover: 0, meadow: { distance: 0, pan: 0 }, trees: [{ x: x + 3, y: 5 }],
+  seed: 7, tick, minute: 22 * 60, sunrise: SUNRISE, cover: 0, meadow: { distance: 0, pan: 0 }, trees: [{ x: x + 3, y: 5, area: 'wood' }],
   water: { distance: x, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [x, 5], hunter,
 });
 
@@ -168,7 +168,7 @@ describe('the frogs and the owl as played', () => {
     const all = chain(frogs)[0]!;
     const owls = (calls: Node[]) => calls.filter((c) => !chain(c).includes(frogs));
     expect(owls(before).length).toBeGreaterThan(0);
-    // the owl has a way of its own, through the walls, and the wolf shuts that too
+    // the owl has a way of its own, and the wolf shuts that too
     const owl = into(owls(before)[0]!);
     expect(before.every((c) => chain(c).includes(owls([c]).length ? owl : all))).toBe(true);
     expect(n.run(200, inland, WOLF_NEAR - 1)).toEqual([]);

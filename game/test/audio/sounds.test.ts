@@ -83,7 +83,7 @@ async function sounds(): Promise<Sound[]> {
     { name: 'night crickets', seconds: 20, skip: 2, gain: AMBIENT, build: (context, out) => new AmbiencePlayer(context, out).play('night') },
     { name: 'sign creak', seconds: 1, gain: AMBIENT, build: (context, out) => new SignCreak(context, out).play(1, 0, 0) },
     steady('river', 'river', bed((b) => b.set('stream', 1))),
-    steady('strong wind', 'wind', bed((b) => b.setWind(1, false, 1.2))),
+    steady('strong wind', 'wind', bed((b) => b.setWind(1, 1.2))),
     steady('rain on a fire', 'rainOnFire', (context, out) => new RainHiss(context, out, hissBuffers, 0.5).set(1)),
     steady('breath of a wolf', 'wolfBreath', bed((b) => b.set('prowl', 1))),
   ];

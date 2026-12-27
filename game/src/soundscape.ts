@@ -5,7 +5,7 @@
  * and hands the levels to the sound bus.
  */
 import { OWN_FIRE, type Bundle, campTile, cardAt, fireBurns, minuteOfDay, tagAt, type PublicState } from '@game/kernel';
-import { BROOK_WIDTH, DISTANCES, carried, sideOf, type SoundRow } from './audio/distance';
+import { BROOK_WIDTH, DISTANCES, carried, sideOf, type Reach } from './audio/distance';
 import { GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround, type Spot } from './audio/nature-schedule';
 import { BOWL_FLAMES } from './bowl-flames';
 import { seedOf } from './flicker';
@@ -56,7 +56,7 @@ export function brooks(water: readonly Spot[]): Spot[] {
 }
 
 /** What `row` leaves of a sound `dx`, `dy` tiles from the player. */
-function placed(row: SoundRow, dx: number, dy: number): Placed {
+function placed(row: Reach, dx: number, dy: number): Placed {
   const far = Math.hypot(dx, dy);
   const { level, highs } = carried(row, far);
   return { level, pan: level > 0 ? sideOf(dx, far, row.whole) : 0, ...(level > 0 && highs !== undefined ? { highs } : {}) };
@@ -72,7 +72,7 @@ function tiles(b: Bundle): GroundSpots {
       for (let x = 0; x < b.map.width; x += 1) {
         const tag = tagAt(b.map, x, y);
         if (tag === 'water') found.water.push({ x, y });
-        else if (tag === 'grove') found.grove.push({ x, y });
+        else if (tag === 'grove') found.grove.push({ x, y, area: 'wood' });
         else if (tag === 'meadow' && cardAt(b, x, y)?.climate !== 'cold') found.meadow.push({ x, y });
       }
     }
@@ -134,7 +134,7 @@ export function soundscape(b: Bundle, state: PublicState, tick: number, x: numbe
   // a fire prop crackles while the kernel says it burns, and silent once out, a stone fire bowl at every hour, and the fire the player kindled on its own tile (NEXT 21b), each as far as its size
   // carries: the loudest alone is heard, and of two as loud the nearer, so two never add up
   let closest = Infinity;
-  const hear = (row: SoundRow, cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
+  const hear = (row: Reach, cx: number, cy: number, who: { id?: string; bowl?: true }): void => {
     const at = placed(row, cx - x, cy - y);
     const d = Math.hypot(cx - x, cy - y);
     if (at.level <= 0 || at.level < scape.crackle.level || (at.level === scape.crackle.level && d >= closest)) return;

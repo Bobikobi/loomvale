@@ -7,7 +7,6 @@ import {
   planBatch,
   type Cue,
 } from '../../src/audio/heard';
-import { INDOOR_CUTOFF, INDOOR_SHARE } from '../../src/audio/beds';
 import { DISTANCES, carried, sideOf } from '../../src/audio/distance';
 
 const names = (cues: Cue[]) => cues.map((c) => ('jingle' in c ? `jingle:${c.jingle}` : c.sfx));
@@ -84,10 +83,8 @@ describe('how an effect is heard', () => {
     for (const id of ['coin', 'pickup', 'journal'] as const) expect(hearing(id, { owner: 'other', tiles: 0 })).toBeNull();
   });
 
-  test('in a house what the world does outside comes through the walls, and her own sounds do not', () => {
-    const outside = hearing('howl', { owner: 'world', tiles: 12 })!;
-    expect(hearing('howl', { owner: 'world', tiles: 12 }, true)).toEqual({ gain: outside.gain * INDOOR_SHARE, lowpass: INDOOR_CUTOFF });
-    expect(hearing('bell', { owner: 'world', tiles: 59 }, true)!.lowpass).toBeLessThan(INDOOR_CUTOFF);
+  test('in a house nothing of the world is heard, however loud, and her own sounds are whole', () => {
+    for (const id of ['howl', 'bell', 'treehit', 'strike', 'step'] as const) for (const owner of ['world', 'other'] as const) expect(hearing(id, { owner, tiles: 0 }, true), id).toBeNull();
     expect(hearing('latch', {}, true)).toEqual({ gain: 1 });
   });
 });

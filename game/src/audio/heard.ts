@@ -3,8 +3,7 @@
  * cues of one step, the gap that keeps a repeated cause from stacking, and the level by the cause's distance
  * from the player's own character. Pure: no audio graph, so the rules are tested on their own.
  */
-import { INDOOR_CUTOFF, INDOOR_SHARE } from './beds';
-import { DISTANCES, ROW_OF, carried, sideOf, type DistanceId } from './distance';
+import { DISTANCES, ROW_OF, carried, heardAcross, sideOf, type DistanceId, type Where } from './distance';
 import type { SfxId } from './sfx';
 
 export type JingleId = 'level' | 'quest' | 'found';
@@ -78,25 +77,27 @@ export function gapAllows(id: SfxId, nowMs: number, lastMs: number | undefined):
 export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'journal', 'ui', 'back', 'perfect', 'good', 'miss', 'click', 'safe', 'bag', 'map', 'papers', 'drawer']);
 
 /**
- * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a house, and what the world
- * or another player does outside comes through its walls.
+ * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a
+ * house, where nothing of the world or of another player outside is heard, and hers alone are made inside.
  */
 export function hearing(id: SfxId, heard: Heard = {}, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   if (heard.owner === 'other' && OWN_ONLY.has(id)) return null;
   return heardBy(heard.as ?? ROW_OF[id], heard, indoors);
 }
 
+/** A sound of no place (a menu's, a purse's) is hers wherever she is. */
+const ANYWHERE: Where = { both: 'no sound of a place' };
+
 /** The same for a sound that is no effect, by the name of its row; with none, no distance changes it. */
 export function heardBy(name: DistanceId | null, heard: Heard, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   const row = name === null ? undefined : DISTANCES[name];
   const tiles = heard.tiles ?? 0;
   const { level, highs } = row ? carried(row, tiles) : { level: 1, highs: undefined };
-  if (level <= 0) return null;
-  const walled = indoors && heard.owner !== undefined && heard.owner !== 'self';
-  const lowpass = walled ? Math.min(INDOOR_CUTOFF, highs ?? INDOOR_CUTOFF) : highs;
+  const madeInside = indoors && (heard.owner === undefined || heard.owner === 'self');
+  if (level <= 0 || !heardAcross(row?.where ?? ANYWHERE, madeInside, indoors)) return null;
   return {
-    gain: walled ? level * INDOOR_SHARE : level,
-    ...(lowpass === undefined ? {} : { lowpass }),
+    gain: level,
+    ...(highs === undefined ? {} : { lowpass: highs }),
     ...(row && heard.dx !== undefined ? { pan: sideOf(heard.dx, tiles, row.whole) } : {}),
   };
 }

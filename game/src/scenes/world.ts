@@ -58,6 +58,7 @@ import {
   throwKind,
   lyingAt,
   settled,
+  tagAt,
 } from '@game/kernel';
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
@@ -65,6 +66,7 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
+import { areaAt } from '../audio/areas';
 import { DISTANCES, type DistanceId } from '../audio/distance';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
@@ -1160,7 +1162,8 @@ export class WorldScene extends Phaser.Scene {
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
       crowns);
-    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)));
+    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)),
+      (at) => areaAt((x, y) => tagAt(this.b.map, x, y), at % this.b.map.width, Math.floor(at / this.b.map.width)));
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds

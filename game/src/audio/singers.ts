@@ -4,7 +4,7 @@
  * asks four times a second who calls now.
  */
 import { seeded } from '../flicker';
-import type { SoundRow } from './distance';
+import type { Reach } from './distance';
 import type { Spot } from './nature-schedule';
 
 export interface SingerCard {
@@ -33,7 +33,7 @@ export interface SingersLook {
   at: readonly [number, number];
   seed: number;
   tick: number;
-  row: SoundRow;
+  row: Reach;
   /** the share of the birds that sing at this hour, 0 to 1 */
   share: number;
   /** the least and the most seconds between two calls of one bird */
@@ -72,11 +72,16 @@ export class Singers {
   private seed: number | undefined;
   private grounds: Ground[] = [];
 
-  constructor(private readonly card: SingerCard, private readonly draw: () => number = Math.random) {}
+  /** the birds near enough to be heard, as of the last look: their files are asked for */
+  near: Singer[] = [];
+
+  /** `lives`: whether a bird of this kind is at home in a tree; the others are left out as the trees are shared out. */
+  constructor(private readonly card: SingerCard, private readonly draw: () => number = Math.random, private readonly lives: (tree: Spot) => boolean = () => true) {}
 
   /** A load, a jump of the clock, or the end of their hours: every bird waits afresh. The trees they sing from stay the clock's. */
   reset(): void {
     for (const g of this.grounds) g.wait = undefined;
+    this.near = [];
   }
 
   /** Those that call now. */
@@ -93,6 +98,7 @@ export class Singers {
     }
     // who is heard already stays; a free place goes to the nearest of the others
     reach.sort((a, b) => Number(a.g.wait === undefined) - Number(b.g.wait === undefined) || a.tiles - b.tiles);
+    this.near = reach.slice(0, this.card.most).map(({ g }) => g.singer);
     const calls: Singer[] = [];
     for (const [i, { g, tiles }] of reach.entries()) {
       if (i >= this.card.most) {
@@ -112,6 +118,7 @@ export class Singers {
     this.seed = seed;
     const grounds = new Map<number, Ground>();
     for (const tree of trees) {
+      if (!this.lives(tree)) continue;
       const id = Math.floor(tree.y / this.card.ground) * 4_096 + Math.floor(tree.x / this.card.ground);
       let g = grounds.get(id);
       if (!g) grounds.set(id, (g = { id, trees: [], spell: undefined, singer: { tree, kind: 0 }, wake: 1, wait: undefined }));

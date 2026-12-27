@@ -166,36 +166,22 @@ test('the wind gain and band rise with the gust and fade to calm', async () => {
 
 test('the wind bed is silent under a passing gust, and on a calm or ordinary day under any gust', async () => {
   // under the floor nothing at all
-  expect(windBedOf(0.7, false).gain).toBe(0);
-  expect(windBedOf(0.5, true).gain).toBe(0);
+  expect(windBedOf(0.7).gain).toBe(0);
+  expect(windBedOf(0.5).gain).toBe(0);
   // above it the bed rises from nothing, with no step
-  expect(windBedOf(0.701, false).gain).toBeCloseTo(0, 2);
-  expect(windBedOf(1, false).gain).toBeCloseTo(0.32);
+  expect(windBedOf(0.701).gain).toBeCloseTo(0, 2);
+  expect(windBedOf(1).gain).toBeCloseTo(0.32);
   // an ordinary day (air.ts: strength up to 0.9) is silent at the hardest gust; a windy one and a storm are heard
-  expect(windBedOf(1, false, 0.9).gain).toBe(0);
-  expect(windBedOf(1, true, 0.5).gain).toBe(0);
-  expect(windBedOf(1, false, 1.05).gain).toBeCloseTo(0.16);
-  expect(windBedOf(1, false, 1.2).gain).toBeCloseTo(0.32);
-  expect(windBedOf(1, false, 2.5).gain).toBeCloseTo(0.32);
+  expect(windBedOf(1, 0.9).gain).toBe(0);
+  expect(windBedOf(1, 0.5).gain).toBe(0);
+  expect(windBedOf(1, 1.05).gain).toBeCloseTo(0.16);
+  expect(windBedOf(1, 1.2).gain).toBeCloseTo(0.32);
+  expect(windBedOf(1, 2.5).gain).toBeCloseTo(0.32);
   const { sound, windOut } = await startAudio();
   sound.weather(0, 1, false, undefined, 0.9);
   expect(windOut.gain.targets.filter((t) => t.value !== 0)).toEqual([]);
   sound.weather(0, 1, false, undefined, 2.5);
   expect(windOut.gain.targets.at(-1)!.value).toBeCloseTo(0.32);
-});
-
-test('a house takes the wind down and dulls it at once, though the gust stands still, and gives it back outside', async () => {
-  const { sound, windOut, windBand } = await startAudio();
-  sound.weather(0, 1, false);
-  const open = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
-  sound.weather(0, 1, true);
-  const inside = { gain: windOut.gain.targets.at(-1)!.value, band: windBand.frequency.targets.at(-1)!.value };
-  expect(inside.gain).toBeGreaterThan(0);
-  expect(inside.gain).toBeLessThan(open.gain * 0.6);
-  expect(inside.band).toBeLessThan(open.band / 1.5);
-  sound.weather(0, 1, false);
-  expect(windOut.gain.targets.at(-1)!.value).toBe(open.gain);
-  expect(windBand.frequency.targets.at(-1)!.value).toBe(open.band);
 });
 
 test('thunder comes into a house through its walls: quieter and dull, and whole again outside', async () => {
@@ -222,7 +208,7 @@ test('thunder comes into a house through its walls: quieter and dull, and whole 
 test('the wind stays on the muted bus through weather, shelter and time-of-day changes', async () => {
   const { sound, context, wind, windOut } = await startAudio(0.4, 0.6);
   const sourceCount = context.sources.length;
-  const ambience = windOut.outputs[0] as FakeGain;
+  const ambience = windOut.outputs[0]!.outputs[0] as FakeGain;
   expect(ambience.gain.value).toBe(0.5);
   const master = ambience.outputs[0] as FakeGain;
   expect(master.outputs[0]!.outputs).toContain(context.destination);
@@ -254,7 +240,7 @@ test('the rain is the recording for its strength, follows the drops, and is hear
   expect(context.sources.at(-1)!.loop).toBe(true);
   // first the way that gives way under a growl (threat.ts), then the one under a near blow (thunder.ts), then the walls
   const calls = ((voice.outputs[0] as FakeGain).outputs[0] as FakeGain).outputs[0] as FakeGain;
-  expect((calls.outputs[0] as FakeFilter).outputs).toEqual(windOut.outputs);
+  expect((calls.outputs[0] as FakeFilter).outputs).toEqual(windOut.outputs[0]!.outputs);
   // the drops ease off: the day's level, asked every 250 ms, does not pull the sound back up
   context.currentTime += 5;
   sound.rain(0.4, false);
@@ -282,9 +268,10 @@ test('the rain is the recording for its strength, follows the drops, and is hear
   expect(again.gain.targets.at(-1)!.value).toBe(0);
 });
 
-test('what lies steadily outside is shut out of a house: the crickets, the stream, a prowl and a fire; what happens there comes in dull', async () => {
+test('a house shuts out what sounds outside, beds, calls and effects alike, and the street what sounds in a house: the weather alone comes through', async () => {
   const { sound, context, windOut } = await startAudio();
-  const bus = windOut.outputs[0] as FakeGain;
+  const steady = windOut.outputs[0] as FakeGain;
+  const bus = steady.outputs[0] as FakeGain;
   // what the place's own beds play into
   const beds = context.panners.slice(0, 2);
   sound.ambience('night');
@@ -294,104 +281,27 @@ test('what lies steadily outside is shut out of a house: the crickets, the strea
   sound.hiss(0.3);
   const fires = context.panners.slice(2);
   expect(fires).toHaveLength(2);
-  const steady = beds[0]!.outputs[0] as FakeGain;
   for (const voice of [...beds, night, ...fires]) expect(voice.outputs).toEqual([steady]);
-  expect(steady.outputs).toEqual([bus]);
-  const calls = context.gains.find((g) => g.outputs[0] instanceof FakeFilter && g.outputs[0].outputs[0] === bus)!;
-  const tone = calls.outputs[0] as FakeFilter;
-  // outside the walls are not there
-  expect(steady.gain.value).toBe(1);
-  expect(calls.gain.value).toBe(1);
-  expect(tone.frequency.value).toBe(context.sampleRate / 2);
-
+  const weather = context.gains.find((g) => g.outputs[0] instanceof FakeFilter && g.outputs[0].outputs[0] === bus)!;
+  const tone = weather.outputs[0] as FakeFilter;
   sound.weather(0, 0, true);
-  expect(steady.gain.targets.at(-1)!.value).toBe(0);
-  expect(calls.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
+  // every gate that moved with the door, by where it is let to
+  const moved = context.gains.filter((g) => g !== weather && g.gain.targets.length === 1 && [0, 1].includes(g.gain.targets[0]!.value) && g.gain.targets[0]!.constant < 0.2);
+  const shut = moved.filter((g) => g.gain.value === 1 && g.gain.targets[0]!.value === 0);
+  const open = moved.filter((g) => g.gain.value === 0 && g.gain.targets[0]!.value === 1);
+  expect(shut).toContain(steady);
+  // the beds and the effects outside; the fire and the cat inside
+  expect(shut).toHaveLength(2);
+  expect(open).toHaveLength(2);
+  expect(weather.gain.targets.at(-1)!.value).toBe(INDOOR_SHARE);
   expect(tone.frequency.targets.at(-1)!.value).toBe(INDOOR_CUTOFF);
   // asked again and again while she is in, nothing is set anew
   sound.weather(0, 0, true);
   sound.rain(0.4, true);
   expect(steady.gain.targets).toHaveLength(1);
   sound.weather(0, 0, false);
-  expect(steady.gain.targets.at(-1)!.value).toBe(1);
-  expect(calls.gain.targets.at(-1)!.value).toBe(1);
+  for (const g of shut) expect(g.gain.targets.at(-1)!.value).toBe(1);
+  for (const g of open) expect(g.gain.targets.at(-1)!.value).toBe(0);
+  expect(weather.gain.targets.at(-1)!.value).toBe(1);
   expect(tone.frequency.targets.at(-1)!.value).toBe(context.sampleRate / 2);
-});
-
-test('of the camp fire and a burning one near it the louder is heard, as one voice', async () => {
-  const { sound, context } = await startAudio();
-  await fireComes(context, () => sound.bed('fire', 0.4, -0.5));
-  const before = context.sources.length;
-  sound.bed('fire', 0.4, -0.5);
-  sound.crackle(0.9, 0.3);
-  expect(context.sources).toHaveLength(before + 1);
-  expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(0.3);
-  sound.crackle(0);
-  expect((context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value).toBeCloseTo(-0.5);
-  sound.bed('fire', 0);
-  expect(context.gains.at(-1)!.gain.targets.at(-1)!.value).toBe(0);
-});
-
-test('of two fires about as near the one heard stays, however its flame flickers, until the other is clearly louder', async () => {
-  const { sound, context } = await startAudio();
-  await fireComes(context, () => sound.crackle(0.9, 0.6));
-  sound.crackle(0.9, 0.6);
-  const side = () => (context.panners.at(-1) as unknown as { pan: FakeParam }).pan.targets.at(-1)!.value;
-  for (const level of [1, 0.8, 0.95, 0.78]) {
-    sound.bed('fire', 1, -0.6);
-    sound.crackle(level, 0.6);
-    expect(side()).toBeCloseTo(0.6);
-  }
-  sound.crackle(0.5, 0.6);
-  expect(side()).toBeCloseTo(-0.6);
-});
-
-test("the room's own fire comes through no wall: an open hearth is bright, one behind iron has no highs", async () => {
-  const { sound, context, windOut } = await startAudio();
-  const bus = windOut.outputs[0] as FakeGain;
-  sound.weather(0, 0, true);
-  await fireComes(context, () => sound.hearth(0.6, 0.2));
-  sound.hearth(0.6, 0.2);
-  expect(context.panners.at(-1)!.outputs).toEqual([bus]);
-  const open = context.gains.at(-1)!;
-  // without the recording's rumble, by two filters in a row; the fire outside keeps it
-  const [first, second] = [open.outputs[0] as FakeFilter, open.outputs[0]!.outputs[0] as FakeFilter];
-  expect([first, second].map((f) => [(f as unknown as { type: string }).type, f.frequency.value])).toEqual([['highpass', ROOM_RUMBLE], ['highpass', ROOM_RUMBLE]]);
-  const bright = second.outputs[0] as FakeFilter;
-  expect(bright.outputs).toEqual([context.panners.at(-1)]);
-  expect(bright.frequency.value).toBe(context.sampleRate / 2);
-  sound.crackle(0.5);
-  expect(context.gains.at(-1)).not.toBe(open);
-  expect((context.gains.at(-1)!.outputs[0] as unknown as { type: string }).type).toBe('lowpass');
-  expect(context.gains.at(-1)!.outputs[0]!.outputs[0]).toBe(context.panners.at(-1));
-  expect(sound.state().hearth).toBe(0.6);
-  sound.hearth(0);
-  sound.hearth(0.6, 0.2, 700);
-  const tone = context.gains.at(-1)!.outputs[0]!.outputs[0]!.outputs[0] as FakeFilter;
-  expect(tone).toBeInstanceOf(FakeFilter);
-  expect(tone.frequency.value).toBe(700);
-  expect(tone.outputs).toEqual([context.panners.at(-1)]);
-});
-
-test('steps on boards are silent until their recording has come, then one voice a contact, and a softer one is quieter', async () => {
-  const { sound, context } = await startAudio();
-  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }));
-  Object.assign(context, { decodeAudioData: () => Promise.resolve({ duration: 4 }) });
-  const player = { id: 'player', race: 'core/human' };
-  const level = () => (context.sources.at(-1)!.outputs[0] as FakeGain).gain.value;
-  const before = context.sources.length;
-  sound.boards([{ contact: 4, level: 1 }], player);
-  expect(context.sources).toHaveLength(before);
-  for (let i = 0; i < 6; i += 1) await Promise.resolve();
-  sound.boards([{ contact: 5, level: 1 }], player);
-  expect(context.sources).toHaveLength(before + 1);
-  const loud = level();
-  expect(loud).toBeGreaterThan(0);
-  sound.boards([{ contact: 5, level: 0.5 }], player);
-  expect(level()).toBeCloseTo(loud / 2);
-  sound.boards([], player);
-  sound.setMuted(true);
-  sound.boards([{ contact: 6, level: 1 }], player);
-  expect(context.sources).toHaveLength(before + 2);
-  sound.setMuted(false);
 });

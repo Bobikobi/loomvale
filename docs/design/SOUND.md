@@ -143,7 +143,8 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 - **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
 - **Highs**: they go little by little, from 14 kHz where the sound stops being whole to 1.2 kHz where it is gone. The edge of the view changes nothing.
 - **Side**: one rule, `sideOf`: in the middle beside her, toward its side as it is farther, never in one ear alone. Distance is as the crow flies.
-- **Walls**: in a house, what happens outside keeps half its level and nothing over 1300 Hz; thunder keeps 0.4. Fires and water outside are silent there. The room's own fire is never quite gone within its four walls.
+- **Walls** (27.12): a sound stays on its side of the wall. Every row of the table says `where` it may be heard: `outside`, `house`, or both with the reason. In a house nothing of the world or of another player is heard, and a room's fire and cat are not heard on the street; what is still sounding as she goes through a door fades in a third of a second. Only the weather comes through a roof: rain at half its level and nothing over 1300 Hz, thunder at 0.4. The room's own fire is never quite gone within its four walls.
+- **Areas** (27.12): a bird that is not drawn sings only from the trees of the areas its row names (`areas`: wood, meadow, shore, ruins, town), read from the map's ground tag under the tree (`game/src/audio/areas.ts`). At a border the birds change with the trees. A kind without an approved recording is silent, and so is an area while none of its kinds has one: today the shore, the ruins and the town.
 - **Thunder** goes by metres, 50 to 2200, and is heard everywhere.
 - **No place** (`NO_PLACE`, each with its reason): rain, wind, leaves, music, and the wolf's rising layer, a warning that keeps its own curve. The wide river is calm and has no sound.
 

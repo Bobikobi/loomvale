@@ -1,10 +1,23 @@
-import { DISTANCES, THUNDER_METRES, carried, sideOf, type DistanceId, type SoundRow } from './distance';
+import { DISTANCES, THUNDER_METRES, carried, sideOf, type DistanceId, type Reach, type SoundRow } from './distance';
+import type { Area } from './areas';
 import { seeded } from '../flicker';
 import { falloff } from './spatial';
 
-/** The birds in the trees, and how far each carries. A kind sings once it has an approved recording (recorded.ts `VOICES`). */
-export const BIRD_ROW = { songbird: 'songbird', dove: 'dove', woodpecker: 'woodpecker' } as const satisfies Record<string, DistanceId>;
-export type Bird = keyof typeof BIRD_ROW;
+/**
+ * The birds of the day that are not drawn, each by its row, whose `areas` are where it lives, and the hours it sings in, [from, to) in minutes of the day: a new kind is one line here and one row
+ * there. It is silent until it has an approved recording (recorded.ts `VOICES`), and so is an area while none of its kinds has one.
+ */
+export const BIRDS = {
+  songbird: { row: 'songbird', hours: [0, 24 * 60] },
+  dove: { row: 'dove', hours: [6 * 60, 20 * 60] },
+  woodpecker: { row: 'woodpecker', hours: [7 * 60, 17 * 60] },
+} as const satisfies Record<string, { row: DistanceId; hours: readonly [number, number] }>;
+export type Bird = keyof typeof BIRDS;
+/** Whether what sounds by this row lives in the area. */
+export const livesIn = (id: DistanceId, area: Area | undefined): boolean => {
+  const { areas }: SoundRow = DISTANCES[id];
+  return area !== undefined && (areas === undefined || areas.includes(area));
+};
 export const SUNRISE = 330; // 05:30 on the classic light table
 export const DUSK = 19 * 60;
 export const NIGHTFALL = 20 * 60;
@@ -32,6 +45,8 @@ export interface NearbyGround {
 export interface Spot {
   x: number;
   y: number;
+  /** the area it stands in, for a tree: which birds live there */
+  area?: Area;
 }
 
 export interface NatureFrame {
@@ -103,7 +118,7 @@ export interface Placed {
  * The one of `spots` a call comes from, by one draw: some near and some far, each distance as often as any other (there are more trees the farther one looks, so a far one counts for less),
  * and none past where the call is gone. Undefined with no tree in reach: then there is no call.
  */
-export function pickSpot(spots: readonly Spot[], at: readonly [number, number], row: SoundRow, draw: number): Placed | undefined {
+export function pickSpot(spots: readonly Spot[], at: readonly [number, number], row: Reach, draw: number): Placed | undefined {
   const reach: (Placed & { weight: number })[] = [];
   let all = 0;
   for (const { x, y } of spots) {
@@ -121,7 +136,7 @@ export function pickSpot(spots: readonly Spot[], at: readonly [number, number], 
 }
 
 /** How a call from there is heard: its level, its side and its highs. */
-export function heardFrom(row: SoundRow, { tiles, dx }: { tiles: number; dx: number }): { level: number; pan: number; highs?: number } {
+export function heardFrom(row: Reach, { tiles, dx }: { tiles: number; dx: number }): { level: number; pan: number; highs?: number } {
   return { ...carried(row, tiles), pan: sideOf(dx, tiles, row.whole) };
 }
 

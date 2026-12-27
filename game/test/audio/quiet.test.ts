@@ -51,7 +51,7 @@ async function game() {
 
 /** A look at a clear night, `minute` of the day, far from the water. */
 /** The same list every time, as the game hands it. */
-const TREES = [{ x: 7, y: 5 }];
+const TREES = [{ x: 7, y: 5, area: 'wood' as const }];
 const night = (tick: number, minute = 22 * 60): NatureFrame => ({
   seed: 7, tick, minute, sunrise: 330, cover: 0, meadow: { distance: 0, pan: 0 }, trees: TREES, water: { distance: Infinity, pan: 0 }, grove: { distance: Infinity, pan: 0 }, at: [5, 5], hunter: Infinity,
 });
@@ -148,7 +148,7 @@ test("a room at rest is silent, whatever lies outside its door: the crickets, th
   expect(loudest(room, RATE)).toBeLessThan(SILENT);
 });
 
-test("what burns in the room is heard in it, and what happens outside comes in quieter: the owl", async () => {
+test("what burns in the room is heard in it, and an owl outside is not", async () => {
   const { sound, hear } = await game();
   const listen = (sheltered: boolean) => {
     let top = -Infinity;
@@ -170,9 +170,9 @@ test("what burns in the room is heard in it, and what happens outside comes in q
   const open = listen(false);
   const inside = listen(true);
   console.info(`the owl: ${open.toFixed(1)} dB outside, ${inside.toFixed(1)} dB in a room`);
-  expect(inside).toBeGreaterThan(SILENT);
-  expect(inside).toBeLessThan(open - 4);
-  for (let s = 0; s < 10; s += 1) { sound.hearth(0.9); hear(1); }
+  expect(open).toBeGreaterThan(SILENT);
+  expect(inside).toBeLessThan(SILENT);
+  for (let s = 0; s < 10; s += 1) { sound.weather(0, 0, true); sound.hearth(0.9); hear(1); }
   await fileComes();
   sound.hearth(0.9);
   expect(loudest(hear(3), RATE)).toBeGreaterThan(-45);

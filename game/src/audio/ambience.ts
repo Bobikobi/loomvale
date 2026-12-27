@@ -23,8 +23,6 @@ export class AmbiencePlayer {
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
-    /** where the bell goes, which is heard in a house too (beds.ts `Walls`) */
-    private readonly calls: AudioNode = destination,
     private readonly recordings?: Recordings,
   ) {}
 
@@ -110,7 +108,7 @@ export class AmbiencePlayer {
 
     const ruinsBell = (): void => {
       if (bed.stopped) return;
-      playSfx(this.context, this.calls, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
+      playSfx(this.context, bed.gain, 'bell', this.context.currentTime + 0.02, { gain: 0.4 });
       this.later(bed, ruinsBell, randomBetween(60, 120));
     };
     this.later(bed, ruinsBell, randomBetween(60, 120));
