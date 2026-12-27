@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { appearSlots, makeWalkable, newState, step } from '@game/kernel';
+import { appearSlots, makeWalkable, newState, step, stepRuleFor } from '@game/kernel';
 
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import bodyGround from '../src/body-ground.json';
@@ -446,7 +446,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54). The line behind the west post ends beside it: one of that line's own spots falls inside the ring (83).
     // 26.12: ruin-hole-heap 91 to 89: its south-west edge is drawn in to the stones.
     // 26.12: ruin-ring 83 to 84: the stones before the shut arch begin beside the ring, and one of their line's own spots falls inside it. The ring did not change.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    // 27.12: scarecrow-ring 45 to 101, hall-heap 78 to 138 and rock-601 with 45: a tile inside each was shut and is named now, so the spots inside the ring count. No ring changed. The
+    // feet of the ruins' north-west wall beside two rings give one spot each to ruin-ring-pocket (54 to 55) and ruin-heap-slab.
+    expect(shutIn).toEqual({ 'scarecrow-ring': 101, 'ruin-heap-behind': 34, 'hall-heap': 138, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 55, 'ruin-heap-slab': 1, 'rock-601': 45, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -519,7 +521,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
       return seen;
     };
     // before: the ground the map's own open tiles lead to. A tile named in body-ground.json holds ground behind its wall too, which nobody walked on and its line is there to shut (27.12)
-    const before = flood(without, (x, y) => walkableCell(scene.cells[y - OY]?.[x - O]));
+    // and the map's heights count: the terraces are come to by a jump alone, so their drawn rim shuts no way of a walk
+    const goes = stepRuleFor(loadBundle());
+    const before = flood(without, (x, y, from) => walkableCell(scene.cells[y - OY]?.[x - O]) && (Math.abs(x - from[0]) + Math.abs(y - from[1]) !== 1 || goes(from[0], from[1], x, y)));
     const after = flood(withLines);
     expect(before.size).toBeGreaterThan(5000);
     const W = Math.ceil((scene.cols * ART_PX) / STEP);
@@ -529,11 +533,9 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // and the strip of sand below the bridge's south tile 9,12 was stood on through the parapet only: no tile beside it leads there
     const underBridge = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)); return x === 9 && y === 12; };
     const strays = lost.filter((p) => ![...rings, ...HUTS].some((ring) => insidePoly(p, ring)) && !pools.some((pool) => insidePoly(p, pool)) && !underBridge(p));
-    // an open tile a terrace's rim runs through: behind the rim lies the higher ground, which the map's heights shut from below and the cells do not know of
-    const overRim = (p: P): boolean => { const [x, y] = bodyAt(...p).map((v) => Math.floor(v / ART_PX)) as P; return bodyGround.cut.some((c) => c[0] === x && c[1] === y) && walkableCell(scene.cells[y - OY]?.[x - O]); };
     // the lines' own footprint takes cells too: a cell within a chain's reach is not stray ground
     const near = (p: P): boolean => blocks.lines.some((l) => chainOf(l).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= BLOCK_RADIUS + 30));
-    expect(strays.filter((p) => !near(p) && !overRim(p)).slice(0, 5)).toEqual([]);
+    expect(strays.filter((p) => !near(p)).slice(0, 5)).toEqual([]);
   });
 });
 
@@ -790,14 +792,14 @@ describe('what the walk tests left unjudged', () => {
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
     expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(10);
     // starts behind a wall, on ground no walk comes to
-    expect(tally.slide.behind.sort()).toEqual(['hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1']);
+    expect(tally.slide.behind.sort()).toEqual(['hut-walls -1,-1', 'hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1']);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair;
-    // 27.12: the broken wall against its pier, from both sides of the wall, the moor wall beside the stone before it, and the yard's hut beside its rock
-    expect(tally.cornerOf.sort()).toEqual(['moor-wall-mid 1,1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'well-fence -1,-1', 'well-fence 0,-1', 'yard-hut-walls 1,0']);
+    // 27.12: the broken wall against its pier, from both sides of the wall, the moor wall beside the stone before it, the fallen beams beside the wall's end, and the terraces' rim where it meets the bend
+    expect(tally.cornerOf.sort()).toEqual(['moor-wall-one -1,1', 'ruin-corner-beam 1,-1', 'ruin-gate-w 1,1', 'ruin-w-pier -1,1', 'ruin-w-wall -1,-1', 'ruin-w-wall -1,1', 'terr-rim-top 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
   // the list of three may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
