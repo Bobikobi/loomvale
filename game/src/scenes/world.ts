@@ -65,11 +65,11 @@ import { Piles, pileAt } from './piles';
 import { StoneLayer } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
-import type { DistanceId } from '../audio/distance';
-import { BLOW_GAIN } from '../audio/heard';
+import { DISTANCES, type DistanceId } from '../audio/distance';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
+import { RANK, type SheetQueue, sheetQueue } from '../sheet-queue';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
@@ -86,7 +86,7 @@ import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
-import { crownTiles, shutTiles } from '../painted-wild';
+import { crownTiles, perches, shutTiles } from '../painted-wild';
 import { herSuns } from '../her-shadow';
 import { PAINTED_LIGHT_KINDS, type PaintedLightKind, twinLift } from '../light';
 import { BodyTwins } from '../body-twins';
@@ -116,7 +116,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth } from '../prop-depth';
+import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth, resourceRow, rowRise } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -125,6 +125,7 @@ import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
+import { StrikeWatch } from '../room-strike';
 import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
@@ -138,6 +139,8 @@ import { AIR_SOURCE_PAD } from '../painted-air';
 import type { AirNow } from '../painted-air';
 import { firesideAt, inReach, musicLevel, wolvesAtRest } from '../fireside';
 import { natureAt, type Scape, soundscape } from '../soundscape';
+import { type NatureFrame, type Spot as TileSpot, WOLF_NEAR } from '../audio/nature-schedule';
+import { WILD_CARDS, WildCalls, wildReach } from '../audio/wild-calls';
 import { Bites, HOWL_LINE, Telegraph, nearestHunter, nextBiteAt, type Threat } from '../telegraph';
 import { BITE_EYE, BITE_FRAMES, LAND_HOLD_MS, LEAP_COVERS_MS, TRAIL_MS, airborne, type BitePlan, dropUnstarted, DUST_FROM, holdBite, SINK_PX, SNAP, SNAP_LEAD_MS, WARN_AHEAD_MS, snapAt, biteLead, dueNow, feintAt, leapAt, leapLift, planFor, restBeside, sinkMs, standRow, timingOf, trailShape } from '../bite-plan';
 import { FightOn, facingStep } from '../fight-on';
@@ -179,8 +182,9 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame } from '../work';
+import { FIGHT_NEAR, hammerOf, LampSound } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
@@ -687,6 +691,8 @@ export class WorldScene extends Phaser.Scene {
   private wheelGlide: Phaser.Tweens.Tween | undefined;
   private wheelAt = 0;
   readonly nodes = new Map<string, Phaser.GameObjects.Sprite>();
+  /** the trees one can fell among them (told by their stages: a tree to fell has `growth`): the see-through window opens in them as in a painted crown (painted.ts stepSeeTrees) */
+  readonly fellTrees = new Set<Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
@@ -797,6 +803,8 @@ export class WorldScene extends Phaser.Scene {
   /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
   private thunderAt: number | undefined;
   private thunders = 0;
+  /** tells whether a thunder is a near strike's */
+  private readonly strikeWatch = new StrikeWatch();
   private talkingTo: string | undefined;
   /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
   private talkOver = false;
@@ -850,6 +858,9 @@ export class WorldScene extends Phaser.Scene {
   private gaitNow: Gait | 'still' = 'still';
   /** the valley's animals, stepped by the kernel and drawn from their sheets (public #916) */
   private wild: WildLife | undefined;
+  /** what the drawn animals sound like, and the drawn trees the unseen birds call from */
+  private readonly wildCalls = new WildCalls();
+  private trees: readonly TileSpot[] | undefined;
   private carcasses: CarcassLayer | undefined;
   private snares: SnareLayer | undefined;
   /** The finds a fall scattered around its tile. */
@@ -857,6 +868,7 @@ export class WorldScene extends Phaser.Scene {
   private busyFrom = 0;
   private busyMs = 0;
   private readonly stepAway = new StepAway();
+  private hammer = hammerOf(undefined);
   private busyBlows: number | undefined;
   /** the line, float and fish shapes of fishing, drawn in code */
   private fishing?: FishingView;
@@ -985,6 +997,7 @@ export class WorldScene extends Phaser.Scene {
   /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
   private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: NearRec[] }>();
   private lanternFor: number | undefined;
+  private readonly lamp = new LampSound();
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
   /** while the fall plays: no walking, and the player's sprite belongs to the animation */
@@ -1115,7 +1128,11 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth(), app.painted.propFeet()) : undefined;
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => {
+      const foot = this.readKitFoot(ref, lying);
+      if (foot && !lying) this.kitBelow.set(ref, foot.below);
+      return foot;
+    }, app.painted.hearth(), app.painted.propFeet()) : undefined;
     yield;
     this.buildNpcs();
     this.buildWalker();
@@ -1149,13 +1166,15 @@ export class WorldScene extends Phaser.Scene {
     app.painted?.afterCasters();
     // the animals' images are made as each one is first shown, and each casts as a walking thing
     const drawnFlight = new URLSearchParams(window.location.search).get('birdflight') !== 'off';
+    const crowns = app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined;
     this.wild = new WildLife(this, this.b, (spr) => this.cast?.add(spr, 'standing', 'moving'), drawnFlight, app.painted?.baseMode ? shutTiles(app.painted.scene, app.painted.x0, app.painted.y0, this.b.map.width, this.b.map.height) : undefined,
       app.painted?.baseMode ? () => app.painted!.dryTiles(this.b.map.width, this.b.map.height) : undefined,
       app.painted && RICH.motion ? (x, y, toward) => {
         const at = app.painted!.drinkSpot(x, y, toward);
         if (at) this.effects.ring(at.x, at.y, this.time.now, 'drink');
       } : undefined,
-      app.painted?.baseMode ? crownTiles(app.painted.shelter, app.painted.scene.id, app.painted.scene.cell, app.painted.x0, app.painted.y0, this.b.map.width) : undefined);
+      crowns);
+    this.trees = crowns && perches(crowns, new Set(Object.entries(this.b.instances).filter(([id]) => this.isTree(id)).map(([, { x, y }]) => y * this.b.map.width + x)));
     yield;
     // the haze is one layer over the valley; addFilters cuts the player out of it, so the mist covers the
     // ground, the props and the other figures but never the player or what the player holds
@@ -1720,6 +1739,9 @@ export class WorldScene extends Phaser.Scene {
     this.pixelCache.set(cacheKey, out);
     return out;
   }
+
+  /** how far over its tile's lower edge each kit picture's drawn foot stands, art px, as read for the feet's circles; empty off a painted land */
+  private readonly kitBelow = new Map<string, number>();
 
   /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
   private readKitFoot(ref: string, lying = false): Foot | undefined {
@@ -2506,6 +2528,7 @@ export class WorldScene extends Phaser.Scene {
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
         const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y - firstRow(this.b.map)));
         this.nodes.set(id, spr);
+        if (r.growth) this.fellTrees.add(spr);
         const animated = [standing, emptyOf(r, standing)].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
         if (RICH.motion && animated) this.cycles.push(this.sway(spr, hash(inst.x, inst.y - firstRow(this.b.map))));
       } else {
@@ -3569,9 +3592,11 @@ export class WorldScene extends Phaser.Scene {
     }
     this.besideWolf = undefined;
     this.wild?.reset();
+    this.wildCalls.reset();
     this.wolfGround = undefined;
     this.musicHold.reset();
     this.lanternFor = undefined;
+    this.lamp.reset();
     this.hinted.clear();
     this.inside.clear();
     this.peek.end();
@@ -3582,7 +3607,7 @@ export class WorldScene extends Phaser.Scene {
     this.fightOn = this.b.params.combat.enabled === 1 ? new FightOn(this.b) : undefined;
     this.busyBlows = undefined;
     this.unbind = [
-      session.on('busy', ({ verb, ms }) => this.startBusy(verb, ms, session.tick)),
+      session.on('busy', ({ verb, ms, what }) => this.startBusy(verb, ms, session.tick, what)),
       session.on('events', (events) => {
         this.biteDrawn(events);
         this.hitBeat(events);
@@ -3622,6 +3647,7 @@ export class WorldScene extends Phaser.Scene {
     this.wakeHeld = undefined;
     if (this.figureHere(s)) return this.wakeLight();
     this.wakeHeld = this.time.now;
+    this.sheetsInDark(true);
     this.cameras.main.fadeOut(1, 27, 26, 46);
   }
 
@@ -3638,6 +3664,7 @@ export class WorldScene extends Phaser.Scene {
 
   private wakeLight(): void {
     performance.mark('wake:light');
+    this.sheetsInDark(false);
     if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
     else this.cameras.main.resetFX();
   }
@@ -3649,12 +3676,32 @@ export class WorldScene extends Phaser.Scene {
 
   /** The race card picked on the title: her sheets come in while the player reads the cards. */
   askFigure(race: string, look: number): void {
-    this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
+    const own = figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search);
+    // the cards looked at before this one do not hold it up; a game that runs keeps what it waits for (the title's sign-in probe may answer after Continue began it)
+    if (!this.session) this.sheets()?.keep(own);
+    this.askSheets(own);
   }
 
-  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. */
+  /** Her sheets' own way in, a band a frame (sheet-queue.ts); undefined where the loader brings them. */
+  private sheets(): SheetQueue | undefined {
+    return sheetQueue(this.textures, (key, info, done) => {
+      this.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
+      this.load.once(Phaser.Loader.Events.COMPLETE, done);
+      if (!this.load.isLoading()) this.load.start();
+    });
+  }
+
+  /** Whether the waking is dark and waits for her sheets; the pixel ground never waits (`figureHere`). */
+  private sheetsInDark(dark: boolean): void {
+    const sheets = app.painted && this.sheets();
+    if (sheets) sheets.dark = dark;
+  }
+
+  /** Asks for the sheets that are not here yet, ahead of whatever is asked for next. */
   private askSheets(refs: readonly string[]): void {
     const missing = refs.filter((ref) => !this.textures.exists(ref));
+    const sheets = this.sheets();
+    if (sheets) return sheets.ask(missing.map((ref) => [ref, this.b.sprites[ref]!]), RANK.figure);
     for (const ref of missing) {
       const info = this.b.sprites[ref]!;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
@@ -4039,6 +4086,7 @@ export class WorldScene extends Phaser.Scene {
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
+      if (found) this.pressSheet(this.gaitNow, found.key, true);
     }
     if (info?.stride) {
       const travel = info.stride.travel_mpx / 1000;
@@ -4091,19 +4139,41 @@ export class WorldScene extends Phaser.Scene {
   private loadClips(race: string | undefined): void {
     if (!race) return;
     const readContacts = () => (this.contacts ??= new WalkContacts(this.textures)).ahead(gaitSheets(this.b.sprites as ClipSprites, race));
+    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
+    const torchCopies = () => {
+      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+    };
+    const clips = raceClips(this.b.sprites as ClipSprites, race);
+    const sheets = this.sheets();
+    if (sheets) {
+      const own = app.painted && this.session ? figureSheets(this.b, this.session.state, window.location.search) : [];
+      const all = [...own, ...clips.map(([ref]) => ref)];
+      // another race's sheets, still on their way from the title's cards or the last game, are not waited for
+      sheets.keep(all);
+      const turn = clipsInTurn(clips);
+      // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
+      sheets.ask(turn.first, RANK.pressed);
+      sheets.ask(turn.gaits, RANK.gait);
+      sheets.ask(turn.rest, RANK.rest);
+      sheets.whenIn(gaitSheets(this.b.sprites as ClipSprites, race).map(([ref]) => ref), readContacts);
+      sheets.whenIn(all, torchCopies);
+      return;
+    }
     let queued = 0;
-    for (const [ref, info] of raceClips(this.b.sprites as ClipSprites, race)) {
+    for (const [ref, info] of clips) {
       if (this.textures.exists(ref)) continue;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
       queued++;
     }
     if (queued === 0) return readContacts();
     this.load.once(Phaser.Loader.Events.COMPLETE, readContacts);
-    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
-    });
+    this.load.once(Phaser.Loader.Events.COMPLETE, torchCopies);
     if (!this.load.isLoading()) this.load.start();
+  }
+
+  /** What the player does now shows this sheet: where it is still on its way it goes ahead of the ones nobody asked for. Standing idle asks for nothing; `held` as in `SheetQueue.press`. */
+  private pressSheet(doing: string, key: string, held = false): void {
+    if (doing !== 'idle' && !this.textures.exists(key)) this.sheets()?.press(key, held);
   }
 
   /**
@@ -4121,7 +4191,9 @@ export class WorldScene extends Phaser.Scene {
     const look = work ? walkLookSheet(this.b, s.state, window.location.search) : undefined;
     const named = look ? clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll, look) : undefined;
     const found = named && this.textures.exists(named.key) ? named : clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll);
+    if (named && !this.textures.exists(named.key)) this.pressSheet(verb, named.key);
     if (!found || !this.textures.exists(found.key)) {
+      if (found) this.pressSheet(verb, found.key);
       this.figure.stop(); // a sheet still on the way keeps today's motion, as with no clip
       this.workTool?.hide();
       if (DEFERRED_CLIPS.has(verb)) {
@@ -4155,6 +4227,7 @@ export class WorldScene extends Phaser.Scene {
     const work = this.auto !== null && verb === VERB_OF_AUTO[this.auto.kind];
     if (playing && !work && verb !== 'idle') return;
     const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
+    if (found) this.pressSheet('hit', found.key);
     if (!found || !this.textures.exists(found.key)) return;
     if (this.auto) this.figure.cover(found, this.time.now);
     else this.figure.start(found, this.time.now);
@@ -4457,7 +4530,7 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does (prop-depth.ts), so a body behind it is covered
+      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
@@ -4475,7 +4548,7 @@ export class WorldScene extends Phaser.Scene {
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
       if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
-      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rowRise(id, this.kitBelow.get(look.sprite) ?? 0) * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -4555,15 +4628,19 @@ export class WorldScene extends Phaser.Scene {
       this.shadeFor(s);
       const wind = app.painted?.gustAtPlayer(time) ?? gustAt(this.body.x, this.body.y, time / 1000) / 2;
       this.fireside = firesideAt(this.b, shownOf(s), s.tick, s.pos);
-      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)));
+      const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, this.cloudDay < 0 ? 1 : this.air.now.cloud, app.painted?.houseDawn(), nearestHunter(this.hearingSpot(), this.threats(s)), this.trees);
       sound.weather(this.rainHeard >= 0 && this.time.now - this.rainHeardAt < 500 ? this.rainStrength : this.rainNow, wind, this.room !== undefined, nature, this.air.windStrength);
+      if (nature.hunter < FIGHT_NEAR) sound.near('swing', 'blow', 'snap');
       this.showSignatures(s);
       this.hearPlace(s);
+      this.hearWild(nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
+    this.strikeWatch.see(flash, this.clockMs);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
       this.thunderAt = this.clockMs;
+      if (this.strikeWatch.near(this.clockMs)) this.room?.nearThunder();
     }
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
@@ -5609,6 +5686,20 @@ export class WorldScene extends Phaser.Scene {
     return [this.player.x / T, this.player.y / T - 0.5];
   }
 
+  /** The drawn animals: those in reach of her ear, four times a second, each heard from where it is drawn (audio/wild-calls.ts). */
+  private hearWild({ at, minute, hunter }: NatureFrame): void {
+    if (!this.wild) return;
+    const animals = this.wild.heardNear(...at, wildReach);
+    for (const { kind } of animals.near) {
+      const { call, flee } = WILD_CARDS[kind]!;
+      sound.voicesNear(flee.voice);
+      if (flee.alarm) sound.voicesNear(flee.alarm);
+      if (call) sound.voicesNear(call.voice);
+    }
+    const heard = this.wildCalls.look({ now: this.time.now / 1000, hour: minute / 60, at, ...animals, wolf: hunter < WOLF_NEAR });
+    for (const { voice, row, tiles, dx, at: from } of heard) sound.voice(voice, row, { owner: 'world', tiles, dx }, from);
+  }
+
   /** The predators as the player hears them: where each is drawn, and whether it is out now. */
   private threats(s: GameSession): Threat[] {
     const threats: Threat[] = [];
@@ -5628,7 +5719,11 @@ export class WorldScene extends Phaser.Scene {
   private hearThreats(s: GameSession): void {
     if (!this.telegraph) return;
     const dusk = isNight(this.b, s.tick) ? lastDusk(this.b, s.tick) : null;
-    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), this.threats(s), s.state.player.chase?.hazard ?? null);
+    const threats = this.threats(s);
+    const hunter = nearestHunter(this.hearingSpot(), threats);
+    if (hunter < DISTANCES.threat.gone) sound.near('growl', 'snarl');
+    if (dusk !== null && hunter < DISTANCES.howl.gone) sound.near('howl');
+    const heard = this.telegraph.hear(this.time.now, dusk, this.hearingSpot(), threats, s.state.player.chase?.hazard ?? null);
     const prowl = heard.near.prowl;
     sound.bed('prowl', prowl?.level ?? 0, prowl?.pan ?? 0);
     if (!heard.far) return;
@@ -5645,7 +5740,7 @@ export class WorldScene extends Phaser.Scene {
     if (fresh.length === 0) return;
     app.ui.meterHit(t.hit_ms);
     this.bittenClip();
-    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { gain: 0.55 });
+    for (const bite of fresh) if (!this.leap(bite.id)) sound.sfx('snap', { heard: this.hazardHeard(bite.id) });
   }
 
   /**
@@ -5730,7 +5825,7 @@ export class WorldScene extends Phaser.Scene {
     const reach = snapAt(elapsed, art.snap.stop);
     if (!art.snap.contact && elapsed >= SNAP_LEAD_MS) {
       art.snap.contact = true;
-      sound.sfx('snap', { gain: 0.6 });
+      sound.sfx('snap', { heard: this.heardAt(h.spr.x, h.spr.y, 'world') });
     }
     if (reach === undefined) delete art.snap;
     return reach;
@@ -6078,9 +6173,11 @@ export class WorldScene extends Phaser.Scene {
     const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     const [x, y] = door ?? s.pos;
     const { width, height } = this.b.map;
+    // the cloud over the doorstep, in hundredths: its rim takes seconds to pass, so the sun on the floor goes and comes slowly
+    const cloud = Math.round((app.painted?.cloudOver((x + 0.5) * T, (y + 0.5) * T) ?? 0) * 100) / 100;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
@@ -6188,12 +6285,15 @@ export class WorldScene extends Phaser.Scene {
     this.effects.burst(texture, x, y, n, undefined, undefined, ground);
   }
 
-  private startBusy(verb: string, ms: number, tick: number): void {
+  private startBusy(verb: string, ms: number, tick: number, what?: string): void {
     this.busyFrom = tick;
     this.stepAway.begin(verb, app.controls.vector());
     // Lifting, setting down and throwing have their own motions.
     this.busyMs = verb === 'lift' || verb === 'setdown' || verb === 'throw' ? 0 : ms;
     this.busyBlows = verb === 'build' || verb === 'restore' ? 0 : undefined;
+    this.hammer = hammerOf(what);
+    if (this.busyBlows === 0) sound.near(this.hammer);
+    else if (verb === 'kindle') sound.near('fire-lit');
   }
 
   /** A direction pressed ends a craft, a build, a fire's laying, a mend or a dressing in this same frame, and all that was put in comes back; gathering ends in `workTick`. */
@@ -6240,7 +6340,7 @@ export class WorldScene extends Phaser.Scene {
       this.faceFrame(beat.down ? 2 : 0);
       if (blows > this.busyBlows) {
         this.busyBlows = blows;
-        sound.sfx('hammer', { gain: BLOW_GAIN.hammer });
+        sound.sfx(this.hammer);
       }
     }
   }
@@ -6533,7 +6633,7 @@ export class WorldScene extends Phaser.Scene {
         // the jaws shut: the snap; the paws land: the thud and the drawn puff of dust where they come down
         if (!leap.contact && at >= BITE_FRAMES.contact) {
           leap.contact = true;
-          sound.sfx('snap', { gain: 0.6, heard: this.heardAt(x, y, 'world') });
+          sound.sfx('snap', { heard: this.heardAt(x, y, 'world') });
         }
         if (!leap.landed && at >= BITE_FRAMES.down) {
           leap.landed = true;
@@ -6583,7 +6683,7 @@ export class WorldScene extends Phaser.Scene {
     if (caster) caster.lift = lift - art.sunk;
     if (airborne(frame)) offTheGround.add(h.spr);
     else offTheGround.delete(h.spr);
-    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now);
+    if (leap && frame !== undefined) this.trailEye(h, found, frame, x, y - lift, now, y);
     // the walk goes by the ground covered, so the paws hold it at the hunt's pace, the circle's and the backing off
     const step = verb === 'walk' && !leap && !crouch ? PLANTED_STEP[h.creature] : undefined;
     art.stride = step ? strideOn(art.stride, [x, y], now, step, baseOf(h.spr)) : undefined;
@@ -6596,9 +6696,11 @@ export class WorldScene extends Phaser.Scene {
   /**
    * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
    * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
-   * almost straight, and a streak there stands up over it.
+   * almost straight, and a streak there stands up over it. The layer lies over the trees, as the eye's point does, so a stretch of it behind a crown, a wall or a body is left out
+   * by the question the eye asks (`standsOver`), from the wolf's own row (`row`), at the places it is drawn at. Points under an art px apart share an answer, so the asks go by the
+   * streak's length and not by the screen's rate: under ten a frame, while the leap lasts.
    */
-  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
+  private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number, row: number): void {
     const art = h.art;
     if (!art) return;
     const trail = (art.trail ??= []);
@@ -6611,9 +6713,21 @@ export class WorldScene extends Phaser.Scene {
     while (trail.length > 0 && now - trail[0]!.t > TRAIL_MS) trail.shift();
     this.trailGfx ??= this.add.graphics().setDepth(DEPTH.glow + 0.25).setBlendMode(Phaser.BlendModes.ADD);
     const drawn = trailShape(trail);
+    const painted = app.painted?.baseMode && drawn.length > 1 ? app.painted : undefined;
+    let asked: { x: number; y: number } | undefined;
+    let answer = false;
+    const covered = (p: { x: number; y: number }): boolean => {
+      if (!painted || (asked && Math.hypot(p.x - asked.x, p.y - asked.y) < T / ART_PX)) return answer;
+      asked = p;
+      return (answer = painted.standsOver(p.x, p.y, row, true));
+    };
+    let before = drawn[0] !== undefined && covered(drawn[0]);
     for (let i = 1; i < drawn.length; i++) {
       const a = drawn[i - 1]!;
       const b = drawn[i]!;
+      const behind = before;
+      before = covered(b);
+      if (behind || before) continue;
       const age = (now - b.t) / TRAIL_MS;
       this.trailGfx.lineStyle(0.4, WOLF_EYES.red, 0.85 * (1 - age));
       this.trailGfx.lineBetween(a.x, a.y, b.x, b.y);
@@ -6770,12 +6884,22 @@ export class WorldScene extends Phaser.Scene {
    */
   private askNormals(): SheetMaps | undefined {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
-    for (const a of this.wild?.sprites() ?? []) n.of(a.texture.key);
-    for (const o of this.kitCasters()) n.of(o.texture.key);
+    // how far from her each sheet stands, counted only while a map waits for its turn (NormalMaps.pump)
+    const far = n.waits ? new Map<string, number>() : undefined;
+    const ask = (o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void => {
+      n.of(o.texture.key);
+      if (!far) return;
+      const key = sheetKeyOf(o.texture.key);
+      far.set(key, Math.min(far.get(key) ?? Infinity, Math.hypot(o.x - this.player.x, o.y - this.player.y)));
+    };
+    for (const a of this.wild?.sprites() ?? []) ask(a);
+    for (const o of this.kitCasters()) ask(o);
     // the town's people too, so the first night frame in town already lights them as a body (review of #1311)
-    for (const p of this.people) n.of(p.texture.key);
+    for (const p of this.people) ask(p);
+    // hers before all: an action or a look that `ahead` was not asked for
+    far?.set(sheetKeyOf(this.player.texture.key), -1);
     const hers = n.of(this.player.texture.key);
-    n.pump(MAPS_PUMP_MS);
+    n.pump(MAPS_PUMP_MS, far);
     return hers;
   }
 
@@ -7337,6 +7461,9 @@ export class WorldScene extends Phaser.Scene {
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
     const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
+    if (this.falling) this.lamp.reset();
+    const turned = this.falling || s.paused ? undefined : this.lamp.turned(lit, performance.now());
+    if (turned) sound.sfx(turned);
     this.lantern?.setVisible(lit);
     // a painted land's night is the table's own darkness: the pool lifts what is inside it and does not darken what is outside
     this.dark.setVisible(lit && !painted);
@@ -7546,8 +7673,11 @@ export class WorldScene extends Phaser.Scene {
   /** The unit that just began: the figure's loop runs for its length, and a cast goes out over the water. */
   private beginUnit(w: Auto, tool?: string): void {
     this.workFrame(false);
-    if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch'] as const));
+    if (w.kind === 'fell') sound.near('axe', ...(this.isTree(w.node) ? ['treebreak', 'treehit'] as const : ['branch', 'log-drop'] as const));
     else if (w.kind === 'dig') sound.near('shovel');
+    else if (w.kind === 'mine') sound.near('pick', 'stone-split');
+    else if (w.kind === 'pick') sound.near('gather');
+    else if (w.kind === 'fish') sound.near('tug', 'fishout');
     // the kernel's `busy` ms is how long the unit lasts: a clip loops until then and is cut there, never the other way round
     this.playClip(VERB_OF_AUTO[w.kind], w.ms, false, tool);
     w.bitten = false;
@@ -7652,9 +7782,12 @@ export class WorldScene extends Phaser.Scene {
   private finishWork(s: GameSession, w: Auto, out: boolean): void {
     const img = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
-    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle) : undefined;
+    const row = img?.depth ?? 0;
+    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(row).setAngle(img.angle) : undefined;
     this.endWork(w);
     this.refreshNodes();
+    // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
+    if (img) ghost?.setDepth(Math.max(row, img.depth) + 0.01);
     this.faceFrame();
     if (!out) return;
     const inst = placedAt(this.b, w.node)!;
@@ -7681,14 +7814,12 @@ export class WorldScene extends Phaser.Scene {
       this.burst('fx-chip', x, y, 6);
       if (progress > 0.4 && img) this.burst('fx-leaf', x, y - img.displayHeight * 0.6, 2 + Math.round(progress * 4), y + T * 0.45);
     } else if (w.kind === 'mine') {
-      // past the middle the crack is the blow, as the stone starts to give, more chips each time
-      if (progress > 0.5) sound.sfx('crack', { heard, gain: 0.2 + 0.4 * progress });
-      else sound.sfx('strike', { heard, gain: BLOW_GAIN.strike });
+      sound.sfx('pick', { heard });
       this.burst('fx-dust', x, y, 5);
       this.burst('fx-spark', x, y - 4, 3);
       this.burst('fx-grit', x, y - 2, 2 + Math.round(progress * 4));
     } else if (w.kind === 'pick') {
-      sound.sfx('pluck', { heard, gain: 0.7 });
+      sound.sfx('gather', { heard });
       this.burst('fx-leaf', x, y - 2, 4);
     } else {
       sound.sfx('shovel', { heard });
@@ -7709,7 +7840,7 @@ export class WorldScene extends Phaser.Scene {
     const inst = placedAt(this.b, id)!;
     const x = (inst.x + 0.5) * T;
     const y = (inst.y + 0.6) * T;
-    sound.sfx('crack', { gain: 0.8, heard: this.heardAt(x, y, 'self', 'fall') });
+    sound.sfx('stone-split', { heard: this.heardAt(x, y, 'self') });
     this.crash([inst.x, inst.y]);
     this.burst('fx-grit', x, y - 2, 10);
     this.burst('fx-dust', x, y, 10);
@@ -7740,7 +7871,7 @@ export class WorldScene extends Phaser.Scene {
     const land = (): void => {
       const landed = this.heardAt(x, y, 'self', 'fall');
       if (tree) sound.sfx('treehit', { heard: landed });
-      else sound.sfx('thud', { heard: landed });
+      else sound.sfx('log-drop', { heard: landed });
       this.crash([inst.x, inst.y]);
       this.burst('fx-leaf', ghost.x + (dir === 'left' ? -14 : dir === 'right' ? 14 : 0), y - 4, 10);
       this.burst('fx-dust', x, y, 6);
@@ -7978,6 +8109,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s || !this.holdsLarge()) return false;
     const found = clipFor(this.b.sprites as ClipSprites, 'carry', s.state.player.race, s.facing);
+    if (found) this.pressSheet('carry', found.key, true);
     if (!found || !this.textures.exists(found.key)) return false;
     const poses = found.frames - 1;
     let frame = poses;
@@ -8084,7 +8216,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * B held (the key or the phone's B button, DECISIONS 2026-11-22): the charged throw begins. A large stone over the head
+   * B held (X, Backspace or the phone's B button, DECISIONS 2026-11-22): the charged throw begins. A large stone over the head
    * goes first, else a small one from the bag; the aim line grows with the power while the press is held. The aim starts the
    * way the figure faces; a drag (phone) or the mouse (desktop) moves it. With no stone in hand it says so.
    */
@@ -8164,6 +8296,15 @@ export class WorldScene extends Phaser.Scene {
   throwRelease(): void {
     this.kept.release('b', this.time.now);
     this.releaseCharge('key');
+  }
+
+  /** Esc while a throw is aimed, or waits for her hands: no stone leaves. True when there was a throw to take back. */
+  throwCancel(): boolean {
+    const waited = this.kept.dropThrow();
+    if (!this.charge) return waited;
+    this.charge = undefined;
+    this.aimLineGfx?.setVisible(false);
+    return true;
   }
 
   /** The charge `source` ended: the throw leaves at the power reached (full when the hold limit sent it). */

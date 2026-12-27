@@ -85,7 +85,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el, windowSound: active !== undefined };
+  const layer: Layer = { el, windowSound: active !== undefined, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],
@@ -1515,7 +1515,7 @@ function openControls(ui: UI): void {
       { class: 'keys' },
       controlsFor(app.controls.offersCalm).map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
     ),
-    h('p', { class: 'muted' }, 'Stand next to something and press A. The bar shows what A will do.'),
+    h('p', { class: 'muted' }, 'Stand next to something and press Space, or A on a phone. The bar shows what it will do.'),
   );
 }
 
