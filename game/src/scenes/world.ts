@@ -2085,7 +2085,6 @@ export class WorldScene extends Phaser.Scene {
       f.pv ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
       if (!f.pv) return;
       f.logs ??= this.effects.make('campfire', f.spr.x, f.spr.y, f.baseDepth);
-      const base = this.effects.scale * campfireFit(stage, f.fit, f.stageRise);
       const [fw, fh] = EFFECTS.campfire.frame;
       const depth = night && !(app.painted && this.pool) ? this.fireNightDepth() + 0.8 : f.baseDepth;
       // the flame is turned and scaled about the line the logs begin on, so the wood does not swell or tilt with it (the answer is a transform of this sprite alone)
