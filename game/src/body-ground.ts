@@ -5,6 +5,9 @@
  *
  * Only her body goes there. The tile the kernel, a save and a server have her on stays an open one near it (`told`), so the map is the same for animals, plants, throws and jumps, and a
  * bridge stays the only way over. The table is made once for a land; a step reads one row of it.
+ *
+ * A tile a drawn wall cuts, with ground on both sides (`cut`), belongs to both: the wall's line alone keeps the sides apart, and she is told on the side she is on. A named tile with no open
+ * tile at its side takes those of the named tile next to it, so shut ground two tiles deep is walked on too.
  */
 import { type Bundle, type Hazard, hazardsOf, isGap, stepRuleFor, type makeWalkable, windowOpen } from '@game/kernel';
 
@@ -33,10 +36,24 @@ export interface BodyGround {
   told: (x: number, y: number, at: Tile) => Tile[];
 }
 
+/** The tiles `body-ground.json` names. */
+export interface Names {
+  /** shut tiles her body walks on */
+  tiles: readonly (readonly number[])[];
+  /** the same, where a drawn wall runs through the tile and ground lies on both its sides */
+  cut: readonly (readonly number[])[];
+  /** water tiles beside the bank that stay shut */
+  wet: readonly (readonly number[])[];
+  /** x, y and the open tile she comes to it from, where the tiles round it do not say so (none at its side, or the wrong ones, or itself open with no way onto it) */
+  told?: readonly (readonly number[])[];
+  /** two tiles, x, y and x, y, her box may lean between though they are told on two banks */
+  lean?: readonly (readonly number[])[];
+}
+
 const same = (a: Tile, b: Tile): boolean => a[0] === b[0] && a[1] === b[1];
 
-/** The body's ground of a land. The slot of a restored way (a bridge) is not beside any, and the water that touches it stays shut: a held key towards the bridge must not end at its side. */
-export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, tiles: readonly (readonly number[])[] = named.tiles): BodyGround {
+/** The body's ground of a land. The slot of a restored way (a bridge) is not beside any: from the water at its side the parapet stops her, or she slides along it. */
+export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable>, names: Names = named): BodyGround {
   const { width, height } = b.map;
   const bare = { restored: [], camp: [] };
   const step = stepRuleFor(b);
@@ -75,31 +92,51 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     return is;
   };
 
-  const comes = new Map(named.told.map(([x, y, tx, ty]) => [key(x!, y!), [tx!, ty!] as Tile]));
+  const comes = new Map((names.told ?? []).map(([x, y, tx, ty]) => [key(x!, y!), [tx!, ty!] as Tile]));
   const rings = new Map<number, readonly Tile[]>();
   const dens = new Map<number, Hazard>();
   for (const h of hazardsOf(b)) if (h.kind === 'predator' && h.window.length > 0 && h.window.every((w) => w === 'night')) dens.set(key(h.rect.x, h.rect.y), h);
-  const ground: Tile[] = [...tiles.map(([x, y]): Tile => [x!, y!]), ...[...dens.values()].map(({ rect }): Tile => [rect.x, rect.y])];
-  const wet = named.wet.map((t) => t.join(','));
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
-  for (const [x, y] of ground) {
-    const by = comes.get(key(x, y));
-    if (land(x, y) && !by) continue;
-    // the open tiles round it, in groups she walks between: the two banks of a stream are two, and the larger one is hers
+  /** the sides of a tile a wall cuts, each a part of its ring */
+  const sides = new Map<number, readonly (readonly Tile[])[]>();
+  /** tiles in groups she walks between, the largest first: the two banks of a stream are two */
+  const grouped = (all: readonly Tile[]): Tile[][] => {
     const groups: Tile[][] = [];
-    for (const [dx, dy] of EIGHT) {
-      const at: Tile = [x + dx, y + dy];
-      if (!land(at[0], at[1])) continue;
+    for (const at of all) {
       const joined = groups.filter((g) => g.some((other) => near(at, other)));
       for (const g of joined) groups.splice(groups.indexOf(g), 1);
       groups.push([...joined.flat(), at]);
     }
-    // a tile that touches land by its corners alone is told on those
-    const sides = groups.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
-    const [widest] = (sides.length > 0 ? sides : groups).sort((p, q) => q.length - p.length);
-    const ring = by ? (groups.find((g) => g.some((at) => same(at, by))) ?? [by]) : widest;
-    if (ring) rings.set(key(x, y), ring);
+    return groups.sort((p, q) => q.length - p.length);
+  };
+  const tiles = names.tiles.map(([x, y]): Tile => [x!, y!]);
+  const cut = names.cut.map(([x, y]): Tile => [x!, y!]);
+  const wet = names.wet.map((t) => t.join(','));
+  const ground: Tile[] = [...tiles, ...cut, ...[...dens.values()].map(({ rect }): Tile => [rect.x, rect.y])];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
+  for (const [x, y] of ground) {
+    const by = comes.get(key(x, y));
+    if (land(x, y) && !by) continue;
+    // the open tiles round it, on the side that has the more of them; a tile a wall cuts keeps every side
+    const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
+    const all = grouped(round);
+    if (by) {
+      rings.set(key(x, y), all.find((g) => g.some((at) => same(at, by))) ?? [by]);
+      continue;
+    }
+    const beside = all.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
+    // water that touches land by its corners alone is told on those
+    const groups = beside[0] || !isGap(b, x, y) ? beside : all;
+    if (!groups[0]) continue;
+    const both = cut.some((t) => same(t, [x, y]));
+    if (both) sides.set(key(x, y), groups);
+    rings.set(key(x, y), both ? groups.flat() : groups[0]);
   }
+  // one step further in: a named tile with none at its side takes those of the named tiles next to it, all read before any is added
+  const lent = tiles.filter(([x, y]) => !land(x, y) && !rings.has(key(x, y))).map((at) => {
+    const from = tiles.filter((t) => Math.abs(t[0] - at[0]) + Math.abs(t[1] - at[1]) === 1).flatMap(([x, y]) => rings.get(key(x, y)) ?? []);
+    return [at, grouped(from.filter((t, i) => from.findIndex((other) => same(other, t)) === i))[0]] as const;
+  });
+  for (const [[x, y], ring] of lent) if (ring) rings.set(key(x, y), ring);
   // the ways in and out of each, by the tile on the other side
   const doors = new Map<number, Set<number>>();
   for (const [x, y] of ground) {
@@ -113,12 +150,21 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     doors.set(key(x, y), to);
   }
   // two banks share a water tile, and the ground of one is told: from the other her box leans over the tile's side, and the drawn line keeps her middle out
-  for (const [x, y, tx, ty] of named.lean) {
+  for (const [x, y, tx, ty] of names.lean ?? []) {
     doors.get(key(x!, y!))?.add(key(tx!, ty!));
     doors.get(key(tx!, ty!))?.add(key(x!, y!));
   }
   const off = (x: number, y: number, [tx, ty]: Tile): number =>
     Math.hypot(Math.max(tx * ART_PX - x, 0, x - (tx + 1) * ART_PX), Math.max(ty * ART_PX - y, 0, y - (ty + 1) * ART_PX));
+  /** of a tile a wall cuts, the side she is told on: hers, or the one the fewest steps from it */
+  const sideOf = (tile: number, at: Tile): readonly Tile[] | undefined => {
+    const both = sides.get(tile);
+    if (!both) return undefined;
+    const on = both.find((side) => side.some((t) => same(t, at)));
+    if (on) return on;
+    const steps = (side: readonly Tile[]): number => Math.min(...side.map((t) => way(at, t, FAR)?.length ?? Infinity));
+    return [...both].sort((p, q) => steps(p) - steps(q))[0];
+  };
   return {
     beside: (x, y) => rings.get(key(x, y)),
     den: (x, y) => dens.get(key(x, y)),
@@ -132,7 +178,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
       if (same(tile, at)) return [];
       let to = tile;
-      const ring = rings.get(key(tile[0], tile[1]));
+      const ring = sideOf(key(tile[0], tile[1]), at) ?? rings.get(key(tile[0], tile[1]));
       if (ring) {
         to = ring[0]!;
         for (const t of ring) if (off(x, y, t) < off(x, y, to)) to = t;

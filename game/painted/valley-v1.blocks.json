@@ -960,13 +960,6 @@
       "pts": [[2294, 212], [2315, 180], [2346, 153], [2352, 140], [2390, 124], [2418, 118], [2436, 108], [2483, 108]]
     },
     {
-      "id": "moor-wall-one",
-      "kind": "terrace wall",
-      "height": 24,
-      "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
-      "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2375, 1010]]
-    },
-    {
       "id": "land-end-east-north",
       "kind": "picture's edge",
       "height": 0,
