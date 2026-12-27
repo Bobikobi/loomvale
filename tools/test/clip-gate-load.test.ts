@@ -8,7 +8,7 @@ import { checkCarryLoad } from '../src/clip-gate-load';
 import { REPO_ROOT } from '../src/load';
 
 const { params } = JSON.parse(readFileSync(join(REPO_ROOT, 'content/core/params.json'), 'utf8')) as {
-  params: { load: { base: { value: number }; heavy_step_ms: { value: number }; light_step_ms: { value: number } }; per_point: { might: { value: number } }; liftables: Record<string, { weight: { value: number } }> };
+  params: { load: { base: { value: number }; max_permille: { value: number }; heavy_step_ms: { value: number }; light_step_ms: { value: number } }; per_point: { might: { value: number } }; liftables: Record<string, { weight: { value: number } }> };
 };
 const HEAVY = params.load.heavy_step_ms.value;
 const LIGHT = params.load.light_step_ms.value;
@@ -62,6 +62,12 @@ describe('the load line', () => {
     ['a name that leaves the folder', { ...load, race: 'core/../params' }],
   ])('%s fails', (_name, value) => {
     expect(checkCarryLoad(value).pass).toBe(false);
+  });
+
+  test('the most that might can lift passes, one more is a load the game refuses', () => {
+    const most = Math.floor(((params.load.base.value + params.per_point.might.value) * params.load.max_permille.value) / 1000);
+    expect(checkCarryLoad({ ...load, weight: most }).pass).toBe(true);
+    expect(checkCarryLoad({ ...load, weight: most + 1 })).toMatchObject({ pass: false, value: { problem: `might 1 lifts at most ${most}` } });
   });
 
   test("a light frame counts less of the weight: the elf's stone is not heavy where the human's is", () => {

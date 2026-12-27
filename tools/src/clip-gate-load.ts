@@ -23,7 +23,7 @@ export interface CarryLoad {
 }
 
 interface Params {
-  load: { base: { value: number }; heavy_step_ms: { value: number } };
+  load: { base: { value: number }; max_permille: { value: number }; heavy_step_ms: { value: number } };
   per_point: { might: { value: number } };
   liftables: Record<string, { class: string; weight: { value: number } }>;
 }
@@ -50,11 +50,11 @@ function paceLoadPermille(race: string): number | undefined {
 
 const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
-/** The `load` line: the meta names an object held in both hands, the weight and the might, and together they are over the limit, where the kernel walks at the heavy pace. */
+/** The `load` line: the meta names an object held in both hands, the weight and the might, and together they are over the limit, where the kernel walks at the heavy pace, and under the most the kernel lets that might lift. A frame bag's bonus on the limit is not counted. */
 export function checkCarryLoad(load: unknown): Check {
   const { load: rule, per_point, liftables } = params();
-  const bar = 'load { carries, weight, might }: an object for both hands, a weight of at least its own, over the limit of that might (load.base + per_point.might x might)';
-  const line = (pass: boolean, value: unknown): Check => ({ id: 'load', pass, value, bar, source: `${PARAMS}, read as loadBand in kernel/src/load.ts` });
+  const bar = 'load { carries, weight, might }: an object for both hands, a weight of at least its own, over the limit of that might (load.base + per_point.might x might) and at most load.max_permille of it';
+  const line = (pass: boolean, value: unknown): Check => ({ id: 'load', pass, value, bar, source: `${PARAMS}, read as loadBand and loadMax in kernel/src/load.ts` });
   if (typeof load !== 'object' || load === null || Array.isArray(load)) return line(false, 'missing: the meta does not say what was carried');
   const { carries, weight, might, race = 'core/human' } = load as Partial<Record<keyof CarryLoad, unknown>>;
   if (!whole(weight) || !whole(might)) return line(false, { problem: 'weight and might are whole numbers', carries, weight, might });
@@ -64,6 +64,8 @@ export function checkCarryLoad(load: unknown): Check {
   const share = typeof race === 'string' ? paceLoadPermille(race) : undefined;
   if (share === undefined) return line(false, { problem: 'no such race', race });
   const limit = rule.base.value + per_point.might.value * might;
+  const most = Math.floor((limit * rule.max_permille.value) / 1000);
+  if (weight > most) return line(false, { problem: `might ${might} lifts at most ${most}`, weight, limit });
   const counted = Math.floor((weight * share) / 1000);
   return line(counted > limit, { carries, weight, might, race, counted, limit, over: counted > limit });
 }
