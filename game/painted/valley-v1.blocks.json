@@ -888,6 +888,7 @@
       "id": "moor-wall-one",
       "kind": "terrace wall",
       "height": 24,
+      "r": 6,
       "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
       "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2376, 1012], [2386, 1020], [2400, 1024], [2482, 1024]]
     },
@@ -916,6 +917,7 @@
       "id": "moor-wall-mid",
       "kind": "terrace wall",
       "height": 24,
+      "r": 6,
       "why": "The moor wall from the stone at its head down to the path and along it, painted into the ground (scene x2168-2250, y1105-1262).",
       "pts": [[2194, 1083], [2182, 1094], [2173, 1104], [2172, 1160], [2184, 1180], [2198, 1190], [2199, 1236], [2222, 1242], [2241, 1243]]
     },
@@ -930,6 +932,7 @@
       "id": "moor-wall-south",
       "kind": "terrace wall",
       "height": 24,
+      "r": 6,
       "why": "The lower moor wall behind the pines, down its bend and along its foot as far as she comes, painted into the ground (scene x2350-2440, y1270-1355).",
       "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2402, 1342], [2434, 1342]]
     },
@@ -944,6 +947,7 @@
       "id": "terr-low-east",
       "kind": "terrace wall",
       "height": 28,
+      "r": 6,
       "why": "The lower terrace wall past its break, down to the row of stones at its south end, painted into the ground (scene x2245-2405, y1526-1700).",
       "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1586], [2305, 1596], [2370, 1598], [2382, 1618], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
     },
@@ -965,6 +969,7 @@
       "id": "hut-walls",
       "kind": "hut",
       "height": 60,
+      "r": 6,
       "why": "The upper hut, painted into the ground: its roof from behind, its walls from the front (scene x1957-2060, y545-625).",
       "pts": [[1984, 546], [2026, 546], [2054, 570], [2048, 598], [2038, 606], [1998, 611], [1988, 608]]
     },
@@ -972,6 +977,7 @@
       "id": "yard-hut-walls",
       "kind": "hut",
       "height": 60,
+      "r": 6,
       "why": "The hut in the yard with its barrel and table, from one end of yard-fence to the other, painted into the ground: its roof from behind, its walls from the front (scene x1915-2060, y990-1142).",
       "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1934, 1060], [1945, 1050], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
     },
@@ -986,6 +992,7 @@
       "id": "west-hut-walls",
       "kind": "hut",
       "height": 60,
+      "r": 6,
       "why": "The hut by the lake with its table and fence, painted into the ground: its roof from behind, its walls from the front (scene x68-170, y910-1025).",
       "pts": [[136, 912], [166, 952], [164, 984], [152, 992], [138, 996], [134, 1008], [116, 1010], [112, 1022], [94, 1010], [70, 992]]
     },

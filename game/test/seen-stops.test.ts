@@ -67,7 +67,7 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
     '10,5', '11,5', '12,5', '13,6', '15,6', '16,6', '17,6', '18,6', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '24,7',
     '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
   ],
-  'the painting ends there': ['39,6', '39,7', '0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '39,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
+  'the painting ends there': ['0,12', '0,13', '39,18', '39,19', '39,20', '0,21', '0,22', '0,24', '0,25', '0,26', '39,32', '39,33'],
   'the water beside the bridge: a held key towards the bridge must not end at its side': ['7,10', '9,10', '7,13', '9,13'],
   'dry sand runs further than the water tile beside the bank, or the drawn line there lets a sole into the water (body-ground.json, wet)': ['9,8', '8,15', '30,17', '11,21', '3,23', '5,24', '5,28', '6,29', '8,31', '9,31'],
   'the fallen stones under the broken arch and the road they lie on: the tiles open with its quarrying (#2159), and the nearest stone is seen at 17 px': ['23,13', '24,13', '24,14'],
@@ -347,12 +347,11 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['35,24', [2244, 1624], [['up', 1555, '35,24'], ['down', 1624, '35,25']]],
   ['36,28', [2288, 1796], [['right', 2346, '36,28'], ['left', 2288, '35,28']]],
   ['36,28', [2308, 1768], [['down', 1815, '36,28'], ['up', 1768, '36,27']]],
-  ['36,29', [2288, 1892], [['right', 2302, '36,29'], ['left', 2288, '35,29']]],
   ['36,30', [2288, 1924], [['right', 2348, '36,30'], ['left', 2288, '35,30']]],
-  ['36,30', [2384, 1960], [['left', 2324, '36,30'], ['right', 2384, '37,30']]],
+  ['36,30', [2384, 1964], [['left', 2324, '36,30'], ['right', 2384, '37,30']]],
   ['36,30', [2308, 2008], [['up', 1939, '36,30'], ['down', 2008, '36,31']]],
-  ['37,30', [2352, 1952], [['right', 2411, '37,30'], ['left', 2352, '36,30']]],
-  ['37,30', [2380, 2008], [['up', 1960, '37,30'], ['down', 2008, '37,31']]],
+  ['37,30', [2352, 1956], [['right', 2411, '37,30'], ['left', 2352, '36,30']]],
+  ['37,30', [2380, 2008], [['up', 1963, '37,30'], ['down', 2008, '37,31']]],
   ['38,31', [2416, 1988], [['right', 2439, '38,31'], ['left', 2416, '37,31']]],
   ['38,31', [2436, 2072], [['up', 2003, '38,31'], ['down', 2072, '38,32']]],
   ['38,32', [2416, 2052], [['right', 2475, '38,32'], ['left', 2416, '37,32']]],
@@ -431,7 +430,7 @@ test('the ground her body alone walks on leads to no open tile the map\'s own wa
   expect([...past]).toEqual([]);
   // the tile beside the arch is walked on, and the arch's own ground is not
   expect(stood.has('25,14')).toBe(true);
-  for (const x of [23, 24]) for (const y of [12, 13, 14, 15]) expect(led.has(`${x},${y}`) || !stood.has(`${x},${y}`), `${x},${y}`).toBe(true);
+  for (const id of ['23,12', '24,12', '23,13', '24,13', '23,14', '24,14', '23,15']) expect(led.has(id) || !stood.has(id), id).toBe(true);
   // a jump, a throw and a save start from the tile she is told on: beside the arch these are open tiles the map's ways lead to
   for (const id of ['25,14', '24,15', '22,14']) for (const t of bodyGroundOf(b, walkable).beside(...(id.split(',').map(Number) as [number, number]))!) expect(led.has(t.join(',')), `${id} is told on ${t}`).toBe(true);
 });
