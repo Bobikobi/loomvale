@@ -19,12 +19,13 @@
  * luck only tilts it, and a miss keeps something. The value table prices a
  * recipe at perfect execution, and nothing lifts a craft above it (R9).
  */
-import type { Bundle, QuestDef, RecipeDef, RestoreDef, SearchDef, Verb } from './bundle';
+import type { Bundle, QuestDef, RecipeDef, ResourceDef, RestoreDef, SearchDef, Verb } from './bundle';
 import { canonical } from './canon';
 import { arrangeEntry, sortGrid, unplacedCount } from './grid';
 import { bitesAfter, dangerAt, distanceTo, fireArea, harmOf, hazardsOf, isSafe, isTownTile, reappearTile, sees, townAt, watchedAt, windowOpen, windowShuts } from './danger';
 import { bellTicks, inside as insideExpedition, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';
 import { rollDay, tallyStep } from './day';
+import { rollSideFind, sideFindBp } from './finds';
 import { fireEmbersAt, flameAt } from './fires';
 import { clamp, idiv, idivUp, mulDiv, mulDivUp } from './num';
 import { appearSlot, cuesOnStep, placedAt, reactionHolds, resourceOf, waitPermille } from './reactions';
@@ -48,6 +49,7 @@ import {
   type OnceFind,
   type Pack,
   type HuntStock,
+  type NodeState,
   LEGACY_STARTERS,
   legacyNodeId,
   legacyStoneKind,
@@ -862,6 +864,7 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const done = node.taken ?? 0;
   const ms = unitShare(total, r.yield, done);
   take(ctx, r.output, 1);
+  if (r.find) sideFind(ctx, nodeId, node, r.find);
   const last = done + 1 >= r.yield;
   if (last) {
     // the node is worked out: the tool wears once for the whole node, and the respawn starts
@@ -873,6 +876,21 @@ function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   s.nodes[nodeId] = node;
   busy(ctx, 'gather', ms, tool ?? helper);
   gainXp(ctx, verb, unitShare(r.active_ms, r.yield, done));
+}
+
+/** The node's rare find, rolled once a unit after the unit itself is taken: one draw every time, so the order is fixed (R4). */
+function sideFind(ctx: Ctx, nodeId: string, node: NodeState, find: NonNullable<ResourceDef['find']>): void {
+  const { b, s } = ctx;
+  const roll = drawBasisPoints(s.seed, nodeId, node.draws);
+  node.draws += 1;
+  const bp = sideFindBp(find.chance_bp, rarityRank(b.items[find.item]?.rarity ?? 'common'), rareFindPermille(b, s), b.params.find_chance_max_bp);
+  const { found, dry } = rollSideFind(roll, bp, s.player.dry ?? 0, b.params.first_find_acts);
+  s.player.dry = dry;
+  // no room for it: it lies at the feet, as a dig's find does
+  if (found && take(ctx, find.item, 1, true) < 1) {
+    layRest(ctx, find.item, 1);
+    markFinds(ctx, find.item, 1);
+  }
 }
 
 /** Whether a dig's find is a recipe scrap of a recipe the player already knows or carries (DECISIONS.md, 2026-10-10: a dig draws only among recipes neither known nor carried). */

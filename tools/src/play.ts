@@ -48,7 +48,7 @@ export const PLAY_LEVEL: Issue['level'] = 'error';
 
 /** Items that only digging gives: never gathered, made or sold. */
 export function digOnlyItems(b: Bundle): Set<string> {
-  const gathered = new Set(Object.values(b.resources).map((r) => r.output));
+  const gathered = new Set(Object.values(b.resources).flatMap((r) => [r.output, ...(r.find ? [r.find.item] : [])]));
   const made = madeItems(b);
   const sold = soldItems(b);
   // a wake pocket's own spot is a gift, not a source
@@ -66,7 +66,9 @@ export function findableItems(b: Bundle): Set<string> {
   const made = madeItems(b);
   const sold = soldItems(b);
   const givers = new Map<string, number>();
-  for (const r of Object.values(b.resources)) givers.set(r.output, (givers.get(r.output) ?? 0) + 1);
+  for (const r of Object.values(b.resources)) {
+    for (const item of [r.output, ...(r.find ? [r.find.item] : [])]) givers.set(item, (givers.get(item) ?? 0) + 1);
+  }
   for (const r of Object.values(b.resources)) {
     if (r.hours === undefined || givers.get(r.output) !== 1 || made.has(r.output) || sold.has(r.output)) continue;
     out.add(r.output);
@@ -98,7 +100,10 @@ export function itemSources(b: Bundle): Map<string, Set<string>> {
     if (!out.has(item)) out.set(item, new Set());
     out.get(item)!.add(how);
   };
-  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
+  for (const r of Object.values(b.resources)) {
+    add(r.output, 'gathered');
+    add(r.find?.item, 'found while gathering');
+  }
   for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
   for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
   for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');

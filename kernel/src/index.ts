@@ -6,6 +6,7 @@ export * from './danger';
 export * from './day';
 export * from './equipment';
 export * from './fightmath';
+export * from './finds';
 export * from './fires';
 export * from './grid';
 export { bellTicks, bellsRung, inside, lastBellAt, visitNight, windowOpen as expeditionWindowOpen } from './expedition';

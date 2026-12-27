@@ -85,7 +85,7 @@ function panel(ui: UI, title: string, cls = '', options: { subtitle?: string; ac
   el.addEventListener('click', (e) => {
     if (e.target === el && pressed === el) ui.pop(layer);
   });
-  const layer: Layer = { el, windowSound: active !== undefined };
+  const layer: Layer = { el, windowSound: active !== undefined, ...(active === 'Map' ? { opens: 'map' as const } : {}) };
   if (app.session?.started) {
     const entries = [
       ['Gear', openBag, 'I'], ['Skills', openSkills], ['Journal', openJournal, 'J'],

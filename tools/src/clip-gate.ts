@@ -30,6 +30,9 @@
  * the length and the size are the parent's.
  *
  * The render meta (a field a check needs and does not find fails it):
+ *   sky | studio                 every meta owes exactly one: `sky`, what the game page was asked for ("clear", "rain", "fog", or
+ *                                "as the day gives it: rain at 12:00"), or `studio`, a few words, for a clip with no game page in it.
+ *                                A `query` or `url` beside it must agree: sky "clear" needs sky=clear there.
  *   body                         a creature's id or name on the map (`core/bank-wolf`, `bank-wolf`, `wolf`), a figure's
  *                                gait (`figure-walk`, `figure-run`, `figure-sneak`, `figure-slow_walk`), a townsperson on their own stroll
  *                                (`townsperson-<person>`: pace and ground speed held to WALK_PACE in game/src/townwalk.ts, steps a second to the measured walk band), or `none` for a
@@ -170,6 +173,9 @@ export interface ClipMeta extends SeenMeta {
   compare?: string | MotionComparison | SubjectComparison;
   /** Where the clip looks from: `front` or `back` (the meta's foot numbers are printed with no bar; a figure's feet are read from the cells), or `side`. Absent keeps the strict bar. */
   view?: string;
+  /** The weather the game page was asked for, or `studio` (why no game page is in the picture): a meta names one of the two. */
+  sky?: string;
+  studio?: string;
   /** Steps in one cycle; two (left and right) when absent. */
   steps_per_cycle?: number;
   /** Her standing height in art px; the figure's (`FIGURE_ART_H`) when absent and the body is a figure. */
@@ -344,6 +350,27 @@ export function checkTickHold(meta: ClipMeta | undefined): Check[] {
   return [{ id: 'tick-hold', pass: false, value: frozen.map((h) => `hold=${h}`).join(', '), bar: 'no hold that freezes the session tick: what eases or burns on the tick never moves in the clip', source: at('game/src/painted.ts', 'afterAdvance(tick: number)') }];
 }
 
+/** The sky words the page takes (`?sky=`, scenes/world.ts). */
+const FORCED_SKIES: readonly string[] = ['clear', 'rain', 'fog'];
+
+/** Every meta says under what sky it was taken, or that no game page is in it: a noon clip in rain nobody named was judged 30% dark. */
+export function checkSky(meta: ClipMeta): Check {
+  const word = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+  const sky = word(meta.sky);
+  const studio = word(meta.studio);
+  const asked = [meta.query, meta.url].flatMap((text) => (typeof text !== 'string' ? [] : new URLSearchParams(text.includes('?') ? text.slice(text.indexOf('?')) : text).getAll('sky')));
+  let wrong: string | undefined;
+  if (!sky && !studio) wrong = 'neither sky nor studio';
+  else if (sky && studio) wrong = 'both sky and studio';
+  else if (sky && (FORCED_SKIES.includes(sky) ? asked.some((a) => a !== sky) || ((meta.query ?? meta.url) !== undefined && asked.length === 0) : asked.length > 0))
+    wrong = `sky "${sky}" and the query or url asks ${asked.length ? asked.map((a) => `sky=${a}`).join(', ') : 'for no sky'}`;
+  return {
+    id: 'sky', pass: wrong === undefined, value: wrong ?? (sky ? { sky } : { studio }),
+    bar: 'one of two in the meta: "sky": what the page was asked for ("clear", "rain", "as the day gives it: rain at 12:00"), or "studio": a few words when no game page is in the picture',
+    source: 'the manager, 2026-12-27',
+  };
+}
+
 /** A figure whose planted feet are read from the frames (`step-slip`), not from the meta's drift: seen from the side, on the ground. */
 const readsSteps = (meta: ClipMeta | undefined, body: string | undefined, view: string | undefined): boolean =>
   body?.startsWith('figure-') === true && view !== 'front' && view !== 'back' && meta?.flight === undefined;
@@ -356,6 +383,7 @@ export function checkMeta(meta: ClipMeta | undefined, body = meta?.body, viewFla
 
   add('camera', num(meta.elev_deg) && Math.abs(meta.elev_deg - CAMERA_DEG) < 1e-6, meta.elev_deg, Number(CAMERA_DEG.toFixed(4)), `asin(SQUASH), ${at('game/src/ring.ts', 'export const SQUASH')}`);
   add('art-px-scale', meta.art_px_scale === KIT_ART_PX, meta.art_px_scale, KIT_ART_PX, at('game/src/contact.ts', 'export const KIT_ART_PX'));
+  checks.push(checkSky(meta));
   if (body === 'none') return checks;
 
   const { view, from, error: viewError } = resolveView(meta, viewFlag);

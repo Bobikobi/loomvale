@@ -304,6 +304,11 @@ export interface Player {
   looks: Partial<Record<WearSlot, string>>;
   /** crafts tried per recipe: the draw counter of the craft chance (rule R4) */
   tries: Record<string, number>;
+  /**
+   * Units taken without a side find while the character waits for the first one, or `FIRST_FIND_DONE` once it came
+   * (kernel 0.69, finds.ts). Absent until a node that holds a find is worked, so an older save starts at none.
+   */
+  dry?: number;
   /** the town square the player was last in: where a fall wakes them. '' before the first town. */
   town: string;
   /** null while the player stands somewhere safe; else the account of this walk out (G33) */

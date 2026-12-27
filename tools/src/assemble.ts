@@ -161,6 +161,8 @@ export function flattenParams(p: ParamsBody): Params {
     attr_bonus_max: [...p.attr_bonus_max],
     attr_bonus_step: p.attr_bonus_step.value,
     drift_budget_permille: p.drift_budget_permille.value,
+    find_chance_max_bp: p.find_chance_max_bp?.value ?? 1000,
+    first_find_acts: p.first_find_acts?.value ?? 150,
     hp_cap: p.hp_cap.value,
     day_length_ms: p.day_length_ms.value,
     walk_step_ms: p.walk_step_ms.value,
@@ -780,6 +782,7 @@ function checkReferences(b: Bundle, origin: Record<string, string>, issues: Issu
   }
   for (const [id, res] of Object.entries(b.resources)) {
     item(id, 'node.output', res.output);
+    if (res.find) item(id, 'node.find.item', res.find.item);
     sprite(id, 'node.sprite', res.sprite);
     res.sprite_more?.forEach((d, i) => {
       const where = `node.sprite_more.${i}`;
