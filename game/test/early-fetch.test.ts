@@ -1,5 +1,8 @@
-import { describe, expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 
+import { afterEach, describe, expect, test, vi } from 'vitest';
+
+import * as earlyFetch from '../src/early-fetch.js';
 import { EarlyImages } from '../src/early-fetch.js';
 import { PaintedStream, layerKey } from '../src/painted-stream.js';
 
@@ -86,5 +89,26 @@ describe('the early fetch of a painted land (V5b)', () => {
     await expect(a).rejects.toThrow('net');
     await r.flush();
     expect(r.pending.map((p) => p.url)).toEqual(['b.png']);
+  });
+});
+
+describe('a streamed land takes its early pictures as files (#1019)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('the file is handed on as it came: no image element, no decode', async () => {
+    const file = new Blob(['px']);
+    vi.stubGlobal('fetch', async () => ({ ok: true, blob: async () => file }));
+    vi.stubGlobal('Image', class { constructor() { throw new Error('decoded to an image element'); } });
+    const files = new EarlyImages(earlyFetch.EARLY_FILES);
+    files.want([{ key: 'painted:ground@0,0', url: 'ground.webp' }]);
+    expect(await files.get('painted:ground@0,0')).toBe(file);
+  });
+
+  test('the units go that way, and the stream reads them there; a land laid whole keeps the decoded images the boot scene adds', () => {
+    // mountPainted needs a browser and a land, so this holds the source, as painted-flip.test.ts does
+    const src = readFileSync(new URL('../src/painted.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/mount\.earlyFiles\.want\(earlyUnits\(mount, tiles, base\)\)/);
+    expect(src).toMatch(/mount\.early\.want\(EARLY_ORDER/);
+    expect(src).toMatch(/private async decodeUnit\(b: Blob, /);
   });
 });
