@@ -342,6 +342,8 @@ interface WorldShape extends Phaser.Scene {
   gaitBelow?(): number | undefined;
   /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
   readonly nodes?: ReadonlyMap<string, Phaser.GameObjects.Sprite>;
+  /** a sheet's alpha that lies in memory already (world.ts sheetAlpha); absent on a scene that reads none */
+  sheetAlpha?(key: string): { alpha: Uint8Array; aw: number; ah: number } | undefined;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
   /** the row she is not drawn from, behind a kit piece's ragged foot (world.ts sortPlayer); absent on a scene without kit pieces */
@@ -1789,7 +1791,7 @@ export class PaintedMount {
   /** whether what stands before her hides her: the see-through window opens only then (see-hidden.ts) */
   private readonly hidden = new HiddenBody();
   /** the masks of the kit's frames, one store for the grass and the window: a land without blades has them too */
-  private readonly masks = new FrameMasks();
+  private readonly masks = new FrameMasks((key) => this.world?.sheetAlpha?.(key));
   private readonly readMask = (f: Phaser.Textures.Frame) => this.masks.of(f);
   /** the scene object each sprite of `sprites` was cut from, by index */
   private spriteObj: PaintedObject[] = [];
@@ -6735,19 +6737,23 @@ export class PaintedMount {
   /**
    * What stands over a thing drawn at `depth`, asked over `pts` (world px): the painting's pieces, the woods' trees and the kit's `kit`. Undefined where they hide less than a
    * third of the points; `leaves` where walls and stones alone (no grown kind, bushes and crowns are leaves) hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall).
+   * It is asked twice a second a thing, so its code never grows warm: the lists are walked as they are, nothing is allocated for a sprite, and one out of reach costs its depth and its box. `but` leaves out bodies.
    */
-  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[], bodies: Iterable<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> = []): { depth: number; leaves: boolean } | undefined {
-    const under = new Set<number>();
-    const solid = new Set<number>();
+  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: Iterable<Phaser.GameObjects.Sprite>, bodies: Iterable<Iterable<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>> = [], but?: (s: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean): { depth: number; leaves: boolean } | undefined {
+    const n = pts.length;
+    const under = new Uint8Array(n);
+    const solid = new Uint8Array(n);
     let front = -Infinity;
     const mark = (k: number, at: number): void => {
-      under.add(k);
-      front = Math.max(front, at);
+      under[k] = 1;
+      if (at > front) front = at;
     };
+    const marked = (): boolean => false;
     const box = pointBox(pts);
-    for (const spr of kit) markStanding({ mark: (k: number) => mark(k, spr.depth), marked: () => false }, pts, box, depth, [spr], this.readMask);
+    markStanding({ mark: (k, s) => mark(k, s.depth), marked }, pts, box, depth, kit, this.readMask);
     // what stands and is no leaves (a rock, a house, a lamp's post, a person, an animal) hides as a wall does
-    for (const spr of bodies) markStanding({ mark: (k: number) => { mark(k, spr.depth); solid.add(k); }, marked: () => false }, pts, box, depth, [spr], this.readMask);
+    const wall = { mark: (k: number, s: { depth: number }): void => { mark(k, s.depth); solid[k] = 1; }, marked };
+    for (const list of bodies) markStanding(wall, pts, box, depth, list, this.readMask, but);
     // a piece drawn row by row (painted-stand-draw.ts) keeps its own sprite under her: what stands in front are its rectangles, asked for on their own
     const [ox, oy] = this.origin;
     const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
@@ -6758,32 +6764,37 @@ export class PaintedMount {
       this.stand!.covered(o.i, land, depth, {
         mark: (k) => {
           mark(k, at);
-          if (!grown) solid.add(k);
+          if (!grown) solid[k] = 1;
         },
       });
     }
     const woods = this.woods?.sprites ?? [];
-    for (let k = 0; k < this.sprites.length + woods.length; k++) {
-      const o = k < this.sprites.length ? this.spriteObj[k]! : undefined;
-      const s = o ? this.sprites[k]! : woods[k - this.sprites.length]!;
-      if (!s.visible || s.alpha <= 0 || s.depth <= depth) continue;
+    for (let i = 0; i < this.sprites.length + woods.length; i++) {
+      const o = i < this.sprites.length ? this.spriteObj[i]! : undefined;
+      const s = o ? this.sprites[i]! : woods[i - this.sprites.length]!;
+      if (s.depth <= depth || !s.visible || s.alpha <= 0) continue;
       const [ow, oh] = o ? [o.w, o.h] : this.woods!.sizeOf(s);
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
       if (!boxReaches(box, left, top, ow, oh, ART)) continue;
       // the woods' sprites are trees and fallen stones: a stone is solid
       const hard = o ? !GROWN.has(o.kind) : this.woods!.lies(s as Phaser.GameObjects.Sprite);
-      pts.forEach(([px, py], q) => {
-        const across = Math.floor((px - left) * ART);
-        const down = Math.floor((py - top) * ART);
-        if (across < 0 || down < 0 || across >= ow || down >= oh) return;
+      for (let k = 0; k < n; k++) {
+        const across = Math.floor((pts[k]![0] - left) * ART);
+        const down = Math.floor((pts[k]![1] - top) * ART);
+        if (across < 0 || down < 0 || across >= ow || down >= oh) continue;
         const lx = s.flipX ? ow - 1 - across : across;
-        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
-        mark(q, s.depth);
-        if (hard) solid.add(q);
-      });
+        if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) continue;
+        mark(k, s.depth);
+        if (hard) solid[k] = 1;
+      }
     }
-    return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;
+    let [hid, hard] = [0, 0];
+    for (let k = 0; k < n; k++) {
+      hid += under[k]!;
+      hard += solid[k]!;
+    }
+    return hid * 3 >= n ? { depth: front, leaves: hard * 3 < n } : undefined;
   }
 
   private stepSeeThrough(delta: number): void {

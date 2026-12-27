@@ -2,7 +2,7 @@
  * A start's own tool lies on the ground of a painted land as an object, with no star over it (the owner, 27.12): the whole picture, a contact shade close under it, the cast shadow
  * of the hour, and the grass round it pressed (painted-threads.ts reads `pressed`). The staff catches a torch that is near on its upper edge. Each is marked by a halo when she is
  * near (ground-halo.ts). Nothing is drawn anew: the pictures are the kit's own, turned and laid at a real size beside the figure (object-sizes.ts: 28.6 art px a metre). Baked
- * once a thing and kept.
+ * once a thing and kept, its halo's picture with it.
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
@@ -11,6 +11,8 @@ import { ART_PX } from './walking';
 import { T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { baseScale, kitImage } from './kitart';
+import { haloOfSolid } from './halo-picture';
+import { haloKey, putHalo } from './halo-pictures';
 import { FIND_LIES } from './mist';
 import { NIGHT_LAYERS } from './light';
 import { groundFit } from './painted-scale';
@@ -118,6 +120,7 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, 
   if (!app.painted || !pose || !sprites?.[ref]) return undefined;
   const key = `lain:${ref}`;
   const shadeKey = `painted:lain-shade-${ref}`;
+  let laid: { solid: Uint8Array; size: number } | undefined;
   if (!scene.textures.exists(key) || !scene.textures.exists(shadeKey)) {
     const frame = scene.textures.get(ref).get();
     const [fw, fh] = [frame.cutWidth, frame.cutHeight];
@@ -172,10 +175,14 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, 
     }
     // an entry of its own, as the land's other copies have (painted-bark.ts): its size, its shadow and the hour's light are read by its key
     sprites[key] = { ...sprites[ref]!, w: size, h: size, density };
+    laid = { solid, size };
   }
   const find = kitImage(scene, x, y, key).setDepth(depth + 0.1).setAlpha(0);
   find.setData('lain', pose.rest);
   find.setData('pressed', PRESSED);
+  // its halo from the silhouette in hand: one texel of the thing is one of the halo
+  const halo = haloKey(find);
+  if (laid && halo.w === laid.size && halo.h === laid.size && !scene.textures.exists(halo.key)) putHalo(scene.textures, halo.key, haloOfSolid(laid.solid, halo.w, halo.h));
   const shade = scene.add.image(x, y, shadeKey).setScale(T / ART_PX).setDepth(depth).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0);
   // over the night's layers: a light the torch throws on it, not a paint the night darkens
   if (pose.edge) {
