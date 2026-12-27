@@ -87,6 +87,13 @@ export function thunderShape(strike: ThunderStrike): { level: number; cutoff: nu
   return { level: THUNDER_TOP * (FAR_SHARE + (1 - FAR_SHARE) * near), rain: RAIN_DIP.left * (RAIN_UNDER.left / RAIN_DIP.left) ** blow, cutoff: Math.max(AIR_LEAST, dull * (bright / dull) ** near), rate: within(PACE), roll: within(ROLL_SHARE) };
 }
 
+/** How the rain gives way under a thunder this far off, s: as under a blow up to `BLOW_NEAR.whole` metres, as under a roll from `gone` on, and little by little between, as its depth does. */
+export function rainWay(metres: number): { fall: number; hold: number; back: number } {
+  const blow = falloff(metres, BLOW_NEAR.whole, BLOW_NEAR.gone);
+  const between = (key: 'fall' | 'hold' | 'back') => RAIN_UNDER[key] * blow + RAIN_DIP[key] * (1 - blow);
+  return { fall: between('fall'), hold: between('hold'), back: between('back') };
+}
+
 /** How a thunder this far off comes into a house: the share of its level and the highs that are left, Hz. */
 export function throughWalls(metres: number): { share: number; cutoff: number } {
   const { share: [low, high], cutoff: [dull, bright] } = THROUGH_WALLS;
@@ -162,9 +169,9 @@ export class ThunderSound {
     this.waiting.set(source, at);
     source.start(at);
     source.stop(fade + ROLL_FADE * 6);
-    const way = strike.distanceMetres < BLOW_NEAR.gone ? RAIN_UNDER : RAIN_DIP;
-    this.rain?.setTargetAtTime(rain, at + crackle, way.fall);
-    this.rain?.setTargetAtTime(1, at + crackle + way.hold, way.back);
+    const { fall, hold, back } = rainWay(strike.distanceMetres);
+    this.rain?.setTargetAtTime(rain, at + crackle, fall);
+    this.rain?.setTargetAtTime(1, at + crackle + hold, back);
   }
 
   /** The storm is left (a reset, a mute): a thunder still on its way does not come, and the rain does not give way to it. */

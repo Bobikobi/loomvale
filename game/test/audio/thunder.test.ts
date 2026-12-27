@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
 
 import { NEAREST, nextThunderStrike, STRIKE_DISTANCE, THUNDER_CHARGE, type ThunderStrike } from '../../src/audio/nature-schedule';
-import { BLOW_NEAR, PACE, pickTake, RAIN_DIP, RAIN_UNDER, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
+import { BLOW_NEAR, PACE, pickTake, RAIN_DIP, RAIN_UNDER, rainWay, REACH_METRES, reachOf, REST, ROLL_SHARE, THUNDER_REACH, THUNDER_TAKES, thunderShape, ThunderSound, type ThunderTake } from '../../src/audio/thunder';
 
 const strike = (distanceMetres: number, seed = 1): ThunderStrike => ({ atMs: 0, soundAtMs: 0, seed, distanceMetres, leadMs: distanceMetres <= NEAREST.metres ? NEAREST.leadMs : 0, pan: 0.3 });
 const row = (file: string, weight: ThunderTake['weight'], lead?: number): ThunderTake => ({ file, weight, gain: 1, lead });
@@ -208,6 +208,12 @@ test('the nearer the blow, the louder it is and the less rain is left under it',
   });
   expect(shapes[0]!.level).toBeGreaterThan(1.1 * shapes[5]!.level);
   expect(shapes.map(({ rain }) => rain).filter((left) => left === RAIN_DIP.left)).toHaveLength(2);
+});
+
+test('the rain stays down longer the farther the thunder, with no step at the end of a near blow', () => {
+  const holds = [150, 300, 500, 700, 799, 800].map((m) => rainWay(m).hold);
+  holds.slice(1).forEach((hold, i) => expect(hold).toBeGreaterThan(holds[i]!));
+  expect(holds.at(-1)! - holds.at(-2)!).toBeLessThan(0.05);
 });
 
 test('every take has its file, small, and its licence line', () => {
