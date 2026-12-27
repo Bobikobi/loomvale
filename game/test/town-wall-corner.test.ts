@@ -223,7 +223,7 @@ describe('the town wall at its west corner', () => {
     };
     const flights = flightRule(b, open);
     const jumps = jumpRule(b);
-    const crossed: string[] = [];
+    let crossed: string[] = [];
     // the kernel, from tile to tile: a way over the wall is one that needs no stair
     const offStair = flightRule(b, (x, y) => open(x, y) && !has(STAIRS, [x, y]));
     let pairs = 0;
@@ -233,30 +233,58 @@ describe('the town wall at its west corner', () => {
       pairs++;
       if (jumps(t, to).ok || offStair(t, to).ok) crossed.push(`the kernel jumps from ${t} to ${to}`);
     }
-    // her body, from every place on a grid within two tiles of the wall, held the eight ways at a walk and at a run
+    // her body, from every place on a grid within two tiles of the wall, held the eight ways at a walk and at a run, and pressed the four ways from standing
     const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
     let landings = 0;
-    for (let ty = 5; ty < 15; ty++) for (let tx = 9; tx < 31; tx++) {
-      if (!(ground.beside(tx, ty) ?? [[tx, ty] as const]).some(([ax, ay]) => close([ax, ay], 3)) || !(open(tx, ty) || ground.beside(tx, ty))) continue;
-      for (let x = tx * ART_PX + 4; x < (tx + 1) * ART_PX; x += 8) for (let y = ty * ART_PX + 4; y < (ty + 1) * ART_PX; y += 8) {
-        if (!boxFree(x, y, walk, discs)) continue;
-        for (const told of standsTold(x, y)) {
-          if (over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
-          const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs };
-          for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const) for (const ms of [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8]) {
-            const far = Math.hypot(dx, dy);
-            const to = planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to;
-            if (!to) continue;
-            landings++;
-            const on: Tile = [Math.floor(to[0] / ART_PX), Math.floor(to[1] / ART_PX)];
-            const past = (side(on) !== undefined && side(on) !== side(told)) || over([x, y], to);
-            if (past && !byStair([x / ART_PX, y / ART_PX], [to[0] / ART_PX, to[1] / ART_PX])) crossed.push(`from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
+    const scan = (feet: typeof discs, rows: readonly [number, number], columns: readonly [number, number]): void => {
+      for (let ty = rows[0]; ty < rows[1]; ty++) for (let tx = columns[0]; tx < columns[1]; tx++) {
+        if (!(ground.beside(tx, ty) ?? [[tx, ty] as const]).some(([ax, ay]) => close([ax, ay], 3)) || !(open(tx, ty) || ground.beside(tx, ty))) continue;
+        for (let x = tx * ART_PX + 4; x < (tx + 1) * ART_PX; x += 8) for (let y = ty * ART_PX + 4; y < (ty + 1) * ART_PX; y += 8) {
+          if (!boxFree(x, y, walk, feet)) continue;
+          for (const told of standsTold(x, y)) {
+            if (over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
+            const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs: feet };
+            const judge = (to: readonly [number, number] | undefined): void => {
+              if (!to) return;
+              landings++;
+              const on: Tile = [Math.floor(to[0] / ART_PX), Math.floor(to[1] / ART_PX)];
+              const past = (side(on) !== undefined && side(on) !== side(told)) || over([x, y], to);
+              if (past && !byStair([x / ART_PX, y / ART_PX], [to[0] / ART_PX, to[1] / ART_PX])) crossed.push(`from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
+            };
+            for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const) {
+              const far = Math.hypot(dx, dy);
+              for (const ms of [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8]) judge(planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to);
+              const hop: Tile = [told[0] + dx, told[1] + dy];
+              if (far === 1 && open(hop[0], hop[1]) && jumps(told, hop).ok) judge(hopLanding(g, [x, y], [dx, dy], hop));
+            }
           }
         }
       }
-    }
+    };
+    scan(discs, [5, 15], [9, 31]);
     console.log(`${pairs} pairs of tiles over the wall, ${landings} landings`);
     expect(crossed.slice(0, 12), `${crossed.length} crossings`).toEqual([]);
     expect(landings).toBeGreaterThan(5000);
+    // the bad case: with the wall's mark off its feet, she jumps over it beside each stair, where the stair joins the two levels for the kernel
+    crossed = [];
+    scan(discs.map(({ high: _, ...d }) => d), [9, 12], [15, 26]);
+    const from = new Set(crossed.map((c) => Math.floor(Number(/^from (\d+),/.exec(c)![1]) / ART_PX)));
+    console.log(`without the mark: ${crossed.length} crossings, from the columns ${[...from].join(' ')}`);
+    expect([...from].filter((x) => [16, 18, 22, 24].includes(x)).length).toBeGreaterThan(0);
   }, 120_000);
+
+  test('a jump at the wall comes down on her own side of it', () => {
+    const flights = flightRule(b, open);
+    const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
+    // below the wall beside the west stair, held up at a run: there is room for a short one before it, and that is the one she makes
+    const up = (y: number): readonly [number, number] | undefined =>
+      planFlight({ tile: [16, 11], rule: flights, air, walk, land: open, shut: () => false, discs }, [16.4 * ART_PX, y * ART_PX], [0, -1], (ART_PX / LIGHT_STEP_MS) * 1.8, b.params.jump.air_ms)?.to;
+    const to = up(11.9);
+    expect(to && over([16.4 * ART_PX, 11.9 * ART_PX], to), `lands at ${to}`).toBe(false);
+  });
+
+  test('no line but the three of the town wall refuses a jump', () => {
+    expect(blocks.lines.filter((l) => 'jump' in l).map((l) => [l.id, l.jump])).toEqual([['town-wall-west', false], ['town-wall-mid', false], ['town-wall-east', false]]);
+    expect(discs.some((d) => d.high)).toBe(true);
+  });
 });

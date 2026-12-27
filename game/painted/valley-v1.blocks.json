@@ -950,8 +950,9 @@
       "kind": "town wall",
       "height": 35,
       "r": 6,
-      "front": 227,
-      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the small house's: in the gap between the two her soles are past the house, and the wall's feet drew her behind its corner.",
+      "front": 226,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
       "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
     },
     {
@@ -975,6 +976,7 @@
       "kind": "town wall",
       "height": 35,
       "r": 6,
+      "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the west stair to the arch's stair (scene x1099-1388, y265-331), its end posts with it.",
       "pts": [[1107, 262], [1107, 310], [1134, 312], [1161, 301], [1188, 295], [1215, 285], [1247, 286], [1315, 286], [1378, 296], [1378, 258]]
     },
@@ -983,8 +985,9 @@
       "kind": "town wall",
       "height": 35,
       "r": 6,
+      "jump": false,
       "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
-      "pts": [[1475, 258], [1475, 300], [1491, 287], [1574, 289], [1600, 275], [1627, 249], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
+      "pts": [[1475, 258], [1475, 298], [1500, 289], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
     },
     {
       "id": "town-fruit-stall",

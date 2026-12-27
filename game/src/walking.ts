@@ -190,6 +190,8 @@ export interface Disc {
   front?: number;
   /** the edge of something that lies flat (the water): it stops a body, and nobody stands behind it (contact.ts `behindTrunk`) */
   flat?: true;
+  /** a foot of a wall no jump goes over (painted-blocks.ts `jump`) */
+  high?: true;
   /** the piece's drawn foot, for a kit piece: what of her would show through it from behind (contact.ts `footRow`) */
   sill?: Sill;
 }

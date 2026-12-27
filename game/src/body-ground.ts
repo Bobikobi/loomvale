@@ -129,7 +129,6 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const from = tiles.filter((t) => Math.abs(t[0] - at[0]) + Math.abs(t[1] - at[1]) === 1).flatMap(([x, y]) => rings.get(key(x, y)) ?? []);
     return [at, grouped(from.filter((t, i) => from.findIndex((other) => same(other, t)) === i))[0]] as const;
   });
-  for (const [[x, y], ring] of lent) if (ring) rings.set(key(x, y), ring);
   // and a cut tile takes the sides it lacks from the named tiles next to it, read the same way
   const more = cut.map((at) => {
     const own = sides.get(key(at[0], at[1])) ?? [];
@@ -137,6 +136,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const groups = grouped([...own.flat(), ...from].filter((t, i, all) => all.findIndex((other) => same(other, t)) === i), true);
     return [at, groups.filter((g) => !g.some((t) => own.some((side) => side.some((other) => same(other, t)))))] as const;
   });
+  for (const [[x, y], ring] of lent) if (ring) rings.set(key(x, y), ring);
   for (const [[x, y], groups] of more) {
     if (!groups[0]) continue;
     const all = [...(sides.get(key(x, y)) ?? []), ...groups];
