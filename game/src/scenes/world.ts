@@ -4334,12 +4334,12 @@ export class WorldScene extends Phaser.Scene {
     return app.session?.tick ?? 0;
   }
 
-  /** The rain of a game day over a tile's region, for the wet ground; undefined where and when nobody knows it (a server tells only today's sky over the player). */
+  /** The rain of a game day over a tile's region, for the wet ground; undefined where and when nobody knows it (a day from before the world's sky, in a server's game). */
   rainOn(day: number, x: number, y: number): readonly Fall[] | undefined {
     const s = app.session;
     if (!s) return undefined;
     const here = day === Math.floor(s.tick / this.b.params.day_length_ms) && regionOf(this.b, x, y) === regionOf(this.b, s.pos[0], s.pos[1]);
-    const sky = this.skyForce ?? s.skyOn?.(day, [x, y]) ?? (here ? s.sky() : undefined);
+    const sky = this.skyForce ?? this.air.wordOn(day, x, y, s.state) ?? s.skyOn?.(day, [x, y]) ?? (here ? s.sky() : undefined);
     return sky === undefined ? undefined : this.air.fallsOn(day, sky, x, y, s.state, !!this.skyForce);
   }
 

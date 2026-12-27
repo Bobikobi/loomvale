@@ -10,6 +10,8 @@ import {
   RUN_DAYS,
   LOW_CELL,
   PATCHES_PER_TILE,
+  PUDDLE_FROM,
+  PUDDLE_STEP,
   STRONGEST,
   WET_KIND_OF,
   WET_STEP,
@@ -97,8 +99,14 @@ describe('one after another', () => {
       const pud = ps.map((p) => puddleOf(p, w));
       if (last && lastPud) {
         let most = 0;
-        for (let i = 0; i < ps.length; i++) most = Math.max(most, Math.abs(wet[i]! - last[i]!), Math.abs(pud[i]! - lastPud[i]!));
+        let water = 0;
+        for (let i = 0; i < ps.length; i++) {
+          most = Math.max(most, Math.abs(wet[i]! - last[i]!));
+          water = Math.max(water, Math.abs(pud[i]! - lastPud[i]!));
+        }
         expect(most, `at ${t}`).toBeLessThanOrEqual(WET_STEP);
+        // the water's edge creeps: a hundredth of its depth in a second at the most
+        expect(water, `water at ${t}`).toBeLessThanOrEqual(2 * PUDDLE_STEP);
       }
       last = wet;
       lastPud = pud;
@@ -120,7 +128,8 @@ describe('one after another', () => {
   test('the dark patches are scattered: the runs test along rows and along columns stays within 3 deviations at half-wet, and at half-dry where no water stands', () => {
     for (const kind of KINDS) {
       for (const seed of SEEDS) {
-        const ps = screen(kind, seed);
+        // earth in a low spot darkens before the rest, on purpose: a trace of cover leaves the ground as it is and no spot in it
+        const ps = screen(kind, seed, kind === 'earth' ? 0.06 : 0);
         const ticks = [halfTick(ps, ONE, DAY, true)];
         // a low spot holds its patches dark together after the rain, on purpose
         if (kind === 'grass' || kind === 'sand') ticks.push(halfTick(ps, ONE, 2 * DAY, false));
@@ -141,7 +150,7 @@ describe('one after another', () => {
 
   test('it dries in the reverse course and in another order: the first to darken are not the last to pale', () => {
     for (const kind of KINDS) {
-      const ps = screen(kind, 42);
+      const ps = screen(kind, 42, kind === 'earth' ? 0.06 : 0);
       const darkAt = new Array<number>(ps.length).fill(-1);
       const paleAt = new Array<number>(ps.length).fill(-1);
       for (let t = DAY; t < 2 * DAY; t += SEC) wetAll(ps, ONE, t).forEach((v, i) => v >= 128 && darkAt[i]! < 0 && (darkAt[i] = t));
@@ -229,7 +238,7 @@ describe('puddles', () => {
     }
   });
 
-  test('water stands only where the ground is full, long into the rain, on part of the screen', () => {
+  test('water stands only where the ground is full, after a minute and a half of the rain, on part of the screen', () => {
     for (const kind of ['stone', 'earth'] as const) {
       const ps = screen(kind, 7);
       let first = Infinity;
@@ -241,7 +250,8 @@ describe('puddles', () => {
           expect(wetnessOf(p, w)).toBe(255);
         }
       });
-      expect(first - DAY).toBeGreaterThan(3 * 60 * SEC);
+      expect(first - DAY).toBeGreaterThanOrEqual(PUDDLE_FROM);
+      expect(first - DAY).toBeLessThan(PUDDLE_FROM + 60 * SEC);
       const wet = share(ps.map((p) => puddleOf(p, weatherAt(ONE, 2 * DAY - SEC)) > 0));
       expect(wet).toBeGreaterThan(0.02);
       expect(wet).toBeLessThan(0.3);
@@ -265,6 +275,22 @@ describe('puddles', () => {
     });
     expect(most).toBeGreaterThan(20);
     expect(last).toBe(0);
+  });
+
+  test('the ground of a low spot is full before its water comes, whatever its draw', () => {
+    for (const kind of ['stone', 'earth'] as const) for (const seed of SEEDS) for (const p of screen(kind, seed)) if (p.low > 0) expect(p.start + p.ramp).toBeLessThanOrEqual(PUDDLE_FROM);
+  });
+
+  test('a full puddle takes about six hours of the game\'s day to go, its edge first, and the ground under it pales only then', () => {
+    const deep = [...SEEDS.flatMap((s) => screen('stone', s))].reduce((a, p) => (p.low > a.low ? p : a));
+    let gone = 0;
+    for (let t = 2 * DAY; !gone; t += SEC) {
+      const w = weatherAt(ONE, t);
+      if (puddleOf(deep, w) === 0) gone = t - 2 * DAY;
+      else expect(wetnessOf(deep, w)).toBe(255);
+    }
+    expect(gone).toBeGreaterThan((5.4 / 24) * DAY);
+    expect(gone).toBeLessThanOrEqual((6 / 24) * DAY);
   });
 
   test('a low spot is a round of patches, seen the same from every patch of it', () => {
@@ -338,6 +364,38 @@ describe('the same after a reload', () => {
   });
 });
 
+describe('the same on every machine', () => {
+  const { min, max, step } = params.params.day_length_ms;
+  const lengths = Array.from({ length: (max - min) / step + 1 }, (_, i) => min + i * step);
+
+  test('at every day length the parameters allow, what fell before a dry day is gone after it, whatever it was, and a machine that never knew it stands on the same ground', () => {
+    const ps = [...KINDS.flatMap((k) => screen(k, 7).slice(0, 300)), ...screen('stone', 42).filter((p) => p.low > 0.5)];
+    for (const dayMs of lengths) {
+      const today = fallsOf({ word: 'rain', draw: DRAWS(3) }, CARD, dayMs);
+      const past = (strength: number): RainDays => ({ dayMs, falls: (d) => (d === 3 ? today : d < 2 ? wholeDay(strength, dayMs) : []) });
+      // the last tick of the dry day: nothing left
+      const late = weatherAt(past(STRONGEST), 3 * dayMs - 1);
+      expect(ps.every((p) => wetnessOf(p, late) + puddleOf(p, late) === 0), `${dayMs}`).toBe(true);
+      for (const into of [0.1, 0.3, 0.6, 0.95]) {
+        const [a, b] = [weatherAt(past(STRONGEST), (3 + into) * dayMs), weatherAt(past(0), (3 + into) * dayMs)];
+        for (const p of ps) expect([wetnessOf(p, a), puddleOf(p, a)]).toEqual([wetnessOf(p, b), puddleOf(p, b)]);
+      }
+    }
+  });
+
+  test('and in a run of rain days longer than is read back, what lies past it changes nothing at the shortest day and the longest', () => {
+    const ps = KINDS.flatMap((k) => screen(k, 7).slice(0, 200));
+    for (const dayMs of [min, max]) for (let run = 0; run < 12; run++) {
+      const at = (before: number, tick: number) =>
+        weatherAt({ dayMs, falls: (d) => (d < 1 || d > RUN_DAYS ? [] : d === 1 ? wholeDay(before, dayMs) : fallsOf({ word: 'rain', draw: DRAWS(run * 100 + d) }, CARD, dayMs)) }, tick);
+      for (const into of [0, 0.5, 0.99]) {
+        const [a, b] = [at(FAINTEST, (RUN_DAYS + into) * dayMs), at(STRONGEST, (RUN_DAYS + into) * dayMs)];
+        for (const p of ps) expect([wetnessOf(p, a), puddleOf(p, a)]).toEqual([wetnessOf(p, b), puddleOf(p, b)]);
+      }
+    }
+  });
+});
+
 describe('the rain comes and goes inside its day', () => {
   const day: RainDays = { dayMs: DAY, falls: (d) => (d === 1 ? SPELLS : []) };
 
@@ -401,9 +459,9 @@ describe('the cost of one screen (30 x 17 tiles, 2040 patches)', () => {
     const drying = seen(2 * DAY, 2 * DAY + DRY_OUT);
     const dry = seen(2 * DAY + DRY_OUT, 3 * DAY - SEC);
     for (const phase of [wetting, drying]) {
-      // 15 steps a patch, and the puddles' own
+      // 15 steps a patch, and the puddles' own, which are finer
       expect(phase.changes).toBeGreaterThan(n * 14);
-      expect(phase.changes).toBeLessThan(n * 18);
+      expect(phase.changes).toBeLessThan(n * 27);
       // one look at the start of the day, one a change, and the few that came a beat early
       expect(phase.visits).toBeLessThan(phase.changes + n * 1.2);
       expect(phase.updates).toBeLessThanOrEqual(DRY_OUT / BEAT_MS + 1);

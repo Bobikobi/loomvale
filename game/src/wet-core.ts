@@ -19,6 +19,9 @@ export const PATCHES_PER_TILE = 2;
 /** a value moves in this many steps between 0 and 255, so a patch is redrawn at most this often on its way */
 export const WET_STEPS = 15;
 export const WET_STEP = 255 / WET_STEPS;
+/** and standing water in this many, so its edge creeps and never jumps: a full puddle sinks through all of them in 300 s of dry air */
+export const PUDDLE_STEPS = 255;
+export const PUDDLE_STEP = 255 / PUDDLE_STEPS;
 /** the state is worked out at whole beats of the tick: at most two updates a second, whatever the frame rate */
 export const BEAT_MS = 500;
 /** the strongest rain that counts (rain-core.ts holds the same limit), and the faintest: any rain at all wets at least this fast */
@@ -33,40 +36,42 @@ export type WetKind = 'stone' | 'earth' | 'grass' | 'sand' | 'water';
 interface KindRow {
   /** the rain a patch takes before it begins to darken, lowest and highest draw */
   start: readonly [number, number];
+  /** the same in a low spot, where the water runs to: it is full by PUDDLE_FROM. Only a kind water can stand on has it (NATURE section 4: path and cobble; sand drinks) */
+  lowStart?: readonly [number, number];
   /** the rain from the first step of dark to the last */
   ramp: number;
   /** the rain it holds past full, which dries off before it begins to pale */
   spare: readonly [number, number];
   /** the ms of rain that one ms of dry air takes away */
   dry: readonly [number, number];
-  /** whether water can stand on it (NATURE section 4: puddles on path and cobble; sand drinks) */
-  puddles: boolean;
 }
 
 const S = 1000;
 /** Stone and paving first and fast, earth and grass slower, sand last (it drinks). Water is never wetter than it is, so it has no row. */
 export const WET_KINDS: Readonly<Record<Exclude<WetKind, 'water'>, KindRow>> = {
-  stone: { start: [2 * S, 32 * S], ramp: 30 * S, spare: [5 * S, 65 * S], dry: [0.6, 1], puddles: true },
-  earth: { start: [15 * S, 135 * S], ramp: 60 * S, spare: [10 * S, 110 * S], dry: [0.75, 1], puddles: true },
-  grass: { start: [30 * S, 210 * S], ramp: 75 * S, spare: [10 * S, 170 * S], dry: [0.8, 1.1], puddles: false },
-  sand: { start: [40 * S, 240 * S], ramp: 90 * S, spare: [0, 60 * S], dry: [0.9, 1.3], puddles: false },
+  stone: { start: [2 * S, 32 * S], lowStart: [2 * S, 32 * S], ramp: 30 * S, spare: [5 * S, 65 * S], dry: [0.6, 1] },
+  earth: { start: [15 * S, 135 * S], lowStart: [5 * S, 30 * S], ramp: 60 * S, spare: [10 * S, 110 * S], dry: [0.75, 1] },
+  grass: { start: [30 * S, 210 * S], ramp: 75 * S, spare: [10 * S, 170 * S], dry: [0.8, 1.1] },
+  sand: { start: [40 * S, 240 * S], ramp: 90 * S, spare: [0, 60 * S], dry: [0.9, 1.3] },
 };
 
 /** The painted land's ground letters (`game/painted/<scene>.ground.json`: s stone and paving, e earth, g grass, w water). It has no letter for sand yet. */
 export const WET_KIND_OF: Readonly<Record<string, WetKind>> = { s: 'stone', e: 'earth', g: 'grass', w: 'water' };
 
-/** The rain after which a low spot begins to fill: by then every ground that can hold a puddle is full. */
-export const PUDDLE_FROM = Math.max(...Object.values(WET_KINDS).map((k) => (k.puddles ? k.start[1] + k.ramp : 0)));
-/** the rain from there to a full puddle, and how fast one goes: no slower than the ground under it dries */
+/** The rain after which a low spot begins to fill: by then the ground in it is full, stone and earth. */
+export const PUDDLE_FROM = 90 * S;
+/** the rain from there to a full puddle, and the ms of rain one ms of dry air takes off standing water: a full puddle is gone in 300 s, six hours of the game's day (the manager, 27.12) */
 export const PUDDLE_FILL = 240 * S;
-export const PUDDLE_DRY = 1.5;
+export const PUDDLE_DRY = 0.8;
+/** the same once no water stands: faster than any ground that can hold a puddle dries, so water never comes back to ground that is not full again */
+export const POOL_SINK = 1.5;
 /** low spots: at most one in a square of this many patches, in this share of the squares, with a radius in patches between the two */
 export const LOW_CELL = 8;
 export const LOW_SHARE = 0.5;
 export const LOW_RADIUS = [1.6, 3.2] as const;
 
 /** The longest any patch takes to dry to nothing, its puddle first. */
-export const DRY_OUT = Math.max(...Object.values(WET_KINDS).map((k) => (k.start[1] + k.ramp + k.spare[1]) / k.dry[0] + (k.puddles ? PUDDLE_FILL / PUDDLE_DRY : 0)));
+export const DRY_OUT = Math.max(...Object.values(WET_KINDS).map((k) => Math.max(k.start[1] + k.ramp + k.spare[1], k.lowStart ? k.lowStart[1] + k.ramp + k.spare[1] + (k.dry[0] * PUDDLE_FILL) / PUDDLE_DRY : 0) / k.dry[0]));
 /** The days of an unbroken run of rain that are read, today with them: by then a patch is where it would be had it rained for ever (wet-core.test.ts). */
 export const RUN_DAYS = 6;
 
@@ -164,8 +169,10 @@ export function patchAt(seed: number, kind: WetKind, x: number, y: number, cover
   if (kind === 'water') return undefined;
   const k = WET_KINDS[kind];
   const c = Math.max(0, Math.min(1, cover));
-  const start = between(k.start, hash(x, y, seed + 1));
   const steps = Math.round(WET_STEPS * (1 - (1 - COVER_DARK) * c));
+  // water stands only where the ground gets fully wet, so never under a cover that keeps it paler
+  const low = k.lowStart && steps === WET_STEPS ? lowAt(seed, x, y, set) : 0;
+  const start = between(low > 0 ? k.lowStart! : k.start, hash(x, y, seed + 1));
   return {
     start,
     ramp: k.ramp,
@@ -173,8 +180,7 @@ export function patchAt(seed: number, kind: WetKind, x: number, y: number, cover
     dry: between(k.dry, hash(x, y, seed + 3)),
     steps,
     through: 1 - (1 - COVER_THROUGH) * c,
-    // water stands only where the ground gets fully wet, so never under a cover that keeps it paler
-    low: k.puddles && steps === WET_STEPS ? lowAt(seed, x, y, set) : 0,
+    low,
   };
 }
 
@@ -185,8 +191,8 @@ export interface WetState {
 }
 
 /**
- * `ms` of one stretch pass over a patch. Water that stands on it dries off first, and its ground is held full meanwhile. The low spot's own tank empties faster than any ground that can
- * hold a puddle, so water never comes back to a patch that is not full again.
+ * `ms` of one stretch pass over a patch. Water that stands on it dries off first, and its ground is held full meanwhile. With no water left the low spot's own tank empties faster than
+ * any ground that can hold a puddle, so water never comes back to a patch that is not full again.
  */
 function pass(p: WetPatch, st: WetState, strength: number, ms: number): void {
   if (strength > 0) {
@@ -195,12 +201,13 @@ function pass(p: WetPatch, st: WetState, strength: number, ms: number): void {
     st.pool = Math.min(PUDDLE_FROM + PUDDLE_FILL, st.pool + fell);
     return;
   }
-  st.tank = Math.max(0, st.tank - p.dry * Math.max(0, ms - heldFor(p, st.pool)));
-  st.pool = Math.max(0, st.pool - PUDDLE_DRY * ms);
+  const held = waterFor(st.pool);
+  st.tank = Math.max(0, st.tank - p.dry * Math.max(0, ms - (p.low > 0 ? held : 0)));
+  st.pool = ms <= held ? st.pool - PUDDLE_DRY * ms : Math.max(0, Math.min(st.pool, PUDDLE_FROM) - POOL_SINK * (ms - held));
 }
 
-/** How long a patch in a low spot stays full in dry air, while the spot still holds water. */
-const heldFor = (p: WetPatch, pool: number): number => (p.low > 0 ? Math.max(0, pool - PUDDLE_FROM) / PUDDLE_DRY : 0);
+/** How long a low spot still holds water in dry air: its ground stays full as long. */
+const waterFor = (pool: number): number => Math.max(0, pool - PUDDLE_FROM) / PUDDLE_DRY;
 
 function stateAt(p: WetPatch, w: WetWeather): WetState {
   const st = { tank: 0, pool: 0 };
@@ -212,12 +219,12 @@ function stateAt(p: WetPatch, w: WetWeather): WetState {
 }
 
 const wetSteps = (p: WetPatch, tank: number): number => (tank >= p.start + p.ramp ? p.steps : Math.max(0, Math.floor(((tank - p.start) / p.ramp) * p.steps)));
-const puddleSteps = (p: WetPatch, pool: number): number => (p.low > 0 ? Math.max(0, Math.floor(((pool - PUDDLE_FROM) / PUDDLE_FILL - (1 - p.low)) * WET_STEPS)) : 0);
+const puddleSteps = (p: WetPatch, pool: number): number => (p.low > 0 ? Math.max(0, Math.floor(((pool - PUDDLE_FROM) / PUDDLE_FILL - (1 - p.low)) * PUDDLE_STEPS)) : 0);
 
 /** How wet the patch is, 0 (dry) to 255, in steps of WET_STEP. */
 export const wetnessOf = (p: WetPatch, w: WetWeather): number => wetSteps(p, stateAt(p, w).tank) * WET_STEP;
-/** How much water stands on it, 0 to 255 (the middle of the deepest spot), in steps of WET_STEP; above 0 only where the wetness is 255. */
-export const puddleOf = (p: WetPatch, w: WetWeather): number => puddleSteps(p, stateAt(p, w).pool) * WET_STEP;
+/** How much water stands on it, 0 to 255 (the middle of the deepest spot), in steps of PUDDLE_STEP; above 0 only where the wetness is 255. */
+export const puddleOf = (p: WetPatch, w: WetWeather): number => puddleSteps(p, stateAt(p, w).pool) * PUDDLE_STEP;
 
 /** The ms into a stretch of this strength at which the patch, holding `st` at its start, shows another step; Infinity when none comes of it. */
 function changeIn(p: WetPatch, st: WetState, strength: number): number {
@@ -227,12 +234,12 @@ function changeIn(p: WetPatch, st: WetState, strength: number): number {
   if (strength > 0) {
     const rate = strength * p.through;
     if (n < p.steps) at = (p.start + (p.ramp * (n + 1)) / p.steps - st.tank) / rate;
-    const goal = 1 - p.low + (m + 1) / WET_STEPS;
+    const goal = 1 - p.low + (m + 1) / PUDDLE_STEPS;
     if (p.low > 0 && goal <= 1) at = Math.min(at, (PUDDLE_FROM + PUDDLE_FILL * goal - st.pool) / rate);
     return at;
   }
-  if (n > 0) at = heldFor(p, st.pool) + (st.tank - p.start - (p.ramp * n) / p.steps) / p.dry;
-  if (m > 0) at = Math.min(at, (st.pool - PUDDLE_FROM - PUDDLE_FILL * (1 - p.low + m / WET_STEPS)) / PUDDLE_DRY);
+  if (n > 0) at = (p.low > 0 ? waterFor(st.pool) : 0) + (st.tank - p.start - (p.ramp * n) / p.steps) / p.dry;
+  if (m > 0) at = Math.min(at, (st.pool - PUDDLE_FROM - PUDDLE_FILL * (1 - p.low + m / PUDDLE_STEPS)) / PUDDLE_DRY);
   return at;
 }
 
@@ -319,7 +326,7 @@ export class WetField {
         this.visits++;
         const next = this.work(i, p, w, beat);
         const wet = wetSteps(p, this.st.tank) * WET_STEP;
-        const pud = puddleSteps(p, this.st.pool) * WET_STEP;
+        const pud = puddleSteps(p, this.st.pool) * PUDDLE_STEP;
         if (wet !== this.wetness[i] || pud !== this.puddle[i]) {
           this.wetness[i] = wet;
           this.puddle[i] = pud;

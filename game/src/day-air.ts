@@ -2,7 +2,7 @@
  * The air over the player now, for whichever door is open: one object the readers share. It is filled on the scene's own slow beat; the
  * region's dials are read from its card once and kept, so a beat makes nothing new.
  */
-import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
+import { cardAt, dayOf, skyNumber, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
 import { airCard, calmWindAt, fallsOf, FULL_RAIN, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type SkyDay, type Spell, type SteadyAir, type SteadyCard } from './air';
@@ -98,6 +98,14 @@ export class DayAir {
       this.airs.set(own, base?.air ? airCard(base, own) : undefined);
     }
     return this.airs.get(own);
+  }
+
+  /**
+   * The world's word for any day over a tile, worked out here from what every client holds, so a guest and an account, and two players, read the same days back and stand on the same ground.
+   * Undefined on a day from before the world had one sky: only the player's own key told that weather.
+   */
+  wordOn(day: number, x: number, y: number, state: Pick<State, 'sky'>): WeatherName | undefined {
+    return skyNumber(state, day) < 0 ? undefined : worldSky(this.b, state, x, y, day).word;
   }
 
   /**
