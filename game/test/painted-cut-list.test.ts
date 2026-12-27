@@ -54,8 +54,7 @@ const CUT: Record<string, Fate> = {
   'fx-bang': shown('the alarm over a hunting wolf: `markOver` sets it each frame'),
   'fx-wolf-eye1': shown('the drawn wolf\'s red point: `placePredators` sets it each frame'),
   'fx-wolf-**': shown('the same point, by view and by whether the wolf sees the player'),
-  'senses-glint': shown('a tool\'s star off a painted land; the glints of `Senses` stay cut'),
-  'senses-mote': shown('a tool\'s star on a painted land: `placeToolStars` sets it each frame'),
+  'senses-glint': hidden('the glints of `Senses` stay cut'),
   // no object of the world scene's own list wears it
   'fx-pool-box': apart('a canvas the pool draws from'),
   'fx-pool-caster': apart('a canvas the pool draws from'),

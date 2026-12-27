@@ -1,8 +1,8 @@
 /**
- * Trial, off by default (`?groundthings=a`; stills for the owner, 26.12): a start's own tool lies on the ground of a painted land as an object, with no star over it: the whole
- * picture (today its lowest 30% is cut off, as if half buried), a contact shade close under it, the cast shadow of the hour, and the grass round it pressed (painted-threads.ts
- * reads `pressed`). `lit`: the same, and the staff catches a torch that is near on its upper edge. Each is marked by a halo when she is near (ground-halo.ts). Nothing is drawn anew: the pictures are the kit's own, turned
- * and laid at a real size beside the figure (object-sizes.ts: 28.6 art px a metre). Baked once a thing and kept.
+ * A start's own tool lies on the ground of a painted land as an object, with no star over it (the owner, 27.12): the whole picture, a contact shade close under it, the cast shadow
+ * of the hour, and the grass round it pressed (painted-threads.ts reads `pressed`). The staff catches a torch that is near on its upper edge. Each is marked by a halo when she is
+ * near (ground-halo.ts). Nothing is drawn anew: the pictures are the kit's own, turned and laid at a real size beside the figure (object-sizes.ts: 28.6 art px a metre). Baked
+ * once a thing and kept.
  */
 import * as Phaser from 'phaser';
 import { app } from './app';
@@ -15,8 +15,6 @@ import { FIND_LIES } from './mist';
 import { NIGHT_LAYERS } from './light';
 import { groundFit } from './painted-scale';
 
-export type LainLook = 'a' | 'lit';
-
 interface Pose {
   /** degrees clockwise */
   tilt: number;
@@ -28,7 +26,7 @@ interface Pose {
   factor?: number;
   /** a contact shade of its own, where the common one is hardly seen */
   shade?: typeof SHADE;
-  /** it catches a near torch on its upper edge (`lit`) */
+  /** it catches a near torch on its upper edge */
   edge?: true;
 }
 
@@ -52,12 +50,6 @@ const POSES: Readonly<Record<string, Pose>> = {
 const PRESSED = 3;
 /** The lit edge: its width in texels, its warm colour, its strongest alpha, and the tiles within which the torch is near (full, then gone). */
 const EDGE = { wide: 2, ink: [226, 134, 36], alpha: 0.85, near: 1.3, gone: 2 } as const;
-
-/** The look a page's query asks for; undefined (develop's picture) for any other word. */
-export function lainOf(search: string): LainLook | undefined {
-  const asked = new URLSearchParams(search).get('groundthings');
-  return asked === 'a' || asked === 'lit' ? asked : undefined;
-}
 
 /** The contact shade's alpha, 0 to 1 a cell: the thing's own silhouette (one cell an art px) moved `down` and blurred, full where the thing covers most of what is round. */
 export function shadeOf(solid: Uint8Array, size: number, look = SHADE): Float32Array {
@@ -116,12 +108,11 @@ export interface Lain {
   shade: Phaser.GameObjects.Image;
 }
 
-/** The thing and its contact shade, or undefined where the look is not asked for, the thing has no pose here or its pixels cannot be read (then it lies as it does today). */
+/** The thing and its contact shade, or undefined off a painted land, where the thing has no pose here or its pixels cannot be read (then it lies as it does today). */
 export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, depth: number): Lain | undefined {
-  const look = app.painted ? lainOf(window.location.search) : undefined;
   const pose = POSES[ref.slice(ref.indexOf(':') + 1)];
   const sprites = app.bundle?.sprites as Record<string, { w: number; h: number; density: number }> | undefined;
-  if (!look || !pose || !sprites?.[ref]) return undefined;
+  if (!app.painted || !pose || !sprites?.[ref]) return undefined;
   const key = `lain:${ref}`;
   const shadeKey = `painted:lain-shade-${ref}`;
   if (!scene.textures.exists(key) || !scene.textures.exists(shadeKey)) {
@@ -169,7 +160,7 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, 
     const dark = new Uint8ClampedArray(cells * cells * 4);
     shadeOf(low, cells, pose.shade).forEach((a, k) => dark.set([(SHADOW.ink >> 16) & 255, (SHADOW.ink >> 8) & 255, SHADOW.ink & 255, Math.round(a * 255)], k * 4));
     if (!put(scene, key, data, size) || !put(scene, shadeKey, dark, cells)) return undefined;
-    if (look === 'lit' && pose.edge) {
+    if (pose.edge) {
       for (const side of [-1, 1] as const) {
         const warm = new Uint8ClampedArray(size * size * 4);
         litEdge(solid, size, side).forEach((a, k) => warm.set([...EDGE.ink, Math.round(a * 255)], k * 4));
@@ -184,7 +175,7 @@ export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, 
   find.setData('pressed', PRESSED);
   const shade = scene.add.image(x, y, shadeKey).setScale(T / ART_PX).setDepth(depth).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0);
   // over the night's layers: a light the torch throws on it, not a paint the night darkens
-  if (look === 'lit' && pose.edge) {
+  if (pose.edge) {
     const edges = [-1, 1].map((side) => scene.add.image(x, y, `painted:lain-edge${side}-${ref}`).setScale(find.scaleX).setDepth(NIGHT_LAYERS.pool + 1).setAlpha(0));
     find.setData('edges', edges).once('destroy', () => edges.forEach((e) => e.destroy()));
   }

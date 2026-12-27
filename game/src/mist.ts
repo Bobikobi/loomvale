@@ -87,32 +87,8 @@ export function mistStep(r: number): number {
   return Math.round(r / MIST_STEP) * MIST_STEP;
 }
 
-/** The star over a start's own tool on a painted land (world.ts `placeToolStars`), art pixels across: a small star beside a find a tile wide. */
-export const MOTE_ART_PX = 15;
-
-/**
- * What that star shows `dx`, `dy` art pixels from its middle: a heart of 3 x 3 white, one ring of gold round it, and four arms one art pixel wide that
- * fade to their tips. The gold is what tells it from a white petal by day.
- */
-export function moteInk(dx: number, dy: number): { gold: boolean; alpha: number } {
-  const near = Math.min(Math.abs(dx), Math.abs(dy));
-  const far = Math.max(Math.abs(dx), Math.abs(dy));
-  if (far <= 1) return { gold: false, alpha: 1 };
-  if (far === 2) return { gold: true, alpha: near < 2 ? 1 : 0 };
-  return { gold: true, alpha: near === 0 && far <= 7 ? 1 - (far - 2) * 0.17 : 0 };
-}
-
 /** How a find picked up by hand lies in the ground (senses.ts): the share of its picture that shows, from the top, and its tilt in degrees. */
 export const FIND_LIES = { shown: 0.7, tilt: 35 } as const;
-
-/**
- * That star's place from the middle of the tool it marks, tiles: at the top right edge of its picture as it lies. Most finds lie low in their tile; one that
- * rises high has the star higher, where it would touch it otherwise. mist.test.ts holds every find's star clear of it and within about 4 art px of it.
- */
-const BESIDE_LOW: readonly [number, number] = [0.31, -0.08];
-const BESIDE_HIGH: readonly [number, number] = [0.28, -0.27];
-const LIES_HIGH: ReadonlySet<string> = new Set(['core/base-kit:items/axe']);
-export const moteBeside = (sprite: string | undefined): readonly [number, number] => (sprite !== undefined && LIES_HIGH.has(sprite) ? BESIDE_HIGH : BESIDE_LOW);
 
 /** A find a hand picks up from the ground: no tool digs it. */
 const byHand = (b: Bundle, id: string): boolean => {
@@ -141,7 +117,7 @@ function groundSpots(b: Bundle, pocket: string): readonly { id: string; item: st
 /** Whether a find is one of its pocket's own tools, laid on the ground at the start, and no hidden find that only looks like one. */
 export const startsTool = (b: Bundle, t: Bundle['treasures'][string]): boolean => t.pocket !== undefined && !t.tool && (b.pockets[t.pocket]?.ground ?? []).some(({ item }) => t.finds.some((f) => f.item === item));
 
-/** A start's own tools that still lie on the ground, not yet picked up. Each carries a star of its own by day and by dark, and the tracker names them. */
+/** A start's own tools that still lie on the ground, not yet picked up. Each is marked by a halo when she is near (ground-halo.ts), and the tracker names them. */
 export function toolsLying(b: Bundle, s: PublicState): readonly { id: string; item: string }[] {
   return groundSpots(b, s.player.pocket).filter((t) => spotOpen(b, s, t.id));
 }

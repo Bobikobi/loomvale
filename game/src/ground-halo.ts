@@ -1,5 +1,5 @@
 /**
- * The halo of a thing that lies on the ground (the owner, 26.12; behind `?groundthings=` as lain.ts is): one soft band that hugs the thing's own outline, in the colour of its
+ * The halo of a thing that lies on the ground (the owner, 26.12 and 27.12): one soft band that hugs the thing's own outline, in the colour of its
  * rarity (`--halo-*` where the mark needs its own ink, else `--ui-rarity-*`, ui/theme.css), shown when she is near and only as far as she can see the thing. A mark, not a light: an ordinary image just under the thing, so what
  * covers or darkens the thing (a tree, a wall, a bank of mist, the night) does the same to it, and it is no lamp in the light map. One exception (the owner, 26.12): where a tree's
  * crown or trunk hides the thing and she is close, the halo alone shows through the leaves, soft, and the thing stays behind them. One white picture a thing's picture and size,

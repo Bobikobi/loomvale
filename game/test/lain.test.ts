@@ -1,20 +1,14 @@
-/** The trial of start tools that lie on the ground as objects (src/lain.ts): off unless asked, a shade that is darkest under it. */
+/** The start tools that lie on the ground as objects (src/lain.ts): a shade that is darkest under them, a lit edge toward a torch. */
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { edgeShare, lainOf, litEdge, shadeOf } = await import('../src/lain');
+const { edgeShare, litEdge, shadeOf } = await import('../src/lain');
 const { startsTool } = await import('../src/mist');
 
 const N = 21;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 10) <= 3 && Math.abs(Math.floor(k / N) - 10) <= 2 ? 1 : 0));
 
 describe('things that lie on the ground', () => {
-  test('only the two asked looks turn it on', () => {
-    expect(['', '?groundthings=b', '?groundthings=', '?debug'].map(lainOf)).toEqual([undefined, undefined, undefined, undefined]);
-    expect(lainOf('?debug&groundthings=a')).toBe('a');
-    expect(lainOf('?groundthings=lit')).toBe('lit');
-  });
-
   test('a start\'s own tool lies so, a hidden find of the same thing does not', () => {
     const b = { pockets: { p: { ground: [{ item: 'a/axe', qty: 1 }] }, q: { ground: [{ item: 'a/staff', qty: 1 }] } } } as unknown as Parameters<typeof startsTool>[0];
     const find = (pocket: string | undefined, tool?: string): Parameters<typeof startsTool>[1] => ({ pocket, tool, finds: [{ item: 'a/axe' }] }) as unknown as Parameters<typeof startsTool>[1];

@@ -8,7 +8,7 @@
 import * as Phaser from 'phaser';
 import { kitImage, layOnGround } from './kitart';
 import { layLain } from './lain';
-import { FIND_LIES, MOTE_ART_PX, moteInk } from './mist';
+import { FIND_LIES } from './mist';
 
 /** The colours of the chosen stills: a warm gold glow, near-white glints. */
 const GOLD = 0xffe28c;
@@ -34,15 +34,6 @@ export function makeTextures(scene: Phaser.Scene): void {
   g.fillStyle(WHITE, 0.8).fillRect(1, 2, 1, 1).fillRect(3, 2, 1, 1).fillRect(2, 1, 1, 1).fillRect(2, 3, 1, 1);
   g.fillStyle(WHITE, 0.35).fillRect(0, 2, 1, 1).fillRect(4, 2, 1, 1).fillRect(2, 0, 1, 1).fillRect(2, 4, 1, 1);
   g.generateTexture('senses-glint', 5, 5);
-  g.clear();
-  const mid = (MOTE_ART_PX - 1) / 2;
-  for (let y = 0; y < MOTE_ART_PX; y++) {
-    for (let x = 0; x < MOTE_ART_PX; x++) {
-      const ink = moteInk(x - mid, y - mid);
-      if (ink.alpha > 0) g.fillStyle(ink.gold ? GOLD : 0xffffff, ink.alpha).fillRect(x, y, 1, 1);
-    }
-  }
-  g.generateTexture('senses-mote', MOTE_ART_PX, MOTE_ART_PX);
   g.destroy();
 }
 
@@ -58,7 +49,7 @@ export class SensesFind {
    * @param sprite the found item's sprite
    * @param depth the dig spots' depth: the find lies on the ground
    * @param feet where the character stands, in world pixels
-   * @param own a start's own tool: with the trial it lies as an object (lain.ts); a hidden find stays half-buried
+   * @param own a start's own tool: on a painted land it lies as an object (lain.ts); a hidden find stays half-buried
    */
   constructor(
     scene: Phaser.Scene,
@@ -72,7 +63,7 @@ export class SensesFind {
   ) {
     makeTextures(scene);
     const y = bottom - 8;
-    // the trial's look (lain.ts, off by default): the contact shade takes the glow's place
+    // a tool that lies as an object (lain.ts): the contact shade takes the glow's place
     const lain = own ? layLain(scene, x, y, sprite, depth) : undefined;
     this.glow = lain?.shade ?? scene.add.image(x, y, 'senses-glow').setDepth(depth).setAlpha(0);
     this.find = lain?.find ?? layOnGround(kitImage(scene, x, y, sprite)).setAngle(FIND_LIES.tilt).setDepth(depth + 0.1).setAlpha(0);
