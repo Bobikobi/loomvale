@@ -1,10 +1,12 @@
 ---
 // The developer area (docs/team/GRUNT.md, item 7, with the structure the owner approved on 2026-10-10): how to
 // start, the tools, the boards, this week and the rules. The copy button is the site's one script.
-import Site from '../../layouts/Site.astro';
+import Dev from '../../layouts/Dev.astro';
+import FrameHead from '../../components/FrameHead.astro';
 import Copy from '../../components/Copy.astro';
 import ComingSoon from '../../components/ComingSoon.astro';
 import '../../styles/hub.css';
+import '../../styles/in-frame.css';
 import { CORE_PALETTE } from '../../../../tools/src/kit/palette';
 import { TOOLS } from '../../../../mcp/src/tools';
 import { builders, githubRead, weights, week } from '../../data/boards';
@@ -17,17 +19,17 @@ const top = builders.slice(0, 5);
 const frames = frameRows(hub);
 // the palette is the data on show here, so its colours are written by the page, not by the stylesheet
 const swatches = CORE_PALETTE.map((hex, i) => `.swatches li:nth-child(${i + 1}) { background: ${hex}; }`).join('\n');
+const title = 'Build with Loomvale: add game content as JSON, with or without AI - Loomvale';
+const description = 'Add places, quests and items to Loomvale from your editor or with your AI: the template, the prompt, the MCP tools, the data and the boards.';
 ---
 
-<Site
-  title="Build with Loomvale: add game content as JSON, with or without AI - Loomvale"
-  description="Add places, quests and items to Loomvale from your editor or with your AI: the template, the prompt, the MCP tools, the data and the boards."
-  section="developers"
-  jsonld={[CODE_LD]}
->
-  <Fragment slot="head"><style is:inline set:html={swatches} /></Fragment>
+<Dev current="start" title={title} description={description}>
+  <Fragment slot="head">
+    <FrameHead title={title} description={description} jsonld={[CODE_LD]} />
+    <style is:inline set:html={swatches} />
+  </Fragment>
 
-  <div class="hub">
+  <div class="hub in-frame">
     <header class="wrap hub-head">
       <p class="kicker">Developer area</p>
       <h1>Connect your tools, build the valley, climb the board</h1>
@@ -199,4 +201,4 @@ const swatches = CORE_PALETTE.map((hex, i) => `.swatches li:nth-child(${i + 1}) 
       </ul>
     </section>
   </div>
-</Site>
+</Dev>

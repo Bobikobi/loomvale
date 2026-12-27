@@ -240,6 +240,12 @@ describe('the sign-in', () => {
     // closed sign-in: back to the window too; any other `from` is the landing, never an address from the request
     expect((await start(req('/api/dev/auth/google/start?from=home'), 'google', deps({ env: {} }))).headers.get('location')).toBe('/?signin=soon');
     expect((await start(req('/api/dev/auth/google/start?from=https://elsewhere.example'), 'google', deps({ env: {} }))).headers.get('location')).toBe('/developers/join/?signin=soon');
+    // the area's own window: back to the feed, under it
+    expect((await start(req('/api/dev/auth/google/start?from=area'), 'google', deps({ env: {} }))).headers.get('location')).toBe('/developers/?signin=soon');
+    const began = await start(req('/api/dev/auth/github/start?next=%2Fdevelopers%2F%23i-pr-12&from=area'), 'github', d);
+    const state = new URL(began.headers.get('location')!).searchParams.get('state')!;
+    const res = await end(`error=access_denied&state=${state}`, `${STATE_COOKIE}=${cookieValue(began, STATE_COOKIE)}`);
+    expect(res.headers.get('location')).toBe('/developers/?signin=declined');
   });
   it('says "declined" when the person turned the provider down', async () => {
     const res = await callback(req('/api/dev/auth/google/callback?error=access_denied&state=x&code=y', { cookie: `${STATE_COOKIE}=x` }), 'google', deps());
