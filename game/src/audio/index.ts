@@ -6,7 +6,7 @@ import { FireFile, FireSound, ROOM_RUMBLE } from './fire';
 import { RainSound } from './rain';
 import { isPlop, PlopSound } from './plops';
 import { hissBuffers, RainHiss } from './rain-hiss';
-import { isRecorded, type RecordedId, Recordings } from './recorded';
+import { isRecorded, isRecordedOnly, type RecordedId, Recordings } from './recorded';
 import type { BedId } from './beds';
 import type { AmbienceKind } from './ambience';
 import { MusicPlayer, renderSong } from './player';
@@ -241,6 +241,7 @@ function ensureGraph(): AudioGraph {
   // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
   const nature = new NaturePlayer(audio, ambience, walls.calls);
+  const recordings = new Recordings(audio);
   const fireFile = new FireFile(audio);
   graph = {
     master,
@@ -250,10 +251,10 @@ function ensureGraph(): AudioGraph {
     player,
     pieces: new PiecePlayer(audio, player.input),
     ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls),
-    beds: new BedPlayer(audio, ambience, walls.steady),
+    beds: new BedPlayer(audio, ambience, walls.steady, () => (isMuted ? undefined : recordings.of('twig'))),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
-    recordings: new Recordings(audio),
+    recordings,
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a near blow of thunder
@@ -401,8 +402,8 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   if (!context || context.state !== 'running' || isMuted || !graph) return;
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
-  const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
-  if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
+  if (isRecordedOnly(id)) graph.recordings.of(id).soon(graph.effects, shaped);
+  else if (!(isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped))) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
   lastPlayed = id;
@@ -451,7 +452,7 @@ function footsteps(
     if (voice === 'none') continue;
     const contact = Math.round(walked / ((cycle ?? tilePx) / 2));
     // a recording is one drawn foot; who names no walk (the 3D door) keeps the made step, half a tile each
-    playStep(context, graph.effects, voice, seed + contact, running, at, body, cycle === undefined ? undefined : stepRecording(voice));
+    playStep(context, graph.effects, voice, seed + contact, running, at, body, cycle === undefined ? undefined : stepRecording(voice), graph.recordings.of('bone-click'));
     // A slow frame can deliver two contacts together. Give each its own onset.
     at += running ? 0.03 : 0.04;
   }
@@ -462,7 +463,7 @@ function boards(contacts: readonly { contact: number; level: number }[], body: S
   const seed = Number.parseInt(hashText(body.id).slice(-8), 16);
   let at = context.currentTime;
   for (const { contact, level } of contacts) {
-    playStep(context, graph.effects, 'wood', seed + contact, false, at, { ...body, level }, stepRecording('wood'));
+    playStep(context, graph.effects, 'wood', seed + contact, false, at, { ...body, level }, stepRecording('wood'), graph.recordings.of('bone-click'));
     at += 0.04;
   }
 }
