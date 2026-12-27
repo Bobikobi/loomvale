@@ -177,7 +177,8 @@ function walked(): { bare: string[]; reached: (x: number, y: number) => boolean;
     (drawn[y * scene.width + x] === 1 || leaves[y * scene.width + x] === 1 || wet[Math.floor(y / TEXEL) * water.w + Math.floor(x / TEXEL)] === 1);
   /** whether anything is drawn, or a foot of a drawn thing stands, within `SEEN` px of the sole of a body at (x, y) */
   const seen = (x: number, y: number): boolean => {
-    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) <= SEEN + d.r)) return true;
+    // a disc stands FOOT_DRAWN over its drawn foot and that drawing lies up to SOLES under it, FOOT_DRAWN + SOLES being SOLE_DRAWN: from her sole to it is the disc's own row
+    if (by(x, y).some((d) => Math.hypot(d.x - x, d.y - y) <= SEEN + d.r)) return true;
     const [sx, sy] = [x - 64, y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS)];
     for (let dy = -SEEN; dy <= SEEN; dy++) for (let dx = -SEEN; dx <= SEEN; dx++) if (dx * dx + dy * dy <= SEEN * SEEN && ink(sx + dx, sy + dy)) return true;
     return false;

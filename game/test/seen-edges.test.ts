@@ -20,14 +20,12 @@ import { readPng } from '../../tools/src/pngcache';
 import { loadCoreBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
-import { BODY_BOX, type Disc, type Open, SOLE_DRAWN, boxFree, canEnter } from '../src/walking';
+import { BODY_BOX, type Disc, FOOT_RADIUS, type Open, SOLE_DRAWN, boxFree, canEnter } from '../src/walking';
 import { bodyGroundOf } from '../src/body-ground';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 /** How far from her lowest sole the thing that holds her may be drawn, art px (as in seen-stops.test.ts). */
 const SEEN = 16;
-/** A foot that stops her is drawn this far above the soles (as in seen-stops.test.ts). */
-const SOLES = 12;
 /** How far the report looks for the nearest drawn thing, art px. */
 const LOOK = 96;
 
@@ -74,7 +72,8 @@ function refused(x: number, y: number, x0: number, y0: number, open: Open, openT
 /** How far from her lowest sole the nearest drawn thing is, for a body at (x, y); `ink` takes a pixel of the world in art px from the point's own frame. */
 function gapAt(x: number, y: number, discs: readonly Disc[], ink: (dx: number, dy: number) => boolean, look = LOOK): number {
   let best = Infinity;
-  for (const d of discs) best = Math.min(best, Math.max(0, Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) - d.r));
+  // a disc stands FOOT_DRAWN over its drawn foot and the drawing lies up to 12 px under it, together SOLE_DRAWN: from her sole to it is the disc's own row (as in seen-stops.test.ts)
+  for (const d of discs) best = Math.min(best, Math.max(0, Math.hypot(d.x - x, d.y - y) - d.r));
   for (let dy = -look; dy <= look; dy++) for (let dx = -look; dx <= look; dx++) {
     const far = Math.hypot(dx, dy);
     if (far < best && far <= look && ink(dx, dy)) best = far;
@@ -233,6 +232,8 @@ test('a level edge on a bare floor is found from both sides, and one with its ba
   expect(gapAt(32, 56, [], () => false), 'nothing drawn').toBeGreaterThan(SEEN);
   // the bank drawn 10 px under her sole
   expect(gapAt(32, 56, [], (_, dy) => dy >= 10)).toBe(10);
-  // or a foot line of it under her feet
-  expect(gapAt(32, 56, [{ x: 32, y: 56 + SOLE_DRAWN - SOLES + 12, r: 2 }], () => false)).toBeLessThanOrEqual(SEEN);
+  // or a drawn line holding her: she touches it from the south, her round foot against one of its feet
+  expect(gapAt(32, 56 + 4 + FOOT_RADIUS, [{ x: 32, y: 56, r: 4 }], () => false)).toBeLessThanOrEqual(SEEN);
+  // a line one tile south of a body that does not touch it is not seen
+  expect(gapAt(32, 56, [{ x: 32, y: 56 + 64, r: 4 }], () => false)).toBeGreaterThan(SEEN);
 });
