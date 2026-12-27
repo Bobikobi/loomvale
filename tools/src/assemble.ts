@@ -1111,6 +1111,17 @@ function checkMap(b: Bundle, origin: Record<string, string>, issues: Issue[]): v
     movedThing(`map.moved_props.${i}`, movedProps, `prop "${r.id}"`, m.props.find((p) => p.id === r.id), r);
     if (!Object.values(b.searchables).some((s) => s.place.prop === r.id)) err(`map.moved_props.${i}.id`, `nothing is searched at "${r.id}": the row speaks to a logged search only`);
   });
+  const movedPeople = new Set<string>();
+  (m.moved_people ?? []).forEach((r, i) => {
+    const where = `map.moved_people.${i}`;
+    const npc = b.npcs[r.npc];
+    const now = npcTile(b, r.npc);
+    movedThing(where, movedPeople, `character "${r.npc}"`, now && { x: now[0], y: now[1] }, r);
+    if (!r.door) return;
+    if (!npc?.home) err(`${where}.door`, `"${r.npc}" has no home, so no door of it moved`);
+    else if (npc.home.door[0] === r.door[0] && npc.home.door[1] === r.door[1]) err(`${where}.door`, `the door still stands on ${r.door[0]},${r.door[1]}: a row names a tile it has left`);
+    if (r.door[0] >= m.width || r.door[1] >= m.height) err(`${where}.door`, 'lies past the edge of the map');
+  });
   const movedStones = new Set<string>();
   (m.moved_stones ?? []).forEach((r, i) => movedThing(`map.moved_stones.${i}`, movedStones, `stone spot ${r.spot}`, m.stones?.spots[r.spot], r));
   for (const p of largeStoneProblems(b)) issues.push({ file, where: p.where, message: p.message, level: 'warning' });

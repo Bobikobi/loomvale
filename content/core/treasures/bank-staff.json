@@ -2,24 +2,24 @@
   "$schema": "../../../schema/json/treasure.schema.json",
   "format": 1,
   "type": "treasure",
-  "id": "core/bank-basket",
-  "title": "A basket on the bank",
+  "id": "core/bank-staff",
+  "title": "A staff on the bank",
   "creator": "core",
   "dig": {
-    "hint": "A basket lies in the grass by the path.",
+    "hint": "A walking staff lies in the grass by the path.",
     "active_ms": 1000,
     "respawn_ms": 60000,
     "count": 1,
     "level": 1,
     "finds": [
       {
-        "item": "core/basket",
+        "item": "core/walking-staff",
         "chance_pct": 100,
         "share_pct": 100
       }
     ],
     "place": {
-      "slot": "core/bank-basket"
+      "slot": "core/bank-staff"
     },
     "pocket": "core/west-bank"
   }

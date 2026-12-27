@@ -414,6 +414,7 @@ export function buildInventory(a: Assembled, reads: Reads = {}): Inventory {
   for (const id of Object.keys(songs).sort()) rows.push(noArt(`song:${id}`, 'sound', '-', 'game/src/audio/songs.ts', 'a tune written as notes'));
   for (const id of Object.keys(jingles).sort()) rows.push(noArt(`jingle:${id}`, 'sound', '-', 'game/src/audio/songs.ts', 'a short tune written as notes'));
   for (const id of [...BED_IDS].sort()) rows.push(noArt(`bed:${id}`, 'sound', '-', 'game/src/audio/beds.ts', 'a bed that follows the player\'s distance'));
+  rows.push(noArt('bed:fire', 'sound', '-', 'game/src/audio/fire.ts', 'a recording that follows the player\'s distance'));
   const ambience = new Set((m.cards ?? []).flatMap((c) => Object.values(c.ambience ?? {})));
   for (const id of [...ambience].sort()) rows.push(noArt(`ambience:${id}`, 'sound', '-', mapFile, 'a region card\'s day or night air'));
   for (const id of [...CUES].sort()) rows.push(noArt(`cue:${id}`, 'sound', '-', 'game/src/cues.ts', `shape and sound: ${CUE_LOOK[id].sfx}`));

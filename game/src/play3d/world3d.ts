@@ -1476,15 +1476,12 @@ export class World3D implements WorldView {
   }
 
   /** Where a tile is on the page, for UI that points at the world. */
-  /** Where a predator stands as the player hears it, for its growl (SOUND.md section 1.4): tiles on the larger axis, and whether the camera sees it. */
+  /** Where a predator stands as the player hears it, for its growl (SOUND.md section 1.4): tiles as the crow flies. */
   hazardHeard(id: string): Heard | undefined {
     const h = this.hazards.find((z) => z.id === id);
     if (!h) return undefined;
     const at = h.art.position;
-    const tiles = Math.max(Math.abs(at.x - this.pos.x), Math.abs(at.z - this.pos.z));
-    const v = at.clone().project(this.camera);
-    const offscreen = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
-    return { owner: 'world', tiles, offscreen };
+    return { owner: 'world', tiles: Math.hypot(at.x - this.pos.x, at.z - this.pos.z) };
   }
 
   screenOf(x: number, y: number): { x: number; y: number } {

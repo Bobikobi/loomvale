@@ -97,7 +97,7 @@ Counted from `game/src/scenes/world.ts`, `sky.ts`, `rain.ts`, `light.ts`, `cues.
 | Water: ripples, glints, reflections | Layered water (`waterlayers.ts`) | Shader: two ripple layers, depth, mirror, glitter (`painted.ts`) | Painted: on |
 | Fire: flicker, embers, the flame's lick | `flicker.ts`, `fires.ts`; the campfire effect loop needs motion (`world.ts:2932`) | Same scene | Flicker on, loop off |
 | Effects of moments (#924) | 56 of 57 moments (`docs/design/VALLEY_EFFECTS.md`); 4 sheets in `EFFECTS` (`effects.ts:40`) and code-drawn bursts | Same | Only the light and the flash play |
-| Sound beds | Day: wind and a bird call every 8 to 20 s; night: crickets every 2 to 6 s (`audio/ambience.ts`); `BED_IDS` fire, stream, dread, prowl (`audio/beds.ts`); 43 sound rows in the inventory | Same | Same |
+| Sound beds | Day: wind and a bird call every 8 to 20 s; night: crickets every 2 to 6 s (`audio/ambience.ts`); `BED_IDS` fire, stream, prowl (`audio/beds.ts`); 43 sound rows in the inventory | Same | Same |
 
 **One odd line to check, not a finding.** With motion off, `world.ts:2081-2103` gives the motes and fireflies an emit every 70 and
 120 ms over the whole map and no live cap, against 400 and 600 ms and caps of 14 and 8 in the view with motion on. It may be a

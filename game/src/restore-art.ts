@@ -7,6 +7,8 @@
  * painted arch). A slot the painting does not cover keeps its pixel tiles: nothing else draws it. What a restore does
  * in the game (the walk, the quest flags, the world lock) is the kernel's and does not read this.
  */
+import { PAINTED_TOP_ROWS } from './map-shift';
+
 export function restoreArtShown(covered: boolean): boolean {
   return !covered;
 }
@@ -22,11 +24,11 @@ export function slotCovered(slot: SlotRect, covers: ((x: number, y: number) => b
 }
 
 /**
- * The painted valley (`base=1`) lies at tile (1, 1) on a map one ring larger than the scene (painted-presence.ts baseOf), so the
- * painting covers every tile but the outer ring. The ids of the restores whose slot reaches into that ring: with one there, the
+ * The painted valley (`base=1`) lies below the reserved rows on a map one ring wider than the scene (painted-presence.ts baseOf), so the
+ * painting covers every tile but the outer ring and reserved top. The ids of the restores whose slot reaches outside it: with one there, the
  * pixel tile is the only art the place has, and it is drawn.
  */
 export function restoresOutsideBase(width: number, height: number, slots: Record<string, SlotRect>): string[] {
-  const inside = (x: number, y: number): boolean => x >= 1 && x < width - 1 && y >= 1 && y < height - 1;
+  const inside = (x: number, y: number): boolean => x >= 1 && x < width - 1 && y >= 1 + PAINTED_TOP_ROWS && y < height - 1;
   return Object.entries(slots).filter(([, s]) => !slotCovered(s, inside)).map(([id]) => id);
 }
