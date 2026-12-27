@@ -12,7 +12,48 @@
     "before": "core/base-kit:tiles/rubble",
     "after": "core/base-kit:tiles/ruin_floor",
     "inputs": [],
-    "active_ms": 1000,
+    "work": {
+      "kind": "mine",
+      "when": {
+        "at": "night",
+        "shut": "By day the stones swell and grip each other. Nothing gives."
+      },
+      "start": "The night has cooled them. One shifts under your hand.",
+      "clue": "Clear the fallen stones from under the broken arch.",
+      "stages": [
+        {
+          "id": "old-heap",
+          "x": 0,
+          "y": 1,
+          "w": 2,
+          "h": 1,
+          "opens": true
+        },
+        {
+          "id": "north",
+          "x": 0,
+          "y": 2,
+          "w": 2,
+          "h": 1,
+          "opens": true
+        },
+        {
+          "id": "middle",
+          "x": 0,
+          "y": 3,
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "south",
+          "x": 0,
+          "y": 3,
+          "w": 2,
+          "h": 1
+        }
+      ]
+    },
+    "active_ms": 10000,
     "passable": true,
     "done": [
       "A way runs under the broken arch now."

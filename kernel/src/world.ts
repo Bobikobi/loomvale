@@ -4,6 +4,7 @@
  */
 import type { Bundle, Instance, MapDef, ResourceDef, TreasureDef } from './bundle';
 import { idiv } from './num';
+import { stageOpens, type Quarried } from './quarried';
 
 export interface Rect {
   x: number;
@@ -234,11 +235,14 @@ export function campTile(bundle: Bundle, spot: CampSpot): [number, number] | und
 export interface WorldView {
   restored: readonly string[];
   camp: readonly string[];
+  /** what is gone of the places opened by work; left out: nothing */
+  quarried?: Readonly<Record<string, Quarried>>;
 }
 
 /**
  * Can a player stand on (x, y)? Ground and props, NPCs and built camp parts
- * block; a restored passable thing (a bridge) opens its tiles. Resource nodes
+ * block; a restored passable thing (a bridge) opens its tiles, and a place opened
+ * by work opens some of them behind the work (`restore.work`). Resource nodes
  * do not: a gathered rock opens the way, and one that grows back under the
  * player must never trap them. The game blocks a node only while it shows.
  * Solid nodes (trees) normally block grown or felled. With kitFeet, the tiles
@@ -261,8 +265,8 @@ export function makeWalkable(bundle: Bundle, kitFeet = false): (x: number, y: nu
   }
   const passable = Object.values(bundle.restores)
     .filter((r) => r.passable)
-    .map((r) => ({ id: r.id, slot: findSlot(map, r.place.slot) }))
-    .filter((r): r is { id: string; slot: Slot } => r.slot !== undefined);
+    .map((r) => ({ id: r.id, slot: findSlot(map, r.place.slot), work: r.work }))
+    .filter((r): r is { id: string; slot: Slot; work: typeof r.work } => r.slot !== undefined);
   return (x, y, view) => {
     if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
     const i = y * map.width + x;
@@ -273,7 +277,7 @@ export function makeWalkable(bundle: Bundle, kitFeet = false): (x: number, y: nu
       if (t && t[0] === x && t[1] === y) return false;
     }
     if (solid[i]) {
-      return passable.some((r) => view.restored.includes(r.id) && inRect(x, y, r.slot));
+      return passable.some((r) => inRect(x, y, r.slot) && (view.restored.includes(r.id) || (r.work !== undefined && stageOpens(r, r.slot, view.quarried?.[r.id], x, y))));
     }
     return true;
   };
