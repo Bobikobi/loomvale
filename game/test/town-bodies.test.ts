@@ -1,4 +1,4 @@
-/** In the town the night pool lights no body; outside it nothing changes; and a body that walks over the edge changes its light a little at a time, both ways (town-bodies.ts). */
+/** In the town the night pool lights her and the small still things; outside it nothing changes; and an animal that walks over the edge changes its light a little at a time, both ways (town-bodies.ts). */
 import type Phaser from 'phaser';
 import { isTownTile } from '@game/kernel';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PaintedPool, type PoolCaster, type PoolLight } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
-import { NO_TOWN, TOWN_FADE, TOWN_STANDS, TOWN_TAKES, bodyShare, fromTown, smallThing, sunsAt, takenTint, townTiles } from '../src/town-bodies';
+import { NO_TOWN, TOWN_FADE, TOWN_STANDS, TOWN_STILL, TOWN_TAKES, bodyShare, fromTown, smallThing, sunsAt, takenTint, townTiles } from '../src/town-bodies';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -22,7 +22,7 @@ vi.mock('../src/painted-scale', () => ({ groundFit: () => 1, castFactor: new Map
 
 const bundle = loadBundle();
 const town = townTiles(bundle.map, (x, y) => isTownTile(bundle, [x, y]));
-/** Her way out of the square to the south and back: tile 18, from its cobbles to six tiles below them, in steps longer than one picture of a run. */
+/** A way out of the square to the south and back: tile 18, from its cobbles to six tiles below them, in steps longer than one picture of a run. */
 const STEP = 0.1;
 const out = Array.from({ length: 91 }, (_, i) => 8.5 + i * STEP);
 
@@ -69,7 +69,7 @@ describe('the share of a body', () => {
 
   test('no town, no change', () => expect(bodyShare(NO_TOWN, 5, 5, false)).toBe(1));
 
-  test('her shadow is laid once: what the pool leaves, the cast layer lays', () => {
+  test('a walking body\'s shadow is laid once: what the pool leaves, the cast layer lays', () => {
     const suns = [{ alpha: 0.5 }, { alpha: 0.25 }];
     expect(sunsAt(suns, 1)).toBe(suns);
     expect(sunsAt(suns, 0)).toEqual([]);
@@ -88,9 +88,9 @@ function standing(key: string, tx: number, ty: number) {
   };
 }
 
-/** What the scene gives the pool with her at a place, beside fixed bodies in and out of the town; `lever` is today's list (`hold=townbodies`). */
-function gathered(at: readonly [number, number], lever: boolean, wild?: object, shadeless?: Set<unknown>): PoolCaster[] {
-  app.painted = { baseMode: true, hold: new Set(lever ? ['townbodies'] : []), woodsCasters: () => undefined, riseOn: () => 0, gaitGround: () => undefined, pieceCasters: () => [] } as never;
+/** What the scene gives the pool with her at a place, beside fixed bodies in and out of the town; `lever` true is the list before the change (`hold=townbodies`), a word another lever. */
+function gathered(at: readonly [number, number], lever: boolean | string, wild?: object, shadeless?: Set<unknown>): PoolCaster[] {
+  app.painted = { baseMode: true, hold: new Set(typeof lever === 'string' ? [lever] : lever ? ['townbodies'] : []), woodsCasters: () => undefined, riseOn: () => 0, gaitGround: () => undefined, pieceCasters: () => [] } as never;
   const player = standing('her', ...at);
   const post = standing('post', 18.5, 8.9);
   const world = Object.assign(Object.create(WorldScene.prototype) as { poolCasters(lights: readonly PoolLight[]): PoolCaster[] }, {
@@ -116,11 +116,24 @@ test('an animal at the edge: a flight is asked at its ground, and the pool names
 });
 
 describe('the bodies the scene gives the pool', () => {
-  test('in the town: of the town\'s only the small still thing, steady: no figure, no person, no stall; the ones outside as before', () => {
+  test('in the town: of the town\'s only she and the small still thing, that one steady: no person, no stall; the ones outside as before', () => {
     expect(names(gathered([18.5, 8.5], true)).sort()).toEqual(['arch', 'her', 'maru', 'post', 'stall', 'tent']);
     const now = gathered([18.5, 8.5], false);
-    expect(names(now).sort()).toEqual(['arch', 'post', 'tent']);
+    expect(names(now).sort()).toEqual(['arch', 'her', 'post', 'tent']);
+    // she is lit whole there: nothing of her light is shared out, so her head, her chest and her shadow on a wall are what they were
+    expect(now.find((c) => c.her)).toEqual({ ...gathered([18.5, 8.5], true).find((c) => c.her)!, by: expect.anything() as never });
     for (const c of now) expect(c.steady).toBe(c.key.startsWith('post') ? true : undefined);
+  });
+
+  test('the other look, by one switch: every still thing too, filled once and kept, and still no person', () => {
+    expect(TOWN_STILL).toBe(false);
+    const whole = gathered([18.5, 8.5], 'townwhole');
+    expect(names(whole).sort()).toEqual(['arch', 'her', 'post', 'stall', 'tent']);
+    expect(names(whole.filter((c) => c.steady)).sort()).toEqual(['post', 'stall']);
+  });
+
+  test('her light is whole at every step over the town\'s edge', () => {
+    for (const y of out) expect(gathered([18.5, y], false).filter((c) => c.her).map((c) => 'share' in c)).toEqual([false]);
   });
 
   test('outside the town each body is given as before, with nothing added', () => {
@@ -176,18 +189,19 @@ test('a small thing of the town is filled once: a second frame with nothing move
   expect(p.counters.steadyFill).toBe(first);
 });
 
-test('drawn over the edge and back, her light is laid by her share: no picture jumps', () => {
+test('drawn over the edge and back, an animal\'s light is laid by its share: no picture jumps', () => {
   const { p, stamps } = pool();
   const view = { x: 200, y: 100, width: 250, height: 180, right: 450, bottom: 280 } as Phaser.Geom.Rectangle;
   const light: PoolLight = { x: 300, y: 160, kind: 'lamp' };
   const laid = (y: number): number => {
-    const casters = gathered([18.5, y], false).filter((c) => c.her);
+    const wolf = standing('wolf', 18.5, y);
+    const casters = gathered([18.5, y], false, { sprites: () => [wolf], flightGround: () => undefined }).filter((c) => c.key.startsWith('wolf'));
     p.update(view, [light], { base: [0.2, 0.2, 0.3], clock: 0, night: 1, casters });
-    // the light's own box is the first stamp; her body, when she is one, the second
+    // the light's own box is the first stamp; its body, when it is one, the second
     expect(stamps.length).toBe(casters.length ? 2 : 1);
     return stamps[1]?.alpha ?? 0;
   };
-  // as far as the lamp reaches her
+  // as far as the lamp reaches it
   const way = out.filter((y) => y <= 11.5);
   const there = way.map(laid);
   const back = [...way].reverse().map(laid);
@@ -206,7 +220,7 @@ test('a figure takes a part of the lamp\'s light and all of the night\'s: no tin
   [t >> 16, (t >> 8) & 255, t & 255].forEach((v, c) => expect((v / 255) * (base[c]! + lamp[c]!)).toBeCloseTo(base[c]! + TOWN_TAKES * lamp[c]!, 2));
 });
 
-test('with no light burning the figures\' tints are taken off once, and nothing is asked after', () => {
+test('she wears no tint; with no light burning the others\' tints are taken off once, and nothing is asked after', () => {
   const calls: string[] = [];
   const tints: number[][] = [];
   const figure = (name: string) => ({
@@ -216,19 +230,20 @@ test('with no light burning the figures\' tints are taken off once, and nothing 
   const world = Object.assign(Object.create(WorldScene.prototype) as { tintTown(l: readonly PoolLight[], base: readonly number[], wild: ReadonlySet<unknown>): void }, {
     player: figure('she'), night: 1, townTinted: false, townCasters: () => [figure('elder')], bodyShare: () => 0,
   });
+  const wild = new Set([figure('wolf')]);
   const base = [0.34, 0.31, 0.41];
-  world.tintTown([], base, new Set());
+  world.tintTown([], base, wild);
   expect(calls).toEqual([]);
-  world.tintTown([{ x: 18.5 * 16, y: 8.5 * 16, kind: 'fire' }], base, new Set());
-  expect(calls).toEqual(['she on', 'elder on']);
+  world.tintTown([{ x: 18.5 * 16, y: 8.5 * 16, kind: 'fire' }], base, wild);
+  expect(calls).toEqual(['elder on', 'wolf on']);
   // the feet stand by the fire, the head's end lies past its light: white there, so the night's dark is not darkened
   expect(tints[0]!.slice(0, 2)).toEqual([0xffffff, 0xffffff]);
   expect(tints[0]![2]).toBeLessThan(0xffffff);
   expect(tints[0]![3]).toBe(tints[0]![2]);
-  world.tintTown([], base, new Set());
-  world.tintTown([], base, new Set());
+  world.tintTown([], base, wild);
+  world.tintTown([], base, wild);
   // one more frame and no other: every corner white, which is no tint at all
-  expect(calls).toEqual(['she on', 'elder on', 'she on', 'elder on']);
+  expect(calls).toEqual(['elder on', 'wolf on', 'elder on', 'wolf on']);
   expect(tints.slice(2).flat()).toEqual(Array(8).fill(0xffffff));
 });
 

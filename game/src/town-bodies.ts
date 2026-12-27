@@ -1,8 +1,8 @@
 /**
- * In the town the night pool lights only small still things (public #1204, the speed of the town at night): the lamps and the windows light the ground, and a figure, a house or a stall takes
- * the light of the ground under each of its pixels. Outside the town every body is lit by its own relief as before.
+ * In the town the night pool lights the player and the small still things (public #1204, the speed of the town at night): the lamps and the windows light the ground, and a townsperson, an
+ * animal, a house or a stall takes the light of the ground under each of its pixels. Outside the town every body is lit by its own relief as before.
  *
- * It is asked of the place a body stands on and never of where the player is, so walking in or out changes nothing on a thing that stands still. A body that walks (her, an animal) goes
+ * It is asked of the place a body stands on and never of where the player is, so walking in or out changes nothing on a thing that stands still. The player is lit whole everywhere. Another body that walks (an animal) goes
  * from one light to the other over the first tiles outside the last cobble: it is laid over the ground's light by a share, and the share is a smooth function of its place alone,
  * so it is the same in both directions and a step moves it by a little.
  *
@@ -13,6 +13,9 @@
 export const TOWN_FADE = { from: 0, to: 3, steps: 64 } as const;
 /** A thing that stands still is on one side or the other, so nothing of it is worked for a part of its light: the houses at the town's rim stand within this of a town tile. */
 export const TOWN_STANDS = 1.5;
+
+/** The one switch for the town's large still things: true lights the houses, the stalls and the fire's bowl by their relief too, each filled once and kept. `?hold=townwhole` is the same for a measure. */
+export const TOWN_STILL: boolean = false;
 
 /** At most this wide, art px (one tile): a post, a sign, a barrel, a crate. */
 export const SMALL_WIDE = 64;

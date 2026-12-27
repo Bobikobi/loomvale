@@ -84,7 +84,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
-import { NO_TOWN, type TownTiles, bodyShare, smallThing, sunsAt, takenTint, townTiles } from '../town-bodies';
+import { NO_TOWN, TOWN_STILL, type TownTiles, bodyShare, smallThing, sunsAt, takenTint, townTiles } from '../town-bodies';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, shutTiles } from '../painted-wild';
@@ -7042,7 +7042,8 @@ export class WorldScene extends Phaser.Scene {
     const reached = bodiesInReach(near, [brief], POOL_ART);
     // a body of the town is no caster (bodyShare): it takes the ground's light, so without this a level's light would show on it
     const wild = new Set<Phaser.GameObjects.GameObject>(this.wild?.sprites() ?? []);
-    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr, wild) > 0 || this.kitSmall?.has(b.spr) === true), lasting, POOL_ART));
+    const still = this.townStill() ? new Set<object>([...this.kitCasters(), ...(app.painted?.woodsCasters()?.sprites ?? [])]) : this.kitSmall;
+    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr, wild) > 0 || still?.has(b.spr) === true), lasting, POOL_ART));
     return reached
       .filter((b) => !lit.has(b))
       // a flip turns the frame about its middle, a negative scale about the origin
@@ -7064,7 +7065,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** the town's tiles, read once from the map (town-bodies.ts) */
   private town: TownTiles | undefined;
-  /** the small still things (town-bodies.ts smallThing), listed as the scene is built: the kit's sprites and the painted land's pieces by their place. In the town they alone are lit in the pool: a lamp's post for its glass, a sign and a crate for their shadow */
+  /** the small still things (town-bodies.ts smallThing), listed as the scene is built: the kit's sprites and the painted land's pieces by their place. In the town they and she are lit in the pool: a lamp's post for its glass, a sign and a crate for their shadow */
   private kitSmall: Set<object> | undefined;
   private plateSmall: ReadonlySet<number> | undefined;
 
@@ -7073,9 +7074,15 @@ export class WorldScene extends Phaser.Scene {
     return b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : NO_TOWN;
   }
 
-  /** A sprite's share, by the ground it is over (a bird's flight is drawn above its own). She, the animals (`wild`, asked once by the caller) and a trial's walker walk; the town's people and every thing stand. */
+  /** The town's large still things are lit too (town-bodies.ts TOWN_STILL). */
+  private townStill(): boolean {
+    return TOWN_STILL || app.painted?.hold.has('townwhole') === true;
+  }
+
+  /** A sprite's share, by the ground it is over (a bird's flight is drawn above its own). She is lit whole everywhere; the animals (`wild`, asked once by the caller) and a trial's walker walk; the town's people and every thing stand. */
   private bodyShare(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, wild: ReadonlySet<Phaser.GameObjects.GameObject>): number {
-    const walks = spr === this.player || spr === this.walker?.img || wild.has(spr);
+    if (spr === this.player) return 1;
+    const walks = spr === this.walker?.img || wild.has(spr);
     const [x, y] = this.wild?.flightGround(spr) ?? [spr.x, spr.y];
     return this.shareAt(x, y, !walks);
   }
@@ -7087,18 +7094,18 @@ export class WorldScene extends Phaser.Scene {
    */
   private townShadeless: Set<object> | undefined;
 
-  /** The figures of the town (her, its people, its animals) take a part of the lamps' light, by a tint each (town-bodies.ts takenTint): no map, no drawing of its own. */
+  /** The town's people and animals take a part of the lamps' light, by a tint each (town-bodies.ts takenTint): no map, no drawing of its own. */
   private tintTown(lights: readonly PoolLight[], base: readonly number[] | undefined, wild: Beasts): void {
     // with no light burning (all day) nothing is asked after the one frame that takes the tints off
     if (!lights.length && !this.townTinted) return;
     this.townTinted = lights.length > 0;
-    for (const p of [this.player, ...this.townCasters(), ...wild]) {
+    for (const p of [...this.townCasters(), ...wild]) {
       const share = base ? this.bodyShare(p, wild) : 1;
       if (share >= 1) {
         p.clearTint();
         continue;
       }
-      // each end of the drawing by the light on the ground under it: her feet may stand in a lamp's light and her head over dark stones, which stay as light as the night leaves them
+      // each end of the drawing by the light on the ground under it: the feet may stand in a lamp's light and the head over dark stones, which stay as light as the night leaves them
       const at = (y: number): number => takenTint(base!, PAINTED_POOL.lamp, poolLevelAt(p.x, y, lights, this.night, POOL_ART), share);
       const top = at(p.y - p.displayHeight * p.originY);
       const foot = at(p.y);
@@ -7115,6 +7122,7 @@ export class WorldScene extends Phaser.Scene {
   private poolCastersIn(lights: readonly PoolLight[], wild: Beasts): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
     (this.townShadeless ??= new Set()).clear();
+    const allStill = this.townStill();
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number; small: boolean })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
@@ -7126,9 +7134,9 @@ export class WorldScene extends Phaser.Scene {
     for (const spr of [this.player, ...wild, ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
-      // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds; only a small still thing stays, filled once and kept
+      // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds; she stays, and a small still thing (every still thing with townStill), filled once and kept
       const own = this.bodyShare(spr, wild);
-      const small = own <= 0 && this.kitSmall?.has(spr) === true;
+      const small = own <= 0 && (this.kitSmall?.has(spr) === true || (allStill && !figures.has(spr)));
       if (own <= 0 && !small) {
         if (!figures.has(spr)) this.townShadeless?.add(spr);
         continue;
@@ -7169,9 +7177,10 @@ export class WorldScene extends Phaser.Scene {
   private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
     const painted = app.painted;
     if (!painted) return [];
+    const allStill = this.townStill();
     const pieces = painted.pieceCasters(this.cameras.main.worldView)
       .filter((p) => {
-        if (this.plateSmall?.has(p.i) === true || this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0) return true;
+        if (allStill || this.plateSmall?.has(p.i) === true || this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0) return true;
         this.townShadeless?.add(p.spr);
         return false;
       });
@@ -7679,7 +7688,8 @@ export class WorldScene extends Phaser.Scene {
         lift(this.player);
         for (const p of this.townCasters()) lift(p);
       }
-      const beasts: Beasts = new Set(this.wild?.sprites());
+      // asked only while a light burns, and for the one frame after that takes the tints off
+      const beasts: Beasts = new Set(given.length > 0 || this.townTinted ? this.wild?.sprites() : undefined);
       this.tintTown(given, ground, beasts);
       // the twins are drawn from these in PRE_RENDER (syncTwins), after every move and frame of this update
       // none by day: no light has its hour, and the pools outlive the night they were made in

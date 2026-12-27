@@ -1,9 +1,9 @@
-## 2026-12-27 ✅ In the town the night pool lights only small still things; a walking body takes its light back over three tiles outside it (public #1204)
+## 2026-12-27 ✅ In the town the night pool lights the player and the small still things, no house, stall, townsperson or animal (public #1204)
 
-In the town a figure takes 0.32 of the lamp's light under it, by a tint (the whole of it read half again too bright). Houses, stalls and the fire's bowl take the ground's light and throw no lamp shadow. Posts, signs and crates stay lit.
+Houses, stalls and the fire's bowl take the ground's light and throw no lamp shadow; a townsperson or an animal takes 0.32 of the lamp's light under it, by a tint. The player, posts, signs and crates stay lit.
 
-- **Why:** the town at night read main p90 22.5 ms, card 20.0; no body lit 11.3 and 10.4 (one run).
-- **Tried:** the houses' shadow in the old plane lay darker than the night on the ground.
-- **By the body's own place:** a switch on where she stands would change every house as she crosses.
-- **Held by:** `game/test/town-bodies.test.ts`, `pnpm ground:check`. **Lever:** `hold=townbodies` lights them all.
+- **Why:** all lit, the town at night read p90 17.9 ms main, 16.9 card; this 14.1 and 15.2 (bar 16.7, four runs each).
+- **Tried:** the player unlit too, 13.9 and 14.2: the head read 35 of 255 against 52, and the shadow on a wall was gone.
+- **Other look:** `TOWN_STILL` (or `hold=townwhole`) lights the large still things too. The owner picks.
+- **Held by:** `game/test/town-bodies.test.ts`, `pnpm ground:check`. `hold=townbodies` lights all.
 - **Retry when:** the town's bodies cost under 2 ms. Model: Claude Opus 5.6.
