@@ -48,7 +48,7 @@ export interface Variant {
 /** The `hold=` levers that remove a layer (painted.ts, world.ts), with what each takes away. Levers that only freeze (wind, water, fog, clock) are no cost levers. */
 export const LEVERS: readonly { id: string; removes: string }[] = [
   { id: 'nowater', removes: 'the water and still-water quads' },
-  { id: 'air', removes: 'the air emitters (motes, birds, mist)' },
+  { id: 'air', removes: 'the air emitters (motes, birds, mist), the rain\'s drops and its wash' },
   { id: 'nofog', removes: 'the fog quads' },
   { id: 'grade', removes: 'the hour\'s colour-grade pass' },
   { id: 'shadow', removes: 'cast shadows, shade and the wood shade' },
