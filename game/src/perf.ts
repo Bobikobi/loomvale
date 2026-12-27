@@ -72,7 +72,8 @@ export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean 
     if (++frames !== SETTLE_FRAMES) return;
     perf.device.p50 = perf.timer.p50;
     perf.device.p95 = perf.timer.p95;
-    applyCap(game, perf);
+    // after the step: a cap changed inside it restarts the loop, and the step under way then asks for its next frame too, so two chains of frames call the game
+    queueMicrotask(() => applyCap(game, perf));
   });
   void measureRefresh().then((hz) => {
     perf.device.refreshHz = hz;
