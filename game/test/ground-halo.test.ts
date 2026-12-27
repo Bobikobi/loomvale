@@ -170,6 +170,36 @@ describe('the second halo over a tree', () => {
     vi.unstubAllGlobals();
   });
 
+  test("while a body's picture is being read the last answer holds, and it is asked again soon", () => {
+    vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));
+    const made: ReturnType<typeof picture>[] = [];
+    const scene = { textures: { exists: () => true }, add: { image: () => (made.push(picture(0, 0)), made.at(-1)!) } };
+    const halos = new GroundHalos(scene as unknown as ConstructorParameters<typeof GroundHalos>[0]);
+    const image = picture((her.x + 1) * 16, her.y * 16);
+    image.alpha = 1;
+    let answer: { depth: number; leaves: boolean } | 'unread' | undefined = 'unread';
+    let asks = 0;
+    let now = 0;
+    const night = (frames: number): void => {
+      for (let i = 0; i < frames; i++) halos.frame([{ image: image as never }], her, { ...sky(1, 1), now: (now += 20), cover: () => (asks++, answer) });
+    };
+    // no answer yet: not over the pool; asked every 50 ms
+    night(37);
+    expect([asks, made.length, halos.open(image as never, her)]).toEqual([3, 1, 0]);
+    answer = undefined;
+    night(3);
+    expect(made[1]!.alpha).toBeGreaterThan(0);
+    // then a wolf's first step: the halo keeps the answer it has
+    answer = 'unread';
+    night(30);
+    expect(made[1]!.alpha).toBeGreaterThan(0);
+    answer = { depth: 40, leaves: false };
+    night(3);
+    expect(made[1]!.alpha).toBe(0);
+    vi.unstubAllGlobals();
+  });
+
   test('by night a halo stays under the pool until it has been asked about', () => {
     vi.stubGlobal('document', { documentElement: {} });
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#ffffff' }));

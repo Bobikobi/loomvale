@@ -2497,6 +2497,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private buildNodes(): void {
+    this.haloTrees = undefined;
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
     for (const [id, inst] of Object.entries(this.b.instances)) {
@@ -2532,7 +2533,6 @@ export class WorldScene extends Phaser.Scene {
       this.appearing.add(slot.id);
       this.nodeAt.set(key(slot.x, slot.y), slot.id);
     }
-    this.haloTrees = new Set([...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : [])));
   }
 
   /** What the kit holds of one person's sheets (townsfolk.ts `Sheets`): a sheet counts when the bundle names it and the loader brought it in. */
@@ -5827,8 +5827,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
 
-  /** the kit's trees, which a halo shows through: what an axe fells. A felled one is the same sprite showing its stump, so the list holds for the scene's life */
-  private haloTrees: ReadonlySet<Phaser.GameObjects.Sprite> = new Set();
+  private haloTrees?: { of: number; list: Phaser.GameObjects.Sprite[] };
 
   /** The halo of each start's tool that lies as an object and of each dropped thing, as near as she is and as far as she sees it. */
   private placeHalos(s: GameSession): void {
@@ -5849,10 +5848,12 @@ export class WorldScene extends Phaser.Scene {
       anyAt: (x, y) => poolLevelAt(x, y, lights, this.night, POOL_ART),
       now: this.time.now,
       cover: (image) => {
-        const trees: ReadonlySet<Phaser.GameObjects.GameObject> = this.haloTrees;
+        // the kit's trees are what an axe fells; a felled one is the same sprite showing its stump, so the list holds until a node is added
+        if (this.haloTrees?.of !== this.nodes.size) this.haloTrees = { of: this.nodes.size, list: [...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : [])) };
+        const trees = new Set<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>(this.haloTrees.list);
         // whatever else stands and could lie under a halo lifted over the night's pool (the same bodies `unlitBodies` lists)
-        const bodies = [this.wild?.sprites() ?? [], this.hazards.map((h) => h.spr), this.people, this.walker ? [this.walker.img] : [], this.kitCasters()];
-        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloTrees, bodies, (g) => trees.has(g) || LYING_PIECES.test(g.texture.key));
+        const bodies = [...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !trees.has(g) && !LYING_PIECES.test(g.texture.key))];
+        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloTrees.list, bodies);
       },
     });
   }

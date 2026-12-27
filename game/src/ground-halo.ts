@@ -24,8 +24,9 @@ const HALO_INK: Readonly<Record<string, string>> = { uncommon: '#86ff9e', rare: 
 /** frames before the first halo is asked for or laid: the waking's own frames are full */
 const WAKING = 30;
 
-/** how often, at most, a thing's cover is asked again, ms; and over all things one is asked a frame at most */
+/** how often, at most, a thing's cover is asked again, ms, and how soon where the last answer waits for a picture to be read; over all things one is asked a frame at most */
 const ASK = 500;
+const AGAIN = 50;
 
 /**
  * Where the halo lies by night: over the pool of her light, which lifts whatever lies under it far enough to make every ink read yellow, and under the painted fog. It stands
@@ -66,8 +67,8 @@ export interface HaloSky {
   anyAt?(x: number, y: number): number;
   /** the clock, ms */
   now: number;
-  /** what stands over a thing now (a tree is felled, another grows); undefined where nothing hides it */
-  cover?(image: Phaser.GameObjects.Image): Cover | undefined;
+  /** what stands over a thing now (a tree is felled, another grows); undefined where nothing hides it, 'unread' where that waits for a picture somebody is reading */
+  cover?(image: Phaser.GameObjects.Image): Cover | 'unread' | undefined;
 }
 
 const smooth = (from: number, to: number, v: number): number => {
@@ -145,9 +146,10 @@ interface Shown {
   under?: Layer;
   /** over the tree that hides the thing, or over the night's pool; made when one is first needed */
   over?: Layer;
-  /** what hides it, by the last ask */
+  /** what hides it, by the last answer; whether there was one, and when it is asked next, ms */
   cover?: Cover;
-  asked: number;
+  answered: boolean;
+  due: number;
   key: string;
   ink: number;
   frame: number;
@@ -174,23 +176,18 @@ export class GroundHalos {
 
   /**
    * One frame: each thing's halo at its strength now; whatever is no longer listed goes out. A thing's picture is asked for as soon as it is listed, near or not. A frame does
-   * one piece of that work at most (a picture asked for, or one laid as a texture), adds one halo's image at most and asks one cover.
+   * one thing that costs: it sends for a picture, lays one that is back, or asks what hides a thing.
    */
   frame(things: readonly HaloThing[], her: Spot, sky: HaloSky): void {
     this.frames++;
+    const awake = this.frames > WAKING;
     let laid = false;
-    let asked = false;
-    let busy = this.pictures.step();
+    let asked = awake && this.pictures.step();
     for (const thing of things) {
       const { image, reach } = thing;
       const at = { x: image.x / T, y: image.y / T };
       const strength = image.visible && image.alpha > 0 ? haloStrength(at, her, sky, reach) : 0;
-      let entry = this.shown.get(image);
-      if (!entry && !busy && this.frames > WAKING) {
-        const met = this.meet(thing);
-        entry = met.entry;
-        busy = met.asked;
-      }
+      const entry = this.shown.get(image) ?? (awake ? this.meet(thing) : undefined);
       if (!entry) continue;
       entry.frame = this.frames;
       if (!entry.under) {
@@ -201,7 +198,7 @@ export class GroundHalos {
       const far = howFar(at, her, reach);
       // over the pool the halo lies over whatever stands on the land, so what hides its thing is asked for as far as the halo shows at all
       const up = liftShare(at, her, sky.night);
-      if (!asked && sky.cover && strength > 0 && far <= (up > 0 ? HALO.gone : HALO.full + HALO.leaves) && sky.now - entry.asked >= ASK) {
+      if (!asked && sky.cover && strength > 0 && far <= (up > 0 ? HALO.gone : HALO.full + HALO.leaves) && sky.now >= entry.due) {
         asked = true;
         this.ask(entry, image, sky);
       }
@@ -210,7 +207,7 @@ export class GroundHalos {
       // By night the pool lifts whatever lies under it until every ink reads yellow, so there the under layer goes out: the halo shows over the pool or not at all. It is
       // lifted only once it has been asked about.
       const dark = smooth(0.25, 0.75, sky.night);
-      const lift = cover || (sky.cover && entry.asked < 0) ? 0 : up;
+      const lift = cover || (sky.cover && !entry.answered) ? 0 : up;
       const top = cover ? (cover.leaves ? full * throughShare(far) : 0) : full * lift;
       this.show(entry.under, full * (1 - dark), image, image.depth - 0.05);
       if (top > 0) entry.over ??= this.layer(image, entry.key, entry.ink);
@@ -229,13 +226,16 @@ export class GroundHalos {
    */
   open(image: Phaser.GameObjects.Image, her: Spot): number {
     const entry = this.shown.get(image);
-    if (!entry || entry.asked < 0 || entry.cover) return 0;
+    if (!entry || !entry.answered || entry.cover) return 0;
     return liftShare({ x: image.x / T, y: image.y / T }, her, 1);
   }
 
   private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
-    entry.asked = sky.now;
-    entry.cover = sky.cover!(image);
+    const cover = sky.cover!(image);
+    entry.due = sky.now + (cover === 'unread' ? AGAIN : ASK);
+    if (cover === 'unread') return;
+    entry.cover = cover;
+    entry.answered = true;
   }
 
   /** Sets a layer only when its strength has moved by a step that can be seen. */
@@ -253,10 +253,10 @@ export class GroundHalos {
   }
 
   /** A thing seen on the ground for the first time: its picture is asked for, and goes with the last drop that wears it. */
-  private meet({ image, rarity, passing }: HaloThing): { entry: Shown; asked: boolean } {
+  private meet({ image, rarity, passing }: HaloThing): Shown {
     const wears = haloKey(image);
     const { key } = wears;
-    const entry: Shown = { asked: -ASK, key, ink: this.ink(rarity ?? 'common'), frame: this.frames };
+    const entry: Shown = { answered: false, due: 0, key, ink: this.ink(rarity ?? 'common'), frame: this.frames };
     this.shown.set(image, entry);
     if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
     image.once('destroy', () => {
@@ -271,7 +271,8 @@ export class GroundHalos {
         this.pictures.drop(key);
       }
     });
-    return { entry, asked: this.pictures.want(image, wears) };
+    this.pictures.want(image, wears);
+    return entry;
   }
 
   private ink(rarity: string): number {

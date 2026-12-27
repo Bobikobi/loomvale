@@ -36,6 +36,13 @@ export function solidOfAlpha(alpha: Uint8Array): Uint8Array {
   return out;
 }
 
+/** A picture's drawn pixels as a mask, 1 where its alpha is over `over`. */
+export function drawnMask(data: ArrayLike<number>, over: number): Uint8Array {
+  const out = new Uint8Array(data.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 3]! > over ? 1 : 0;
+  return out;
+}
+
 /** Whether the source is small enough to be read whole (SHEET_PX). */
 export function readsWhole(source: CanvasImageSource): boolean {
   const s = source as unknown as { width: number; height: number };

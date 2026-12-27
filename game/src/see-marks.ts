@@ -5,6 +5,7 @@
  * A kit tree has no window of its own, but it hides her as any crown does: it marks her, so the painted pieces over the rest of her open.
  */
 import { boxReaches, type PointBox } from './see-box';
+import type { HiddenBody } from './see-hidden';
 
 export type Points = readonly (readonly [number, number])[];
 
@@ -40,24 +41,18 @@ export const COVERS = 0.75;
 
 export interface Mask { w: number; h: number; d: ArrayLike<number> }
 
-/** What takes the marks (HiddenBody): point `k` lies under the picture `s`. */
-export interface Marks<S> {
-  mark(k: number, s: S): void;
-  marked(k: number): boolean;
-}
-
 /**
  * Marks the points that lie under a drawn pixel of the pictures standing before her (`depth` hers), in one walk over the list. `read` gives a frame's mask and is asked only for a picture whose
- * frame the box of her points reaches; a point marked already is not read again. `but` leaves pictures out, and is asked only of those the box reaches.
+ * frame the box of her points reaches; a point marked already is not read again.
  */
-export function markStanding<F, S extends Stood<F>>(body: Marks<S>, pts: Points, box: PointBox, depth: number, standing: Iterable<S>, read: (frame: F) => Mask | null | undefined, but?: (s: S) => boolean): void {
+export function markStanding<F>(body: Pick<HiddenBody, 'mark' | 'marked'>, pts: Points, box: PointBox, depth: number, standing: Iterable<Stood<F>>, read: (frame: F) => Mask | null | undefined): void {
   for (const s of standing) {
     if (!(s.depth > depth) || !s.visible || s.alpha < COVERS) continue;
     const w = s.displayWidth;
     const h = s.displayHeight;
     const left = s.x - w * s.originX;
     const top = s.y - h * s.originY;
-    if (!boxReaches(box, left, top, w, h, 1) || but?.(s)) continue;
+    if (!boxReaches(box, left, top, w, h, 1)) continue;
     const mask = read(s.frame);
     if (!mask) continue;
     for (let k = 0; k < pts.length; k++) {
@@ -65,7 +60,7 @@ export function markStanding<F, S extends Stood<F>>(body: Marks<S>, pts: Points,
       const x = Math.floor(((pts[k]![0] - left) / w) * mask.w);
       const y = Math.floor(((pts[k]![1] - top) / h) * mask.h);
       if (x < 0 || y < 0 || x >= mask.w || y >= mask.h) continue;
-      if (mask.d[y * mask.w + (s.flipX ? mask.w - 1 - x : x)]) body.mark(k, s);
+      if (mask.d[y * mask.w + (s.flipX ? mask.w - 1 - x : x)]) body.mark(k);
     }
   }
 }

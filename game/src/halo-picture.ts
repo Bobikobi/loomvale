@@ -1,6 +1,5 @@
 /**
- * The picture of a halo (ground-halo.ts), from the silhouette of its thing to its white band: plain arithmetic on plain memory, so it is made where the silhouette already
- * lies there (lain.ts, at the land's load) or off the main thread (halo-worker.ts), never by reading a picture back from the graphics card in a frame of the game.
+ * The picture of a halo (ground-halo.ts), from the silhouette of its thing to its white band: plain arithmetic on plain memory, made off the main thread (halo-worker.ts).
  */
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 
@@ -73,9 +72,15 @@ export function haloOfSolid(solid: Uint8Array, w: number, h: number): HaloPictur
   return { w: bw, h: bh, px };
 }
 
-/** The halo of a picture's RGBA pixels: the thing is where its alpha is half or more. */
-export function haloOfRgba(rgba: ArrayLike<number>, w: number, h: number): HaloPicture {
+/**
+ * The silhouette of a picture's RGBA pixels (`cw` x `ch`) drawn at `w` x `h`: the thing is where its alpha is half or more. A texel takes the pixel its middle falls in, and on a
+ * line between two the later one. The browser's own scaling is not asked: on such a line a worker's canvas takes the other pixel than the page's does, up to 90 texels an item.
+ */
+export function solidOf(rgba: ArrayLike<number>, cw: number, ch: number, w: number, h: number): Uint8Array {
   const solid = new Uint8Array(w * h);
-  for (let k = 0; k < solid.length; k++) solid[k] = rgba[k * 4 + 3]! >= 128 ? 1 : 0;
-  return haloOfSolid(solid, w, h);
+  for (let y = 0; y < h; y++) {
+    const row = Math.floor(((2 * y + 1) * ch) / (2 * h)) * cw;
+    for (let x = 0; x < w; x++) solid[y * w + x] = rgba[(row + Math.floor(((2 * x + 1) * cw) / (2 * w))) * 4 + 3]! >= 128 ? 1 : 0;
+  }
+  return solid;
 }
