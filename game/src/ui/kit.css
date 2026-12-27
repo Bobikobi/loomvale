@@ -998,6 +998,12 @@
   padding-top: 24px;
 }
 
+/* the tree's cross belongs to the strip above: it comes in to the line of the tree's own tools, clear of the cord and the knot */
+.window-menu:has(+ .panel.skills) .btn.close {
+  top: calc(100% + 38px);
+  right: max(40px, env(safe-area-inset-right));
+}
+
 /* the title's plate hangs in front of the crest's threads */
 .panel.split-window .window-top .cell-title {
   position: relative;
@@ -1320,6 +1326,11 @@ body:has(.panel.dock-window) #game canvas {
     padding-top: 12px;
   }
 
+  .window-menu:has(+ .panel.skills) .btn.close {
+    top: calc(100% + 26px);
+    right: max(28px, env(safe-area-inset-right));
+  }
+
   .panel.split-window .window-top {
     padding-top: 18px;
   }
@@ -1366,6 +1377,10 @@ body:has(.panel.dock-window) #game canvas {
   .panel.skills .tree-tools {
     right: 28px;
     bottom: 26px;
+  }
+
+  .window-menu:has(+ .panel.skills) .btn.close {
+    top: calc(100% + 24px);
   }
 
   .panel.skills .tree-build {
