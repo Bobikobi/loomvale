@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FIRE_STAGE_LOOK, FIRE_STAGE_RISE_MS, flameGrown, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
+import { FIRE_STAGE_LOOK, FIRE_STAGE_RISE_MS, flameGrown, loopGrown, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import type { FireStage } from '../src/fires';
 
 const stages: FireStage[] = ['out', 'embers', 'low', 'steady', 'full'];
 const frame = 1000 / 60;
 
-// The fallback disc's alpha, the painted pool's share (proportional to glow), the flame's size and the loop's fit.
-const lights = ['nightLight', 'glow', 'size', 'fit'] as const;
+// The fallback disc's alpha, the painted pool's share (proportional to glow), the flame's size, the loop's fit and its flame's height.
+const lights = ['nightLight', 'glow', 'size', 'fit', 'loop'] as const;
 
 describe('the rise of a fire stage', () => {
   it('changes each light by at most a twelfth of the rise per frame at 60 Hz', () => {
@@ -53,6 +53,8 @@ describe('the rise of a fire stage', () => {
       stepFireRise(rise, FIRE_STAGE_RISE_MS);
       expect([rise.shown.nightLight, rise.shown.glow, rise.shown.size, rise.shown.fit], stage).toEqual(before[stage]);
       expect(flameGrown(rise), stage).toBe(1);
+      // the loop shows from steady up
+      if (stage === 'steady' || stage === 'full') expect([rise.shown.loop, loopGrown(rise)], stage).toEqual([before[stage][3] === 1 ? 1 : 0.9, 1]);
     }
   });
 

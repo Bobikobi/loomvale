@@ -109,7 +109,7 @@ import { FIRE_ANSWER_LOOK, fireAnswer, newFireAnswer, type FireAnswer } from '..
 import { FightWordLayer, type FightWordPoint } from '../fight-word-layer';
 import { FoeBarLayer, type FoeBarPoint } from '../foe-bar-layer';
 import { FIRE_LOOKS, FIRE_RISE, FIRE_SHARE, TOO_DARK, type FireStage, feedTooLate, fireName, fireSpot, fireStage, holdsKindling, readable, woodToFeed, type FireLook } from '../fires';
-import { FIRE_STAGE_LOOK, type FireRise, newFireRise, flameGrown, setFireStage, stepFireRise } from '../fire-rise';
+import { FIRE_STAGE_LOOK, type FireRise, newFireRise, flameGrown, loopGrown, setFireStage, stepFireRise } from '../fire-rise';
 import { BASE_FRAME, WAKE_HOLD_MS, bareSheet, figureSheets, isBaseFigure, litSheets, restSheet, walkLookSheet } from '../figure-base';
 import { emptyPlaceWords, emptySlots, isVacantPost, slotContent } from '../places';
 import { buildingCard, creditCard, makerName, namedBuildings, nameShownAt, type NamedBuilding } from '../building-names';
@@ -2133,7 +2133,7 @@ export class WorldScene extends Phaser.Scene {
   private sizeLoop(f: LoopFlame, stage: FireStage): void {
     if (!f.pvOn || !f.pv) return;
     const base = this.effects.scale * campfireFit(stage, f.fit, f.stageRise);
-    f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base, base * flameGrown(f.stageRise));
+    f.pv.setPosition(f.spr.x, f.spr.y - 1 - (CAMPFIRE_CUT.foot - CAMPFIRE_CUT.row) * base).setScale(base, base * loopGrown(f.stageRise));
     f.logs?.setScale(base);
     this.placeBands(f);
   }
@@ -4765,7 +4765,7 @@ export class WorldScene extends Phaser.Scene {
     if (!f.pv?.visible) return;
     const base = this.effects.scale * campfireFit(stage, f.fit, f.stageRise);
     const breath = 1 + FIRE_ANSWER_LOOK.breath * Math.sin((seconds * FIRE_ANSWER_LOOK.breathHz + f.phase) * Math.PI * 2);
-    f.pv.setScale(base * a.flameWidth * (1 + FIRE_ANSWER_LOOK.feedWidth * a.flare), base * answeredHeight(a, stage) * flameGrown(f.stageRise) * breath).setRotation(0);
+    f.pv.setScale(base * a.flameWidth * (1 + FIRE_ANSWER_LOOK.feedWidth * a.flare), base * answeredHeight(a, stage) * loopGrown(f.stageRise) * breath).setRotation(0);
     bendShifts((f.bendShifts ??= []), CAMPFIRE_CUT.bands, a.flameLean, CAMPFIRE_CUT.row * f.pv.scaleY, f.pv.scaleX, FIRE_ANSWER_LOOK.bendPower);
     this.placeBands(f);
   }

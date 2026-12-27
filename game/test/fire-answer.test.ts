@@ -6,7 +6,7 @@ import { app } from '../src/app';
 import { nightAt } from '../src/light';
 import { RICH, T } from '../src/config';
 import { FIRE_ANSWER_LOOK, fireAnswer, hissOf, newFireAnswer } from '../src/fire-answer';
-import { FIRE_STAGE_RISE_MS, newFireRise } from '../src/fire-rise';
+import { FIRE_STAGE_RISE_MS, newFireRise, setFireStage, stepFireRise } from '../src/fire-rise';
 import { fireSpot, type FireStage } from '../src/fires';
 import { PaintedMount } from '../src/painted';
 import { sound } from '../src/audio';
@@ -266,6 +266,29 @@ describe('the scene’s fire response', () => {
       world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
       expect([glow.strength, light.strength, world.risingFires.size]).toEqual([1, 1, 0]);
     }
+  });
+
+  it('grows the loop\'s flame from its steady height to its full one, never under it', () => {
+    const { world, fire } = scene();
+    world.effects = { scale: 1 };
+    fire.pv = image(32, 32, 'fx-pvfx-campfire');
+    fire.pvOn = true;
+    setFireStage(fire.stageRise, 'steady', 0, true);
+    world.sizeLoop(fire, 'steady');
+    const from = fire.pv.scaleY;
+    setFireStage(fire.stageRise, 'full', 0);
+    let last = from;
+    for (let time = 0; time <= FIRE_STAGE_RISE_MS; time += 1000 / 60) {
+      stepFireRise(fire.stageRise, time);
+      world.sizeLoop(fire, 'full');
+      expect(fire.pv.scaleY).toBeGreaterThanOrEqual(last - 1e-9);
+      expect(fire.pv.scaleY - last).toBeLessThanOrEqual(from / 0.9 / 12);
+      if (time === 0) expect(fire.pv.scaleY).toBeCloseTo(from);
+      last = fire.pv.scaleY;
+    }
+    stepFireRise(fire.stageRise, FIRE_STAGE_RISE_MS);
+    world.sizeLoop(fire, 'full');
+    expect(fire.pv.scaleY).toBeCloseTo(from / 0.9);
   });
 
   it('keeps an online relight quiet when only the client frame clock has advanced', () => {
