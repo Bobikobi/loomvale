@@ -169,7 +169,8 @@ test('drawn over the edge and back, her light is laid by her share: no picture j
   const there = way.map(laid);
   const back = [...way].reverse().map(laid);
   expect(there[0]).toBe(0);
-  expect(there.at(-1)).toBeGreaterThan(0.5);
+  // a tile and a half out, the middle of the way
+  expect(there.at(-1)).toBeCloseTo(0.5, 5);
   for (let i = 1; i < there.length; i++) expect(Math.abs(there[i]! - there[i - 1]!)).toBeLessThan(0.07);
   expect([...back].reverse()).toEqual(there);
 });
