@@ -45,7 +45,7 @@ const PAINTED_IN: readonly string[] = [
   'scarecrow-ring', 'well-fence', 'well-ring', 'hut-rail', 'ring-barrel', 'hut-table',
   'ruin-n-wall', 'ruin-col-1578', 'ruin-frag-sw', 'ruin-south-arc',
   'terr-path-wall', 'terr-step', 'terr-back', 'terr-L', 'terr-encl', 'terr-front',
-  'yard-stone', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
+  'yard-stone', 'boulder-moor-wall', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
@@ -63,7 +63,7 @@ const BARE_TILES: readonly string[] = [
   // 29,16 and 29,17: the ruins' road to the river, held about 40 px before the water; they took the place of 28,16 and 28,17, and open they give a jump across (jump-water.test.ts)
   '29,16', '30,16', '39,16', '29,17', '31,17', '9,18', '17,18', '25,18', '29,18', '30,18', '38,18', '9,19', '11,19',
   '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
-  '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '33,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24', '34,24',
+  '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24',
   '35,24', '5,25', '16,25', '38,25', '4,26', '39,26', '4,27', '11,27', '27,27', '4,28', '36,28', '37,28', '5,29', '13,29', '35,29', '6,30',
   '9,30', '36,30', '37,30', '6,31', '7,31', '8,31', '9,31', '38,31', '18,32', '38,32', '39,33',
 ];
@@ -247,4 +247,36 @@ test('up-left held from the grass below the column goes on past the shut corner 
   for (let f = 0; f < 90; f++) w.frame([-1, -1], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
   expect(w.x, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1550);
   expect(w.y, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1190);
+});
+
+/**
+ * The shut tiles that looked empty and are open (27.12), each walked by held keys as a player walks it: in from every side that is open and out again the other way. A leg is held until the
+ * body's middle is past a line of the world (art px), and ends on the tile named.
+ */
+const OPENED: readonly (readonly [tile: string, from: readonly [number, number], legs: readonly (readonly [way: 'left' | 'right' | 'up' | 'down', past: number, on: string])[]])[] = [
+  // the ground by the lamp post of the hut's yard
+  ['33,23', [2080, 1504], [['right', 2150, '33,23'], ['up', 1426, '33,22'], ['down', 1495, '33,23'], ['left', 2084, '32,23']]],
+  ['33,23', [2160, 1568], [['up', 1510, '33,23'], ['down', 1560, '33,24']]],
+  // the ground below the boulder at the moor wall
+  ['34,24', [2144, 1568], [['right', 2191, '34,24'], ['up', 1496, '34,23'], ['down', 1559, '34,24'], ['left', 2153, '33,24']]],
+  ['34,24', [2190, 1632], [['up', 1574, '34,24'], ['down', 1624, '34,25']]],
+];
+const HELD = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
+test.each(OPENED)('the opened tile %s is walked into and out of again by held keys', (tile, [x, y], legs) => {
+  expect(ground.reached(x, y), 'the start is on the walk').toBe(true);
+  const w = new Walker();
+  [w.x, w.y] = [x, y];
+  let on = '';
+  let been = false;
+  for (const [way, past, end] of legs) {
+    const [dx, dy] = HELD[way];
+    const there = (): boolean => (dx ? (w.x - past) * dx : (w.y - past) * dy) >= 0;
+    for (let f = 0; f < 240 && !there(); f++) w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+    on = `${Math.floor(w.x / 64)},${Math.floor(w.y / 64)}`;
+    expect(on, `${way} ends at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBe(end);
+    expect(there(), `${way} is stopped at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBe(true);
+    been ||= on === tile;
+  }
+  expect(been, 'the walk stood on the tile').toBe(true);
+  expect(on, 'the walk ends off the tile').not.toBe(tile);
 });

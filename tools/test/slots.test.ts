@@ -26,6 +26,14 @@ describe('mapSlots', () => {
     });
   });
 
+  it('counts every place a scattered kind takes as filled, so no free place is refused by the check', () => {
+    const slots = new Map(mapSlots(bundle!).map((s) => [s.id, s.filled_by]));
+    expect(slots.get('core/lone-oak-1')).toBe('core/oak-trees');
+    const taken = Object.values(bundle!.resources).flatMap((r) => [r.place.slot, ...(r.place.scatter ?? [])]);
+    expect(taken.length).toBeGreaterThan(Object.keys(bundle!.resources).length);
+    expect(taken.filter((s) => slots.get(s) === null)).toEqual([]);
+  });
+
   it('marks the two decided slots reserved, not free', () => {
     const slots = mapSlots(bundle!);
     const reserved = Object.fromEntries(slots.filter((s) => s.reserved !== undefined).map((s) => [s.id, s.reserved]));
