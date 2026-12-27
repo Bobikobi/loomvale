@@ -203,10 +203,10 @@ export interface Params {
    */
   load: { base: number; light_permille: number; max_permille: number; light_step_ms: number; slow_walk_step_ms: number; heavy_step_ms: number; heavy_breath_permille: number };
   /**
-   * The gaits: a run takes the pace the load allows divided by `run_div`, a sneak takes it times `sneak_mul`
+   * The gaits: her run is `run_permille` thousandths of the pace the load allows (2000: half the time a tile), an animal's divides its walk by `run_div`, a sneak takes the pace times `sneak_mul`
    * (whole milliseconds, checked), and each gait is heard at its own radius in tiles (`noise_*`, still to run).
    */
-  gait: { run_div: number; sneak_mul: number; noise_still: number; noise_sneak: number; noise_slow_walk: number; noise_walk: number; noise_run: number };
+  gait: { run_div: number; run_permille: number; sneak_mul: number; noise_still: number; noise_sneak: number; noise_slow_walk: number; noise_walk: number; noise_run: number };
   /** the jump and the fall (DECISIONS.md, 2026-11-22) */
   jump: { up_levels: number; breath_cost: number; breath_refill_per_s: number; air_ms: number; fall_two_bp: number; fall_three_bp: number; death_levels: number };
   liftables: Record<string, Liftable>;

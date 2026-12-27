@@ -183,6 +183,7 @@ import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
 import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
+import { applyRunTrial, runTrialOf } from '../run-trial';
 import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
 import { WalkContacts } from '../walk-contacts';
@@ -3495,6 +3496,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Show this session's world. Called for a new game and for a loaded one. */
   bind(session: GameSession): void {
+    applyRunTrial(this.b, runTrialOf(globalThis.location?.search ?? ''), 'resumeFromServer' in session);
     for (const off of this.unbind) off();
     if (this.room) {
       this.scene.stop(ROOM);
@@ -5235,7 +5237,7 @@ export class WorldScene extends Phaser.Scene {
       this.paceX = (this.body.x - x) / delta;
       this.paceY = (this.body.y - y) / delta;
     }
-    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
+    sound.footsteps(this.b, s.state.player.restored, { x, y, walked }, this.body, ART_PX, gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs * 1000 < this.paceMs * this.b.params.gait.run_permille), { id: 'player', race: s.state.player.race, level: gait === 'sneak' ? SNEAK_STEP_LEVEL : 1 });
     for (const tile of tiles) {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk

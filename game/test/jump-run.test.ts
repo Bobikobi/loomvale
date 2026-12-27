@@ -146,6 +146,20 @@ describe('a jump on the move', () => {
     expect({ least: least >= 0.9, most: most <= 1.02 }, `least ${least.toFixed(2)}, most ${most.toFixed(2)}`).toEqual({ least: true, most: true });
   });
 
+  test('and so does the trial\'s run (`?run=1.5`, 242 ms a tile)', async () => {
+    const open = land(OPEN);
+    const b = { ...open, params: { ...open.params, gait: { ...open.params.gait, run_permille: 1500 } } } as Bundle;
+    const all: number[] = [];
+    for (const way of WAYS) {
+      const world = rig(b, [12 * ART_PX + 32, 12 * ART_PX + 32], 'right');
+      hold(way, 'run');
+      expect(gaitStepMs(b, world.session.state, 'run')).toBe(242);
+      all.push(...(await through(world, ART_PX / 242)).shares);
+    }
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(0.9);
+    expect(Math.max(...all)).toBeLessThanOrEqual(1.02);
+  });
+
   test('the key let go in the air: she stands where the arc ends, and the landing clip plays', async () => {
     for (const gait of ['run', 'walk'] as const) {
       const world = rig(land(OPEN), [8 * ART_PX + 32, 12 * ART_PX + 32], 'right');

@@ -1954,7 +1954,8 @@ export const ParamsBody = Type.Object(
     ),
     gait: Type.Object(
       {
-        run_div: { ...Bounded, description: 'A run takes the pace the load allows divided by this: 2 is half the time a tile. Every pace divides evenly.' },
+        run_div: { ...Bounded, description: 'An animal runs at its walk divided by this: 2 is half the time a tile. Every pace divides evenly.' },
+        run_permille: { ...Bounded, description: 'Her run, in thousandths of the pace the load allows: 2000 is half the time a tile.' },
         sneak_mul: { ...Bounded, description: 'A sneak takes the pace the load allows times this: 2 is twice the time a tile.' },
         noise_still: { ...Bounded, description: 'Tiles within which a creature that listens turns its head at a player standing still.' },
         noise_sneak: { ...Bounded, description: 'The same, at a sneak.' },

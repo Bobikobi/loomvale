@@ -523,7 +523,7 @@ describe('the standard valley walk', () => {
       look: Facing8;
     }, {
       b: { races: {}, params: {
-        liftables: {}, gait: { run_div: 2, sneak_mul: 2 }, combat: { enabled: 0 },
+        liftables: {}, gait: { run_div: 2, run_permille: 2000, sneak_mul: 2 }, combat: { enabled: 0 },
         load: { base: 100, light_permille: 500, light_step_ms: tileMs, slow_walk_step_ms: 500 }, per_point: { might: 0 },
       } },
       player: { setVisible: noop }, cameras: { main: { startFollow: noop, fadeIn: noop } }, time: { now: 0 },
