@@ -1,7 +1,7 @@
 /**
  * The ground her body walks on that the map calls shut (body-ground.ts): she is told on an open tile beside it, the kernel takes every such report, and nothing new is crossed.
  */
-import { type Bundle, flightRule, isGap, makeWalkable, newState, step, stepRuleFor, walkDistance } from '@game/kernel';
+import { type Bundle, flightRule, hazardsOf, isGap, makeWalkable, newState, step, stepRuleFor, walkDistance } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
 import { spendWalk } from '../../server/src/api';
@@ -29,6 +29,12 @@ const all = Array.from({ length: b.map.width * b.map.height }, (_, i): [number, 
 /** the drawn lines of the land as they stand with the bridge mended */
 const lines = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks as unknown as BlocksFile, whole.player.restored));
 const cuts: readonly (readonly number[])[] = named.cut;
+/** the dens of the beasts that are out at night alone */
+const dens = hazardsOf(b).filter((h) => ground.den(h.rect.x, h.rect.y)).map((h) => `${h.rect.x},${h.rect.y}`);
+/** the tiles told on a named one: some lie open in the map with no way onto them */
+const told = named.told.map(([x, y]) => `${x},${y}`);
+/** water her box leans over from another bank or from the deck: the drawn lines alone keep her middle off it */
+const leant = new Set(named.lean.flatMap(([x, y, tx, ty]) => [`${x},${y}`, `${tx},${ty}`]));
 const toldBy: readonly (readonly number[])[] = named.told;
 const isCut = (tx: number, ty: number): boolean => cuts.some(([x, y]) => x === tx && y === ty);
 const taken = all.filter(([x, y]) => ground.beside(x, y));
@@ -36,18 +42,17 @@ const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1,
 
 describe('the ground her body walks on that the map calls shut', () => {
   test('is water by the map or a tile named for it, shut to the kernel, with open tiles beside it on one side of what is drawn', () => {
-    const names = [...named.tiles, ...cuts].map((t) => t.join(','));
+    const names = [...[...named.tiles, ...cuts].map((t) => t.join(',')), ...dens];
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((t) => !taken.some((at) => at.join(',') === t)), 'a named tile that is open or has no open tile at its side: take it off').toEqual([]);
     expect(taken.length).toBeGreaterThan(names.length + 25);
     for (const [x, y] of taken) {
       expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
-      // a tile open in the map with no way onto it is named with the tile she comes from
-      // and so is a tile of a terrace with the rim inside it, among the cut ones
-      if (!toldBy.some((t) => t[0] === x && t[1] === y) && !isCut(x, y)) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+      // a tile open in the map with no way onto it is named with the tile she comes from, and so is a tile of a terrace with the rim inside it, among the cut ones
+      if (!told.includes(`${x},${y}`) && !isCut(x, y)) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
       for (const [hx, hy] of ground.beside(x, y)!) {
-        // two for a tile that lies behind another named one
-        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(isGap(b, x, y) ? 1 : 2);
+        // two for a tile that lies behind another named one, or that `told` names
+        expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(isGap(b, x, y) && !told.includes(`${x},${y}`) ? 1 : 2);
         expect(walkable(hx, hy, down.player), `${x},${y}: ${hx},${hy} is open`).toBe(true);
       }
     }
@@ -89,7 +94,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     const roll = (n: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
     let told = 0;
     // a tile that lies behind another named one is the inside of a house or a wall: what is drawn there holds her as in a cut one
-    const drawnIn = (x: number, y: number): boolean => isCut(x, y) || (!isGap(b, x, y) && (ground.beside(x, y)?.some(([ax, ay]) => Math.max(Math.abs(ax - x), Math.abs(ay - y)) > 1) ?? false));
+    const drawnIn = (x: number, y: number): boolean => isCut(x, y) || leant.has(`${x},${y}`) || (!isGap(b, x, y) && (ground.beside(x, y)?.some(([ax, ay]) => Math.max(Math.abs(ax - x), Math.abs(ay - y)) > 1) ?? false));
     // from the tile itself with nothing drawn to hold her, those tiles shut; and to each of them from the open tiles at its sides, held by the land's drawn lines
     const from = taken.flatMap(([tx, ty]): { at: readonly [number, number]; pos: readonly [number, number]; held: readonly Disc[] | undefined }[] => {
       const ring = ground.beside(tx, ty)!;
@@ -124,22 +129,89 @@ describe('the ground her body walks on that the map calls shut', () => {
             told++;
           }
           const ring = ground.beside(...on);
-          expect(ring ? ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
+          expect(ring ? leant.has(`${on}`) || ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
         }
       }
     }
     expect(told).toBeGreaterThan(500);
   }, 120_000);
 
-  test('is not entered from the bridge, and the water that touches the bridge is as shut as it was', () => {
+  test('the yard of the hut by the lake is told on the shore path alone, and from the path and from the meadow she stops where the hut\'s piece hides none of her', () => {
+    expect(ground.beside(3, 21)).toEqual([[2, 22]]);
+    const land = landOf(down);
+    const open: Open = (x, y, from) => ground.open(land, x, y, from);
+    const near = lines.filter((d) => Math.abs(d.x - 256) < 160 && Math.abs(d.y - 1360) < 160);
+    // scene px to the body's point
+    const [ox, oy] = [64, 352];
+    const stopped = (x: number, y: number, dir: readonly [number, number]): readonly [number, number] | undefined => {
+      const w = new Walker();
+      [w.x, w.y] = [x + ox, y + oy];
+      if (!boxFree(w.x, w.y, open, near)) return undefined;
+      for (let f = 0; f < 120; f++) w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, near);
+      return [w.x - ox, w.y - oy + 12];
+    };
+    // the hut's piece covers whoever has their soles over y1031 between the table and the post; what is drawn there: the table, the door's step, the post's foot
+    const DRAWN = [[118, 1003, 138, 1022], [134, 1000, 155, 1006], [176, 1023, 189, 1030]] as const;
+    const far: string[] = [];
+    let yard = 0;
+    let most = 0;
+    for (const [dx, dy] of [[0, -1], [1, -1], [-1, -1], [1, 0]] as const) for (let x = 124; x <= 192; x += 4) for (let y = 1022; y <= 1038; y += 4) {
+      const at = stopped(x, y, [dx, dy]);
+      if (!at || at[0] < 118 || at[0] > 205) continue;
+      yard++;
+      if (at[1] < 1031) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+      if (dx !== 0 && dy !== 0 && at[0] > 142 && at[0] < 158) far.push(`${x},${y} held ${dx},${dy}: caught at ${at.map((v) => v.toFixed())}`);
+      if (dx === 0 && at[0] < 189) most = Math.max(most, ...[Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))))]);
+    }
+    expect(yard).toBeGreaterThan(20);
+    console.log(`the lake hut's yard from the path: ${yard} stops, the furthest ${most.toFixed(1)} px from the table, the step and the post`);
+    // over the 16 px of the rule until the piece is parted: decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md
+    expect(most).toBeLessThan(23);
+    // the grass of the hut's piece ends at x206 and begins at y986; she is 28 px wide
+    let meadow = 0;
+    for (const [dx, dy] of [[-1, 0], [-1, 1], [0, 1], [-1, -1]] as const) for (let x = 200; x <= 232; x += 4) for (let y = 940; y <= 1012; y += 4) {
+      const at = stopped(x, y, [dx, dy]);
+      if (!at || at[1] < 986 || at[1] > 1030) continue;
+      meadow++;
+      if (at[0] - 14 < 205) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+    }
+    expect(meadow).toBeGreaterThan(6);
+    expect(far).toEqual([]);
+  });
+
+  test('nothing a player uses lies in the yard of the hut by the lake, and what lies round it is stood at as before', () => {
+    // its four tiles were shut until 27.12 (v0.1.22): the door, the table and the lamp are drawn there and nothing of the map stands there; the quiet glade's plants grow on its open tiles alone
+    const YARD = [[2, 20], [3, 20], [2, 21], [3, 21]] as const;
+    type Thing = { x: number; y: number; w?: number; h?: number; id?: string; kind?: string };
+    const m = b.map as unknown as { props: Thing[]; slots: Thing[]; stones: { spots: Thing[] }; creatures: { spots: Thing[] }; spawn: Thing };
+    const things = [...m.props, ...m.slots, ...m.stones.spots, ...m.creatures.spots, m.spawn];
+    const inYard = (x: number, y: number): boolean => YARD.some((t) => t[0] === x && t[1] === y);
+    const only = (t: Thing): boolean => Array.from({ length: (t.w ?? 1) * (t.h ?? 1) }, (_, i) => inYard(t.x + (i % (t.w ?? 1)), t.y + Math.floor(i / (t.w ?? 1)))).every(Boolean);
+    expect(things.filter(only).map((t) => `${t.id ?? t.kind ?? 'spawn'} ${t.x},${t.y}`)).toEqual([]);
+    for (const [x, y] of YARD) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+    const open: Open = (x, y, from) => ground.open(landOf(whole), x, y, from);
+    const file = standingBlocks(blocks as unknown as BlocksFile, whole.player.restored)!;
+    const before = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...file, lines: file.lines.filter((l) => !['west-hut-yard-front', 'west-hut-yard-edge', 'west-hut-fence'].includes(l.id)) });
+    const stood = (x: number, y: number, feet: readonly Disc[]): boolean => Array.from({ length: 256 }, (_, i) => boxFree(x * 64 + 2 + 4 * (i % 16), y * 64 + 2 + 4 * Math.floor(i / 16), open, feet)).some(Boolean);
+    const round = all.filter(([x, y]) => x >= 1 && x <= 5 && y >= 17 && y <= 22 && walkable(x, y, whole.player) && stood(x, y, before));
+    expect(round.length).toBeGreaterThan(10);
+    expect(round.filter(([x, y]) => !stood(x, y, lines)).map((t) => t.join(','))).toEqual([]);
+  });
+
+  test('is not entered from the bridge, nor the bridge from it, but for her box leaning at the north parapet, and the water at its sides is ground of the bank', () => {
     const land = landOf(whole);
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
     const deck = all.filter(([x, y]) => x >= slot.x && x < slot.x + slot.w && y >= slot.y && y < slot.y + slot.h);
     expect(deck.filter(([x, y]) => walkable(x, y, whole.player)).length).toBe(4);
-    for (const [x, y] of deck) for (const [dx, dy] of AROUND) {
-      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(false);
+    // the slot's south-east tile lies under the wall, on the bank's sand, and is the bank's
+    expect(ground.beside(9, 12)).toEqual([[10, 13]]);
+    for (const [x, y] of deck) if (!ground.beside(x, y)) for (const [dx, dy] of AROUND) {
+      // but for the sides her box leans over at the north parapet: its line keeps her middle on the deck (the held walks over the bridge, painted-shore.test.ts)
+      const leans = named.lean.some(([ax, ay, bx, by]) => [`${ax},${ay}>${bx},${by}`, `${bx},${by}>${ax},${ay}`].includes(`${x},${y}>${x + dx},${y + dy}`));
+      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(leans);
+      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x, y, [x + dx, y + dy]), `${x + dx},${y + dy} to ${x},${y}`).toBe(leans);
     }
-    for (const [x, y] of [[7, 10], [8, 10], [9, 10], [7, 13], [8, 13], [9, 13]] as const) expect(ground.beside(x, y), `${x},${y}`).toBeUndefined();
+    for (const [x, y] of [[7, 10], [9, 10], [7, 13], [9, 13]] as const) expect(ground.beside(x, y), `${x},${y}`).toBeDefined();
   });
 
   test('every other tile is judged as before', () => {
@@ -161,20 +233,27 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(asked.every((a) => a.startsWith('10,9>'))).toBe(true);
   });
 
-  test('a body on a cut tile that is told on neither of its sides is told again in no time', () => {
-    let worst = 0;
-    for (const [x, y] of cuts as [number, number][]) for (const at of all.filter(([ax, ay]) => walkable(ax, ay, whole.player) && Math.max(Math.abs(ax - x), Math.abs(ay - y)) === 3)) {
-      // the best of five, so a pause of the machine is not read as the search's own time
-      let best = Infinity;
-      for (let n = 0; n < 5; n++) {
-        const t = performance.now();
-        for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
-        best = Math.min(best, (performance.now() - t) / 20);
+  test('a body on a cut tile that is told on neither of its sides, or over the water of another bank, is told again in no time', () => {
+    const worstOf = (tiles: readonly (readonly number[])[], reach: readonly number[]): number => {
+      let worst = 0;
+      for (const [x, y] of tiles as [number, number][]) for (const at of all.filter(([ax, ay]) => walkable(ax, ay, whole.player) && reach.includes(Math.max(Math.abs(ax - x), Math.abs(ay - y))))) {
+        // the best of five, so a pause of the machine is not read as the search's own time
+        let best = Infinity;
+        for (let n = 0; n < 5; n++) {
+          const t = performance.now();
+          for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
+          best = Math.min(best, (performance.now() - t) / 20);
+        }
+        worst = Math.max(worst, best);
       }
-      worst = Math.max(worst, best);
-    }
-    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; told() on neither side ${worst.toFixed(3)} ms at the worst`);
-    expect(worst).toBeLessThan(0.5);
+      return worst;
+    };
+    const neither = worstOf(cuts, [3]);
+    // where her box leans over another bank's water no way leads to its tiles, and the whole reach is searched before that is known
+    const bank = worstOf([...leant].map((id) => id.split(',').map(Number)), [1, 2, 3]);
+    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; told() on neither side ${neither.toFixed(3)} ms, over another bank ${bank.toFixed(3)} ms at the worst`);
+    expect(neither).toBeLessThan(0.5);
+    expect(bank).toBeLessThan(0.5);
   });
 
   test('a jump onto an open tile a rim runs through comes down on the tile\'s own side of it, and she is told there', () => {
@@ -186,7 +265,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     const walk: Open = (x, y, from) => ground.open(land, x, y, from);
     const air = (x: number, y: number): boolean => walkable(x, y, whole.player) || isGap(b, x, y);
     const rimmed = cuts.filter(([x, y]) => walkable(x!, y!, whole.player)) as [number, number][];
-    expect(rimmed.length).toBe(6);
+    expect(rimmed.length).toBe(8);
     const wrong: string[] = [];
     let [landed, below] = [0, 0];
     for (const [tx, ty] of rimmed) {
