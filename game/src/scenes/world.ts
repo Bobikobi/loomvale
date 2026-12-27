@@ -5850,7 +5850,10 @@ export class WorldScene extends Phaser.Scene {
       cover: (image) => {
         // the kit's trees are what an axe fells; a felled one is the same sprite showing its stump, so the list holds until a node is added
         if (this.haloTrees?.of !== this.nodes.size) this.haloTrees = { of: this.nodes.size, list: [...this.nodes].flatMap(([id, spr]) => (resourceOf(this.b, id)?.tool === 'axe' ? [spr] : [])) };
-        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloTrees.list);
+        const trees = new Set<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>(this.haloTrees.list);
+        // whatever else stands and could lie under a halo lifted over the night's pool (the same bodies `unlitBodies` lists)
+        const bodies = [...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !trees.has(g) && !LYING_PIECES.test(g.texture.key))];
+        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloTrees.list, bodies);
       },
     });
   }
@@ -7330,7 +7333,8 @@ export class WorldScene extends Phaser.Scene {
       if (lit && !painted) this.player.setTint(LIGHT.tint);
       else this.player.clearTint();
     }
-    for (const img of this.digs.values()) catchTorch(img, lit && this.torchHeld ? this.player : undefined);
+    const her = { x: this.body.x / ART_PX, y: this.body.y / ART_PX };
+    for (const img of this.digs.values()) if (img.getData('edges')) catchTorch(img, lit && this.torchHeld ? this.player : undefined, this.halos.open(img, her));
     if (!(painted && this.pool)) this.twinLifts?.clear();
     if (painted && this.pool) {
       // the light map: whole art pixels, at the night's depth (1 in the dark) over the light on a flat patch of ground now

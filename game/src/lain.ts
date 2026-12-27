@@ -95,11 +95,11 @@ export function edgeShare(tiles: number): number {
   return Math.max(0, Math.min(1, (EDGE.gone - tiles) / (EDGE.gone - EDGE.near)));
 }
 
-/** Lights a thing's upper edge on the side the torch is on; `torch` undefined (none held, or it is day) puts it out. */
-export function catchTorch(find: Phaser.GameObjects.Image, torch: { x: number; y: number } | undefined): void {
+/** Lights a thing's upper edge on the side the torch is on; `torch` undefined (none held, or it is day) puts it out. The edge is drawn over everything, so `open` (GroundHalos.open) holds it back. */
+export function catchTorch(find: Phaser.GameObjects.Image, torch: { x: number; y: number } | undefined, open: number): void {
   const edges = find.getData('edges') as Phaser.GameObjects.Image[] | undefined;
   if (!edges) return;
-  const share = torch && find.visible ? edgeShare(Math.hypot(torch.x - find.x, torch.y - find.y) / T) * find.alpha * EDGE.alpha : 0;
+  const share = torch && find.visible ? edgeShare(Math.hypot(torch.x - find.x, torch.y - find.y) / T) * find.alpha * open * EDGE.alpha : 0;
   edges.forEach((e, i) => e.setAlpha(torch && torch.x > find.x === (i === 1) ? share : 0));
 }
 
@@ -107,6 +107,9 @@ export interface Lain {
   find: Phaser.GameObjects.Image;
   shade: Phaser.GameObjects.Image;
 }
+
+/** Whether a thing's picture has a way to lie: every start's own tool must, or it lies half-buried with no star to find it by. */
+export const hasPose = (ref: string): boolean => ref.slice(ref.indexOf(':') + 1) in POSES;
 
 /** The thing and its contact shade, or undefined off a painted land, where the thing has no pose here or its pixels cannot be read (then it lies as it does today). */
 export function layLain(scene: Phaser.Scene, x: number, y: number, ref: string, depth: number): Lain | undefined {

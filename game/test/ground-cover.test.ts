@@ -31,3 +31,10 @@ const cover = (kind: string, n: number) => {
 test('a wall drawn row by row hides a thing whole, a crown lets the halo through, and a little of either hides nothing', () => {
   expect([cover('ruin', 8), cover('oak', 8), cover('bush', 8), cover('ruin', 4)]).toEqual([{ depth: 40, leaves: false }, { depth: 40, leaves: true }, { depth: 40, leaves: true }, undefined]);
 });
+
+test('a body that stands in front (a rock, a person) hides a thing as a wall does', () => {
+  const mask = { d: new Uint8Array(15).fill(1), w: 15, h: 1 };
+  const rock = { frame: {}, depth: 40, visible: true, alpha: 1, x: 0, y: 0, displayWidth: 15, displayHeight: 1, originX: 0, originY: 0, flipX: false };
+  const self = { origin: [0, 0], sprites: [], spriteObj: [], readMask: () => mask };
+  expect(PaintedMount.prototype.coverOf.call(self as unknown as PaintedMount, points, 3, [], [rock as never])).toEqual({ depth: 40, leaves: false });
+});

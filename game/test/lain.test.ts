@@ -2,13 +2,21 @@
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('phaser', () => ({}));
-const { edgeShare, litEdge, shadeOf } = await import('../src/lain');
+const { edgeShare, hasPose, litEdge, shadeOf } = await import('../src/lain');
+const { loadBundle } = await import('../../tools/test/helpers/world');
 const { startsTool } = await import('../src/mist');
 
 const N = 21;
 const block = (): Uint8Array => Uint8Array.from({ length: N * N }, (_, k) => (Math.abs((k % N) - 10) <= 3 && Math.abs(Math.floor(k / N) - 10) <= 2 ? 1 : 0));
 
 describe('things that lie on the ground', () => {
+  test('every tool a start lays on the ground has a way to lie', () => {
+    const b = loadBundle();
+    const tools = Object.values(b.pockets).flatMap((p) => p.ground ?? []).map(({ item }) => b.items[item]!.sprite!);
+    expect(tools.length).toBeGreaterThan(2);
+    expect(tools.filter((ref) => !hasPose(ref))).toEqual([]);
+  });
+
   test('a start\'s own tool lies so, a hidden find of the same thing does not', () => {
     const b = { pockets: { p: { ground: [{ item: 'a/axe', qty: 1 }] }, q: { ground: [{ item: 'a/staff', qty: 1 }] } } } as unknown as Parameters<typeof startsTool>[0];
     const find = (pocket: string | undefined, tool?: string): Parameters<typeof startsTool>[1] => ({ pocket, tool, finds: [{ item: 'a/axe' }] }) as unknown as Parameters<typeof startsTool>[1];

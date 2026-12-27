@@ -256,6 +256,16 @@ export class GroundHalos {
     }
   }
 
+  /**
+   * How openly a thing lies, 0 to 1: none while something stands over it, or before that was asked, else what her own picture leaves of it. For a mark drawn over everything
+   * (the lit edge, lain.ts).
+   */
+  open(image: Phaser.GameObjects.Image, her: Spot): number {
+    const entry = this.shown.get(image);
+    if (!entry || entry.asked < 0 || entry.cover) return 0;
+    return liftShare({ x: image.x / T, y: image.y / T }, her, 1);
+  }
+
   private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);

@@ -6736,7 +6736,7 @@ export class PaintedMount {
    * What stands over a thing drawn at `depth`, asked over `pts` (world px): the painting's pieces, the woods' trees and the kit's `kit`. Undefined where they hide less than a
    * third of the points; `leaves` where walls and stones alone (no grown kind, bushes and crowns are leaves) hide less than a third (ground-halo.ts draws the halo through leaves, and not through a wall).
    */
-  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[]): { depth: number; leaves: boolean } | undefined {
+  coverOf(pts: readonly (readonly [number, number])[], depth: number, kit: readonly Phaser.GameObjects.Sprite[], bodies: Iterable<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> = []): { depth: number; leaves: boolean } | undefined {
     const under = new Set<number>();
     const solid = new Set<number>();
     let front = -Infinity;
@@ -6746,6 +6746,8 @@ export class PaintedMount {
     };
     const box = pointBox(pts);
     for (const spr of kit) markStanding({ mark: (k: number) => mark(k, spr.depth), marked: () => false }, pts, box, depth, [spr], this.readMask);
+    // what stands and is no leaves (a rock, a house, a lamp's post, a person, an animal) hides as a wall does
+    for (const spr of bodies) markStanding({ mark: (k: number) => { mark(k, spr.depth); solid.add(k); }, marked: () => false }, pts, box, depth, [spr], this.readMask);
     // a piece drawn row by row (painted-stand-draw.ts) keeps its own sprite under her: what stands in front are its rectangles, asked for on their own
     const [ox, oy] = this.origin;
     const land = pts.map(([x, y]) => [(x - ox) * ART, (y - oy) * ART] as const);
@@ -6776,7 +6778,8 @@ export class PaintedMount {
         const lx = s.flipX ? ow - 1 - across : across;
         if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
         mark(q, s.depth);
-        if (o && !GROWN.has(o.kind)) solid.add(q);
+        // the woods' sprites are trees and fallen stones: a stone is solid
+        if (o ? !GROWN.has(o.kind) : this.woods!.lies(s as Phaser.GameObjects.Sprite)) solid.add(q);
       });
     }
     return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;

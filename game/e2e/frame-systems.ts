@@ -23,6 +23,7 @@ export const SYSTEMS = (types: boolean): string => `(() => {
   wrap(W, 'update', 'scene.update (all)');
   wrap(W, 'animate', 'scene.animate');
   wrap(W, 'drawMist', 'mist');
+  wrap(W, 'placeHalos', 'halos');
   wrap(W, 'placeSmoke', 'smoke');
   wrap(W, 'placePredators', 'predators');
   wrap(W, 'walk', 'figure.walk');
