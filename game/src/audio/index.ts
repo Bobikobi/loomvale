@@ -403,6 +403,8 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
   const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
+  // what she picks up fills the bag: the recording of a full one is asked for with the first of it
+  if (id === 'pickup') near('bag');
   if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;
