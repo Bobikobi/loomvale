@@ -370,6 +370,26 @@
   overflow: hidden;
 }
 
+/* a short desktop: the frame at its own pixels, once, as the stall's and the shop's, so the foot's line stands whole between its knots
+   (their drawn part rises 37 px) and over its cord */
+@media (min-width: 900px) and (max-height: 960px) {
+  .panel.bagwin::after {
+    background-size: 140px 38px, 44px 42px, 44px 42px, 44px 41px, 44px 41px, 96px 12px, 96px 12px, 12px 96px, 12px 96px;
+  }
+
+  .panel.split-window.bagwin .window-cell.bw-bagcell {
+    padding-block: 6px 18px;
+  }
+
+  .panel.bagwin .bw-foot {
+    padding-inline: 22px;
+  }
+}
+
+.panel.bagwin .bw-free {
+  white-space: nowrap;
+}
+
 /* ---- the phone on its side: the thin frame of today's phone window, the outfit's stage as wide as its slots and figure need,
    then a column of filters, the grid the whole height, a column of the tools in hand and at the belt. The foot is one thin line
    under the stage. Height is what a phone lacks, so nothing is stacked over or under the grid. */
