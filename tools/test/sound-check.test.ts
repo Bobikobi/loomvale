@@ -59,6 +59,11 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(errors({ sprites: { 'props/rock_small_d': {}, 'items/stone': {} } })).toEqual([]);
   });
 
+  it('hears a tree come down otherwise than a lying log', () => {
+    expect(errors({ table: { 'props/log_fallen': { acted: 'sfx:axe', falls: 'sfx:treebreak' } } })[0]).toContain('it plays sfx:branch or sfx:thud');
+    expect(errors({ table: { 'props/tree_oak': { acted: 'sfx:axe', falls: 'sfx:branch' } } })[0]).toContain('it plays sfx:treebreak or sfx:treehit');
+  });
+
   it('refuses "silent" without a reason', () => {
     expect(errors({ sprites: { 'props/bird_bath': {} }, table: { 'props/bird_bath': { silent: 'no' } } })[0]).toContain('without a reason');
     expect(errors({ sprites: { 'props/bird_bath': {} }, table: { 'props/bird_bath': { lives: 'silent' } } })[0]).toContain('without a reason');
@@ -82,7 +87,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(errors({ owed: [...SOUND_OWED, 'creatures/wolf:lives'] })[0]).toContain('has its answer for lives now');
     expect(errors({ owed: [...SOUND_OWED, 'creatures/dragon:lives'] })[0]).toContain('no drawn kind or no moment');
     expect(errors({ owed: [...SOUND_OWED, 'creatures/crow:sings'] })[0]).toContain('no drawn kind or no moment');
-    expect(errors({ table: { 'rooms/house_window': { silent: 'a window that does nothing' } } })[0]).toContain('take "rooms/house_window" off SOUND_OWED');
+    expect(errors({ table: { 'rooms/candle': { silent: 'a candle that does nothing' } } })[0]).toContain('take "rooms/candle" off SOUND_OWED');
   });
 
   it('refuses a row for a kind that nothing draws', () => {
@@ -114,7 +119,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   it('lets a creator’s drawing of a core move and body answer with what the game plays for it', () => {
     const sprites = { 'chars/human_miller_dig_front': { clip: { race: 'core/human', verb: 'dig' } } };
     const { heard } = heardOf({ bundle: assembled.bundle!, kits: [...input.kits, { id: 'someone/kit', sprites }], painted: input.painted, source: (file) => readFileSync(join(REPO_ROOT, file), 'utf8') });
-    const mine: SoundKit = { id: 'someone/kit', file: 'content/kit/someone/sounds.json', sprites, table: { 'moves/dig': { moves: 'sfx:dig' }, 'bodies/human': { moves: 'steps' } } };
+    const mine: SoundKit = { id: 'someone/kit', file: 'content/kit/someone/sounds.json', sprites, table: { 'moves/dig': { moves: 'sfx:shovel' }, 'bodies/human': { moves: 'steps' } } };
     expect(soundProblems({ ...input, heard, kits: [...input.kits, mine] }).filter((i) => i.file === mine.file)).toEqual([]);
   });
 
@@ -134,7 +139,7 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     const world = readFileSync(join(REPO_ROOT, SITES.paws.file), 'utf8');
     const own: [SiteName, RegExp][] = [
       ['paws', /sound\.sfx\('thud', \{ gain: 0\.5/], ['bite', /for \(const bite of fresh\)[^\n]*/], ['latch', /this\.rings\.hide\(\);\s*sound\.sfx\('latch'\);/],
-      ['fellCrack', /sound\.sfx\('crack', \{ pan, gain: 0\.25[^\n]*/], ['mineCrack', /sound\.sfx\('crack', \{ pan, gain: 0\.2 [^\n]*/],
+      ['logDrop', /else sound\.sfx\('thud', \{ heard: landed \}\);/], ['mineCrack', /sound\.sfx\('crack', \{ heard, gain: 0\.2 [^\n]*/],
     ];
     for (const [site, call] of own) {
       expect(call.test(world), site).toBe(true);
@@ -151,5 +156,5 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
   });
 });
 
-/** The list's length on the day the rule came in (26.12.2026). */
-const OWED_TODAY = 40;
+/** The list's length on the day the rule joined the game (27.12.2026). */
+const OWED_TODAY = 34;

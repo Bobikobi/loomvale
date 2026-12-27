@@ -2,8 +2,7 @@
  * What the game really plays for each drawn kind, read from the code and the content, so `pnpm check` can refuse an answer nothing plays.
  * Two sources: data (a node's work, a map fire, a bowl of fire, the ground under a step) and call sites, the lines of the game that play a
  * sound for one thing, each found again by its text. A voice switched off in `steady-on.ts` is not heard.
- * A sound of a place (a fire, a creak) is also to be asked for its distance row once `game/src/audio/distance.ts` is in the game (#2126): that
- * question belongs here, beside the word that answers for the thing.
+ * Not asked here: whether a sound of a place (a fire, a creak) has its row in `game/src/audio/distance.ts`.
  *
  * What this cannot see: that the line still runs, that the sound reaches the ear (gain, distance, a muted place), that it sounds like the
  * thing, and a call site that plays for another thing than the one it names.
@@ -15,7 +14,7 @@ import { steadyOn } from '../../../game/src/audio/steady-on';
 import { kindsOfSprite, type Moment, type SoundSprite } from './kinds';
 
 /** A word that names a sound: an effect (`sfx:pluck`), the fire's recording, a body's footsteps, the step of one ground, the sign's creak, and the two places' voices that wait for a recording. */
-export const SOUND_WORDS: readonly string[] = [...SFX_IDS.map((id) => `sfx:${id}`), 'fire', 'steps', ...Object.keys(STEP_VOICES).map((v) => `step:${v}`), 'creak', 'stream', 'leaves'];
+export const SOUND_WORDS: readonly string[] = [...SFX_IDS.map((id) => `sfx:${id}`), 'fire', 'steps', ...Object.keys(STEP_VOICES).map((v) => `step:${v}`), 'creak', 'rain', 'stream', 'leaves'];
 
 export const BASE_KIT = 'core/base-kit';
 
@@ -48,15 +47,21 @@ export const SITES = {
   seen: cue('seen', 'growl'),
   sizzle: cue('fire', 'sizzle'),
   douse: cue('fire_out', 'douse'),
-  fellThud: blow('fell', 'thud'),
-  fellCrack: blow('fell', 'crack'),
+  axe: blow('fell', 'axe'),
+  // what was felled comes down: a tree that stood breaks and lands with its boughs, a lying log cracks and drops
+  treeBreak: line(WORLD, `if \\(tree\\) ${sfx('treebreak')}`),
+  treeHit: line(WORLD, `if \\(tree\\) ${sfx('treehit')}`),
+  logCrack: line(WORLD, `else ${sfx('branch')}`),
+  logDrop: line(WORLD, `else sound\\.sfx\\('thud', \\{ heard: landed`),
   mineStrike: blow('mine', 'strike'),
   mineCrack: blow('mine', 'crack'),
   pick: blow('pick', 'pluck'),
-  dig: line(WORLD, `sound\\.sfx\\('dig', \\{ pan, gain: BLOW_GAIN\\.dig`),
+  dig: line(WORLD, sfx('shovel')),
   tug: line(WORLD, `w\\.bitten = true;\\s*sound\\.sfx\\('tug'\\)`),
-  catch: line(WORLD, `w\\.kind === 'fish' && !leaving[^\\n]*\\{\\s*sound\\.sfx\\('plop'`),
-  fishRise: line('game/src/cues.ts', `fish_rise: \\{ sfx: 'plop'`),
+  catch: line(WORLD, `w\\.kind === 'fish' && !leaving[^\\n]*\\{\\s*sound\\.sfx\\('fishout'`),
+  fishRise: line('game/src/cues.ts', `fish_rise: \\{ sfx: 'fishrise'`),
+  // the rain that is drawn is heard, inside a house through its walls
+  rain: line(WORLD, `sound\\.rain\\(strength, this\\.room !== undefined\\)`),
   hammer: line(WORLD, `this\\.busyBlows = blows;\\s*sound\\.sfx\\('hammer'`),
   latch: line(WORLD, `private enter\\(npcId: string\\)[\\s\\S]{0,300}?sound\\.sfx\\('latch'\\)`),
   setStone: line(WORLD, `t: 'setdown'[\\s\\S]{0,200}?${sfx('step')}`),
@@ -120,17 +125,22 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
     if (s) for (const kind of kindsOfSprite(name, s)) add(kit, kind, moment, id, site);
   };
 
-  const work: Record<WorkKind, [Moment, string, SiteName][]> = {
-    fell: [['acted', 'sfx:thud', 'fellThud'], ['acted', 'sfx:crack', 'fellCrack'], ['falls', 'sfx:crack', 'fellCrack'], ['falls', 'sfx:thud', 'fellThud']],
+  type Way = [Moment, string, SiteName];
+  const treeFalls: Way[] = [['falls', 'sfx:treebreak', 'treeBreak'], ['falls', 'sfx:treehit', 'treeHit']];
+  const logFalls: Way[] = [['falls', 'sfx:branch', 'logCrack'], ['falls', 'sfx:thud', 'logDrop']];
+  const work: Record<WorkKind, Way[]> = {
+    fell: [['acted', 'sfx:axe', 'axe']],
     mine: [['acted', 'sfx:strike', 'mineStrike'], ['acted', 'sfx:crack', 'mineCrack']],
     pick: [['acted', 'sfx:pluck', 'pick']],
-    dig: [['acted', 'sfx:dig', 'dig']],
-    fish: [['acted', 'sfx:tug', 'tug'], ['acted', 'sfx:plop', 'catch']],
+    dig: [['acted', 'sfx:shovel', 'dig']],
+    fish: [['acted', 'sfx:tug', 'tug'], ['acted', 'sfx:fishout', 'catch']],
   };
-  const worked = (refs: readonly (string | undefined)[], kind: WorkKind): void => {
-    for (const ref of refs) for (const [moment, id, site] of work[kind]) onSprite(ref, moment, id, site);
+  /** `grows`: what is felled stood as a tree, as the game tells it from a lying log */
+  const worked = (refs: readonly (string | undefined)[], kind: WorkKind, grows = false): void => {
+    const ways = kind === 'fell' ? [...work.fell, ...(grows ? treeFalls : logFalls)] : work[kind];
+    for (const ref of refs) for (const [moment, id, site] of ways) onSprite(ref, moment, id, site);
   };
-  for (const r of Object.values(b.resources)) worked([r.sprite, ...(r.sprite_more ?? []), r.sprite_hours], resourceKind(r));
+  for (const r of Object.values(b.resources)) worked([r.sprite, ...(r.sprite_more ?? []), r.sprite_hours], resourceKind(r), r.growth !== undefined);
   // a node a reaction makes appear is worked like any node
   for (const r of Object.values(b.reactions)) if ('appear' in r.then) worked([r.then.appear.sprite], resourceKind({ tool: r.then.appear.tool }));
   if (Object.values(b.treasures).some((t) => t.tool === 'trowel')) worked([`${BASE_KIT}:props/dig_spot`], 'dig');
@@ -181,7 +191,7 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   for (const prop of ['hazard_pit', 'hazard_trap']) onSprite(`${BASE_KIT}:props/${prop}`, 'acted', 'sfx:thud', 'hurt');
 
   // a fish rising on the water is the trout's move; its catch is the fishing's
-  add(BASE_KIT, 'creatures/trout', 'moves', 'sfx:plop', 'fishRise');
+  add(BASE_KIT, 'creatures/trout', 'moves', 'sfx:fishrise', 'fishRise');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:howl', 'howl');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:growl', 'seen');
   add(BASE_KIT, 'creatures/wolf', 'lives', 'sfx:snarl', 'snarl');
@@ -193,13 +203,12 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   const move = (verb: string, id: string, site: SiteName): void => add(BASE_KIT, `moves/${verb}`, 'moves', id, site);
   for (const verb of ['jog', 'run', 'sneak', 'slow_walk', 'carry']) move(verb, 'steps', 'footsteps');
   move('jump', 'sfx:step', 'jump');
-  move('dig', 'sfx:dig', 'dig');
+  move('dig', 'sfx:shovel', 'dig');
   move('quarry', 'sfx:strike', 'mineStrike');
   move('quarry', 'sfx:crack', 'mineCrack');
-  move('fell', 'sfx:thud', 'fellThud');
-  move('fell', 'sfx:crack', 'fellCrack');
+  move('fell', 'sfx:axe', 'axe');
   move('fish', 'sfx:tug', 'tug');
-  move('fish', 'sfx:plop', 'catch');
+  move('fish', 'sfx:fishout', 'catch');
   move('pickup', 'sfx:pickup', 'pickup');
   move('lift', 'sfx:pickup', 'liftStone');
   for (const id of ['sfx:rustle', 'sfx:thud', 'sfx:crack']) move('strike', id, 'playerBlow');
@@ -214,6 +223,8 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
   if (painted.includes('painted/house')) add(BASE_KIT, 'painted/house', 'acted', 'sfx:latch', 'latch');
   if (steadyOn('leaves')) for (const kind of ['painted/bush', 'painted/oak', 'painted/pine']) add(BASE_KIT, kind, 'moves', 'leaves', 'footsteps');
   for (const id of ['stone_hearth', 'iron_stove']) add(BASE_KIT, `rooms/${id}`, 'lives', 'fire', 'hearth');
+  // the two painted windows: the rain the room hears is the rain on their panes
+  for (const id of ['house_window', 'shop_window']) add(BASE_KIT, `rooms/${id}`, 'lives', 'rain', 'rain');
   // she steps out across the sill and the door's latch plays
   add(BASE_KIT, 'rooms/door_sill', 'acted', 'sfx:latch', 'roomLeave');
 
