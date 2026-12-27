@@ -1,0 +1,112 @@
+/**
+ * The earth bank of the west meadow is drawn on a slant, and the map's two heights meet on the tiles' edges: from below she stopped in the grass, up to 60 art px short of the bank.
+ * The tiles with ground of both heights are named `cut` in `body-ground.json`, and the plate's face feet along the bank hold her. Held here: she reaches the bank from below and from
+ * above, and it is crossed by the stairs alone.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { type Bundle, makeWalkable, newState, step } from '@game/kernel';
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import { loadCoreBundle } from '../../tools/test/helpers/world';
+import named from '../src/body-ground.json';
+import { bodyGroundOf } from '../src/body-ground';
+import { PAINTED_TOP_ROWS } from '../src/map-shift';
+import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { type Disc, type Open, SOLE_DRAWN, boxFree, canEnter } from '../src/walking';
+
+const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(GAME, ...path), 'utf8')) as T;
+
+const b: Bundle = loadCoreBundle();
+const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
+if (!started.ok) throw new Error(started.error);
+const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
+const walkable = makeWalkable(b, true);
+const land: Open = (x, y, from) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, from, true);
+
+/** the stair tile of the meadow: the one way between its heights */
+const STAIRS = [5, 9] as const;
+/** how far from her lowest sole the foot that stops her may lie (seen-stops.test.ts) */
+const SEEN = 16;
+const SOLES = 12;
+
+let discs: Disc[];
+let ground: ReturnType<typeof bodyGroundOf>;
+let firstMs = 0;
+beforeAll(() => {
+  const t = performance.now();
+  ground = bodyGroundOf(b, walkable);
+  firstMs = performance.now() - t;
+  const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'valley-v1', 'scene.json');
+  discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(read<BlocksFile>('painted', 'valley-v1.blocks.json'), state.player.restored)!, [scene, () => scene.feet]);
+});
+
+const openOf = (g: ReturnType<typeof bodyGroundOf>): Open => (x, y, from) => g.open(land, x, y, from);
+const free = (open: Open, x: number, y: number): boolean => boxFree(x, y, open, discs.filter((d) => Math.abs(d.x - x) < 64 && Math.abs(d.y - y) < 64));
+const middle = (tx: number, ty: number): [number, number] => [tx * 64 + 32, ty * 64 + 32];
+
+/** The tiles her body point comes to from the middle of `start`, in steps of 4 art px, with the stairs walled off. */
+function reach(start: readonly [number, number]): Set<string> {
+  const open = openOf(ground);
+  const walled: Open = (x, y, from) => !(x === STAIRS[0] && y === STAIRS[1]) && open(x, y, from);
+  const [w, h] = [12 * 64 / 4, 16 * 64 / 4];
+  const seen = new Uint8Array(w * h);
+  const queue: number[] = [];
+  const tiles = new Set<string>();
+  const visit = (i: number, j: number): void => {
+    if (i < 0 || j < 0 || i >= w || j >= h || seen[j * w + i] || !free(walled, i * 4, j * 4)) return;
+    seen[j * w + i] = 1;
+    queue.push(j * w + i);
+  };
+  const [x, y] = middle(start[0], start[1]);
+  visit(x / 4, y / 4);
+  for (let k = queue.pop(); k !== undefined; k = queue.pop()) {
+    const [i, j] = [k % w, Math.floor(k / w)];
+    tiles.add(`${Math.floor(i / 16)},${Math.floor(j / 16)}`);
+    visit(i - 1, j); visit(i + 1, j); visit(i, j - 1); visit(i, j + 1);
+  }
+  return tiles;
+}
+
+/** From the middle of a tile straight up or down until the body stops: how far from her lowest sole the nearest foot then lies, and where she is. */
+function walkTo(open: Open, tx: number, ty: number, dy: 1 | -1): { gap: number; y: number } {
+  let [x, y] = middle(tx, ty);
+  expect(free(open, x, y), `${tx},${ty} stands free`).toBe(true);
+  while (Math.abs(y - middle(tx, ty)[1]) < 4 * 64 && free(open, x, y + dy)) y += dy;
+  const gap = Math.min(...discs.map((d) => Math.max(0, Math.hypot(d.x - x, d.y + SOLES - y - SOLE_DRAWN) - d.r)));
+  return { gap, y };
+}
+
+describe('the west meadow bank', () => {
+  test('is crossed by the stairs alone: without them neither height reaches the other', () => {
+    const [low, high] = [reach([4, 12]), reach([3, 7])];
+    expect(['3,7', '2,8', '4,8', '6,6'].filter((t) => low.has(t)), 'from below she came up over the bank').toEqual([]);
+    expect(['4,12', '4,11', '5,10', '7,9'].filter((t) => high.has(t)), 'from above she came down over the bank').toEqual([]);
+    expect([low.has('5,11'), high.has('4,7')], 'each flood walked its own ground').toEqual([true, true]);
+  });
+
+  test('stops her with its foot at her soles, from below and from above', () => {
+    const open = openOf(ground);
+    const gaps = [[2, 12, -1], [3, 11, -1], [4, 11, -1], [6, 10, -1], [7, 9, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
+    console.log(`bodyGroundOf first call ${firstMs.toFixed(1)} ms; gaps: ${gaps.join(', ')}`);
+    expect(gaps.filter((g) => Number(g.split(' ')[2]) > SEEN)).toEqual([]);
+    // as the tiles were before they were named: she stopped short of it
+    const before = openOf(bodyGroundOf(b, walkable, { ...named, cut: [] }));
+    expect(walkTo(before, 4, 11, -1).gap, 'from below, short of the bank').toBeGreaterThan(SEEN);
+    expect(walkTo(open, 4, 11, -1).y, 'and now she walks up into the upper tile').toBeLessThan(walkTo(before, 4, 11, -1).y);
+  });
+
+  test('she is told on the height she came from, by the stairs too, and it takes no time', () => {
+    const at: [number, number] = [4 * 64 + 32, 9 * 64 + 48];
+    expect(ground.told(...at, [4, 8]).at(-1), 'from above the tile is its own').toEqual([4, 9]);
+    expect(ground.told(...at, [4, 10]), 'from below she stays told below').toEqual([]);
+    const t = performance.now();
+    for (let i = 0; i < 100; i++) ground.told(5 * 64 + 8, 8 * 64 + 32, [5, 9]);
+    const each = (performance.now() - t) / 100;
+    console.log(`told() on neither side ${each.toFixed(3)} ms; from the stairs: ${JSON.stringify(ground.told(5 * 64 + 32, 8 * 64 + 32, [5, 9]))}`);
+    expect(each).toBeLessThan(0.5);
+  });
+});

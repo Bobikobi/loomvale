@@ -41,7 +41,8 @@ describe('the ground her body walks on that the map calls shut', () => {
     for (const [x, y] of taken) {
       expect(isGap(b, x, y) || names.includes(`${x},${y}`), `${x},${y}`).toBe(true);
       // a tile open in the map with no way onto it is named with the tile she comes from
-      if (!toldBy.some((t) => t[0] === x && t[1] === y)) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
+      // (a cut tile may be open in the map: ground of two heights, west-bank.test.ts)
+      if (!isCut(x, y) && !toldBy.some((t) => t[0] === x && t[1] === y)) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
       for (const [hx, hy] of ground.beside(x, y)!) {
         // two for a tile that lies behind another named one
         expect(Math.max(Math.abs(hx - x), Math.abs(hy - y)), `${x},${y}`).toBeLessThanOrEqual(isGap(b, x, y) ? 1 : 2);
