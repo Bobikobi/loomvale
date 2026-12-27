@@ -27,7 +27,7 @@ beforeAll(() => {
 interface Tween { duration: number; onComplete?: () => void }
 interface Scene {
   blow(w: { node: string; kind: string; facing: string }, progress: number): void;
-  breakStone(id: string): void;
+  breakStone(at: { x: number; y: number }): void;
   fall(ghost: object, dir: string, id: string): void;
 }
 
