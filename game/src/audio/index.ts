@@ -241,7 +241,6 @@ function ensureGraph(): AudioGraph {
   // while the player is in a house what happens outside comes through one pair of walls, and what goes on there is shut out
   const walls = new Walls(audio, ambience);
   const nature = new NaturePlayer(audio, ambience, walls.calls);
-  const recordings = new Recordings(audio);
   const fireFile = new FireFile(audio);
   graph = {
     master,
@@ -251,10 +250,10 @@ function ensureGraph(): AudioGraph {
     player,
     pieces: new PiecePlayer(audio, player.input),
     ambiencePlayer: new AmbiencePlayer(audio, walls.steady, walls.calls),
-    beds: new BedPlayer(audio, ambience, walls.steady, recordings.of('twig')),
+    beds: new BedPlayer(audio, ambience, walls.steady),
     fire: new FireSound(audio, walls.steady, fireFile),
     plops: new PlopSound(audio, effects),
-    recordings,
+    recordings: new Recordings(audio),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
     hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a near blow of thunder
@@ -403,8 +402,6 @@ function sfx(id: SfxId, options: SfxOptions & { heard?: Heard } = {}): void {
   const lowpass = how.lowpass === undefined ? rest.lowpass : Math.min(how.lowpass, rest.lowpass ?? how.lowpass);
   const shaped = { ...rest, pan: how.pan ?? rest.pan, gain: (rest.gain ?? 1) * how.gain, lowpass };
   const own = isPlop(id) ? graph.plops.play(id, shaped) : isRecorded(id) && graph.recordings.of(id).play(graph.effects, shaped);
-  // what she picks up fills the bag: the recording of a full one is asked for with the first of it
-  if (id === 'pickup') near('bag');
   if (!own) playSfx(context, graph.effects, id, context.currentTime, { ...shaped, detune: rest.detune ?? Math.random() * 80 - 40 });
   playedCount += 1;
   played[id] = (played[id] ?? 0) + 1;

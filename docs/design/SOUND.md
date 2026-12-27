@@ -178,7 +178,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
 | A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
 | The float goes under | `tug`, then the catch's `fishout` | whole |
-| The bag becomes full, or something finds no room in it | `bag`: five takes of a leather bag and belts that clink (27.12, `game/public/sounds/bag.mp3`), in place of `back`; two strokes of cloth made by code until the file has come; once per filling, never at a step | the level is open until the owner has heard it |
+| The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
 
@@ -189,7 +189,7 @@ A volume slider stands beside the Sound switch, in the settings and in the phone
 The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 
 - **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain's hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26). The rain is a recording now, three of them on one scale (`game/src/audio/rain.ts`).
-- **A wolf nearby** breaks a recorded twig every few seconds (27.12, `game/src/audio/beds.ts`), with silence between and until the file has come. Its paws are silent until there is a recording of one.
+- **A wolf nearby makes no sound of its feet** (27.12): the twig and the paw made by code are gone, and it is silent there until a recording is approved. Its howl and its growl stay.
 - **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new effect, step, call, jingle, thunder or place bed is measured by itself, and a new file that starts a sound turns the test red; a new kind of sound inside a file already there is added to the list by hand.
 
 | Mark | When | Where the bar comes from |

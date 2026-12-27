@@ -3,7 +3,6 @@
  */
 import { steadyOn } from './steady-on';
 import { noiseBuffer } from './synth';
-import type { TakePlayer } from './takes';
 
 export type BedId = 'fire' | 'stream' | 'prowl';
 /** The beds made here; the fire's is a recording, played by the valley's one fire voice (fire.ts). */
@@ -80,15 +79,13 @@ export class BedPlayer {
   private readonly windGain: AudioParam;
   private readonly windBand: AudioParam;
   private windBed = { gain: 0, band: 260 };
-  private prowls: ReturnType<typeof setTimeout> | null = null;
   private level: Record<MadeBed, number> = { stream: 0, prowl: 0 };
 
-  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. `twig`: what breaks under a wolf that is near. */
+  /** `place`: where the beds of the place itself go (shut out of a house); the wind knows its own way through a roof. */
   constructor(
     private readonly context: AudioContext,
     private readonly destination: AudioNode,
     place: AudioNode = destination,
-    private readonly twig?: TakePlayer,
   ) {
     for (const id of BED_IDS) {
       const gain = context.createGain();
@@ -111,8 +108,6 @@ export class BedPlayer {
     if (steadyOn('wind')) this.noise().connect(windBand);
     this.windGain = wind.gain;
     this.windBand = windBand.frequency;
-
-    this.scheduleProwl();
   }
 
   set(id: MadeBed, level: number, pan = 0): void {
@@ -187,20 +182,5 @@ export class BedPlayer {
     lfo.connect(amount).connect(breath.gain);
     lfo.start(this.context.currentTime);
     this.noise().connect(band).connect(breath).connect(out);
-  }
-
-  /** Now and then a twig breaks under the wolf: a recording, and silence until it has come. Its paws make no sound: no recording of one is at hand. */
-  private scheduleProwl(): void {
-    const next = (): void => {
-      this.prowls = setTimeout(next, 2_500 + Math.random() * 5_000);
-      if (this.context.state !== 'running' || this.level.prowl < 0.02) return;
-      this.twig?.play(this.gains.get('prowl')!);
-    };
-    next();
-  }
-
-  dispose(): void {
-    if (this.prowls) clearTimeout(this.prowls);
-    this.prowls = null;
   }
 }
