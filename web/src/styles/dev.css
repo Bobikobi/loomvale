@@ -525,6 +525,8 @@ a {
 }
 .foot p {
   font-variant-numeric: tabular-nums;
+  /* the commit is forty letters with no space: it wraps, or a phone zooms out to fit it */
+  overflow-wrap: anywhere;
 }
 
 /* the feed's controls: a heart, a comment, and "Join the work" */
