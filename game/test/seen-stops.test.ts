@@ -56,7 +56,7 @@ const PAINTED_IN: readonly string[] = [
   'water-2', 'water-3', 'water-4',
   'ruin-stub-east', 'ruin-north-break', 'ruin-fall-mid', 'ruin-stones-west', 'boulder-fall-south', 'moor-wall-one', 'moor-fall', 'moor-wall-two', 'moor-wall-two-top', 'moor-wall-mid', 'moor-wall-join', 'moor-wall-south',
   'terr-fall', 'terr-low-east', 'terr-mid-east', 'terr-rim', 'terr-rim-bend', 'terr-rim-top', 'hut-walls', 'yard-rock-back', 'west-hut-stones',
-  'knoll-cliff', 'terr-slab-north', 'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west',
+  'knoll-cliff', 'knoll-lip', 'terr-slab-north', 'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {

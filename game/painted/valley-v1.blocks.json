@@ -1135,15 +1135,22 @@
       "kind": "parapet",
       "height": 24,
       "why": "The river bridge's north parapet along the water (scene x424-534, y324-336). Its wings on the banks are left open, as the south one's.",
-      "pts": [[424, 324], [534, 324], [534, 343], [424, 343]]
+      "pts": [[424, 324], [534, 324], [534, 329], [424, 329]]
     },
     {
       "id": "knoll-cliff",
       "kind": "bank",
       "height": 0,
       "closed": true,
-      "why": "The brown cliff between the knoll by the river and the grass tongue below it, with its west corner over the flat stone, painted into the ground: from the knoll she stops at its lip, from the tongue and the meadow at its foot. The grass runs up onto the tongue between this line and tongue-bank.",
-      "pts": [[437, 736], [470, 706], [483, 676], [492, 684], [514, 684], [545, 654], [571, 638], [573, 694], [540, 708], [515, 694], [490, 688], [484, 737], [475, 733], [450, 733]]
+      "why": "The west corner of the brown cliff between the knoll by the river and the grass tongue below it, over the flat stone, painted into the ground: from the meadow, the knoll and the tongue she stops at its edge.",
+      "pts": [[437, 736], [470, 706], [483, 676], [490, 688], [484, 737], [475, 733], [450, 733]]
+    },
+    {
+      "id": "knoll-lip",
+      "kind": "bank",
+      "height": 0,
+      "why": "The lip of the same cliff along the knoll's grass: from the knoll she stops at it, and from the tongue she goes no further up the face than its foot. Its height is 0 and the ground below it stays open, since a jump over the stream from 11,16 comes down there.",
+      "pts": [[483, 676], [492, 684], [514, 684], [545, 654], [571, 638]]
     },
     {
       "id": "terr-slab-north",
@@ -1171,16 +1178,16 @@
     {
       "id": "bridge-wing-north-west",
       "kind": "parapet",
-      "height": 24,
+      "height": 0,
       "why": "The north parapet's west wing with its end on the sand (scene x385-424, y322-352): from the sand above a held key slides along it to the path, from the deck she stops at its foot.",
-      "pts": [[410, 304], [394, 351], [424, 343]]
+      "pts": [[410, 304], [394, 337], [424, 329]]
     },
     {
       "id": "bridge-wing-north-east",
       "kind": "parapet",
-      "height": 24,
+      "height": 0,
       "why": "The north parapet's east wing (scene x534-590, y322-364), as the west one.",
-      "pts": [[560, 304], [594, 356], [578, 354], [534, 343]]
+      "pts": [[560, 304], [594, 347], [578, 343], [534, 329]]
     },
     {
       "id": "bridge-end-south-west",

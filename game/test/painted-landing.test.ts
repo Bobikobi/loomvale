@@ -83,6 +83,8 @@ const FACING: readonly (readonly [Facing, number, number])[] = [['right', 1, 0],
 const INSIDE: readonly (readonly [x: number, y: number, line: string])[] = [
   // the bridge's south tile: its middle is in the drawn river since the water has an edge (24.12)
   [8, 12, 'water-1'],
+  // the west corner of the cliff under the knoll (27.12)
+  [8, 16, 'knoll-cliff'],
   [14, 8, 'house-85'],
   [15, 32, 'rock-603'],
   [22, 15, 'ruin-ring-pocket'],
@@ -241,7 +243,7 @@ const undrawn = (file: BlocksFile, found: readonly Refusal[]): string[] => {
 };
 
 describe('a jump from standing comes down on free ground', () => {
-  test('the tiles she can stand on whose middle lies inside a closed line are these nine', () => {
+  test('the tiles she can stand on whose middle lies inside a closed line are these ten', () => {
     const inside = blocked.flatMap(([x, y]) => { const line = ringOf(x, y); return line === undefined ? [] : [[x, y, line] as const]; });
     expect(inside.sort((a, b) => a[0] - b[0])).toEqual(INSIDE);
     // the rest lie on the feet of a fence, a wall or a heap: 32 tiles in all by the map's ground and props on 23.12
