@@ -2,7 +2,7 @@
 import { hashText } from '@game/kernel';
 import { AmbiencePlayer } from './ambience';
 import { BED_IDS, BedPlayer, Walls } from './beds';
-import { FireFile, FireSound } from './fire';
+import { FireFile, FireSound, ROOM_RUMBLE } from './fire';
 import { RainSound } from './rain';
 import { isPlop, PlopSound } from './plops';
 import { hissBuffers, RainHiss } from './rain-hiss';
@@ -255,7 +255,7 @@ function ensureGraph(): AudioGraph {
     plops: new PlopSound(audio, effects),
     recordings: new Recordings(audio),
     hiss: new RainHiss(audio, walls.steady, hissBuffers, 0.5),
-    hearth: new FireSound(audio, ambience, fireFile),
+    hearth: new FireSound(audio, ambience, fireFile, undefined, ROOM_RUMBLE),
     // the rain is heard in a house too, through its walls (the owner, 26.12), and gives way under a near blow of thunder
     rain: new RainSound(audio, nature.rainWay),
     walls,

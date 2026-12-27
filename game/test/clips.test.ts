@@ -292,6 +292,8 @@ describe('the packed kit', () => {
         expect(side.poseTravel).toBeCloseTo(rawTravel * found.fit * WALK_POSE_STRETCH, 6);
         expect(gaitPose(real, gait, HUMAN, 'left', 0, undefined, 1)!.poseTravel).toBeCloseTo(rawTravel * found.fit, 6);
         expect(found.poseTravel! * found.frames).toBeCloseTo(side.poseTravel! * side.frames, 2);
+        // a footstep is heard by the round of the poses as they are laid, the stretch in it
+        expect(side.cycle).toBeCloseTo(rawTravel * found.fit * WALK_POSE_STRETCH * side.frames, 5);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * 2.5)?.frame).toBe(2);
         expect(gaitPose(real, gait, HUMAN, FACING[view], found.poseTravel! * (found.frames + 0.5))?.frame).toBe(0);
       }
