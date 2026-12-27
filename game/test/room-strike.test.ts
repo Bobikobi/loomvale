@@ -41,14 +41,14 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
 
   const rgb = (tint: number): number[] => [16, 8, 0].map((n) => ((tint >> n) & 255) / 255);
   /** the mean of a place of the room's picture (art px, a box), as the night's shade and a stroke leave it; `pane`: the glass itself, under the same two */
-  const seen = (box: readonly number[], night: number, lift: number, pane = false, sun = 0): number => {
+  const channels = (box: readonly number[], night: number, lift: number, pane = false, sun = 0): number[] => {
     const s = strikeOf(lift, night);
     const { room, of } = build();
     room.window(look(sun, 0));
     room.strike(s);
     const [veil, lit] = [of('veil'), of('day')];
     const [sky, cold] = [rgb(veil.tint), rgb(lit.tint)];
-    let sum = 0;
+    const sum = [0, 0, 0];
     let n = 0;
     for (let y = box[1]!; y < box[1]! + box[3]!; y++) {
       for (let x = box[0]!; x < box[0]! + box[2]!; x++) {
@@ -59,12 +59,13 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
         const day = dx >= 0 && dy >= 0 && dx < d.daylight.frame[2] && dy < d.daylight.frame[3] ? colour(d.daylight.frame[0] + dx, d.daylight.frame[1] + dy) : [0, 0, 0];
         const own = colour(d.room[0] + x, d.room[1] + y);
         const at = own.map((v, c) => (pane ? 0.35 * (1 - veil.alpha) + sky[c]! * veil.alpha : v + day[c]! * cold[c]! * lit.alpha));
-        sum += mean(at.map((v, c) => Math.min(1, v * shade[c]! * (1 + gain[c]! * s.room))));
+        at.forEach((v, c) => { sum[c]! += Math.min(1, v * shade[c]! * (1 + gain[c]! * s.room)); });
         n++;
       }
     }
-    return sum / n;
+    return sum.map((v) => v / n);
   };
+  const seen = (...a: Parameters<typeof channels>): number => mean(channels(...a));
   const [wx, wy] = d.window.at;
   const [px, py, pw, ph] = d.window.panes[0]!;
   const panes = [wx + px, wy + py, pw, ph];
@@ -130,6 +131,19 @@ describe.each(Object.values(HOUSES).map((h) => [h.sheet, h] as const))('a strike
         expect(near(700, 0, frame, seed)).toBe(true);
         expect(near(1000, 0, frame, seed)).toBe(false);
         expect(near(2500, 0, frame, seed)).toBe(false);
+      }
+    }
+  });
+
+  test('the wood round the panes turns cold and not to sunlit gold: blue rises at least as much as red, by night and by day, and it stays under the panes', () => {
+    const [, , gw, gh] = d.window.glass;
+    const wood = { left: [wx - 8, wy, 6, gh], right: [wx + gw + 2, wy, 6, gh], sill: [wx - 4, wy + gh + 1, gw + 8, 4] };
+    for (const night of [0, 1]) {
+      const sky = mean(channels(panes, night, STRIKE_FULL, true));
+      for (const [name, box] of Object.entries(wood)) {
+        const [calm, lit] = [channels(box, night, 0), channels(box, night, STRIKE_FULL)];
+        expect(lit[2]! - calm[2]!, `${name} at night ${night}`).toBeGreaterThanOrEqual(lit[0]! - calm[0]!);
+        expect(mean(lit), name).toBeLessThan(sky);
       }
     }
   });

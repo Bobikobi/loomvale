@@ -34,7 +34,9 @@ export class StrikeWatch {
 
 export const STRIKE = {
   /** the light on the wall by the window at the brightest stroke, as a share of the day's, by channel: colder than any flame */
-  near: [0.36, 0.43, 0.52],
+  near: [0.3, 0.4, 0.52],
+  /** and on the wood round the window, which is brown and turns to sunlit gold under any light with much red in it: whole to `whole` units from the glass, gone at `gone` */
+  core: { light: [0.04, 0.26, 0.62], whole: 12, gone: 34 },
   /** what of it reaches the far end of the room, and how far from the window it falls to that, in room units */
   far: 0.05,
   reach: 62,
@@ -42,8 +44,8 @@ export const STRIKE = {
   day: 0.7,
   /** the sky in the panes, and what the strike leaves of the patch's own sunlit colour */
   sky: [0.9, 0.96, 1],
-  patch: [0.62, 0.92, 1],
-} as const satisfies Record<string, number | Share>;
+  patch: [0.2, 0.62, 1],
+} as const;
 
 /** Units of the room to a texel of the strike's picture: its light turns slowly, and the picture is drawn smooth, so a sixteenth of the points is enough and the room opens without waiting for it. */
 export const STRIKE_TEXEL = 4;
@@ -63,9 +65,13 @@ export function strikeOf(lift: number, night: number): RoomStrike {
 
 /** The strike's own light at a place of the room, by channel, for a window whose middle is at `from`. */
 export function strikeLight(from: { x: number; y: number }, x: number, y: number): [number, number, number] {
-  const t = Math.min(1, Math.hypot(x - from.x, (y - from.y) * 0.8) / STRIKE.reach);
+  const off = Math.hypot(x - from.x, (y - from.y) * 0.8);
+  const t = Math.min(1, off / STRIKE.reach);
   const near = STRIKE.far + (1 - STRIKE.far) * (1 - t * t * (3 - 2 * t));
-  return [STRIKE.near[0] * near, STRIKE.near[1] * near, STRIKE.near[2] * near];
+  const { light, whole, gone } = STRIKE.core;
+  const u = Math.min(1, Math.max(0, (off - whole) / (gone - whole)));
+  const core = 1 - u * u * (3 - 2 * u);
+  return [0, 1, 2].map((c) => (STRIKE.near[c]! + (light[c]! - STRIKE.near[c]!) * core) * near) as [number, number, number];
 }
 
 /** How much brighter it makes what stands there. By night (`lights`, the room's own) its light is beside what the night has left (room-shade.ts), so a place by the fire answers less than a dark one; by day no flame counts. Never more than twice as bright. */
