@@ -443,7 +443,7 @@ export function checkNodeTools(b: Bundle, origin: Record<string, string>): Issue
     if (tool === undefined) continue;
     const file = origin[id] ?? x.file;
     if (MINED_TOOLS.includes(tool)) {
-      err(file, 'reaction.then.appear.tool', `"${id}" makes a node appear that names ${a(tool)}, but an appearing node cannot say work: "mine", so it would train Foraging (kernel/src/state.ts nodeVerb): name a basket, an axe or a rod, or none (QUARRYING 2)`);
+      err(file, 'reaction.then.appear.tool', `"${id}" makes a node appear that names ${a(tool)}, but an appearing node cannot say work: "mine", so it would train Foraging (kernel/src/state.ts nodeVerb): name an axe or a rod, or none (QUARRYING 2)`);
     }
     if (!reachable(tool)) err(file, 'reaction.then.appear.tool', locked(id, tool));
   }

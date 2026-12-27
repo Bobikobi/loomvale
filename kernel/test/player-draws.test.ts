@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe('whose key draws what', () => {
-  test.each([1, 6])("a player at random, seed %i: under the player's key no sky, under the world's nothing else", (seed) => {
+  test.each([1, 2])("a player at random, seed %i: under the player's key no sky, under the world's nothing else", (seed) => {
     const own = play(b, seed, 1500).state.seed.join();
     const sky = (entity: string): boolean => entity.startsWith('weather@') || entity.startsWith('sky@');
     const world = drawn.filter((d) => sky(d.entity));
