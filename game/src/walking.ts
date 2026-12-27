@@ -192,6 +192,8 @@ export interface Disc {
   flat?: true;
   /** a foot of a wall no jump goes over (painted-blocks.ts `jump`) */
   high?: true;
+  /** the foot of a wall or a house painted into the ground picture: it stops a body and a jump, and nobody stands behind it, since no piece of it is drawn over her (`behindTrunk`) */
+  ground?: true;
   /** the piece's drawn foot, for a kit piece: what of her would show through it from behind (contact.ts `footRow`) */
   sill?: Sill;
 }
