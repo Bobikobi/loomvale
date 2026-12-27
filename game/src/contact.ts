@@ -211,12 +211,12 @@ export function feetBelowAnchor(bottom: number, anchorRow: number): number {
 /**
  * The disc row (the disc's own y, in the discs' units) of the trunk a body stands against from the north, or Infinity. The walk stops the box at the disc while the
  * drawn feet hang under the box, past the foot painted `reach` under the disc: by the feet alone she would be drawn over the whole tree she is behind. `halfW` is the
- * box's half width; a body `reach` or more north of the disc has its feet above the foot already. The water's edge (`flat`) hides nobody, and neither does a thing whose
+ * box's half width; a body `reach` or more north of the disc has its feet above the foot already. The water's edge (`flat`) and a wall painted into the ground (`ground`) hide nobody, and neither does a thing whose
  * row (`front`) her soles, `soles` under the body, are past: beside a foot she can be north of its circle with her soles before the thing.
  */
-export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; flat?: true }[], halfW: number, reach: number, soles: number): number {
+export function behindTrunk(x: number, y: number, discs: readonly { x: number; y: number; r: number; front?: number; flat?: true; ground?: true }[], halfW: number, reach: number, soles: number): number {
   let row = Infinity;
-  for (const d of discs) if (!d.flat && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r && !(d.front !== undefined && y + soles > d.front)) row = Math.min(row, d.y);
+  for (const d of discs) if (!d.flat && !d.ground && y < d.y && d.y - y < reach && Math.abs(x - d.x) < halfW + d.r && !(d.front !== undefined && y + soles > d.front)) row = Math.min(row, d.y);
   return row;
 }
 

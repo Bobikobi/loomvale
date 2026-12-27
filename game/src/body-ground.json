@@ -1,5 +1,5 @@
 {
-  "why": "Shut tiles of the valley's map (x, y) with bare ground drawn on them (DECISIONS 2026-12-27): her body walks there and the drawn feet and lines hold her (body-ground.ts). cut: the same, where a drawn wall runs through the tile with ground on both sides; the wall's line in valley-v1.blocks.json keeps the sides apart. An open tile named in cut has ground of two heights (the terraces' rim, the west meadow's bank). told: x, y and the open tile she comes to it from, where the tiles round it would say another; an open tile there (1,11, which no step of the map's leads to) is told as its neighbours and never as itself. wet: water tiles beside the bank that stay shut, because the drawn line there lets a sole more than 6 px into the water.",
+  "why": "Shut tiles of the valley's map (x, y) with bare ground drawn on them (DECISIONS 2026-12-27): her body walks there and the drawn feet and lines hold her (body-ground.ts). cut: the same, where a drawn wall runs through the tile with ground on both sides, or an open tile whose picture holds ground of two heights (36,11 to 36,14, 37,8, 38,15, and the west meadow's bank); the wall's line in valley-v1.blocks.json keeps the sides apart. told: x, y and the open tile she comes to it from, where the tiles round it would say another; an open tile there (1,11, which no step of the map's leads to) is told as its neighbours and never as itself. wet: water tiles beside the bank that stay shut, because the drawn line there lets a sole more than 6 px into the water.",
   "tiles": [
     [1, 10], [14, 11], [10, 12], [28, 13], [11, 14], [13, 15], [17, 18], [38, 18], [14, 20],
     [30, 20], [12, 21], [30, 22], [35, 22], [17, 23], [24, 24], [26, 24], [13, 29], [35, 29],
@@ -9,8 +9,8 @@
     [31, 22], [32, 22], [31, 23]
   ],
   "cut": [
-    [20, 14], [21, 15], [37, 8], [36, 11], [36, 12], [36, 13],
-    [1, 11], [2, 10], [3, 9], [4, 9], [5, 8], [6, 7], [7, 7], [3, 10], [6, 8]
+    [20, 14], [21, 15], [37, 8], [36, 11], [36, 12], [36, 13], [36, 14], [38, 15],
+    [1, 11], [2, 10], [2, 11], [3, 9], [3, 10], [4, 9], [5, 8], [6, 7], [6, 8], [7, 7]
   ],
   "told": [[36, 29, 35, 30], [31, 22, 30, 23], [31, 14, 31, 15], [1, 11, 2, 10]],
   "wet": [[11, 22], [8, 31], [9, 31]]
