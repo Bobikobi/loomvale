@@ -90,6 +90,13 @@ export function intoHouse(id: SoundId | null, tiles: number): 'dull' | 'same' | 
   return rule === 'shut' ? undefined : rule;
 }
 
+/** The row a caller of the land is chosen by: in a house only as far as it is heard there, so one that is not heard takes no other's turn. */
+export function rowInto(id: DistanceId, indoors: boolean): SoundRow {
+  const row: SoundRow = DISTANCES[id];
+  const rule = row.inside[0];
+  return !indoors || (rule !== 'near' && rule !== 'shut') ? row : { ...row, gone: rule === 'shut' ? 0 : Math.min(row.gone, HOUSE_NEAR) };
+}
+
 /** The row of each effect when its caller names none; null for one that is no sound of a place: the menu's, the purse's, a talk's. A new effect without a row does not compile. */
 export const ROW_OF: Readonly<Record<SfxId, DistanceId | null>> = {
   strike: 'work', crack: 'work', thud: 'work', dig: 'dig', pluck: 'body', step: 'body',

@@ -1,5 +1,5 @@
 import { seeded } from '../flicker';
-import { DISTANCES, intoHouse, type DistanceId, type SoundId } from './distance';
+import { intoHouse, rowInto, type DistanceId, type SoundId } from './distance';
 import { heardBy } from './heard';
 import { BIRD_ROW, HUSH_FADE, NightHush, OWL_CALLS, RETURN_FADE, STRIKE_DISTANCE, birdSchedule, frogLevel, insectLevel, leafLevel, owlAt } from './nature-schedule';
 import type { Bird, NatureFrame, Spot, ThunderStrike } from './nature-schedule';
@@ -36,6 +36,7 @@ interface PlayingVoice {
   source: AudioBufferSourceNode;
   gain: GainNode;
   pan: StereoPannerNode;
+  tone?: BiquadFilterNode;
 }
 
 const MADE: readonly string[] = ['owl', 'frog'] satisfies NatureVoice[];
@@ -168,7 +169,7 @@ export class NaturePlayer {
     else {
       for (const kind of BIRDS) this.recordings?.voice(kind)?.near();
       // the songbird's row carries every one of them far enough to be chosen; a kind is then heard by its own
-      for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: DISTANCES.songbird, ...bird })) {
+      for (const { tree, kind } of this.birds.look({ trees, at, seed, tick, seconds, row: rowInto('songbird', this.sheltered), ...bird })) {
         const voice = BIRDS[Math.floor(kind * BIRDS.length)]!;
         this.callFrom(tree, voice, BIRD_ROW[voice], bird.level, frame, this.outdoors);
       }
@@ -177,7 +178,7 @@ export class NaturePlayer {
     if (!owlAt(frame.minute, frame.sunrise)) this.owls.reset();
     else {
       this.recordings?.voice('owl')?.near();
-      for (const { tree } of this.owls.look({ trees, at, seed, tick, seconds, row: DISTANCES.owl, ...OWL_CALLS })) {
+      for (const { tree } of this.owls.look({ trees, at, seed, tick, seconds, row: rowInto('owl', this.sheltered), ...OWL_CALLS })) {
         if (!this.hushed.wolf) this.callFrom(tree, 'owl', 'owl', OWL_CALLS.level, frame, this.owlVoice);
       }
     }
@@ -275,7 +276,7 @@ export class NaturePlayer {
       gain.disconnect();
       pan.disconnect();
     };
-    return { source, gain, pan };
+    return { source, gain, pan, tone };
   }
 
   /** The recording of a voice where it has one; the owl and the frogs are made by code until their file has come, and any other is silent. */
@@ -287,11 +288,21 @@ export class NaturePlayer {
       return;
     }
     if (!isMade(voice)) return;
-    const nodes = this.makeVoice(voice, destination, highs);
+    // its filter stands open when nothing dulls it yet: she may step into a house while it sounds
+    const open = this.context.sampleRate / 2;
+    const nodes = this.makeVoice(voice, destination, highs ?? open);
     nodes.gain.gain.value = level;
     nodes.pan.pan.value = pan;
     nodes.source.playbackRate.value = rate;
     nodes.source.start();
+    this.followed({
+      until: this.context.currentTime + nodes.source.buffer!.length / this.context.sampleRate / rate,
+      move: (now) => {
+        this.glide(nodes.gain.gain, now.level);
+        this.glide(nodes.pan.pan, now.pan);
+        if (nodes.tone) this.glide(nodes.tone.frequency, now.highs ?? open);
+      },
+    }, hears);
   }
 
   private loop(voice: 'insects' | 'leaves', level: number, pan: number): void {

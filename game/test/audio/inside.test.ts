@@ -7,6 +7,8 @@ import { heardBy } from '../../src/audio/heard';
 import { NaturePlayer } from '../../src/audio/nature-player';
 import { type NatureFrame, SUNRISE } from '../../src/audio/nature-schedule';
 import type { Recordings } from '../../src/audio/recorded';
+import { WildCalls } from '../../src/audio/wild-calls';
+import { seeded } from '../../src/flicker';
 import { doorTileOf } from '../../src/room-doors';
 import { loadBundle } from '../../../tools/test/helpers/world';
 
@@ -43,12 +45,13 @@ test('what lasts takes the way its row says: through the walls, shut out, or non
 });
 
 /** What is told of the calls of one songbird, in a tree so many tiles from her, in twenty minutes of a morning: every level and highs. */
-function bird(tiles: number, sheltered: (i: number) => boolean) {
+function bird(tiles: number, sheltered: (i: number) => boolean, others: { x: number; y: number }[] = []) {
   const told: { i: number; level: number; highs?: number; pan: number }[] = [];
   const param = () => ({ value: 0, setTargetAtTime() {} });
   const node = () => ({ gain: param(), pan: param(), frequency: param(), connect: (to: unknown) => to, disconnect() {} });
   const context = { currentTime: 0, sampleRate: 48_000, createGain: node, createStereoPanner: node, createBiquadFilter: node };
   let i = 0;
+  const woods = [{ x: 20, y: 10 }, ...others];
   const recordings = {
     voice: () => ({
       near() {},
@@ -62,7 +65,7 @@ function bird(tiles: number, sheltered: (i: number) => boolean) {
   const nowhere = { distance: Infinity, pan: 0 };
   for (; i < 4_800; i += 1) {
     context.currentTime = i / 4;
-    const frame: NatureFrame = { seed: 7, tick: i * 250, minute: SUNRISE + 30, sunrise: SUNRISE, cover: 0, meadow: nowhere, water: nowhere, grove: nowhere, trees: [{ x: 20, y: 10 }], at: [20.5 - tiles, 10.5], hunter: Infinity };
+    const frame: NatureFrame = { seed: 7, tick: i * 250, minute: SUNRISE + 30, sunrise: SUNRISE, cover: 0, meadow: nowhere, water: nowhere, grove: nowhere, trees: woods, at: [20.5 - tiles, 10.5], hunter: Infinity };
     player.update(frame, 0, 0, sheltered(i));
   }
   return told;
@@ -81,6 +84,29 @@ test('a songbird on the roof is heard in the house, dull and from its side; one 
   expect(bird(HOUSE_NEAR + 2, () => true)).toEqual([]);
 });
 
+test('far birds that are not heard in the house take no turn from the one on its roof', () => {
+  // each in a ground of its own, 7 to 13 tiles from her at (17.5, 10.5)
+  const far = [{ x: 26, y: 10 }, { x: 10, y: 10 }, { x: 17, y: 22 }, { x: 5, y: 14 }, { x: 26, y: 14 }];
+  // she comes in after the far ones have taken every place
+  const inside = (i: number) => i >= 400;
+  const roof = bird(3, inside, far).filter(({ i }) => i > 420);
+  expect(roof.length).toBeGreaterThan(0);
+  for (const { level } of roof) expect(level).toBeGreaterThan(0);
+});
+
+test('a far animal takes no turn from the one at the wall', () => {
+  const at = [20, 20] as const;
+  const animal = (dx: number) => ({ kind: 'core/sparrow', at: [20 + dx, 20] as const });
+  const calls = new WildCalls(seeded(3));
+  let heard = 0;
+  for (let i = 0; i < 2_400; i += 1) for (const { tiles } of calls.look({ now: i / 4, hour: 12, at, near: [animal(3), animal(6), animal(7), animal(-8)], fled: [], wolf: false, indoors: true })) {
+    expect(tiles).toBe(3);
+    heard += 1;
+  }
+  // every call of its kind is its own: at most 25 s between two
+  expect(heard).toBeGreaterThanOrEqual(23);
+});
+
 test('a call under way goes dull as she steps in, and a far one falls silent', () => {
   const steps = (i: number) => i % 8 >= 4;
   for (const [tiles, inside] of [[3, INDOOR_SHARE], [HOUSE_NEAR + 2, 0]] as const) {
@@ -92,7 +118,7 @@ test('a call under way goes dull as she steps in, and a far one falls silent', (
   }
 });
 
-test('the roof and the walls of every house with a room lie within reach of its doorstep', () => {
+test('the roof and the walls of every home lie within reach of its doorstep', () => {
   const b = loadBundle();
   let houses = 0;
   for (const [id, npc] of Object.entries(b.npcs)) {
