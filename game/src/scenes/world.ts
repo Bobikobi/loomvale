@@ -3965,8 +3965,8 @@ export class WorldScene extends Phaser.Scene {
     else this.showPlayer(k, Math.min(frames - 1, frame ?? (frames >= 3 ? 1 : 0)), flip);
   }
 
-  /** The painted rest sheet once its texture is ready. */
-  private restStand(s: GameSession): ReturnType<typeof restSheet> {
+  /** The painted rest sheet once its texture is ready (painted.ts asks it for the body the see-through window looks for). */
+  restStand(s: GameSession): ReturnType<typeof restSheet> {
     if (!app.painted) return undefined;
     return restSheet(this.b, s.state, s.facing, window.location.search, (key) => this.textures.exists(key));
   }

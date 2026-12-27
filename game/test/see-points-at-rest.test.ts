@@ -1,8 +1,9 @@
 /**
- * The see-through window's points are read from the figure's standing pose. The walking sheet's first pose is a stride: its head lies beside the one shown standing, so a crown over the whole face covered
- * half of the points and the window stayed shut. Here the scene's own `figScale` reads a sheet of three poses, the head on the left in the strides and in the middle in the last one, where a stride sheet stands.
+ * The see-through window looks for the body on the screen. Its points came from the race's own walk sheet: another drawing than the one shown, on one leg in its first pose, its head beside the shown one,
+ * so a crown over the whole face covered half of the points and the window stayed shut. The scene's own `readBody` takes them from the drawing the figure stands in the way it faces, whatever it does there.
  */
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { app } from '../src/app';
 import { PaintedMount } from '../src/painted';
 
 // painted.ts extends Phaser classes at load; none of them runs here
@@ -10,36 +11,65 @@ vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
-afterEach(() => vi.unstubAllGlobals());
 
 const SIZE = 30;
-const FRAMES = 3;
+/** Where the body, 6 px wide, starts in each frame of a sheet. */
+const SHEETS: Record<string, number[]> = { walk: [0, 0, 18], front: [12, 0], left: [6, 0], chop: [24, 24] };
+const sprites = { walk: { frames: 3, stride: { travel: 1 } }, front: { frames: 2 }, left: { frames: 2 }, chop: { frames: 2 } };
+let reads = 0;
 
-/** The points `figScale` reads from the sheet, as [across, up]. */
-function pointsOf(info: object): [number, number][] {
-  const w = SIZE * FRAMES;
-  const data = new Uint8ClampedArray(w * SIZE * 4);
-  for (let f = 0; f < FRAMES; f++) {
-    const left = f === FRAMES - 1 ? 12 : 0;
-    for (let y = 0; y < SIZE; y++) for (let x = left; x < left + 6; x++) data[(y * w + f * SIZE + x) * 4 + 3] = 255;
-  }
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage: () => undefined, getImageData: () => ({ data }) }) }) });
-  const frame = (f: number) => ({ cutX: f * SIZE, cutY: 0, cutWidth: SIZE, cutHeight: SIZE });
-  const texture = { key: 'walk', getFrameNames: () => ['0', '1', '2'], getSourceImage: () => ({ width: w, height: SIZE }), get: (n: string | number) => frame(Number(n)) };
-  const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
-    figK: 0, figPts: [] as [number, number][], bundle: { races: {}, sprites: { walk: info } }, session: undefined, world: { textures: { exists: () => false } },
-  }) as unknown as { figPts: [number, number][]; figScale(p: unknown): number };
-  self.figScale({ texture });
-  return self.figPts;
+beforeEach(() => {
+  reads = 0;
+  (app as { bundle?: unknown }).bundle = { sprites };
+  vi.stubGlobal('document', {
+    createElement: () => {
+      let from = 0;
+      return {
+        getContext: () => ({
+          drawImage: (key: string, x: number) => { from = SHEETS[key]![x / SIZE]!; },
+          getImageData: () => {
+            reads++;
+            const data = new Uint8ClampedArray(SIZE * SIZE * 4);
+            for (let y = 0; y < SIZE; y++) for (let x = from; x < from + 6; x++) data[(y * SIZE + x) * 4 + 3] = 255;
+            return { data };
+          },
+        }),
+      };
+    },
+  });
+});
+afterEach(() => { vi.unstubAllGlobals(); delete (app as { bundle?: unknown }).bundle; });
+
+const texture = (key: string) => ({ key, getSourceImage: () => key, get: (n: number) => ({ cutX: n * SIZE, cutY: 0, cutWidth: SIZE, cutHeight: SIZE }) });
+
+/** A scene whose figure faces `session.facing`; `stands` are the drawings it stands in. */
+function scene(stands: Record<string, string>) {
+  const session = { facing: 'down', state: { player: { race: 'r' } } };
+  const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
+    figPts: [], figTop: 0, shareOf: { key: '', k: 1 }, bodies: new Map(), bodyFor: { sheet: '', facing: '' }, bundle: { races: { r: { sprite: 'walk' } }, sprites }, session,
+    world: { textures: { exists: (k: string) => k in SHEETS, get: texture }, restStand: () => (stands[session.facing] ? { key: stands[session.facing] } : undefined) },
+  }) as unknown as { figPts: [number, number][]; readBody(p: unknown): void };
+  /** the middle of the points across, sheet px from the frame's middle, while `playing` is on the screen */
+  const middle = (playing: string): number => {
+    mount.readBody({ texture: texture(playing) });
+    const across = mount.figPts.map(([x]) => x);
+    return Math.sign(Math.round((Math.min(...across) + Math.max(...across)) * 10)) || 0;
+  };
+  return { session, middle };
 }
 
-test('a stride sheet gives the points of its last pose, the one the figure stands in', () => {
-  const across = pointsOf({ frames: FRAMES, stride: { travel: 1 } }).map(([x]) => x);
-  expect(across.length).toBeGreaterThan(0);
-  // the standing head is in the frame's middle: as far to the left as to the right
-  expect(Math.min(...across) + Math.max(...across)).toBeCloseTo(0);
+test('the points are those of the drawing the figure stands in, the way it faces, and each drawing is read once', () => {
+  const { session, middle } = scene({ down: 'front', left: 'left' });
+  expect(middle('front')).toBe(0);
+  // at work the body is still looked for where it stands
+  expect(middle('chop')).toBe(0);
+  session.facing = 'left';
+  expect(middle('left')).toBe(-1);
+  session.facing = 'down';
+  expect(middle('front')).toBe(0);
+  expect(reads).toBe(2);
 });
 
-test('a sheet with no stride gives the points of its first pose', () => {
-  expect(pointsOf({ frames: FRAMES }).every(([x]) => x < 0)).toBe(true);
+test('a look without a drawing of its own to stand in gives the pose its walk sheet rests in, the last of a stride', () => {
+  expect(scene({}).middle('walk')).toBe(1);
 });
