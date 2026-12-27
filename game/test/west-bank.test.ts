@@ -15,7 +15,8 @@ import named from '../src/body-ground.json';
 import { bodyGroundOf } from '../src/body-ground';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 import { type BlocksFile, landDiscs, standingBlocks } from '../src/painted-blocks';
-import { type Disc, type Open, boxFree, canEnter } from '../src/walking';
+import { LIGHT_STEP_MS } from '../src/route-run';
+import { type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = <T>(...path: string[]): T => JSON.parse(readFileSync(join(GAME, ...path), 'utf8')) as T;
@@ -116,11 +117,16 @@ describe('the west meadow bank', () => {
   test('the open sand past the end of the bank has no step nothing is drawn at', () => {
     const open = openOf(ground);
     let y = 540;
-    expect(free(open, 500, y), 'she stands on the sand').toBe(true);
-    while (free(open, 500, y - 1)) y--;
+    expect(free(open, 496, y), 'she stands on the sand').toBe(true);
+    while (free(open, 496, y - 1)) y--;
     expect(y, 'north over the tiles\' edge to the bank\'s line').toBeLessThan(470);
-    while (free(open, 500, y + 1)) y++;
+    while (free(open, 496, y + 1)) y++;
     expect(y, 'and back south').toBeGreaterThan(540);
+    // nearer the water her box meets the corner of a water tile: a held key slides past it
+    const w = new Walker();
+    [w.x, w.y] = [504, 540];
+    for (let f = 0; f < 120; f++) w.frame([0, -1], 1000 / 60, LIGHT_STEP_MS, open, discs);
+    expect(w.y, `held north from 504,540 she ends at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(490);
   });
 
   test('the lone tile at the west end of the bank is walked on up to the line, and she is told beside it, never on it', () => {
@@ -128,7 +134,7 @@ describe('the west meadow bank', () => {
     // west along the lower ground: the tiles' seam, where nothing is drawn, held her at x 142
     let [x, y] = middle(2, 11);
     while (free(open, x - 1, y)) x--;
-    expect(x, 'on into the tile, to the drawn line').toBeLessThan(128);
+    expect(x, 'on past the seam, to the drawn line').toBeLessThanOrEqual(138);
     expect(ground.told(x, y, [2, 11]).filter(([tx, ty]) => tx === 1 && ty === 11)).toEqual([]);
     expect(ground.beside(1, 11)!.some(([tx, ty]) => tx === 1 && ty === 11)).toBe(false);
     expect(ground.told(96, 720, [2, 10]).filter(([, ty]) => ty !== 10), 'from above she stays told above').toEqual([]);

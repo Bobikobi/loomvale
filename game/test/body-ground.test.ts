@@ -53,10 +53,15 @@ describe('the ground her body walks on that the map calls shut', () => {
     }
   });
 
-  test('a row of told is a tile named or water, not one a wall cuts, and the tile she comes from is open and at most two away', () => {
+  test('a row of told is a tile named or water, not one a wall cuts, or an open cut tile no step leads to; the tile she comes from is open and at most two away', () => {
+    const rule = stepRuleFor(b);
     for (const [x, y, tx, ty] of toldBy as [number, number, number, number][]) {
-      expect(named.tiles.some(([nx, ny]) => nx === x && ny === y) || isGap(b, x, y), `${x},${y} is on no list`).toBe(true);
-      expect(isCut(x, y), `${x},${y} is cut and has both its sides`).toBe(false);
+      if (isCut(x, y) && walkable(x, y, down.player)) {
+        expect([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => walkable(x + dx!, y + dy!, down.player) && rule(x + dx!, y + dy!, x, y)), `${x},${y}: a step leads to it`).toEqual([]);
+      } else {
+        expect(named.tiles.some(([nx, ny]) => nx === x && ny === y) || isGap(b, x, y), `${x},${y} is on no list`).toBe(true);
+        expect(isCut(x, y), `${x},${y} is cut and has both its sides`).toBe(false);
+      }
       expect(walkable(tx, ty, down.player), `${x},${y}: ${tx},${ty} is open`).toBe(true);
       expect(Math.max(Math.abs(tx - x), Math.abs(ty - y)), `${x},${y} from ${tx},${ty}`).toBeLessThanOrEqual(2);
     }
