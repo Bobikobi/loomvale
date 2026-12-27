@@ -37,7 +37,7 @@ export const PLAY = playDoor();
 export const NAV: readonly { label: string; href: string; section?: Section }[] = [
   { label: 'Play', href: PLAY },
   { label: 'Leaderboard', href: '/hub/boards/', section: 'boards' },
-  { label: 'Developers', href: '/hub/', section: 'developers' },
+  { label: 'Developers', href: '/developers/', section: 'developers' },
   { label: 'Guide', href: '/docs/', section: 'docs' },
   { label: 'GitHub', href: REPO },
 ];
@@ -45,7 +45,7 @@ export const NAV: readonly { label: string; href: string; section?: Section }[] 
 /** The footer's columns: where to play, how to build, where the community meets. */
 export const FOOT_COLS: readonly { title: string; links: readonly { label: string; href: string }[] }[] = [
   { title: 'Play', links: [ { label: 'Classic, in your browser', href: PLAY }, { label: 'Leaderboard', href: '/hub/boards/' }, { label: 'Guide', href: '/docs/' } ] },
-  { title: 'Build', links: [ { label: 'Developer area', href: '/hub/' }, { label: 'API and schemas', href: '/api/' }, { label: 'llms.txt', href: '/llms.txt' } ] },
+  { title: 'Build', links: [ { label: 'Developer area', href: '/developers/' }, { label: 'API and schemas', href: '/api/' }, { label: 'llms.txt', href: '/llms.txt' } ] },
   { title: 'Community', links: [ { label: 'GitHub', href: REPO }, { label: 'Rules', href: '/hub/rules/' }, { label: 'Licence', href: repoFile('LICENSE') }, { label: 'Privacy', href: '/privacy/' }, { label: 'Terms', href: '/terms/' } ] },
 ];
 

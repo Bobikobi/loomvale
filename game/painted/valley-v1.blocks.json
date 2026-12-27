@@ -640,7 +640,7 @@
       "r": 5,
       "closed": true,
       "why": "The ring of stones round the column (piece 237, scene x1311-1413, y667-744), shut all round: its north wall is two courses high and nothing leads through it. On the south side the line lies so that her soles stop at the drawn front of the low stones.",
-      "pts": [[1318, 700], [1327, 692], [1337, 683], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
+      "pts": [[1318, 700], [1327, 692], [1337, 683], [1347, 672], [1360, 681], [1397, 682], [1405, 693], [1408, 702], [1402, 709], [1392, 715], [1378, 720], [1370, 720], [1342, 718], [1328, 711]]
     },
     {
       "id": "ruin-post-nook",
@@ -848,6 +848,198 @@
       "pts": [[646, 516], [666, 532], [648, 532], [646, 516]]
     },
     {
+      "id": "ruin-stub-east",
+      "kind": "ruin wall",
+      "height": 18,
+      "closed": true,
+      "r": 3,
+      "why": "The broken wall and its fallen blocks east of the hall, painted into the ground (scene x1775-1826, y828-858).",
+      "pts": [[1779, 842], [1788, 832], [1803, 825], [1822, 825], [1822, 834], [1804, 838], [1796, 846], [1782, 846]]
+    },
+    {
+      "id": "ruin-north-break",
+      "kind": "ruin wall",
+      "height": 18,
+      "why": "The fallen end of the south ruin's north wall, from its last slab to the beams of the corner (scene x1664-1728, y1370-1425).",
+      "pts": [[1664, 1402], [1682, 1396], [1690, 1382], [1704, 1386], [1716, 1400], [1728, 1412]]
+    },
+    {
+      "id": "ruin-fall-mid",
+      "kind": "heap",
+      "height": 16,
+      "why": "The fallen stones east of ruin-heap-c, painted into the ground (scene x1296-1356, y612-640).",
+      "pts": [[1294, 612], [1300, 627], [1312, 627], [1322, 618], [1342, 618], [1354, 616]]
+    },
+    {
+      "id": "ruin-stones-west",
+      "kind": "heap",
+      "height": 12,
+      "why": "The two stones west of the broken arch, painted into the ground (scene x1391-1408, y555-575).",
+      "pts": [[1395, 561], [1404, 561]]
+    },
+    {
+      "id": "boulder-fall-south",
+      "kind": "rock",
+      "height": 16,
+      "why": "The boulder south of the rock fall, painted into the ground (scene x1137-1151, y1721-1738).",
+      "pts": [[1141, 1727], [1147, 1727]]
+    },
+    {
+      "id": "moor-wall-one",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The moor wall of 37,21 37,22 with its foot stones, painted into the ground (scene x2302-2374, top y1003, foot y1035).",
+      "pts": [[2306, 980], [2308, 994], [2318, 1002], [2368, 1002], [2376, 1012], [2386, 1020], [2400, 1024], [2482, 1024]]
+    },
+    {
+      "id": "moor-fall",
+      "kind": "heap",
+      "height": 20,
+      "why": "The foot of the moor wall of 37,21, the boulders piled against it and the fallen stones laid from them to the head of the next wall (scene x2300-2390, y1025-1086): they shut the strip behind them.",
+      "pts": [[2306, 994], [2308, 1012], [2322, 1022], [2348, 1021], [2349, 1046], [2343, 1060], [2322, 1064], [2311, 1066], [2300, 1072]]
+    },
+    {
+      "id": "moor-wall-two",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The west face of the second moor wall down to where it meets the next one, painted into the ground (scene x2232-2310, foot y1055-1112).",
+      "pts": [[2234, 1030], [2236, 1044], [2262, 1064], [2279, 1072], [2281, 1086], [2292, 1097], [2300, 1106], [2300, 1122]]
+    },
+    {
+      "id": "moor-wall-two-top",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The upper side of the same wall where it turns (scene x2288-2308, y1050-1085).",
+      "pts": [[2269, 1056], [2290, 1058], [2292, 1070], [2302, 1078]]
+    },
+    {
+      "id": "moor-wall-mid",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The moor wall from the stone at its head down to the path and along it, painted into the ground (scene x2168-2250, y1105-1262).",
+      "pts": [[2194, 1083], [2182, 1094], [2173, 1104], [2173, 1126], [2156, 1135], [2160, 1149], [2172, 1160], [2184, 1180], [2198, 1190], [2199, 1236], [2222, 1242], [2241, 1243]]
+    },
+    {
+      "id": "moor-wall-join",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The moor wall between the ends of moor-wall-north and moor-wall-two, painted into the ground (scene x2262-2300, y1112-1160).",
+      "pts": [[2262, 1121], [2300, 1121]]
+    },
+    {
+      "id": "moor-wall-south",
+      "kind": "terrace wall",
+      "height": 24,
+      "ground": true,
+      "why": "The lower moor wall behind the pines, down its bend and along its foot as far as she comes, painted into the ground (scene x2350-2440, y1270-1355).",
+      "pts": [[2350, 1262], [2362, 1266], [2364, 1286], [2370, 1306], [2384, 1316], [2394, 1338], [2402, 1342], [2434, 1342]]
+    },
+    {
+      "id": "terr-fall",
+      "kind": "heap",
+      "height": 16,
+      "why": "The fallen stones laid across the strip between two terrace walls (scene x2226-2260, y1500-1520): the walls leave 25 px there.",
+      "pts": [[2238, 1476], [2236, 1490], [2230, 1501], [2231, 1512], [2236, 1526]]
+    },
+    {
+      "id": "terr-low-east",
+      "kind": "terrace wall",
+      "height": 28,
+      "ground": true,
+      "r": 6,
+      "why": "The lower terrace wall past its break, down to the row of stones at its south end, painted into the ground (scene x2245-2405, y1526-1700).",
+      "pts": [[2250, 1526], [2252, 1544], [2250, 1558], [2264, 1570], [2285, 1586], [2305, 1596], [2370, 1598], [2382, 1618], [2388, 1630], [2388, 1672], [2394, 1686], [2408, 1688], [2424, 1702], [2434, 1706]]
+    },
+    {
+      "id": "terr-mid-east",
+      "kind": "terrace wall",
+      "height": 28,
+      "ground": true,
+      "why": "The middle terrace wall past terr-mid, down to its break, and the fallen stones between it and the wall above, painted into the ground (scene x2278-2325, y1440-1515).",
+      "pts": [[2281, 1476], [2296, 1489], [2304, 1482], [2306, 1470], [2298, 1463], [2289, 1458], [2288, 1450], [2300, 1443]]
+    },
+    {
+      "id": "terr-rim",
+      "kind": "terrace wall",
+      "height": 6,
+      "ground": true,
+      "r": 7,
+      "why": "The rim of the terraces toward the heather, from the front wall up to its bend, painted into the ground (scene x2250-2262, y400-560).",
+      "pts": [[2260, 567], [2256, 545], [2255, 480], [2253, 396]]
+    },
+    {
+      "id": "terr-rim-bend",
+      "kind": "terrace wall",
+      "height": 6,
+      "ground": true,
+      "r": 5,
+      "why": "The bend of the same rim, up to the west wall (scene x2255-2292, y345-400).",
+      "pts": [[2253, 396], [2257, 385], [2267, 370], [2279, 358], [2288, 342]]
+    },
+    {
+      "id": "terr-rim-top",
+      "kind": "terrace wall",
+      "height": 6,
+      "ground": true,
+      "r": 7,
+      "why": "The foot of the terraces' west wall and the rim above it toward the wood, up to the painting edge, painted into the ground (scene x2288-2434, y130-340).",
+      "pts": [[2288, 342], [2288, 222], [2294, 210], [2306, 194], [2318, 180], [2328, 170], [2340, 162], [2350, 153], [2366, 145], [2434, 121]]
+    },
+    {
+      "id": "hut-walls",
+      "kind": "hut",
+      "height": 60,
+      "ground": true,
+      "why": "The upper hut, painted into the ground: its roof from behind, its walls from the front (scene x1957-2060, y545-625).",
+      "pts": [[1946, 556], [1960, 546], [2026, 546], [2054, 570], [2048, 598], [2038, 606], [1998, 611], [1984, 606], [1960, 590], [1950, 572]]
+    },
+    {
+      "id": "yard-hut-walls",
+      "kind": "hut",
+      "height": 60,
+      "ground": true,
+      "r": 6,
+      "why": "The hut in the yard with its barrel and table, from one end of yard-fence to the other, painted into the ground: its roof from behind, its walls from the front (scene x1915-2060, y990-1142).",
+      "pts": [[1915, 1103], [1916, 1085], [1922, 1062], [1934, 1060], [1946, 1032], [1978, 1004], [2010, 994], [2030, 1018], [2056, 1046], [2050, 1085], [2040, 1092], [2012, 1097], [2010, 1112], [2000, 1118], [1993, 1141]]
+    },
+    {
+      "id": "yard-rock-back",
+      "kind": "rock",
+      "height": 27,
+      "why": "The upper side of rock-430, up to the yard fence (scene x1927-1995, y1147-1180).",
+      "pts": [[1952, 1176], [1934, 1166], [1946, 1146], [1962, 1140], [1978, 1146], [1991, 1160], [1991, 1177]]
+    },
+    {
+      "id": "west-hut-walls",
+      "kind": "hut",
+      "height": 60,
+      "ground": true,
+      "r": 6,
+      "why": "The hut by the lake with its table and fence, painted into the ground: its roof from behind, its walls from the front (scene x68-170, y910-1025).",
+      "pts": [[136, 912], [166, 952], [164, 984], [152, 992], [138, 996], [134, 1008], [116, 1010], [112, 1022], [94, 1010], [70, 992]]
+    },
+    {
+      "id": "west-hut-stones",
+      "kind": "rock",
+      "height": 14,
+      "closed": true,
+      "r": 3,
+      "why": "The stones before the hut by the lake, painted into the ground (scene x78-105, y1030-1050).",
+      "pts": [[82, 1030], [90, 1017], [102, 1030], [98, 1036], [84, 1036]]
+    },
+    {
+      "id": "west-hut-lamp",
+      "kind": "post",
+      "height": 55,
+      "why": "The lamp post of the hut by the lake, painted into the ground (scene x176-189, y985-1030).",
+      "pts": [[180, 1016], [186, 1016]]
+    },
+    {
       "id": "rock-235",
       "kind": "rock",
       "height": 30,
@@ -944,6 +1136,225 @@
       "height": 24,
       "why": "The river bridge's north parapet along the water (scene x424-534, y324-336). Its wings on the banks are left open, as the south one's.",
       "pts": [[424, 324], [534, 324], [532, 336], [426, 336]]
+    },
+    {
+      "id": "town-wall-west",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "front": 226,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
+      "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
+    },
+    {
+      "id": "town-wall-west-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 7.5,
+      "jump": false,
+      "why": "The outer half of the town wall's upright west side (drawn x746-757, y0-178): from the meadow her soles stand beside the stones, and the wall does not cover her.",
+      "pts": [[746.75, 2], [746.75, 166]]
+    },
+    {
+      "id": "town-notice-board",
+      "kind": "sign",
+      "height": 30,
+      "r": 6,
+      "why": "The notice board by it, piece 30 (scene x857-886, y68-99).",
+      "pts": [[863, 79], [880, 79]]
+    },
+    {
+      "id": "town-maru-house",
+      "kind": "house",
+      "height": 80,
+      "r": 8,
+      "why": "Maru's house, piece 24 (scene x771-852, y1-94): the walls' foot and both sides, up to the picture's top.",
+      "pts": [[783, 22], [783, 72], [840, 72], [840, 22]]
+    },
+    {
+      "id": "town-wall-mid",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the west stair to the arch's stair (scene x1099-1388, y265-331), its end posts with it.",
+      "pts": [[1107, 262], [1107, 310], [1134, 312], [1161, 301], [1188, 295], [1215, 285], [1247, 286], [1315, 286], [1378, 296], [1378, 258]]
+    },
+    {
+      "id": "town-wall-east",
+      "kind": "town wall",
+      "height": 35,
+      "r": 6,
+      "jump": false,
+      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the arch's stair to the corner and up the east side to the picture's top (scene x1468-1690, y0-322), its end post with it.",
+      "pts": [[1475, 258], [1475, 293], [1574, 289], [1600, 275], [1664, 208], [1675, 186], [1675, 142], [1681, 126], [1681, 2]]
+    },
+    {
+      "id": "town-wall-east-side",
+      "kind": "town wall",
+      "height": 35,
+      "r": 7.5,
+      "jump": false,
+      "why": "The outer half of the town wall's upright east side (drawn x1675-1691, y2-205): from outside her soles stand beside the stones, and the wall does not cover her.",
+      "pts": [[1689.25, 2], [1689.25, 108], [1687, 114], [1687, 190]]
+    },
+    {
+      "id": "town-fruit-stall",
+      "kind": "house",
+      "height": 44,
+      "r": 8,
+      "why": "The fruit stall and its crate, piece 32 (scene x905-990, y37-100), with the ground behind it: a pocket nobody needs.",
+      "pts": [[915, 22], [915, 78], [980, 78], [980, 22]]
+    },
+    {
+      "id": "town-lamp-11",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 11 (scene x997-1015, foot y73).",
+      "pts": [[1005, 56], [1007, 56]]
+    },
+    {
+      "id": "town-lamp-12",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 12 (scene x1092-1107, foot y73).",
+      "pts": [[1098, 56], [1100, 56]]
+    },
+    {
+      "id": "town-shop",
+      "kind": "house",
+      "height": 80,
+      "r": 8,
+      "why": "Pell's shop and the shed with its stair at the side, pieces 18 and 33 (scene x1113-1251, y1-100): up to the door she walks in by.",
+      "pts": [[1123, 22], [1123, 68], [1206, 68], [1214, 76], [1222, 68], [1237, 54], [1237, 22]]
+    },
+    {
+      "id": "town-lamp-8",
+      "kind": "post",
+      "height": 60,
+      "why": "Lamp with the hanging sign, piece 8 (scene x1293-1329, foot 1321,64).",
+      "pts": [[1320, 47], [1322, 47]]
+    },
+    {
+      "id": "town-board-29",
+      "kind": "sign",
+      "height": 24,
+      "r": 6,
+      "why": "The small board by the cloth stall, piece 29 (scene x1314-1333, y73-98).",
+      "pts": [[1320, 79], [1327, 79]]
+    },
+    {
+      "id": "town-cloth-stall",
+      "kind": "house",
+      "height": 50,
+      "closed": true,
+      "r": 8,
+      "why": "The striped stall, piece 31 (scene x1330-1387, y43-99), up to the long house right behind it.",
+      "pts": [[1342, 52], [1342, 76], [1377, 76], [1377, 52]]
+    },
+    {
+      "id": "town-barrel-25",
+      "kind": "barrel",
+      "height": 22,
+      "r": 6,
+      "why": "The barrel beside it, piece 25 (scene x1386-1401, y71-94).",
+      "pts": [[1393, 75], [1395, 75]]
+    },
+    {
+      "id": "town-planter-4",
+      "kind": "planter",
+      "height": 30,
+      "r": 6,
+      "why": "The flower bed by the long house, piece 4 (scene x1482-1530, y8-57).",
+      "pts": [[1494, 38], [1516, 38]]
+    },
+    {
+      "id": "town-sack-stall",
+      "kind": "stall",
+      "height": 50,
+      "r": 6,
+      "why": "The stall set aslant, piece 52 (scene x1435-1502, y58-129): its two seen sides.",
+      "pts": [[1447, 95], [1484, 109], [1497, 93]]
+    },
+    {
+      "id": "town-lamp-60",
+      "kind": "post",
+      "height": 60,
+      "why": "Street lamp, piece 60 (scene x1494-1513, foot y143).",
+      "pts": [[1501, 126], [1503, 126]]
+    },
+    {
+      "id": "town-logs",
+      "kind": "logs",
+      "height": 22,
+      "r": 6,
+      "why": "The log pile at the wall, piece 55 and the house (scene x1510-1530, y110-133).",
+      "pts": [[1515, 114], [1525, 114]]
+    },
+    {
+      "id": "town-corner-house",
+      "kind": "house",
+      "height": 90,
+      "closed": true,
+      "r": 8,
+      "why": "The house by the east wall and the raised bed at its side, piece 67 (scene x1521-1661, y1-162). The two steps before its door are walked on.",
+      "pts": [[1540, 22], [1540, 126], [1612, 126], [1618, 119], [1649, 119], [1649, 22]]
+    },
+    {
+      "id": "town-corner-bed",
+      "kind": "planter",
+      "height": 20,
+      "r": 6,
+      "why": "The window bed and the barrel before that house, pieces 67 and 72 (scene x1580-1628, y136-170).",
+      "pts": [[1585, 139], [1604, 139], [1618, 151]]
+    },
+    {
+      "id": "town-crate",
+      "kind": "crate",
+      "height": 30,
+      "r": 6,
+      "why": "The long crate, piece 80 (scene x1604-1645, y168-211): its two seen sides.",
+      "pts": [[1613, 178], [1625, 191], [1637, 173]]
+    },
+    {
+      "id": "town-maru",
+      "kind": "person",
+      "height": 44,
+      "r": 6,
+      "front": 127,
+      "why": "Elder Maru at his place, tile 12,7, by day, and the pot he leaves there by night: his tile is her body's ground, so his feet hold her. A figure of the kit, not of the painting.",
+      "pts": [[730, 114], [742, 114]]
+    },
+    {
+      "id": "town-rock-64",
+      "kind": "bush",
+      "height": 24,
+      "r": 6,
+      "why": "The bush at Maru's side, piece 64 (scene x693-740, y112-152); he stands behind its east end. The corner of grass between it and the town wall is too narrow for her, so the line runs on to the wall and she slides past it.",
+      "pts": [[701, 133], [738, 133], [756, 158]]
+    },
+    {
+      "id": "town-rock-121",
+      "kind": "rock",
+      "height": 12,
+      "why": "The small rock, piece 121 (scene x1146-1172, y344-359).",
+      "pts": [[1152, 342], [1166, 342]]
+    },
+    {
+      "id": "town-rock-125",
+      "kind": "rock",
+      "height": 28,
+      "r": 6,
+      "why": "The rock below the stair, piece 125 (scene x1108-1147, y343-376).",
+      "pts": [[1115, 352], [1126, 356], [1139, 353]]
+    },
+    {
+      "id": "town-log-123",
+      "kind": "log",
+      "height": 14,
+      "why": "The log below the wall, piece 123 (scene x819-858, y350-366).",
+      "pts": [[824, 347], [854, 349]]
     },
     {
       "id": "water-1",

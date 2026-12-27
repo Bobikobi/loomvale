@@ -2,7 +2,7 @@
  * What the drawn animals sound like: which kinds have a voice, when each calls, and what is heard when it runs or lifts off. Every sound comes from where its animal is drawn. Pure: the world scene
  * feeds it four times a second with the animals in reach alone, and hands what it says to the sound. A voice is silent until its recording is approved (recorded.ts `VOICES`); that is one row there.
  */
-import { DISTANCES, carried, type DistanceId } from './distance';
+import { DISTANCES, rowInto, type DistanceId } from './distance';
 import { pickSpot, type Placed } from './nature-schedule';
 
 export type WildVoice = 'sparrow' | 'sparrow-lift' | 'crow' | 'crow-lift' | 'roe' | 'roe-run' | 'hare-run' | 'hare-thump';
@@ -57,6 +57,8 @@ export interface WildLook {
   fled: readonly HeardAnimal[];
   /** a wolf near holds the calls silent, as the night's voices; what runs from it is still heard */
   wolf: boolean;
+  /** she is in a house: only an animal heard through its walls is chosen to call */
+  indoors?: boolean;
 }
 
 const LONGEST_LOOK_S = 1;
@@ -78,13 +80,13 @@ export class WildCalls {
   }
 
   /** What is heard since the last look. */
-  look({ now, hour, at, near, fled, wolf }: WildLook): WildSound[] {
+  look({ now, hour, at, near, fled, wolf, indoors = false }: WildLook): WildSound[] {
     const passed = this.last === undefined || now < this.last ? 0 : Math.min(LONGEST_LOOK_S, now - this.last);
     this.last = now;
     const out: WildSound[] = [];
     for (const [kind, { call, flee }] of Object.entries(WILD_CARDS)) {
       const gone = this.nearest(fled, kind, at);
-      if (gone && carried(DISTANCES[flee.row], gone.tiles).level > 0 && now - (this.lifted.get(kind) ?? -Infinity) >= TOGETHER_S) {
+      if (gone && gone.tiles < rowInto(flee.row, indoors).gone && now - (this.lifted.get(kind) ?? -Infinity) >= TOGETHER_S) {
         this.lifted.set(kind, now);
         if (flee.alarm) out.push({ voice: flee.alarm, row: flee.row, ...gone });
         out.push({ voice: flee.voice, row: flee.row, ...gone });
@@ -100,7 +102,7 @@ export class WildCalls {
       this.waits.set(kind, this.gap(call.gap));
       this.calls = this.calls.filter((t) => now - t < CALL_S);
       if (wolf || this.calls.length >= CALLS_AT_ONCE) continue;
-      const from = pickSpot(near.filter((a) => a.kind === kind).map((a) => ({ x: a.at[0] - 0.5, y: a.at[1] - 0.5 })), at, DISTANCES[call.row], this.draw());
+      const from = pickSpot(near.filter((a) => a.kind === kind).map((a) => ({ x: a.at[0] - 0.5, y: a.at[1] - 0.5 })), at, rowInto(call.row, indoors), this.draw());
       if (!from) continue;
       this.calls.push(now);
       out.push({ voice: call.voice, row: call.row, ...from });

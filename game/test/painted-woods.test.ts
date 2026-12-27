@@ -74,13 +74,16 @@ describe('the stones laid again from the plate', () => {
   const stones = data.stones ?? [];
 
   it('lie on the sheet beside the trees, no two frames over one another, and each sorts over its lowest row', () => {
-    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-seam', 'arch-fall-west', 'arch-fall-east', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east', 'arch-loose-corner', 'nook-w', 'nook-c', 'nook-e']);
-    const frames = [...data.trees, ...stones];
+    expect(stones.map((s) => s.id)).toEqual(['arch-fall-north', 'arch-fall-seam', 'arch-fall-west', 'arch-fall-east', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east', 'arch-loose-corner', 'nook-w', 'nook-c', 'nook-e', 'moor-fall', 'terr-fall']);
+    // the last two are two of the nook's laid a second time, from the same frame
+    const again = stones.slice(11).map((s) => stones.findIndex((o) => o.sx === s.sx && o.sy === s.sy && o.w === s.w && o.h === s.h));
+    expect(again).toEqual([8, 9]);
+    const frames = [...data.trees, ...stones.slice(0, 11)];
     for (const s of stones) {
       expect(s.sx + s.w).toBeLessThanOrEqual(data.sheet.w);
       expect(s.sy + s.h).toBeLessThanOrEqual(data.sheet.h);
       expect(s.fy).toBeLessThan(s.h);
-      for (const o of frames) if (o !== s) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
+      for (const o of frames) if (o !== s && !(o.sx === s.sx && o.sy === s.sy)) expect(s.sx >= o.sx + o.w || o.sx >= s.sx + s.w || s.sy >= o.sy + o.h || o.sy >= s.sy + s.h, `${s.id} ${o.id}`).toBe(true);
     }
     // the sheet stays inside one 1024 x 128 texture
     expect(data.sheet.w * data.sheet.h).toBeLessThanOrEqual(1024 * 128);

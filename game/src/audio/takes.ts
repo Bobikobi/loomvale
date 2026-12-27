@@ -92,6 +92,12 @@ export class TakePlayer {
     });
   }
 
+  /** Asks for it as `near` does, and settles when it is here, or would not come. */
+  async fetched(): Promise<void> {
+    this.near();
+    await this.coming;
+  }
+
   private async load(): Promise<void> {
     const answer = await this.fetcher(this.set.file);
     if (!answer.ok) throw new Error(`${this.set.file}: ${answer.status}`);

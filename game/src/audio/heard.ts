@@ -4,7 +4,7 @@
  * from the player's own character. Pure: no audio graph, so the rules are tested on their own.
  */
 import { INDOOR_CUTOFF, INDOOR_SHARE } from './beds';
-import { DISTANCES, ROW_OF, carried, sideOf, type DistanceId } from './distance';
+import { DISTANCES, ROW_OF, carried, intoHouse, sideOf, type DistanceId } from './distance';
 import type { SfxId } from './sfx';
 
 export type JingleId = 'level' | 'quest' | 'found';
@@ -79,7 +79,7 @@ export const OWN_ONLY: ReadonlySet<SfxId> = new Set<SfxId>(['coin', 'pickup', 'j
 
 /**
  * How an effect is heard: null when it is silent by rule, else the share of its level, its highs (Hz) and its side, by its row in distance.ts. `indoors`: the player is in a house, and what the world
- * or another player does outside comes through its walls.
+ * or another player does outside comes in as its row says.
  */
 export function hearing(id: SfxId, heard: Heard = {}, indoors = false): { gain: number; lowpass?: number; pan?: number } | null {
   if (heard.owner === 'other' && OWN_ONLY.has(id)) return null;
@@ -92,7 +92,9 @@ export function heardBy(name: DistanceId | null, heard: Heard, indoors = false):
   const tiles = heard.tiles ?? 0;
   const { level, highs } = row ? carried(row, tiles) : { level: 1, highs: undefined };
   if (level <= 0) return null;
-  const walled = indoors && heard.owner !== undefined && heard.owner !== 'self';
+  const way = indoors && heard.owner !== undefined && heard.owner !== 'self' ? intoHouse(name, tiles) : 'same';
+  if (!way) return null;
+  const walled = way === 'dull';
   const lowpass = walled ? Math.min(INDOOR_CUTOFF, highs ?? INDOOR_CUTOFF) : highs;
   return {
     gain: walled ? level * INDOOR_SHARE : level,

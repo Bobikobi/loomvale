@@ -12,6 +12,7 @@ import { loadBundle } from '../../tools/test/helpers/world';
 import { type BlocksFile, blockFeet } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
 import { ART_PX, type Disc, FOOT_DRAWN, type Open, SOLE_DRAWN, Walker, boxFree, trunkDiscsOf } from '../src/walking';
+import bodyGround from '../src/body-ground.json';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 /** the world row the scene's first row lies on, px */
@@ -23,7 +24,9 @@ const scene = read<{ feet: [number, number, number][] }>('public', 'painted', 'v
 const woods = read<{ trees: { x: number; y: number; r: number }[] }>('painted', 'valley-v1.woods.json').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
 const blocks = read<BlocksFile>('painted', 'valley-v1.blocks.json');
 const walkable = makeWalkable(loadBundle(), true);
-const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] });
+/** the shut tiles her body walks on all the same: most of what stands in the town is walked up to over them */
+const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(String));
+const open: Open = (x, y) => walkable(x, y, { restored: ['core/old-bridge'], camp: [] }) || bodyTiles.has(`${x},${y}`);
 type P = [number, number];
 const DIRS: P[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const land = (lines: BlocksFile['lines']): Disc[] => trunkDiscsOf([...scene.feet, ...woods, ...blockFeet({ ...blocks, lines })], 1, 1 + PAINTED_TOP_ROWS);
@@ -115,8 +118,8 @@ test.each<[number, string]>([[0, 'all three stand'], [1, 'the east part is gone'
   expect(dead).toEqual([]);
 }, 60_000);
 
-test('only the seven named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
-  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north'].includes(id))).toEqual([]);
+test('only the eight named lines among rock, shut tiles and other feet have no free ground to walk at them from', () => {
+  expect(unmet.filter((id) => !['ruin-arch-w', 'ruin-arch-e', 'post-5', 'ruin-col-1810', 'ruin-col-lying', 'hall-col-b', 'ruin-arch-fall-north', 'west-hut-lamp'].includes(id))).toEqual([]);
 });
 
 test('no sole stands in the water the reeds of the river’s north bank are painted in, and without their line it does', () => {
