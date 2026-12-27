@@ -212,7 +212,7 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
  * kernel 0.63.0: a find put down and picked up again is lost to a fall, where it stayed in the bag;
  * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting;
  * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none;
- * kernel 0.69.0: the broken arch opens by the player's own work, where it opened by itself). A state saved before one of them, brought to a kernel that has
+ * kernel 0.70.0: the broken arch opens by the player's own work, where it opened by itself). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
  * replay again adds one entry here, in the release that makes the break. A new frame of the map needs no entry: `adaptRecord` reads it off the state.
  */

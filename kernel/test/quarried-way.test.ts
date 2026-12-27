@@ -1,5 +1,5 @@
 /**
- * A place opened by the player's own work (`restore.work`, kernel 0.69.0), read on the broken arch (chat:2026-12-26:12852d11f6):
+ * A place opened by the player's own work (`restore.work`, kernel 0.70.0), read on the broken arch (chat:2026-12-26:12852d11f6):
  * by night the four things in its way leave one at a time, from the player's side; by day nothing gives and a line says why.
  */
 import { readFileSync } from 'node:fs';
