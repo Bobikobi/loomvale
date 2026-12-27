@@ -6,16 +6,16 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { RECORDED, type RecordedId, Recordings, type VoiceId, VOICES } from '../../src/audio/recorded';
 import { playStep, recordedStep, renderStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
 import { PURR } from '../../src/room-sound';
-import { nextOften, nextTake, TakePlayer, type TakeSet } from '../../src/audio/takes';
+import { nextOften, nextTake, TakePlayer, type TakeSet, WAIT_MS } from '../../src/audio/takes';
 
 const ALL: Record<string, TakeSet> = { ...RECORDED, ...VOICES };
 const KINDS = Object.keys(ALL);
-/** Sounds of one take, each with its reason: every other has two, so it never comes twice in a row. */
+/** Sounds of one take, each with its reason: every other has two, or wanders wider (`swell`), so it is never the same twice in a row. */
 const ONE_TAKE: Readonly<Record<string, string>> = {
   growl: 'the wolf\'s warning: the owner picked this one alone on 26.12, over every other that was found',
 };
-/** An effect is heard over and over and has three takes; a voice of the land comes half a minute apart, and two are enough. */
-const tooFew = (id: string, takes: number): boolean => !(id in ONE_TAKE) && takes < (id in VOICES ? 2 : 3);
+/** An effect is heard over and over: three takes, or fewer that wander wider. A voice of the land comes half a minute apart, and two are enough. */
+const tooFew = (id: string, takes: number): boolean => !(id in ONE_TAKE) && !(ALL[id] && 'swell' in ALL[id]) && takes < (id in VOICES ? 2 : 3);
 const at = (path: string) => fileURLToPath(new URL(`../../public/${path}`, import.meta.url));
 
 function rig(answer: () => Promise<Response> = async () => new Response(new ArrayBuffer(8))) {
@@ -52,7 +52,7 @@ test.each(KINDS)('%s: its takes lie apart inside its file, and its source is nam
   // 64 kbit a second
   expect((size * 8) / 64_000).toBeGreaterThan(spans.at(-1)![0] + spans.at(-1)![1] + 0.05);
   // a call goes on for seconds, a blow does not
-  const calls = id in VOICES || id === 'howl' || id === 'snarl';
+  const calls = id in VOICES || id === 'howl' || id === 'snarl' || id === 'bag';
   expect(size).toBeLessThan(calls ? 110_000 : 50_000);
   expect(readFileSync(at('sounds/LICENSE.txt'), 'utf8')).toContain(file.slice('sounds/'.length));
 });
@@ -72,7 +72,7 @@ test('no sound plays the same take twice in a row, but the one of a single take'
     made.length = 0;
     for (let i = 0; i < 60; i += 1) player.play({} as AudioNode);
     const twice = made.slice(1).filter(({ from }, i) => from === made[i]!.from).length;
-    expect(twice > 0, id).toBe(id in ONE_TAKE);
+    expect(twice > 0, id).toBe(ALL[id]!.takes.length === 1);
   }
 });
 
@@ -161,10 +161,12 @@ test('a file that would not come is asked for again a minute later', async () =>
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
-test('a step is silent until its recording has come, bones too, then the recording alone; an elf is softer, shorter and higher, a skeleton keeps its click', async () => {
+test('a step is silent until its recording has come, bones too, then the recording alone; an elf is softer, shorter and higher, a skeleton clicks over it', async () => {
   const { player, made, context, audio, nodes } = rig();
   const stone = player('step-stone');
-  const step = (race: string) => { made.length = 0; playStep(audio, {} as AudioNode, 'stone', 3, false, 1.5, { id: 'player', race }, stone); return [...made]; };
+  const bones = player('bone-click');
+  bones.near();
+  const step = (race: string) => { made.length = 0; playStep(audio, {} as AudioNode, 'stone', 3, false, 1.5, { id: 'player', race }, stone, bones); return [...made]; };
   expect(step('core/human')).toEqual([]);
   expect(step('core/skeleton')).toEqual([]);
   await vi.waitFor(() => expect(stone.play({} as AudioNode)).toBe(true));
@@ -179,21 +181,47 @@ test('a step is silent until its recording has come, bones too, then the recordi
   expect(elf!.fades).toBe(1);
   expect(elf!.rate).toBeGreaterThan(human!.rate);
   const skeleton = step('core/skeleton');
-  expect(skeleton.map(({ from }) => from === undefined)).toEqual([false, true]);
+  expect(skeleton).toHaveLength(2);
+  expect(RECORDED['bone-click'].takes.map(([from]) => from)).toContain(skeleton[1]!.from);
+  expect(context.createBuffer).not.toHaveBeenCalled();
   expect(skeleton[0]!.level).toBeLessThan(human!.level!);
   for (const { end } of made) end!();
   expect(nodes()).toBeLessThan(20);
 });
 
-test('every ground but water has a recording, and the click of the bones holds nothing of the ground', () => {
-  expect((Object.keys(STEP_VOICES) as StepVoice[]).filter((voice) => !STEP_RECORDING[voice])).toEqual(['water']);
-  const click = new Float32Array(2_000);
-  renderStep(click, 44_100, 'stone', 3, false, 'core/skeleton', true);
-  expect(Math.max(...click.map(Math.abs))).toBeGreaterThan(0.01);
-  // between the click and its settling, 9 to 32 ms in, there is silence
-  expect(Math.max(...click.slice(420, 1_380).map(Math.abs))).toBe(0);
+test('every ground has a recording, and a race softens it or not', () => {
   for (const voice of Object.keys(STEP_VOICES) as StepVoice[]) {
+    expect(STEP_RECORDING[voice]).toBeDefined();
     expect(recordedStep(voice, false, 'core/elf').gain).toBeLessThan(recordedStep(voice, false).gain / 2);
     expect(recordedStep(voice, true).gain).toBeGreaterThan(recordedStep(voice, false).gain);
+  }
+});
+
+test('ten steps in a row through water, one take, differ in speed and in level', async () => {
+  const { player, made } = rig();
+  const water = player('step-water');
+  water.near();
+  await vi.waitFor(() => expect(water.play({} as AudioNode)).toBe(true));
+  made.length = 0;
+  for (let i = 0; i < 10; i += 1) water.play({} as AudioNode);
+  expect(new Set(made.map(({ rate }) => rate.toFixed(4))).size).toBeGreaterThan(8);
+  expect(new Set(made.map(({ level }) => level!.toFixed(5))).size).toBeGreaterThan(8);
+  const { pace, swell, gain } = RECORDED['step-water'];
+  for (const { rate, level } of made) {
+    expect(Math.abs(rate - 1)).toBeLessThanOrEqual(pace);
+    expect(Math.abs(level! / gain - 1)).toBeLessThanOrEqual(swell + 1e-9);
+  }
+});
+
+test('a moment waits a breath for its file, and stays silent when the file comes later than that', async () => {
+  for (const [ms, heard] of [[WAIT_MS - 1, 1], [WAIT_MS + 1, 0]] as const) {
+    let come = (_: Response): void => undefined;
+    const { player, made, context } = rig(() => new Promise((done) => { come = done; }));
+    player('map').soon({} as AudioNode);
+    expect(made).toHaveLength(0);
+    context.currentTime = ms / 1_000;
+    come(new Response(new ArrayBuffer(8)));
+    await new Promise((done) => setTimeout(done));
+    expect(made).toHaveLength(heard);
   }
 });

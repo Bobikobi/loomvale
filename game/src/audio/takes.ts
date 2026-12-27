@@ -13,6 +13,8 @@ export interface TakeSet {
   pace: number;
   /** The last take is the one to be known by: it comes about every second time, and the others share the rest. */
   lastOften?: true;
+  /** how far a take's level wanders, a share: for a kind of one or two takes, so a row of them is no stamp */
+  swell?: number;
 }
 
 export interface TakeOptions {
@@ -35,6 +37,8 @@ const FADE = 0.05;
 
 /** How often a `lastOften` take follows another: 0.9 of the times makes it 0.9 / 1.9, or 47%, of all, and no fixed turn. */
 const OFTEN = 0.9;
+/** How long a moment waits for a file that is still on its way, ms: later than that the sound would come after its cause. */
+export const WAIT_MS = 600;
 
 /** The take after `last` of `count`: any but the same one again. */
 export function nextTake(last: number | undefined, count: number, draw: () => number): number {
@@ -68,6 +72,7 @@ export class TakePlayer {
   private last: number | undefined;
   /** how long the take played last sounds, s */
   lasts = 0;
+  private coming: Promise<void> | undefined;
 
   constructor(
     private readonly context: BaseAudioContext,
@@ -82,7 +87,7 @@ export class TakePlayer {
   near(): void {
     if (this.context.currentTime < this.askFrom) return;
     this.askFrom = Infinity;
-    this.load().catch(() => {
+    this.coming = this.load().catch(() => {
       this.askFrom = this.context.currentTime + RETRY;
     });
   }
@@ -91,6 +96,15 @@ export class TakePlayer {
     const answer = await this.fetcher(this.set.file);
     if (!answer.ok) throw new Error(`${this.set.file}: ${answer.status}`);
     this.buffer = await this.context.decodeAudioData(await answer.arrayBuffer());
+  }
+
+  /** Plays one now, or as its file comes when that is soon; a moment whose file comes later stays silent. */
+  soon(destination: AudioNode, options: TakeOptions = {}): void {
+    if (this.play(destination, options)) return;
+    const from = this.context.currentTime;
+    void this.coming?.then(() => {
+      if (this.buffer && this.context.currentTime - from <= WAIT_MS / 1_000) this.play(destination, options);
+    });
   }
 
   /** Plays one, and says whether it could: false while the file is still on its way. */
@@ -113,7 +127,7 @@ export class TakePlayer {
     source.buffer = this.buffer;
     source.playbackRate.value = pace;
     this.lasts = (seconds * share) / pace;
-    const loud = Math.max(0, gain) * this.set.gain;
+    const loud = Math.max(0, gain) * this.set.gain * (1 + (this.set.swell ? (this.draw() * 2 - 1) * this.set.swell : 0));
     level.gain.value = loud;
     if (share < 1) {
       const end = at + (seconds * share) / pace;

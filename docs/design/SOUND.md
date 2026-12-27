@@ -180,9 +180,29 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 **A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without the recording's rumble under 180 Hz, and without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
 
-**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight and about 6 dB louder than the small (27.12), a fish that rises three and a fish drawn out two; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
+**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight and about 6 dB louder than the small (27.12), a fish that rises three; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
 
-**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): five grounds, the axe, a breaking branch, a falling tree and the shovel, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: a ground at the first step on it, a room's boards within 8 tiles of its door, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins. Until it has come a blow is the sound made by code, and a step is silent. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops. A step in water, a log's drop and the splitting stone are still made by code.
+**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): six grounds, water among them, the axe, a breaking branch, a falling tree and the shovel, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: a ground at the first step on it, a room's boards within 8 tiles of its door, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins. Until it has come the axe, the shovel, a branch and a tree are the sound made by code, and a step is silent. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops.
+
+**The house, the work, the food and the fight are recordings too** (27.12; `RECORDED_ONLY` in `game/src/audio/sfx.ts`, their rows in `recorded.ts`, which moment asks for which in `game/src/work-sounds.ts`). No sound made by code stands behind them: a moment waits up to 0.6 s for its file and is silent after that. A kind of one or two takes wanders wider in pace and level.
+
+| Moment | Recording |
+|---|---|
+| Her lamp is lit, or put out: once in 20 s, never as a game opens nor in a fall | `lamp-light`, `lamp-out` |
+| A night in a bed; Maru's desk is searched; the map on a wall is read | `bed`, `drawer`, `papers` |
+| The map opens, in place of the window's `ui` | `map` |
+| A stem or a berry is taken | `gather` |
+| Solid food by its texture; a drink, a stew and a bandage keep the made `pluck` | `eat-soft`, `eat-crisp` |
+| A thing is put down; a tool breaks | `drop`, `tool-break` |
+| A build or a mend: boards; a chest or a campfire; stone | `hammer`, `hammer-light`, `mallet` |
+| Every blow on a rock, and its split | `pick`, `stone-split` |
+| A lying log drops | `log-drop` |
+| A fire that was out takes (a log on a burning one keeps `sizzle`); a fire goes out | `fire-lit`, `douse` |
+| Small birds lift | `wings` |
+| A fish on the line, and drawn out | `tug`, `fishout` |
+| The bag is full | `bag` |
+| A swing, a blow that lands, a wolf's bite | `swing`, `blow`, `snap` |
+| The click of a skeleton's foot, over the ground's step | `bone-click` |
 
 ### 1.5 The moments that had none (22.12)
 
@@ -191,11 +211,11 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | Gear, Skills, Journal, Map or Settings opens; a tab changes; a button or a race card of the title | `ui` | gain 0.3 |
 | One of those windows closes | `back` | gain 0.3 |
 | A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
-| A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
+| A blow of a build or a mend, on the beat of the felling | `hammer`, `hammer-light` or `mallet` (1.4) | as recorded |
 | The float goes under | `tug`, then the catch's `fishout` | whole |
-| The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
+| The bag becomes full, or something finds no room in it | `bag`: a leather bag or a packed backpack, six takes, in place of `back`; once per filling, never at a step | as loud as the made one before it |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
-| A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
+| A step in water | `step-water`, one take whose pace and level wander wide | as recorded |
 
 A volume slider stands beside the Sound switch, in the settings and in the phone's menu; it is kept with the mute in one stored value. The 3D door has the windows, the title, the water and the volume from the shared code; its door, its building and its float have no new sound yet. `game/test/audio/sfx.test.ts` fails on a voice nothing calls.
 
@@ -204,7 +224,7 @@ A volume slider stands beside the Sound switch, in the settings and in the phone
 The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 
 - **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain's hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26). The rain is a recording now, three of them on one scale (`game/src/audio/rain.ts`).
-- **A wolf nearby makes no sound of its feet** (27.12): the twig and the paw made by code are gone, and it is silent there until a recording is approved. Its howl and its growl stay.
+- **A wolf nearby breaks a recorded twig** now and then (27.12), and its paws make no sound: no recording of one is at hand. Its howl and its growl stay.
 - **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new effect, step, call, jingle, thunder or place bed is measured by itself, and a new file that starts a sound turns the test red; a new kind of sound inside a file already there is added to the list by hand.
 - **Every recorded take of `recorded.ts` is measured** by `game/test/audio/measure-takes.ts`, run by hand after a file is added or changed (it needs ffmpeg), and `takes-watch.test.ts` holds its numbers to the same bars; a file that changed without new numbers turns the test red. Four are let in by name, each approved by the owner by ear: the howl, the growl and the fifth snarl are one held note by nature, and the quiet sparrows live in the band that is called harsh. The name frees each of its own mark and of no other.
 

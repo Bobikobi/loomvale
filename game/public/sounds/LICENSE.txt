@@ -91,7 +91,48 @@ frog.mp3: "kc_animal_frog-lakeside-penticton-2013.wav" by kayceemixer, https://f
   "Frogs.aif" by olliehahn12, https://freesound.org/people/olliehahn12/sounds/262001/
 cricket.mp3: "CricketFallEveningNov2011.wav" by kvgarlic, https://freesound.org/people/kvgarlic/sounds/134772/
   "6_27_07 cricket 1.mp3" by alyceobvious, https://freesound.org/people/alyceobvious/sounds/112339/
+lamp-light.mp3: "zippo_light_5shots.wav" by vibe_crc, https://freesound.org/people/vibe_crc/sounds/47988/
+  "Match Strike, 4x" by Kinoton, https://freesound.org/people/Kinoton/sounds/415155/
+  "Match Box Match Strike and Lighting a Match.wav" by bbrocer, https://freesound.org/people/bbrocer/sounds/382653/
+lamp-out.mp3: "Blowing Out Candle_medium.wav" by tlcolbe, https://freesound.org/people/tlcolbe/sounds/406642/
+  "Blowing Out Candle_shorter.wav" by tlcolbe, https://freesound.org/people/tlcolbe/sounds/406647/
+  "Blowing Out Candle_fast speed.wav" by tlcolbe, https://freesound.org/people/tlcolbe/sounds/406644/
+bed.mp3: "FOLYProp-BED_Man jumps into firemen's net or onto bed_CS_USC", USC Sound Effect Archive, maker unknown, https://archive.org/details/SSE_Library_FOLEY
+  "R21-40a-Bed or Chair Movement", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Foley_Props_2
+drawer.mp3: "Drawer Open and Close" by Timmeh515, https://freesound.org/people/Timmeh515/sounds/413284/
+  "Opening and Closing Drawer.wav" by meggiepie, https://freesound.org/people/meggiepie/sounds/389682/
+papers.mp3: "R19-10-Sheet of Paper Movement and Crumple", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Foley_Props_2
+step-water.mp3: "R10-31-Walking in Water", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Footsteps_2
+pluck.mp3: "few small branches snapping, close up, high frequency,H6.wav" by Bini_trns, https://freesound.org/people/Bini_trns/sounds/354103/
+  "Crumple Dry Leaf 2" by elliotlp, https://freesound.org/people/elliotlp/sounds/235754/
+eat.mp3: "biting an apple.wav" by blukotek, https://freesound.org/people/blukotek/sounds/249322/
+drop.mp3: "Two thumps" by Mafon2, https://freesound.org/people/Mafon2/sounds/203086/
+hammer.mp3: "hammer pounding on wood.wav" by Ryujin95, https://freesound.org/people/Ryujin95/sounds/394891/
+mallet.mp3: "TOOLHand_Chiseling; Striking chisel with wooden hammer_CS_USC", USC Sound Effect Archive, maker unknown, https://archive.org/details/SSE_Library_TOOLS
+log-drop.mp3: "Clatter wood_03.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/349264/
+  "Clatter wood_07.wav" by Adam_N, https://freesound.org/people/Adam_N/sounds/349268/
+fire-lit.mp3: "R09-72-Lighting of Torch", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Fire
+fire-out.mp3: "sizzle2-water-into-hot-pan.wav" by davidh4976, https://freesound.org/people/davidh4976/sounds/405755/
+pick.mp3: "R26-21-Metal Hand Tools on Stone", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Tools
+stone-split.mp3: "ROCKCrsh_Heavy stone falling onto stone_CS_USC", USC Sound Effect Archive, maker unknown, https://archive.org/details/SSE_Library_ROCKS
+map.mp3: "Old Heavy Parchment.wav" by Dredile, https://freesound.org/people/Dredile/sounds/112579/
+tool-break.mp3: "R29-30-Breaking Wooden Poles", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Foley_Props_5
+birds-lift.mp3: "wings.wav" by Godowan, https://freesound.org/people/Godowan/sounds/240476/
+fish-out.mp3: "Water, Gentle Movement.wav" by Daen23, https://freesound.org/people/Daen23/sounds/431627/
+fish-tug.mp3: "eel fishing 1.wav" by mystiscool, https://freesound.org/people/mystiscool/sounds/7053/ - CC BY 3.0
+  "eel fishing 2.wav" by mystiscool, https://freesound.org/people/mystiscool/sounds/7054/ - CC BY 3.0
+bone-click.mp3: "KleAudio_CrackingBone2_msST.wav" by kleanthism, https://freesound.org/people/kleanthism/sounds/145363/
+  "R22-29-Wood Sticks - Foley", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Foley_Props_2
+swing.mp3: "Ropeswoosh 4.wav" by Benboncan, https://freesound.org/people/Benboncan/sounds/78248/ - CC BY 3.0
+  "Ropeswoosh 5.wav" by Benboncan, https://freesound.org/people/Benboncan/sounds/78249/ - CC BY 3.0
+blow.mp3: "R15-14-Soft Punches", USC Sound Effect Archive, maker unknown, https://archive.org/details/Red_Library_Fights
+bite.mp3: "Bite (Apple)" by wadaltmon, https://freesound.org/people/wadaltmon/sounds/275015/
+bag.mp3: gear in a full bag, built from three recordings, not one recording of a bag:
+  "Belt Buckle" by IndigoRay, https://freesound.org/people/IndigoRay/sounds/331719/ , played slower, in every take
+  "Game Carrying Equipment.wav" by CapsLok, https://freesound.org/people/CapsLok/sounds/181924/ , a leather bag, under the first three
+  "Tools_Backpack_RattleMovement_001.wav" by duckduckpony, https://freesound.org/people/duckduckpony/sounds/204049/ - CC BY 4.0, a backpack, under the last three
 
 CC BY 3.0: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
 CC BY 2.5: Creative Commons Attribution 2.5, https://creativecommons.org/licenses/by/2.5/
+CC BY 4.0: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
 CC0 1.0: Creative Commons Zero, the public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/
