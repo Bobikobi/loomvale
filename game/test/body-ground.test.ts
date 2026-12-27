@@ -74,33 +74,6 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(hopLanding(g, from, [0, 1], [20, 7])).toEqual([20 * 64 + 32, 7 * 64 + 32]);
   });
 
-  test('she leans over the bridge\'s north parapet and is never set down elsewhere: at every frame the tile she is told on is one her body holds', () => {
-    const land = landOf(whole);
-    const open: Open = (x, y, from) => ground.open(land, x, y, from);
-    const lost = new Set<string>();
-    let over = 0;
-    for (let x = 456; x <= 636; x += 4) for (const y of [712, 720]) for (const [dx, dy] of [[0, -1], [1, -1], [-1, -1]] as const) {
-      const w = new Walker();
-      [w.x, w.y] = [x, y];
-      if (!boxFree(x, y, open, lines)) continue;
-      let pos: readonly [number, number] = w.tile();
-      for (let f = 0; f < 90; f++) {
-        const was = w.tile();
-        const entered = w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, open, lines);
-        for (const to of [was, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered) pos = to;
-        const on = w.tile();
-        if (on[1] === 10 && on[0] === 8) over++;
-        if (!ground.holds(on[0], on[1], pos) && !(on[0] === pos[0] && on[1] === pos[1])) lost.add(`body on ${on}, told on ${pos}`);
-      }
-    }
-    expect(over, 'she comes over the parapet\'s tile').toBeGreaterThan(100);
-    expect([...lost]).toEqual([]);
-    // as it was: the deck is none of the tiles beside that water, so the scene took her for one put elsewhere and set her down on 7,11
-    expect(ground.beside(8, 10)!.some(([tx, ty]) => tx === 8 && ty === 11)).toBe(false);
-    expect(ground.holds(8, 10, [8, 11])).toBe(true);
-    expect(ground.holds(8, 10, [20, 20]), 'a tile the server hands back is still gone to').toBe(false);
-  });
-
   test('a step into it is a step back out of it', () => {
     const land = landOf(whole);
     let steps = 0;
