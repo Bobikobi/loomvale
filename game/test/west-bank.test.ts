@@ -116,10 +116,10 @@ describe('the west meadow bank', () => {
   test('the open sand past the end of the bank has no step nothing is drawn at', () => {
     const open = openOf(ground);
     let y = 540;
-    expect(free(open, 502, y), 'she stands on the sand').toBe(true);
-    while (free(open, 502, y - 1)) y--;
+    expect(free(open, 500, y), 'she stands on the sand').toBe(true);
+    while (free(open, 500, y - 1)) y--;
     expect(y, 'north over the tiles\' edge to the bank\'s line').toBeLessThan(470);
-    while (free(open, 502, y + 1)) y++;
+    while (free(open, 500, y + 1)) y++;
     expect(y, 'and back south').toBeGreaterThan(540);
   });
 
