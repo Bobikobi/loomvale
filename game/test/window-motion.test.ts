@@ -74,6 +74,9 @@ describe('a window', () => {
     openBag(ui);
     await vi.advanceTimersByTimeAsync(0);
     expect(all('.wm-frame')).toHaveLength(1);
+    // beside the window's box: a movement inside it paints the whole window at every step
+    expect(all('.panel.ui-window .wm-frame')).toEqual([]);
+    expect(all('.wm-light')).toEqual([]);
     expect(all('.wm-building')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(TIMING.open);
     expect(all('.wm-frame, .wm-building')).toEqual([]);
@@ -82,7 +85,7 @@ describe('a window', () => {
     expect(animate).toHaveBeenCalledTimes(2);
     for (const [, timing] of animate.mock.calls as unknown as [unknown, KeyframeAnimationOptions][]) {
       expect(timing.iterations ?? 1).toBe(1);
-      expect(Number(timing.delay) + Number(timing.duration)).toBe(TIMING.light);
+      expect(TIMING.open + Number(timing.duration)).toBe(TIMING.light);
     }
     await vi.advanceTimersByTimeAsync(TIMING.light - TIMING.open);
     expect(motionNodes()).toEqual([]);
@@ -95,6 +98,7 @@ describe('a window', () => {
     for (const next of [() => ui.closeAll(), () => all('.window-entry').find((e) => e.textContent === 'Skills')!.click()]) {
       openBag(ui);
       await vi.advanceTimersByTimeAsync(TIMING.open + 100);
+      expect(all('.wm-light')).toHaveLength(1);
       expect(watchers.size).toBe(1);
       next();
       expect(watchers.size).toBe(0);
@@ -120,6 +124,8 @@ describe('a window', () => {
     openBag(ui);
     await vi.advanceTimersByTimeAsync(TIMING.open - 20);
     ui.closeAll();
+    expect(watchers.size).toBe(0);
+    expect(all('.wm-frame')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(40);
     expect(all('.wm-leaving .wm-building')).toHaveLength(1);
   });
@@ -209,13 +215,14 @@ describe('a window', () => {
     }
   });
 
-  it('leaves a hole in the light where the name and the close button stand', () => {
+  it('leaves a hole where the name and the close button stand', () => {
     const at = { left: 10, top: 20 } as DOMRect;
     const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
     expect(holes([], at)).toBe('');
-    expect(holes([box(0, 0, 0, 0)], at)).toBe('');
-    const cut = holes([box(110, 20, 50, 30), box(310, 20, 48, 48)], at);
-    expect(cut).toContain('100px 0px, 150px 0px, 150px 30px, 100px 30px, 100px 0px');
+    expect(holes([{ box: box(0, 0, 0, 0) }], at)).toBe('');
+    const cut = holes([{ box: box(110, 20, 50, 30), point: 11 }, { box: box(310, 20, 48, 48) }], at);
+    // the plate has a point at each side
+    expect(cut).toContain('111px 0px, 139px 0px, 150px 15px, 139px 30px, 111px 30px, 100px 15px, 111px 0px');
     expect(cut).toContain('300px 0px, 348px 0px, 348px 48px, 300px 48px, 300px 0px');
   });
 });

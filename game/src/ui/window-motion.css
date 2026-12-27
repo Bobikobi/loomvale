@@ -24,13 +24,8 @@
   overflow: hidden;
 }
 
-/* the drawn frame's own height, so a title plate stays over it */
-:root .wm-frame {
-  z-index: 3;
-}
-
-/* beside the window, over it and under the item's card and the window strip; its place and size are set by script */
-:root .layer > .wm-light {
+/* beside the window, over it and under the item's card and the window strip; place, size and the holes for the name and the cross are set by script */
+:root .layer > :is(.wm-frame, .wm-light) {
   position: fixed;
   inset: auto;
   z-index: 1;
@@ -133,6 +128,15 @@
 
   :root:not([data-motion='reduced']) .wm-leaving .layer > .ui-window,
   :root:not([data-motion='reduced']) .wm-leaving .panel.item-plaque {
+    animation: wm-fade-out 170ms ease-in forwards;
+  }
+
+  /* the frame lies beside the window: it fades with it */
+  :root:not([data-motion='reduced']) .wm-frame.wm-in {
+    animation: wm-fade-in 90ms ease-out;
+  }
+
+  :root:not([data-motion='reduced']) .wm-frame.wm-out {
     animation: wm-fade-out 170ms ease-in forwards;
   }
 

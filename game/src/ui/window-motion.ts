@@ -72,8 +72,8 @@ export function piecesOf(css: { backgroundImage?: string; backgroundSize?: strin
 }
 
 /** The frame as separate pieces, so each can travel; it lies over the window for one opening or closing, while the drawn frame is held off. */
-function frameOf(pieces: Piece[], way: 'in' | 'out'): HTMLElement {
-  const frame = el(`wm-frame wm-${way}`);
+function frameOf(pieces: Piece[], way: 'in' | 'out', style: string): HTMLElement {
+  const frame = el(`wm-frame wm-${way}`, style);
   // the first layer of a background is the top one, so the pieces are laid from the last
   for (const piece of [...pieces].reverse()) {
     const { part } = piece;
@@ -88,6 +88,53 @@ function frameOf(pieces: Piece[], way: 'in' | 'out'): HTMLElement {
   }
   return frame;
 }
+
+// ---------------------------------------------------------------- beside the window
+
+/** What stands over a frame and is never covered: a name's plate, with the depth of its two points (plaque-p2.png, `.dialog-name`), and the cross. */
+const OVER = [['.ui-plaque', 11], ['.dialog-name', 10], ['.btn.close', 0]] as const;
+
+/** What lies over a window but never over its name or its close button: a hole where each stands, in the plate's own shape. */
+export function holes(over: readonly { box: DOMRect; point?: number }[], at: Pick<DOMRect, 'left' | 'top'>): string {
+  const cut = over.filter(({ box }) => box.width > 0).map(({ box, point = 0 }) => {
+    const [l, t, r, b] = [box.left - at.left, box.top - at.top, box.right - at.left, box.bottom - at.top].map(Math.round) as [number, number, number, number];
+    const mid = Math.round((t + b) / 2);
+    const way = point
+      ? [[l + point, t], [r - point, t], [r, mid], [r - point, b], [l + point, b], [l, mid], [l + point, t]]
+      : [[l, t], [r, t], [r, b], [l, b], [l, t]];
+    return `${way.map(([x, y]) => `${x}px ${y}px`).join(', ')}, 0 0`;
+  });
+  return cut.length ? `clip-path:polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${cut.join(', ')});` : '';
+}
+
+/** Where a window's inside stands on the screen: what the drawn frame covers. */
+function insideOf(box: HTMLElement): { left: number; top: number; width: number; height: number } {
+  const r = box.getBoundingClientRect();
+  return { left: r.left + (box.clientLeft || 0), top: r.top + (box.clientTop || 0), width: box.clientWidth, height: box.clientHeight };
+}
+
+/**
+ * The style of what lies beside a window, in its layer, exactly over it. The frame's pieces and the light move there and not inside the
+ * window's box: inside, every step of a movement made the browser paint the whole window again.
+ */
+function besideStyle(box: HTMLElement): string {
+  const at = insideOf(box);
+  const over = OVER.flatMap(([selector, point]) => [...(box.parentNode as HTMLElement).querySelectorAll<HTMLElement>(selector)].map((e) => ({ box: e.getBoundingClientRect(), point })));
+  return `left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px;${holes(over, at)}`;
+}
+
+/** Calls `moved` whenever the window may have moved or grown, until the function it returns is called. */
+function follow(box: HTMLElement, moved: () => void): () => void {
+  if (typeof ResizeObserver !== 'function') return () => undefined;
+  const watch = new ResizeObserver(moved);
+  watch.observe(box);
+  // the layer too: a centred window moves without changing its size
+  watch.observe(box.parentNode as HTMLElement);
+  return () => watch.disconnect();
+}
+
+/** What takes a window's opening frame or its light away, while either is there. */
+const passing = new WeakMap<HTMLElement, () => void>();
 
 // ---------------------------------------------------------------- the light that passes once
 
@@ -112,74 +159,43 @@ export function passKeys(w: number): { glint: Keyframe[]; crest: Keyframe[] } {
   };
 }
 
-/** The light goes over the frame but never over the window's name or its close button: a hole where each stands. */
-export function holes(over: readonly DOMRect[], at: DOMRect): string {
-  const cut = over.filter((r) => r.width > 0).map((r) => {
-    const [l, t, rr, b] = [r.left - at.left, r.top - at.top, r.right - at.left, r.bottom - at.top].map(Math.round);
-    return `${l}px ${t}px, ${rr}px ${t}px, ${rr}px ${b}px, ${l}px ${b}px, ${l}px ${t}px, 0 0`;
-  });
-  return cut.length ? `clip-path:polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${cut.join(', ')});` : '';
-}
-
-/** What takes the light of an open window away, while it passes. */
-const passing = new WeakMap<HTMLElement, () => void>();
-
-/** Takes the light off a window, if it still passes. */
-function lightOff(box: HTMLElement): void {
-  passing.get(box)?.();
-}
-
-/**
- * The light of a window that just opened. It lies beside the window in its layer, over it: inside the window's box every step of it made
- * the browser paint the whole window again. It goes when its pass is over, when the window closes, or when the window changes its width.
- */
+/** The light of a window whose frame has arrived. It goes when its pass is over, when the window closes, or when the window changes its width. */
 function lightOf(box: HTMLElement, pieces: Piece[]): void {
   const top = pieces.find((p) => p.part === 'top');
-  const layer = box.parentNode as HTMLElement | null;
-  if (!top || !layer) return;
-  const r = box.getBoundingClientRect();
+  if (!top) return;
   const w = box.clientWidth;
-  const over = [...layer.querySelectorAll<HTMLElement>('.ui-plaque, .dialog-name, .btn.close')].map((e) => e.getBoundingClientRect());
-  const light = el('wm-light', `left:${r.left + (box.clientLeft || 0)}px;top:${r.top + (box.clientTop || 0)}px;width:${w}px;height:${box.clientHeight}px;${holes(over, r)}`);
+  const light = el('wm-light', besideStyle(box));
   // the engraved line: the middle of the carved cord, the dark groove of the plain metal edge
   light.style.setProperty('--wm-line', `${top.cord ? top.thick / 2 - 2 : 1}px`);
   light.style.setProperty('--wm-wide', top.cord ? '4px' : '2px');
   const keys = passKeys(w);
-  // the light waits for the frame to have arrived
-  const timing = { duration: TIMING.light - TIMING.open, delay: TIMING.open, fill: 'both' as const };
+  const timing = { duration: TIMING.light - TIMING.open, fill: 'both' as const };
   const edge = el('wm-edge');
   const glint = el('wm-glint');
   edge.append(glint);
   light.append(edge);
-  const runs = [glint.animate?.(keys.glint, timing)];
   const crest = pieces.find((p) => p.part === 'crest');
-  if (crest) {
-    const shine = el('wm-crest', crest.style);
-    light.append(shine);
-    runs.push(shine.animate?.(keys.crest, timing));
-  }
-  layer.append(light);
+  const shine = crest && el('wm-crest', crest.style);
+  if (shine) light.append(shine);
+  (box.parentNode as HTMLElement).append(light);
+  const runs = [glint.animate?.(keys.glint, timing), shine?.animate?.(keys.crest, timing)];
 
   // a dialogue box grows as its words are typed: the light keeps to its top. Another width is another way, and ends it
-  const follow = (): void => {
-    const now = box.getBoundingClientRect();
-    if (now.width !== r.width) return off();
-    light.style.setProperty('left', `${now.left + (box.clientLeft || 0)}px`);
-    light.style.setProperty('top', `${now.top + (box.clientTop || 0)}px`);
-  };
-  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(follow) : undefined;
+  const unfollow = follow(box, () => {
+    const now = insideOf(box);
+    if (now.width !== w) return off();
+    light.style.setProperty('left', `${now.left}px`);
+    light.style.setProperty('top', `${now.top}px`);
+  });
   const off = (): void => {
     window.clearTimeout(timer);
-    watch?.disconnect();
+    unfollow();
     for (const run of runs) run?.cancel?.();
     light.remove();
     passing.delete(box);
   };
-  const timer = window.setTimeout(off, TIMING.light);
+  const timer = window.setTimeout(off, TIMING.light - TIMING.open);
   passing.set(box, off);
-  watch?.observe(box);
-  // the layer too: a centred window moves without changing its size
-  watch?.observe(layer);
 }
 
 // ---------------------------------------------------------------- windows
@@ -206,16 +222,25 @@ export function windowOpened(layer: Layer): void {
     const pieces = piecesOf(getComputedStyle(box, '::after'));
     if (!pieces.length) return;
     framed.set(box, pieces);
-    const frame = frameOf(pieces, 'in');
+    const frame = frameOf(pieces, 'in', besideStyle(box));
     box.classList.add('wm-building');
-    box.append(frame);
-    window.setTimeout(() => {
-      // a closing has taken this frame's place: the drawn one stays held off for it
-      if (!frame.isConnected) return;
+    (box.parentNode as HTMLElement).append(frame);
+    const unfollow = follow(box, () => {
+      for (const [side, px] of Object.entries(insideOf(box))) frame.style.setProperty(side, `${px}px`);
+    });
+    const timer = window.setTimeout(() => {
+      unfollow();
+      passing.delete(box);
+      // the light is made only now: the opening itself carries no work for it
+      lightOf(box, pieces);
       frame.remove();
       box.classList.remove('wm-building');
     }, TIMING.open);
-    lightOf(box, pieces);
+    passing.set(box, () => {
+      window.clearTimeout(timer);
+      unfollow();
+      passing.delete(box);
+    });
   });
 }
 
@@ -226,21 +251,22 @@ export function windowOpened(layer: Layer): void {
 export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const box = boxOf(layer);
   if (!box) return false;
-  lightOff(box);
+  passing.get(box)?.();
   // one tab for another is a change of content, not a closing
   if (!playClose || still()) return false;
   const scrolled = [...layer.el.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
   const pieces = box.classList.contains('wm-building') ? (framed.get(box) ?? []) : piecesOf(getComputedStyle(box, '::after'));
+  const beside = pieces.length ? besideStyle(box) : '';
   layer.el.remove();
   const ghost = el('wm-leaving');
   ghost.setAttribute('inert', '');
   ghost.append(layer.el);
   // the window strip goes at once, but keeps its room: the window must not jump as it leaves
   if (layer.menu) layer.menu.setAttribute('style', 'visibility:hidden');
-  box.querySelector('.wm-frame')?.remove();
+  layer.el.querySelector('.wm-frame')?.remove();
   if (pieces.length) {
     box.classList.add('wm-building');
-    box.append(frameOf(pieces, 'out'));
+    layer.el.append(frameOf(pieces, 'out', beside));
   }
   // the box on top closes first: what closes after it stays under it
   const [over] = [...leaving].slice(-1);
