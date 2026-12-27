@@ -1,0 +1,20 @@
+---
+// The developers' window over the home page (the owner, 27.12): sign in, or look around first. A native modal dialog, so
+// focus moves into it and stays, and Escape closes it; components/dev-window.client.js opens it. Without script it
+// stays closed and the home page's two doors are plain links to the landing.
+import DevSignin from './DevSignin.astro';
+---
+
+<dialog class="dev-window" data-dev-window aria-labelledby="dev-window-h">
+  <div class="dev-window-in">
+    <p class="dev-window-top">
+      <span>Developer area</span>
+      <button class="btn" type="button" data-dev-close>Close</button>
+    </p>
+    <DevSignin heading="h2" headingId="dev-window-h" from="home" />
+    <p class="dev-window-foot">
+      <a class="go look" href="/developers/">Look around first</a>
+      <span><a class="look" href="/privacy/">Privacy</a> <a class="look" href="/terms/">Terms</a></span>
+    </p>
+  </div>
+</dialog>

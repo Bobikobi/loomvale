@@ -5,6 +5,7 @@ import { bankFog } from '../src/rain';
 import { fogStrength } from '../src/sky';
 import { nightAt } from '../src/light';
 import { lightRowsOf } from '../src/painted-table';
+import { LIFT } from '../src/painted-sun';
 import { mistDensity } from '../src/mist';
 import { DROPS, MOTES, type Outside, type Pane, dropAt, hazeOutside, moteAt, sunPatch, windowLook } from '../src/room-window';
 
@@ -39,6 +40,19 @@ describe("a room's window is live", () => {
       for (let c = 0; c < 3; c++) worst = Math.max(worst, Math.abs(a[c]! - b[c]!));
     }
     expect(worst).toBeLessThanOrEqual(12);
+  });
+
+  test('a cloud over the house dims the sun on the floor as it dims the shadows outside, step by step, and leaves the glass', () => {
+    const at = (cloud?: number) => windowLook({ ...valley(12), cloud });
+    expect(at(0)).toEqual(at());
+    expect(at().sun).toBeGreaterThan(0.5);
+    expect(at(1).sun).toBeCloseTo(at().sun * (1 - LIFT), 1);
+    expect(at(1).glass).toBe(at().glass);
+    for (let c = 0; c < 100; c++) {
+      const step = at(c / 100).sun - at((c + 1) / 100).sun;
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThanOrEqual(0.02 + 1e-9);
+    }
   });
 
   test('is darker in a storm by day, as the land outside is', () => {

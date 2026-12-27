@@ -1,0 +1,155 @@
+/*
+ * The two sign-in buttons and the notes under them (components/DevSignin.astro): the developers' landing and the home
+ * page's window. The button is Google's own (its guidelines, at 1.2 of its 40px size, so no word is under 16px and a
+ * finger has 48px); GitHub's is its twin. Light by day; dark at night and on the home page, which is always night.
+ */
+@import '../../../design/brand-signin.css';
+
+/* Google Sans Medium, the button's face by Google's rules: a subset of Latin letters, served by us */
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/google-sans/google-sans-500.ttf') format('truetype');
+}
+
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+  max-width: 360px;
+}
+.signin[hidden] {
+  display: none;
+}
+.sign {
+  --sign-fill: var(--brand-light-fill);
+  --sign-stroke: var(--brand-light-stroke);
+  --sign-text: var(--brand-light-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  background: var(--sign-fill);
+  border: 1px solid var(--sign-stroke);
+  border-radius: var(--brand-radius);
+  color: var(--sign-text);
+  font: 500 17px / 24px 'Google Sans', var(--font-reading);
+  text-decoration: none;
+}
+:root[data-theme='night'] .sign,
+body[data-section='home'] .sign {
+  --sign-fill: var(--brand-dark-fill);
+  --sign-stroke: var(--brand-dark-stroke);
+  --sign-text: var(--brand-dark-text);
+}
+.sign:hover {
+  background: color-mix(in srgb, var(--sign-fill) 92%, var(--sign-text));
+}
+.sign:active {
+  background: color-mix(in srgb, var(--sign-fill) 84%, var(--sign-text));
+}
+.sign:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 3px;
+}
+/* waiting for the provider's page: the words say so, a second press does nothing */
+.sign[aria-disabled='true'] {
+  background: color-mix(in srgb, var(--sign-fill) 92%, var(--sign-text));
+  cursor: progress;
+}
+.sign-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+/* Google's G: the official file, in its own colours on both buttons */
+.sign-mark.g {
+  background: url('/brand/google-g.png') center / contain no-repeat;
+}
+/* GitHub's mark: black on light, white on dark, the official files */
+.sign-mark.gh {
+  background: url('/brand/github-invertocat-black.svg') center / contain no-repeat;
+}
+:root[data-theme='night'] .sign-mark.gh,
+body[data-section='home'] .sign-mark.gh {
+  background-image: url('/brand/github-invertocat-white.svg');
+}
+.sign-text {
+  display: grid;
+  text-align: center;
+}
+.sign-text small {
+  font: 400 16px / 20px var(--font-reading);
+}
+.signin-note {
+  margin-top: var(--s-3);
+  max-width: 34em;
+  color: var(--fg2);
+}
+.signin-note b {
+  color: var(--fg);
+}
+
+/* the home page's window */
+.dev-window {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100svh - 32px);
+  padding: 0;
+  overflow: auto;
+  background: var(--bg);
+  border: var(--frame);
+  color: var(--fg);
+}
+.dev-window::backdrop {
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+.dev-window-in {
+  padding: var(--s-4) var(--s-6) var(--s-6);
+}
+.dev-window-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--accent);
+  font-weight: 700;
+}
+.dev-window h2 {
+  margin-top: var(--s-3);
+  font: var(--w-display) 32px / 38px var(--font-display);
+  letter-spacing: var(--track-h1);
+  text-wrap: balance;
+}
+.dev-window .signin {
+  max-width: none;
+}
+.dev-window .fine {
+  margin-top: var(--s-4);
+  color: var(--fg2);
+}
+.dev-window-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--s-4);
+  margin-top: var(--s-3);
+}
+.dev-window-foot span {
+  display: inline-flex;
+  gap: var(--s-4);
+}
+.dev-window .look {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+/* a press on a door asks who is signed in before anything opens */
+[data-dev-door][aria-busy='true'] {
+  cursor: progress;
+}

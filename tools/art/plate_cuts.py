@@ -29,7 +29,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from plate_soften import GRID, UNIT_H, UNIT_W, lab, load  # noqa: E402
+from plate_soften import GRID, UNIT_H, UNIT_W, lab, load, write_image  # noqa: E402
 
 CUT = {'step': 12.0, 'run': 32, 'lone': 1.8, 'near': 4, 'far': 10, 'band': 3}
 
@@ -265,7 +265,7 @@ def save_changed(before, after, name, ext, out):
             cut = np.s_[uy * UNIT_H:(uy + 1) * UNIT_H, ux * UNIT_W:(ux + 1) * UNIT_W]
             if (before[cut] != after[cut]).any():
                 f = f'{name}-{ux}-{uy}.{ext}'
-                Image.fromarray(after[cut]).save(f'{out}/{f}', lossless=True, quality=100, method=4, optimize=True)
+                write_image(after[cut], f'{out}/{f}', lossless=True, quality=100, method=4, optimize=True)
                 written.append(f)
     return written
 
@@ -289,7 +289,7 @@ def write_mend(tiles, out):
         f2, b2 = mend_water(m, d2, field, base)
         for k, a, b in (('field', field, f2), ('base', base, b2)):
             if (a != b).any():
-                Image.fromarray(b).save(f'{out}/still-{k}.png', optimize=True)
+                write_image(b, f'{out}/still-{k}.png', optimize=True)
                 written.append(f'still-{k}.png')
         tone = load_tiles(tiles, 'still-tone', 'RGBA')
         t2 = tone.copy()
