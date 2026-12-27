@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { withinReach } from '../src/pool-casters';
-import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, bodyTexels, flameBase, glassTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
+import { type CasterLight, type CasterView, poolLevelAt, type SheetMaps, KNEE, bodiesInReach, casterKey, casterShadeHeight, casterSlots, coloursNear, coloursOf, coloursSteps, casterLut, casterTexel, coverCaster, bodyTexels, flameBase, glassTexel, glowTexel, skinTexel, warmerTexel, kneeTexel, liftTable, lightBody, lightCaster as lightRaw, rasterCaster, outOfReach, readyLights, rimOf, steadyCoverKey, steadyKeyFor, steadyLights, LYING_PIECES } from '../src/pool-casters';
 import { CONTACT, type CasterRaster, type ContactShade, contactFeet, contactFoot, contactShade } from '../src/pool-casters';
 import { washVeil } from '../src/rain';
 import { type PieceStand, lightRows, lowestRow } from '../src/painted-stand';
@@ -318,6 +318,16 @@ describe('a long body close to a light keeps the pool\'s light on the whole (#12
     for (let k = 0; k < r.w * r.h; k++) if (r.mask[k]) expect(built!.share[k]!).toBeGreaterThanOrEqual(living!.share[k]!);
     expect([bodyMean(1, true), bodyHigh(true), bodyHigh()]).toEqual([1, 2, 1.5]);
   });
+  test('a body that is the light itself takes it whole and even; part of the way it lies between, and at 0 it is every body\'s', () => {
+    const ready = readyLights(r, [fires.beside]);
+    const [none, zero, half, whole] = [undefined, 0, 0.5, 1].map((g) => Float32Array.from(lightBody(r, ready, undefined, 1.3, false, g).share));
+    expect(zero).toEqual(none);
+    for (let k = 0; k < r.w * r.h; k++) {
+      if (!r.mask[k]) continue;
+      expect(whole![k]!).toBe(1);
+      expect(half![k]!).toBeCloseTo((none![k]! + 1) / 2, 5);
+    }
+  });
   test('the scale only moves the whole: the side facing the light stays brighter than the side facing away', () => {
     const b = lightBody(r, readyLights(r, [fires.beside]));
     const row = 24 * r.w;
@@ -478,6 +488,19 @@ describe('a fire stood in the pool shows its flame as drawn and turns its stones
     }
   });
 
+  test('a skin texel goes from the light it takes to its drawn colour, half way in light at a half', () => {
+    const base = [0.17315, 0.19546, 0.39625];
+    const P = PAINTED_POOL.passes;
+    const lift = liftTable(P);
+    const lit = 0xff102030;
+    const drawn = glowTexel(base, P);
+    expect([skinTexel(lit, drawn, 0, lift, P), skinTexel(lit, drawn, 1, lift, P)]).toEqual([lit, drawn]);
+    const half = skinTexel(lit, drawn, 0.5, lift, P);
+    for (const at of [0, 8, 16]) {
+      const l = (t: number) => lift[(t >>> at) & 0xff]!;
+      expect(Math.abs(l(half) - (l(lit) + l(drawn)) / 2)).toBeLessThan(0.02);
+    }
+  });
   test('a laid sheet marks its glowing texels, a sheet with none marks none', () => {
     const s = sheet(8, 8, [0, 0, 1]);
     const r0 = rasterCaster({ bx: 0, by: 0, bw: 2, bh: 2, cutX: 0, cutY: 0, cutW: 8, cutH: 8, flipX: false, footY: 2 }, s, 4, 0, 0);
