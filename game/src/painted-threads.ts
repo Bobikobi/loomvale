@@ -546,7 +546,7 @@ export class PaintedThreads {
     swap('void main ()', wave ? `uniform vec2 uOwnWave;\n${VERT_HEAD}` : VERT_HEAD);
     swap('float frame = animate(inFrame);', wave ? waved(VERT_LEAN) : VERT_LEAN);
     if (wave) swap(VERT_TINT, `${VERT_TINT}\n    outTint.rgb *= 1.0 + uOwnWave.y * front;`);
-    swap('// Create the view matrix.', 'if (abs(uWind.x) > 1.0 && (inVertex == 1.0 || inVertex == 3.0)) position.x += more * scaleX;');
+    swap('mat3 viewMatrix = uViewMatrix * mat3(', 'if (abs(uWind.x) > 1.0 && (inVertex == 1.0 || inVertex == 3.0)) position.x += more * scaleX;\n    mat3 viewMatrix = uViewMatrix * mat3(');
     swap('gl_Position = uProjectionMatrix * vec4(position.xy, 1.0, 1.0);', VERT_CUT);
     node.programManager.setBaseShader('SpriteGPULayerThreads', vs, base.fragmentShader);
     const setup = node.setupUniforms;
