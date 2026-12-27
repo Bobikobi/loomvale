@@ -178,7 +178,7 @@ describe('a held direction never takes her feet across a line', () => {
 
   /** The fall before the broken arch as it can be taken from the south, a part at a time (the tiles under it open, the old heap north of it standing). */
   const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
-  test.each([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']] as const)('the fall with %i parts taken: %s', (gone) => {
+  test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s', (gone, _what) => {
     const land = landOf(blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id)));
     const met = FALL.slice(gone).map((id) => ({ id, ...held(blocks.lines.find((l) => l.id === id)!, openedTiles, land) }));
     expect(met.flatMap((m) => m.crossed.map((c) => `${m.id}: ${c}`))).toEqual([]);

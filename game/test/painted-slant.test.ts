@@ -108,7 +108,7 @@ test.each(THINGS)('%s: met at a slant she slides past it', (id) => {
 const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
 const way = loadBundle().map.slots.find((sl) => sl.id === 'core/arch-way')!;
 const wayOpen: Open = (x, y, from) => open(x, y, from) || (x >= way.x && x < way.x + way.w && y >= way.y && y < way.y + way.h);
-test.each([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']] as const)('the fall with %i parts taken: %s, and she slides past the nearest', (gone) => {
+test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s, and she slides past the nearest', (gone, _what) => {
   const lines = blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id));
   const { walks, dead } = slants(FALL[gone]!, lines, wayOpen, land(lines));
   expect(walks).toBeGreaterThan(0);
