@@ -84,7 +84,7 @@ function rig() {
     cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } }, packs: undefined as unknown,
   }) as unknown as {
     session: typeof session; time: { now: number }; auto: object | null; room: unknown; falling: boolean; entering: boolean; wakeHeld: number | undefined; kept: unknown; hopFrame(s: unknown, ms: number): void;
-    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; throwDrag(dx: number, dy: number): void; packs: unknown; keepMousePress?(pointer: unknown, tile: [number, number]): boolean; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
+    interact(): void; jump(): void; throwPress(): void; throwRelease(): void; throwCancel(): boolean; throwDrag(dx: number, dy: number): void; packs: unknown; keepMousePress?(pointer: unknown, tile: [number, number]): boolean; keepPress?(x: Button): boolean; playKept?(s: unknown, ms: number): void;
   };
   return {
     world, session, played,
@@ -224,6 +224,28 @@ describe('a press a moment early', () => {
     const r = await early('lift', 'b', 200, up);
     expect(r.played.aim[0]).toBe(12);
     expect(r.played.aim[1]).toBeLessThan(12);
+  });
+
+  test('Esc takes a throw back, aimed or still waiting for her hands: no stone leaves when the button rises, and a waiting jump stays', async () => {
+    for (const ms of [0, 250]) {
+      const r = rig();
+      await r.init();
+      if (ms) hold(r, ms);
+      r.press('b');
+      await r.frame();
+      expect(r.world.throwCancel(), `hands busy for ${ms} ms`).toBe(true);
+      r.world.throwRelease();
+      for (let i = 0; i < 40; i++) await r.frame();
+      expect(r.played.b).toBe(0);
+      expect(r.world.throwCancel(), 'nothing is left to take back').toBe(false);
+    }
+    const r = rig();
+    await r.init();
+    hold(r, 100);
+    r.press('jump');
+    expect(r.world.throwCancel()).toBe(false);
+    for (let i = 0; i < 20; i++) await r.frame();
+    expect(r.played.jump).toBe(1);
   });
 
   test('a drag while the throw waits is its aim', async () => {

@@ -9,12 +9,13 @@ import { loadPixelBundle } from '../../../tools/test/helpers/world.js';
 
 const PAINTED = new URL('../../../tools/test/fixtures/painted-valley/', import.meta.url);
 
-export const classic: Bundle = loadPixelBundle();
+// both frames are core content alone: the tests pin what stands where, and a creator's townsperson adds nothing to it
+export const classic: Bundle = loadPixelBundle({ core: true });
 export const REMAP = { slots: classic.map.slots.filter((s) => s.id !== 'core/keystone').map(({ id, x, y, w, h }) => ({ id, x, y, w, h })) };
 
 /** The content of today on the painted valley's map and wake tiles, its map one frame on and carrying the classic slots. */
 export function paintedBundle(): Bundle {
-  const { files } = loadAll();
+  const files = loadAll().files.filter((f) => !f.rel.startsWith('extensions/'));
   const file = JSON.parse(readFileSync(new URL('map.json', PAINTED), 'utf8')) as { map: Record<string, unknown> };
   file.map = { ...file.map, frame: 2, remap: REMAP };
   const wakes = JSON.parse(readFileSync(new URL('wakes.json', PAINTED), 'utf8')) as Record<string, { x: number; y: number }>;

@@ -6,7 +6,7 @@
  */
 import { OWN_FIRE, type Bundle, campTile, cardAt, fireBurns, minuteOfDay, tagAt, type PublicState } from '@game/kernel';
 import { BROOK_WIDTH, DISTANCES, carried, sideOf, type SoundRow } from './audio/distance';
-import { GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround } from './audio/nature-schedule';
+import { GROVE_RANGE, SUNRISE, type NatureFrame, type NearbyGround, type Spot } from './audio/nature-schedule';
 import { BOWL_FLAMES } from './bowl-flames';
 import { seedOf } from './flicker';
 
@@ -25,15 +25,12 @@ export interface Scape {
   crackle: Placed & { id?: string; bowl?: true };
 }
 
-interface Spot {
-  x: number;
-  y: number;
-}
-
 interface GroundSpots {
   water: Spot[];
   brook: Spot[];
   grove: Spot[];
+  /** the meadows that are no cold land's */
+  meadow: Spot[];
 }
 
 /** The water no wider than a brook: a stretch of water that is wider anywhere is a river all along, with its narrows and the pools beside it. */
@@ -70,12 +67,13 @@ const tilesCache = new WeakMap<Bundle, GroundSpots>();
 function tiles(b: Bundle): GroundSpots {
   let found = tilesCache.get(b);
   if (!found) {
-    found = { water: [], brook: [], grove: [] };
+    found = { water: [], brook: [], grove: [], meadow: [] };
     for (let y = 0; y < b.map.height; y += 1) {
       for (let x = 0; x < b.map.width; x += 1) {
         const tag = tagAt(b.map, x, y);
         if (tag === 'water') found.water.push({ x, y });
         else if (tag === 'grove') found.grove.push({ x, y });
+        else if (tag === 'meadow' && cardAt(b, x, y)?.climate !== 'cold') found.meadow.push({ x, y });
       }
     }
     found.brook = brooks(found.water);
@@ -102,10 +100,8 @@ function groundSound(spots: readonly Spot[], x: number, y: number, whole: number
   return { distance, pan: spot ? sideOf(spot.x + 0.5 - x, distance, whole) : 0 };
 }
 
-/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out. */
-export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE, hunter = Infinity): NatureFrame {
-  const tx = Math.floor(x);
-  const ty = Math.floor(y);
+/** The nature layer reads the same mapped water as the stream, at the body's centre in tile units; `hunter` is the tiles to the nearest wolf that is out, and `trees` where the drawn land's trees stand (left out, one on each tile of the grove). */
+export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: number, sunrise = SUNRISE, hunter = Infinity, trees?: readonly Spot[]): NatureFrame {
   const ground = tiles(b);
   return {
     seed: seedOf(b.map.id),
@@ -113,9 +109,10 @@ export function natureAt(b: Bundle, tick: number, x: number, y: number, cover: n
     minute: minuteOfDay(b, tick),
     sunrise,
     cover,
-    warmMeadow: tagAt(b.map, tx, ty) === 'meadow' && cardAt(b, tx, ty)?.climate !== 'cold',
+    meadow: groundSound(ground.meadow, x, y, DISTANCES.crickets.whole),
     water: groundSound(ground.water, x, y, DISTANCES.frogs.whole),
     grove: groundSound(ground.grove, x, y, GROVE_RANGE[0]),
+    trees: trees?.length ? trees : ground.grove,
     at: [x, y],
     hunter,
   };

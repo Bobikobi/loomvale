@@ -78,7 +78,7 @@ const LYING = 'core/fallen-logs';
 test.each(['left', 'right', 'up', 'down'])('a tree felled facing %s breaks at the start and its hit sounds on the frame the trunk lands; a lying log only cracks and drops', (dir) => {
   const sfx = vi.spyOn(sound, 'sfx').mockImplementation(() => undefined);
   const of = (tree: boolean) => Object.entries(b.instances).find(([, i]) => i.kind === 'resource' && (tree ? b.resources[i.source]!.growth !== undefined : i.source === LYING))![0];
-  for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'thud']] as const) {
+  for (const [id, start, hit] of [[of(true), 'treebreak', 'treehit'], [of(false), 'branch', 'log-drop']] as const) {
     sfx.mockClear();
     const { w, tweens } = scene();
     w.fall({ x: 0, y: 0, scaleX: 1, scaleY: 1, getData: () => 1 }, dir, id);
