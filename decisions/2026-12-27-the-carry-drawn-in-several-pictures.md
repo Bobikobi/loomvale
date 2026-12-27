@@ -7,5 +7,6 @@
 - **Result, between the two pictures:** head 6.4 % narrower (bar 3 %), waist the same, height 4.8 % less, boulder 3.0 % narrower and 4 rows lower, its grey 17 levels lighter. Skin, hair and cloth within 12 levels.
 - **What held:** her look, the boulder's size (66 x 52 rows on average against today's 63 x 52), both hands on it.
 - **Why (hypothesis):** the drawer copies the approved body and treats the doll as a hint; near poses are told apart by a few rows, less than it holds.
+- **Then tried, legs only (one draw, poses 1-3):** her finished upper body, moved by whole rows with the doll's hips, stood on the doll's grey hips and legs in one 1536 x 1024 picture; the drawer replaced only the grey, and her own pixels and the boulder were laid back over it. Held: the hips meet with no seam, the feet do not swap, head and torso are the same pixels, height 124, 123, 126 rows (guide 125, 123, 125). Failed: the back foot's sole is 15, 16, 15 rows up where the doll has 13, 10, 7, so three poses read as almost one.
 - **Retry when:** a drawer takes a pose as a hard input, or one accepted pose can be edited into the next (legs only) instead of drawing her anew.
 - Model: Claude Opus 5.6. Track #1196.
