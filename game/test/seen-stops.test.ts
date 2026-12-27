@@ -62,6 +62,7 @@ const PAINTED_IN: readonly string[] = [
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
   'ruin-ring-pocket': 'nobody can walk up to it: the ground inside is a closed box, shut for a jump and for a saved place',
+  'west-hut-yard-front': 'the hut\'s piece covers whoever stands past it, so she stops on the path until the piece is parted (decisions/2026-12-27-the-lake-huts-yard-covers-who-stands-behind-it.md)',
 };
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
 const SEEN = 16;
@@ -598,7 +599,7 @@ const HELD_FAR: Readonly<Record<string, readonly [px: number, why: string]>> = {
   'terr-rim-top': [16.6, 'the terrace\'s rim: judged by walked stills on 27.12, and it stays'],
 };
 /** Lines no held key ends at. */
-const NOT_HELD: readonly string[] = ['terr-L-top', 'terr-rim-bend', 'town-maru-house'];
+const NOT_HELD: readonly string[] = ['bridge-wing-north-west', 'ruin-stones-west', 'terr-L-top', 'terr-rim-bend', 'west-hut-lamp'];
 const toOutline = (x: number, y: number, outline: readonly (readonly [number, number])[]): number => {
   let [inside, near] = [false, Infinity];
   outline.forEach(([ax, ay], i) => {

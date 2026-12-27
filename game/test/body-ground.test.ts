@@ -165,6 +165,7 @@ describe('the ground her body walks on that the map calls shut', () => {
       if (!at || at[0] < 118 || at[0] > 205) continue;
       yard++;
       if (at[1] < 1031) far.push(`${x},${y} held ${dx},${dy}: hidden at ${at.map((v) => v.toFixed())}`);
+      if (dx !== 0 && dy !== 0 && at[0] > 142 && at[0] < 158) far.push(`${x},${y} held ${dx},${dy}: caught at ${at.map((v) => v.toFixed())}`);
       if (dx === 0 && at[0] < 189) most = Math.max(most, ...[Math.min(...DRAWN.map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - at[0], 0, at[0] - x1), Math.max(y0 - at[1], 0, at[1] - y1))))]);
     }
     expect(yard).toBeGreaterThan(20);
@@ -184,20 +185,22 @@ describe('the ground her body walks on that the map calls shut', () => {
   });
 
   test('nothing a player uses lies in the yard of the hut by the lake, and what lies round it is stood at as before', () => {
-    // its four tiles were shut until 27.12 (v0.1.22): the door, the table and the lamp are drawn there and nothing of the map stands there
+    // its four tiles were shut until 27.12 (v0.1.22): the door, the table and the lamp are drawn there and nothing of the map stands there; the quiet glade's plants grow on its open tiles alone
     const YARD = [[2, 20], [3, 20], [2, 21], [3, 21]] as const;
     type Thing = { x: number; y: number; w?: number; h?: number; id?: string; kind?: string };
     const m = b.map as unknown as { props: Thing[]; slots: Thing[]; stones: { spots: Thing[] }; creatures: { spots: Thing[] }; spawn: Thing };
     const things = [...m.props, ...m.slots, ...m.stones.spots, ...m.creatures.spots, m.spawn];
-    const name = (t: Thing): string => `${t.id ?? t.kind ?? 'spawn'} ${t.x},${t.y}`;
-    const on = (t: Thing, x: number, y: number): boolean => x >= t.x && x < t.x + (t.w ?? 1) && y >= t.y && y < t.y + (t.h ?? 1);
-    expect(things.filter((t) => YARD.some(([x, y]) => on(t, x, y))).map(name)).toEqual([]);
+    const inYard = (x: number, y: number): boolean => YARD.some((t) => t[0] === x && t[1] === y);
+    const only = (t: Thing): boolean => Array.from({ length: (t.w ?? 1) * (t.h ?? 1) }, (_, i) => inYard(t.x + (i % (t.w ?? 1)), t.y + Math.floor(i / (t.w ?? 1)))).every(Boolean);
+    expect(things.filter(only).map((t) => `${t.id ?? t.kind ?? 'spawn'} ${t.x},${t.y}`)).toEqual([]);
     for (const [x, y] of YARD) expect(walkable(x, y, whole.player), `${x},${y}`).toBe(false);
-    const round = things.filter((t) => t.x >= 1 && t.x <= 5 && t.y >= 19 && t.y <= 22 && walkable(t.x, t.y, whole.player));
-    expect(round.length).toBeGreaterThan(2);
     const open: Open = (x, y, from) => ground.open(landOf(whole), x, y, from);
-    const stood = (t: Thing): boolean => Array.from({ length: 256 }, (_, i) => boxFree(t.x * 64 + 2 + 4 * (i % 16), t.y * 64 + 2 + 4 * Math.floor(i / 16), open, lines)).some(Boolean);
-    expect(round.filter((t) => !stood(t)).map(name)).toEqual([]);
+    const file = standingBlocks(blocks as unknown as BlocksFile, whole.player.restored)!;
+    const before = landDiscs(1, 1 + PAINTED_TOP_ROWS)({ ...file, lines: file.lines.filter((l) => !['west-hut-yard-front', 'west-hut-yard-edge', 'west-hut-fence'].includes(l.id)) });
+    const stood = (x: number, y: number, feet: readonly Disc[]): boolean => Array.from({ length: 256 }, (_, i) => boxFree(x * 64 + 2 + 4 * (i % 16), y * 64 + 2 + 4 * Math.floor(i / 16), open, feet)).some(Boolean);
+    const round = all.filter(([x, y]) => x >= 1 && x <= 5 && y >= 17 && y <= 22 && walkable(x, y, whole.player) && stood(x, y, before));
+    expect(round.length).toBeGreaterThan(10);
+    expect(round.filter(([x, y]) => !stood(x, y, lines)).map((t) => t.join(','))).toEqual([]);
   });
 
   test('the yard of the hut by the lake is told on the shore path alone: the meadow past the lamp post lies eight steps round the hut, and no swap of a few px is paid for that', () => {
