@@ -568,6 +568,10 @@ const AT_THE_RIVER = ['541,372 1,1', '541,372 -1,0'];
 /** The starts that run on past the parapet's lean west end within the 20 frames: judged for their pace, a closed list as well. */
 const PAST_THE_PARAPET = ['399,396 -1,1'];
 
+/** The one start the oak above the west meadow's bank pinches (tile 7,7, held due east): its foot stands 8.6 px from the drawn lip and hers is 12.5 px wide, so she does not fit,
+ * and what stops her is drawn (west-bank.test.ts reads it at her soles). This ground calls it a dead end of the scene; it is named, not counted. */
+const AT_THE_OAK = ['west-bank-high 407,91 1,0'];
+
 /** Whether a held walk comes as far in its direction with the lines there as without them: what stops it is the land's own shut tile, not a line. */
 const sameStop = (bx: number, by: number, dir: readonly [number, number]): boolean => {
   const [lined, bare] = [withLines, without].map((land) => {
@@ -818,7 +822,8 @@ describe('what the walk tests left unjudged', () => {
     const { candidates, judged, inside, corner, scene, river } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
-    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(12);
+    expect(scene.filter((start) => AT_THE_OAK.includes(start)), 'the start at the oak is no dead end now: take its name out').toEqual(AT_THE_OAK);
+    expect(inside + scene.length - AT_THE_OAK.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(12);
     // starts behind a wall, on ground no walk comes to (terr-L-top: the wall's top between its two rims, in the tiles 38,18 and 39,18)
     expect(tally.slide.behind.sort()).toEqual(['hut-walls -1,-1', 'hut-walls 1,0', 'hut-walls 1,1', 'ruin-ring-pocket 1,1', 'terr-L-top -1,1']);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
