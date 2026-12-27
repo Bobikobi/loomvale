@@ -841,13 +841,6 @@
       "pts": [[2193, 1040], [2194, 1083], [2214, 1091], [2234, 1108], [2244, 1121], [2258, 1122]]
     },
     {
-      "id": "terr-low-east",
-      "kind": "terrace wall",
-      "height": 24,
-      "why": "The lowest terrace wall east of terr-low, painted into the ground (scene x2250-2380, y1550-1610), up to the shut cell 38,30 of the stair.",
-      "pts": [[2254, 1556], [2272, 1561], [2289, 1580], [2309, 1585], [2377, 1584]]
-    },
-    {
       "id": "rock-145",
       "kind": "rock",
       "height": 24,

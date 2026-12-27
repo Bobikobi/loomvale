@@ -62,7 +62,16 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     }
     return undefined;
   };
-  const near = (p: Tile, q: Tile): boolean => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) <= NEAR && way(p, q, NEAR) !== undefined;
+  // the pairs repeat between neighbouring tiles: each is walked once
+  const asked = new Map<number, boolean>();
+  const near = (p: Tile, q: Tile): boolean => {
+    if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > NEAR) return false;
+    const [i, j] = [key(p[0], p[1]), key(q[0], q[1])];
+    const pair = Math.min(i, j) * (width + 2) * (height + 2) + Math.max(i, j);
+    let is = asked.get(pair);
+    if (is === undefined) asked.set(pair, (is = way(p, q, NEAR) !== undefined));
+    return is;
+  };
 
   const rings = new Map<number, readonly Tile[]>();
   const ground: Tile[] = tiles.map(([x, y]): Tile => [x!, y!]);
