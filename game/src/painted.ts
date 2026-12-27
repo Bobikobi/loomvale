@@ -1237,7 +1237,7 @@ export class PaintedMount {
   /** the standing frames seen by the warm, to pace it */
   private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number; fw?: number; fh?: number }>();
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
@@ -6791,6 +6791,9 @@ export class PaintedMount {
     this.stepSeeStand(delta, pts, mx, my);
   }
 
+  /** the frame size each opened tree's filter was made for (stepSeeTrees) */
+  private readonly seeTreeSize = new WeakMap<Phaser.GameObjects.Sprite, string>();
+
   /**
    * See-through for a tree one can fell (a kit sprite, not a piece of the painting): the same window as a painted crown's, behind the same question. A blow leans and shakes the sprite, and the mask is
    * placed in the frame anew each step, so the window stays on her. A stage of another size (felled, a sapling) drops the mask: its filter was made for the old frame.
@@ -6799,7 +6802,8 @@ export class PaintedMount {
     const p = this.world.player;
     for (const s of this.world.fellTrees ?? []) {
       let m = this.seeMasks.get(s);
-      if (m && (m.fw !== s.width || m.fh !== s.height)) {
+      const size = `${s.width}x${s.height}`;
+      if (m && this.seeTreeSize.get(s) !== size) {
         this.dropSeeMask(s);
         m = undefined;
       }
@@ -6808,8 +6812,7 @@ export class PaintedMount {
         if (want === 0) continue;
         m = this.addSeeMask(s, 'leaves');
         if (!m) continue;
-        m.fw = s.width;
-        m.fh = s.height;
+        this.seeTreeSize.set(s, size);
       }
       const step = delta / windowMs(m.sort, SEE_LOCAL.ms);
       m.k = want > m.k ? Math.min(want, m.k + step) : Math.max(want, m.k - step);
@@ -6937,7 +6940,7 @@ export class PaintedMount {
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number; fw?: number; fh?: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number } | undefined {
     const w = this.world;
     if (!this.seeTexture(sort)) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it

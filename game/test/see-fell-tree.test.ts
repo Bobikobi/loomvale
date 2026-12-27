@@ -12,7 +12,7 @@ vi.mock('phaser', () => {
   return new Proxy({ default: any } as Record<string | symbol, unknown>, { get: (t, k) => (k === 'then' ? undefined : (t[k] ?? any)), has: () => true });
 });
 
-interface Mask { sort: string; k: number; img: { scaleX: number; setScale(v: number): void }; padX: number; padY: number; fw?: number; fh?: number }
+interface Mask { sort: string; k: number; img: { scaleX: number; setScale(v: number): void }; padX: number; padY: number }
 
 /** the figure stands at (0, 100), 52 art px tall; the tree's crown, solid, lies over its head and chest */
 function land() {
@@ -25,7 +25,7 @@ function land() {
   const places: [number, number, number][] = [];
   const self = Object.assign(Object.create(PaintedMount.prototype) as object, {
     world: { player, nodes: new Map([['oak', tree]]), fellTrees: new Set([tree]) },
-    seeThrough: true, seeAmount: 0, sprites: [], spriteObj: [], cutSides: new Map(), standSee: new Map(), seeMasks: masks, hidden: new HiddenBody(), figPts: points, seeFade: 1,
+    seeThrough: true, seeAmount: 0, sprites: [], spriteObj: [], cutSides: new Map(), standSee: new Map(), seeMasks: masks, seeTreeSize: new WeakMap(), hidden: new HiddenBody(), figPts: points, seeFade: 1,
     hasAlpha: () => true, soleOf: () => [0, 100], figScale: () => 1, figShare: () => 1, readMask: () => crown,
     addSeeMask: (s: object, sort: string) => {
       const m: Mask = { sort, k: 0, img: { scaleX: 1, setScale(v) { this.scaleX = v; } }, padX: 0, padY: 0 };
