@@ -1,4 +1,4 @@
-/** Quiet contacts for the surfaces the valley walker crosses: real footsteps (recorded.ts), silent until their file has come; in water, and for a caller that names no walk, contacts made by code. */
+/** Quiet contacts for the surfaces the valley walker crosses: real footsteps (recorded.ts), silent until their file has come; for a caller that names no walk, contacts made by code. */
 import { findSlot, inRect, type Bundle } from '@game/kernel';
 import type { RecordedId } from './recorded';
 import type { TakePlayer } from './takes';
@@ -60,9 +60,9 @@ export const STEP_VOICE: Readonly<Record<GroundTag, StepVoice | 'none'>> = {
   meadow: 'grass', grove: 'litter', water: 'water', interior: 'none',
 };
 
-/** The recording a step is heard by. A step in water has none yet and stays the one made here. */
-export const STEP_RECORDING: Readonly<Partial<Record<StepVoice, RecordedId>>> = {
-  stone: 'step-stone', earth: 'step-earth', grass: 'step-grass', litter: 'step-leaves', wood: 'step-wood',
+/** The recording a step is heard by. */
+export const STEP_RECORDING: Readonly<Record<StepVoice, RecordedId>> = {
+  stone: 'step-stone', earth: 'step-earth', grass: 'step-grass', litter: 'step-leaves', wood: 'step-wood', water: 'step-water',
 };
 
 const BRIDGE_SPRITE = 'core/base-kit:tiles/bridge';
@@ -119,8 +119,8 @@ function boneClick(time: number, pitch: number): number {
   return envelope * (0.7 * Math.sin(phase) + 0.3 * Math.sin(2.3 * phase));
 }
 
-/** A falling impact against filtered scuff, with a smooth attack and a tail that reaches zero; `boneOnly` leaves the click of a body's bones and nothing of the ground. */
-export function renderStep(samples: Float32Array, rate: number, voice: StepVoice, seed: number, running: boolean, race = HUMAN, boneOnly = false): void {
+/** A falling impact against filtered scuff, with a smooth attack and a tail that reaches zero. */
+export function renderStep(samples: Float32Array, rate: number, voice: StepVoice, seed: number, running: boolean, race = HUMAN): void {
   const surface = STEP_VOICES[voice];
   const soft = 'soft' in surface;
   const body = stepBody(race);
@@ -152,7 +152,7 @@ export function renderStep(samples: Float32Array, rate: number, voice: StepVoice
     const contact = boneClick(time, clickPitch);
     const settle = soft ? 0 : click.settleGain * boneClick(time - click.settleAfter, 0.83 * clickPitch);
     const release = Math.min(1, (last - i) / (rate * 0.001));
-    samples[i] = gain * ((boneOnly ? 0 : envelope * (1 - clickMix) * ground) + clickMix * (contact + settle) * release);
+    samples[i] = gain * (envelope * (1 - clickMix) * ground + clickMix * (contact + settle) * release);
   }
 }
 
@@ -165,17 +165,22 @@ export function recordedStep(voice: StepVoice, running: boolean, race = HUMAN): 
 }
 
 export function playStep(
-  context: BaseAudioContext, destination: AudioNode, voice: StepVoice, seed: number, running: boolean, at: number, body: StepEmitter, recording?: TakePlayer,
+  context: BaseAudioContext, destination: AudioNode, voice: StepVoice, seed: number, running: boolean, at: number, body: StepEmitter, recording?: TakePlayer, bones?: TakePlayer,
 ): void {
   const level = Math.max(0, Math.min(1, body.level ?? 1));
   if (!(level > 0)) return;
   const own = recordedStep(voice, running, body.race);
   // a step whose recording has not come yet is silent: the made step is another sound, and a walk that opened on it was heard to change
-  if (recording && !(recording.play(destination, { ...own, gain: own.gain * level, pan: body.pan, at }) && stepBody(body.race).click)) return;
+  if (recording) {
+    const heard = recording.play(destination, { ...own, gain: own.gain * level, pan: body.pan, at });
+    // the click of a skeleton's bones is a recording too, over the ground's
+    if (heard && stepBody(body.race).click) bones?.play(destination, { gain: level * (running ? RUN_STEP_GAIN : 1), pan: body.pan, at });
+    return;
+  }
   const rate = context.sampleRate;
   const buffer = context.createBuffer(1, Math.ceil(stepSeconds(voice, body.race) * rate), rate);
   const samples = buffer.getChannelData(0);
-  renderStep(samples, rate, voice, seed, running, body.race, Boolean(recording));
+  renderStep(samples, rate, voice, seed, running, body.race);
   if (level < 1) {
     for (let i = 0; i < samples.length; i += 1) samples[i] = samples[i]! * level;
   }

@@ -32,9 +32,9 @@ function rig(answer: () => Promise<Response> = async () => new Response(new Arra
   return { made, context, fetcher, nodes: () => left, plops: new PlopSound(context as unknown as BaseAudioContext, {} as AudioNode, fetcher as unknown as typeof fetch) };
 }
 
-test('fourteen takes lie in the file, a tenth of a second of silence between any two', () => {
-  expect(KINDS.map((id) => PLOP_TAKES[id].takes.length)).toEqual([4, 5, 3, 2, 2]);
-  expect(spans).toHaveLength(14);
+test('twelve takes lie in the file, a tenth of a second of silence between any two', () => {
+  expect(KINDS.map((id) => PLOP_TAKES[id].takes.length)).toEqual([4, 5, 3, 2]);
+  expect(spans).toHaveLength(12);
   spans.slice(1).forEach(([from], i) => expect(from - spans[i]![0] - spans[i]![1], `before ${from}`).toBeGreaterThan(0.099));
   const file = fileURLToPath(new URL(`../../public/${PLOP_FILE}`, import.meta.url));
   // 80 kbit a second: the file is as long as its last take needs
@@ -45,8 +45,8 @@ test('fourteen takes lie in the file, a tenth of a second of silence between any
 
 test('a stone and a fish never share a take, and the float is a small stone', () => {
   const starts = (id: PlopId) => PLOP_TAKES[id].takes.map(([from]) => from);
-  const kinds = ['stoneplop', 'boulderplop', 'fishrise', 'fishout'] as const;
-  expect(new Set(kinds.flatMap(starts)).size).toBe(14);
+  const kinds = ['stoneplop', 'boulderplop', 'fishrise'] as const;
+  expect(new Set(kinds.flatMap(starts)).size).toBe(12);
   expect(starts('stoneplop')).toEqual(expect.arrayContaining(starts('floatplop')));
   expect(PLOP_TAKES.floatplop.gain).toBeLessThan(PLOP_TAKES.stoneplop.gain);
 });
@@ -94,7 +94,7 @@ test('a file that would not come is asked for again a minute later', async () =>
 });
 
 test('each is whole beside the player, softer on the way and silent past its row of the distance table', () => {
-  const reach = { stoneplop: [1.5, 7], boulderplop: [2, 14], fishrise: [1.5, 7], fishout: [1.5, 7], floatplop: [1, 5] } as const;
+  const reach = { stoneplop: [1.5, 7], boulderplop: [2, 14], fishrise: [1.5, 7], floatplop: [1, 5] } as const;
   for (const id of KINDS) {
     const [whole, gone] = reach[id];
     expect(hearing(id, { tiles: whole })?.gain, id).toBe(1);
