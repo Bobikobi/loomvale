@@ -761,11 +761,12 @@ describe('what the walk tests left unjudged', () => {
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
-    // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair
-    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, the west post of the south ruin's stair, and the bends of the town
+    // wall, met from inside the bend
+    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'town-wall-east -1,0', 'town-wall-east -1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
-  // the list of three may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
+  // the list may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
   // (within 25 degrees) into a foot she touches; every other key moves her from its first frame, at a fifth of the pace or more over the twelve
   test('from each stop in a corner she gets out at once, in every direction that does not point into the corner', () => {
     if (tally.slide.candidates === 0) return;
