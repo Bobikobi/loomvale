@@ -16,7 +16,9 @@ describe('the guide', () => {
   });
 
   it('gives every heading of the file an id and a contents link', () => {
-    const h2 = [...html.matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1]!);
+    // the guide's own article: the frame around it has headings of its own (the sign-in window's)
+    const article = html.match(/<article class="prose">(.*?)<\/article>/s)?.[1] ?? '';
+    const h2 = [...article.matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1]!);
     expect(h2.length).toBe(source.match(/^## /gm)?.length);
     for (const id of h2) expect(html, id).toContain(`href="#${id}"`);
   });
