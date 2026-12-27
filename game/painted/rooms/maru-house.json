@@ -121,6 +121,8 @@
    [614, 385, 36, 24],
    [652, 385, 36, 24]
   ],
+  "breath": [0.11, 0.47, 0.65, 0.87, 0.86, 0.81, 0.86, 1, 0.04, 0, 0.15, 0.08],
+  "spark": {"frame": [1018, 1, 1, 1], "from": [462, 219], "rise": 30, "drift": -12},
   "always": true,
   "note": "the fire never goes out in this version: an unlit hearth waits to be drawn"
  },

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import type * as Phaser from 'phaser';
 import { describe, expect, test } from 'vitest';
 
-import { HouseRoom, type RoomSheet, houseGlows, houseLights, pictureBox } from '../src/house-room';
+import { readPng } from '../../tools/src/pngcache';
+import { HouseRoom, type RoomSheet, breathAt, houseGlows, houseLights, pictureBox, sparkAt } from '../src/house-room';
 import { CELL, HOUSES, houseBlocked, houseStairsTop } from '../src/room-house';
 import { SHADE_DEPTH, SHADE_FAR, glowUnder, shadeUnder } from '../src/room-shade';
 import { MOTES, type WindowLook } from '../src/room-window';
@@ -28,7 +29,7 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
   test('one sheet of at most 1024 x 1024 holds every frame', () => {
     expect(existsSync(join(dir, `${house.sheet}.png`))).toBe(true);
     expect(Math.max(wide, high)).toBeLessThanOrEqual(1024);
-    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...d.candles.map((c) => c.frame), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
+    const frames = [d.room, d.daylight.frame, d.window.glass, d.window.veil, d.window.drop, ...(d.lantern ? [d.lantern.lit] : []), ...(d.shaft ? [d.shaft.frame, d.shaft.mote] : []), ...d.fire.frames, ...(d.fire.spark ? [d.fire.spark.frame] : []), ...d.candles.map((c) => c.frame), ...d.stand.map((s) => s.frame), ...d.objects.map((o) => o.frame)];
     for (const f of frames) expect(inside(f, [0, 0, wide, high])).toBe(true);
   });
 
@@ -93,6 +94,50 @@ describe.each(Object.entries(HOUSES))('the painted house of %s', (_id, house) =>
     expect(g).toBeGreaterThan(b);
     expect(r).toBeLessThan(0.45);
     expect(glowUnder(glows, house.hearth === 'left' ? house.cols * CELL - 4 : 4, 84)[0]).toBeLessThan(0.02);
+  });
+});
+
+describe.each(Object.values(HOUSES).map((h) => h.sheet))('the fire of %s', (sheet) => {
+  const d = JSON.parse(readFileSync(join(dir, `${sheet}.json`), 'utf8')) as RoomSheet;
+
+  test("its glow follows the flame: each frame's breath is that flame's own size, as drawn", () => {
+    const png = readPng(join(dir, `${sheet}.png`));
+    const size = d.fire.frames.map(([x, y, w, h]) => {
+      let sum = 0;
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const p = (j * png.width + i) * 4; sum += Math.max(png.data[p]!, png.data[p + 1]!, png.data[p + 2]!) * png.data[p + 3]!; }
+      return sum;
+    });
+    const [low, high] = [Math.min(...size), Math.max(...size)];
+    expect(d.fire.breath).toHaveLength(size.length);
+    size.forEach((v, i) => expect(d.fire.breath[i]).toBeCloseTo((v - low) / (high - low), 1));
+  });
+
+  test('its glow never moves more than half its breath in one step', () => {
+    const at = d.fire.breath.map((_, i) => breathAt(d.fire.breath, i));
+    at.forEach((v, i) => expect(Math.abs(v - at[(i + 1) % at.length]!)).toBeLessThan(0.5));
+    expect(Math.max(...at) - Math.min(...at)).toBeGreaterThan(0.4);
+  });
+});
+
+describe('the spark of an open hearth', () => {
+  test('is rare, one at a time, and goes out as it rises; the closed stove has none', () => {
+    const sheet = (name: string) => JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as RoomSheet;
+    expect([!!sheet('maru-house').fire.spark, !!sheet('pell-shop').fire.spark]).toEqual([true, false]);
+    const s = { t: 0, sway: 0, a: 0 };
+    let shown = 0;
+    let begun = 0;
+    let was = 0;
+    for (let ms = 0; ms < 300_000; ms += 10) {
+      sparkAt(ms, s);
+      if (s.a > 0) shown++;
+      if (s.a > 0 && was === 0) begun++;
+      if (s.a > 0 && was > 0) expect(s.a).toBeLessThanOrEqual(was);
+      was = s.a;
+    }
+    // in five minutes
+    expect(begun).toBeGreaterThan(20);
+    expect(begun).toBeLessThan(70);
+    expect(shown / 30_000).toBeLessThan(0.2);
   });
 });
 
