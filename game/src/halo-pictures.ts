@@ -7,6 +7,7 @@ import { T } from './config';
 import { PAINTED_SCREEN_PX_PER_ART_PX } from './contact';
 import { sendAway, sendNext } from './halo-away';
 import { type HaloPicture, haloOfSolid, solidOf } from './halo-picture';
+import { bandsLaid } from './tex-bands';
 import { ART_PX } from './walking';
 
 /** screen px a world px at the painted zoom: the halo's texel is one screen px */
@@ -86,6 +87,8 @@ export class HaloPictures {
     if (!ctx) return;
     ctx.putImageData(new ImageData(px, w, h), 0, 0);
     this.scene.textures.addCanvas(key, canvas);
+    // her sheets leave this frame to it (sheet-queue.ts)
+    bandsLaid.n++;
   }
 }
 

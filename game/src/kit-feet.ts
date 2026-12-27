@@ -4,6 +4,7 @@ import { nodeLook } from './growth';
 import { firstRow } from './map-shift';
 import { drawingAt, emptyOf } from './nodedrawing';
 import { mirroredAt } from './plantlook';
+import { resourceRow, rowRise } from './prop-depth';
 import type { GameSession } from './session-surface';
 import { ART_PX, FOOT_RADIUS, FOOT_TALL, SOLE_DRAWN, type Disc } from './walking';
 
@@ -143,7 +144,9 @@ export function kitFeetOf(b: Bundle, read: ReadFoot, hearth: Hearth = {}, footed
       // a small plant (a herb, a mushroom patch) has a foot of a quarter tile at most: she leans past it. A trunk, a rock and a wide bush stop her as before.
       const [first, last] = [feet[0], feet.at(-1)];
       const small = !resource.solid && first && last && last.x - first.x + 2 * first.r <= ART_PX / 4;
-      return [ref, small ? [{ ...first, lean: last.x }, ...feet.slice(1)] : feet];
+      if (small) return [ref, [{ ...first, lean: last.x }, ...feet.slice(1)]];
+      // its circles name the row its picture sorts by (world.ts refreshNodes)
+      return [ref, feet.map((d) => ({ ...d, front: resourceRow(resource.solid === true, d.front!, rowRise(id, measure(ref)!.below)) }))];
     }));
     return [{ id, resource, standing, stages }];
   });

@@ -184,6 +184,18 @@
   {
    "at": [2142, 1152],
    "line": "yard-stone"
+  },
+  {
+   "at": [2156, 1190],
+   "line": "boulder-moor-wall"
+  },
+  {
+   "at": [2440, 826],
+   "line": "terr-L-top"
+  },
+  {
+   "at": [2225, 1100],
+   "line": "moor-wall-north"
   }
  ],
  "pieces": {

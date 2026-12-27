@@ -76,6 +76,11 @@ describe('the check, end to end', () => {
   kit.kit.sprites['props/rich_64'] = { file: 'props/rich_64.png', w: 64, h: 64, density: 4 };
   kit.kit.sprites['props/rich_64_ramps'] = { file: 'props/rich_64_ramps.png', w: 64, h: 64, density: 4, ramps: ['green'] };
   writeFileSync(kitPath, JSON.stringify(kit, null, 2));
+  // each new drawing answers for its sound (tools/src/sound), so the errors read here are the art rules' own
+  const soundsPath = join(root, 'kit', 'core', 'sounds.json');
+  const sounds = JSON.parse(readFileSync(soundsPath, 'utf8')) as { sounds: Record<string, unknown> };
+  sounds.sounds['props/rich_64_ramps'] = { silent: 'a test drawing that stands still' };
+  writeFileSync(soundsPath, JSON.stringify(sounds, null, 2));
 
   const errors = runCheck(root).issues.filter((i) => i.level === 'error').map((i) => `${i.where}: ${i.message}`);
 
