@@ -286,6 +286,11 @@ describe('the wolf\'s bite is a leap with a root motion (DECISIONS 2026-11-22)',
     // more above or below than beside: the code's snap, a tile off as before
     expect(leapSide(-T, -T - 1)).toBeUndefined();
     expect(besideNow(T, T, false, true)).toBe(false);
+    // in a leap it has begun from their side, a px of theirs toward it on the diagonal does not let go of their row; two tiles off do
+    expect(leapSide(-(T - 1), -T)).toBeUndefined();
+    expect(besideNow(T, T, false, true, true)).toBe(true);
+    expect(besideNow(T, T, false, false, true)).toBe(false);
+    expect(besideNow(2 * T, T, false, true, true)).toBe(false);
   });
 
   test('the shift holds while the wolf stands and eases out over the ease time once it walks', () => {

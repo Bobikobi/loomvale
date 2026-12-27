@@ -568,9 +568,11 @@ export function leapSide(dx: number, dy: number): 'left' | 'right' | undefined {
 /**
  * Whether a hunting wolf bites from beside the player: `dy` is its feet minus theirs in world px. It comes to their side from up to a
  * tile off their row, a diagonal's whole tile included when the side sheet plays there (`sheet`), and once beside (`was`) it stays while it is
- * less than a tile off.
+ * less than a tile off, and through a leap it has begun there (`leaps`) up to a tile and a half: a step of theirs on the diagonal's edge does not take it off their row with
+ * the jaws already on their way.
  */
-export function besideNow(dy: number, tile: number, sheet: boolean, was: boolean): boolean {
+export function besideNow(dy: number, tile: number, sheet: boolean, was: boolean, leaps = false): boolean {
+  if (was && leaps) return Math.abs(dy) <= tile * 1.5;
   return sheet ? Math.abs(dy) <= tile : was && Math.abs(dy) < tile;
 }
 

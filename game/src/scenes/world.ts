@@ -6412,7 +6412,7 @@ export class WorldScene extends Phaser.Scene {
     const dir = leapSide(-dx, -dy);
     const sheet = dir && h.creature && RICH.motion ? creatureClipFor(this.b.sprites as CreatureSprites, h.creature, 'bite', dir) : undefined;
     // once beside, it stays beside while it is less than a tile off the player's row: a step of theirs does not throw it above them
-    art.beside = besideNow(dy, T, sheet !== undefined, art.beside === true);
+    art.beside = besideNow(dy, T, sheet !== undefined, art.beside === true, art.bite !== undefined);
     if (art.beside) {
       // beside the player: the foot rests where the jaws, at the contact frame, shut on the body's edge (restBeside); the kernel's own place
       // is a tile off, so the wolf is drawn the small step nearer as it comes in (over the last 8 px), and never nearer than that
