@@ -82,7 +82,6 @@ const SHUT_BEHIND = [
   'core/base-kit:props/dead_tree at 1,26',
   'core/base-kit:props/rubble at 3,27',
   'ceosisrael/glade-figs#0 at 1,16',
-  'core/bell-bushes#0 at 27,14',
   'core/berry-bushes#0 at 10,13',
   'core/berry-bushes#3 at 11,16',
   // the lake's drawn edge is under its feet since 24.12

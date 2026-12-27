@@ -9,9 +9,17 @@ import type { HiddenBody } from './see-hidden';
 
 export type Points = readonly (readonly [number, number])[];
 
-/** Her silhouette's points ([across, height over her soles], art px) in world units, over the sole at (x, sole); `flip` -1 for a mirrored sheet, `art` px to the unit. */
-export function figurePoints(points: Points, x: number, sole: number, flip: number, art: number): [number, number][] {
-  return points.map(([dx, dy]) => [x + (dx * flip) / art, sole - dy / art]);
+/** Her silhouette's points ([across, height over her soles], art px) in world units, over the sole at (x, sole); `flip` -1 for a mirrored sheet, `art` px to the unit, `up` the share of their height she is drawn at now (`drawnShare`). */
+export function figurePoints(points: Points, x: number, sole: number, flip: number, art: number, up = 1): [number, number][] {
+  return points.map(([dx, dy]) => [x + (dx * flip) / art, sole - (dy * up) / art]);
+}
+
+/**
+ * How tall she is drawn against her points, which are read once from her race's walking sheet and reach 54 art px up; idle she is drawn 50 tall, so the points of her head lay over her hair and a crown right
+ * over her face counted 0.48 of it (tile 19.7,19.8). `drawn` and `points` are the heights in art px. Never over 1: what a sheet draws over her head (a load, a raised axe) is not her head.
+ */
+export function drawnShare(drawn: number, points: number): number {
+  return drawn > 0 && points > 0 ? Math.min(1, drawn / points) : 1;
 }
 
 /** What is read of a standing sprite: Phaser's own fields. */
@@ -28,6 +36,9 @@ export interface Stood<F> {
   readonly displayHeight: number;
   readonly frame: F;
 }
+/** From this opacity up a picture hides what is behind it. A plant out of its hours stands at 0.55 (world.ts refreshNodes): the figure is seen through it, so it is no cover. */
+export const COVERS = 0.75;
+
 export interface Mask { w: number; h: number; d: ArrayLike<number> }
 
 /**
@@ -36,7 +47,7 @@ export interface Mask { w: number; h: number; d: ArrayLike<number> }
  */
 export function markStanding<F>(body: Pick<HiddenBody, 'mark' | 'marked'>, pts: Points, box: PointBox, depth: number, standing: Iterable<Stood<F>>, read: (frame: F) => Mask | null | undefined): void {
   for (const s of standing) {
-    if (!(s.depth > depth) || !s.visible || s.alpha < 0.5) continue;
+    if (!(s.depth > depth) || !s.visible || s.alpha < COVERS) continue;
     const w = s.displayWidth;
     const h = s.displayHeight;
     const left = s.x - w * s.originX;
