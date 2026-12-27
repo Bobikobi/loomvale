@@ -291,6 +291,42 @@ describe('the town wall at its west corner', () => {
     expect(made).toBeGreaterThan(8);
   });
 
+  test('everyone in the town, every stall of theirs and every door is still come to on foot', () => {
+    // where her body gets to from the square and from the way in, in 8 px steps, and the tiles she is told on there
+    const GRID = 8;
+    const queue: [number, number][] = [[17.5 * ART_PX, 8.5 * ART_PX], [12.5 * ART_PX, 8.5 * ART_PX]];
+    const seen = new Set(queue.map(String));
+    const stood = new Map<string, number>();
+    for (const [x, y] of queue) {
+      for (const t of standsTold(x, y)) stood.set(String(t), Math.min(stood.get(String(t)) ?? Infinity, y - t[1] * ART_PX));
+      for (const [dx, dy] of [[GRID, 0], [-GRID, 0], [0, GRID], [0, -GRID]] as const) {
+        const at: [number, number] = [x + dx, y + dy];
+        if (at[0] < 9 * ART_PX || at[0] > 30 * ART_PX || at[1] < 5 * ART_PX || at[1] > 13 * ART_PX || seen.has(String(at)) || !boxFree(at[0], at[1], walk, discs)) continue;
+        seen.add(String(at));
+        queue.push(at);
+      }
+    }
+    const inIt = ([x, y]: readonly [number, number]): boolean => x >= 11 && x <= 28 && y >= 5 && y <= 11;
+    const missed: string[] = [];
+    let [people, doors] = [0, 0];
+    for (const { id, home } of Object.values(b.npcs)) {
+      const at = npcTile(b, id);
+      if (at && inIt(at)) {
+        people++;
+        if (![[0, 1], [1, 0], [-1, 0], [0, -1]].some(([dx, dy]) => stood.has(String([at[0] + dx!, at[1] + dy!])))) missed.push(`${id} at ${at}`);
+      }
+      if (home && inIt(home.door as [number, number])) {
+        doors++;
+        // up to the threshold: her box touches the door's own tile
+        if ((stood.get(String([home.door[0], home.door[1] + 1])) ?? Infinity) > GRID + 8) missed.push(`the door of ${id} at ${home.door}`);
+      }
+    }
+    console.log(`${people} people and ${doors} doors in the town, ${seen.size} places stood on`);
+    expect(missed).toEqual([]);
+    expect(people).toBeGreaterThan(2);
+    expect(doors).toBeGreaterThan(1);
+  });
+
   test('no line but the three of the town wall refuses a jump', () => {
     expect(blocks.lines.filter((l) => 'jump' in l).map((l) => [l.id, l.jump])).toEqual([['town-wall-west', false], ['town-wall-mid', false], ['town-wall-east', false]]);
     expect(discs.some((d) => d.high)).toBe(true);

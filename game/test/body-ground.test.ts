@@ -239,7 +239,7 @@ describe('the ground her body walks on that the map calls shut', () => {
     expect(alone.beside(14, 10)!.every(([, y]) => y > 9), 'the shut tile over it keeps the town from it').toBe(true);
     const two = read({ cut: [[14, 9], [14, 10]] });
     for (const at of [[14, 9], [14, 10]] as const) {
-      const rows = two.beside(...at)!.map(([, y]) => y);
+      const rows = two.beside(at[0], at[1])!.map(([, y]) => y);
       expect([rows.some((y) => y <= 9), rows.some((y) => y >= 10)], `${at}`).toEqual([true, true]);
     }
     const land = landOf(down);

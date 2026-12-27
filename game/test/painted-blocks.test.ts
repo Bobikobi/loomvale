@@ -764,7 +764,7 @@ describe('what the walk tests left unjudged', () => {
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
     // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, the west post of the south ruin's stair, and the bends of the town
     // wall, met from inside the bend
-    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'town-wall-east -1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'town-wall-east 1,1', 'town-wall-west -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
   // the list may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
