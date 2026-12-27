@@ -115,6 +115,8 @@ export interface BladesHost {
   meadow(x: number, y: number): boolean;
   /** how much of the sun a shadow takes at a scene px, 0 (full sun) to 1 */
   shade(x: number, y: number): number;
+  /** the share of its light wet ground takes from what grows there, 0 (dry) to 1 */
+  wet?(x: number, y: number): number;
   /** the wind now */
   wind(): Wind;
   /** the sheet pixel of the eyes of a creature's sheet that looks at the player (a front view), where the kit names one: the face's top, for `faceFloor` */
@@ -495,7 +497,7 @@ export class PaintedBlades {
     spr.name = 'blade';
     world.noCast.add(spr);
     const shade = this.host.shade(spec.ax, spec.ay);
-    const v = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)));
+    const v = this.grey(shade, spec.ax, spec.ay);
     spr.setTint((v << 16) | (v << 8) | v);
     return { spec, spr, bw: (p.w + 1) / 2 + SHIFT / 2, gh: p.h, fx: spec.ax, fy: spec.ay, push: 0, shown: 0, key, shade, vis: true, hit: [], occV: -1, own: [], plain: new Set() };
   }
@@ -869,13 +871,18 @@ export class PaintedBlades {
     return t;
   }
 
+  /** A blade's grey (0 to 255) under this much shadow, on ground as wet as it is at a scene px. */
+  private grey(shade: number, x: number, y: number): number {
+    return Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, shade)) * (1 - (this.host.wet?.(x, y) ?? 0)));
+  }
+
   /** How much of the sun is on each blade's foot: from the engine's shadows, twice a second at most. */
   private shadeAll(now: number): void {
     if (now - this.shadeAt < 500) return;
     this.shadeAt = now;
     for (const b of [...this.live, ...[...this.logBlades.values()].flatMap((l) => l.blades)]) {
       b.shade = this.host.shade(b.fx, b.fy);
-      const k = Math.round(255 * BASE * (1 - SHADE_K * Math.max(0, b.shade)));
+      const k = this.grey(b.shade, b.fx, b.fy);
       b.spr.setTint((k << 16) | (k << 8) | k);
     }
   }

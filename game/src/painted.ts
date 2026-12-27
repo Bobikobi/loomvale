@@ -58,7 +58,7 @@ import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
-import { PaintedWet, WET_KIT, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
+import { LOOK, PaintedWet, WET_KIT, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
 import { wholeDay, type Fall } from './wet-core';
 import type { MirrorPiece } from './painted-puddle';
 import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
@@ -469,6 +469,8 @@ const SHADE_SWAY = 0.6;
 
 export { gust, leanNow, leanSignal };
 
+/** how often, ms, the grass may be lit anew by the wet ground under it */
+const WET_GRASS_MS = 8000;
 const packRgb = (c: readonly number[]): number =>
   (Math.round(Math.min(1, Math.max(0, c[0]!)) * 255) << 16) | (Math.round(Math.min(1, Math.max(0, c[1]!)) * 255) << 8) | Math.round(Math.min(1, Math.max(0, c[2]!)) * 255);
 
@@ -1650,12 +1652,18 @@ export class PaintedMount {
       ready: (x, y, w, h) => unitsOver(x, y, w, h).every((u) => this.world.textures.exists(layerKey(u, 'ground')) && (this.world.textures.exists(layerKey(u, 'walls')) || !u.layers.some((l) => l.name === 'walls')) && this.meadowUnits.some((m) => m.x === u.x && m.y === u.y)),
       ground: (x, y, w, h) => drawnOver('ground', x, y, w, h),
       shade: (sx, sy) => this.bladeShadeOf(sx, sy),
-      shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied),
+      wet: (sx, sy) => this.bladeWetOf(sx, sy),
+      shadeVersion: () => (this.shadeReader ? this.shadeArrived : this.shadeCopied) + this.wetGrass,
       wind: () => this.wind,
       wave: this.grassWave,
       people: () => this.world.people ?? [],
       mask: (frame) => this.blades?.maskOf(frame) ?? null,
     });
+  }
+
+  /** the share of its light wet ground takes from a blade that grows there: the wet ground's own (painted-wet.ts) */
+  private bladeWetOf(sx: number, sy: number): number {
+    return this.wet ? LOOK.dark * this.wet.darkAt(sx, sy) : 0;
   }
 
   /** how much of the sun a shadow takes at a scene px, 0 to 1: the shadows' own copy of the unit, as the ground cover reads it (sampleShadeUnits) */
@@ -1942,6 +1950,8 @@ export class PaintedMount {
     this.wetStones = undefined;
     this.wetKit.clear();
     this.wetSeen = -1;
+    this.wetGrassSeen = 0;
+    this.wetGrassAt = -Infinity;
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
     if (w.effects) {
       w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
@@ -1993,7 +2003,7 @@ export class PaintedMount {
     const y = this.y0 * T;
     const textures = w.textures;
     if (this.bladesLoad && this.tiles && !this.hold.has('noblades')) {
-      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[] });
+      this.blades = new PaintedBlades(this.bladesLoad, ART, { meadow: (sx, sy) => this.meadowAt(sx, sy), shade: (sx, sy) => this.bladeShadeOf(sx, sy), wet: (sx, sy) => this.bladeWetOf(sx, sy), wind: () => this.wind, headOf: (key) => this.frontHeadOf(key), people: () => w.people as Phaser.GameObjects.Sprite[] });
       this.blades.build(w, x, y);
       if (!this.hold.has('nothreads')) this.blades.sow(this.threads());
     }
@@ -5815,6 +5825,7 @@ export class PaintedMount {
   forceWet(force: PaintedMount['wetForce']): void {
     this.wetForce = force;
     this.wetSeen = -1;
+    this.wetGrassAt = -Infinity;
     this.wet?.destroy();
     this.wet = undefined;
   }
@@ -5827,6 +5838,10 @@ export class PaintedMount {
   /** the game's own things that lie on the ground (WET_KIT), and how dark the ground is under each */
   private readonly wetKit = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, number>();
   private wetSeen = -1;
+  /** counts each time the grass is to be lit anew by the wet under it, with the field's revision and the time of the last */
+  private wetGrass = 0;
+  private wetGrassSeen = 0;
+  private wetGrassAt = -Infinity;
 
   /** A thing of the game's lies on the ground from now on: it is looked at in the next frame, so a stone set down in the rain is wet at once. */
   private wetLies(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
@@ -5838,8 +5853,14 @@ export class PaintedMount {
   }
 
   /** What lies on the ground is as wet as the ground at its foot. Looked at when a patch changed, at most twice a second, and tinted again only where it did. */
-  private wetPiecesTint(): void {
+  private wetPiecesTint(time = 0): void {
     const revision = this.wet!.revision;
+    // the grass is lit anew a patch a frame (painted-threads.ts `shade`), so it is asked for seldom: the ground under it moves less than a fiftieth in that time
+    if (revision !== this.wetGrassSeen && time - this.wetGrassAt > WET_GRASS_MS) {
+      this.wetGrassSeen = revision;
+      this.wetGrassAt = time;
+      this.wetGrass++;
+    }
     if (revision === this.wetSeen || (!revision && !this.wetStones)) return;
     this.wetSeen = revision;
     this.wetStones ??= new Map(this.scene.objects.flatMap((o, i) => (WET_PIECES.has(o.kind) && this.sprites[i] ? [[i, { dry: [16, 8, 0].map((k) => ((this.sprites[i]!.tintTopLeft >> k) & 255) / 255), dark: 0 }] as const] : [])));
@@ -5937,7 +5958,7 @@ export class PaintedMount {
       return all;
     };
     this.wet.step(land, { tick, view, units, loaded, walking: this.walking(), light: groundLightOf(l).flat, sun: this.sunWeather, water, time, pieces: (box) => this.wetPieces(box), her, drops });
-    this.wetPiecesTint();
+    this.wetPiecesTint(time);
   }
 
   private readonly wetDrops: number[] = [];

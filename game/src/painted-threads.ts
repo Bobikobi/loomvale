@@ -89,7 +89,9 @@ export interface ThreadsHost {
   ground(x: number, y: number, w: number, h: number): Patch;
   /** how much of the sun a shadow takes at an art px, 0 to 1 */
   shade(x: number, y: number): number;
-  /** moves when the shadows were drawn again */
+  /** the share of its light wet ground takes from what grows there, 0 (dry) to 1: a blade is lit as the ground under it is */
+  wet?(x: number, y: number): number;
+  /** moves when the shadows were drawn again, or the ground's wetness moved on */
   shadeVersion(): number;
   wind(): Wind;
   /** the wave one can see (a trial, absent by default) */
@@ -629,7 +631,7 @@ export class PaintedThreads {
   }
 
   private tint(t: Thread, base = baseFactor(t.h, shapes().list[t.shape]!.soft)): [number, number] {
-    return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))));
+    return tints(t, base * (1 - SHADE_K * Math.max(0, this.host.shade(t.x, t.y))) * (1 - (this.host.wet?.(t.x, t.y) ?? 0)));
   }
 
   private ready(i: number, j: number): boolean {

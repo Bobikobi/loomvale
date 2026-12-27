@@ -61,7 +61,7 @@ describe('what lies on the wet ground', () => {
     const sprites = kinds.map(() => ({ tintTopLeft: 0xffffff, sets: 0, setTint(rgb: number) { this.tintTopLeft = rgb; this.sets++; } }));
     const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
       scene: { objects: kinds.map((kind, i) => ({ i, kind, fx: 10, fy: 10, w: 20, h: 40 })), width: 1000, height: 1000 },
-      sprites, wet, wetSeen: -1, wetKit: new Map(), origin: [0, 0], sunWeather: 1, hold: new Set(['shadow']), meshes: new Map(), hasAlpha: () => true, shadeMass: kinds.map(() => false), coverShadeOf: () => 0.5,
+      sprites, wet, wetSeen: -1, wetGrass: 0, wetGrassSeen: 0, wetGrassAt: -Infinity, wetKit: new Map(), origin: [0, 0], sunWeather: 1, hold: new Set(['shadow']), meshes: new Map(), hasAlpha: () => true, shadeMass: kinds.map(() => false), coverShadeOf: () => 0.5,
     }) as unknown as { wetPiecesTint(): void; wetLies(o: unknown): void; shadeObjects(l: unknown): void };
     const rain = (dark: number): void => {
       wet.dark = dark;
@@ -72,8 +72,8 @@ describe('what lies on the wet ground', () => {
   }
   const red = (rgb: number): number => (rgb >> 16) / 255;
 
-  test('a loose stone and a fallen log darken with the ground and come back as they were; a tree and a wall do not change', () => {
-    const { sprites, rain } = land(['rock', 'snag', 'oak', 'ruin']);
+  test('a loose stone and a fallen log darken with the ground and come back as they were; a tree and a house do not change', () => {
+    const { sprites, rain } = land(['rock', 'snag', 'oak', 'house']);
     rain(1);
     expect(sprites.map((s) => red(s.tintTopLeft))).toEqual([expect.closeTo(wetPiece(1)[0], 2), expect.closeTo(wetPiece(1)[0], 2), 1, 1]);
     rain(0);
@@ -81,7 +81,7 @@ describe('what lies on the wet ground', () => {
   });
 
   test('a new hour keeps the stone wet, and drying after it gives back the new hour, not the old', () => {
-    const { mount, sprites, rain } = land(['rock', 'ruin']);
+    const { mount, sprites, rain } = land(['rock', 'house']);
     rain(1);
     mount.shadeObjects({ sun: [0.8, 0.6, 0.5], amb: [0.5, 0.5, 0.6], elev: 1, al: 0.6, warm: [1, 1, 1], cover: 1 });
     const dry = sprites[1]!.tintTopLeft;
@@ -107,6 +107,23 @@ describe('what lies on the wet ground', () => {
   test("the game's own ground things are known by their picture, a recoloured copy too, and what stands is not one", () => {
     for (const key of ['core/base-kit:props/rubble', 'bark0:core/base-kit:props/rock_mossy', 'core/base-kit:items/stone', 'cut1:core/base-kit:props/log_fallen']) expect(WET_KIT.test(key), key).toBe(true);
     for (const key of ['core/base-kit:props/standing_stone', 'core/base-kit:items/stone-blade', 'core/base-kit:props/stump', 'core/base-kit:props/tree_oak']) expect(WET_KIT.test(key), key).toBe(false);
+  });
+
+  test('the grass is asked to be lit anew when the ground under it changed, at most once in eight seconds, and once more for the last change', () => {
+    const { mount, sprites } = land([]);
+    expect(sprites).toEqual([]);
+    const wet = (mount as unknown as { wet: { revision: number } }).wet;
+    const asked = (at: number): number => {
+      (mount as unknown as { wetPiecesTint(time: number): void }).wetPiecesTint(at);
+      return (mount as unknown as { wetGrass: number }).wetGrass;
+    };
+    expect(asked(1000)).toBe(0);
+    wet.revision = 1;
+    expect(asked(2000)).toBe(1);
+    wet.revision = 2;
+    expect(asked(3000)).toBe(1);
+    expect(asked(10_500)).toBe(2);
+    expect(asked(60_000)).toBe(2);
   });
 
   test('a frame in which the ground did not change tints nothing', () => {
