@@ -1,4 +1,6 @@
 /** A drawn wolf at night is a body of the pool like the wild animals: lit by its own relief, with a shade on the ground under it. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type Phaser from 'phaser';
 import type { Bundle } from '@game/kernel';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -39,14 +41,14 @@ function scene(at: { x: number; y: number }, chase: string | null, lift = 0) {
   const asked: string[][] = [];
   const spr = {
     x: at.x, y: at.y - lift, visible: true, active: true, alpha: 1, depth: at.y, flipX: false, lighting: false, displayHeight: 24,
-    texture: { key: WOLF }, frame: { name: '6', cutX: 0, cutY: 0, cutWidth: 160, cutHeight: 128 },
+    isCropped: false, _crop: { height: 0 }, texture: { key: WOLF }, frame: { name: '6', cutX: 0, cutY: 0, cutWidth: 160, cutHeight: 128 },
     getBounds: () => ({ x: at.x - 15, y: at.y - lift - 17, right: at.x + 15, bottom: at.y - lift + 7, width: 30, height: 24 }),
   };
-  const wolf = { creature: 'core/wolf', rule: { id: 'core/bank-wolf' }, art: { foot: at }, spr };
+  const wolf = { creature: 'core/wolf', rule: { id: 'core/bank-wolf' }, art: { foot: at, sunk: 0 }, spr };
   const world = Object.assign(Object.create(WorldScene.prototype) as object, {
     b, hazards: [wolf], wolfSheets: new Map(), player: { active: false }, kitCasters: () => [], townCasters: () => [], plateCasters: () => [], coversOf: () => [],
     session: { state: { player: { chase: chase === null ? null : { hazard: chase } } } }, cameras: { main: { worldView: { x: 100, y: 100, right: 340, bottom: 300 } } },
-    normals: { of: (key: string) => (waits.has(key) ? undefined : { rows: 1 }), awaited: (key: string) => waits.has(key), also: (keys: string[]) => { asked.push([...keys]); for (const k of keys) waits.add(k); } },
+    normals: { of: (key: string) => (waits.has(key) ? undefined : { rows: 1 }), here: (key: string) => !waits.has(key), also: (keys: string[]) => { asked.push([...keys]); for (const k of keys) waits.add(k); } },
   }) as unknown as { normals: NormalMaps; askWolves(n: NormalMaps): void; poolCasters(lights: readonly PoolLight[]): PoolCaster[] };
   return { ask: () => world.askWolves(world.normals), casters: (l: PoolLight = LANTERN) => world.poolCasters([l]), waits, asked, wolf, spr };
 }
@@ -92,6 +94,20 @@ test('in its leap the shade stays on the ground under it', () => {
   expect(body!.view.sole).toBeUndefined();
 });
 
+test('crouching, only the rows that show are lit, and its ground stays where it was', () => {
+  const s = scene({ x: 210, y: 200 }, 'core/bank-wolf');
+  s.ask();
+  s.waits.clear();
+  const [up] = s.casters();
+  // the picture goes down by its lowest rows, and those rows are cut off
+  Object.assign(s.spr, { y: 200.5, isCropped: true, _crop: { height: 96 } });
+  s.wolf.art.sunk = 0.5;
+  const [low] = s.casters();
+  expect(up!.view).toMatchObject({ footY: 200, cutH: 128, bh: 24 });
+  expect(low!.view).toMatchObject({ footY: 200, cutH: 96, bh: 18, sole: up!.view.sole });
+  expect(low!.key).not.toBe(up!.key);
+});
+
 test('maps asked for beside a list that waits go after it, each once', () => {
   const sprites = Object.fromEntries(['a', 'b', 'c'].map((k) => [k, { url: k, normal: true as const }]));
   const n = new NormalMaps({ exists: () => false } as unknown as Phaser.Textures.TextureManager, { ...sprites, plain: { url: 'plain' } });
@@ -99,4 +115,14 @@ test('maps asked for beside a list that waits go after it, each once', () => {
   n.also(['b', 'a', 'plain', 'b']);
   expect(['a', 'b', 'c', 'plain'].map((k) => n.awaited(k))).toEqual([true, true, false, false]);
   expect((n as unknown as { waiting: string[] }).waiting).toEqual(['a', 'b']);
+  // a new game's own list takes the place of what waits: the wolf's sheets can be asked for again, or it would wait for good
+  n.ahead(['c']);
+  n.also(['b']);
+  expect((n as unknown as { waiting: string[] }).waiting).toEqual(['c', 'b']);
+  expect(n.here('b')).toBe(false);
+});
+
+test('a new game asks for the wolf\'s maps again', () => {
+  const world = readFileSync(join(__dirname, '../src/scenes/world.ts'), 'utf8');
+  expect(world).toMatch(/\.ahead\(litSheets\([^]{0,220}?this\.wolfSheets\.clear\(\);/);
 });

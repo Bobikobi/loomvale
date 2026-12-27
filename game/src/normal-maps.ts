@@ -133,13 +133,18 @@ export class NormalMaps {
     for (const key of this.waiting) this.wanted.add(key);
   }
 
-  /** Wants these sheets' maps too, after everything that waits already (`ahead` puts a list in its place). */
+  /** Wants these sheets' maps too, after everything that waits already. A sheet that a later `ahead` took off the list is put on it again. */
   also(keys: Iterable<string>): void {
     for (const key of new Set([...keys].map(sheetKeyOf))) {
-      if (!this.has(key) || this.asked.has(key) || offered.has(key) || this.wanted.has(key)) continue;
+      if (!this.has(key) || this.asked.has(key) || offered.has(key) || this.waiting.includes(key)) continue;
       this.waiting.push(key);
       this.wanted.add(key);
     }
+  }
+
+  /** Whether the sheet's map is here; asks for nothing (`of` does). A map that could not be had is never here. */
+  here(key: string): boolean {
+    return this.ready.has(sheetKeyOf(key));
   }
 
   /** Whether the sheet under `key` was asked for ahead and its map is not here yet. */

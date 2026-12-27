@@ -3519,6 +3519,8 @@ export class WorldScene extends Phaser.Scene {
     this.loadClips(session.state.player.race);
     // and the light maps of the sheets she stands and walks on, a few steps a frame from now (`askNormals`)
     if (app.painted) (this.normals ??= new NormalMaps(this.textures, this.b.sprites)).ahead(litSheets(this.b, session.state, window.location.search));
+    // that list took the place of what waited: a wolf's sheets are asked for again when one is seen (`askWolves`)
+    this.wolfSheets.clear();
     this.auto = null;
     this.earned = undefined;
     this.held.clear();
@@ -6744,7 +6746,8 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * The drawn wolves the night's pool lights as a body, with a shade under them, like the wild animals: every one that shows, hunting or not, so its light does not change as a hunt begins
-   * or ends. All of its sheets' maps are here first, or it would be lit in one pose and not in the next.
+   * or ends. All of its sheets' maps are here first, or it would be lit in one pose and not in the next: a wolf with a map that could not be had stays as it was. A felled wolf's lying copy
+   * (`wolfCollapse`) is not one of them: it is darkened and fades, and the pool draws a body at its full strength.
    */
   private wolfCasters(): Map<Phaser.GameObjects.GameObject, (typeof this.hazards)[number]> {
     const out = new Map<Phaser.GameObjects.GameObject, (typeof this.hazards)[number]>();
@@ -6752,7 +6755,7 @@ export class WorldScene extends Phaser.Scene {
     if (!n || !app.painted?.baseMode || this.noKitNormals) return out;
     for (const h of this.hazards) {
       const sheets = h.creature && h.art && h.spr.visible ? this.wolfSheets.get(h.creature) : undefined;
-      if (sheets && !sheets.some((k) => n.awaited(k))) out.set(h.spr, h);
+      if (sheets?.every((k) => n.here(k))) out.set(h.spr, h);
     }
     return out;
   }
@@ -6809,16 +6812,19 @@ export class WorldScene extends Phaser.Scene {
     }
     const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b }) => {
       const fr = p.frame;
+      const wolf = wolves.get(p)?.art;
+      // a crouching wolf is drawn lower with its lowest rows cut off (`dressWolf`): only the rows that show are lit, and its ground stays where it was
+      const cut = wolf && p.isCropped ? Math.min(fr.cutHeight, (p as unknown as { _crop: { height: number } })._crop.height) : fr.cutHeight;
       // a fire's ring lies round its flame, a bridge's deck lies over the water (LYING_PIECES)
       const lying = LYING_PIECES.test(p.texture.key);
       // a bird in flight, or a wolf in its leap: the shade lies on the ground under it, not under the lifted body
-      const wolfFoot = offTheGround.has(p) ? wolves.get(p)?.art?.foot : undefined;
+      const wolfFoot = offTheGround.has(p) ? wolf?.foot : undefined;
       const ground = wolfFoot ? ([b.x + b.width / 2, wolfFoot.y] as const) : this.wild?.flightGround(p);
       // the player's gait stands on its own ground row; every other sheet on its standing frame's
       const below = p === this.player ? this.rowsBelow(p as Phaser.GameObjects.Sprite) : undefined;
       const sole = figures.has(p) && !ground ? (below ?? Math.round(feetBelow(p) * POOL_ART)) : undefined;
       const covers = trees.has(p) ? this.steadyCovers(this.coversOf(p, b)) : this.coversOf(p, b);
-      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: trees.has(p) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: b.height, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: fr.cutHeight, flipX: p.flipX, footY: ground?.[1] ?? p.y, sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
+      return { key: `${p.texture.key}#${fr.name}#${p.flipX ? 1 : 0}${cut < fr.cutHeight ? `#${cut}` : ''}`, her: p === this.player, ...(p === this.player ? { below } : {}), ...(app.painted?.riseOn(p) ? { rise: app.painted.riseOn(p) } : {}), ...(p === this.player && covers.some((c) => c.open) ? { over: true } : {}), at: p === this.player ? ([p.x, p.y] as const) : undefined, post: lampsOf(sheetKeyOf(p.texture.key)).length > 0, ...(trees.has(p) ? { steady: true } : {}), roots: trees.has(p) || rootedKit(familyOf(this.b, p.texture.key)), drawn: selfLit(sheetKeyOf(p.texture.key)) && !p.lighting, ...((this.twinLifts?.get(p) ?? 1) > 1 ? { lift: Math.max(1, Math.round(this.twinLifts!.get(p)! * 20) / 20) } : {}), by: p, view: { bx: b.x, by: b.y, bw: b.width, bh: (b.height * cut) / fr.cutHeight, cutX: fr.cutX, cutY: fr.cutY, cutW: fr.cutWidth, cutH: cut, flipX: p.flipX, footY: ground?.[1] ?? p.y - (wolf?.sunk ?? 0), sole, groundX: ground?.[0], lying }, maps, covers, depth: p.depth };
     });
     // each with its rest as the cast layer knows it: the pool casts a standing piece's shadow by its height; a lying log or a stone set in the ground keeps the layer's (#1322, the manager's bar 7)
     const all = [...kit, ...this.plateCasters(lights)];
