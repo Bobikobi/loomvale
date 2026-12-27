@@ -13,9 +13,9 @@ Nothing drawn enters the game before it has been asked what it sounds like. A ki
   "title": "What my kit sounds like",
   "creator": "yourhandle",
   "sounds": {
-    "items/fig": { "acted": "sfx:pickup", "falls": "sfx:thud" },
+    "items/fig": { "acted": "sfx:pickup", "falls": "sfx:drop" },
     "items/dried_fig": { "same": "items/fig" },
-    "props/fig_tree": { "acted": "sfx:pluck" },
+    "props/fig_tree": { "acted": "sfx:gather" },
     "props/fig_tree_empty": { "silent": "a picked tree, with nothing left to gather" }
   }
 }
