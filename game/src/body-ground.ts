@@ -43,7 +43,7 @@ export interface BodyGround {
 export interface Names {
   /** shut tiles her body walks on */
   tiles: readonly (readonly number[])[];
-  /** the same, where a drawn wall runs through the tile and ground lies on both its sides */
+  /** the same, where a drawn wall runs through the tile and ground lies on both its sides; or an open tile whose picture holds ground of two heights */
   cut: readonly (readonly number[])[];
   /** water tiles beside the bank that stay shut */
   wet: readonly (readonly number[])[];
