@@ -5825,6 +5825,11 @@ export class PaintedMount {
   private readonly airFrames = new WeakMap<Phaser.Textures.Frame, Uint8Array>();
   private readonly airWalls = new WeakMap<Phaser.Textures.Frame, Map<number, Uint8Array>>();
 
+  /** How deep a passing cloud's shade lies at a world point now, 0 to 1: a room's window reads it for the sun on its floor. */
+  cloudOver(x: number, y: number): number {
+    return this.cloudShade?.depthAt(x, y) ?? 0;
+  }
+
   /** this land's air, made at its first frame or at the first thing a moment throws */
   private airOf(): PaintedAir {
     return (this.air ??= new PaintedAir(this.world, (x, y, ground) => this.standsOver(x, y, ground), (x, y) => this.shadedAt((x - this.x0 * T) * ART, (y - this.y0 * T) * ART)));
