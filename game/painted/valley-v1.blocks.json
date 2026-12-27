@@ -1261,31 +1261,6 @@
       "pts": [[783, 22], [783, 72], [840, 72], [840, 22]]
     },
     {
-      "id": "town-wall-west",
-      "kind": "town wall",
-      "height": 35,
-      "r": 6,
-      "front": 226,
-      "why": "The town wall, painted into the ground, by its foot: from the south her soles end at the wall's foot, from the town she stands behind it. From the picture's top down the west side and east to the stair (scene x745-1020, y0-325), its end post with it. The front is the row before the small house's: in the gap between the two her soles are past the house from its first row on, and the wall's feet drew her behind its corner.",
-      "pts": [[756, 2], [756, 162], [764, 186], [785, 218], [804, 247], [822, 266], [878, 266], [900, 277], [917, 297], [931, 303], [1012, 303], [1012, 258]]
-    },
-    {
-      "id": "town-notice-board",
-      "kind": "sign",
-      "height": 30,
-      "r": 6,
-      "why": "The notice board by it, piece 30 (scene x857-886, y68-99).",
-      "pts": [[863, 79], [880, 79]]
-    },
-    {
-      "id": "town-maru-house",
-      "kind": "house",
-      "height": 80,
-      "r": 8,
-      "why": "Maru's house, piece 24 (scene x771-852, y1-94): the walls' foot and both sides, up to the picture's top.",
-      "pts": [[783, 22], [783, 72], [840, 72], [840, 22]]
-    },
-    {
       "id": "water-1",
       "kind": "water",
       "height": 0,
