@@ -63,4 +63,17 @@ for (const [tx, ty, dy] of [[2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [
   out.push(`${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${gap.toFixed(0)} @${x},${y}`);
 }
 console.log(out.join(' | '));
+// NW leg of walk-snags, the sand past the bank's end, told() on neither side
+console.log('NW from 480,800', JSON.stringify(run([480, 800], [-1, -1], sOpen, sDiscs, 8)));
+for (const p of [[502, 540], [502, 520], [502, 500], [496, 540]]) console.log('sand', p, 'free', free(p[0]!, p[1]!), 'discs', JSON.stringify(discs.filter((d) => Math.hypot(d.x - p[0]!, d.y - p[1]!) < 30).slice(0, 4).map((d) => [d.x, d.y, d.r])), 'box', [[-14, -8], [14, -8], [-14, 8], [14, 8]].map(([dx, dy]) => { const t = [Math.floor((p[0]! + dx!) / 64), Math.floor((p[1]! + dy!) / 64)] as [number, number]; return `${t}:${open(t[0], t[1], t)}`; }).join(' '));
+const every = Array.from({ length: b.map.width * b.map.height }, (_, i): [number, number] => [i % b.map.width, Math.floor(i / b.map.width)]);
+const times: [number, string][] = [];
+for (const [x, y] of bodyGround.cut as [number, number][]) for (const at of every.filter(([ax, ay]) => walkable(ax, ay, state.player) && Math.max(Math.abs(ax - x), Math.abs(ay - y)) === 3)) {
+  const t = performance.now();
+  for (let i = 0; i < 20; i++) ground.told(x * 64 + 32, y * 64 + 32, at);
+  times.push([(performance.now() - t) / 20, `${x},${y} from ${at}`]);
+}
+times.sort((a, c) => c[0] - a[0]);
+console.log('told worst', times.slice(0, 6).map(([ms, n]) => `${ms.toFixed(3)} ${n}`).join(' | '));
+
 }, 600_000);
