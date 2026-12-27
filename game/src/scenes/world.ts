@@ -6017,7 +6017,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
 
-  private haloPlants?: { of: number; list: Phaser.GameObjects.Sprite[] };
+  private haloPlants?: { of: number; list: Phaser.GameObjects.Sprite[]; set: ReadonlySet<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> };
 
   /** The halo of each start's tool that lies as an object and of each dropped thing, as near as she is and as far as she sees it. */
   private placeHalos(s: GameSession): void {
@@ -6039,11 +6039,14 @@ export class WorldScene extends Phaser.Scene {
       now: this.time.now,
       cover: (image) => {
         // the kit's trees and gathered plants; a felled or picked one is the same sprite in another picture, so the list holds until a node is added
-        if (this.haloPlants?.of !== this.nodes.size) this.haloPlants = { of: this.nodes.size, list: [...this.nodes].flatMap(([id, spr]) => (letsHaloThrough(resourceOf(this.b, id)) ? [spr] : [])) };
-        const plants = new Set<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>(this.haloPlants.list);
+        if (this.haloPlants?.of !== this.nodes.size) {
+          const list = [...this.nodes].flatMap(([id, spr]) => (letsHaloThrough(resourceOf(this.b, id)) ? [spr] : []));
+          this.haloPlants = { of: this.nodes.size, list, set: new Set(list) };
+        }
+        const plants = this.haloPlants;
         // whatever else stands and could lie under a halo lifted over the night's pool: the same bodies `unlitBodies` lists, and the sign boards, which the pool's list leaves out
-        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !plants.has(g) && !LYING_PIECES.test(g.texture.key))];
-        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloPlants.list, bodies);
+        const bodies = [...this.signBoards.restAt.keys(), ...(this.wild?.sprites() ?? []), ...this.hazards.map((h) => h.spr), ...this.people, ...(this.walker ? [this.walker.img] : []), ...this.kitCasters().filter((g) => !plants.set.has(g) && !LYING_PIECES.test(g.texture.key))];
+        return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, plants.list, bodies);
       },
     });
   }
