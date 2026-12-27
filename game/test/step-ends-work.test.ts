@@ -238,7 +238,8 @@ class El {
   append(...c: (El | string)[]) { this.children.push(...c); }
   prepend(...c: (El | string)[]) { this.children.unshift(...c); }
   replaceChildren(...c: (El | string)[]) { this.children = c; }
-  setAttribute(k: string, v: string) { this.attrs[k] = v; }
+  hidden = false;
+  setAttribute(k: string, v: string) { this.attrs[k] = v; if (k === 'hidden') this.hidden = true; }
   getAttribute(k: string) { return this.attrs[k] ?? null; }
   removeAttribute(k: string) { delete this.attrs[k]; }
   addEventListener() { /* nobody presses here */ }

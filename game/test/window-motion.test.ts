@@ -92,7 +92,7 @@ describe('a window', () => {
 
   it('takes the light and its watcher along when it closes, or another opens, before the pass is over', async () => {
     const ui = start();
-    for (const next of [() => ui.closeAll(), () => { ui.handle('journal'); }]) {
+    for (const next of [() => ui.closeAll(), () => all('.window-entry').find((e) => e.textContent === 'Skills')!.click()]) {
       openBag(ui);
       await vi.advanceTimersByTimeAsync(TIMING.open + 100);
       expect(watchers.size).toBe(1);
