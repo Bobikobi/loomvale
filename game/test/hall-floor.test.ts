@@ -1,6 +1,6 @@
 /**
  * The floor of the south hall is one level: its northern tiles, 23,27 to 26,27, were a level up with the ground above the wall, and she stopped on open floor at an edge nobody sees.
- * Held here: the floor is walked across, the higher ground is walked to by the stair alone, the jumps over the low broken wall are the ones there were, and a save on it stays.
+ * Held here: the floor is walked across, the higher ground is walked to by the stair alone, the jumps from standing over the low broken wall are the ones there were, and a save on it stays.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -57,28 +57,31 @@ test('a held key takes her down the stair and up it, and across the floor under 
   expect(held([mid(23) + 8, 27 * ART_PX + 54], [1, 0], 40).x, 'east from the foot of the stair').toBeGreaterThan(24 * ART_PX + 8);
 });
 
-test('from the higher ground nobody walks onto the floor but by the stair, and a jump over the low broken wall comes down where it did', () => {
-  // the hall as it was: its northern tiles a level up
+test('from the higher ground nobody walks onto the floor but by the stair, and a jump from standing over the low broken wall, down or up, lands where it did', () => {
+  // the hall as it was: its northern tiles a level up, its stair marked a row lower and a second mark beside it
   const levels = b.map.levels!.map((row, y) => [...row].map((c, x) => (FLOOR.some((t) => t[0] === x && t[1] === y) ? '1' : c)).join(''));
-  const old: Bundle = { ...b, map: { ...b.map, levels } };
+  const mark = b.map.props.find((p) => p.id === 'core/valley-steps-23-23')!;
+  const props = [...b.map.props.filter((p) => p !== mark), { ...mark, y: 28 }, { ...mark, id: 'core/valley-steps-24-23', x: 24, y: 28 }];
+  const old: Bundle = { ...b, map: { ...b.map, levels, props } };
   const oldGround = bodyGroundOf(old, walkable);
   const oldLand: Open = (x, y, from) => canEnter(old, walkable, new Map(), { tick: 0, pos: [23, 28], state }, x, y, from, true);
   const was: Open = (x, y, from) => oldGround.open(oldLand, x, y, from);
-  const lands = (walk: Open, bundle: Bundle, x: number, y: number, on: Tile): string => {
-    const aim: Tile = [on[0], on[1] + 1];
-    return jumpRule(bundle)(on, aim).ok ? String(hopLanding({ air: () => true, walk, shut: () => false, discs }, [x, y], [0, 1], aim)) : 'refused';
+  const lands = (walk: Open, bundle: Bundle, x: number, y: number, on: Tile, dy: 1 | -1): string => {
+    const aim: Tile = [on[0], on[1] + dy];
+    return jumpRule(bundle)(on, aim).ok ? String(hopLanding({ air: () => true, walk, shut: () => false, discs }, [x, y], [0, dy], aim)) : 'refused';
   };
   const walked: string[] = [];
   const moved: string[] = [];
   let stood = 0;
   let jumps = 0;
-  for (let x = 24 * ART_PX; x < 27 * ART_PX; x += 8) for (let y = 26 * ART_PX; y < 27 * ART_PX; y += 4) {
+  for (let x = 24 * ART_PX; x < 27 * ART_PX; x += 8) for (let y = 26 * ART_PX; y < 28 * ART_PX; y += 4) {
     if (!boxFree(x, y, open, discs)) continue;
     stood++;
     const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
+    const above = on[1] === 26;
     const end = held([x, y], [0, 1], 60).tile();
-    if (FLOOR.some((t) => t[0] === end[0] && t[1] === end[1])) walked.push(`${x},${y} to ${end}`);
-    const [now, before] = [lands(open, b, x, y, on), lands(was, old, x, y, on)];
+    if (above && FLOOR.some((t) => t[0] === end[0] && t[1] === end[1])) walked.push(`${x},${y} to ${end}`);
+    const [now, before] = [lands(open, b, x, y, on, above ? 1 : -1), lands(was, old, x, y, on, above ? 1 : -1)];
     if (now !== 'undefined') jumps++;
     if (now !== before) moved.push(`${x},${y}: ${before}, now ${now}`);
   }
