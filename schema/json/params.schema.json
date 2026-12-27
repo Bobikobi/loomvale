@@ -1572,6 +1572,60 @@
             }
           }
         },
+        "find_chance_max_bp": {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "value",
+            "min",
+            "max",
+            "step"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "step": {
+              "minimum": 0,
+              "description": "Largest change one decision may make.",
+              "type": "integer"
+            }
+          },
+          "description": "The highest chance a node's rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000."
+        },
+        "first_find_acts": {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "value",
+            "min",
+            "max",
+            "step"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "step": {
+              "minimum": 0,
+              "description": "Largest change one decision may make.",
+              "type": "integer"
+            }
+          },
+          "description": "A character's first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150."
+        },
         "hp_cap": {
           "additionalProperties": false,
           "type": "object",

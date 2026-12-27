@@ -356,6 +356,6 @@ async function intro(ui: UI, lines: string[] | undefined): Promise<void> {
   ];
   // two lines or fewer are one box and one tap (OPENING_REVIEW criterion 7); a longer start keeps paging
   await say(ui, null, waking, [], { page: waking.length <= 2 });
-  const touch = matchMedia('(pointer: coarse)').matches;
-  ui.toast(touch ? 'Walk with the pad. Press A next to things.' : 'Walk with the arrows or WASD. Press Space next to things.', 'info');
+  const { hand, actKey } = app.controls;
+  ui.toast(`Walk with ${hand === 'touch' ? 'the pad' : 'the arrows or WASD'}. Press ${actKey} next to things.`, 'info');
 }

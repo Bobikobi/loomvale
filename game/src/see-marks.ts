@@ -2,7 +2,7 @@
  * What the see-through window's question "is she hidden" (see-hidden.ts) is asked about: the points of her silhouette where she is DRAWN, and every thing drawn over them.
  * The points hang from her drawn sole. The row she sorts by will not do: beside a trunk it is lifted to the trunk's foot (world.ts sortCap), and points hung from it lie up to 15 art px over her,
  * so a crown right over her face read as covering her chest and the window stayed shut (small oak, 25.69,15.5: 0.24 of her head for 0.94 as drawn).
- * A kit tree has no window of its own, but it hides her as any crown does: it marks her, so the painted pieces over the rest of her open.
+ * The kit's standing things hide her as any crown does: they mark her, so the painted pieces over the rest of her open. A tree one can fell opens too (`pointsUnder`); a bush or a stone of the kit does not.
  */
 import { boxReaches, type PointBox } from './see-box';
 import type { HiddenBody } from './see-hidden';
@@ -63,4 +63,38 @@ export function markStanding<F>(body: Pick<HiddenBody, 'mark' | 'marked'>, pts: 
       if (mask.d[y * mask.w + (s.flipX ? mask.w - 1 - x : x)]) body.mark(k);
     }
   }
+}
+
+/**
+ * How many of her points lie under a drawn pixel of one picture standing before her, whoever has marked them already: a tree one can fell opens its own window by it. 0 for a picture behind her, one
+ * she is seen through already, or one her box does not reach; its mask is read only past those.
+ */
+export function pointsUnder<F>(s: Stood<F>, pts: Points, box: PointBox, depth: number, read: (frame: F) => Mask | null | undefined): number {
+  if (!(s.depth > depth) || !s.visible || s.alpha < 0.5) return 0;
+  const w = s.displayWidth;
+  const h = s.displayHeight;
+  const left = s.x - w * s.originX;
+  const top = s.y - h * s.originY;
+  if (!boxReaches(box, left, top, w, h, 1)) return 0;
+  const mask = read(s.frame);
+  if (!mask) return 0;
+  let n = 0;
+  for (const [px, py] of pts) {
+    const x = Math.floor(((px - left) / w) * mask.w);
+    const y = Math.floor(((py - top) / h) * mask.h);
+    if (x < 0 || y < 0 || x >= mask.w || y >= mask.h) continue;
+    if (mask.d[y * mask.w + (s.flipX ? mask.w - 1 - x : x)]) n++;
+  }
+  return n;
+}
+
+/** Where a world point lies in a standing picture's own frame, and the frame px a land art px takes there: the see-through mask is drawn in the frame, which a mirrored picture shows the other way round and a blow leans about its foot. */
+export function inFrame(s: Omit<Stood<unknown>, 'frame'> & { readonly width: number; readonly height: number; readonly rotation: number }, x: number, y: number, art: number): { x: number; y: number; scale: number } {
+  const perX = s.width / s.displayWidth;
+  const [cos, sin] = [Math.cos(s.rotation), Math.sin(s.rotation)];
+  // from the origin, turned back by the lean
+  const [dx, dy] = [x - s.x, y - s.y];
+  const fx = (dx * cos + dy * sin + s.displayWidth * s.originX) * perX;
+  const fy = (dy * cos - dx * sin + s.displayHeight * s.originY) * (s.height / s.displayHeight);
+  return { x: s.flipX ? s.width - fx : fx, y: fy, scale: perX / art };
 }
