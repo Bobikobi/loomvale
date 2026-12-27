@@ -14,6 +14,7 @@ import { CONTENT_DIR } from '../../tools/src/load';
 import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
+import { bodyGroundOf } from '../src/body-ground';
 import { beforePiece, behindTrunk } from '../src/contact';
 import { drawingAt, emptyOf } from '../src/nodedrawing';
 import { firstRow } from '../src/map-shift';
@@ -201,11 +202,13 @@ const capAt = (bx: number, by: number, discs: readonly (Disc & { front?: number 
   Math.max(by + FOOT_DRAWN, behindTrunk(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past) + FOOT_DRAWN - 4, beforePiece(bx, by, discs, BODY_BOX.w / 2, FOOT_DRAWN, past)) - TOP;
 
 /** Every place of the walk where a thing covers her from behind her soles because a foot drew her row up; `only`: things looked at; `past`: how far under her body her soles count as past a thing's row (-Infinity: the rule off). */
-function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN, stand?: readonly Thing[]): { places: number; finds: Find[] } {
+function pulled(b: Bundle, only?: readonly string[], footed: readonly string[] = FOOTED, past = SOLE_DRAWN, stand?: readonly Thing[], onBodyGround = false): { places: number; finds: Find[] } {
   const start = step(b, newState(b, 5), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!start.ok) throw new Error(start.error);
   const walkable = makeWalkable(b, true);
-  const open: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
+  const land: Open = (x, y) => walkable(x, y, { restored: [], camp: [] });
+  const ground = onBodyGround ? bodyGroundOf(b, walkable) : undefined;
+  const open: Open = (x, y, from) => land(x, y, from) || ground?.beside(x, y) !== undefined;
   const discs = kitFeetOf(b, readFoot(b), {}, footed)({ tick: 0, state: start.state } as never, landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(side<BlocksFile>('blocks'), [])!, [scene, () => scene.feet], [trees, () => trees])) as readonly (Disc & { front?: number })[];
   const near = bucket(discs, (d) => [d.x - ART_PX, d.y - ART_PX, d.x + ART_PX, d.y + ART_PX]);
   const things = stand ?? [...painted, ...kitThings(b)].filter((t) => !only || only.includes(t.id));
@@ -322,7 +325,8 @@ const PAST: readonly (readonly [id: string, what: string, row: number])[] = [
 test('whoever has their soles past the row of the house, a street lamp or the sign is drawn before it, and with the rule off they are not', () => {
   const ids = PAST.map(([id]) => id);
   const covered = (past: number) => {
-    const { finds } = pulled(bundle, ids, FOOTED, past);
+    // the ground before the small house by the square is a shut tile her body walks on (body-ground.json)
+    const { finds } = pulled(bundle, ids, FOOTED, past, undefined, true);
     return PAST.map(([id, what, row]) => `${what}: ${finds.filter((f) => f.id === id && f.at[1] > row).length}`);
   };
   expect(covered(SOLE_DRAWN)).toEqual(PAST.map(([, what]) => `${what}: 0`));
