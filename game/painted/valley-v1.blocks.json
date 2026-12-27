@@ -1254,6 +1254,22 @@
       "pts": [[783, 22], [783, 72], [840, 72], [840, 22]]
     },
     {
+      "id": "west-bank-low",
+      "kind": "terrace wall",
+      "height": 24,
+      "r": 5,
+      "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): along the lower of the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides: a foot that stuck out under the line would catch a held key. Kept rising to the east, so a held key slides along it.",
+      "pts": [[1, 412], [20, 406], [47, 392], [62, 378], [91, 354], [110, 338], [137, 312], [155, 294], [178, 272], [213, 246], [249, 213]]
+    },
+    {
+      "id": "west-bank-high",
+      "kind": "terrace wall",
+      "height": 24,
+      "r": 5,
+      "why": "The same bank above the stair gap, to where its drawing ends beside the water (scene x313-466, y66-172).",
+      "pts": [[313, 172], [345, 153], [368, 130], [388, 108], [406, 106], [446, 90], [466, 66]]
+    },
+    {
       "id": "water-1",
       "kind": "water",
       "height": 0,
@@ -1288,22 +1304,6 @@
       "r": 8,
       "why": "The drawn water's edge, made by `pnpm painted:shore` from the still water's field. Never edited by hand.",
       "pts": [[616, 1300], [628, 1304], [624, 1312], [636, 1324], [640, 1320], [656, 1324], [652, 1332], [668, 1348], [668, 1364], [664, 1364], [668, 1368], [664, 1372], [668, 1384], [644, 1404], [640, 1436], [632, 1452], [620, 1452], [624, 1448], [624, 1440], [620, 1440], [620, 1432], [624, 1432], [620, 1404], [624, 1404], [628, 1368], [620, 1364], [620, 1348], [612, 1340], [612, 1332], [624, 1320], [612, 1308]]
-    },
-    {
-      "id": "west-bank-low",
-      "kind": "terrace wall",
-      "height": 24,
-      "r": 5,
-      "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): along the lower of the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides: a foot that stuck out under the line would catch a held key. Kept rising to the east, so a held key slides along it.",
-      "pts": [[1, 412], [20, 406], [47, 392], [62, 378], [91, 354], [110, 338], [137, 312], [155, 294], [178, 272], [213, 246], [249, 213]]
-    },
-    {
-      "id": "west-bank-high",
-      "kind": "terrace wall",
-      "height": 24,
-      "r": 5,
-      "why": "The same bank above the stair gap, to where its drawing ends beside the water (scene x313-466, y66-172).",
-      "pts": [[313, 172], [345, 153], [368, 130], [388, 108], [406, 106], [446, 90], [466, 66]]
     }
   ]
 }
