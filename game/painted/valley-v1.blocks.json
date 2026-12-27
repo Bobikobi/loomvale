@@ -1150,7 +1150,7 @@
       "kind": "bank",
       "height": 0,
       "why": "The lip of the same cliff along the knoll's grass: from the knoll she stops at it, and from the tongue she goes no further up the face than its foot. Its height is 0 and the ground below it stays open, since a jump over the stream from 11,16 comes down there.",
-      "pts": [[483, 676], [492, 684], [514, 684], [545, 654], [571, 638]]
+      "pts": [[483, 676], [492, 680], [502, 676], [514, 673], [545, 654], [571, 638]]
     },
     {
       "id": "terr-slab-north",
@@ -1180,7 +1180,7 @@
       "kind": "parapet",
       "height": 0,
       "why": "The north parapet's west wing with its end on the sand (scene x385-424, y322-352): from the sand above a held key slides along it to the path, from the deck she stops at its foot.",
-      "pts": [[410, 304], [394, 337], [424, 329]]
+      "pts": [[413, 304], [402, 337], [424, 329]]
     },
     {
       "id": "bridge-wing-north-east",
