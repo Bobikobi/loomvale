@@ -134,3 +134,30 @@ test('a save on any tile of the floor stays where it is, and nothing of the map 
     expect([...b.map.props.filter((p) => !p.crossing), ...b.map.slots, ...(b.map.stones?.spots ?? []), ...Object.values(b.npcs)].filter((o) => at(o as never)), `${x},${y}`).toEqual([]);
   }
 });
+
+test('from above nobody stands on the two leaning blocks of the north wall and is told in the hall below, and without the wall\'s line behind them somebody is', () => {
+  /** the hall's tiles she is told on along walks from the higher ground down onto the blocks, then to a side, down again and back up, the scene's own way (world.ts) */
+  const inHall = (feet: readonly Disc[]): string[] => {
+    const told = new Set<string>();
+    for (let x = 1700; x <= 1756; x += 2) for (const aside of [[0, 1], [-1, 0], [1, 0], [-1, 1], [1, 1]] as const) {
+      const w = new Walker();
+      [w.x, w.y] = [x, 26 * ART_PX + 40];
+      if (!boxFree(w.x, w.y, open, feet)) continue;
+      let pos: Tile = w.tile();
+      for (const dir of [[0, 1], aside, [0, 1], [0, -1]] as const) for (let f = 0; f < 30; f++) {
+        const was = w.tile();
+        const entered = w.frame(dir, 1000 / 60, LIGHT_STEP_MS, open, feet);
+        const tiles = [was, ...entered].some((t) => ground.beside(...t)) ? ground.told(w.x, w.y, pos) : entered;
+        for (const to of tiles) {
+          pos = to;
+          if (to[0] < 28 && to[1] > 26) told.add(`${x} held ${aside}: told ${to}`);
+        }
+      }
+    }
+    return [...told];
+  };
+  expect(inHall(discs)).toEqual([]);
+  // the wall as it was until 27.12: its line went round the blocks alone, so their tops were ground of the higher level
+  const behind = (d: Disc): boolean => d.x > 1642 + ART_PX + 2 && d.x < 1690 + ART_PX - 2 && d.y + ART_PX / 2 - 6 * ART_PX < 1386;
+  expect(inHall(discs.filter((d) => !behind(d))).length).toBeGreaterThan(0);
+});
