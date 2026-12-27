@@ -35,7 +35,7 @@ import { STARTS, playOpening } from '../../../server/test/sim/session.js';
 import { firstOpenTick } from '../../../tools/test/helpers/world.js';
 
 const HAND = 'core/handcraft';
-const KIT = 'core/base-kit:items/basket';
+const KIT = 'core/base-kit:items/satchel';
 /** The satchel's chain: what is cut and what is made from it. */
 const REED_CHAIN = ['core/reed', 'core/reed-cord', 'core/woven-mat'];
 

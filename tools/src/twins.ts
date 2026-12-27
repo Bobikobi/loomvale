@@ -7,8 +7,9 @@
  * free tile) or `second drawing: <why>`. `pnpm check` fails on a pair that is not listed, and on a listed pair that is gone; the list is a registered
  * ratchet (decisions/ratchets.ts), so no key is ever added to it. A thing moved to a tile where it is still a twin is therefore refused too.
  * A key names the node's first drawing, so a second drawing only takes pairs off the list: the pairs it leaves keep the names they had.
- * The keys are tiles of the map's present frame: a map shifted whole (`frame`, `moved`) needs the list written again and the ratchet's base with it, in one
- * change the owner agrees to.
+ * The keys (and the tiles of a `move:`) are counted from where the map's first ground begins (kernel `gridOrigin`), so a map shifted whole (`moved`) keeps its list as
+ * it is: on the valley of frame 3 a key's 19,6 is tile 19,11, and the message names the tile. A map redrawn (`remap`) needs the list written again and the ratchet's
+ * base with it, in one change the owner agrees to.
  *
  * The measure of a LANDMARK (what counts): everything placed, except
  *   - what is under `SMALL_M` (0.5 m, a person's knee) in life by its row in kit/object-sizes.ts: herbs, small flowers, mushrooms, twigs, pebbles.
@@ -22,7 +23,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Bundle } from '@game/kernel';
+import { gridOrigin, type Bundle } from '@game/kernel';
 import { drawingAt, familyOf } from '../../game/src/nodedrawing';
 import { mirroredAt, TUFTS } from '../../game/src/plantlook';
 import { SMALL_M, sizeOf } from './kit/object-sizes';
@@ -40,7 +41,7 @@ const RESTS_FILE = 'game/painted/valley-v1.rests.json';
 /** Plants made of blades: they grow as a stand, so none of them is a landmark at any height. */
 export const BLADES: readonly string[] = [...TUFTS, 'reeds'];
 
-/** A thing on the map: its sprite ref (`core/base-kit:props/tree_oak`; for a further drawing, its node's first one) and its tile. */
+/** A thing on the map: its sprite ref (`core/base-kit:props/tree_oak`; for a further drawing, its node's first one) and its tile, counted from `gridOrigin`. */
 export interface Placed {
   ref: string;
   /** the picture it wears there; `ref` when absent */
@@ -78,10 +79,11 @@ export function isLandmark(ref: string): boolean {
 /** The landmarks the map and its nodes place; `painted` holds the ids of the props the land's own picture paints, which the game does not draw. */
 export function placedLandmarks(b: Bundle, painted: ReadonlySet<string> = new Set(), origin: Readonly<Record<string, string>> = {}): Placed[] {
   const out: Placed[] = [];
+  const [ox, oy] = gridOrigin(b.map);
   const add = (ref: string | undefined, x: number, y: number, file?: string): void => {
     if (ref === undefined) return;
     const first = familyOf(b, ref);
-    if (isLandmark(first)) out.push({ ref: first, drawing: ref, x, y, file });
+    if (isLandmark(first)) out.push({ ref: first, drawing: ref, x: x - ox, y: y - oy, file });
   };
   for (const p of b.map.props) {
     if (p.hazard?.kind === 'predator' || (p.id !== undefined && painted.has(p.id))) continue;
@@ -119,8 +121,8 @@ export function twinsOf(things: readonly Placed[]): Twin[] {
 
 const REASON = /^(?:move: \d+,\d+ -> \d+,\d+(?:; \d+,\d+ -> \d+,\d+)*|second drawing: \S.*)$/;
 
-/** The rule: a pair not in the list fails, a listed pair that is gone fails, and every line says why it waits. */
-export function checkTwins(things: readonly Placed[], waiting: Readonly<Record<string, string>>, file = 'content/core/map.json'): Issue[] {
+/** The rule: a pair not in the list fails, a listed pair that is gone fails, and every line says why it waits. `origin`: the map's `gridOrigin`, for the tiles the message names. */
+export function checkTwins(things: readonly Placed[], waiting: Readonly<Record<string, string>>, file = 'content/core/map.json', [ox, oy]: readonly [number, number] = [0, 0]): Issue[] {
   const issues: Issue[] = [];
   const pairs = twinsOf(things);
   const now = new Set(pairs.map((t) => t.key));
@@ -130,7 +132,7 @@ export function checkTwins(things: readonly Placed[], waiting: Readonly<Record<s
       file: t.file ?? file,
       where: `map.twins:${t.key}`,
       level: 'error',
-      message: `No twin in sight (STANDARDS): ${t.ref} stands at ${t.a.join(',')} and at ${t.b.join(',')}, ${t.tiles.toFixed(1)} tiles apart, ${t.oneFrame ? 'both in one 1920 x 1080 frame' : "within a screen's diagonal"}. Keep copies of one drawing more than ${TWIN_DIAGONAL} tiles apart, or place another drawing; ${WAITING_FILE} takes no new line`,
+      message: `No twin in sight (STANDARDS): ${t.ref} stands at ${t.a[0] + ox},${t.a[1] + oy} and at ${t.b[0] + ox},${t.b[1] + oy}, ${t.tiles.toFixed(1)} tiles apart, ${t.oneFrame ? 'both in one 1920 x 1080 frame' : "within a screen's diagonal"}. Keep copies of one drawing more than ${TWIN_DIAGONAL} tiles apart, or place another drawing; ${WAITING_FILE} takes no new line`,
     });
   }
   for (const [key, reason] of Object.entries(waiting)) {
@@ -160,7 +162,7 @@ export function paintedProps(repo: string): Set<string> {
 
 /** The check's own entry, over the repo's list and the painted land's file. */
 export function twinIssues(b: Bundle, origin: Readonly<Record<string, string>>, repo: string): Issue[] {
-  return checkTwins(placedLandmarks(b, paintedProps(repo), origin), readWaiting(repo), origin[b.map.id]);
+  return checkTwins(placedLandmarks(b, paintedProps(repo), origin), readWaiting(repo), origin[b.map.id], gridOrigin(b.map));
 }
 
 /** One info line for `pnpm check`: how many pairs still wait, and on what. */

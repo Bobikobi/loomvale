@@ -30,6 +30,8 @@ export interface Flight {
   to: Point;
   tile: Tile;
   ms: number;
+  /** the share of the way her own speed covers in that time, for a flight that reaches further than her pace (`planFlight`'s `reach`); without it the speed is even */
+  own?: number;
 }
 
 /** The step (art px) between two landings looked at along the line. */
@@ -66,10 +68,13 @@ function lineFrom(from: Point, way: Point, open: Open, discs: readonly Disc[]): 
  * The flight from `from` at `speed` (art px a ms, along the unit `way`), `air` ms long when nothing stands in it. Where the whole flight has no ground to land
  * on, water one tile wide ahead lengthens it to the far bank, and anything else shortens it: she lands sooner at the same speed, never slower. A line of drawn
  * feet is flown over only when no landing before it is left. Undefined when there is nothing to land on.
+ *
+ * `reach` (art px) is how far the whole flight goes where that is further than her pace carries her: the calm walk jumps as far as the normal one. She lands where a
+ * flight at the faster pace would; what her own speed does not cover is laid on in the middle of the air (`flightAt`).
  */
-export function planFlight(g: FlightGround, from: Point, way: Point, speed: number, air: number): Flight | undefined {
+export function planFlight(g: FlightGround, from: Point, way: Point, speed: number, air: number, reach = speed * air): Flight | undefined {
   const start = tileOf(from);
-  const whole = speed * air;
+  const whole = reach;
   // a small plant's foot is leaned past on a walk and flown over here; every other round foot stops the line
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < OVER_WATER + ART_PX && Math.abs(d.y - from[1]) < OVER_WATER + ART_PX);
   const stops = near.filter((d) => d.lean === undefined);
@@ -91,7 +96,8 @@ export function planFlight(g: FlightGround, from: Point, way: Point, speed: numb
     const hop = hopTo(tile);
     if (!hop?.ok || !(overLine ? overIt : hop.across ? overWater : open)(far) || !boxFree(to[0], to[1], g.walk, near) || g.shut(to[0], to[1])) return undefined;
     // over the water she is as quick as she must be to reach the far bank in the same time; short of the whole flight the time is cut and never the speed
-    return { flight: { from, to, tile, ms: Math.min(air, far / speed) }, across: hop.across };
+    const ms = Math.min(air, far / speed);
+    return { flight: { from, to, tile, ms, ...(reach > speed * air ? { own: Math.min(1, (speed * ms) / far) } : {}) }, across: hop.across };
   };
   const full = landing(whole, false);
   if (full) return full.flight;
@@ -150,8 +156,10 @@ export function offMiddle(at: Point, tile: readonly [number, number]): [number, 
   return [at[0] / ART_PX - tile[0] - 0.5, at[1] / ART_PX - tile[1] - 0.5];
 }
 
-/** Her place `gone` ms into a flight. */
-export function flightAt(f: Pick<Flight, 'from' | 'to' | 'ms'>, gone: number): Point {
-  const k = Math.min(1, gone / f.ms);
+/** Her place `gone` ms into a flight: at an even speed, or, with `own`, leaving and landing at her own pace and quicker between, with no step in the speed at either end. */
+export function flightAt(f: Pick<Flight, 'from' | 'to' | 'ms' | 'own'>, gone: number): Point {
+  const t = Math.min(1, gone / f.ms);
+  const own = f.own ?? 1;
+  const k = own * t + (1 - own) * t * t * (3 - 2 * t);
   return [f.from[0] + (f.to[0] - f.from[0]) * k, f.from[1] + (f.to[1] - f.from[1]) * k];
 }

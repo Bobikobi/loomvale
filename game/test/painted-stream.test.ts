@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
-import { PaintedStream, RETRY_MS, STREAM, decodeLayer, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
+import { PaintedStream, RETRY_MS, STREAM, decodeLayer, fileKey, layerKey, type StreamConfig, type StreamLayerMeta, type StreamPort, type StreamUnitMeta } from '../src/painted-stream.js';
 
 /** a land of `cols` x `rows` units of 1280 x 896 (20 x 14 cells), six layers each of the unit's size */
 function land(cols: number, rows: number, uw = 1280, uh = 896): StreamUnitMeta[] {
@@ -337,4 +337,13 @@ describe('the painted stream (V5b)', () => {
     expect(r.s.evictions.some((e) => e.unit === '0,0')).toBe(true);
     expect(r.dropped).toContainEqual([ground, true]);
   });
+});
+
+test("a picture's key is read off the land's index: a land with rows grown on top keeps its old files' names a unit row further down", () => {
+  const old = land(2, 2);
+  const top = land(2, 1).map((u) => ({ ...u, h: 320, layers: u.layers.map((l) => ({ ...l, file: l.file.replace(/-0\.png$/, '.png').replace('tiles/', 'tiles/top-') })) }));
+  const grown = [...top, ...old.map((u) => ({ ...u, uy: u.uy + 1, y: u.y + 320 }))];
+  for (const units of [old, grown]) for (const u of units) for (const l of u.layers) expect(fileKey(units, l.file), l.file).toBe(layerKey(u, l.name));
+  expect(fileKey(grown, 'tiles/objects-0-0.png')).toBe('painted:objects@0,1');
+  expect(fileKey(grown, 'tiles/none.png')).toBeUndefined();
 });

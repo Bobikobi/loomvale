@@ -61,11 +61,11 @@ describe('a race that breaks a rule', () => {
     b.races['core/elf']!.outfit = [
       { item: 'core/light-cloak', qty: 1 },
       { item: 'core/work-clothes', qty: 1 },
-      { item: 'core/basket', qty: 1 },
+      { item: 'core/branch', qty: 1 },
     ];
     const m = messages(b);
     expect(m).toContainEqual(expect.stringContaining('2 pieces for the top'));
-    expect(m).toContainEqual(expect.stringContaining('core/basket is not worn'));
+    expect(m).toContainEqual(expect.stringContaining('core/branch is not worn'));
     b.races['core/elf']!.outfit = [{ item: 'core/walking-staff', qty: 1 }];
     expect(messages(b)).toContainEqual(expect.stringContaining('a tool a wake pocket lays on its ground'));
   });

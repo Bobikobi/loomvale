@@ -12,6 +12,7 @@
  * on the valley's oaks (DECISIONS 2026-12-22).
  */
 import type { Bundle } from '@game/kernel';
+import { firstRow } from './map-shift';
 import { hash } from './richground';
 
 /** The square of the distance two equal drawings are kept apart, in whole tiles: 11.5, the screen's diagonal at the game's zoom (tools/src/twins.ts `TWIN_DIAGONAL`), is 132.25. */
@@ -22,7 +23,7 @@ const CLOSE_COST = 100;
 
 type NodeArt = Pick<Bundle['resources'][string], 'sprite' | 'sprite_more'>;
 type EmptyArt = Pick<Bundle['resources'][string], 'sprite_more' | 'sprite_empty' | 'sprite_empty_more'>;
-type Nodes = Pick<Bundle, 'resources' | 'instances'>;
+type Nodes = Pick<Bundle, 'resources' | 'instances'> & { map?: Bundle['map'] };
 
 export interface Spot {
   x: number;
@@ -46,8 +47,8 @@ export interface Place extends Spot {
   drawings: readonly string[];
 }
 
-/** For each place, the drawing that stands there, in the order the places came. A place with one drawing wears it, and the others keep away from it too. */
-export function pickDrawings(places: readonly Place[]): string[] {
+/** For each place, the drawing that stands there, in the order the places came. A place with one drawing wears it, and the others keep away from it too. `first`: the row the hash counts from (map-shift.ts `firstRow`). */
+export function pickDrawings(places: readonly Place[], first = 0): string[] {
   const picked = places.map((p) => (p.drawings.length === 1 ? p.drawings[0]! : ''));
   const order = places.map((_, i) => i).filter((i) => !picked[i]).sort((i, j) => places[i]!.y - places[j]!.y || places[i]!.x - places[j]!.x);
   for (const i of order) {
@@ -57,10 +58,10 @@ export function pickDrawings(places: readonly Place[]): string[] {
       return picked[j] !== ref || d2 > TWIN_TILES2 ? sum : sum + (d2 <= CLOSE_TILES2 ? CLOSE_COST : 1);
     }, 0));
     const n = drawings.length;
-    const first = (hash(x, y) >>> 8) % n;
-    let best = first;
+    const asked = (hash(x, y - first) >>> 8) % n;
+    let best = asked;
     for (let k = 1; k < n; k++) {
-      const c = (first + k) % n;
+      const c = (asked + k) % n;
       if (cost[c]! < cost[best]!) best = c;
     }
     picked[i] = drawings[best]!;
@@ -96,7 +97,7 @@ function drawnOf(b: Nodes): Drawn {
       ids.push(id);
       places.push({ x: i.x, y: i.y, drawings: drawingsOf(r) });
     }
-    pickDrawings(places).forEach((ref, k) => out.worn.set(ids[k]!, ref));
+    pickDrawings(places, b.map ? firstRow(b.map) : 0).forEach((ref, k) => out.worn.set(ids[k]!, ref));
   }
   for (const r of Object.values(b.resources)) for (const ref of emptiesOf(r)) if (ref !== r.sprite_empty) out.family.set(ref, r.sprite_empty!);
   made.set(b, out);

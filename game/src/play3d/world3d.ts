@@ -49,7 +49,6 @@ import { nodeModel, npcLook, pickLook, wolfModel } from './art';
 import { WOLF_EYES } from '../predator';
 import { gustAt } from '../richground';
 import { firesideAt, musicLevel, wolvesAtRest } from '../fireside';
-import { rainAnswer } from '../air';
 import { DayAir } from '../day-air';
 import { natureAt } from '../soundscape';
 import { nearestHunter, type Spot, type Threat } from '../telegraph';
@@ -934,7 +933,7 @@ export class World3D implements WorldView {
       const wind = gustAt(this.body.x, this.body.y, performance.now() / 1_000) / 2;
       this.fireside = firesideAt(this.b, s.state, s.tick, s.pos);
       const nature = natureAt(this.b, s.tick, this.body.x / ART_PX, this.body.y / ART_PX, air.cloud, undefined, nearestHunter([this.pos.x, this.pos.z], this.threats(s)));
-      sound.weather(rainAnswer(air.rain), wind, false, nature);
+      sound.weather(air.rain, wind, false, nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, false, app.perf?.settings);
     this.renderer.toneMappingExposure = SCENE_EXPOSURE * (1 + flash * LIGHTNING_LOOK.threeExposureLift);
@@ -1476,15 +1475,12 @@ export class World3D implements WorldView {
   }
 
   /** Where a tile is on the page, for UI that points at the world. */
-  /** Where a predator stands as the player hears it, for its growl (SOUND.md section 1.4): tiles on the larger axis, and whether the camera sees it. */
+  /** Where a predator stands as the player hears it, for its growl (SOUND.md section 1.4): tiles as the crow flies. */
   hazardHeard(id: string): Heard | undefined {
     const h = this.hazards.find((z) => z.id === id);
     if (!h) return undefined;
     const at = h.art.position;
-    const tiles = Math.max(Math.abs(at.x - this.pos.x), Math.abs(at.z - this.pos.z));
-    const v = at.clone().project(this.camera);
-    const offscreen = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
-    return { owner: 'world', tiles, offscreen };
+    return { owner: 'world', tiles: Math.hypot(at.x - this.pos.x, at.z - this.pos.z) };
   }
 
   screenOf(x: number, y: number): { x: number; y: number } {
