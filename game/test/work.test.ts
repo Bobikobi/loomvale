@@ -15,7 +15,7 @@ describe('which animation a work plays', () => {
 
   test('herbs and finds by hand are picked: every work has an animation, none has a timing cue', () => {
     expect(resourceKind({})).toBe('pick');
-    expect(resourceKind({ tool: 'basket' })).toBe('pick');
+    expect(resourceKind({ tool: 'staff' })).toBe('pick');
     expect(treasureKind({})).toBe('pick');
   });
 

@@ -18,7 +18,7 @@ export interface StepPosition { x: number; y: number; walked: number }
 export interface StepEmitter {
   id: string;
   race: string;
-  /** Listener-relative gain (0..1) and stereo pan (-1..1), for example from falloff and panFor. */
+  /** Listener-relative gain (0..1) and stereo pan (-1..1), by the `body` row of distance.ts. */
   level?: number;
   pan?: number;
 }

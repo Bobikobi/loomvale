@@ -14,3 +14,14 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ['Show current quest', 'Select the gold counter in the top left'],
   ['Menu', 'M'],
 ];
+
+/** The rows of the calm way (walkfeel.ts `WalkPace`) in place of the two of the brisk one. */
+const CALM_ROWS: Readonly<Record<string, readonly [string, string]>> = {
+  'Slow walk': ['Go faster', 'Hold Shift - push the pad fully on a phone; a run while a wolf hunts you'],
+  Run: ['Brisk walk', `${WALK_TOGGLE_KEY} to toggle, and Shift then runs - Settings, Walk on a phone`],
+};
+
+/** The page's rows, `calm` where she walks the calm way. */
+export function controlsFor(calm: boolean): readonly (readonly [string, string])[] {
+  return calm ? CONTROLS.map((row) => CALM_ROWS[row[0]] ?? row) : CONTROLS;
+}

@@ -225,14 +225,14 @@ describe('bags', () => {
     s.player.worn = {};
     s.player.bag = { 'core/axe': 1, 'core/trowel': 1, 'x/pebble': 2 };
     expect(bagUsed(b, s)).toBe(4);
-    // a third tool is 2 x 4 small cells; the two that hang on the body are the lowest ids (the axe and the basket)
-    s.player.bag['core/basket'] = 1;
+    // a third tool is 2 x 4 small cells; the two that hang on the body are the lowest ids (the axe and the flint trowel)
+    s.player.bag['core/flint-trowel'] = 1;
     expect(bagUsed(b, s)).toBe(12);
     // a tool worn in the hand is that hand's tool: the belt still holds just one more
     s.player.worn.hand = 'core/trowel';
     expect(bagUsed(b, s)).toBe(12);
     expect(placeRoom(b, s, 'core/axe')).toBe(3);
-    expect(loadWeight(b, s)).toBe(itemWeight(b, 'core/axe') + itemWeight(b, 'core/trowel') + itemWeight(b, 'core/basket') + 2);
+    expect(loadWeight(b, s)).toBe(itemWeight(b, 'core/axe') + itemWeight(b, 'core/trowel') + itemWeight(b, 'core/flint-trowel') + 2);
   });
 
   test('a thing put down stays on its tile, saved, and comes back with a pick-up', () => {
