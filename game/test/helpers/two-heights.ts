@@ -15,10 +15,19 @@ export const land = valleyLand();
 const walled = valleyLand({ ...valleyBlocks, lines: [...valleyBlocks.lines, { id: 'gap', kind: 'heap', height: 24, pts: [[249, 211], [313, 168]] }] }, land.ground);
 /** the open tiles a wall runs through */
 export const cut = named.cut.map(([x, y]): Tile => [x!, y!]).filter(([x, y]) => stands(x, y) && land.ground.beside(x, y));
-const isCut = ([x, y]: Tile): boolean => cut.some((t) => t[0] === x && t[1] === y);
 const stairs = valley.map.props.filter((p) => p.crossing === true);
 const isStair = ([x, y]: Tile): boolean => stairs.some((p) => p.x === x && p.y === y);
 export const level = (t: Tile): number => Number(levelAt(valley.map, t[0], t[1]));
+
+/** the height of a tile that is ground of one: the map's own, or for a shut tile her body walks on the height she is told on there */
+const heightOf = (t: Tile): number | undefined => {
+  if (named.cut.some(([x, y]) => x === t[0] && y === t[1])) return undefined;
+  if (stands(t[0], t[1])) return level(t);
+  const by = land.ground.beside(t[0], t[1])?.[0];
+  return by && level([by[0], by[1]]);
+};
+/** The bank's stairs go up through this tile: the way between its heights is open there, so a place on it leads to both. */
+const AT_THE_STAIRS = ['5,8'];
 
 /** the ground round a tile she can come from, in nine parts so that each stays far from the time limit: the part's first corner, in tiles from the tile's own */
 const PARTS = [-2.5, -0.5, 1.5].flatMap((dx) => [-2.5, -0.5, 1.5].map((dy) => [dx, dy] as const));
@@ -39,18 +48,20 @@ function comesAway(from: Place, tile: Tile): boolean {
   for (let turn = 0; turn < 4 && ends.length; turn++) {
     const next: typeof ends = [];
     for (const { at, told } of ends) {
-      const on: { at: Place; told: Tile }[] = land.jumps(...at, told).map(({ to }) => ({ at: to, told: tileAt(...to) }));
+      /** a move's end: whether it is away, else it is kept to go on from */
+      const away = (to: { at: Place; told: Tile }): boolean => {
+        if (Math.hypot(to.at[0] - from[0], to.at[1] - from[1]) > 2 * ART_PX || level(to.told) !== level(tile)) return true;
+        const key = `${to.at.map((n) => Math.round(n / 8))} ${to.told}`;
+        if (!seen.has(key)) { seen.add(key); next.push(to); }
+        return false;
+      };
       for (const way of WAYS) {
         let now = told;
         const path = land.held(...at, way, 60);
         for (const p of path) for (const t of land.ground.told(p[0], p[1], now)) now = [t[0], t[1]];
-        on.push({ at: path.at(-1)!, told: now });
+        if (away({ at: path.at(-1)!, told: now })) return true;
       }
-      for (const to of on) {
-        if (Math.hypot(to.at[0] - from[0], to.at[1] - from[1]) > 2 * ART_PX || level(to.told) !== level(tile)) return true;
-        const key = `${to.at.map((n) => Math.round(n / 8))} ${to.told}`;
-        if (!seen.has(key)) { seen.add(key); next.push(to); }
-      }
+      if (land.jumps(...at, told).some(({ to }) => away({ at: to, told: tileAt(...to) }))) return true;
     }
     ends = next;
   }
@@ -75,7 +86,8 @@ function ownPlaces(tile: Tile): { own: Place[]; down: string[] } {
       const k = queue.pop()!;
       const p = at(k);
       const on = tileAt(...p);
-      if (!isCut(on) && stands(on[0], on[1]) && level(on) !== level(tile)) other.add(part[k]!);
+      const height = heightOf(on);
+      if (height !== undefined && height !== level(tile)) other.add(part[k]!);
       for (const to of [k % SIDE ? k - 1 : -1, (k + 1) % SIDE ? k + 1 : -1, k - SIDE, k + SIDE]) {
         if (to < 0 || to >= part.length || !free[to] || part[to] || !segmentFree(p, at(to), walled.walk, walled.near(...p))) continue;
         part[to] = part[k]!;
@@ -93,7 +105,7 @@ export function judged(tiles: readonly Tile[]): void {
     test('from no place a jump may come down on does a walk lead to the other height', () => {
       const { own, down } = ownPlaces([x, y]);
       console.log(`${x},${y}: ${own.length} places of its own height, ${down.length} of them lead to the other height`);
-      expect(down).toEqual([]);
+      if (!AT_THE_STAIRS.includes(`${x},${y}`)) expect(down).toEqual([]);
     });
 
     test.each(PARTS)('whoever comes down on it by a jump out of the part at %f,%f comes away again', (dx, dy) => {

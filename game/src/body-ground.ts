@@ -271,8 +271,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       // its own height is where a straight way leads on to a tile of that height alone, over no drawn foot: another tile of two heights would say nothing
       const leads = (t: Tile): boolean => !open2.has(key(t[0], t[1])) && segmentFree([x, y], [into(x, t[0]), into(y, t[1])], () => true, near);
       const [mine, beyond] = sides.get(key(tile[0], tile[1]))!;
-      // a ledge between two walls leads on to neither height: the tile is its ground, as nothing leads down from it
-      return mine!.some(leads) || !beyond!.some(leads);
+      if (mine!.some(leads)) return true;
+      // a ledge between two walls leads on to neither height, and is the tile's own ground: only where plain ground of the other height lies beside the tile to tell by, and she can be told on it
+      const plain = beyond!.filter((t) => !open2.has(key(t[0], t[1])));
+      return !mute.has(key(tile[0], tile[1])) && plain.length > 0 && !plain.some(leads);
     },
   };
 }
