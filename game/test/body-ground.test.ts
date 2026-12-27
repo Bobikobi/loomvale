@@ -291,7 +291,9 @@ describe('the ground her body walks on that the map calls shut', () => {
     // hard by the upper tile, come from below: told below
     const at: [number, number] = [16 * 64 + 60, 10 * 64 + 34];
     expect(g.told(...at, [16, 11]).map(([, y]) => y).filter((y) => y < 11)).toEqual([]);
-    expect(g.told(...at, [16, 9]).at(-1)).toEqual([17, 10]);
+    expect(g.told(...at, [16, 9]), 'and come from above: told above').toEqual([]);
+    // the steps are drawn on the upper tile: whoever walks off it sideways is below, past the wall's end
+    expect(g.told(...at, [17, 10]).at(-1)).toEqual([16, 11]);
   });
 
   test('a cut tile that touches one side only over another cut tile is lent that side', () => {

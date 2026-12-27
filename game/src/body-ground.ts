@@ -7,7 +7,8 @@
  * bridge stays the only way over. The table is made once for a land; a step reads one row of it.
  *
  * A tile a drawn wall cuts, with ground on both sides (`cut`), belongs to both: the wall's line alone keeps the sides apart, and she is told on the side she is on. Ground of two levels is
- * two sides, also beside a stair that joins them, and a side it touches only over another cut tile is lent by that one. A named tile with no open
+ * two sides, also beside a stair that joins them, and a side it touches only over another cut tile is lent by that one. The tile at a stair's head is on neither: the drawn steps lie on it,
+ * so whoever leaves it sideways is past the wall's end, on the lower side. A named tile with no open
  * tile at its side takes those of the named tile next to it, so shut ground two tiles deep is walked on too. `told` names the open tile she comes from where the tiles round it would say another.
  *
  * `cut` may name an open tile too, one whose picture holds ground of two heights (a bank drawn on a slant): it belongs to its own height and to the height beside it, and the drawn feet
@@ -114,6 +115,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const ground: Tile[] = [...tiles, ...cut];
   /** the open tiles with ground of two heights: shut ground is stepped into whatever stands on it, these only while their own tile is free */
   const open2 = new Set<number>();
+  /** the tile at a stair's head, one level up, to the stair's own tile */
+  const foot = new Map(b.map.props.filter((p) => p.crossing === true).flatMap((p) => FOUR.map(([dx, dy]): Tile => [p.x + dx, p.y + dy])
+    .filter(([x, y]) => land(x, y) && levelAt(b.map, x, y) > levelAt(b.map, p.x, p.y)).map((t) => [key(t[0], t[1]), [p.x, p.y] as Tile] as const)));
+  const low = (t: Tile): boolean => !foot.has(key(t[0], t[1]));
   const stairs = new Set(b.map.props.filter((p) => p.crossing === true).map((p) => key(p.x, p.y)));
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
@@ -134,7 +139,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       continue;
     }
     const both = cut.some((t) => same(t, [x, y]));
-    const all = grouped(round, both);
+    const all = grouped(both ? round.filter(low) : round, both);
     if (by) {
       rings.set(key(x, y), all.find((g) => g.some((at) => same(at, by))) ?? [by]);
       continue;
@@ -142,7 +147,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const groups = all.filter((g) => g.some(([gx, gy]) => gx === x || gy === y));
     if (!groups[0]) continue;
     if (both) sides.set(key(x, y), groups);
-    rings.set(key(x, y), both ? groups.flat() : groups[0]);
+    rings.set(key(x, y), both ? [...groups.flat(), ...round.filter((t) => !low(t))] : groups[0]);
   }
   // one step further in: a named tile with none at its side takes those of the named tiles next to it, all read before any is added
   const lent = tiles.filter(([x, y]) => !land(x, y) && !rings.has(key(x, y))).map((at) => {
@@ -153,15 +158,14 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const more = cut.filter(([x, y]) => !land(x, y)).map((at) => {
     const own = sides.get(key(at[0], at[1])) ?? [];
     const from = [...tiles, ...cut].filter((t) => Math.abs(t[0] - at[0]) + Math.abs(t[1] - at[1]) === 1).flatMap(([x, y]) => rings.get(key(x, y)) ?? []);
-    const groups = grouped([...own.flat(), ...from].filter((t, i, all) => all.findIndex((other) => same(other, t)) === i), true);
+    const groups = grouped([...own.flat(), ...from].filter((t, i, all) => low(t) && all.findIndex((other) => same(other, t)) === i), true);
     return [at, groups.filter((g) => !g.some((t) => own.some((side) => side.some((other) => same(other, t)))))] as const;
   });
   for (const [[x, y], ring] of lent) if (ring) rings.set(key(x, y), ring);
   for (const [[x, y], groups] of more) {
     if (!groups[0]) continue;
-    const all = [...(sides.get(key(x, y)) ?? []), ...groups];
-    sides.set(key(x, y), all);
-    rings.set(key(x, y), all.flat());
+    sides.set(key(x, y), [...(sides.get(key(x, y)) ?? []), ...groups]);
+    rings.set(key(x, y), [...(rings.get(key(x, y)) ?? []), ...groups.flat()]);
   }
   // the ways in and out of each, by the tile on the other side
   const doors = new Map<number, Set<number>>();
@@ -182,7 +186,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     const both = sides.get(tile);
     if (!both) return undefined;
     // one search out from `at`, a step at a time, ending at the first tile of any side (the earlier side where two are as far)
-    let front: Tile[] = [at];
+    let front: Tile[] = [foot.get(key(at[0], at[1])) ?? at];
     const seen = new Set([key(at[0], at[1])]);
     for (let n = 0; n <= FAR; n++) {
       const found = both.find((side) => side.some((t) => front.some((f) => same(t, f))));
