@@ -9,7 +9,8 @@ import type { Bundle } from '@game/kernel';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkSideFinds, runCheck } from '../src/check';
 import { CONTENT_DIR } from '../src/load';
-import { itemSources } from '../src/play';
+import { digOnlyItems, itemSources } from '../src/play';
+import { checkStarts } from '../src/starts';
 import { loadBundle } from './helpers/world';
 
 const BUSHES = 'core/berry-bushes';
@@ -54,6 +55,31 @@ describe('a rare find of a node', () => {
     expect(refusals({ item: 'core/berry' }).some((m) => m.includes('is what the node surely gives'))).toBe(true);
   });
 
+  it('is refused when it is a recipe\'s page', () => {
+    const page = Object.values(core.items).find((i) => i.fragment && (i.tier ?? 1) === 1)!.id;
+    const got = refusals({ item: page });
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain("is a recipe's page");
+  });
+
+  it('is refused as wood on a node that is not felled', () => {
+    const wood = (source: string) => {
+      const b = structuredClone(core);
+      b.items[TRINKET]!.class = 'wood';
+      b.resources[source]!.find = { item: TRINKET, chance_bp: 150, share_pct: 8 };
+      return checkStarts(b, {}).filter((i) => i.where === 'node.find.item');
+    };
+    expect(wood(BUSHES)).toHaveLength(1);
+    expect(wood('core/oak-trees')).toEqual([]);
+  });
+
+  it('ends the days of a dig-only item: gathering gives it too', () => {
+    expect(digOnlyItems(core).has('core/old-coin')).toBe(true);
+    const b = structuredClone(core);
+    b.resources[BUSHES]!.find = { item: 'core/old-coin', chance_bp: 150, share_pct: 8 };
+    expect(digOnlyItems(b).has('core/old-coin')).toBe(false);
+  });
+
   describe('when it is the only source of something asked for', () => {
     const only = 'which only a rare find gives';
 
@@ -81,11 +107,33 @@ describe('a rare find of a node', () => {
       const made = 'test/made';
       const got = refusals({}, (b) => {
         b.items[made] = { ...b.items[TRINKET]!, id: made };
-        b.recipes['test/make'] = { ...b.recipes['core/berry-mash']!, id: 'test/make', inputs: [{ item: TRINKET, qty: 1 }], outputs: [{ item: made, qty: 1 }] };
+        b.recipes['test/make'] = { ...b.recipes['core/berry-mash']!, id: 'test/make', inputs: [{ item: TRINKET, qty: 1 }], outputs: [{ item: made, qty: 1, share_pct: 100 }] };
         b.quests[Object.keys(b.quests)[0]!]!.steps = [{ kind: 'bring', item: made, qty: 1 }];
       });
       expect(got).toHaveLength(1);
       expect(got[0]).toContain(only);
+    });
+
+    it('and passes for one of the items that fit a template, while another of them can be had', () => {
+      const variant = (b: Bundle, id: string, item: string) => {
+        b.recipes[id] = { ...b.recipes['core/berry-mash']!, id, template: 'test/dried', inputs: [{ item, qty: 1 }] };
+      };
+      expect(refusals({}, (b) => variant(b, 'test/dried-trinket', TRINKET))).toHaveLength(1);
+      expect(
+        refusals({}, (b) => {
+          variant(b, 'test/dried-trinket', TRINKET);
+          variant(b, 'test/dried-berry', 'core/berry');
+        }),
+      ).toEqual([]);
+    });
+
+    it('and passes when a crossing gives it too', () => {
+      const got = refusals({}, (b) => {
+        b.recipes['core/berry-mash']!.inputs = [{ item: TRINKET, qty: 1 }];
+        const event = Object.values(b.passages)[0]!.events[0]!;
+        event.reward = { ...event.reward, items: [{ item: TRINKET, qty: 1 }] };
+      });
+      expect(got).toEqual([]);
     });
 
     it('and passes when a trader sells it too', () => {
@@ -104,7 +152,7 @@ describe('a rare find of a node', () => {
     expect(itself[0]).toContain('raises the chance of rare finds, and this find is it');
 
     const made = refusals({}, (b) => {
-      b.recipes['test/amulet'] = { ...b.recipes['core/berry-mash']!, id: 'test/amulet', inputs: [{ item: TRINKET, qty: 1 }], outputs: [{ item: 'core/remnant-amulet', qty: 1 }] };
+      b.recipes['test/amulet'] = { ...b.recipes['core/berry-mash']!, id: 'test/amulet', inputs: [{ item: TRINKET, qty: 1 }], outputs: [{ item: 'core/remnant-amulet', qty: 1, share_pct: 100 }] };
     });
     expect(made.some((m) => m.includes('"core/remnant-amulet" raises the chance of rare finds, and this find leads to it'))).toBe(true);
   });

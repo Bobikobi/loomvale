@@ -415,6 +415,7 @@ function hadWithoutFinds(b: Bundle): Set<string> {
   const had = new Set([...itemSources(b)].filter(([, how]) => [...how].some((h) => h !== 'found while gathering' && h !== 'made')).map(([id]) => id));
   for (const r of Object.values(b.reactions)) if ('appear' in r.then) had.add(r.then.appear.output);
   for (const r of Object.values(b.races)) for (const o of r.outfit ?? []) had.add(o.item);
+  for (const p of Object.values(b.passages)) for (const id of rewardItems(p.events.map((e) => e.reward))) had.add(id);
   for (let grew = true; grew; ) {
     grew = false;
     const add = (id: string) => {
@@ -443,11 +444,16 @@ export function checkSideFinds(b: Bundle, origin: Record<string, string>): Issue
   const ask = (item: string, by: string) => {
     if (!asked.has(item)) asked.set(item, by);
   };
-  for (const c of Object.values(b.recipes)) for (const i of c.inputs) ask(i.item, c.id);
+  // a template makes one recipe for each item that fits: it needs none of them while another of them can be had
+  const open = new Set(Object.values(b.recipes).filter((c) => c.template !== undefined && c.inputs.every((i) => had.has(i.item))).map((c) => c.template));
+  for (const c of Object.values(b.recipes)) if (c.template === undefined || !open.has(c.template)) for (const i of c.inputs) ask(i.item, c.id);
   for (const c of Object.values(b.camps)) for (const i of c.inputs) ask(i.item, c.id);
   for (const r of Object.values(b.restores)) for (const i of r.inputs) ask(i.item, r.id);
   for (const q of Object.values(b.quests)) for (const st of q.steps) if (st.kind === 'bring' || st.kind === 'find') ask(st.item, q.id);
-  for (const p of Object.values(b.passages)) for (const e of p.events) if (e.act.kind === 'bring') ask(e.act.item, p.id);
+  for (const p of Object.values(b.passages)) {
+    if (p.fare) ask(p.fare.item, p.id);
+    for (const e of p.events) if (e.act.kind === 'bring') ask(e.act.item, p.id);
+  }
 
   for (const r of holders) {
     const { item, chance_bp } = r.find!;
@@ -458,11 +464,13 @@ export function checkSideFinds(b: Bundle, origin: Record<string, string>): Issue
     const own = b.items[r.output]?.tier ?? 1;
     if (tier > own) err('item', `"${item}" is tier ${tier} and the node gives tier ${own}: a find is never above its node's tier (G41)`);
 
-    // what the find can become: made of it, or taught by it
+    // the roll does not know what the player has learned, and a page that keeps coming is no find (a dig leaves it out)
+    if (b.items[item]?.fragment) err('item', `"${item}" is a recipe's page: pages are dug, searched for or given, never a node's find`);
+
+    // what the find can become
     const reach = new Set([item]);
     for (const id of reach) {
-      const taught = b.items[id]?.fragment?.unlocks;
-      for (const c of Object.values(b.recipes)) if (c.id === taught || c.inputs.some((i) => i.item === id)) c.outputs.forEach((o) => reach.add(o.item));
+      for (const c of Object.values(b.recipes)) if (c.inputs.some((i) => i.item === id)) c.outputs.forEach((o) => reach.add(o.item));
     }
     const needed = [...reach].find((id) => asked.has(id) && !had.has(id));
     if (needed !== undefined) err('item', `${asked.get(needed)} asks for "${needed}", which only a rare find gives: nobody may need one (COLLECTING 1)`);

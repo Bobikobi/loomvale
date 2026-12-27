@@ -408,7 +408,7 @@ export const SideFind = Type.Object(
   {
     additionalProperties: false,
     description:
-      'The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). No quest, recipe or camp part may ask for an item only such a find gives.',
+      'The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). Never a recipe\'s page. No quest, recipe or camp part may ask for an item only such a find gives.',
   },
 );
 
