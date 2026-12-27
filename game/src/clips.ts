@@ -263,11 +263,12 @@ export function isShownGait(info: ClipSprite | undefined): boolean {
 /** What must answer in her first moments, in this order: the run, the jump, and a blow she takes, which nobody presses and so nothing would bring forward. */
 const FIRST: readonly ClipVerb[] = ['run', 'jump', 'hit'];
 
-/** A race's clip sheets in the order they are fetched while she plays: `FIRST`, the other gaits, the `rest`. */
+/** A race's clip sheets in the order they are fetched while she plays: `FIRST`, the other gaits, the `rest`, its last the gait sheets nothing is drawn from (`GAIT_VERB`). */
 export function clipsInTurn(clips: readonly [string, ClipSprite][]): Record<'first' | 'gaits' | 'rest', [string, ClipSprite][]> {
   const first = FIRST.flatMap((verb) => clips.filter(([, info]) => info.clip?.verb === verb));
   const later = clips.filter(([, info]) => !info.clip || !FIRST.includes(info.clip.verb));
-  return { first, gaits: later.filter(([, info]) => isGaitSheet(info)), rest: later.filter(([, info]) => !isGaitSheet(info)) };
+  const work = later.filter(([, info]) => !isGaitSheet(info));
+  return { first, gaits: later.filter(([, info]) => isShownGait(info)), rest: [...work, ...later.filter(([, info]) => isGaitSheet(info) && !isShownGait(info))] };
 }
 
 /**

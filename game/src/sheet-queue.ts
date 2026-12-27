@@ -4,7 +4,7 @@
  * and cuts a sheet (sheet-worker.ts), each frame lays one band of it into a storage of its own (tex-bands.ts), and the sheet joins the engine's textures once it is whole, so nothing
  * draws half a sheet and no picture goes up twice.
  *
- * What comes first: the sheets she stands and walks on, then one whose verb the player has pressed and, in the same rank behind it, the run, the jump and the blow she takes (`clipsInTurn`), then the other gaits, then work and fight. The first two take their turn in every
+ * What comes first: the sheets she stands and walks on, then one whose verb the player has pressed and, in the same rank behind it, the run, the jump and the blow she takes (`clipsInTurn`), then the other gaits, then work and fight, then a gait sheet no walk is drawn from. The first two take their turn in every
  * frame; the rest leave a frame to the land or the torch copies when those have laid pixels in it, at most `SKIPS` frames running.
  *
  * A browser or renderer that cannot do this (no worker, no WebGL), `?hold=nosheetqueue`, and a sheet the worker could not have go through the page's loader as before.
