@@ -2,9 +2,7 @@
  * Where the wolf stands when it bites from beside the figure: on the row of their drawn soles, so the jaws shut at the thigh. Their ground point stands about
  * 3 world units over the soles (kitart.ts feetBelow), and a wolf on the point's row shut its jaws at their head.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { Bundle } from '@game/kernel';
 
@@ -14,6 +12,7 @@ import { BODY_ART_PX, bottomRow, feetBelowAnchor, topRow } from '../src/contact'
 import { BESIDE_LAG, FEET_TIE, besideDepth, figureDepth } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
 import { CONTENT_DIR } from '../../tools/src/load.js';
+import { readPng } from '../../tools/src/pngcache.js';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 /** the wolf's drawn size: 4 art px a world unit, at the figure's share of the native size */
@@ -37,7 +36,7 @@ beforeAll(() => { b = loadBundle(); });
 /** A figure's sheet: how far their soles are drawn under their ground point and how tall they stand, world units. */
 function figure(name: string): { below: number; tall: number } {
   const { w, h, density, clip } = b.sprites[`core/base-kit:chars/${name}`] as ClipSprite & { density: number };
-  const png = PNG.sync.read(readFileSync(join(CONTENT_DIR, 'kit/core/chars', `${name}.png`)));
+  const png = readPng(join(CONTENT_DIR, 'kit/core/chars', `${name}.png`));
   const at = (_: number, x: number, y: number): number => png.data[(y * png.width + x) * 4 + 3]!;
   const unit = (clip!.fit_permille ?? 1000) / 1000 / density;
   const bottom = bottomRow(0, w, h, at);
