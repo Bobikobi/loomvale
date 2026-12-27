@@ -1001,8 +1001,8 @@
       "id": "bridge-end-south-east",
       "kind": "parapet",
       "height": 24,
-      "why": "The foot of the bridge's south wall on the east bank's sand (scene x546-604, foot y437): from the sand she stops under the wall, from the deck behind the parapet.",
-      "pts": [[546, 416], [570, 417], [600, 415]]
+      "why": "The foot of the bridge's south wall on the east bank's sand (scene x546-604, foot y437): from the sand she stops under the wall, from the deck behind the parapet. At its end a short piece (x587-594, y412-435) leads a held key towards the bridge up past the wall instead of along its foot.",
+      "pts": [[546, 416], [570, 417], [594, 412], [587, 435]]
     },
     {
       "id": "land-end-south",

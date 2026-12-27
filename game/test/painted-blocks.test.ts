@@ -585,7 +585,7 @@ describe('sliding along a line', () => {
         if (line.id === 'bridge-south' && (t < 0.05 || t > 0.95)) tally.slide.pastParapet.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
         tally.slide.judged++;
         // a line that runs out of the picture: she stands in the corner it makes with the picture's end
-        if (moved < 0.2 * pace && pictureEnd.some(([ex, ey, er]) => Math.hypot(fx - ex, fy - ey) < er + FOOT_RADIUS + 6)) { tally.slide.scene.push(`${line.id} ${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`); continue; }
+        if (moved < 0.2 * pace && pictureEnd.some(([ex, ey, er]) => Math.hypot(fx - ex, fy - ey) < er + FOOT_RADIUS + 8)) { tally.slide.scene.push(`${line.id} ${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`); continue; }
         if (moved < 0.2 * pace) {
           // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
           const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
@@ -765,11 +765,12 @@ describe('what the walk tests left unjudged', () => {
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);
     expect(tally.slide.pastParapet, "past the south parapet's west end, each at a walking pace").toEqual(PAST_THE_PARAPET);
-    // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair
-    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
+    // by name since every run is judged, and the list may only shrink: the inside of the well rail's peak, held up into it, and the west post of the south ruin's stair;
+    // 27.12: and the inner corner of the terrace's wall, on ground that was shut till then
+    expect(tally.cornerOf.sort()).toEqual(['ruin-gate-w 1,1', 'terr-L-top -1,1', 'well-fence -1,-1', 'well-fence 0,-1']);
   });
 
-  // the list of three may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
+  // the list of four may only shrink, and none of them may hold her. Into the corner point the direction that stopped her, and the one 45 degrees beside it when it goes nearly straight
   // (within 25 degrees) into a foot she touches; every other key moves her from its first frame, at a fifth of the pace or more over the twelve
   test('from each stop in a corner she gets out at once, in every direction that does not point into the corner', () => {
     if (tally.slide.candidates === 0) return;

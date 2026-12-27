@@ -119,7 +119,9 @@ describe('the ground her body walks on that the map calls shut', () => {
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
     const deck = all.filter(([x, y]) => x >= slot.x && x < slot.x + slot.w && y >= slot.y && y < slot.y + slot.h);
     expect(deck.filter(([x, y]) => walkable(x, y, whole.player)).length).toBe(4);
-    for (const [x, y] of deck) for (const [dx, dy] of AROUND) {
+    // the slot's south-east tile lies under the wall, on the bank's sand, and is the bank's
+    expect(ground.beside(9, 12)).toEqual([[10, 13]]);
+    for (const [x, y] of deck) if (!ground.beside(x, y)) for (const [dx, dy] of AROUND) {
       // but for the sides her box leans over at the north parapet: its line keeps her middle on the deck (the held walks over the bridge, painted-shore.test.ts)
       const leans = named.lean.some(([ax, ay, bx, by]) => [`${ax},${ay}>${bx},${by}`, `${bx},${by}>${ax},${ay}`].includes(`${x},${y}>${x + dx},${y + dy}`));
       if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(leans);

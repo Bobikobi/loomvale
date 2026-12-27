@@ -329,6 +329,8 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['15,25', [992, 1568], [['down', 1632, '15,25'], ['up', 1568, '15,24']]],
   // the point by the knoll and the lake's south shore
   ['8,15', [480, 1020], [['right', 530, '8,15'], ['left', 480, '7,15']]],
+  // the sand under the bridge's south-east end
+  ['9,12', [688, 808], [['left', 620, '9,12'], ['right', 688, '10,12']]],
   ['8,31', [544, 2080], [['up', 2040, '8,31'], ['down', 2080, '8,32']]],
   ['9,31', [608, 2080], [['up', 2030, '9,31'], ['down', 2080, '9,32']]],
   // the last column of the painting
