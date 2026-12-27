@@ -14,4 +14,4 @@ Tried: `willReadFrequently` on the canvases `kit-atlas.ts` cuts each sprite into
 | desktop, highest | 1976 2006 | 2232 2209 |
 
 - **Why:** the cuts are 74 MB as pixels, the phone's highest rose by about 290 MB; where the rest comes from is open. The wait itself is one a frame since #2181.
-- **Retry when:** a cut keeps no canvas a sprite. Ask first how many canvases live after `boot:title`, and whether one canvas can cut them all. **Model:** Claude Opus 5.6.
+- **Retry when:** the growth beyond the 74 MB is explained, or the cut is made off the main thread, or it keeps no canvas a sprite. Ask first how many canvases live after `boot:title`, and whether one canvas can cut them all. **Model:** Claude Opus 5.6.
