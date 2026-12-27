@@ -105,7 +105,8 @@ export interface AuthStore {
   /**
    * Erase the personal details of every account closed more than `graceMs` before `now`: email, name,
    * identities, sessions, the game state and board places. The gold ledger and the action log keep
-   * their rows under the account number. Running it again changes nothing. Returns how many accounts it erased.
+   * their rows under the account number with the character name removed. Running it again changes nothing.
+   * Returns how many accounts it erased.
    */
   eraseClosed(now: number, graceMs: number): Promise<number>;
 

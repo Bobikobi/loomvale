@@ -74,7 +74,7 @@ test('an idle connection the database drops is a log line, not the end of the pr
 describe.skipIf(!DATABASE_URL)('the database of Stage 2a (NEXT 18 b)', () => {
   test('the migrations apply once, and a second run applies nothing', async () => {
     const first = await migrate(pool);
-    expect(first).toEqual(['0001_accounts.sql', '0002_player_state.sql', '0003_signin.sql', '0004_bound_gold.sql', '0005_close_grace.sql', '0006_sweep_index.sql', '0007_keyed_luck.sql']);
+    expect(first).toEqual(['0001_accounts.sql', '0002_player_state.sql', '0003_signin.sql', '0004_bound_gold.sql', '0005_close_grace.sql', '0006_sweep_index.sql', '0007_keyed_luck.sql', '0008_erase_book_names.sql']);
     expect(await migrate(pool)).toEqual([]);
   });
 
@@ -173,21 +173,30 @@ describe.skipIf(!DATABASE_URL)('the database of Stage 2a (NEXT 18 b)', () => {
     expect(await bookRows(id)).toEqual({ log: 1, ledger: 0 });
   });
 
-  test('the action log and the gold ledger are append-only', async () => {
+  test('both books are append-only except for removing the character name after erasure', async () => {
     const id = await account();
-    const { rows } = await pool.query<{ id: string }>(
-      "insert into action_log (account_id, seq, action, tick) values ($1, 1, '{\"t\":\"move\"}', 0) returning id",
-      [id],
-    );
-    await expect(pool.query('update action_log set tick = 1 where id = $1', [rows[0]!.id])).rejects.toThrow(/append-only/);
-    await expect(pool.query('delete from action_log where id = $1', [rows[0]!.id])).rejects.toThrow(/append-only/);
+    const named = JSON.stringify({ t: 'start', race: 'core/vale', name: 'Tess' });
+    await pool.query('insert into action_log (account_id, seq, action, tick) values ($1, 1, $2, 0)', [id, named]);
+    await pool.query('insert into gold_ledger (account_id, delta_mg, action, tick) values ($1, 25, $2, 0)', [id, named]);
 
-    const gold = await pool.query<{ id: string }>(
-      'insert into gold_ledger (account_id, delta_mg, action, tick) values ($1, 25, $2, 0) returning id',
-      [id, JSON.stringify({ t: 'gather', node: 'core/berry-bush' })],
-    );
-    await expect(pool.query('update gold_ledger set delta_mg = 30 where id = $1', [gold.rows[0]!.id])).rejects.toThrow(/append-only/);
-    await expect(pool.query('delete from gold_ledger where id = $1', [gold.rows[0]!.id])).rejects.toThrow(/append-only/);
+    for (const table of ['action_log', 'gold_ledger']) {
+      await expect(pool.query(`update ${table} set action = action - 'name' where account_id = $1`, [id])).rejects.toThrow(/append-only/);
+      await expect(pool.query(`update ${table} set tick = 1 where account_id = $1`, [id])).rejects.toThrow(/append-only/);
+    }
+
+    await pool.query('update accounts set closed_at = now(), erased_at = now(), name = null, email = null where id = $1', [id]);
+    for (const table of ['action_log', 'gold_ledger']) {
+      await expect(pool.query(`update ${table} set action = action - 'name', tick = 1 where account_id = $1`, [id])).rejects.toThrow(/append-only/);
+      await expect(pool.query(`update ${table} set action = action - 'name' - 'race' where account_id = $1`, [id])).rejects.toThrow(/append-only/);
+      await pool.query(`update ${table} set action = action - 'name' where account_id = $1`, [id]);
+      await expect(pool.query(`update ${table} set action = action where account_id = $1`, [id])).rejects.toThrow(/append-only/);
+      await expect(pool.query(`update ${table} set action = $2 where account_id = $1`, [id, named])).rejects.toThrow(/append-only/);
+      await expect(pool.query(`delete from ${table} where account_id = $1`, [id])).rejects.toThrow(/append-only/);
+    }
+
+    // The parent removal still cascades as in migration 0003.
+    await pool.query('delete from accounts where id = $1', [id]);
+    expect(await bookRows(id)).toEqual({ log: 0, ledger: 0 });
   });
 
   test('gold is an integer: a fraction of a milli-gold is refused', async () => {
@@ -330,4 +339,78 @@ describe.skipIf(!DATABASE_URL)('the keyed luck in the database (migration 0007, 
     const raw = await old.query<{ seed: Buffer }>('select seed from player_state where account_id = $1', [id]);
     expect(raw.rows[0]!.seed.toString('hex')).toBe('efbeadde67452301efcdab89feffffff');
   });
+});
+
+test.skipIf(!DATABASE_URL)('migration 0008 strips names from books of previously erased accounts once', async () => {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query(`create schema ${schema}_erasure`);
+    await client.query(`set local search_path to ${schema}_erasure`);
+    for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql') && name < '0008').sort()) {
+      await client.query(migration(file));
+    }
+    const name = 'Earlier Juniper';
+    const { rows: [erased, live] } = await client.query<{ id: string }>(
+      `insert into accounts (closed_at, erased_at, email, name)
+       values (now(), now(), null, null), (null, null, 'live@example.com', $1) returning id`,
+      [name],
+    );
+    const start = { t: 'start', starter: 'core/forager', name: '' };
+    const move = { t: 'move', at: [1, 2] };
+    const opening = {
+      kind: 'opening', seed: 17, log: [
+        { a: start, tick: 0 },
+        { a: { t: 'carve', name }, tick: 1 },
+        { a: move, tick: 2 },
+      ],
+    };
+    const adapt = {
+      kind: 'adapt', from: 'old-map', to: 'new-map', fromKernel: '0.53.0', toKernel: '0.53.0',
+      state: { frame: 2, player: { name, at: [1, 2] } },
+    };
+    const moves = { kind: 'moves', moves: [{ kind: 'move', at: [1, 2], tick: 3 }] };
+    const startWithName = { ...start, name };
+    for (const { id } of [erased!, live!]) {
+      for (const [index, action] of [opening, adapt, moves].entries()) {
+        await client.query(
+          'insert into action_log (account_id, seq, action, tick) values ($1, $2, $3, $4)',
+          [id, index + 1, action, index + 2],
+        );
+      }
+      await client.query('insert into gold_ledger (account_id, delta_mg, action, tick) values ($1, 25, $2, 0)', [id, startWithName]);
+    }
+    const books = async (id: string) => ({
+      log: (await client.query('select * from action_log where account_id = $1 order by seq', [id])).rows,
+      gold: (await client.query('select * from gold_ledger where account_id = $1 order by id', [id])).rows,
+    });
+    const before = await books(erased!.id);
+    const liveBefore = await books(live!.id);
+    const backfill = migration('0008_erase_book_names.sql');
+    await client.query(backfill);
+
+    const after = await books(erased!.id);
+    expect(JSON.stringify(after)).not.toContain(name);
+    expect(after).toEqual({
+      log: [
+        { ...before.log[0], action: { ...opening, log: [opening.log[0], { a: { t: 'carve' }, tick: 1 }, opening.log[2]] } },
+        { ...before.log[1], action: { ...adapt, state: { frame: 2, player: { name: '', at: [1, 2] } } } },
+        before.log[2],
+      ],
+      gold: [{ ...before.gold[0], action: { t: 'start', starter: 'core/forager' } }],
+    });
+    expect(await books(live!.id)).toEqual(liveBefore);
+    for (const table of ['action_log', 'gold_ledger']) {
+      const result = await client.query(
+        `update ${table} set action = book_action_without_name(action)
+         where account_id = $1 and action is distinct from book_action_without_name(action)`,
+        [erased!.id],
+      );
+      expect(result.rowCount).toBe(0);
+    }
+    expect(await books(erased!.id)).toEqual(after);
+  } finally {
+    await client.query('rollback');
+    client.release();
+  }
 });
