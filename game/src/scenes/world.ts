@@ -637,8 +637,8 @@ export class WorldScene extends Phaser.Scene {
   private smokeMark: Phaser.GameObjects.Image[] = [];
   /** the trial of things that stand out by themselves (lain.ts): no star is shown */
   private readonly noStars = lainOf(window.location.search) !== undefined;
-  /** the halos of things on the ground (ground-halo.ts), with the trial alone; `halorarity` marks every one as that rarity, for the trial's stills */
-  private readonly halos = lainOf(window.location.search) ? new GroundHalos(this, new URLSearchParams(window.location.search).get('halorarity') ?? undefined) : undefined;
+  /** the halos of things on the ground (ground-halo.ts), with the trial alone */
+  private readonly halos = lainOf(window.location.search) ? new GroundHalos(this) : undefined;
   /** the stars over the start's own tools while they lie on the ground, by spot */
   private readonly toolStars = new Map<string, Phaser.GameObjects.Image>();
   /** the mist and the fogs as one layer; the player is cut out of it and of the dark frame (WebGL) */
@@ -2496,9 +2496,6 @@ export class WorldScene extends Phaser.Scene {
     this.haloTrees = undefined;
     // a new one with the scene: a plant met again simply stands as the hour has it
     this.blooms = new Blooms((ms, run) => this.time.delayedCall(ms, run));
-    // the trial's stills alone: `haloat=x.y` lays the bank's axe on another tile, where a crown hides it
-    const [ax, ay] = (new URLSearchParams(window.location.search).get('haloat') ?? '').split('.').map(Number);
-    if (this.halos && ax && ay) this.b.instances['core/bank-axe#0'] = { ...this.b.instances['core/bank-axe#0']!, x: ax, y: ay };
     for (const [id, inst] of Object.entries(this.b.instances)) {
       const cx = inst.x * T + T / 2;
       const bottom = (inst.y + 1) * T;
@@ -5778,9 +5775,6 @@ export class WorldScene extends Phaser.Scene {
     // by night: the light she holds, listed once a frame, and every light for what lies within her reach
     const lights = this.night > 0 ? (this.pool?.lastLights ?? []) : [];
     const held = lights.filter((l) => l.held);
-    // the trial's stills alone: the moved axe stands far from where she woke, so it is shown here
-    const moved = new URLSearchParams(window.location.search).has('haloat') ? this.digs.get('core/bank-axe#0') : undefined;
-    moved?.setAlpha(1);
     this.halos.frame(things, { x: this.body.x / ART_PX, y: this.body.y / ART_PX }, {
       night: this.night,
       mist: painted.mistOn,
@@ -5793,13 +5787,6 @@ export class WorldScene extends Phaser.Scene {
         return painted.coverOf(coverPoints(image.x, image.y, image.displayWidth, image.displayHeight), image.depth, this.haloTrees.list);
       },
     });
-    if (moved) {
-      const d = document.getElementById('halotell') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'halotell' }));
-      d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:#000;color:#fff;font:16px monospace;padding:4px';
-      const hx = this.body.x / ART_PX;
-      const hy = this.body.y / ART_PX;
-      d.textContent = `her ${hx.toFixed(2)},${hy.toFixed(2)} night ${this.night.toFixed(2)} mist ${painted.mistOn} held ${held.map((l) => `${(l.x / T).toFixed(2)},${(l.y / T).toFixed(2)} s${l.strength.toFixed(2)}`)} level ${poolLevelAt(moved.x, moved.y, held, this.night, POOL_ART).toFixed(3)} | ${this.halos.tell(moved)}`;
-    }
   }
 
   /** A star over each of the start's own tools that still lies on the ground (`toolsLying`), whatever the hour. */

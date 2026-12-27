@@ -213,11 +213,7 @@ export class GroundHalos {
   private readonly tints = new Map<string, number>();
   private frames = 0;
 
-  /** `forced`: a rarity every thing is marked as (the trial's stills alone) */
-  constructor(
-    private readonly scene: Phaser.Scene,
-    private readonly forced?: string,
-  ) {}
+  constructor(private readonly scene: Phaser.Scene) {}
 
   /** One frame: each thing's halo at its strength now; whatever is no longer listed goes out. One halo is laid and one cover asked a frame at most. */
   frame(things: readonly HaloThing[], her: Spot, sky: HaloSky): void {
@@ -260,12 +256,6 @@ export class GroundHalos {
     }
   }
 
-  /** temporary, for the trial's stills alone: what one thing's halo holds */
-  tell(image: Phaser.GameObjects.Image): string {
-    const e = this.shown.get(image);
-    return `thing ${image.x},${image.y} a=${image.alpha.toFixed(2)} v=${image.visible} d=${image.depth} | under ${e ? e.under.alpha.toFixed(3) : 'none'} | cover ${JSON.stringify(e?.cover)} asked ${e?.asked} | over ${e?.over ? `${e.over.alpha.toFixed(3)}@${e.over.halo.depth}` : 'none'} | frames ${this.frames} shown ${this.shown.size}`;
-  }
-
   private ask(entry: Shown, image: Phaser.GameObjects.Image, sky: HaloSky): void {
     entry.asked = sky.now;
     entry.cover = sky.cover!(image);
@@ -288,7 +278,7 @@ export class GroundHalos {
   private lay({ image, rarity, passing }: HaloThing): Shown | undefined {
     const key = this.bake(image);
     if (!key) return undefined;
-    const ink = this.ink(this.forced ?? rarity ?? 'common');
+    const ink = this.ink(rarity ?? 'common');
     const entry: Shown = { under: this.layer(image, key, ink), asked: -ASK, key, ink, frame: this.frames };
     this.shown.set(image, entry);
     if (passing) this.worn.set(key, (this.worn.get(key) ?? 0) + 1);
