@@ -267,6 +267,8 @@ export class CastLayer {
   nightTint: ((add: readonly number[]) => number) | undefined;
   /** by night, whether the scene lays a caster's shadow elsewhere (the night pool lays each standing thing's in the light's own box, painted-pool.ts `laid`, contact step 3): the layer lays none of its own then */
   pooled: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => boolean) | undefined;
+  /** the share of a pooled walking body's shadow the pool laid (a body on its way out of the town, town-bodies.ts): the layer lays the rest; absent, all of it */
+  pooledShare: ((img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite) => number) | undefined;
   /** whether a caster the pool lays still counts toward the plane's one night alpha and tint (on: handing a shadow to the pool changes no other shadow); off is a measure's lever, `hold=nopooledalpha` */
   pooledAlpha = true;
   /**
@@ -444,7 +446,9 @@ export class CastLayer {
       if (!sun) continue;
       const own = day.up ? '' : `@${mine ? mine.map((m) => `${sunKey(m)}:${m.alpha}`).join('+') : sunKey(sun)}`;
       if (caster.body && this.placeBody(caster, sun)) lit.add(caster);
-      if (!day.up && !mine && pooled) {
+      // a walking body the pool lays in part keeps the rest of its shadow here, so it neither fades nor comes back at once
+      const left01 = pooled && !mine && caster.mode === 'moving' ? 1 - (this.pooledShare?.(img) ?? 1) : 0;
+      if (!day.up && !mine && pooled && left01 <= 0) {
         if (!this.pooledAlpha) continue;
         // the pool lays its shadow, but the plane's one alpha and tint stay what they were with it: handing a shadow to the pool changes no other shadow (the bounded rule, DECISIONS 2026-12-14)
         const added = sun.add ? sun.add[0]! + sun.add[1]! + sun.add[2]! : 0;
@@ -467,7 +471,7 @@ export class CastLayer {
         if (!shadow) continue;
         // by night the own shadow takes away the light its pool adds (hers per light, a wandering animal's from its pool); by day the plane's tint
         const added = mine ? mine[0]!.add : sun.add;
-        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${from}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
+        this.placeOwn(caster, shadow, `${maskKey}${flip ? '~' : ''}${from}${rest === 'standing' ? '' : `:${rest}`}`, left, feet, mine ? mine.reduce((a, m) => Math.max(a, m.alpha), 0) * this.sun.alpha : left01 > 0 ? sun.alpha * left01 : sun.alpha, added && this.nightTint ? this.nightTint(added) : undefined);
         placed.add(caster);
         continue;
       }

@@ -14,19 +14,31 @@ export const TOWN_FADE = { from: 0, to: 3, steps: 64 } as const;
 /** A thing that stands still is on one side or the other, so nothing of it is worked for a part of its light: the houses at the town's rim stand within this of a town tile. */
 export const TOWN_STANDS = 1.5;
 
-/** The town's tiles, as the kernel names them (isTownTile). */
-export type TownTiles = readonly (readonly [number, number])[];
+/** The town's tiles, as the kernel names them (isTownTile), and the tiles of the map near enough to one for a distance to matter: anywhere else the answer is known without asking. */
+export interface TownTiles {
+  readonly tiles: readonly (readonly [number, number])[];
+  readonly width: number;
+  /** by tile, row after row: 0 the town itself, 1 its rim, 2 out of its reach */
+  readonly kind: Uint8Array;
+}
+
+export const NO_TOWN: TownTiles = { tiles: [], width: 0, kind: new Uint8Array(0) };
 
 export function townTiles(map: { width: number; height: number }, isTown: (x: number, y: number) => boolean): TownTiles {
-  const out: [number, number][] = [];
-  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (isTown(x, y)) out.push([x, y]);
-  return out;
+  const tiles: [number, number][] = [];
+  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (isTown(x, y)) tiles.push([x, y]);
+  const kind = new Uint8Array(map.width * map.height).fill(2);
+  // the nearest two points of two tiles lie (difference - 1) apart on each axis
+  const gap = (d: number): number => Math.max(0, Math.abs(d) - 1);
+  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (tiles.some(([tx, ty]) => Math.hypot(gap(tx - x), gap(ty - y)) < TOWN_FADE.to)) kind[y * map.width + x] = 1;
+  for (const [x, y] of tiles) kind[y * map.width + x] = 0;
+  return { tiles, width: map.width, kind };
 }
 
 /** How far a point (in tiles, with a fraction) is from the nearest town tile: 0 on one; without a town, endless. */
 export function fromTown(town: TownTiles, x: number, y: number): number {
   let d = Infinity;
-  for (const [tx, ty] of town) {
+  for (const [tx, ty] of town.tiles) {
     const dx = Math.max(tx - x, 0, x - tx - 1);
     const dy = Math.max(ty - y, 0, y - ty - 1);
     d = Math.min(d, dx * dx + dy * dy);
@@ -36,6 +48,10 @@ export function fromTown(town: TownTiles, x: number, y: number): number {
 
 /** The share of its own light a body standing there takes from the pool, 0 (the ground's light alone) to 1 (as outside the town). */
 export function bodyShare(town: TownTiles, x: number, y: number, still: boolean): number {
+  const tx = Math.floor(x), ty = Math.floor(y);
+  const kind = tx < 0 || ty < 0 || tx >= town.width ? undefined : town.kind[ty * town.width + tx];
+  if (kind === 0) return 0;
+  if (kind === 2) return 1;
   const d = fromTown(town, x, y);
   if (still) return d <= TOWN_STANDS ? 0 : 1;
   const t = Math.min(1, Math.max(0, (d - TOWN_FADE.from) / (TOWN_FADE.to - TOWN_FADE.from)));

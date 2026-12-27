@@ -84,7 +84,7 @@ import { MomentLight, momentPicture, momentPool } from '../moment-light';
 import { POOL_ART, PaintedPool, type PoolCaster, type PoolLight, type UnlitBody } from '../painted-pool';
 import { FlameOver, type FlameSplit, type LogCovers } from '../flame-over';
 import { bandRows, bendShifts } from '../flame-bend';
-import { type TownTiles, bodyShare, sunsAt, townTiles } from '../town-bodies';
+import { NO_TOWN, type TownTiles, bodyShare, sunsAt, townTiles } from '../town-bodies';
 import { type CasterBody, type CasterCover, LYING_PIECES, type SheetMaps, bodiesInReach, poolLevelAt, steadyCoverKey } from '../pool-casters';
 import { frontCutOf } from '../painted-front';
 import { crownTiles, perches, shutTiles } from '../painted-wild';
@@ -2535,6 +2535,7 @@ export class WorldScene extends Phaser.Scene {
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
       // every other standing thing the night pool lays in the light's own box casts nothing in the plane by night (contact step 3, #1204)
       this.cast.pooled = (img) => this.pool?.laid.has(img) === true;
+      this.cast.pooledShare = (img) => this.pool?.laidShare.get(img) ?? 1;
       // `hold=nopooledalpha` is a measure's lever: the plane's alpha from the shadows it still draws alone, as before the woods' pool (#1342)
       this.cast.pooledAlpha = !app.painted.hold.has('nopooledalpha');
     }
@@ -7031,7 +7032,8 @@ export class WorldScene extends Phaser.Scene {
         return { x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr };
       });
     const reached = bodiesInReach(near, [brief], POOL_ART);
-    const lit = new Set(bodiesInReach(reached, lasting, POOL_ART));
+    // a body of the town is no caster (bodyShare): it takes the ground's light, so without this a level's light would show on it
+    const lit = new Set(bodiesInReach(reached.filter((b) => this.bodyShare(b.spr) > 0), lasting, POOL_ART));
     return reached
       .filter((b) => !lit.has(b))
       // a flip turns the frame about its middle, a negative scale about the origin
@@ -7054,11 +7056,18 @@ export class WorldScene extends Phaser.Scene {
   /** the town's tiles, read once from the map (town-bodies.ts) */
   private town: TownTiles | undefined;
 
+  /** A sprite's share, by the ground it is over (a bird's flight is drawn above its own). She, the animals and a trial's walker walk; the town's people and every thing stand. */
+  private bodyShare(spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): number {
+    const walks = spr === this.player || spr === this.walker?.img || (this.wild?.sprites() ?? []).includes(spr as Phaser.GameObjects.Sprite);
+    const [x, y] = this.wild?.flightGround(spr) ?? [spr.x, spr.y];
+    return this.shareAt(x, y, !walks);
+  }
+
   /** The share of its own light a body standing at a world point takes from the pool (town-bodies.ts): none in the town, all of it outside; `?hold=townbodies` lights them all, the before. */
-  private bodyShare(x: number, y: number, still: boolean): number {
+  private shareAt(x: number, y: number, still: boolean): number {
     if (app.painted?.hold.has('townbodies')) return 1;
     const b = this.b as Bundle | undefined;
-    this.town ??= b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : [];
+    this.town ??= b ? townTiles(b.map, (tx, ty) => isTownTile(b, [tx, ty])) : NO_TOWN;
     return bodyShare(this.town, x / 16, y / 16, still);
   }
 
@@ -7075,13 +7084,12 @@ export class WorldScene extends Phaser.Scene {
     for (const spr of [this.player, ...(this.wild?.sprites() ?? []), ...people, ...this.kitCasters(), ...(woods?.sprites ?? [])]) {
       // a piece destroyed since the kit's list was made (it is kept for half a second) is not lit
       if (!spr.active || !spr.visible || spr.alpha <= 0) continue;
-      // in the town no body is lit in the pool; one that walks out of it takes its light over a few tiles
-      const share = this.bodyShare(spr.x, spr.y, !figures.has(spr));
-      if (share <= 0) continue;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
       const b = spr.getBounds();
       if (b.right <= view.x || b.x >= view.right || b.bottom <= view.y || b.y >= view.bottom) continue;
+      const share = this.bodyShare(spr);
+      if (share <= 0) continue;
       bodies.push({ x: b.x, y: b.y, w: b.width, h: b.height, depth: spr.depth, spr, maps, b, share });
     }
     const kit = bodiesInReach(bodies, lights, POOL_ART).map(({ spr: p, maps, b, share }) => {
@@ -7113,7 +7121,7 @@ export class WorldScene extends Phaser.Scene {
   private plateCasters(lights: readonly PoolLight[]): (PoolCaster & { depth: number })[] {
     const painted = app.painted;
     if (!painted) return [];
-    const pieces = painted.pieceCasters(this.cameras.main.worldView).filter((p) => this.bodyShare(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0);
+    const pieces = painted.pieceCasters(this.cameras.main.worldView).filter((p) => this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0);
     const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];

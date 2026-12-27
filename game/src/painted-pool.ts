@@ -513,6 +513,8 @@ export class PaintedPool {
   private boxesLaid = 0;
   /** the things (PoolCaster.by) whose night shadows the pool laid in its last drawing, each in the light's own box that casts it: the cast layer lays none of their own (contact step 3, #1204) */
   readonly laid = new Set<object>();
+  /** the share of its shadow the pool laid of a body on its way out of the town (PoolCaster.share); whatever is not here was laid whole */
+  readonly laidShare = new Map<object, number>();
   /** the shadows' texels laid over the map (pool-casters.ts shadePatch) */
   private herTex: ({ tex: Phaser.Textures.CanvasTexture | Phaser.Textures.DynamicTexture; key: string; w: number; h: number; shown: string; at: [number, number] } | undefined)[] = [];
   /** the last shades on the land's grid, by the body's place and frame, the sun and the blur: a flame's step draws the pool again but casts no shadow again */
@@ -946,6 +948,7 @@ export class PaintedPool {
       this.herContact = false;
       this.herShadow = false;
       this.laid.clear();
+    this.laidShare.clear();
       return;
     }
     const ox = Math.floor(view.x / SNAP) * SNAP;
@@ -1043,6 +1046,7 @@ export class PaintedPool {
     this.herContact = false;
     this.herShadow = false;
     this.laid.clear();
+    this.laidShare.clear();
     const t0 = performance.now();
     const slots = casters.length ? casterSlots(casterKeys, this.casterSlot) : [];
     const shades: { li: number; key: string; sh: HerShade; of: number }[] = [];
@@ -1059,7 +1063,10 @@ export class PaintedPool {
         const made = this.pieceShades(ct, cs, pl, world.shadowBlur ?? 0);
         for (const e of made) shades.push({ ...e, of: c });
         // the cast layer leaves it to the pool only when the pool made it a shadow: a piece lit by her held light alone, or a post at its own lamp, keeps the layer's
-        if (cs.by && made.length) this.laid.add(cs.by);
+        if (cs.by && made.length) {
+          this.laid.add(cs.by);
+          if (cs.share !== undefined) this.laidShare.set(cs.by, cs.share);
+        }
       }
     }
     const tA = performance.now();

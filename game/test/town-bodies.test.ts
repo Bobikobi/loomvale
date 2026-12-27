@@ -2,11 +2,11 @@
 import type Phaser from 'phaser';
 import { isTownTile } from '@game/kernel';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { loadBundle } from '../../tools/src/load';
+import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
 import { PaintedPool, type PoolCaster, type PoolLight } from '../src/painted-pool';
 import { WorldScene } from '../src/scenes/world';
-import { TOWN_FADE, bodyShare, fromTown, sunsAt, townTiles } from '../src/town-bodies';
+import { NO_TOWN, TOWN_FADE, TOWN_STANDS, bodyShare, fromTown, sunsAt, townTiles } from '../src/town-bodies';
 
 vi.mock('phaser', () => {
   const stub: unknown = new Proxy(class {}, {
@@ -32,8 +32,8 @@ afterEach(() => {
 
 describe('the share of a body', () => {
   test('none on every town tile, all of it from the fade\'s end on', () => {
-    expect(town.length).toBeGreaterThan(20);
-    for (const [x, y] of town) for (const still of [true, false]) expect(bodyShare(town, x + 0.5, y + 0.5, still)).toBe(0);
+    expect(town.tiles.length).toBeGreaterThan(20);
+    for (const [x, y] of town.tiles) for (const still of [true, false]) expect(bodyShare(town, x + 0.5, y + 0.5, still)).toBe(0);
     for (let y = 0; y < bundle.map.height; y++) {
       for (let x = 0; x < bundle.map.width; x++) if (fromTown(town, x + 0.5, y + 0.5) >= TOWN_FADE.to) for (const still of [true, false]) expect(bodyShare(town, x + 0.5, y + 0.5, still)).toBe(1);
     }
@@ -56,7 +56,18 @@ describe('the share of a body', () => {
     for (let y = 0; y < bundle.map.height; y++) for (let x = 0; x < bundle.map.width; x++) expect([0, 1]).toContain(bodyShare(town, x + 0.5, y + 0.5, true));
   });
 
-  test('no town, no change', () => expect(bodyShare([], 5, 5, false)).toBe(1));
+  test('the short answer by the tile is the long one, at every quarter of a tile', () => {
+    for (let y = 0.125; y < bundle.map.height; y += 0.25) {
+      for (let x = 0.125; x < bundle.map.width; x += 0.25) {
+        const d = fromTown(town, x, y);
+        const t = Math.min(1, d / TOWN_FADE.to);
+        expect(bodyShare(town, x, y, true)).toBe(d <= TOWN_STANDS ? 0 : 1);
+        expect(bodyShare(town, x, y, false)).toBe(Math.round(t * t * (3 - 2 * t) * TOWN_FADE.steps) / TOWN_FADE.steps);
+      }
+    }
+  });
+
+  test('no town, no change', () => expect(bodyShare(NO_TOWN, 5, 5, false)).toBe(1));
 
   test('her shadow is laid once: what the pool leaves, the cast layer lays', () => {
     const suns = [{ alpha: 0.5 }, { alpha: 0.25 }];
@@ -78,19 +89,30 @@ function standing(key: string, tx: number, ty: number) {
 }
 
 /** What the scene gives the pool with her at a place, beside fixed bodies in and out of the town; `lever` is today's list (`hold=townbodies`). */
-function gathered(at: readonly [number, number], lever: boolean): PoolCaster[] {
+function gathered(at: readonly [number, number], lever: boolean, wild?: object): PoolCaster[] {
   app.painted = { baseMode: true, hold: new Set(lever ? ['townbodies'] : []), woodsCasters: () => undefined, riseOn: () => 0, gaitGround: () => undefined, pieceCasters: () => [] } as never;
   const player = standing('her', ...at);
   const world = Object.assign(Object.create(WorldScene.prototype) as { poolCasters(lights: readonly PoolLight[]): PoolCaster[] }, {
-    b: bundle, player, people: [], kitCasters: () => [standing('post', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
+    b: bundle, player, wild, people: [], kitCasters: () => [standing('post', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
     plateCasters: () => [], coversOf: () => [], normals: { of: () => maps, has: () => true }, rowsBelow: () => undefined,
     cameras: { main: { worldView: { x: 0, y: 0, width: 656, height: 560, right: 656, bottom: 560 } } },
   });
   // a light on each of them
-  const lights = [at, [18.5, 8.9], [14.5, 19.5], [23.5, 13.9], [19.5, 8.5]].map(([x, y]) => ({ x: x! * 16 + 4, y: y! * 16, kind: 'lamp' }) as PoolLight);
+  const lights = [at, [18.5, 8.9], [14.5, 19.5], [23.5, 13.9], [19.5, 8.5], [18.5, 9.5]].map(([x, y]) => ({ x: x! * 16 + 4, y: y! * 16, kind: 'lamp' }) as PoolLight);
   return world.poolCasters(lights);
 }
 const names = (list: readonly PoolCaster[]) => list.map((c) => c.key.split('#')[0]);
+
+test('an animal at the edge: a flight is asked at its ground, and the pool names the share of the shadow it laid', () => {
+  const wolf = standing('wolf', 18.5, 9.5);
+  const list = (ground?: readonly [number, number]) => gathered([5.5, 20.5], false, { sprites: () => [wolf], flightGround: (p: unknown) => (p === wolf ? ground : undefined) }).filter((c) => c.key.startsWith('wolf'));
+  expect(list()).toEqual([]);
+  expect(list([18.5 * 16, 14 * 16])[0]).not.toHaveProperty('share');
+  const share = list([18.5 * 16, 11 * 16])[0]!.share!;
+  expect(share).toBe(bodyShare(town, 18.5, 11, false));
+  expect(share).toBeGreaterThan(0);
+  expect(share).toBeLessThan(1);
+});
 
 describe('the bodies the scene gives the pool', () => {
   test('in the town: none of the town\'s, the ones outside as before', () => {
