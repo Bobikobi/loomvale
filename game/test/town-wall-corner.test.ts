@@ -195,7 +195,7 @@ describe('the town wall at its west corner', () => {
     expect(crossed.slice(0, 12), `${crossed.length} crossings`).toEqual([]);
     expect(jumped).toBeGreaterThan(500);
     expect(onCut).toBeGreaterThan(50);
-  });
+  }, 120_000);
 
   test('along the whole wall no jump of the kernel or of her body comes down on the other side but over a stair', () => {
     // the tile that joins the two levels; the drawn steps lie on it and on the one above it

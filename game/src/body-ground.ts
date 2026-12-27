@@ -103,7 +103,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const grouped = (all: readonly Tile[], levels = false): Tile[][] => {
     const groups: Tile[][] = [];
     for (const at of all) {
-      const joined = groups.filter((g) => g.some((other) => near(at, other) && (!levels || levelAt(b.map, at[0], at[1]) === levelAt(b.map, other[0], other[1]))));
+      const joined = groups.filter((g) => g.some((other) => (!levels || levelAt(b.map, at[0], at[1]) === levelAt(b.map, other[0], other[1])) && near(at, other)));
       for (const g of joined) groups.splice(groups.indexOf(g), 1);
       groups.push([...joined.flat(), at]);
     }
@@ -155,7 +155,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     return [at, grouped(from.filter((t, i) => from.findIndex((other) => same(other, t)) === i))[0]] as const;
   });
   // and a cut tile takes the sides it lacks from the named tiles next to it, read the same way
-  const more = cut.filter(([x, y]) => !land(x, y)).map((at) => {
+  const more = cut.filter(([x, y]) => !land(x, y) && (sides.get(key(x, y))?.length ?? 0) < 2).map((at) => {
     const own = sides.get(key(at[0], at[1])) ?? [];
     const from = [...tiles, ...cut].filter((t) => Math.abs(t[0] - at[0]) + Math.abs(t[1] - at[1]) === 1).flatMap(([x, y]) => rings.get(key(x, y)) ?? []);
     const groups = grouped([...own.flat(), ...from].filter((t, i, all) => low(t) && all.findIndex((other) => same(other, t)) === i), true);

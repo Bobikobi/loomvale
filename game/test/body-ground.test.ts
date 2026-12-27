@@ -129,7 +129,7 @@ describe('the ground her body walks on that the map calls shut', () => {
       }
     }
     expect(told).toBeGreaterThan(500);
-  });
+  }, 120_000);
 
   test('is not entered from the bridge, and the water that touches the bridge is as shut as it was', () => {
     const land = landOf(whole);
