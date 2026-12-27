@@ -6493,7 +6493,8 @@ export class WorldScene extends Phaser.Scene {
   /**
    * The eye's trail on the leap (the owner's liked demo, 07.12): a thin streak in the eye's own colour along where the red eye has been, gone
    * within `TRAIL_MS`, never a square. Points are taken on the way in, from the crouch to the contact: on the way down the head drops
-   * almost straight, and a streak there stands up over it.
+   * almost straight, and a streak there stands up over it. The layer lies over the trees, as the eye's point does, so a stretch of it behind a crown, a wall or a body is left out
+   * by the same question (`gazeCovered`), asked at the places it is drawn at: a dozen or so a frame, while the streak lasts.
    */
   private trailEye(h: (typeof this.hazards)[number], found: FoundCreature, frame: number, x: number, y: number, now: number): void {
     const art = h.art;
@@ -6508,9 +6509,15 @@ export class WorldScene extends Phaser.Scene {
     while (trail.length > 0 && now - trail[0]!.t > TRAIL_MS) trail.shift();
     this.trailGfx ??= this.add.graphics().setDepth(DEPTH.glow + 0.25).setBlendMode(Phaser.BlendModes.ADD);
     const drawn = trailShape(trail);
+    const painted = app.painted?.baseMode && drawn.length > 1 ? app.painted : undefined;
+    const covered = (p: { x: number; y: number }): boolean => painted?.standsOver(p.x, p.y, h.spr.depth, true) ?? false;
+    let before = drawn[0] !== undefined && covered(drawn[0]);
     for (let i = 1; i < drawn.length; i++) {
       const a = drawn[i - 1]!;
       const b = drawn[i]!;
+      const behind = before;
+      before = covered(b);
+      if (behind || before) continue;
       const age = (now - b.t) / TRAIL_MS;
       this.trailGfx.lineStyle(0.4, WOLF_EYES.red, 0.85 * (1 - age));
       this.trailGfx.lineBetween(a.x, a.y, b.x, b.y);
