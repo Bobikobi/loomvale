@@ -79,7 +79,7 @@ describe('a tree one can fell opens its own window by what lies under it', () =>
     expect(POINTS.some((_, k) => body.marked(k))).toBe(true);
     expect(under(head)).toBeGreaterThan(20);
     expect(under({ ...head, depth: 0.5 })).toBe(0);
-    expect(under({ ...head, alpha: 0.55 })).toBe(0);
+    expect(under({ ...head, alpha: 0.4 })).toBe(0);
     expect(under({ ...head, visible: false })).toBe(0);
   });
 

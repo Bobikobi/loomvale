@@ -59,7 +59,7 @@ export function markStanding<F>(body: Pick<HiddenBody, 'mark' | 'marked'>, pts: 
  * she is seen through already, or one her box does not reach; its mask is read only past those.
  */
 export function pointsUnder<F>(s: Stood<F>, pts: Points, box: PointBox, depth: number, read: (frame: F) => Mask | null | undefined): number {
-  if (!(s.depth > depth) || !s.visible || s.alpha < 0.75) return 0;
+  if (!(s.depth > depth) || !s.visible || s.alpha < 0.5) return 0;
   const w = s.displayWidth;
   const h = s.displayHeight;
   const left = s.x - w * s.originX;
