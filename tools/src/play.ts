@@ -98,7 +98,10 @@ export function itemSources(b: Bundle): Map<string, Set<string>> {
     if (!out.has(item)) out.set(item, new Set());
     out.get(item)!.add(how);
   };
-  for (const r of Object.values(b.resources)) add(r.output, 'gathered');
+  for (const r of Object.values(b.resources)) {
+    add(r.output, 'gathered');
+    add(r.find?.item, 'found while gathering');
+  }
   for (const t of Object.values(b.treasures)) for (const f of t.finds) add(f.item, 'dug');
   for (const s of Object.values(b.searchables)) for (const r of s.rows) add(r.item, 'searched');
   for (const c of Object.values(b.recipes)) for (const o of c.outputs) add(o.item, 'made');

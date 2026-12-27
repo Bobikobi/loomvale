@@ -399,12 +399,26 @@ const Place = Type.Object(
   { additionalProperties: false, description: 'An empty slot from the ruins map. Only one extension is active per slot.' },
 );
 
+export const SideFind = Type.Object(
+  {
+    item: Id,
+    chance_bp: Int(1, 10_000, 'Chance of this find with each unit taken, in basis points (100 is one in a hundred): most are under two percent. At most `find_chance_max_bp`.'),
+    share_pct: Int(1, 50, 'Part of the unit\'s cost this find carries in the value table; the node\'s output carries the rest.'),
+  },
+  {
+    additionalProperties: false,
+    description:
+      'The rare find of the node: a roll of its own after each unit, which never takes the unit away (docs/design/COLLECTING.md 2). No quest, recipe or camp part may ask for an item only such a find gives.',
+  },
+);
+
 export const ResourceBody = Type.Object(
   {
     output: Id,
     yield: Int(1, 20, 'Units the node gives before it is out: one each work interval, the node\'s time shared out among them (QUARRYING 10).'),
     active_ms: Ms('Time the player is busy gathering once.'),
     respawn_ms: Ms('Time before the same plant gives again. Waiting is never paid.'),
+    find: Type.Optional(SideFind),
     count: Int(1, 12, 'How many of these nodes the slot holds.'),
     sprite: SpriteRef,
     sprite_more: Type.Optional(
@@ -1818,6 +1832,14 @@ export const ParamsBody = Type.Object(
       { additionalProperties: false },
     ),
     drift_budget_permille: Bounded,
+    find_chance_max_bp: Type.Optional({
+      ...Bounded,
+      description: 'The highest chance a node\'s rare find may have, in basis points, luck and skills counted (docs/design/COLLECTING.md 2). Defaults to 1000.',
+    }),
+    first_find_acts: Type.Optional({
+      ...Bounded,
+      description: 'A character\'s first rare find comes by this many units taken from nodes that hold one, whatever the rolls say. Once a character. Defaults to 150.',
+    }),
     hp_cap: {
       ...Bounded,
       description: 'The health bar\'s base top in whole points; each point of stamina adds per_point.stamina. Nothing drains it by the clock (G28).',
