@@ -21,7 +21,7 @@ import { PAINTED_TOP_ROWS } from '../../game/src/map-shift';
 import { type RoofSeat, type ShelterFile, type ShelterTree, type WildGround, shutTiles } from '../../game/src/painted-wild';
 import { LEASH } from '../../game/src/wild-motion';
 import { REPO_ROOT, type Issue } from './load';
-import { type Cover, type CrownsFile, pieceCover, setCovers } from './node-crowns';
+import { type Cover, type CrownsFile, pieceCover, platePieces, setCovers } from './node-crowns';
 import { openPaintedScene } from './painted-store';
 import { CELL, SCENE } from './valley-overlap';
 
@@ -50,12 +50,12 @@ const BODIES = [[40, 56], [18, 20]] as const;
 
 type Point = readonly [number, number];
 
-/** The seats, by the drawn piece: where a bird's feet stand on it, in the piece's own px, clear of its chimney. */
+/** The seats, by the drawn piece: in the piece's own px, clear of its chimney. A bird's feet are drawn 3 px over it (the pictures of the game, 27.12), so it lies that far under the top edge of the roof. */
 const ROOFS: readonly (readonly [piece: string, x: number, y: number])[] = [
-  ['house #67', 63, 53],
+  ['house #67', 55, 53],
   ['house #85', 18, 3], ['house #85', 62, 3],
   ['house #162', 57, 12],
-  ['house #359', 80, 28],
+  ['house #359', 68, 37],
   ['house #403', 90, 20],
 ];
 
@@ -139,6 +139,26 @@ export function roofSeats(pieces: readonly Cover[]): RoofSeat[] {
   });
 }
 
+/**
+ * The seats a bird would not stand on a roof at, read from the drawing's own colours. The shape of a piece does not tell: a cottage is cut out with the grass and the leaves round it, and a bird
+ * stood in the air beside its roof on them. Under the feet nearly every pixel is drawn, and is no green: the roofs are of clay, wood and slate, all of them redder than green (0 to 2% green under a
+ * good seat, 84% under the one in the air).
+ */
+export async function offRoof(read: ReturnType<typeof openPaintedScene>, seats: typeof ROOFS = ROOFS): Promise<string[]> {
+  const { pieces } = await platePieces(read);
+  return seats.flatMap(([who, x, y]) => {
+    const house = pieces.find((p) => p.who === who);
+    let [all, roof] = [0, 0];
+    for (let py = y; py < y + 7; py++) for (let px = x - 4; px <= x + 4; px++) {
+      all++;
+      if (!house || px < 0 || py < 0 || px >= house.o.w || py >= house.o.h) continue;
+      const [r, g, , a] = house.rgba(px, py);
+      if (a! >= 128 && r! > g!) roof++;
+    }
+    return roof >= 0.9 * all ? [] : [`${who} (${x}, ${y}): ${Math.round((100 * roof) / all)}% roof under the feet`];
+  });
+}
+
 const read = <T>(repo: string, file: string): T => JSON.parse(readFileSync(join(repo, file), 'utf8')) as T;
 
 /** The map's tile of a tree: the land lies below the reserved rows, as `footOf` has it. */
@@ -175,7 +195,10 @@ export function shelterIssues(b: Bundle, repo = REPO_ROOT): Issue[] {
 }
 
 export async function writeShelter(repo = REPO_ROOT): Promise<number> {
-  const scene = JSON.parse(Buffer.from(await openPaintedScene(SCENE)('scene.json')).toString()) as WildGround;
+  const plate = openPaintedScene(SCENE);
+  const off = await offRoof(plate);
+  if (off.length > 0) throw new Error(`a bird would stand beside the roof at ${off.join('; ')}: choose the seat again in ROOFS`);
+  const scene = JSON.parse(Buffer.from(await plate('scene.json')).toString()) as WildGround;
   // asked for here alone: the check reads this file
   const { runCheck } = await import('./check');
   const bundle = runCheck().assembled.bundle;
