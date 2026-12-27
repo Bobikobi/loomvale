@@ -18,7 +18,7 @@ import { beforeAll, expect, test } from 'vitest';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
-import { loadBundle } from '../../tools/test/helpers/world';
+import { loadCoreBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
 import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
@@ -134,7 +134,8 @@ test('a line on bare grass is found, and the three heaps as they were are too', 
 
 /** The ground a walk from the waking place reaches, in points 4 px apart, and every shut tile it comes to stand against there with nothing drawn within 8 px of the edge it touches. */
 function walked(): { bare: string[]; reached: (x: number, y: number) => boolean; free: (x: number, y: number) => boolean; open: Open; discs: readonly Disc[] } {
-  const b: Bundle = loadBundle();
+  // core content alone: a creator's townsperson is drawn, so the stop at them is seen, and the pinned list does not grow with them
+  const b: Bundle = loadCoreBundle();
   const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
   if (!started.ok) throw new Error(started.error);
   const state = { ...started.state, player: { ...started.state.player, restored: ['core/old-bridge'] } };
