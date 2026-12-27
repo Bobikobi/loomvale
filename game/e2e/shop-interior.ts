@@ -111,11 +111,11 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
     await sleep(220);
   }
 
-  // what the content says: Pell's door, her shop, and the price of one basket
-  const facts = await page.eval<{ door: [number, number]; title: string; price: number; basket: string }>(`(() => {
+  // what the content says: Pell's door, her shop, and the price of one trowel
+  const facts = await page.eval<{ door: [number, number]; title: string; price: number; item: string }>(`(() => {
     const b = window.__game.bundle, npc = b.npcs['core/trader'], slot = b.map.slots.find((x) => x.id === npc.place.slot);
     const shop = b.shops[npc.shop];
-    return { door: [slot.x, slot.y], title: shop.title, price: shop.sells.find((o) => o.item === 'core/basket').price_mg, basket: 'core/basket' };
+    return { door: [slot.x, slot.y], title: shop.title, price: shop.sells.find((o) => o.item === 'core/trowel').price_mg, item: 'core/trowel' };
   })()`);
   const step: [number, number] = [facts.door[0], facts.door[1] + 1];
 
@@ -168,23 +168,23 @@ async function run(page: Page, url: string, viewport: Viewport, name: string): P
 
   // a purchase inside: the gold falls by exactly the price in the content
   const gold = await page.eval<number>(`window.__game.session.state.player.gold`);
-  const had = await page.eval<number>(`window.__game.session.state.player.bag[${JSON.stringify(facts.basket)}] ?? 0`);
+  const had = await page.eval<number>(`window.__game.session.state.player.bag[${JSON.stringify(facts.item)}] ?? 0`);
   await page.tapWhere(
     `(() => {
       for (const r of document.querySelectorAll('.panel.shop .row')) {
-        if (r.querySelector('b')?.textContent !== 'Basket') continue;
+        if (r.querySelector('b')?.textContent !== 'Trowel') continue;
         const b = [...r.querySelectorAll('button')].find((x) => x.textContent.includes('Buy') && !x.disabled);
         if (b) return b;
       }
       return null;
     })()`,
-    'Buy next to the basket',
+    'Buy next to the trowel',
   );
-  await page.waitFor(`(window.__game.session.state.player.bag[${JSON.stringify(facts.basket)}] ?? 0) === ${had + 1}`, 'a basket in the bag', 5000);
+  await page.waitFor(`(window.__game.session.state.player.bag[${JSON.stringify(facts.item)}] ?? 0) === ${had + 1}`, 'a trowel in the bag', 5000);
   const paid = gold - (await page.eval<number>(`window.__game.session.state.player.gold`));
-  if (paid !== facts.price) throw new Error(`the basket took ${paid} mg, the content says ${facts.price} mg`);
+  if (paid !== facts.price) throw new Error(`the trowel took ${paid} mg, the content says ${facts.price} mg`);
   await shot('bought');
-  log(`bought a basket inside for ${paid} mg, the price in the content`);
+  log(`bought a trowel inside for ${paid} mg, the price in the content`);
   await page.tapAt(16, Math.floor(viewport.height / 2));
   await page.waitFor(`!document.querySelector('.panel.shop') && !document.querySelector('.dialog')`, 'the shop to close', 5000);
 

@@ -487,7 +487,8 @@ async function main(): Promise<void> {
     console.log('Text size landscape: the choices read 16, 18 and 20 at each of the three sizes');
     const words = await page.eval<{ text: string; px: number }[]>(`(() => {
       const h3 = [...document.querySelectorAll('.set-body h3')].find((h) => h.textContent === 'Controls');
-      const rows = [h3.nextElementSibling, h3.nextElementSibling.nextElementSibling];
+      const rows = [];
+      for (let el = h3.nextElementSibling; el && el.tagName !== 'H3'; el = el.nextElementSibling) rows.push(el);
       const out = [{ text: h3.textContent, px: parseFloat(getComputedStyle(h3).fontSize) }];
       for (const row of rows) {
         for (const el of row.querySelectorAll('.set-label b, .set-opt, .set-note')) out.push({ text: el.textContent, px: parseFloat(getComputedStyle(el).fontSize) });
@@ -495,7 +496,8 @@ async function main(): Promise<void> {
       return out;
     })()`);
     const texts = words.map((w) => w.text).join('|');
-    if (texts !== 'Controls|Stick side|Left|Right|Button size|Small|Medium|Large') fail(`the Controls section holds ${texts}`);
+    // the body here is an elf, who has no calm walk: the Walk row says so
+    if (texts !== 'Controls|Walk|This figure has no calm walk yet and goes briskly|Calm|Brisk|Stick side|Left|Right|Button size|Small|Medium|Large') fail(`the Controls section holds ${texts}`);
     const under = words.filter((w) => w.px < 16);
     if (under.length > 0) fail(`K5: ${under.map((w) => `${w.text} ${w.px}px`).join(', ')} under 16 px`);
     console.log(`K5: the Controls section's ${words.length} words read ${Math.min(...words.map((w) => w.px))}-${Math.max(...words.map((w) => w.px))} px (none under 16)`);

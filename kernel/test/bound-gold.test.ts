@@ -21,7 +21,7 @@ beforeAll(() => {
     .sort()
     .find((id) => {
       const shop = b.npcs[id]!.shop;
-      return shop !== undefined && b.shops[shop]?.buys && b.shops[shop]!.sells.some((o) => o.item === 'core/basket' && o.price_mg === BASKET);
+      return shop !== undefined && b.shops[shop]?.buys && b.shops[shop]!.sells.some((o) => o.item === 'core/trowel' && o.price_mg === BASKET);
     })!;
 });
 
@@ -47,7 +47,7 @@ function atTrader(s: State): [number, number] {
 }
 
 const buy = (s: State, qty = 1): Extract<StepResult, { ok: true }> =>
-  ok(s, { t: 'buy', npc: trader, item: 'core/basket', qty, at: atTrader(s) });
+  ok(s, { t: 'buy', npc: trader, item: 'core/trowel', qty, at: atTrader(s) });
 
 const held = (s: State) => s.player.gold + s.player.boundGold;
 const books = (s: State) => s.ledger.minted - s.ledger.burned;
@@ -84,7 +84,7 @@ describe('the bound starting gold', () => {
   test('a purchase the two together cannot pay is refused and changes nothing', () => {
     const s = started();
     const before = serialize(s);
-    const r = step(b, s, { t: 'buy', npc: trader, item: 'core/basket', qty: 2, at: atTrader(s) }, 0);
+    const r = step(b, s, { t: 'buy', npc: trader, item: 'core/trowel', qty: 2, at: atTrader(s) }, 0);
     expect(r.ok).toBe(false);
     expect(serialize(s)).toBe(before);
   });

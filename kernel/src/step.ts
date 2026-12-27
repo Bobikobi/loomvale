@@ -276,7 +276,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`), a step beside a character or a home's door where they stood (`map.moved_people`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -369,12 +369,24 @@ function refuse(message: string): never {
 /** The refusal of a thing the bag has no place for: full only when no cell is free; with cells free, the thing is the one that does not fit (a log takes 2 by 4). */
 function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
   if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
-  const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
-  if (name === undefined) refuse('No room for what is here.');
+  if (new Set(items).size !== 1) refuse('No room for what is here.');
+  refuse(`No room for ${theThing(b, items[0]!)}.`);
+}
+
+/** A thing as a line of text names it. */
+function theThing(b: Bundle, item: string): string {
+  const name = b.items[item]?.name ?? item;
   // "Maru's coin" is a person's and stands as it is; "Wayfarer's scarf" is a kind of scarf
   const whose = name.includes("'s ") ? name.slice(0, name.indexOf("'s ")) : undefined;
   const person = whose !== undefined && Object.values(b.npcs).some((n) => n.name.split(' ').includes(whose));
-  refuse(`No room for ${person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
+  return person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+}
+
+/** A giver's reward that does not fit waits with them: the line names it and says what is short, so the player knows what to make room for. */
+function refuseReward({ b, s }: Ctx, item: string): never {
+  if (weightRoom(b, s, item) < 1) refuse(`Too heavy to take ${theThing(b, item)}. Lighten your load first.`);
+  if (bagUsed(b, s) >= bagCapacity(b, s)) refuse(`Your bag is full: no room for ${theThing(b, item)}.`);
+  refuse(`No room for ${theThing(b, item)}. Make room in your bag first.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -802,6 +814,20 @@ function stoodAt(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile)
   return { x, y, w: 1, h: 1 };
 }
 
+/** The tile a character is met on. One the map moved is met on their old tiles too, for a logged action only (`map.moved_people`): a live one finds them where they stand now. */
+function metAt(ctx: Ctx, npcId: string, tile: Tile, at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  const [x, y] = was ? [was.x, was.y] : tile;
+  return { x, y, w: 1, h: 1 };
+}
+
+/** The tile of a home's door, by the same rule (`map.moved_people`, `door`). */
+function doorAt(ctx: Ctx, npcId: string, door: readonly [number, number], at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && m.door !== undefined && near(at, { x: m.door[0], y: m.door[1], w: 1, h: 1 })) : undefined;
+  const [x, y] = was?.door ?? door;
+  return { x, y, w: 1, h: 1 };
+}
+
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
@@ -942,7 +968,7 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
   if (!home) refuse('There is nothing to search here.');
   if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, homeId!, home.door, at));
   return def;
 }
 
@@ -967,7 +993,7 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
   const home = b.npcs[placeId]?.home;
   if (!home?.bed) refuse('There is no bed here.');
   if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, placeId, home.door, at));
   const until = sleepUntil(b, ctx.tick);
   if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
   if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
@@ -1146,7 +1172,7 @@ function treat(ctx: Ctx, npcId: string, at: Tile): void {
   const gift = b.npcs[npcId]?.treat;
   const tile = npcTile(b, npcId);
   if (!gift || !tile) refuse('Nobody offers that.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   if (s.player.treated?.includes(npcId)) refuse('You already had that.');
   // full, the offer is kept: it is not spent on a body that needs nothing
   checkHungry(ctx, gift.item);
@@ -1361,7 +1387,7 @@ function shopOf(ctx: Ctx, npcId: string, at: Tile) {
   const shop = npc?.shop ? b.shops[npc.shop] : undefined;
   if (!npc || !shop) refuse('Nobody is trading here.');
   const tile = npcTile(b, npcId)!;
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   return shop;
 }
 
@@ -1483,7 +1509,7 @@ function accept(ctx: Ctx, questId: string, at: Tile): void {
   if (!(q.requires ?? []).every((r) => s.player.quests[r] === 'done')) refuse('Not yet.');
   const tile = npcTile(b, q.giver);
   if (!tile) refuse('Nobody offers that task.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   s.player.quests[questId] = 'active';
   ctx.events.push({ e: 'quest', quest: questId, state: 'active' });
 }
@@ -1544,7 +1570,7 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
   if (q.giver && explicit) {
     const tile = npcTile(b, q.giver);
     if (!tile || !at) refuse('Bring it to whoever asked.');
-    checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+    checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   }
   // a task nobody gave is handed to nobody: what it asked for stays in the bag
   for (const st of q.giver ? q.steps : []) {
@@ -1568,18 +1594,25 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
 
 /**
  * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
- * hands over waits with them (`waits`: the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other lies on
- * the player's tile, as what a dressed animal gives does.
+ * hands over (`handed`) waits with them (the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other
+ * lies on the player's tile, as what a dressed animal gives does. A bag a giver hands to a bare back is hung there at once
+ * and takes no place.
  */
-function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, waits: boolean): void {
+function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, handed: boolean): void {
   const { b, s } = ctx;
-  for (const stack of reward.items ?? []) {
-    const item = rewardItem(b, s.player.pocket, stack);
-    const rest = stack.qty - addItem(ctx, item, stack.qty, true);
-    if (rest > 0 && waits) {
-      if (placeRoom(b, s, item) < 1) refuseRoom(ctx, [item]);
-      refuse(TOO_HEAVY);
+  // a bag first: hung, it holds what comes after it
+  const stacks = (reward.items ?? []).map((stack) => ({ item: rewardItem(b, s.player.pocket, stack), qty: stack.qty }));
+  const isBag = (item: string): boolean => b.items[item]?.wear?.grid !== undefined && !b.items[item]!.wear!.look;
+  for (const stack of stacks.sort((x, y) => Number(isBag(y.item)) - Number(isBag(x.item)))) {
+    const { item } = stack;
+    let { qty } = stack;
+    if (handed && isBag(item) && s.player.worn.back === undefined && weightRoom(b, s, item) >= 1) {
+      gain(ctx, item, 1);
+      wear(ctx, item, 'back');
+      qty -= 1;
     }
+    const rest = qty - addItem(ctx, item, qty, true);
+    if (rest > 0 && handed) refuseReward(ctx, item);
     if (rest > 0) layRest(ctx, item, rest);
   }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
@@ -2853,24 +2886,28 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   ctx.events.push({ e: 'dress', kind: c.kind, grade: c.grade, goods, left: 0 });
 }
 
+/** The units are the player's: counted in the bag and known to the journal. Asks no room: the caller did, or hangs it on the body. */
+function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
+  const { b, s } = ctx;
+  s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + qty;
+  const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
+  if (until !== undefined) {
+    const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
+    recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
+  }
+  ctx.events.push({ e: 'gain', item: itemId, qty });
+  if (!s.player.journal.includes(itemId)) {
+    s.player.journal = [...s.player.journal, itemId].sort();
+    ctx.events.push({ e: 'discover', item: itemId });
+  }
+}
+
 /** Put something into the bag; returns how many fit. */
 function addItem(ctx: Ctx, itemId: string, qty: number, quiet = false, fresh = true): number {
   const { b, s } = ctx;
   const room = Math.min(placeRoom(b, s, itemId), weightRoom(b, s, itemId));
   const kept = Math.min(qty, room);
-  if (kept > 0) {
-    s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + kept;
-    const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
-    if (until !== undefined) {
-      const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
-      recordHuntBatches(stock.bag, itemId, [{ qty: kept, until }]);
-    }
-    ctx.events.push({ e: 'gain', item: itemId, qty: kept });
-    if (!s.player.journal.includes(itemId)) {
-      s.player.journal = [...s.player.journal, itemId].sort();
-      ctx.events.push({ e: 'discover', item: itemId });
-    }
-  }
+  if (kept > 0) gain(ctx, itemId, kept, fresh);
   // quiet: the caller says itself where the rest went
   if (kept < qty && !quiet) ctx.events.push({ e: 'bag_full', item: itemId, qty: qty - kept });
   return kept;
