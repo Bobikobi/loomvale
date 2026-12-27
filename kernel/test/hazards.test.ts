@@ -583,7 +583,7 @@ describe('food that hurts', () => {
     expect(step(b, place(begin(b), [6, 17], NOON), { t: 'eat', item: 'core/berry' }, NOON).ok).toBe(false);
   });
 
-  test('can be a fall at noon, and the basket goes with it', () => {
+  test('can be a fall at noon, and what was gathered goes with it', () => {
     const b = world([], bad);
     let s = begin(b);
     s.player.bag['test/bad-fruit'] = 1;

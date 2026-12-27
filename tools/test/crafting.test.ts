@@ -66,8 +66,6 @@ const CORE_WORKSHOP = [
   'recipes/stone-trowel.json',
   'recipes/reed-cord.json',
   'recipes/woven-mat.json',
-  'recipes/reed-basket.json',
-  'recipes/fine-basket.json',
   'recipes/reed-hat.json',
   'recipes/reed-sandals.json',
   'recipes/lucky-charm.json',

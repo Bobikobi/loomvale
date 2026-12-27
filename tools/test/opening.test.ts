@@ -105,7 +105,7 @@ describe('opening sequence', () => {
       // the purse under the sign: the price of one tool, and gold only
       const shop = bundle.shops['core/trader-shop']!;
       const price = (item: string) => required(shop.sells.find((offer) => offer.item === item), `The stall does not sell ${item}.`).price_mg;
-      expect(planner.state.player.gold).toBe(price('core/basket'));
+      expect(planner.state.player.gold).toBe(price('core/axe'));
       expect(planner.state.player.gold).toBe(price('core/trowel'));
       expect(planner.state.player.recipes).toEqual(known);
 
@@ -122,16 +122,11 @@ describe('opening sequence', () => {
       planner.visit(square);
       expect(planner.state.player.quests['core/into-town']).toBe('done');
 
-      // the real choice: whom to help first. Both helps pick with a basket, so a start without one spends the purse on it
+      // the real choice: whom to help first. Both helps are picked by hand, so the purse stays whole
       const elder = required(npcTile(bundle, 'core/elder'), 'The elder is missing.');
       const trader = required(npcTile(bundle, 'core/trader'), 'The trader is missing.');
       const atElder = { x: elder[0], y: elder[1], w: 1, h: 1 };
       const atTrader = { x: trader[0], y: trader[1], w: 1, h: 1 };
-      if (!planner.state.player.bag['core/basket']) {
-        expect(planner.state.player.gold).toBeGreaterThanOrEqual(price('core/basket'));
-        planner.actNear(atTrader, (at) => ({ t: 'buy', npc: 'core/trader', item: 'core/basket', qty: 1, at }));
-      }
-      expect(planner.state.player.bag['core/basket']).toBe(1);
       /** Gathers one plant for a help; neither help waits on a window, with two hours to spare for the walk. */
       const pick = (source: string) => {
         const [node] = instancesOf(bundle, source);
