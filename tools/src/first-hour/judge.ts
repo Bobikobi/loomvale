@@ -14,7 +14,7 @@ export interface Frame {
   /** a night creature hunts her */ hunt: boolean;
   /** something visible points at safe ground */ points: boolean;
   hp: number;
-  /** tiles to the nearest creature drawn, -1 when none is */ foe: number;
+  /** tiles to the nearest thing drawn that can hurt her, a creature, a pit or a trap; -1 when none is */ foe: number;
   /** everything a press may change: prompt, toast, pose, bag, box, health */ seen: string;
   /** her tile */ at: readonly [number, number];
   /** the words on the screen: box, toast, prompt, task */ says: string;

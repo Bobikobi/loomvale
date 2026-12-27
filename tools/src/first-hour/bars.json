@@ -5,5 +5,5 @@
   "box_unasked": {"bar": 0, "is": "boxes that stop her with no press in the 400 ms before, after the waking's own"},
   "hands_held_max_ms": {"bar": 1000, "is": "longest stretch in which she cannot be moved, no box is open and she does no work the player asked for"},
   "hunt_pointed_share": {"bar": 1, "is": "share of a hunt in which something visible points at safe ground: an element with data-points=\"safe\""},
-  "bite_unseen": {"bar": 0, "is": "losses of health with no creature drawn within three tiles of her"}
+  "bite_unseen": {"bar": 0, "is": "losses of health with no creature, pit or trap drawn within three tiles of her"}
 }

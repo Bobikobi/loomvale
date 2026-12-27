@@ -17,6 +17,8 @@ export const WATCH = `(() => {
     const box = text('.dialog') || (document.querySelector('#ui > .layer') ? 'a window' : ''), toast = text('.toasts'), prompt = text('.prompt'), task = text('#hud-tracker');
     let foe = -1;
     for (const h of w.threats(s)) if (h.out) { const d = Math.hypot(h.at[0] - me[0], h.at[1] - me[1]); if (foe < 0 || d < foe) foe = d; }
+    // a pit or a trap counts while it is drawn in full: what the dark hides is laid at a faint 0.12 (world.ts shadeFor)
+    for (const h of w.hazards || []) if (h.kind !== 'predator' && h.rule && h.spr.visible && h.spr.alpha > 0.5) { const r = h.rule.rect, d = Math.hypot(r.x + r.w / 2 - me[0], r.y + r.h / 2 - me[1]); if (foe < 0 || d < foe) foe = d; }
     R.f.push({ t, can: !!w.canControl(s), box: !!box, away: !!(w.room || w.entering || (w.peek && w.peek.active)), work: !!s.busy, words: !!task, spark: JSON.parse(w.glintKey || '[]').some((q) => inView(q.x + 0.5, q.y + 0.5)),
       hunt: !!p.chase, points: [...document.querySelectorAll('[data-points="safe"]')].some(vis), hp: p.hp, foe, at: [...s.pos],
       seen: [box, toast, prompt, p.hp, p.gold, JSON.stringify(p.bag), !!w.figure?.active, !!s.busy].join('|'), says: [box, toast, prompt, task].filter(Boolean).join(' / ') });

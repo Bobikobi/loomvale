@@ -36,11 +36,13 @@ describe('the played run that was refused', () => {
   test('names the place and the words of a red', () => {
     expect(lines.find((l) => l.name === 'bite_unseen')!.at).toEqual([{ s: 632, tile: [23, 11], says: 'The floor gave way under you / A Look at the Broken arch' }]);
   });
-  test('stays loud for the unanswered presses alone: the other three are held by name', () => {
+  test('stays loud for the presses and for the pit the night hid: the other two are held by name', () => {
     const r = report('core/west-bank', 'Human', lines, known, bars);
     expect(r.loud).toBe(true);
-    expect(r.text.match(/^ {2}RED +(\S+)/gm)).toHaveLength(1);
+    expect(r.text.match(/^ {2}RED +(\S+)/gm)).toHaveLength(2);
     expect(r.text).toMatch(/RED +press_unanswered 2/);
+    // the pit is drawn at night since #2140 and #2141, so nobody holds this one any more: a new run that reads it again is a new fault
+    expect(r.text).toMatch(/RED +bite_unseen 1/);
   });
 });
 
