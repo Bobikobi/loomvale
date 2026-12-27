@@ -74,7 +74,7 @@ test('an idle connection the database drops is a log line, not the end of the pr
 describe.skipIf(!DATABASE_URL)('the database of Stage 2a (NEXT 18 b)', () => {
   test('the migrations apply once, and a second run applies nothing', async () => {
     const first = await migrate(pool);
-    expect(first).toEqual(['0001_accounts.sql', '0002_player_state.sql', '0003_signin.sql', '0004_bound_gold.sql', '0005_close_grace.sql', '0006_sweep_index.sql', '0007_keyed_luck.sql']);
+    expect(first).toEqual(['0001_accounts.sql', '0002_player_state.sql', '0003_signin.sql', '0004_bound_gold.sql', '0005_close_grace.sql', '0006_sweep_index.sql', '0007_keyed_luck.sql', '0008_erase_book_names.sql']);
     expect(await migrate(pool)).toEqual([]);
   });
 
@@ -394,7 +394,7 @@ test.skipIf(!DATABASE_URL)('migration 0008 strips names from books of previously
     expect(after).toEqual({
       log: [
         { ...before.log[0], action: { ...opening, log: [opening.log[0], { a: { t: 'carve' }, tick: 1 }, opening.log[2]] } },
-        { ...before.log[1], action: { ...adapt, state: { frame: 2, player: { at: [1, 2] } } } },
+        { ...before.log[1], action: { ...adapt, state: { frame: 2, player: { name: '', at: [1, 2] } } } },
         before.log[2],
       ],
       gold: [{ ...before.gold[0], action: { t: 'start', starter: 'core/forager' } }],
