@@ -10,7 +10,7 @@ import { clamp, idiv, idivUp, mulDiv } from './num';
 import { widenSeed, type Seed } from './rng';
 import { tagAt, worldAt } from './world';
 
-export const KERNEL_VERSION = '0.68.0';
+export const KERNEL_VERSION = '0.69.0';
 
 /** Whether a saved kernel version is older than `than`, both `major.minor.patch`; a version that does not read counts as older (`adaptState` doubles a layout once). */
 export function kernelBefore(saved: string | undefined, than: string): boolean {
@@ -299,6 +299,11 @@ export interface Player {
   looks: Partial<Record<WearSlot, string>>;
   /** crafts tried per recipe: the draw counter of the craft chance (rule R4) */
   tries: Record<string, number>;
+  /**
+   * Units taken without a side find while the character waits for the first one, or `FIRST_FIND_DONE` once it came
+   * (kernel 0.69, finds.ts). Absent until a node that holds a find is worked, so an older save starts at none.
+   */
+  dry?: number;
   /** the town square the player was last in: where a fall wakes them. '' before the first town. */
   town: string;
   /** null while the player stands somewhere safe; else the account of this walk out (G33) */
