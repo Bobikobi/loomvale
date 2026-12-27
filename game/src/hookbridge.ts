@@ -5,7 +5,7 @@
 
 /** The threshold's bell (audio/ambience.ts, the ruins bed) plays at this gain; the far bell is quieter and low-passed. */
 export const THRESHOLD_BELL_GAIN = 0.4;
-export const FAR_BELL = { gain: 0.18, lowpass: 900, detune: -200, delayMs: 1500 } as const;
+export const FAR_BELL = { tiles: 42, lowpass: 900, detune: -200, delayMs: 1500 } as const;
 
 /** The far bell rings for the first mend a save has ever had: a reload, or a second mend, is silent. */
 export function farBellDue(restoredAfter: readonly string[], justMended: string): boolean {
