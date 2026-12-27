@@ -173,11 +173,12 @@ describe('what the page loads (F3)', () => {
   it('has no style attribute', () => {
     expect(html).not.toMatch(/\sstyle="/);
   });
-  it('leaves the site\'s home page as it was: the analytics pair and the desktop key-art loader only', () => {
+  it('adds no script tag to the home page: the analytics pair and the key art\'s one module only', () => {
     const home = read('web/dist/index.html');
     const own = home.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '').replace(/<script>\s*window\.va =[\s\S]*?<\/script>/, '').replace('<script defer src="/_vercel/insights/script.js"></script>', '');
     expect((own.match(/<script\b[^>]*>/g) ?? []).length).toBeLessThanOrEqual(1);
-    expect(home).not.toContain('/developers/');
+    // the owner, 27.12: the way in starts here. The doors lead to the landing and the window over them to the feed
+    expect(home).toContain('href="/developers/join/"');
   });
   it('is linked from the developer area, which the game never links to', () => {
     expect(read('web/dist/hub/index.html')).toContain('href="/developers/"');

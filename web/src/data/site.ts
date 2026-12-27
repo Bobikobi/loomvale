@@ -37,7 +37,7 @@ export const PLAY = playDoor();
 export const NAV: readonly { label: string; href: string; section?: Section }[] = [
   { label: 'Play', href: PLAY },
   { label: 'Leaderboard', href: '/hub/boards/', section: 'boards' },
-  { label: 'Developers', href: '/hub/', section: 'developers' },
+  { label: 'Developers', href: '/developers/', section: 'developers' },
   { label: 'Guide', href: '/docs/', section: 'docs' },
   { label: 'GitHub', href: REPO },
 ];
