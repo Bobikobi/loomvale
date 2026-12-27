@@ -7549,10 +7549,13 @@ export class WorldScene extends Phaser.Scene {
   /** The work is over; `out` when the thing ran out (the tree falls, the stone splits, the spot is dug), else the player or the kernel ended it. */
   private finishWork(s: GameSession, w: Auto, out: boolean): void {
     const img = this.nodes.get(w.node);
-    // the tree that falls is a copy of the standing one, so the stump can be there under it at once; the stump's row may be the tile's lower edge, below the tree's own
-    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.y + 1).setAngle(img.angle) : undefined;
+    // the tree that falls is a copy of the standing one, so the stump can be there under it at once
+    const row = img?.depth ?? 0;
+    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(row).setAngle(img.angle) : undefined;
     this.endWork(w);
     this.refreshNodes();
+    // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
+    if (img) ghost?.setDepth(Math.max(row, img.depth) + 0.01);
     this.faceFrame();
     if (!out) return;
     const inst = placedAt(this.b, w.node)!;

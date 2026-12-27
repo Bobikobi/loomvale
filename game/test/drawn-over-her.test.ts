@@ -15,7 +15,7 @@ import { readLayer } from '../../tools/src/painted-plate';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { beforePiece, behindTrunk } from '../src/contact';
-import { drawingAt } from '../src/nodedrawing';
+import { drawingAt, emptyOf } from '../src/nodedrawing';
 import { firstRow } from '../src/map-shift';
 import { mirroredAt } from '../src/plantlook';
 import { ROW_HELD, airRow, resourceRow, rowRise } from '../src/prop-depth';
@@ -152,11 +152,12 @@ function kitThings(b: Bundle): Thing[] {
   });
 }
 
-/** The trees to fell as they stand, each sorting by the row the game gives it (`resourceRow`). */
-function treesToFell(b: Bundle): Thing[] {
+/** The trees to fell as they stand, or in the drawing `stage` names (a stump, a young tree), each sorting by the row the game gives it (`resourceRow`). */
+function treesToFell(b: Bundle, stage?: (r: Bundle['resources'][string], standing: string) => string | undefined): Thing[] {
   return Object.entries(b.instances).flatMap(([id, inst]): Thing[] => {
     const r = inst.kind === 'resource' ? b.resources[inst.source] : undefined;
-    const ref = r?.solid ? drawingAt(b, id)! : undefined;
+    const standing = r?.solid ? drawingAt(b, id)! : undefined;
+    const ref = r && standing && stage ? stage(r, standing) : standing;
     const foot = ref && readFoot(b)(ref);
     if (!r || !ref || !foot) return [];
     const f = frameOf(b, ref);
@@ -290,6 +291,26 @@ test('a tree to fell keeps its place before what stands in front of its drawn fo
     if (high > foot) held[t.id] = Math.max(0, edge - Math.floor(high) - 1);
   }
   expect(held).toEqual(ROW_HELD);
+  // and its stump and every stage of its way back, in the row the game gives them: nothing it stood before on its tile's edge is drawn over it now
+  const cut: string[] = [];
+  let seen = 0;
+  for (const stage of [emptyOf, ...[0, 1, 2, 3].map((i) => (r: Bundle['resources'][string]) => r.growth?.[i])]) {
+    for (const t of treesToFell(bundle, stage)) {
+      seen++;
+      const [row, edge] = [t.row(0, 0), t.y0 + t.h];
+      for (const p of others) {
+        if (p.id === t.id) continue;
+        let n = 0;
+        for (let y = Math.max(t.y0, p.y0); y < Math.min(edge, p.y0 + p.h); y++) for (let x = Math.max(t.x0, p.x0); x < Math.min(t.x0 + t.w, p.x0 + p.w); x++) {
+          const r = p.row(x - p.x0, y - p.y0);
+          if (r > row && r <= edge && t.solid(x - t.x0, y - t.y0) && p.solid(x - p.x0, y - p.y0)) n++;
+        }
+        if (n) cut.push(`${t.id} ${t.w}x${t.h} under ${p.id}: ${n} px`);
+      }
+    }
+  }
+  expect(seen).toBeGreaterThan(trees.length);
+  expect(cut).toEqual([]);
 }, 120_000);
 
 /** The things that name their row and stood before her although her soles were past it; a sign's board hangs behind its post, and before the post's row it may cover her. */

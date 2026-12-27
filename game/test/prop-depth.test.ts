@@ -116,6 +116,22 @@ test('a picked node and every stage of its way back stand, so they sort by their
   expect(depths.size).toBe(cases.length);
 });
 
+test('the copy of a felled tree falls in the tree\'s own row, over its stump, and not before whoever stood in front of the tree', () => {
+  for (const [tree, stump] of [[157.25, 157], [157.25, 159]] as const) {
+    const img = { x: 8, y: 160, depth: tree, angle: 0, texture: { key: 'core/base-kit:props/tree_oak' }, frame: { name: '__BASE' } };
+    let depth = NaN;
+    const copy: unknown = new Proxy({}, { get: (_, k) => (k === 'setDepth' ? (d: number) => { depth = d; return copy; } : k === 'texture' ? img.texture : k === 'scaleX' || k === 'scaleY' ? 1 : () => copy) });
+    const fell = vi.fn();
+    const scene = Object.assign(Object.create(WorldScene.prototype) as object, {
+      b: bundle, nodes: new Map([['core/oak-trees#11', img]]), add: { sprite: () => copy },
+      endWork: () => undefined, refreshNodes: () => { img.depth = stump; }, faceFrame: () => undefined, fall: fell,
+    });
+    (scene as unknown as { finishWork(s: unknown, w: unknown, out: boolean): void }).finishWork({}, { node: 'core/oak-trees#11', kind: 'fell', facing: 'left' }, true);
+    expect(fell).toHaveBeenCalledOnce();
+    expect(depth).toBeCloseTo(Math.max(tree, stump) + 0.01, 5);
+  }
+});
+
 test('the row of a jumping figure goes from the take-off to the landing and never back, whatever the ground under it answers on the way', () => {
   const flight = (from: number, ground: readonly number[], to: number): number[] => {
     let row = from;
