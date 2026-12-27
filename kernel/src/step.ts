@@ -369,12 +369,24 @@ function refuse(message: string): never {
 /** The refusal of a thing the bag has no place for: full only when no cell is free; with cells free, the thing is the one that does not fit (a log takes 2 by 4). */
 function refuseRoom({ b, s }: Ctx, items: readonly string[]): never {
   if (bagUsed(b, s) >= bagCapacity(b, s)) refuse('Your bag is full.');
-  const name = new Set(items).size === 1 ? (b.items[items[0]!]?.name ?? items[0]!) : undefined;
-  if (name === undefined) refuse('No room for what is here.');
+  if (new Set(items).size !== 1) refuse('No room for what is here.');
+  refuse(`No room for ${theThing(b, items[0]!)}.`);
+}
+
+/** A thing as a line of text names it. */
+function theThing(b: Bundle, item: string): string {
+  const name = b.items[item]?.name ?? item;
   // "Maru's coin" is a person's and stands as it is; "Wayfarer's scarf" is a kind of scarf
   const whose = name.includes("'s ") ? name.slice(0, name.indexOf("'s ")) : undefined;
   const person = whose !== undefined && Object.values(b.npcs).some((n) => n.name.split(' ').includes(whose));
-  refuse(`No room for ${person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`}.`);
+  return person ? name : `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+}
+
+/** A giver's reward that does not fit waits with them: the line names it and says what is short, so one thing laid down is known to mend it. */
+function refuseReward({ b, s }: Ctx, item: string): never {
+  if (placeRoom(b, s, item) >= 1) refuse(`Too heavy to take ${theThing(b, item)}. Lighten your load first.`);
+  if (bagUsed(b, s) >= bagCapacity(b, s)) refuse(`Your bag is full: no room for ${theThing(b, item)}.`);
+  refuse(`No room for ${theThing(b, item)}. Free a place in your bag first.`);
 }
 
 const walkableCache = new WeakMap<Bundle, ReturnType<typeof makeWalkable>>();
@@ -1581,9 +1593,10 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
 }
 
 /**
- * The non-currency part shared by quest, sea and expedition rewards. A reward is never lost and never holds up what earned
- * it: what finds no room lies on the player's tile, as what a dressed animal gives does, and a giver's (`handed`) says so
- * with the full bag's alert. A bag a giver hands to a bare back is hung there at once and takes no place.
+ * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
+ * hands over (`handed`) waits with them (the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other
+ * lies on the player's tile, as what a dressed animal gives does. A bag a giver hands to a bare back is hung there at once
+ * and takes no place.
  */
 function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, handed: boolean): void {
   const { b, s } = ctx;
@@ -1596,7 +1609,8 @@ function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recip
       wear(ctx, item, 'back');
       qty -= 1;
     }
-    const rest = qty - addItem(ctx, item, qty, !handed);
+    const rest = qty - addItem(ctx, item, qty, true);
+    if (rest > 0 && handed) refuseReward(ctx, item);
     if (rest > 0) layRest(ctx, item, rest);
   }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
