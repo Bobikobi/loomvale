@@ -16,21 +16,7 @@ const file = JSON.parse(readFileSync('game/painted/valley-v1.blocks.json', 'utf8
 const bodyGround = JSON.parse(readFileSync('game/src/body-ground.json', 'utf8'));
 
 test('probe', () => {
-const LOW: Record<string, [number, number][]> = {
-  now: [[1, 392], [47, 388], [62, 352], [95, 334], [110, 312], [137, 298], [155, 268], [178, 247], [213, 233], [249, 211]],
-  lower: [[1, 412], [20, 406], [47, 392], [62, 360], [91, 352], [110, 320], [137, 308], [155, 272], [178, 260], [213, 246], [249, 213]],
-  mid: [[1, 402], [47, 390], [62, 356], [95, 344], [110, 316], [137, 304], [155, 272], [178, 255], [213, 242], [249, 212]],
-  straight: [[1, 418], [47, 398], [91, 358], [137, 316], [177, 268], [215, 250], [249, 213]],
-};
-const HIGH = [[313, 172], [345, 153], [368, 130], [403, 115], [446, 90], [466, 66]];
-for (const [name, low] of Object.entries(LOW)) {
-for (const r of [5, 8]) {
-const blocks = structuredClone(file);
-for (const l of blocks.lines) {
-  if (l.id === 'west-bank-low') { l.pts = low; l.r = r; }
-  if (l.id === 'west-bank-high') { l.pts = HIGH; l.r = r; }
-}
-console.log('=== low', name, 'r', r);
+const blocks = file;
 // as walk-snags.test.ts (its own coordinates: no top rows)
 const bodyTiles = new Set(bodyGround.tiles.map(([x, y]: number[]) => `${x},${y! - PAINTED_TOP_ROWS}`));
 const sOpen: Open = (x, y) => walkableCell(scene.cells[y - 1]?.[x - 1]) || bodyTiles.has(`${x},${y}`);
@@ -69,7 +55,7 @@ const faces = landDiscs(1, 1 + PAINTED_TOP_ROWS)(undefined, [scene, () => scene.
 const open: Open = (x, y, from) => ground.open(land, x, y, from);
 const free = (x: number, y: number) => boxFree(x, y, open, discs.filter((d) => Math.abs(d.x - x) < 64 && Math.abs(d.y - y) < 64));
 const out: string[] = [];
-for (const [tx, ty, dy] of [[2, 12, -1], [3, 11, -1], [4, 11, -1], [5, 11, -1], [6, 10, -1], [7, 8, -1], [1, 12, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]]) {
+for (const [tx, ty, dy] of [[2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [1, 12, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]]) {
   let [x, y] = [tx! * 64 + 32, ty! * 64 + 32];
   if (!free(x, y)) { out.push(`${tx},${ty} not free`); continue; }
   for (let i = 0; i < 400 && free(x, y + dy!); i++) y += dy!;
@@ -77,6 +63,4 @@ for (const [tx, ty, dy] of [[2, 12, -1], [3, 11, -1], [4, 11, -1], [5, 11, -1], 
   out.push(`${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${gap.toFixed(0)} @${x},${y}`);
 }
 console.log(out.join(' | '));
-}
-}
 }, 600_000);
