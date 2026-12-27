@@ -96,3 +96,17 @@ test('what the sea gives a full bag lies on the tile the boat left from', () => 
   const [x, y] = r.state.player.at;
   expect((r.state.player.bag[gift!.item] ?? 0) + (r.state.player.ground?.[`${x},${y}`]?.[gift!.item] ?? 0)).toBe(gift!.qty);
 });
+
+describe('the first bag as a reward', () => {
+  /** What a first day leaves in the hands after digging the collapsed hall for the bowl. */
+  const firstDay = { 'core/axe': 1, 'core/walking-staff': 1, 'core/herb': 2, 'core/log': 1, 'core/bellberry': 2, 'core/trowel': 1, 'core/sunleaf': 1, 'core/pottery-shard': 7, 'core/old-coin': 1, 'core/whole-bowl': 1 };
+
+  test('a whole bowl is handed in with a first day\'s things in the hands, and Pell\'s satchel is hers', () => {
+    const quest = 'core/a-whole-one';
+    const { s, at } = atGiver(quest);
+    Object.assign(s.player.bag, firstDay);
+    const r = step(bundle, s, { t: 'turnin', quest, at }, 0);
+    expect(r.ok ? 'handed in' : r.error).toBe('handed in');
+    expect(r.ok && r.state.player.bag['core/satchel']).toBe(1);
+  });
+});
