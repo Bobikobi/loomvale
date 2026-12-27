@@ -60,7 +60,8 @@ export class KitAtlas {
     const c = document.createElement('canvas');
     c.width = r.w;
     c.height = r.h;
-    const ctx = c.getContext('2d');
+    // kept in the page's memory: its light map, its shadow and more are read from it, and a read from the graphics card waits until the card has drawn all it was given (#1019)
+    const ctx = c.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('no 2d context');
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sheet, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
