@@ -115,7 +115,7 @@ import { EDGE_PX } from '../pathedge';
 import { groundBlender, isOpenWater, type TileBlend } from '../groundblend';
 import { deepTile } from '../waterbody';
 import { appearPictures, mirroredAt, plantLook, TUFTS } from '../plantlook';
-import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth } from '../prop-depth';
+import { airRow, BESIDE_LAG, besideDepth, figureDepth, propDepth, resourceRow, rowRise } from '../prop-depth';
 import { canopyGroups, gustAt, hash, remapTone, swayOn, toneField, type Tone } from '../richground';
 import { type WildTurn, wildTurnDir } from '../wild-view';
 import { DEFAULT_WIND, leanSignalAt, type Wind } from '../wind';
@@ -1115,7 +1115,11 @@ export class WorldScene extends Phaser.Scene {
     }
     yield;
     this.buildNodes();
-    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => this.readKitFoot(ref, lying), app.painted.hearth(), app.painted.propFeet()) : undefined;
+    this.kitFeet = app.painted ? kitFeetOf(this.b, (ref, lying) => {
+      const foot = this.readKitFoot(ref, lying);
+      if (foot && !lying) this.kitBelow.set(ref, foot.below);
+      return foot;
+    }, app.painted.hearth(), app.painted.propFeet()) : undefined;
     yield;
     this.buildNpcs();
     this.buildWalker();
@@ -1720,6 +1724,9 @@ export class WorldScene extends Phaser.Scene {
     this.pixelCache.set(cacheKey, out);
     return out;
   }
+
+  /** how far over its tile's lower edge each kit picture's drawn foot stands, art px, as read for the feet's circles; empty off a painted land */
+  private readonly kitBelow = new Map<string, number>();
 
   /** The first kit frame as loaded by Phaser, whether it came loose or from the atlas. */
   private readKitFoot(ref: string, lying = false): Foot | undefined {
@@ -4459,7 +4466,7 @@ export class WorldScene extends Phaser.Scene {
       const r = this.b.resources[this.b.instances[id]!.source]!;
       const ready = this.ready(s, id);
       const inHours = !r.hours || (r.hours[0] < r.hours[1] ? hour >= r.hours[0] && hour < r.hours[1] : hour >= r.hours[0] || hour < r.hours[1]);
-      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does (prop-depth.ts), so a body behind it is covered
+      // a gathered node is faded, the way over it open, and still stands: at every stage it sorts as a prop does, a tree to fell by its drawn foot (prop-depth.ts resourceRow), so a body behind it is covered
       const look = nodeLook(r, (s.state.nodes[id]?.readyAt ?? 0) - s.tick, drawingAt(this.b, id));
       // the texture is set only when it changes, so a frame the sway picked stays
       // on a painted land the tree kinds stand in the painting's own colours (painted-bark.ts): the picture the state asks for, in the tree's own tone
@@ -4477,7 +4484,7 @@ export class WorldScene extends Phaser.Scene {
         if (ready && at < frames - 1) [ref, frame] = [sheet, at];
       }
       if (img.texture.key !== ref || (frame !== undefined && String(img.frame.name) !== String(frame))) retex(img, ref, frame);
-      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, img.y, DEPTH.flat));
+      img.setAlpha(!look.flat && ready && !inHours && !sheet ? 0.55 : look.alpha).setDepth(propDepth(baseName(look.sprite), r.solid === true, resourceRow(r.solid === true, img.y, rowRise(id, this.kitBelow.get(look.sprite) ?? 0) * (T / ART_PX)), DEPTH.flat));
       const caster = this.cast?.of(img);
       if (caster) caster.enabled = ready;
     }
@@ -7668,9 +7675,12 @@ export class WorldScene extends Phaser.Scene {
   private finishWork(s: GameSession, w: Auto, out: boolean): void {
     const img = this.nodes.get(w.node);
     // the tree that falls is a copy of the standing one, so the stump can be there under it at once
-    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(img.depth + 1).setAngle(img.angle) : undefined;
+    const row = img?.depth ?? 0;
+    const ghost = out && w.kind === 'fell' && img ? kitSprite(this, img.x, img.y, img.texture.key, img.frame.name).setOrigin(0.5, 1).setDepth(row).setAngle(img.angle) : undefined;
     this.endWork(w);
     this.refreshNodes();
+    // it keeps the tree's own row, so whoever stood before the tree still does; only the stump may lift it, to stay under it
+    if (img) ghost?.setDepth(Math.max(row, img.depth) + 0.01);
     this.faceFrame();
     if (!out) return;
     const inst = placedAt(this.b, w.node)!;
