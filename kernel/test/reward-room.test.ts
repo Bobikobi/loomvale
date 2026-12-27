@@ -1,10 +1,10 @@
 /**
- * A reward that finds no room is never lost (DECISIONS.md, 2026-10-10, "A full bag": a quest's reward that does not fit
- * waits with its giver). What no giver hands over (the sea) lies on the player's tile, as a dressed animal's goods do.
+ * A reward is never lost and never holds up what earned it: what finds no room lies on the player's tile, as a dressed
+ * animal's goods do, and a bag a giver hands to a bare back is hung there.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { type Bundle, type State, type Tile, bagCapacity, bagUsed, loadMax, loadWeight, newState, npcTile, placeRoom, seaWindow, serialize, step } from '@game/kernel';
+import { type Bundle, type State, type Tile, bagCapacity, bagUsed, loadMax, loadWeight, newState, npcTile, placeRoom, rewardItem, seaWindow, serialize, step } from '@game/kernel';
 
 import { bfsNear, loadBundle } from '../../tools/test/helpers/world.js';
 
@@ -35,43 +35,40 @@ function fillCells(s: State): void {
   while (placeRoom(bundle, s, 'core/sunleaf') > 0) s.player.bag['core/sunleaf'] = (s.player.bag['core/sunleaf'] ?? 0) + placeRoom(bundle, s, 'core/sunleaf');
 }
 
+/** What lies on the ground under her. */
+function under(s: State): Record<string, number> {
+  return s.player.ground?.[`${s.player.at[0]},${s.player.at[1]}`] ?? {};
+}
+
+function handIn(s: State, quest: string, at: Tile, of: Bundle = bundle): State {
+  const r = step(of, s, { t: 'turnin', quest, at }, 0);
+  if (!r.ok) throw new Error(`${quest}: ${r.error}`);
+  return r.state;
+}
+
 describe('a quest reward with no room', () => {
-  test('the key to Maru\'s house waits with Maru while the character carries all they can, and comes when there is room', () => {
+  test('the key to Maru\'s house is at her feet when she carries all she can', () => {
     const quest = 'core/a-coin-for-maru';
     const { s, at } = atGiver(quest);
     s.player.solved = [`${quest}#0`];
     s.player.bag['core/maru-coin'] = 1;
-    s.player.bag['core/branch'] = loadMax(bundle, s) - loadWeight(bundle, s);
-    expect(loadWeight(bundle, s)).toBe(loadMax(bundle, s));
-    const before = serialize(s);
-    expect(step(bundle, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: expect.stringMatching(/heav/) });
-    expect(serialize(s)).toBe(before);
-
-    s.player.bag['core/branch']! -= 1;
-    const r = step(bundle, s, { t: 'turnin', quest, at }, 0);
-    expect(r.ok && r.state.player.bag['core/maru-house-key']).toBe(1);
-    expect(r.ok && r.state.player.quests[quest]).toBe('done');
+    s.player.bag['core/branch'] = loadMax(bundle, s) - loadWeight(bundle, s) + 1;
+    const after = handIn(s, quest, at);
+    expect(after.player.quests[quest]).toBe('done');
+    expect(under(after)['core/maru-house-key']).toBe(1);
   });
 
-  test('a bag with no free cell keeps the task open, and what was brought stays in the bag', () => {
+  test('a reward with no place lies at her feet, and the full bag is said', () => {
     const quest = 'core/something-warm';
     const { s, at } = atGiver(quest);
     s.player.made['core/herb-stew'] = 1;
     fillCells(s);
-    expect(placeRoom(bundle, s, 'core/branch')).toBe(0);
-    expect(step(bundle, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'Your bag is full.' });
-  });
-
-  test('a bag with a free cell the reward does not fit names the reward, as every other gain does', () => {
-    const quest = 'core/something-warm';
-    const { s, at } = atGiver(quest);
-    s.player.made['core/herb-stew'] = 1;
-    fillCells(s);
-    for (let n = s.player.bag['core/sunleaf']!; bagUsed(bundle, s) >= bagCapacity(bundle, s) && n > 0; n--) s.player.bag['core/sunleaf']! -= 1;
-    // a log takes more than the cells one leaf gives back
     const def = bundle.quests[quest]!;
     const logs: Bundle = { ...bundle, quests: { ...bundle.quests, [quest]: { ...def, reward: { ...def.reward, items: [{ item: 'core/log', qty: 1 }] } } } };
-    expect(step(logs, s, { t: 'turnin', quest, at }, 0)).toEqual({ ok: false, error: 'No room for the log.' });
+    const r = step(logs, s, { t: 'turnin', quest, at }, 0);
+    if (!r.ok) throw new Error(r.error);
+    expect(under(r.state)['core/log']).toBe(1);
+    expect(r.events).toContainEqual({ e: 'bag_full', item: 'core/log', qty: 1 });
   });
 
   test('the room the brought thing leaves counts', () => {
@@ -79,8 +76,57 @@ describe('a quest reward with no room', () => {
     const { s, at } = atGiver(quest);
     s.player.bag['core/moonreed'] = 1;
     fillCells(s);
-    const r = step(bundle, s, { t: 'turnin', quest, at }, 0);
-    expect(r.ok && r.state.player.bag['core/first-aid-kit']).toBe(1);
+    expect(handIn(s, quest, at).player.bag['core/first-aid-kit']).toBe(1);
+  });
+});
+
+describe('the first bag as a reward', () => {
+  const quest = 'core/a-whole-one';
+
+  test('a whole bowl is handed in with full hands, and Pell\'s satchel is on her back', () => {
+    const { s, at } = atGiver(quest);
+    s.player.bag['core/whole-bowl'] = 1;
+    fillCells(s);
+    const after = handIn(s, quest, at);
+    expect(after.player.worn.back).toBe('core/satchel');
+    expect(after.player.bag['core/satchel']).toBe(1);
+    expect(under(after)['core/satchel']).toBeUndefined();
+  });
+
+  test('with a bag already on her back the satchel is hers as another thing: in the hands, or at her feet', () => {
+    const { s, at } = atGiver(quest);
+    s.player.bag['core/frame-pack'] = 1;
+    s.player.worn.back = 'core/frame-pack';
+    s.player.bag['core/whole-bowl'] = 1;
+    fillCells(s);
+    const after = handIn(s, quest, at);
+    expect(after.player.worn.back).toBe('core/frame-pack');
+    expect((after.player.bag['core/satchel'] ?? 0) + (under(after)['core/satchel'] ?? 0)).toBe(1);
+  });
+});
+
+/** Every task in the content, so that a new reward cannot refuse its own hand-in. */
+describe('every task with a reward is handed in by a player who holds what it asks and has no room left', () => {
+  const tasks = () => Object.values(loadBundle().quests).filter((q) => q.giver !== undefined && (q.reward.items ?? []).length > 0);
+
+  test('the content has such tasks', () => {
+    expect(tasks().length).toBeGreaterThan(3);
+  });
+
+  test('each is done, and each reward is hers or at her feet', () => {
+    for (const q of tasks()) {
+      const { s, at } = atGiver(q.id);
+      // what the task has her hold is what it takes back; the other steps (a night kept, a place seen) ask no room
+      const carried = q.steps.filter((st) => st.kind === 'bring' || st.kind === 'find');
+      for (const st of carried) s.player.bag[st.item] = (s.player.bag[st.item] ?? 0) + (st.kind === 'bring' ? st.qty : 1);
+      const bare: Bundle = { ...bundle, quests: { ...bundle.quests, [q.id]: { ...q, steps: carried } } };
+      fillCells(s);
+      const after = handIn(s, q.id, at, bare);
+      for (const stack of q.reward.items!) {
+        const item = rewardItem(bundle, after.player.pocket, stack);
+        expect((after.player.bag[item] ?? 0) + (under(after)[item] ?? 0), `${q.id}: ${item}`).toBeGreaterThanOrEqual(stack.qty);
+      }
+    }
   });
 });
 
