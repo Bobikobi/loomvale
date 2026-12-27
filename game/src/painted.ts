@@ -6771,6 +6771,8 @@ export class PaintedMount {
       const left = s.x - s.displayWidth * s.originX;
       const top = s.y - s.displayHeight * s.originY;
       if (!boxReaches(box, left, top, ow, oh, ART)) continue;
+      // the woods' sprites are trees and fallen stones: a stone is solid
+      const hard = o ? !GROWN.has(o.kind) : this.woods!.lies(s as Phaser.GameObjects.Sprite);
       pts.forEach(([px, py], q) => {
         const across = Math.floor((px - left) * ART);
         const down = Math.floor((py - top) * ART);
@@ -6778,8 +6780,7 @@ export class PaintedMount {
         const lx = s.flipX ? ow - 1 - across : across;
         if ((o ? this.alphaAt(o, down, lx) : this.woods!.alphaAt(s, down, lx)) === 0) return;
         mark(q, s.depth);
-        // the woods' sprites are trees and fallen stones: a stone is solid
-        if (o ? !GROWN.has(o.kind) : this.woods!.lies(s as Phaser.GameObjects.Sprite)) solid.add(q);
+        if (hard) solid.add(q);
       });
     }
     return under.size * 3 >= pts.length ? { depth: front, leaves: solid.size * 3 < pts.length } : undefined;
