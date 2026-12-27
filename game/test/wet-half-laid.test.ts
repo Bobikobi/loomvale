@@ -5,7 +5,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { PaintedMount } from '../src/painted';
 import { layerKey } from '../src/painted-stream';
-import { wetPiece, type WetNow, type WetUnit } from '../src/painted-wet';
+import { WET_KIT, wetPiece, type WetNow, type WetUnit } from '../src/painted-wet';
 
 vi.mock('phaser', () => {
   const any: unknown = new Proxy(class {}, { get: (t, k) => (k === 'then' ? undefined : k === 'prototype' ? t.prototype : any), apply: () => any });
@@ -36,6 +36,7 @@ function handed(there: string[], laying: string[]): string[] {
     bandJobs: new Map(laying.map((key) => [key, {}])),
     houseSeed: () => 7,
     drawnSole: () => [0, 0],
+    wetKit: new Map(),
     wet: { revision: 0, step: (_land: unknown, given: WetNow) => (now = given) },
   });
   (mount as unknown as { stepWet(time: number): void }).stepWet(0);
@@ -60,8 +61,8 @@ describe('what lies on the wet ground', () => {
     const sprites = kinds.map(() => ({ tintTopLeft: 0xffffff, sets: 0, setTint(rgb: number) { this.tintTopLeft = rgb; this.sets++; } }));
     const mount = Object.assign(Object.create(PaintedMount.prototype) as object, {
       scene: { objects: kinds.map((kind, i) => ({ i, kind, fx: 10, fy: 10, w: 20, h: 40 })), width: 1000, height: 1000 },
-      sprites, wet, wetSeen: -1, sunWeather: 1, hold: new Set(['shadow']), meshes: new Map(), hasAlpha: () => true, shadeMass: kinds.map(() => false), coverShadeOf: () => 0.5,
-    }) as unknown as { wetPiecesTint(): void; shadeObjects(l: unknown): void };
+      sprites, wet, wetSeen: -1, wetKit: new Map(), origin: [0, 0], sunWeather: 1, hold: new Set(['shadow']), meshes: new Map(), hasAlpha: () => true, shadeMass: kinds.map(() => false), coverShadeOf: () => 0.5,
+    }) as unknown as { wetPiecesTint(): void; wetLies(o: unknown): void; shadeObjects(l: unknown): void };
     const rain = (dark: number): void => {
       wet.dark = dark;
       wet.revision++;
@@ -88,6 +89,23 @@ describe('what lies on the wet ground', () => {
     expect(red(sprites[0]!.tintTopLeft)).toBeCloseTo(red(dry) * wetPiece(1)[0], 2);
     rain(0);
     expect(sprites[0]!.tintTopLeft).toBe(dry);
+  });
+
+  test('a stone of hers set down on wet ground is wet in the next frame, and one taken away is let go', () => {
+    const { mount, rain } = land([]);
+    rain(1);
+    const stone = { active: true, x: 5, y: 5, originY: 1, displayHeight: 8, tint: 0xffffff, sets: 0, setTint(rgb: number) { this.tint = rgb; this.sets++; } };
+    mount.wetLies(stone);
+    mount.wetPiecesTint();
+    expect(red(stone.tint)).toBeCloseTo(wetPiece(1)[0], 2);
+    stone.active = false;
+    rain(0);
+    expect(stone.sets).toBe(1);
+  });
+
+  test("the game's own ground things are known by their picture, a recoloured copy too, and what stands is not one", () => {
+    for (const key of ['core/base-kit:props/rubble', 'bark0:core/base-kit:props/rock_mossy', 'core/base-kit:items/stone', 'cut1:core/base-kit:props/log_fallen']) expect(WET_KIT.test(key), key).toBe(true);
+    for (const key of ['core/base-kit:props/standing_stone', 'core/base-kit:items/stone-blade', 'core/base-kit:props/stump', 'core/base-kit:props/tree_oak']) expect(WET_KIT.test(key), key).toBe(false);
   });
 
   test('a frame in which the ground did not change tints nothing', () => {

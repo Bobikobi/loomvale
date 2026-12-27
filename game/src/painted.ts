@@ -58,7 +58,7 @@ import { spriteInViews } from './in-view';
 import { PaintedAir, type AirNow } from './painted-air';
 import { PaintedRain } from './painted-rain';
 import { regionOf } from '@game/kernel';
-import { PaintedWet, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
+import { PaintedWet, WET_KIT, WET_PIECES, wetPiece, type WetBody, type WetUnit } from './painted-wet';
 import { wholeDay, type Fall } from './wet-core';
 import type { MirrorPiece } from './painted-puddle';
 import { RINGS, mirrorCuts, type MirrorBox, type MirrorCut } from './puddle-core';
@@ -1939,6 +1939,9 @@ export class PaintedMount {
     const cull = installPaintedOffview(w, () => rowsHeld || this.hold.has(OFFVIEW_CULL_LEVER), this.offviewWork);
     this.air = undefined;   // its images were the last scene's
     this.wet = undefined;
+    this.wetStones = undefined;
+    this.wetKit.clear();
+    this.wetSeen = -1;
     // what a moment throws (a step, a blow, a catch) is this land's own air; held, the air throws nothing
     if (w.effects) {
       w.effects.thrower = (texture, style, x, y, ground, n) => !this.hold.has('air') && this.airOf().throwBits(texture, style, x, y, ground, n);
@@ -1950,6 +1953,7 @@ export class PaintedMount {
     w.events.on('addedtoscene', (obj: unknown) => {
       const key = (obj as { texture?: { key?: string } } | null)?.texture?.key ?? '';
       if (cutFromPainted(key) && idleEmitter(w, obj)) (obj as Phaser.GameObjects.Components.Visible).setVisible(false);
+      if (this.wetOn && WET_KIT.test(key)) this.wetLies(obj as Phaser.GameObjects.Image);
     });
     if (rowsHeld) {
       const rows = new FootRows(STRIP_DEPTH_MIN, STRIP_DEPTH_MAX);
@@ -4884,6 +4888,7 @@ export class PaintedMount {
       o.setLighting(true);
       // the painting's own thing where the land has one, else the kit's in the painting's colours
       if (!this.cuts?.dress(o)) this.bark?.dress(o);
+      if (this.wetOn && WET_KIT.test(o.texture.key)) this.wetLies(o);
       const family = familyOf(this.bundle, o.texture.key);
       if (CROWNED.test(family)) this.woods?.shadeKit(o, (key) => CROWNED.test(familyOf(this.bundle, key)));
       else if (/props\/standing_stone$/.test(o.texture.key.replace(/^(?:stone:|bark\d+:|cut\d+:)+/, ''))) this.woods?.shadeStone(o);
@@ -5819,7 +5824,15 @@ export class PaintedMount {
 
   /** the loose stones and fallen wood of the land by scene number, with their tint on dry ground and how dark the ground is under each; none before the first wet frame */
   private wetStones?: Map<number, { dry: readonly number[]; dark: number }>;
+  /** the game's own things that lie on the ground (WET_KIT), and how dark the ground is under each */
+  private readonly wetKit = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, number>();
   private wetSeen = -1;
+
+  /** A thing of the game's lies on the ground from now on: it is looked at in the next frame, so a stone set down in the rain is wet at once. */
+  private wetLies(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+    if (!this.wetKit.has(o)) this.wetKit.set(o, 0);
+    this.wetSeen = -1;
+  }
 
   /** What lies on the ground is as wet as the ground at its foot. Looked at when a patch changed, at most twice a second, and tinted again only where it did. */
   private wetPiecesTint(): void {
@@ -5827,10 +5840,22 @@ export class PaintedMount {
     if (revision === this.wetSeen || (!revision && !this.wetStones)) return;
     this.wetSeen = revision;
     this.wetStones ??= new Map(this.scene.objects.flatMap((o, i) => (WET_PIECES.has(o.kind) && this.sprites[i] ? [[i, { dry: [16, 8, 0].map((k) => ((this.sprites[i]!.tintTopLeft >> k) & 255) / 255), dark: 0 }] as const] : [])));
+    // steps a tint can show
+    const under = (x: number, y: number): number => Math.round(this.wet!.darkAt(x, y) * 32) / 32;
+    const [ox, oy] = this.origin;
+    for (const [o, was] of this.wetKit) {
+      if (!o.active) {
+        this.wetKit.delete(o);
+        continue;
+      }
+      const dark = under((o.x - ox) * ART, (o.y + (1 - o.originY) * o.displayHeight - oy) * ART);
+      if (dark === was) continue;
+      this.wetKit.set(o, dark);
+      o.setTint(packRgb(wetPiece(dark)));
+    }
     for (const [i, stone] of this.wetStones) {
       const o = this.scene.objects[i]!;
-      // steps a tint can show
-      const dark = Math.round(this.wet!.darkAt(o.fx, o.fy) * 32) / 32;
+      const dark = under(o.fx, o.fy);
       if (dark === stone.dark) continue;
       stone.dark = dark;
       const wet = wetPiece(dark);

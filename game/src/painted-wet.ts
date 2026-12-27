@@ -54,6 +54,8 @@ export const LOOK = {
 } as const;
 /** the pieces that lie on the ground or are sunk in it and get wet with it: without them a loose stone stands out pale from the wet ground */
 export const WET_PIECES: ReadonlySet<string> = new Set(['rock', 'snag']);
+/** the same of the game's own things, by their picture, in whatever copy the land drew it */
+export const WET_KIT = /(?:props\/(?:log_fallen|log_mossy|fallen_branches|rock_mossy|rock_small|rock_stones|rubble|pebbles)|items\/(?:stone|stone_small))$/;
 /** the share of its colour a piece keeps on ground this dark (0 to 1): the ground's own loss, a little less in blue */
 export const wetPiece = (dark: number): [number, number, number] => [1 - LOOK.dark * dark, 1 - (LOOK.dark - 0.01) * dark, 1 - (LOOK.dark - 0.03) * dark];
 /** the sky a puddle throws back, before the hour's light: a pale cool blue */
