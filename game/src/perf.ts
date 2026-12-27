@@ -2,7 +2,7 @@
  * Puts the settings (settings.ts) to work on the running game: the quality preset sets the RICH groups before
  * the first scene draws, and the frame cap goes to Phaser's loop through the public TimeStep.setFPSLimit.
  * Auto learns while the game runs: the refresh is measured at launch and the frame time is watched through
- * the first seconds of play, and the cap is settled once from both. `?stats=1` shows a small overlay with
+ * the first seconds of play, and the cap is settled from both; a phone's screen may be tried at its own rate after (screen-rate.ts). `?stats=1` shows a small overlay with
  * the numbers; without the flag nothing is drawn. `?rich=` in the URL still wins over the preset.
  */
 import type * as Phaser from 'phaser';
@@ -72,7 +72,8 @@ export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean 
     perf.timer.push(delta);
     if (rate && perf.settings.frameCap === 'auto' && playing() && document.visibilityState === 'visible') {
       const watching = rate.state === 'watch';
-      if (rate.frame(perf.device, game.loop.rawDelta || delta, work)) applyCap(game, perf);
+      // after the step: a cap changed inside it restarts the loop, and the step under way then asks for its next frame too, so two chains of frames call the game
+      if (rate.frame(perf.device, game.loop.rawDelta || delta, work)) queueMicrotask(() => applyCap(game, perf));
       if (watching && rate.state !== 'watch') {
         game.events.off('prestep', begin);
         game.events.off('postrender', end);
@@ -89,7 +90,8 @@ export function watchPerf(game: Phaser.Game, perf: Perf, playing: () => boolean 
     if (++frames !== SETTLE_FRAMES) return;
     perf.device.p50 = perf.timer.p50;
     perf.device.p95 = perf.timer.p95;
-    applyCap(game, perf);
+    // after the step: a cap changed inside it restarts the loop, and the step under way then asks for its next frame too, so two chains of frames call the game
+    queueMicrotask(() => applyCap(game, perf));
   });
   void measureRefresh().then((hz) => {
     perf.device.refreshHz = hz;

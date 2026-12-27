@@ -15,7 +15,7 @@ vi.mock('../src/net/s1', () => ({ s1: { frames: () => undefined } }));
 afterEach(() => vi.unstubAllGlobals());
 
 /** `interval` overrides the time between frames from a moment of play on, for a screen that is missed. */
-async function play(hz: number, workMs: number, settings: Settings = AUTO_SETTINGS, phone = true, opts: { playMs?: number; lateFrom?: number; lateMs?: number } = {}): Promise<{ rate: number; caps: number[] }> {
+async function play(hz: number, workMs: number, settings: Settings = AUTO_SETTINGS, phone = true, opts: { playMs?: number; lateFrom?: number; lateMs?: number; slowFrames?: number; freezeAt?: number } = {}): Promise<{ rate: number; caps: number[]; inStep: number[] }> {
   let clock = 1000;
   const animation: ((t: number) => void)[] = [];
   vi.stubGlobal('performance', { now: () => clock });
@@ -26,6 +26,11 @@ async function play(hz: number, workMs: number, settings: Settings = AUTO_SETTIN
   const heard = new Map<string, ((...args: number[]) => void)[]>();
   const emit = (name: string, ...args: number[]) => heard.get(name)?.forEach((f) => f(...args));
   const caps: number[] = [];
+  /** caps set while the game's step was running: Phaser would then keep two chains of frames */
+  const inStep: number[] = [];
+  let stepping = false;
+  let frames = 0;
+  let frozen = false;
   const loop = {
     now: 1000,
     startTime: 0,
@@ -36,6 +41,7 @@ async function play(hz: number, workMs: number, settings: Settings = AUTO_SETTIN
     setFPSLimit(n: number) {
       this.fpsLimit = n;
       caps.push(n);
+      if (stepping) inStep.push(n);
     },
   };
   const events = {
@@ -52,18 +58,26 @@ async function play(hz: number, workMs: number, settings: Settings = AUTO_SETTIN
   while (clock - start < (opts.playMs ?? PLAY_MS)) {
     let interval = Math.max(1000 / hz, loop.fpsLimit ? 1000 / loop.fpsLimit : 0, workMs);
     if (opts.lateFrom !== undefined && clock - start >= opts.lateFrom && !loop.fpsLimit) interval = opts.lateMs!;
+    if (opts.freezeAt !== undefined && !frozen && loop.fpsLimit === 0 && ++frames > opts.freezeAt) {
+      frozen = true;
+      interval = 2500;
+    }
+    const work = opts.slowFrames && opts.slowFrames-- > 0 ? 9 : workMs;
     const began = clock;
+    stepping = true;
     loop.now = began;
     loop.delta = loop.rawDelta = interval;
     emit('prestep', began, interval);
     emit('step', began, interval);
-    clock = began + workMs;
+    clock = began + work;
     emit('poststep', began, interval);
     emit('prerender');
     emit('postrender');
     clock = began + interval;
+    stepping = false;
+    await Promise.resolve();
   }
-  return { rate: loop.fpsLimit || hz, caps };
+  return { rate: loop.fpsLimit || hz, caps, inStep };
 }
 
 describe('a strong phone under Auto gets its screen', () => {
@@ -92,6 +106,20 @@ describe('the trial and the heat', () => {
     const { rate, caps } = await play(120, 4, AUTO_SETTINGS, true, { ...warm, playMs: 220_000 });
     expect(rate).toBe(60);
     expect(caps.filter((c) => c === 0)).toHaveLength(1);
+  });
+});
+
+describe('what one bad moment does', () => {
+  it('slow frames while the land loads do not hold a strong phone at 60', async () => {
+    expect((await play(120, 4, AUTO_SETTINGS, true, { slowFrames: 30 })).rate).toBe(120);
+  });
+  it('one long freeze on trial does not end it', async () => {
+    expect((await play(120, 4, AUTO_SETTINGS, true, { freezeAt: 15 })).rate).toBe(120);
+  });
+  it("the cap is never changed inside the game's step", async () => {
+    const { caps, inStep } = await play(120, 4, AUTO_SETTINGS, true, { lateFrom: 0, lateMs: 14 });
+    expect(caps.length).toBeGreaterThan(1);
+    expect(inStep).toEqual([]);
   });
 });
 

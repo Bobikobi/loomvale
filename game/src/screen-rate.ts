@@ -14,11 +14,19 @@ export const HEAT_MS = 30_000;
 export const BAD_READINGS = 2;
 /** Frames left out after the cap changes: the loop starts over. */
 const SKIPPED = 10;
+/** Looks of SETTLE_FRAMES frames for room in the work before giving up: a land still loading fills the first ones. */
+export const LOOKS = 5;
+/** A reading judges at least this many frames, so one long freeze is not a whole reading. */
+const READ_FRAMES = 60;
+/** A reading is late when more than this share of its frames are. */
+const LATE_SHARE = 0.05;
 
 export class ScreenRate {
   state: 'watch' | 'trial' | 'held' | 'done' = 'watch';
-  private readonly work = new FrameTimer(SETTLE_FRAMES);
-  private intervals = new FrameTimer(400);
+  private work = new FrameTimer(SETTLE_FRAMES);
+  private looks = 0;
+  private frames = 0;
+  private lates = 0;
   private skip = 0;
   private ms = 0;
   private bad = 0;
@@ -29,8 +37,13 @@ export class ScreenRate {
     if (this.state === 'watch') {
       this.work.push(work);
       if (this.work.count < SETTLE_FRAMES || device.refreshHz <= 0) return false;
-      if (device.refreshHz <= TRIAL_ABOVE_HZ || !(this.work.p95 < HIGH_P95_MS)) {
+      if (device.refreshHz <= TRIAL_ABOVE_HZ) {
         this.state = 'done';
+        return false;
+      }
+      if (!(this.work.p95 < HIGH_P95_MS)) {
+        if (++this.looks >= LOOKS) this.state = 'done';
+        this.work = new FrameTimer(SETTLE_FRAMES);
         return false;
       }
       this.state = 'trial';
@@ -42,14 +55,16 @@ export class ScreenRate {
       this.skip--;
       return false;
     }
-    this.intervals.push(interval);
+    this.frames++;
+    if (interval > (LATE * 1000) / device.refreshHz) this.lates++;
     this.ms += interval;
-    if (this.ms < (this.state === 'trial' ? TRIAL_MS : HEAT_MS)) return false;
-    const late = this.intervals.p95 > (LATE * 1000) / device.refreshHz;
+    if (this.ms < (this.state === 'trial' ? TRIAL_MS : HEAT_MS) || this.frames < READ_FRAMES) return false;
+    const late = this.lates > this.frames * LATE_SHARE;
     this.bad = late ? this.bad + 1 : 0;
     const drop = this.state === 'trial' ? late : this.bad >= BAD_READINGS;
     this.ms = 0;
-    this.intervals = new FrameTimer(400);
+    this.frames = 0;
+    this.lates = 0;
     this.state = drop ? 'done' : 'held';
     if (this.state === 'held' && !late) this.bad = 0;
     if (drop) device.fast = false;
