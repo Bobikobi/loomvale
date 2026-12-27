@@ -24,10 +24,10 @@ as $$
         ), '[]'::jsonb)
         from jsonb_array_elements(action->'log') with ordinality as steps(entry, step_no)
       ))
-    -- Replay snapshots already blank this field. Remove it if an old copy still holds a name.
+    -- A crossing row's copy of the state holds an empty name, which the proof asks for. Empty it if an old copy holds one.
     when action->>'kind' = 'adapt' and jsonb_typeof(action #> '{state,player,name}') = 'string'
       and action #>> '{state,player,name}' <> ''
-    then action #- '{state,player,name}'
+    then jsonb_set(action, '{state,player,name}', '""')
     else book_step_without_name(action)
   end;
 $$;
