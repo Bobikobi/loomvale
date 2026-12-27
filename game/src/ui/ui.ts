@@ -1092,7 +1092,7 @@ export class UI {
     return app.world?.startWork(nodeId);
   }
 
-  /** Pick a thing put down back up, from the tile the player stands on. */
+  /** Pick up a loose item from the player's current standing position. */
   async pickUp(itemId: string): Promise<void> {
     const s = app.session;
     if (!s) return;

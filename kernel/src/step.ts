@@ -2706,11 +2706,37 @@ function trimFinds(p: State['player']): void {
   if (Object.keys(p.groundFinds).length === 0) delete p.groundFinds;
 }
 
-/** Pick up a dropped thing from the tile the player stands on: as much as the places and the weight take. */
-function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
+const TAKE_NEIGHBOURS: readonly Tile[] = [
+  [0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1],
+];
+
+/** Where a pickup or lift takes its thing: underfoot first, then N, E, S, W, NE, SE, SW, NW on shut land. */
+export function takeFrom(b: Bundle, state: PublicState, at: Tile, item: string, action: 'pickup' | 'lift'): Tile | undefined {
+  const p = state.player;
+  const inPile = action === 'pickup' || b.params.liftables[item]?.class === 'hand';
+  const hasThing = (tile: Tile): boolean => {
+    const key = groundKey(tile);
+    const pile = inPile ? p.ground?.[key]?.[item] : undefined;
+    const placed = action === 'lift' ? p.stones?.placed[key]?.[item] : undefined;
+    return (pile ?? placed ?? 0) > 0;
+  };
+  if (hasThing(at) || (action === 'lift' && standingAt(b, state, at)?.kind === item)) return at;
+  const walkable = walkableFor(b, true);
+  for (const [dx, dy] of TAKE_NEIGHBOURS) {
+    const tile: Tile = [at[0] + dx, at[1] + dy];
+    const [x, y] = tile;
+    if (x < 0 || y < 0 || x >= b.map.width || y >= b.map.height) continue;
+    if (hasThing(tile) && tagAt(b.map, x, y) !== 'water' && !walkable(x, y, p)) return tile;
+  }
+  return undefined;
+}
+
+/** Pick up as much of a pile in reach as the places and the weight take. */
+function pickUp(ctx: Ctx, itemId: string, qty?: number, from = takeFrom(ctx.b, ctx.s, ctx.s.player.at, itemId, 'pickup')): void {
   const { b, s } = ctx;
   const p = s.player;
-  const key = groundKey(p.at);
+  if (!from) refuse('There is nothing like that here.');
+  const key = groundKey(from);
   const pile = p.ground?.[key];
   const n = pile?.[itemId] ?? 0;
   if (!pile || n < 1) refuse('There is nothing like that here.');
@@ -2739,7 +2765,7 @@ function pickUp(ctx: Ctx, itemId: string, qty?: number): void {
 
 // ------------------------------------------------------------------ loose objects
 
-/** Lift what was put down or thrown here first, then the object at the map spot. */
+/** Lift loose objects or a map spot underfoot first, then loose objects in reach. */
 function lift(ctx: Ctx, kind: string, qty = 1): void {
   const { b, s } = ctx;
   const p = s.player;
@@ -2748,10 +2774,13 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
   checkQty(qty);
   if (p.fight != null) refuse('Not during a fight.');
   const at: Tile = [...p.at];
-  const key = groundKey(at);
   const spot = standingAt(b, s, at) ?? (ctx.replay === true ? stoodHere(b, s, at) : undefined);
   const spotIndex = spot?.kind === kind ? spot.index : undefined;
-  const lying = lyingAt(b, s, at).placed[kind] ?? 0;
+  // A map spot used by a logged lift keeps its place in the order.
+  const from = spotIndex !== undefined ? at : takeFrom(b, s, at, kind, 'lift');
+  if (!from) refuse(`There is no ${entry.name} here.`);
+  const key = groundKey(from);
+  const lying = lyingAt(b, s, from).placed[kind] ?? 0;
   const total = lying + (spotIndex === undefined ? 0 : 1);
   if (total < 1) refuse(`There is no ${entry.name} here.`);
   const book = stoneBook(p);
@@ -2768,14 +2797,14 @@ function lift(ctx: Ctx, kind: string, qty = 1): void {
     if (room < 1) refuse(TOO_HEAVY);
     lifted = Math.min(qty, total, places, room);
     const fromLying = Math.min(lifted, lying);
-    if (fromLying > 0) pickUp(ctx, kind, fromLying);
+    if (fromLying > 0) pickUp(ctx, kind, fromLying, from);
     if (lifted > fromLying && spotIndex !== undefined) {
       // The map's object counts as an outing gain, like what a node gives.
       take(ctx, kind, 1);
       book.taken[String(spotIndex)] = true;
     }
   }
-  ctx.events.push({ e: 'lift', kind, qty: lifted, at });
+  ctx.events.push({ e: 'lift', kind, qty: lifted, at: from });
   busy(ctx, 'lift', b.params.stones.lift_ms);
 }
 

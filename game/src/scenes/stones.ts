@@ -6,13 +6,30 @@
  * resting tile until its flight ends, so the landing is seen and not announced.
  */
 import type * as Phaser from 'phaser';
-import { type Bundle, type PublicState, type Tile, lyingAt, settled, stoneSpots } from '@game/kernel';
+import { type Bundle, type PublicState, type Tile, lyingAt, settled, stoneSpots, takeFrom } from '@game/kernel';
 import { app } from '../app';
 import { T } from '../config';
 import type { CastLayer } from '../cast-layer';
 import { kitRest } from '../cast';
 import { baseOf, kitImage } from '../kitart';
 import { ARMS_STONE_KIND, HAND_STONE_KIND, SMALL_STONE_SCALE, STONE_CENTRE, STONE_SCALE, type Throw, pileLayout, stoneMotion } from '../stone-art';
+
+/** The stone actions this tile can offer to the player standing at at. */
+export function stoneOffersAt(b: Bundle, state: PublicState, at: Tile, tile: Tile): { lift?: string; push?: string; count: number } {
+  const distance = Math.abs(tile[0] - at[0]) + Math.abs(tile[1] - at[1]);
+  const here = lyingAt(b, state, tile);
+  const kinds = Object.keys(here.placed).sort();
+  if (here.spot && distance <= 1) kinds.push(here.spot);
+  const entries = b.params.liftables;
+  const liftable = (kind: string): boolean => {
+    const from = takeFrom(b, state, at, kind, 'lift');
+    return from !== undefined && from[0] === tile[0] && from[1] === tile[1];
+  };
+  const lift = kinds.find((kind) => entries[kind]?.class === 'hand' && liftable(kind))
+    ?? kinds.find((kind) => entries[kind]?.class === 'arms' && liftable(kind));
+  const push = distance === 1 ? kinds.find((kind) => entries[kind]?.class === 'push') : undefined;
+  return { lift, push, count: here.count - Number(distance !== 0 && here.spot !== undefined) };
+}
 
 /** The ink of every shadow in the world (the cast layer's own). */
 const INK = 0x1b1a2e;

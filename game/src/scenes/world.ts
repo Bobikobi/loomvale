@@ -56,13 +56,12 @@ import {
   flightRule,
   isGap,
   throwKind,
-  lyingAt,
   settled,
 } from '@game/kernel';
 import { app } from '../app';
 import { aimLine, assistAim, chargeAt, preyOf, trembleAt } from '../throw-charge';
-import { Piles, pileAt } from './piles';
-import { StoneLayer } from './stones';
+import { Piles, pilesInReach } from './piles';
+import { StoneLayer, stoneOffersAt } from './stones';
 import { ARMS_STONE_KIND, HAND_STONE_KIND } from '../stone-art';
 import { sound, type Heard, type Owner } from '../audio';
 import { DISTANCES, type DistanceId } from '../audio/distance';
@@ -269,6 +268,11 @@ export interface Target {
   ground?: { x: number; y: number };
   /** a node above her level: a thing she can use on any tile in reach is offered before it */
   locked?: boolean;
+}
+
+interface LooseTargets {
+  take?: Target;
+  push?: Target;
 }
 
 /** Work that runs on after one press: a tree being felled, a spot being dug, a bush picked, a river fished (game/src/work.ts). */
@@ -1255,7 +1259,7 @@ export class WorldScene extends Phaser.Scene {
     // the mouse charges the throw too (DECISIONS 2026-11-22): held aims at the pointer, released throws
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!(pointer.event instanceof MouseEvent) || !pointer.leftButtonDown()) return;
-      if (this.packTap(pointer.x, pointer.y)) return;
+      if (this.packTap(pointer.x, pointer.y) || this.thingTap(pointer.x, pointer.y)) return;
       const tile = this.pointerTile(pointer);
       if (tile && !this.keepMousePress(pointer, tile)) this.throwMousePress(tile);
     });
@@ -1282,7 +1286,12 @@ export class WorldScene extends Phaser.Scene {
       if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 12) return;
       const action = this.packTap(pointer.x, pointer.y);
       const pressed = action && this.packTap(pointer.downX, pointer.downY);
-      if (action && pressed?.pack === action.pack && pressed.index === action.index) void app.ui.hunt(action);
+      if (action && pressed?.pack === action.pack && pressed.index === action.index) {
+        void app.ui.hunt(action);
+        return;
+      }
+      const thing = this.thingTap(pointer.x, pointer.y);
+      if (thing && thing === this.thingTap(pointer.downX, pointer.downY)) thing.run();
     });
     this.fit();
     this.time.addEvent({ delay: 480, loop: true, callback: () => this.flipWater() });
@@ -8241,7 +8250,7 @@ export class WorldScene extends Phaser.Scene {
   private lifting = false;
 
   /**
-   * A on a tile where stones lie (or the spot's own stone): lift one, a small one into the bag, a large one over the head.
+   * A when a stone is in reach: lift one, a small one into the bag, a large one over the head.
    * The kernel answers by its own rules (strength, load, hands) and the refusal is told in its words.
    */
   liftStone(kind: string): void {
@@ -8346,6 +8355,13 @@ export class WorldScene extends Phaser.Scene {
     if (!s || this.falling || this.hop || this.hopAsked || !this.canControl(s) || carriedKind(this.b, s.state) !== undefined) return;
     const world = this.cameras.main.getWorldPoint(x, y);
     return this.packs?.tap(world.x / T, world.y / T, s.tick, s.pos);
+  }
+
+  private thingTap(x: number, y: number): Target | undefined {
+    const s = this.session;
+    if (!s || this.room || this.falling || this.hop || this.hopAsked || !this.canControl(s) || carriedKind(this.b, s.state) !== undefined) return;
+    const world = this.cameras.main.getWorldPoint(x, y);
+    return this.looseTargets(s).get(key(Math.floor(world.x / T), Math.floor(world.y / T)))?.take;
   }
 
   /** The phone's B button dragged by `dx, dy` pixels: aim the charged throw the way the thumb moved (eight ways). */
@@ -8692,6 +8708,7 @@ export class WorldScene extends Phaser.Scene {
     const [x, y] = s.pos;
     // both hands hold a large stone: A sets it down (the kernel allows nothing else but walking and throwing, B)
     if (carriedKind(this.b, s.state) !== undefined) return { label: 'Set the stone down', run: () => this.setDownStone(), tile: [x, y] };
+    const loose = this.looseTargets(s);
     const [fx, fy] = DIRS[s.facing];
     const order: [number, number][] = [facedTile(s), [x, y]];
     for (const [dx, dy] of NEIGHBOURS) {
@@ -8700,7 +8717,7 @@ export class WorldScene extends Phaser.Scene {
     }
     let locked: Target | undefined;
     for (const [tx, ty] of order) {
-      const t = this.targetAt(s, tx, ty);
+      const t = this.targetAt(s, tx, ty, loose);
       if (t && !t.locked) return t;
       locked ??= t;
     }
@@ -8731,41 +8748,56 @@ export class WorldScene extends Phaser.Scene {
     return { label: 'Build a fire', run: () => app.ui.kindle(tile), tile };
   }
 
-  /** Offer a lift underfoot or a push from a neighboring tile. */
-  private stoneTarget(s: GameSession, tile: KernelTile): Target | undefined {
-    const distance = Math.abs(tile[0] - s.pos[0]) + Math.abs(tile[1] - s.pos[1]);
-    if (distance > 1) return undefined;
-    const here = lyingAt(this.b, settled(this.b, s.state, s.tick), tile);
-    const kinds = Object.keys(here.placed).sort();
-    if (here.spot) kinds.push(here.spot);
-    const entries = this.b.params.liftables;
-    if (distance === 1) {
-      const kind = kinds.find((id) => entries[id]?.class === 'push');
-      if (!kind) return undefined;
-      const run = () => void Promise.resolve(s.act({ t: 'push', kind, at: s.pos, target: tile })).then((r) => {
-        if (!r.ok) app.ui.toast(r.error, 'bad');
-      });
-      return { label: `Push the ${entries[kind]!.name}`, run, tile };
+  private looseOffers?: {
+    session: GameSession; state: GameSession['state']; x: number; y: number; until: number;
+    tiles: Map<string, LooseTargets>;
+  };
+
+  /** Read loose things when her tile or state changes, or when a thrown stone goes home. */
+  private looseTargets(s: GameSession): ReadonlyMap<string, LooseTargets> {
+    const [x, y] = s.pos;
+    const saved = this.looseOffers;
+    if (saved?.session === s && saved.state === s.state && saved.x === x && saved.y === y && s.tick < saved.until) return saved.tiles;
+    const b = this.b;
+    const view = settled(b, s.state, s.tick);
+    const tiles = new Map<string, LooseTargets>();
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const tile: KernelTile = [x + dx, y + dy];
+        const { lift, push, count } = stoneOffersAt(b, view, s.pos, tile);
+        const item = lift === undefined ? pilesInReach(b, view, s.pos, tile)[0] : undefined;
+        const take = lift !== undefined ? this.liftTarget(lift, count, tile) : item === undefined ? undefined
+          : { label: `Pick up ${b.items[item]?.name ?? item}`, run: () => app.ui.pickUp(item), tile };
+        const shove = push === undefined ? undefined : this.pushTarget(s, push, tile);
+        if (take || shove) tiles.set(key(...tile), { take, push: shove });
+      }
     }
-    const kind = kinds.find((id) => entries[id]?.class === 'hand') ?? kinds.find((id) => entries[id]?.class === 'arms');
-    if (!kind) return undefined;
+    const until = view.player.stones?.returns[0]?.at ?? Infinity;
+    this.looseOffers = { session: s, state: s.state, x, y, until, tiles };
+    return tiles;
+  }
+
+  private pushTarget(s: GameSession, kind: string, tile: KernelTile): Target {
+    const run = () => void Promise.resolve(s.act({ t: 'push', kind, at: s.pos, target: tile })).then((r) => {
+      if (!r.ok) app.ui.toast(r.error, 'bad');
+    });
+    return { label: `Push the ${this.b.params.liftables[kind]!.name}`, run, tile };
+  }
+
+  private liftTarget(kind: string, count: number, tile: KernelTile): Target {
     const label = kind === HAND_STONE_KIND || kind === ARMS_STONE_KIND
-      ? here.count > 1 ? 'Take a stone from the pile' : kind === HAND_STONE_KIND ? 'Lift the stone' : 'Lift the large stone'
-      : `Lift the ${entries[kind]!.name}`;
+      ? count > 1 ? 'Take a stone from the pile' : kind === HAND_STONE_KIND ? 'Lift the stone' : 'Lift the large stone'
+      : `Lift the ${this.b.params.liftables[kind]!.name}`;
     return { label, run: () => this.liftStone(kind), tile };
   }
 
-  private targetAt(s: GameSession, x: number, y: number): Target | undefined {
+  private targetAt(s: GameSession, x: number, y: number, loose = this.looseTargets(s)): Target | undefined {
     const b = this.b;
     const p = s.state.player;
     const k = key(x, y);
+    const offers = loose.get(k);
+    if (offers?.push || offers?.take) return offers.push ?? offers.take;
     const tile: [number, number] = [x, y];
-    // Lift from underfoot or push an object on a neighboring tile.
-    const stone = this.stoneTarget(s, tile);
-    if (stone) return stone;
-    // a pile the player put down, under their feet
-    const dropped = x === s.pos[0] && y === s.pos[1] ? pileAt(s.state, x, y) : undefined;
-    if (dropped) return { label: `Pick up ${b.items[dropped]?.name ?? dropped}`, run: () => app.ui.pickUp(dropped), tile };
     // A recovers one of the finds when the pack's authoritative tile is in reach.
     const drop = !this.falling && !this.hop && !this.hopAsked && this.packs?.firstAt(tile, s.tick);
     if (drop) return {
