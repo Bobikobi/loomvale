@@ -1,6 +1,42 @@
 [
  {
-  "name": "maru-night",
+  "name": "maru-noon-dry",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "12:00",
+  "sky": "clear",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0
+  }
+ },
+ {
+  "name": "maru-night-dry",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "clear",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0
+  }
+ },
+ {
+  "name": "maru-night-storm",
   "at": [
    13,
    7
@@ -12,16 +48,70 @@
    "house": "core/elder",
    "cell": [
     12,
-    7
+    6
+   ],
+   "strike": 0
+  }
+ },
+ {
+  "name": "maru-night-stroke",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
    ],
    "strike": 1
   }
  },
  {
-  "name": "pell-night",
+  "name": "maru-night-far",
   "at": [
-   3,
-   8
+   13,
+   7
+  ],
+  "hour": "22:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 0.12
+  }
+ },
+ {
+  "name": "maru-day-stroke",
+  "at": [
+   13,
+   7
+  ],
+  "hour": "15:00",
+  "sky": "rain",
+  "facing": "right",
+  "inside": {
+   "house": "core/elder",
+   "cell": [
+    12,
+    6
+   ],
+   "strike": 1
+  }
+ },
+ {
+  "name": "pell-night-stroke",
+  "at": [
+   18,
+   7
   ],
   "hour": "22:00",
   "sky": "rain",
@@ -36,28 +126,10 @@
   }
  },
  {
-  "name": "maru-day",
+  "name": "pell-day-stroke",
   "at": [
-   13,
+   18,
    7
-  ],
-  "hour": "15:00",
-  "sky": "rain",
-  "facing": "up",
-  "inside": {
-   "house": "core/elder",
-   "cell": [
-    6,
-    8
-   ],
-   "strike": 1
-  }
- },
- {
-  "name": "pell-day",
-  "at": [
-   3,
-   8
   ],
   "hour": "15:00",
   "sky": "rain",

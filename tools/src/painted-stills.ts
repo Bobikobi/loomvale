@@ -33,6 +33,7 @@ import { STRIKE_FULL } from '../../game/src/room-strike';
 import { ART_PX } from '../../game/src/walking';
 import { DESKTOP_1080, PHONE } from '../../game/e2e/viewports';
 import { GO, SETTLED, STOP } from './painted-gate';
+import { RECORDER } from './feel-record';
 import { BUSY, knownHolds, rgba, SEEDED_RANDOM, spotLine, spotsOf, VIEW_AWAY, diffPixels } from './pixel-compare';
 import { byPage, dayFor, minuteOf, pageQuery, readSize, readStills, type Still } from './still-list';
 import { stillSceneWrite } from './still-scene';
@@ -99,6 +100,8 @@ interface Facts {
   zoom: number;
   /** the picture's upper left corner on the land, in art px */
   corner: [number, number];
+  /** in a house: what its frames cost over INSIDE_FRAMES of them, the middle frame's draws and texture binds, and the framebuffers and uploads of them all */
+  cost?: { draws: number; binds: number; fbos: number; uploads: number };
 }
 
 /** The page works and does not show what the scene asks for: the other scenes are still taken. */
@@ -239,6 +242,13 @@ async function settle(page: Page, s: Still, before: number): Promise<number> {
 /** In the page: she is in the painted house and its fade is over. */
 const IN_HOUSE = `(() => { const w = window.__game.world, r = w.room; return !!(r && r.ready && r.house && r.seen && !w.entering && !r.cameras.main.fadeEffect.isRunning); })()`;
 
+const INSIDE_FRAMES = 30;
+/** In the page: the cost of the next frames, off the counters the feel recorder puts on the game's own GL. */
+const COST = `new Promise((ok) => { ${RECORDER}; window.__feel.stop = true; const T = window.__feelTotals, first = { ...T }, rows = []; let last = { ...T };
+  const f = () => { rows.push([T.calls - last.calls, T.binds - last.binds]); last = { ...T }; if (rows.length < ${INSIDE_FRAMES}) return void requestAnimationFrame(f);
+    const mid = (i) => rows.map((r) => r[i]).sort((a, b) => a - b)[${INSIDE_FRAMES / 2}]; ok({ draws: mid(0), binds: mid(1), fbos: T.fbos - first.fbos, uploads: T.ups - first.ups }); };
+  requestAnimationFrame(f); })`;
+
 /** The picture in a house: in by its door as the game does it, her on the cell, the stroke held while the page stands still, and out again. */
 async function takeInside(page: Page, s: Still, inside: NonNullable<Still['inside']>, before: number): Promise<{ png: Buffer; facts: Facts }> {
   const wait = async (what: string, asked: string) => {
@@ -257,9 +267,12 @@ async function takeInside(page: Page, s: Still, inside: NonNullable<Still['insid
     const flash = r.setFlash.bind(r); r.setFlash = () => {}; window.__strike = (lift) => flash(lift); return 1; })()`);
   await frames(page, CALM_FRAMES, before);
   await closeBoxes(page);
-  await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), ${STOP})`);
+  await page.eval(`(window.__strike(${inside.strike * STRIKE_FULL}), 1)`);
+  const cost = await page.eval<NonNullable<Facts['cost']>>(COST);
+  console.log(`${s.name}: ${cost.draws} draws, ${cost.binds} binds a frame, ${cost.fbos} framebuffers and ${cost.uploads} uploads in ${INSIDE_FRAMES} frames`);
+  await page.eval(STOP);
   try {
-    const facts = await page.eval<Facts>(FACTS);
+    const facts = { ...(await page.eval<Facts>(FACTS)), cost };
     const off = Math.abs(facts.minute - minuteOf(s.hour));
     if (Math.min(off, 1440 - off) > 6) throw new NotTaken(`${s.name} did not take: the hour is minute ${Math.round(facts.minute)}, not ${s.hour}`);
     if (s.sky === 'rain' ? !(facts.rain > 0.6) : facts.rain > 0.01) throw new NotTaken(`${s.name} did not take: the rain is at ${facts.rain}`);
