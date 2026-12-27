@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { RECORDED, type RecordedId, Recordings, type VoiceId, VOICES } from '../../src/audio/recorded';
-import { playStep, recordedStep, renderStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
+import { playStep, recordedStep, STEP_BODIES, STEP_RECORDING, STEP_VOICES, type StepVoice } from '../../src/audio/steps';
 import { PURR } from '../../src/room-sound';
 import { nextOften, nextTake, TakePlayer, type TakeSet, WAIT_MS } from '../../src/audio/takes';
 
