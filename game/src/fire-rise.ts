@@ -67,5 +67,6 @@ export function flameGrown(rise: FireRise | undefined): number {
 
 /** The same for the camp-fire loop's flame, over its `fit`: the two together are `loop`, so a fit still growing never takes height off the flame. */
 export function loopGrown(rise: FireRise | undefined): number {
-  return rise?.stage && rise.shown.loop > 0 ? Math.max(1 / 12, rise.shown.loop / rise.shown.fit) : 1;
+  // by the target, not by what is shown: a fire just lit shows 0 and its flame must start small, not whole
+  return rise?.stage && FIRE_STAGE_LOOK[rise.stage].loop > 0 ? Math.max(1 / 12, rise.shown.loop / rise.shown.fit) : 1;
 }

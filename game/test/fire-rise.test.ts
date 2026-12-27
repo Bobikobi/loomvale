@@ -96,7 +96,7 @@ describe('the rise of a fire stage', () => {
     const rise = newFireRise();
     setFireStage(rise, 'out', 0, true);
     setFireStage(rise, 'full', 0);
-    expect([rise.shown.fit, flameGrown(rise)]).toEqual([1, 1 / 12]);
+    expect([rise.shown.fit, flameGrown(rise), loopGrown(rise)]).toEqual([1, 1 / 12, 1 / 12]);
     setFireStage(rise, 'low', 0, true);
     setFireStage(rise, 'steady', 0);
     expect(flameGrown(rise)).toBeCloseTo(0.62 / 0.88);
