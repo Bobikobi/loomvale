@@ -1,9 +1,9 @@
 {
   "generated_by": "pnpm valley:inventory",
-  "summary": "739 rows (711 with art, 28 n/a): 1 16px, 305 rich, 301 drawn clip, 104 code-drawn, 0 missing",
+  "summary": "738 rows (710 with art, 28 n/a): 1 16px, 304 rich, 301 drawn clip, 104 code-drawn, 0 missing",
   "counts": {
     "16px": 1,
-    "rich": 305,
+    "rich": 304,
     "drawn clip": 301,
     "code-drawn": 104,
     "missing": 0,
@@ -116,7 +116,7 @@
     },
     "prop": {
       "16px": 0,
-      "rich": 59,
+      "rich": 58,
       "drawn clip": 3,
       "code-drawn": 0,
       "missing": 0,
@@ -6530,16 +6530,6 @@
       "sheet": "content/kit/core/props/hazard_pit.png"
     },
     {
-      "id": "core/ember-camp",
-      "kind": "prop",
-      "where": "18,20",
-      "state": "rich",
-      "frames": null,
-      "note": "core/base-kit:props/campfire_unlit",
-      "source": "content/core/map.json",
-      "sheet": "content/kit/core/props/campfire_unlit.png"
-    },
-    {
       "id": "core/founder",
       "kind": "prop",
       "where": "19,11",
@@ -7315,7 +7305,7 @@
       "where": "-",
       "state": "n/a",
       "frames": null,
-      "note": "shape and sound: plop",
+      "note": "shape and sound: fishrise",
       "source": "game/src/cues.ts",
       "sheet": null
     },

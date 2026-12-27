@@ -107,15 +107,17 @@ export function listen(samples: Float32Array, rate: number): Heard {
 export const BARS = {
   /** a noise that goes on this long (s) without falling, is this much noise, and moves less than this */
   steady: 1.2, noise: 0.5, life: 2.5,
+  /** a real rain is noise that moves less than anything else let in: the owner's three (26.12) read 2.1 to 2.7 without their fades, and the rain and river made by code 1.6 at most */
+  rainLife: 1.8,
   /** this share of the energy in 2 to 5 kHz, in a sound this loud that is at least this much noise (a bird's clean note lives there too, and is not harsh) */
   harsh: 0.5, harshFrom: -45, harshNoise: 0.3,
 } as const;
 
 export type Verdict = 'GOOD' | 'HARSH' | 'NOISE';
 
-export function verdict(h: Heard): { mark: Verdict; why: string } {
+export function verdict(h: Heard, life: number = BARS.life): { mark: Verdict; why: string } {
   if (h.hums.length > 0) return { mark: 'NOISE', why: `hums at ${h.hums.slice(0, 3).join(', ')} Hz` };
-  if (h.steady >= BARS.steady && h.noise >= BARS.noise && h.life < BARS.life) return { mark: 'NOISE', why: `still noise for ${h.steady.toFixed(1)} s` };
+  if (h.steady >= BARS.steady && h.noise >= BARS.noise && h.life < life) return { mark: 'NOISE', why: `still noise for ${h.steady.toFixed(1)} s` };
   if (h.harsh >= BARS.harsh && h.loud >= BARS.harshFrom && h.noise >= BARS.harshNoise) return { mark: 'HARSH', why: `${Math.round(h.harsh * 100)}% in 2-5 kHz` };
   return { mark: 'GOOD', why: '' };
 }

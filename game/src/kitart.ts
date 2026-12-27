@@ -89,6 +89,17 @@ export function feetBelow(spr: Art): number {
   return rows === 0 ? 0 : (rows * spr.displayHeight) / spr.frame.cutHeight / bodyOf(spr.texture.key);
 }
 
+/**
+ * How tall a sheet draws its standing figure, in world units at the size a sprite shows it with no effect on it (a squash or a stretch does not count): from the drawn sole's row to the highest row. 0 for a sheet
+ * that names no ground point: `feetBelow` has not read its pixels, and this reads none for it.
+ */
+export function standingTall(ref: string, tex: Phaser.Textures.Texture): number {
+  const info = app.bundle?.sprites[ref] as ClipSprite | undefined;
+  if (!info?.stride?.anchor && !info?.clip?.anchor) return 0;
+  const { top, bottom } = standingRows(tex);
+  return top < 0 || bottom <= top ? 0 : (bottom - top) * baseScale(ref);
+}
+
 /** `feetBelow` of a sheet that is not on a sprite now, at the size a sprite shows it with no effect on it: where a walking figure will stand. */
 export function feetBelowSheet(ref: string, tex: Phaser.Textures.Texture): number {
   return (feetRowsOf(ref, tex) * baseScale(ref)) / bodyOf(ref);
