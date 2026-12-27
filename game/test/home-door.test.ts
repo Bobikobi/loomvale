@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { type Bundle, type State, makeWalkable, newState, npcTile, step } from '@game/kernel';
-import { doorOpensFor, doorTileOf, doorsOf } from '../src/room-doors';
+import { doorOpensFor, doorTileOf, doorsOf, DOOR_NEAR, nearDoor } from '../src/room-doors';
 import { loadBundle } from '../../tools/test/helpers/world';
 
 let b: Bundle;
@@ -38,6 +38,16 @@ describe("Maru's door", () => {
     expect([...doors.entries()].sort()).toEqual([['13,6', 'core/elder'], ['18,6', 'core/trader']]);
     expect(doorTileOf(b, 'core/elder', (id) => npcTile(b, id))).toEqual([13, 6]);
     expect(doorTileOf(b, 'core/trader', (id) => npcTile(b, id))).toEqual([18, 6]);
+  });
+
+  test('is near within some tiles of either door, so the boards behind it are asked for on the way', () => {
+    const doors = doorsOf(b, (id) => npcTile(b, id));
+    const tiles = [...doors.keys()].map((at) => at.split(',').map(Number) as [number, number]);
+    const [west, east] = tiles.sort((one, other) => one[0] - other[0]) as [[number, number], [number, number]];
+    expect(nearDoor(doors.keys(), west[0], west[1] + DOOR_NEAR)).toBe(true);
+    expect(nearDoor(doors.keys(), east[0] + DOOR_NEAR, east[1])).toBe(true);
+    expect(nearDoor(doors.keys(), west[0], west[1] + DOOR_NEAR + 1)).toBe(false);
+    expect(nearDoor(doors.keys(), east[0] + DOOR_NEAR + 1, east[1])).toBe(false);
   });
 
   test("opens with the key and not without, while Pell's door is always open", () => {

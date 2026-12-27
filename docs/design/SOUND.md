@@ -80,7 +80,7 @@ Merged into one:
 - **A batch speaks once.** A batch with a jingle plays that jingle alone (level, then found, then quest); a batch without one plays at most two small cues, in the order journal, coin, task, perfect, pickup. Every toast still shows.
 - **The journal gets its own sound, and it is short.** A first-of-kind item plays a new short `journal` effect (the pickup's three notes with a page tick, 0.2 s, -17 dBFS) in place of the pickup, not the found jingle. The found jingle stays for a rare dig, a recipe scrap and a riddle solved: 18 in this run becomes 1.
 - **One coin per gold.** The coin of the toast and the coin of the purse landing are one sound: the landing's, when coins fly.
-- **One sound per blow.** A blow past the middle plays the crack in place of the thud or strike, not both.
+- **One sound per blow.** On stone, a blow past the middle plays the crack in place of the strike, not both. On wood every blow is the axe (26.12).
 
 Stopped where the cause repeats inside a second:
 - **`wings` once in 1.5 s.** The flocks of one step are still drawn; they share one sound.
@@ -113,6 +113,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | axe, pick, hammer | 4 | 24 | iron on wood or stone |
 | a wolf's growl and snarl | 4 | 24 | a warning, kept as was |
 | the camp's fire, the town's | 2 | 14 | logs, a camp around it |
+| a large stone into water | 2 | 14 | a heavy stone into water |
 | frogs | 2 | 13 | small but shrill, many |
 | a wolf's bite | 2 | 12 | jaws snapping shut, sharp |
 | birds lifting | 2 | 12 | three birds at once |
@@ -122,9 +123,10 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | a trowel | 1.5 | 8 | a trowel in earth |
 | a house door | 1.5 | 8 | a latch, one click |
 | the ruin's whisper | 1.5 | 8 | a secret, found close |
-| a fish rising | 1.5 | 7 | one plop in water |
+| a fish rising, a small stone into water | 1.5 | 7 | one plop in water |
 | the shop sign | 1.5 | 6 | a board on its hook |
 | a stone fire bowl | 1 | 5 | a flame, no logs |
+| the float of a line | 1 | 5 | a cork on the water |
 | steps, plucking, the bag | 1 | 5 | steps, cloth, a stem |
 
 - **Level**: whole up to the first number, then half for each doubling of the distance (6 dB), and over the last third it also fades to nothing, so no sound is cut off as she walks away.
@@ -136,7 +138,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 `game/test/audio/distance.test.ts` holds it: an effect without a row does not compile, nearer is never quieter, past its end a sound is silent, and the loud carry further than the soft. The howl's end is also `howl_tiles` in the params, and a test keeps the two equal.
 
-**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`thud`, `strike`, `dig`, `crack`) has the rows the player's own has: a chop nearby is heard, one 24 tiles away is not. No call passes `other` yet; it waits for the server to send other players' beats.
+**Whose cause it is.** `owner` is `self` (the default), `world` (a wolf, a ruin, birds) or `other` (another player). Another player's own cues are silent by rule whatever the distance: `coin`, `pickup`, `journal`, `ui`, `back`, `perfect`, `good`, `miss`, `click`, `safe` and `bag`, the sounds of a purse, a bag, a page or a press. Their work in the world (`axe`, `shovel`, `thud`, `strike`, `dig`, `crack`) has the rows the player's own has: a chop nearby is heard, one 24 tiles away is not. No call passes `other` yet; it waits for the server to send other players' beats.
 
 **Today's cases.** The wolf's growl when it sees the player is placed at the wolf (`hazardHeard`, in both doors), its snarl, bite and landing where it stands, the whisper at its ruin tile, the birds and the fish at theirs. The far bell rings 42 tiles off. The player's own axe and pick are placed too, and stand within the near range. No NPC makes a blow sound today; when one does, its call passes `owner: 'world'` and its place, and the table does the rest.
 
@@ -161,7 +163,11 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 
 **Thunder is a recording** (26.12, `game/src/audio/thunder.ts`, both doors). `THUNDER_TAKES` is the table of takes, one row a file, with how often each reach draws it. One strike in fourteen is a nearest one, 50 to 150 m off; up to 700 m is close, up to 1400 m near, and beyond that far. The tearing take is the nearest strike's usual thunder and no other's. No take comes again within the next three strikes, and each playing has its own side, level and highs by distance, pace (12% either way) and length of roll. The blow comes after the flash by the distance over the speed of sound, as before; the tearing take crackles for 1.3 s before its blow, so the nearest strike is led up to: two faint flickers with the crackle, then the bright flash and the blow almost together. The flickers count in the limit on flashes a second, and a player who asks for less motion has the sound alone. The files are asked for when a storm is charged, and until they have come a strike is silent. Inside a house it is the same thunder through the walls. A near blow stands over the rain: up to 150 m it is 6 dB louder and the rain gives way by 9 dB within a tenth of a second and comes back over two to three seconds (`BLOW_TOP`, `RAIN_UNDER`), less and less out to 800 m, and nothing beyond. A take that may be a nearest strike's stands 10 dB over very heavy rain and 6 over its peaks, and its own peak stays under full level at full volume: measure it in the built game before it gets a `nearest` weight.
 
-**A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
+**A burning fire is a recording** (26.12, `game/src/audio/fire.ts`, both doors). The calm stretch of one real fire (`game/public/sounds/fire.mp3`, CC0) loops while a fire is within hearing, and every 6 to 25 seconds a single snap of the same fire falls over it, at a level and a side of its own. The nearest burning fire and the camp's are one voice, at the louder of the two; a room's hearth is another, without the recording's rumble under 180 Hz, and without its highs behind iron. The file is fetched after a fire was heard for 8 seconds; until it has come, and when it does not, a fire is silent.
+
+**What falls into water is a recording** (26.12, `game/src/audio/plops.ts`). A small stone that sinks has four takes, a large one five, with the low thump of its weight, a fish that rises three and a fish drawn out two; the float of a line comes down as the smallest stone, quieter. No kind plays one take twice in a row. A stone that sinks has no footstep under it; on ground it keeps it. The file (`game/public/sounds/plops.mp3`) is asked for at the first throw or cast, or by the first of them to sound; until it has come the plop made by code stands in. A boat keeps that one.
+
+**Steps and the blows of the work are recordings** (26.12, `game/src/audio/recorded.ts`, played by `takes.ts`): five grounds, the axe, a breaking branch, a falling tree and the shovel, three to ten takes each and never one twice in a row. A file is asked for when its kind is first near the player: a ground at the first step on it, a room's boards within 8 tiles of its door, the axe and the tree (or the branch) when a felling begins, the shovel when a dig begins. Until it has come a blow is the sound made by code, and a step is silent. A step is heard when the drawn walk sets a foot down, twice in one round of its poses. Every blow on a tree is the axe. A tree breaks and creaks as it goes over and hits the ground, boughs and all, on the frame it lands; a lying log, which never grew up from a sapling (its resource has no `growth`), only cracks and drops. A step in water, a log's drop and the splitting stone are still made by code.
 
 ### 1.5 The moments that had none (22.12)
 
@@ -171,7 +177,7 @@ Built in `feat/sound-effects-cut` (30.10) as section 1.3 wrote it, with one addi
 | One of those windows closes | `back` | gain 0.3 |
 | A house door, in and out | `latch` (new, 0.12 s) in place of `step` | peak -18.1 dBFS at the voice |
 | A blow of a build or a mend, on the beat of the felling | `hammer` | gain 0.7: a blow is quieter than the work's end |
-| The float goes under | `tug`, then the catch's `plop` | whole |
+| The float goes under | `tug`, then the catch's `fishout` | whole |
 | The bag becomes full, or something finds no room in it | `bag` (new, 0.34 s, two strokes of cloth) in place of `back`; once per filling, never at a step | open until the owner has heard it |
 | A sneaking step | the ground's own step | 0.2 of the walking step, open until the owner has heard it |
 | A step in water | `water` in `audio/steps.ts` | quieter than the same body's step on grass |
@@ -182,13 +188,13 @@ A volume slider stands beside the Sound switch, in the settings and in the phone
 
 The owner, 26.12: no harsh noise, like a river or a wind. Two things hold it.
 
-- **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain, its hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26).
+- **Steady sounds wait for a recording.** `game/src/audio/steady-on.ts` has one switch for each sound that goes on without an end and is made by code: the river, the wind, the rain's hiss on a fire, the hush under a fire, the leaves, the bees, a wolf's breath. All are off (DECISIONS 2026-12-26). The rain is a recording now, three of them on one scale (`game/src/audio/rain.ts`).
 - **Every sound is measured** in `game/test/audio/sounds.test.ts`: the game's own code is rendered without a browser and `ear.ts` marks it GOOD, HARSH or NOISE. A sound that fails is refused, or stands by name with its reason in `OWED`, a list that only gets shorter. A new effect, step, call, jingle, thunder or place bed is measured by itself, and a new file that starts a sound turns the test red; a new kind of sound inside a file already there is added to the list by hand.
 
 | Mark | When | Where the bar comes from |
 |---|---|---|
 | NOISE | a steady line 12 dB over its neighbours for 3 s | the hums taken out on 26.12: 55 Hz at night, 43 Hz by the ruins |
-| NOISE | 1.2 s or more without a fall of 12 dB, noise 0.5 or more, and octaves that move less than 2.5 times what still noise moves by chance | the game's own: wind 1.1, rain 1.0, river 1.6, leaves 2.1, hush 2.2 against 12 and more for its thunder |
+| NOISE | 1.2 s or more without a fall of 12 dB, noise 0.5 or more, and octaves that move less than 2.5 times what still noise moves by chance (1.8 for the recorded rain alone) | the game's own: wind 1.1, rain 1.0, river 1.6, leaves 2.1, hush 2.2 against 12 and more for its thunder |
 | HARSH | half the energy or more in 2 to 5 kHz, noise 0.3 or more, over -45 dB | 26 recordings of a real fire: 0 to 34% there |
 
 The numbers refuse what is known to be bad. They do not say that a sound is pleasant: two fire recordings that passed by number were heard as wind, because the low end under 200 Hz swelled. A recording is also listened to, and the owner's ear decides. The bars for steps, cloth, water and calls still rest on the game's own sounds, and move when real recordings of those are measured.
