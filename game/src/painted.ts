@@ -1126,7 +1126,8 @@ export class PaintedMount {
   private blow(): void {
     const table = this.lit?.wind ?? DEFAULT_WIND;
     blowInto(this.wind, table, this.push ?? 1);
-    blowInto(this.gustWind, table, 1);
+    // it lulls with the live wind while that changes side, so the front turns where the gust is nothing here too
+    blowInto(this.gustWind, table, Math.min(1, Math.abs(this.push ?? 1)));
     if (this.wind.way !== undefined) this.gustWind.way = this.wind.way;
   }
   get windNow(): Wind {

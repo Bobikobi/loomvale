@@ -140,6 +140,20 @@ describe('the live wind: the table\'s, blown by the air\'s push', () => {
     }
   });
 
+  test('the gust the sound and the glints read lulls with it, so it does not jump where the front turns either', () => {
+    const gust = (push: number): Wind => {
+      const w: Wind = { ...DEFAULT_WIND };
+      blowInto(w, DEFAULT_WIND, Math.min(1, Math.abs(push)));
+      w.way = at(push).way!;
+      return w;
+    };
+    for (let push = 0.05; push > -0.05; push -= 0.001) {
+      for (const [x, y] of [[0, 0], [3000, 2500]] as const) expect(Math.abs(leanSignal({ fx: x, fy: y }, 7, gust(push)) - leanSignal({ fx: x, fy: y }, 7, gust(push - 0.001)))).toBeLessThan(0.003);
+    }
+    expect(gust(1)).toEqual({ ...DEFAULT_WIND, way: 1 });
+    expect(gust(-2.5).k).toBe(1);
+  });
+
   test('the live wind follows a jump of the air at its own rate and ends on it exactly', () => {
     let now = 1;
     let ms = 0;
