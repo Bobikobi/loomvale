@@ -44,9 +44,7 @@ const OY = O + PAINTED_TOP_ROWS; // and the rows on top of the map that wait for
 const bodyTiles = new Set([...bodyGround.tiles, ...bodyGround.cut].map(([x, y]) => `${x},${y}`));
 /** opened in the map after the painting's cells were written: the ground before the town's notice board, and the way from there past the fire bowl to the square */
 const openedSince = new Set(['14,7', '17,7']);
-/** the water tiles whose drawn sand lies below the west meadow's bank: her body walks them to the drawn shore (body-ground.ts), and without them the bank's upper line has a dead end this ground alone makes */
-const sandBelowBank = new Set(['8,6', '8,7']);
-const open: Open = (x, y) => openedSince.has(`${x},${y}`) || walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`) || sandBelowBank.has(`${x},${y}`);
+const open: Open = (x, y) => openedSince.has(`${x},${y}`) || walkableCell(scene.cells[y - OY]?.[x - O]) || bodyTiles.has(`${x},${y}`);
 const without = trunkDiscsOf(scene.feet, O, OY);
 const withLines = trunkDiscsOf([...scene.feet, ...blockFeet(blocks)], O, OY);
 /** the land once every place a line waits for is restored: those lines gone, and the restored slots' tiles open, as the kernel opens them */
