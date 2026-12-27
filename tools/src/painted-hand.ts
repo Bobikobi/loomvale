@@ -53,7 +53,6 @@ export const WAITING: Readonly<Record<string, string>> = {
   'core/base-kit:props/log_mossy': 'foreign, milder: a black ring',
   'core/base-kit:props/herb_plant': 'foreign: grey-violet, a dark ring',
   'core/base-kit:props/fallen_branches': 'foreign: jagged black',
-  'core/base-kit:props/campfire_unlit': 'foreign: blue-grey stones; the painting holds a ring of pale ones',
   'core/base-kit:props/crossing_mark': 'nothing of it is seen at noon; not judged by night',
   'core/base-kit:props/hazard_wolf': 'not judged yet',
 };
