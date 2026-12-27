@@ -985,6 +985,7 @@
       "id": "west-bank-low",
       "kind": "terrace wall",
       "height": 24,
+      "r": 5,
       "why": "The west meadow's earth bank below the stair gap, painted into the ground (scene x0-249, y211-391): through the plate's own face feet, which stand too far apart on the slant to hold her once its tiles are walked on from both sides.",
       "pts": [[-8, 386], [15, 385], [31, 389], [47, 391], [53, 371], [59, 349], [73, 339], [91, 343], [103, 313], [121, 307], [137, 307], [151, 269], [175, 245], [197, 235], [213, 239], [225, 223], [249, 211]]
     },
@@ -992,6 +993,7 @@
       "id": "west-bank-high",
       "kind": "terrace wall",
       "height": 24,
+      "r": 5,
       "why": "The same bank above the stair gap, up to the water (scene x313-488, y60-168).",
       "pts": [[313, 168], [321, 163], [345, 151], [361, 143], [371, 121], [385, 121], [403, 117], [422, 104], [446, 92], [462, 70], [488, 60]]
     }
