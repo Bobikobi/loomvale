@@ -96,8 +96,8 @@ describe('by night', () => {
   test('from the north the things leave north to south, from the south the other way, and both take the same time', () => {
     const n = work(game(), four(north));
     const s = work(game(), four(south));
-    expect(n.gone).toEqual([['old-heap'], ['old-heap', 'north'], ['old-heap', 'north', 'middle'], []]);
-    expect(s.gone).toEqual([['south'], ['middle', 'south'], ['north', 'middle', 'south'], []]);
+    expect(n.gone).toEqual([['old-heap'], ['old-heap', 'north'], ['old-heap', 'north', 'west'], []]);
+    expect(s.gone).toEqual([['east'], ['west', 'east'], ['north', 'west', 'east'], []]);
     for (const r of [n, s]) {
       expect(r.state.player.restored).toContain(WAY);
       expect(r.state.player.quarried).toBeUndefined();
@@ -110,7 +110,7 @@ describe('by night', () => {
 
   test('from both sides nothing leaves from behind a thing that still stands', () => {
     const r = work(game(), [north, south, north, south]);
-    expect(r.gone).toEqual([['old-heap'], ['old-heap', 'south'], ['old-heap', 'north', 'south'], []]);
+    expect(r.gone).toEqual([['old-heap'], ['old-heap', 'east'], ['old-heap', 'north', 'east'], []]);
     expect(opened(r.events)).toBe(1);
   });
 

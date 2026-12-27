@@ -177,8 +177,8 @@ describe('a held direction never takes her feet across a line', () => {
   }, 120_000);
 
   /** The fall before the broken arch as it can be taken from the south, a part at a time (the tiles under it open, the old heap north of it standing). */
-  const FALL = ['ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north'];
-  test.each<[number, string]>([[0, 'all three stand'], [1, 'the south part is gone'], [2, 'the south and the middle part are gone']])('the fall with %i parts taken: %s', (gone, _what) => {
+  const FALL = ['ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north'];
+  test.each<[number, string]>([[0, 'all three stand'], [1, 'the east part is gone'], [2, 'the east and the west part are gone']])('the fall with %i parts taken: %s', (gone, _what) => {
     const land = landOf(blocks.lines.filter((l) => !FALL.slice(0, gone).includes(l.id)));
     const met = FALL.slice(gone).map((id) => ({ id, ...held(blocks.lines.find((l) => l.id === id)!, openedTiles, land) }));
     expect(met.flatMap((m) => m.crossed.map((c) => `${m.id}: ${c}`))).toEqual([]);
@@ -886,13 +886,13 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
     // broken out of a way still shut, each thing goes alone, its drawing and its line
-    for (const [stage, line] of [['old-heap', 'ruin-heap-nw'], ['north', 'ruin-arch-fall-north'], ['middle', 'ruin-arch-fall-middle'], ['south', 'ruin-arch-fall-south']] as const) {
+    for (const [stage, line] of [['old-heap', 'ruin-heap-nw'], ['north', 'ruin-arch-fall-north'], ['west', 'ruin-arch-fall-west'], ['east', 'ruin-arch-fall-east']] as const) {
       const gone = [`${ARCH}#${stage}`];
       expect(clearedPieces(blocks, gone)).toEqual(blocks.lines.find((l) => l.id === line)!.pieces);
       expect(blocks.lines.filter((l) => !standingBlocks(blocks, gone)!.lines.includes(l)).map((l) => l.id)).toEqual([line]);
     }
-    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-south', 'arch-fall-middle', 'arch-fall-north']);
+    expect(clearedPieces(blocks, [ARCH])).toEqual(['e7115ae5842c', 'arch-fall-east', 'arch-fall-seam', 'arch-loose-corner', 'arch-fall-west', 'arch-fall-north', 'arch-loose-head', 'arch-loose-west', 'arch-loose-east']);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
-    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-south', 'ruin-arch-fall-middle', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
+    expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-arch-fall-east', 'ruin-arch-fall-west', 'ruin-arch-fall-north', 'ruin-ring-pocket']);
   });
 });

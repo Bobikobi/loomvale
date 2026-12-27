@@ -13,16 +13,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 
-import { type Bundle, clearedKeys, makeWalkable, newState, step } from '@game/kernel';
+import { type Bundle, makeWalkable, newState, step } from '@game/kernel';
 import { beforeAll, expect, test } from 'vitest';
 
 import { CONTENT_DIR } from '../../tools/src/load';
 import { readPng } from '../../tools/src/pngcache';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { type Foot, footOf, kitFeetOf } from '../src/kit-feet';
-import { type BlockLine, type BlocksFile, chainOf, clearedPieces, landDiscs, standingBlocks } from '../src/painted-blocks';
+import { type BlockLine, type BlocksFile, chainOf, landDiscs, standingBlocks } from '../src/painted-blocks';
 import { LIGHT_STEP_MS } from '../src/route-run';
-import { BODY_BOX, FOOT_DRAWN, type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
+import { BODY_BOX, type Disc, type Open, Walker, boxFree, canEnter } from '../src/walking';
 import { PAINTED_TOP_ROWS } from '../src/map-shift';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,7 +40,6 @@ const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as {
 
 const FAR = 8;
 const SOLES = 12;
-const WAY = 'core/arch-way';
 /** Not measured: the thing is painted into the ground picture, whole or in part. */
 const PAINTED_IN: readonly string[] = [
   'scarecrow-ring', 'well-fence', 'well-ring', 'hut-rail', 'ring-barrel', 'hut-table',
@@ -79,20 +78,17 @@ const WALL_TOP_FEET = 261;
 /** 1 where a cut thing is drawn; crowns and bushes are no reason for a line to stop anybody */
 const drawn = new Uint8Array(scene.width * scene.height);
 const sheets = scene.tiles.units.map((u) => ({ wide: u.layers.find((l) => l.name === 'objects')!.w, alpha: inflateSync(readFileSync(join(LAND, u.alpha))) }));
-const walls = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-walls-alpha.json'), 'utf8')) as { runs: [x: number, y: number, n: number][] };
-const layPieces = (on: Uint8Array, stands: (i: number) => boolean = () => true): void => {
- scene.objects.forEach((o, i) => {
-  if (/^(oak|pine|bush)$/.test(o.kind) || !stands(i)) return;
+scene.objects.forEach((o, i) => {
+  if (/^(oak|pine|bush)$/.test(o.kind)) return;
   const [unit, sx, sy] = scene.tiles.pieces[i]!;
   const { wide, alpha } = sheets[unit]!;
   for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
     const [px, py] = [o.x0 + x, o.y0 + y];
-    if (px >= 0 && py >= 0 && px < scene.width && py < scene.height && alpha[(sy + y) * wide + sx + x]! > 127) on[py * scene.width + px] = 1;
+    if (px >= 0 && py >= 0 && px < scene.width && py < scene.height && alpha[(sy + y) * wide + sx + x]! > 127) drawn[py * scene.width + px] = 1;
   }
- });
- for (const [x, y, n] of walls.runs) on.fill(1, y * scene.width + x, y * scene.width + x + n);
-};
-layPieces(drawn);
+});
+const walls = JSON.parse(readFileSync(join(GAME, 'test', 'fixtures', 'valley-walls-alpha.json'), 'utf8')) as { runs: [x: number, y: number, n: number][] };
+for (const [x, y, n] of walls.runs) drawn.fill(1, y * scene.width + x, y * scene.width + x + n);
 /** the plate's own things alone, for the heaps as they were */
 const plate = drawn.slice();
 // the land's own stones laid again beside its trees (painted-woods.ts)
@@ -108,14 +104,6 @@ for (const s of woods.stones) lay(s, drawn);
 const stays = plate.slice();
 const going = new Set(lines.filter((l) => l.until).flatMap((l) => l.pieces ?? []));
 for (const s of woods.stones) if (!going.has(s.id)) lay(s, stays);
-/** what is drawn once these pieces and stones have gone */
-const drawnWithout = (left: ReadonlySet<string>): Uint8Array => {
-  const on = new Uint8Array(scene.width * scene.height);
-  const { pieces } = painted<{ pieces: Record<string, string> }>('pieces');
-  layPieces(on, (i) => !left.has(pieces[i]!));
-  for (const s of woods.stones) if (!left.has(s.id)) lay(s, on);
-  return on;
-};
 const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
   for (let py = Math.floor(y - FAR); py <= y + SOLES + FAR; py++) for (let px = Math.floor(x - FAR); px <= x + FAR; px++) {
     if (px < 0 || py < 0 || px >= scene.width || py >= scene.height || !on[py * scene.width + px]) continue;
@@ -260,67 +248,3 @@ test('up-left held from the grass below the column goes on past the shut corner 
   expect(w.x, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1550);
   expect(w.y, `it stands at ${Math.round(w.x)},${Math.round(w.y)}`).toBeLessThan(1190);
 });
-
-/**
- * The way under the broken arch while it is quarried (`restore.work`), measured as the shut tiles above are, in each of its half-way states and from both sides: how far the drawing nearest to
- * her lies from where a shut tile stops her, art px. `down`: how far under the body's point her feet are drawn.
- */
-function stopsOnTheWay(gone: [number, number], from: readonly [number, number], down: number): Record<string, { px: number; at: string }> {
-  const b: Bundle = loadBundle();
-  const started = step(b, newState(b, 6), { t: 'start', starter: 'core/forager', name: 'Tess' }, 0);
-  if (!started.ok) throw new Error(started.error);
-  const player = { ...started.state.player, restored: ['core/old-bridge'], quarried: { [WAY]: gone } };
-  const state = { ...started.state, player };
-  const keys = clearedKeys(b.restores, player);
-  const walkable = makeWalkable(b, true);
-  const open: Open = (x, y, f) => canEnter(b, walkable, new Map(), { tick: 0, pos: [23, 16], state }, x, y, f, true);
-  const standing = standingBlocks(blocks, keys)!;
-  const trees = painted<{ trees: { x: number; y: number; r: number }[] }>('woods').trees.map((t): [number, number, number] => [t.x, t.y - 1, t.r]);
-  const discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standing, [scene, () => scene.feet], [trees, () => trees]).filter((d) => d.x > 1200 && d.x < 1800 && d.y > 550 && d.y < 1350);
-  // what is drawn now: the cut pieces and the stones without what has gone
-  const left = new Set(clearedPieces(blocks, keys));
-  const now = drawnWithout(left);
-  const others = [...scene.feet, ...trees, ...standing.lines.filter((l) => PAINTED_IN.includes(l.id)).flatMap(chainOf).map(([x, y]): [number, number, number] => [x, y, 0])].filter(([x, y]) => x > 1200 && x < 1750 && y > 250 && y < 950);
-  const far = (x: number, y: number): number => {
-    let best = Math.min(99, ...others.map(([fx, fy, r]) => Math.hypot(fx - x, fy - Math.min(Math.max(fy, y), y + SOLES)) - r));
-    for (let py = Math.floor(y - best); py <= y + SOLES + best; py++) for (let px = Math.floor(x - best); px <= x + best; px++) {
-      if (now[py * scene.width + px]) best = Math.min(best, Math.hypot(px - x, py - Math.min(Math.max(py, y), y + SOLES)));
-    }
-    return best;
-  };
-  const STEP = 4;
-  const seen = new Set<string>();
-  const queue: [number, number][] = [];
-  const visit = (x: number, y: number): void => {
-    if (x < 21 * 64 || x > 26 * 64 || y < 11 * 64 || y > 18 * 64 || seen.has(`${x},${y}`) || !boxFree(x, y, open, discs)) return;
-    seen.add(`${x},${y}`);
-    queue.push([x, y]);
-  };
-  visit(from[0], from[1]);
-  expect(queue.length, 'the start stands free').toBe(1);
-  const out: Record<string, { px: number; at: string }> = {};
-  for (let q = queue.pop(); q; q = queue.pop()) {
-    const [x, y] = q;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const [nx, ny] = [x + dx * STEP, y + dy * STEP];
-      visit(nx, ny);
-      if (boxFree(nx, ny, open, [])) continue;
-      const span = (at: number, half: number): number[] => [...new Set([Math.floor((at - half + 0.01) / 64), Math.floor((at + half - 0.01) / 64)])];
-      for (const tx of span(nx, BODY_BOX.w / 2)) for (const ty of span(ny, BODY_BOX.h / 2)) {
-        if (walkable(tx, ty, player) || tx < 22 || tx > 24 || ty < 13 || ty > 15) continue;
-        const within = (at: number, t: number): number => Math.min(Math.max(at, t * 64 + 2), t * 64 + 62);
-        const cx = (dx ? x + dx * (BODY_BOX.w / 2 + 2) : within(x, tx)) - 64;
-        const cy = (dy ? y + dy * (BODY_BOX.h / 2 + 2) : within(y, ty)) - 64 * (1 + PAINTED_TOP_ROWS) + down;
-        const px = Math.round(far(cx, cy) * 10) / 10;
-        const id = `${tx},${ty}`;
-        if (px > (out[id]?.px ?? -1)) out[id] = { px, at: `${Math.round(cx)},${Math.round(cy)}` };
-      }
-    }
-  }
-  return out;
-}
-test('MEASURE', () => {
-  for (const [side, from] of [['north', [1504, 736]], ['south', [1568, 1120]]] as const) for (let a = 0; a < 4; a++) for (let z = 0; a + z < 4; z++) for (const down of [0, FOOT_DRAWN]) {
-    console.log(`MEASURE ${side} gone ${a}/${z} down ${down} ${JSON.stringify(stopsOnTheWay([a, z], from, down))}`);
-  }
-}, 240_000);
