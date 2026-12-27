@@ -26,7 +26,8 @@ Large stones: "splash 4.wav", "splash 2.wav" and "splash 3.wav" by sforsman,
 https://freesound.org/people/sforsman/sounds/384199/ , 384201/ and 384200/ - CC BY 3.0,
   each with a low layer laid under it from "deepsoundrocksubmergeRSF.wav" by bsumusictech, https://freesound.org/people/bsumusictech/sounds/83740/ - CC0 1.0;
   "Splash.wav" by Kayyy, https://freesound.org/people/Kayyy/sounds/61015/ - CC BY 3.0;
-  "Big Splash.wav" by darcydunes, https://freesound.org/people/darcydunes/sounds/273834/ - CC BY 3.0
+  "Big Splash.wav" by darcydunes, https://freesound.org/people/darcydunes/sounds/273834/ - CC BY 3.0;
+  the level of all five takes is set, and their tallest spikes are held lower
 A fish that rises: "Splash_001.wav", "Splash_006.wav" and "Small_Slap_001.wav" by jamesabels,
 https://freesound.org/people/jamesabels/sounds/166969/ , 166981/ and 166963/ - CC0 1.0
 A fish drawn out: "coming out of water- woosh" and "water splash- small" by morganveilleux,
