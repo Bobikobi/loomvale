@@ -2542,7 +2542,7 @@ export class WorldScene extends Phaser.Scene {
       her.suns = (x, y) => (this.pool ? sunsAt(herSuns(x, y, this.pool.lastLights, this.night), this.pool.herShadow ? 1 - this.pool.herShare : 1) : []);
       this.cast.nightTint = (add) => app.painted!.shadowTintOf(add);
       // every other standing thing the night pool lays in the light's own box casts nothing in the plane by night (contact step 3, #1204)
-      this.cast.pooled = (img) => this.pool?.laid.has(img) === true;
+      this.cast.pooled = (img) => this.pool?.laid.has(img) === true || this.townShadeless?.has(img) === true;
       this.cast.pooledShare = (img) => this.pool?.laidShare.get(img) ?? 1;
       // `hold=nopooledalpha` is a measure's lever: the plane's alpha from the shadows it still draws alone, as before the woods' pool (#1342)
       this.cast.pooledAlpha = !app.painted.hold.has('nopooledalpha');
@@ -7081,6 +7081,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private townTinted = false;
+  /**
+   * The large still things of the town the pool gives no light (a house, a stall, the fire's bowl): by night they throw no shadow from a lamp. The plane's shadow takes the lamp's whole light
+   * away at one tint, past the pool's edge too, and lay darker than the night on the ground (a patch by the bowl, a band before a house).
+   */
+  private townShadeless: Set<object> | undefined;
 
   /** The figures of the town (her, its people, its animals) take a part of the lamps' light, by a tint each (town-bodies.ts takenTint): no map, no drawing of its own. */
   private tintTown(lights: readonly PoolLight[], base: readonly number[] | undefined, wild: Beasts): void {
@@ -7103,6 +7108,7 @@ export class WorldScene extends Phaser.Scene {
 
   private poolCastersIn(lights: readonly PoolLight[], wild: Beasts): PoolCaster[] {
     const n = (this.normals ??= new NormalMaps(this.textures, this.b.sprites));
+    (this.townShadeless ??= new Set()).clear();
     const view = this.cameras.main.worldView;
     const bodies: (CasterBody & { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; maps: SheetMaps; b: Phaser.Geom.Rectangle; share: number; small: boolean })[] = [];
     // the painted land's woods: their trees stand in a lamp's pool like the plate's pieces (painted.ts woodsCasters), their maps the sheet's own
@@ -7117,7 +7123,10 @@ export class WorldScene extends Phaser.Scene {
       // asked first: a body of the town costs neither its map (askNormals has asked for it) nor its bounds; only a small still thing stays, filled once and kept
       const own = this.bodyShare(spr, wild);
       const small = own <= 0 && this.kitSmall?.has(spr) === true;
-      if (own <= 0 && !small) continue;
+      if (own <= 0 && !small) {
+        if (!figures.has(spr)) this.townShadeless?.add(spr);
+        continue;
+      }
       const share = small ? 1 : own;
       const maps = trees.has(spr) ? woods!.maps : n.of(spr.texture.key);
       if (!maps) continue;
@@ -7155,7 +7164,11 @@ export class WorldScene extends Phaser.Scene {
     const painted = app.painted;
     if (!painted) return [];
     const pieces = painted.pieceCasters(this.cameras.main.worldView)
-      .filter((p) => this.plateSmall?.has(p.i) === true || this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0);
+      .filter((p) => {
+        if (this.plateSmall?.has(p.i) === true || this.shareAt(p.view.bx + p.view.bw / 2, p.view.footY, true) > 0) return true;
+        this.townShadeless?.add(p.spr);
+        return false;
+      });
     const reached = bodiesInReach(pieces.map((p) => ({ x: p.view.bx, y: p.view.by, w: p.view.bw, h: p.view.bh + p.drop, depth: p.spr.depth, p })), lights, POOL_ART);
     const budget = { left: 2 };
     const out: (PoolCaster & { depth: number })[] = [];

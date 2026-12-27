@@ -89,13 +89,13 @@ function standing(key: string, tx: number, ty: number) {
 }
 
 /** What the scene gives the pool with her at a place, beside fixed bodies in and out of the town; `lever` is today's list (`hold=townbodies`). */
-function gathered(at: readonly [number, number], lever: boolean, wild?: object): PoolCaster[] {
+function gathered(at: readonly [number, number], lever: boolean, wild?: object, shadeless?: Set<unknown>): PoolCaster[] {
   app.painted = { baseMode: true, hold: new Set(lever ? ['townbodies'] : []), woodsCasters: () => undefined, riseOn: () => 0, gaitGround: () => undefined, pieceCasters: () => [] } as never;
   const player = standing('her', ...at);
   const post = standing('post', 18.5, 8.9);
   const world = Object.assign(Object.create(WorldScene.prototype) as { poolCasters(lights: readonly PoolLight[]): PoolCaster[] }, {
     b: bundle, player, wild, people: [], kitSmall: new Set([post]), kitCasters: () => [post, standing('stall', 18.5, 8.9), standing('tent', 14.5, 19.5), standing('arch', 23.5, 13.9)], townCasters: () => [standing('maru', 19.5, 8.5)],
-    plateCasters: () => [], coversOf: () => [], normals: { of: () => maps, has: () => true }, rowsBelow: () => undefined,
+    ...(shadeless ? { townShadeless: shadeless } : {}), plateCasters: () => [], coversOf: () => [], normals: { of: () => maps, has: () => true }, rowsBelow: () => undefined,
     cameras: { main: { worldView: { x: 0, y: 0, width: 656, height: 560, right: 656, bottom: 560 } } },
   });
   // a light on each of them
@@ -220,4 +220,12 @@ test('with no light burning the figures\' tints are taken off once, and nothing 
   world.tintTown([], base, new Set());
   world.tintTown([], base, new Set());
   expect(calls).toEqual(['she on', 'elder on', 'she off', 'elder off']);
+});
+
+test('a large still thing of the town throws no shadow from a lamp; a small one, a figure and what stands outside keep theirs', () => {
+  const none = new Set<unknown>();
+  gathered([18.5, 8.5], false, undefined, none);
+  expect([...none].map((s) => (s as { texture: { key: string } }).texture.key)).toEqual(['stall']);
+  gathered([18.5, 8.5], true, undefined, none);
+  expect(none.size).toBe(0);
 });
