@@ -210,7 +210,7 @@
    "line": "boulder-fall-south"
   },
   {
-   "at": [2335, 1022],
+   "at": [2363, 1036],
    "line": "moor-wall-one"
   },
   {
@@ -230,7 +230,7 @@
    "line": "moor-wall-mid"
   },
   {
-   "at": [2389, 1312],
+   "at": [2382, 1312],
    "line": "moor-wall-south"
   },
   {
@@ -246,7 +246,7 @@
    "line": "hut-walls"
   },
   {
-   "at": [1983, 1148],
+   "at": [1988, 1153],
    "line": "yard-hut-walls"
   },
   {
@@ -254,7 +254,7 @@
    "line": "yard-rock-back"
   },
   {
-   "at": [119, 1034],
+   "at": [128, 1034],
    "line": "west-hut-walls"
   },
   {
