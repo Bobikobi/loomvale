@@ -993,6 +993,8 @@ export class WorldScene extends Phaser.Scene {
   /** per lit body (her, an animal): what stands within a few tiles of it, listed again as it goes (coversOf) */
   private readonly coverNear = new WeakMap<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, { x: number; y: number; at: number; list: NearRec[] }>();
   private lanternFor: number | undefined;
+  /** whether her lantern was lit in the last frame drawn */
+  private lanternLit = false;
   private readonly lamp = new LampSound();
   /** a measuring lever: her shadow is not cast (what her shadows add to a frame is the difference with and without) */
   herShadowOff = false;
@@ -2260,7 +2262,7 @@ export class WorldScene extends Phaser.Scene {
       const casts = this.fireCasts(spr, built && !ring && this.fireHour(s));
       const rise = this.campRises.get(id);
       if (rise) {
-        this.riseTo(id, rise, built ? 'full' : 'out', s.tick);
+        this.riseTo(id, rise, built ? 'full' : 'out', s);
         this.showCampRise(id, rise);
       }
       if (ring) this.campfireFlame(ring, built, 'full', this.night > 0.15, false);
@@ -2269,7 +2271,7 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, f] of this.fires) {
       const stage = fireStage(this.b, shownOf(s), id, s.tick);
       const l = STAGE_LOOK[stage];
-      this.riseTo(f, f.stageRise, stage, s.tick);
+      this.riseTo(f, f.stageRise, stage, s);
       const full = stage === 'full' || stage === 'steady';
       // by day the kit's own flame shows while the wood is full; at night the shade would hide it, so the drawn tongue
       // carries the flame over the dark at every stage
@@ -2353,8 +2355,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Takes a fire to its stage: a higher one rises, unless the page has just opened on it. With the flame's answers held, or motion off, it all comes at once, as the flame does. */
-  private riseTo(key: Fire | string, rise: FireRise, stage: FireStage, tick: number): void {
-    setFireStage(rise, stage, tick, !this.firesShown || !this.fireAnswers || !RICH.motion);
+  private riseTo(key: Fire | string, rise: FireRise, stage: FireStage, s: GameSession): void {
+    // a fire lit where she stands makes the ground safe, and her lantern goes out in the same frame (text.ts lanternNight)
+    const lanternOut = this.lanternLit && lanternNight(this.b, shownOf(s), s.pos, s.tick) === undefined;
+    setFireStage(rise, stage, s.tick, !this.firesShown || !this.fireAnswers || !RICH.motion, lanternOut);
     if (rise.rising) this.risingFires.add(key);
     else this.risingFires.delete(key);
   }
@@ -7422,6 +7426,7 @@ export class WorldScene extends Phaser.Scene {
     if (painted) this.makePools(painted.hold, minuteOfDay(this.b, s.tick));
     if (!this.lantern && !this.pool) return;
     const lit = !this.falling && this.lanternFor !== undefined && lanternNight(this.b, shownOf(s), s.pos, s.tick) === this.lanternFor;
+    this.lanternLit = lit;
     if (this.falling) this.lamp.reset();
     const turned = this.falling || s.paused ? undefined : this.lamp.turned(lit, performance.now());
     if (turned) sound.sfx(turned);

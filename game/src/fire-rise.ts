@@ -34,17 +34,25 @@ export interface FireRise {
 
 export const newFireRise = (): FireRise => ({ shown: { ...FIRE_STAGE_LOOK.out }, from: { ...FIRE_STAGE_LOOK.out }, stage: undefined, since: 0, rising: false });
 
-/** Takes a fire to `stage`: a higher level rises from what is shown now, a lower one is set at once, and so is every level of a fire `atLoad`. */
-export function setFireStage(rise: FireRise, stage: FireStage, time: number, atLoad = false): void {
+/**
+ * Takes a fire to `stage`: a higher level rises from what is shown now, a lower one is set at once, and so is every level of a fire `atLoad`. A fire lit from cold starts at
+ * the embers' levels, so the ground is never dark under a lit fire; its crackle alone starts from nothing. With `lanternOut` the lantern went out as it was lit, and its light
+ * takes that place at once: only its flame and its crackle grow.
+ */
+export function setFireStage(rise: FireRise, stage: FireStage, time: number, atLoad = false, lanternOut = false): void {
   if (stage === rise.stage && !atLoad) return;
   const to = FIRE_STAGE_LOOK[stage];
   rise.stage = stage;
   rise.since = time;
   rise.rising = false;
-  // a cold hearth shows no loop to grow from: a fire just lit has its logs at their size
-  const cold = rise.shown.size === 0;
+  if (rise.shown.size === 0 && stage !== 'out') {
+    // a cold hearth shows no loop to grow from: a fire just lit has its logs at their size
+    rise.shown.fit = to.fit;
+    for (const key of ['size', 'loop', 'tall'] as const) rise.shown[key] = FIRE_STAGE_LOOK.embers[key];
+    for (const key of ['nightLight', 'glow'] as const) rise.shown[key] = (lanternOut ? to : FIRE_STAGE_LOOK.embers)[key];
+  }
   for (const key of KEYS) {
-    if (atLoad || to[key] <= rise.shown[key] || (cold && key === 'fit')) rise.shown[key] = to[key];
+    if (atLoad || to[key] <= rise.shown[key]) rise.shown[key] = to[key];
     else rise.rising = true;
     rise.from[key] = rise.shown[key];
   }
@@ -69,6 +77,5 @@ export function flameGrown(rise: FireRise | undefined, night = false): number {
 
 /** The same for the camp-fire loop's flame, over its `fit`: the two together are `loop`, so a fit still growing never takes height off the flame. */
 export function loopGrown(rise: FireRise | undefined): number {
-  // by the target, not by what is shown: a fire just lit shows 0 and its flame must start small, not whole
   return rise?.stage && FIRE_STAGE_LOOK[rise.stage].loop > 0 ? Math.max(1 / 12, rise.shown.loop / rise.shown.fit) : 1;
 }

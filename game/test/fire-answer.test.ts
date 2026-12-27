@@ -227,8 +227,9 @@ describe('the scene’s fire response', () => {
     }
   });
 
-  it('shows a fire burning at load at once, and raises one lit afterwards from nothing', () => {
+  it('shows a fire burning at load at once, and raises one lit afterwards from the embers\' light, or lights the ground at once where her lantern goes out', () => {
     const { world, fire, session } = scene();
+    const embers = 0.12 / 0.45;
     expect(fire.stageRise.rising).toBe(false);
     expect(fire.stageRise.shown.lit).toBe(1);
     session.state.player.fires[hearth] = { lit: 0, until: 0 };
@@ -236,10 +237,17 @@ describe('the scene’s fire response', () => {
     expect(fire.stageRise.shown.glow).toBe(0);
     session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
     world.refreshFires(session);
-    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0, 0, 0]);
+    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0.12, 0, embers]);
     world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
     expect(fire.light!.strength).toBe(1);
     expect(world.risingFires.size).toBe(0);
+    // her lantern was lit in the last frame, and the ground is safe now: by day here, which puts it out as well
+    session.state.player.fires[hearth] = { lit: 0, until: 0 };
+    world.refreshFires(session);
+    Object.assign(world, { lanternLit: true, b: { ...world.b, hazards: {}, map: { props: [], slots: [] } } });
+    session.state.player.fires[hearth] = { lit: session.tick, until: session.tick + 1000 };
+    world.refreshFires(session);
+    expect([fire.stageRise.shown.glow, fire.stageRise.shown.lit, fire.light!.strength]).toEqual([0.45, 0, 1]);
   });
 
   it('raises the camp\'s built fire when it is built, and shows one built before the load at once', () => {
@@ -260,9 +268,9 @@ describe('the scene’s fire response', () => {
       }
       camp.add('camp');
       world.refreshFires(session);
-      expect([glow.strength, light.strength]).toEqual([0, 0]);
+      expect([glow.strength, light.strength]).toEqual([0.12 / 0.45, 0.12 / 0.45]);
       world.riseFires(session.tick + FIRE_STAGE_RISE_MS / 2);
-      expect(light.strength).toBeCloseTo(0.5);
+      expect(light.strength).toBeCloseTo((1 + 0.12 / 0.45) / 2);
       world.riseFires(session.tick + FIRE_STAGE_RISE_MS);
       expect([glow.strength, light.strength, world.risingFires.size]).toEqual([1, 1, 0]);
     }
