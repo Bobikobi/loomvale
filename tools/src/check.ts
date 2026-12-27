@@ -1407,10 +1407,6 @@ export function shortHoldProblem(s: { w: number; h: number; frames: number; clip
   return bad.length === 0 ? undefined : `a hold_ms under two frames of the screen is for a sheet of close drawings: ${bad.map((c) => `${c.id} ${JSON.stringify(c.value)} (${String(c.bar)})`).join('; ')}`;
 }
 
-/**
- * V-1: every sprite exists, has the published size, and uses the core palette and its own declared ramps;
- * and it is drawn rich at 64 px per tile unless the core kit still waits to redraw it (DECISIONS.md, 2026-10-23).
- */
 /** The longer side a drawn item must pass: the smallest item of the core at 64 px spans 28, a drawing shrunk by mistake about 10. */
 const SPECK_PX = 20;
 
@@ -1433,6 +1429,10 @@ export function speckProblem(name: string, s: { w: number; h: number; density?: 
   return `the drawing fills only ${w}x${h} pixels of its ${s.w}x${s.h} picture, so in the bag it is a speck. If "pnpm kit:import" shrank a drawing made at its own size, import it again with --blocks=1.`;
 }
 
+/**
+ * V-1: every sprite exists, has the published size, and uses the core palette and its own declared ramps;
+ * and it is drawn rich at 64 px per tile unless the core kit still waits to redraw it (DECISIONS.md, 2026-10-23).
+ */
 export function checkKits(a: Assembled): Issue[] {
   const issues: Issue[] = [];
   let normalsLock: ReturnType<typeof readNormalsLock> | undefined;

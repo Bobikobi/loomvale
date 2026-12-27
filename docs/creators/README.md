@@ -203,7 +203,7 @@ Run `pnpm check`. It passes with the core's reed picture, and a warning says tha
 pnpm kit:import my-whistle.png content/kit/<your-handle>/items/reed-whistle.png 64 64
 ```
 
-A picture you drew at 64x64 needs no enlarging: the importer keeps it pixel for pixel, and takes a plain background off. A larger picture, from an AI tool or enlarged, is brought down to the grid. The importer prints what it took yours for when that was not certain; `--blocks=1` says it is drawn at its own size, `--blocks=8` that it is enlarged and each of its blocks is 8 pixels wide.
+A picture you drew at 64x64 needs no enlarging: the importer keeps it pixel for pixel, and takes a plain background off. A larger picture, from an AI tool or enlarged, is brought down to the grid; put it on a plain white or magenta background, as a dark edge on a clear one can be lost. The importer prints what it took yours for when that was not certain; `--blocks=1` says it is drawn at its own size, `--blocks=8` that it is enlarged and each of its blocks is 8 pixels wide.
 
 Write `content/kit/<your-handle>/kit.json` as in [Your own art](#your-own-art-optional), with the sprite named `items/reed-whistle`, your own `title`, and in `ai_tools` only the AI tools you used (leave the line out if none). Set the item's `sprite` to `<your-handle>/kit:items/reed-whistle`.
 

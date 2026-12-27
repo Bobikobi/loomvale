@@ -310,17 +310,26 @@ describe('a picture already on the grid (a drawing made at its own size was dest
     expect(result.note).toBeUndefined();
   });
 
-  test('enlarged but no bigger than its frame, comes in by its blocks, says so, and --blocks=1 keeps every pixel', () => {
-    const small = PNG.sync.write(enlarge(handDrawing(), 2));
-    const source = { width: 128, height: 128, palette: CORE_PALETTE };
-
-    // 2x2 blocks are under the fitter's smallest: every pixel is kept, which looks the same as what was sent
-    expect(importSprite(small, source).grid).toBe(1);
+  test('no bigger than its frame, is never fitted unless asked: a blocky drawing keeps every pixel and is told the other reading', () => {
     const four = PNG.sync.write(enlarge(originalOnMagenta(), 4));
-    const taken = importSprite(four, { width: 64, height: 64, palette: CORE_PALETTE });
-    expect([taken.grid, taken.logical]).toEqual([4, [12, 12]]);
-    expect(taken.note).toContain('--blocks=1');
-    expect(importSprite(four, { width: 64, height: 64, palette: CORE_PALETTE, blocks: 1 }).logical).toEqual([48, 48]);
+    const source = { width: 64, height: 64, palette: CORE_PALETTE };
+
+    const kept = importSprite(four, source);
+    expect([kept.grid, kept.logical]).toEqual([1, [48, 48]]);
+    expect(kept.note).toContain('--blocks=4');
+    expect(importSprite(four, { ...source, blocks: 4 }).logical).toEqual([12, 12]);
+  });
+
+  test('a pale part of a drawing on white stays, and one erased pixel does not keep the white', () => {
+    const image = new PNG({ width: 64, height: 64 });
+    for (let index = 0; index < 4096; index += 1) image.data.set([255, 255, 255, 255], index * 4);
+    const cream = [225, 220, 200] as const;
+    for (let y = 2; y < 62; y += 1) for (let x = 2; x < 62; x += 1) image.data.set([...cream, 255], (y * 64 + x) * 4);
+    image.data.set([0, 0, 0, 0], 0);
+    const result = importSprite(PNG.sync.write(image), own);
+
+    expect(result.logical).toEqual([60, 60]);
+    expect(decodedPixels(decode(result.png))[0]).toBeNull();
   });
 
   test('a drawing shrunk to a speck is named by the check, the whole drawing is not', () => {
@@ -640,6 +649,7 @@ describe('the kit:import command', () => {
       const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'kit', 'import.ts');
       execFileSync(process.execPath, ['--import', 'tsx', cli, join(dir, 'in.png'), out, '16', '16'], { stdio: 'pipe' });
       expect(PNG.sync.read(readFileSync(out)).width).toBe(16);
+      expect(() => execFileSync(process.execPath, ['--import', 'tsx', cli, join(dir, 'in.png'), out, '16', '16', '--blocks', '8'], { stdio: 'pipe' })).toThrow();
       // the named option may stand anywhere after the picture, and the positions of the others do not move
       execFileSync(process.execPath, ['--import', 'tsx', cli, join(dir, 'in.png'), out, '16', '16', '--blocks=8'], { stdio: 'pipe' });
       expect(PNG.sync.read(readFileSync(out)).width).toBe(16);

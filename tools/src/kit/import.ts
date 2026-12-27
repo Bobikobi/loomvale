@@ -924,14 +924,48 @@ function frameSlice(image: ImageData, mask: Uint8Array, left: number, width: num
 }
 
 /**
- * A drawing made at its own size: every pixel is an art pixel, so nothing is fitted, shrunk or dropped as a speck. A clear
- * background is left as it is; a plain one is taken off.
+ * The mask of a drawing made at its own size. Its outermost ring says what it stands on: mostly clear, and only clear pixels are
+ * background; otherwise the ring's colour is, and it is flooded away from the edges within a block's noise, so a pale part of the
+ * drawing stays. The key colour is no drawing's, so it goes from the openings inside too.
  */
+function ownSizeMask(image: ImageData): Uint8Array {
+  const { width, height, data } = image;
+  const count = width * height;
+  const mask = Uint8Array.from({ length: count }, (_, index) => ((data[index * 4 + 3] ?? 0) >= 128 ? 1 : 0));
+  const ring: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const x = index % width;
+    const y = Math.floor(index / width);
+    if (x === 0 || y === 0 || x === width - 1 || y === height - 1) ring.push(index);
+  }
+  const solid = ring.filter((index) => mask[index] === 1);
+  if (solid.length * 2 < ring.length) return mask;
+  const ground = [0, 1, 2].map((c) => median(solid.map((index) => data[index * 4 + c] ?? 0))) as [number, number, number];
+  const onGround = (index: number): boolean => ground.every((value, c) => Math.abs((data[index * 4 + c] ?? 0) - value) <= BLOCK_NOISE);
+  const [r, g, b] = ground;
+  if (r > 170 && b > 170 && g < Math.min(r, b) * 0.62) {
+    for (let index = 0; index < count; index += 1) if (onGround(index)) mask[index] = 0;
+    return mask;
+  }
+  const queue = ring.filter((index) => mask[index] === 0 || onGround(index));
+  const seen = new Uint8Array(count);
+  for (const index of queue) seen[index] = 1;
+  for (let at = 0; at < queue.length; at += 1) {
+    const index = queue[at] ?? 0;
+    const x = index % width;
+    mask[index] = 0;
+    for (const next of [x > 0 ? index - 1 : -1, x < width - 1 ? index + 1 : -1, index - width, index + width]) {
+      if (next < 0 || next >= count || seen[next] === 1 || !((data[next * 4 + 3] ?? 0) < 128 || onGround(next))) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return mask;
+}
+
+/** A drawing made at its own size: every pixel is an art pixel, so nothing is fitted, shrunk or dropped as a speck. */
 function ownSizeFrames(image: ImageData, frames: number): LogicalSprite[] {
-  const clear = image.data.some((value, index) => index % 4 === 3 && value < 128);
-  const mask = clear
-    ? Uint8Array.from({ length: image.width * image.height }, (_, index) => ((image.data[index * 4 + 3] ?? 0) >= 128 ? 1 : 0))
-    : initialMask(image, borderBackground(image), false);
+  const mask = ownSizeMask(image);
   const width = image.width / frames;
   const sprites = Array.from({ length: frames }, (_, frame) => frameSlice(image, mask, frame * width, width));
   if (sprites.some((sprite) => sprite.cells.every((cell) => cell.a === 0))) throw new Error('No foreground subject found');
@@ -992,10 +1026,11 @@ export function importSprite(source: Buffer, options: ImportOptions): ImportResu
   const settings = validateOptions(options);
   const image = decode(source);
   const palette = options.palette.map(hexToRgb);
-  // A picture no bigger than its frame has nothing to be shrunk: it is read as drawn at its own size unless its blocks are proved.
+  // A picture no bigger than its frame has nothing to be shrunk: only `blocks` says otherwise. A blocky drawing and an enlarged one
+  // look the same, and keeping every pixel loses nothing of either.
   const fits = image.width % settings.frames === 0 && image.width / settings.frames <= settings.width && image.height <= settings.height;
   const proved = settings.blocks === undefined ? provedBlocks(image) : null;
-  const ownSize = fits && (settings.blocks === 1 || (settings.blocks === undefined && proved === null));
+  const ownSize = fits && (settings.blocks ?? 1) === 1;
 
   let grid = 1;
   let logicalSprites: LogicalSprite[];
@@ -1015,7 +1050,7 @@ export function importSprite(source: Buffer, options: ImportOptions): ImportResu
         phaseY: periodicScore(weights.vertical, settings.blocks).phase,
       };
     } else {
-      detected = fits && proved !== null ? proved : detectGrid(labels, image.width, boxes);
+      detected = detectGrid(labels, image.width, boxes);
     }
     grid = detected.grid;
     logicalSprites = boxes.map((box) => resampleLogical(image, cleaned.mask, box, detected.grid, detected.phaseX, detected.phaseY));
@@ -1068,9 +1103,9 @@ export function importSprite(source: Buffer, options: ImportOptions): ImportResu
   let note: string | undefined;
   if (settings.blocks === undefined) {
     if (ownSize) {
-      note = 'Taken as a picture drawn at its own size and kept pixel for pixel; if it is an enlarged one, add --blocks=N, the width of one of its blocks.';
-    } else if (fits) {
-      note = `Taken as an enlarged picture, every ${grid}x${grid} block one colour, so it came in as ${size}; if it is drawn at its own size, add --blocks=1.`;
+      const kept = scale < 1 ? 'then shrunk to fit its frame' : 'kept pixel for pixel';
+      const other = proved === null ? 'N, the width of one of its blocks' : `${proved.grid}`;
+      note = `Taken as a picture drawn at its own size and ${kept}; if it is an enlarged one, add --blocks=${other}.`;
     } else if (proved === null) {
       note = `Taken as an enlarged picture with blocks of about ${grid} pixels (${size}), though its blocks are not clean; if that is wrong, add --blocks=N (1 reads every pixel, then shrinks to fit).`;
     }
@@ -1105,7 +1140,9 @@ function drawOutline(output: PNG, frameWidth: number, color: Rgb, usedColors: Se
 }
 
 function runCli(args: readonly string[]): void {
-  // a named option, so that the places of the others do not move
+  // a named option, so that the places of the others do not move; anything else that starts like one is a slip, not a position
+  const unknown = args.find((arg) => arg.startsWith('--') && !/^--blocks=\d+$/.test(arg));
+  if (unknown !== undefined) throw new Error(`Unknown option ${unknown}: the only one is --blocks=N, written with "=".`);
   const blocksText = args.find((arg) => arg.startsWith('--blocks='))?.slice('--blocks='.length);
   const [input, output, widthText, heightText, framesText, anchorText, outlineText] = args.filter((arg) => !arg.startsWith('--'));
   if (input === undefined || output === undefined || widthText === undefined || heightText === undefined) {
