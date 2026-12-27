@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBundle } from '../../tools/test/helpers/world';
 import { app } from '../src/app';
+import { say } from '../src/ui/dialog';
 import { openBag, openSkills } from '../src/ui/panels';
-import { holes, layersOf, passKeys, piecesOf, TIMING } from '../src/ui/window-motion';
+import { cardArrived, holes, layersOf, passKeys, piecesOf, TIMING } from '../src/ui/window-motion';
 import { openGame, openPage, page, PageElement } from './helpers/hunt-page';
 
 vi.mock('../src/ui/title', () => ({ showTitle: async () => {} }));
@@ -171,6 +172,30 @@ describe('a window', () => {
     ui.closeAll();
     expect(all('.panel')).toEqual([]);
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('lets a box and the window under it leave together, the box on top', async () => {
+    const ui = start();
+    openBag(ui);
+    void say(ui, null, ['A line.']);
+    await settle();
+    ui.closeAll();
+    const ghosts = all('.wm-leaving');
+    expect(ghosts).toHaveLength(2);
+    expect(ghosts[0]!.querySelector('.bagwin')).toBeTruthy();
+    expect(ghosts[1]!.querySelector('.dialog')).toBeTruthy();
+    await settle();
+    expect(all('.wm-leaving')).toEqual([]);
+  });
+
+  it('puts a rim on a shown card, and takes it off when it has closed', async () => {
+    start();
+    const card = document.createElement('div');
+    page.body.append(card as never);
+    cardArrived(card);
+    expect(all('.wm-rim')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(TIMING.rim);
+    expect(all('.wm-rim')).toEqual([]);
   });
 
   it('sends the light from one end of the top to the other, dark at both, and the crest shines in the middle', () => {

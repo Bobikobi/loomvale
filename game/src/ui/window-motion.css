@@ -132,7 +132,7 @@
   }
 
   :root:not([data-motion='reduced']) .wm-leaving .layer > .ui-window,
-  :root:not([data-motion='reduced']) .wm-leaving .item-plaque {
+  :root:not([data-motion='reduced']) .wm-leaving .panel.item-plaque {
     animation: wm-fade-out 170ms ease-in forwards;
   }
 

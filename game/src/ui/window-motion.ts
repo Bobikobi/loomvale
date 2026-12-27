@@ -12,7 +12,7 @@ import { phoneAsksReducedMotion } from '../settings';
 import type { Layer } from './ui';
 
 /** The times of a window's motion, ms. `light` is counted from the opening: the light's pass starts when the frame has arrived and is over by then. */
-export const TIMING = { open: 300, close: 170, light: 1600, card: 180 } as const;
+export const TIMING = { open: 300, close: 170, light: 1600, card: 180, rim: 240 } as const;
 
 const still = (): boolean => document.documentElement.dataset.motion === 'reduced' || phoneAsksReducedMotion();
 
@@ -131,7 +131,7 @@ function lightOff(box: HTMLElement): void {
 
 /**
  * The light of a window that just opened. It lies beside the window in its layer, over it: inside the window's box every step of it made
- * the browser paint the whole window again. It goes when its pass is over, when the window closes, or when the window changes its size or place.
+ * the browser paint the whole window again. It goes when its pass is over, when the window closes, or when the window changes its width.
  */
 function lightOf(box: HTMLElement, pieces: Piece[]): void {
   const top = pieces.find((p) => p.part === 'top');
@@ -160,12 +160,14 @@ function lightOf(box: HTMLElement, pieces: Piece[]): void {
   }
   layer.append(light);
 
-  const place = (): string => {
+  // a dialogue box grows as its words are typed: the light keeps to its top. Another width is another way, and ends it
+  const follow = (): void => {
     const now = box.getBoundingClientRect();
-    return [now.left, now.top, now.width, now.height].join();
+    if (now.width !== r.width) return off();
+    light.style.setProperty('left', `${now.left + (box.clientLeft || 0)}px`);
+    light.style.setProperty('top', `${now.top + (box.clientTop || 0)}px`);
   };
-  const was = place();
-  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (place() !== was) off(); }) : undefined;
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(follow) : undefined;
   const off = (): void => {
     window.clearTimeout(timer);
     watch?.disconnect();
@@ -187,11 +189,11 @@ const boxOf = (layer: Layer): HTMLElement | null => layer.el.querySelector<HTMLE
 /** The frame of a window that is still opening: the drawn one is held off then and cannot be read. */
 const framed = new WeakMap<HTMLElement, Piece[]>();
 
-/** The window that is still on its way out, if any. */
-let leaving: HTMLElement | undefined;
+/** The windows that are still on their way out: more than one when a box and the window under it close together. */
+const leaving = new Set<HTMLElement>();
 function dropLeaving(): void {
-  leaving?.remove();
-  leaving = undefined;
+  for (const ghost of leaving) ghost.remove();
+  leaving.clear();
 }
 
 /** A layer went onto the page. The window is dressed once its content is in, before the first paint; no input waits. */
@@ -224,11 +226,10 @@ export function windowOpened(layer: Layer): void {
 export function windowClosed(layer: Layer, playClose: boolean): boolean {
   const box = boxOf(layer);
   if (!box) return false;
-  dropLeaving();
   lightOff(box);
   // one tab for another is a change of content, not a closing
   if (!playClose || still()) return false;
-  const scrolled = [...layer.el.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop] as const);
+  const scrolled = [...layer.el.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop > 0 || e.scrollLeft > 0).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
   const pieces = box.classList.contains('wm-building') ? (framed.get(box) ?? []) : piecesOf(getComputedStyle(box, '::after'));
   layer.el.remove();
   const ghost = el('wm-leaving');
@@ -241,12 +242,15 @@ export function windowClosed(layer: Layer, playClose: boolean): boolean {
     box.classList.add('wm-building');
     box.append(frameOf(pieces, 'out'));
   }
-  document.body.append(ghost);
-  for (const [e, top] of scrolled) e.scrollTop = top;
-  leaving = ghost;
+  // the box on top closes first: what closes after it stays under it
+  const [over] = [...leaving].slice(-1);
+  if (over) over.before(ghost);
+  else document.body.append(ghost);
+  for (const [e, top, left] of scrolled) [e.scrollTop, e.scrollLeft] = [top, left];
+  leaving.add(ghost);
   window.setTimeout(() => {
     ghost.remove();
-    if (leaving === ghost) leaving = undefined;
+    leaving.delete(ghost);
   }, TIMING.close);
   return true;
 }
@@ -270,6 +274,7 @@ export function cardLeaving(card: HTMLElement): void {
   ghost.setAttribute('aria-hidden', 'true');
   ghost.removeAttribute('aria-label');
   card.before(ghost);
+  ghost.scrollTop = card.scrollTop;
   // the copy of a rim would close onto it a second time
   ghost.querySelector('.wm-rim')?.remove();
   cardGhosts.set(card, ghost);
@@ -279,5 +284,8 @@ export function cardLeaving(card: HTMLElement): void {
 /** A card is shown: a copy still fading gives way, and the card gets its rim, which closes onto it. */
 export function cardArrived(card: HTMLElement): void {
   dropCard(card);
-  if (!still()) card.append(el('wm-rim'));
+  if (still()) return;
+  const rim = el('wm-rim');
+  card.append(rim);
+  window.setTimeout(() => rim.remove(), TIMING.rim);
 }
