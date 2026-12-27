@@ -88,8 +88,9 @@ export class DayAir {
     let kept = this.winds;
     if (!kept || kept.day !== day || kept.sky !== sky || kept.word !== this.word || kept.card !== card || kept.region !== this.region) {
       const today = worldSky(this.b, s.state, 0, 0, day);
+      const [x = 0, y = 0] = s.pos;
       // the word is her own region's, the rain she will stand in; the draw is the map's, as today's plan has it
-      const tomorrow = { word: worldSky(this.b, s.state, s.pos[0], s.pos[1], day + 1).word, draw: worldSky(this.b, s.state, 0, 0, day + 1).draw };
+      const tomorrow = { word: worldSky(this.b, s.state, x, y, day + 1).word, draw: worldSky(this.b, s.state, 0, 0, day + 1).draw };
       this.winds = kept = { day, sky, region: this.region, word: this.word, today: { word: this.word ?? today.word, draw: today.draw }, tomorrow: { word: tomorrow.word, draw: tomorrow.draw }, card, ahead: spellsOf(tomorrow, card, this.b.params.day_length_ms) };
     }
     const length = this.b.params.day_length_ms;
