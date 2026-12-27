@@ -7,18 +7,19 @@ export const FIRE_STAGE_RISE_MS = FIRE_ANSWER_LOOK.easeMs;
 /**
  * A burning fire's levels at rest, by stage: the warm disc's alpha (`nightLight`), the glow's strength (the painted pool's share too), `lit`, how far it has caught (its
  * crackle), the drawn flame's `size` as a share of the full one, the camp-fire loop's `fit` (its logs and width, a little
- * smaller when it settles) and `loop`, the height of the loop's flame.
+ * smaller when it settles) `loop`, the height of the loop's flame, and `tall`, the
+ * drawn flame's height by night, when a full fire's tongue is lifted over the shade.
  */
 export const FIRE_STAGE_LOOK = {
-  out: { nightLight: 0, glow: 0, lit: 0, size: 0, fit: 0.9, loop: 0 },
-  embers: { nightLight: 0.28, glow: 0.12, lit: 1, size: 0.36, fit: 0.9, loop: 0.36 },
-  low: { nightLight: 0.52, glow: 0.22, lit: 1, size: 0.62, fit: 0.9, loop: 0.62 },
-  steady: { nightLight: 0.75, glow: 0.32, lit: 1, size: 0.88, fit: 0.9, loop: 0.9 },
-  full: { nightLight: 0.9, glow: 0.45, lit: 1, size: 1, fit: 1, loop: 1 },
-} satisfies Record<FireStage, { nightLight: number; glow: number; lit: number; size: number; fit: number; loop: number }>;
+  out: { nightLight: 0, glow: 0, lit: 0, size: 0, fit: 0.9, loop: 0, tall: 0 },
+  embers: { nightLight: 0.28, glow: 0.12, lit: 1, size: 0.36, fit: 0.9, loop: 0.36, tall: 0.36 },
+  low: { nightLight: 0.52, glow: 0.22, lit: 1, size: 0.62, fit: 0.9, loop: 0.62, tall: 0.62 },
+  steady: { nightLight: 0.75, glow: 0.32, lit: 1, size: 0.88, fit: 0.9, loop: 0.9, tall: 0.72 },
+  full: { nightLight: 0.9, glow: 0.45, lit: 1, size: 1, fit: 1, loop: 1, tall: 0.85 },
+} satisfies Record<FireStage, { nightLight: number; glow: number; lit: number; size: number; fit: number; loop: number; tall: number }>;
 
-type Levels = { nightLight: number; glow: number; lit: number; size: number; fit: number; loop: number };
-const KEYS = ['nightLight', 'glow', 'lit', 'size', 'fit', 'loop'] as const;
+type Levels = { nightLight: number; glow: number; lit: number; size: number; fit: number; loop: number; tall: number };
+const KEYS = ['nightLight', 'glow', 'lit', 'size', 'fit', 'loop', 'tall'] as const;
 
 export interface FireRise {
   /** the levels drawn now */
@@ -59,10 +60,11 @@ export function stepFireRise(rise: FireRise, time: number): boolean {
   return true;
 }
 
-/** The drawn flame's height now as a share of its stage's: 1 at rest, and never 0, the night copy of the flame divides by it. */
-export function flameGrown(rise: FireRise | undefined): number {
-  const to = rise?.stage ? FIRE_STAGE_LOOK[rise.stage].size : 0;
-  return to > 0 ? Math.max(1 / 12, rise!.shown.size / to) : 1;
+/** The drawn flame's height now as a share of its stage's, by day (`size`) or by night (`tall`): 1 at rest, and never 0. */
+export function flameGrown(rise: FireRise | undefined, night = false): number {
+  const key = night ? 'tall' : 'size';
+  const to = rise?.stage ? FIRE_STAGE_LOOK[rise.stage][key] : 0;
+  return to > 0 ? Math.max(1 / 12, rise!.shown[key] / to) : 1;
 }
 
 /** The same for the camp-fire loop's flame, over its `fit`: the two together are `loop`, so a fit still growing never takes height off the flame. */

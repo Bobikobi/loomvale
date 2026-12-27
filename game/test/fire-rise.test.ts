@@ -5,8 +5,8 @@ import type { FireStage } from '../src/fires';
 const stages: FireStage[] = ['out', 'embers', 'low', 'steady', 'full'];
 const frame = 1000 / 60;
 
-// The fallback disc's alpha, the painted pool's share (proportional to glow), the flame's size, the loop's fit and its flame's height.
-const lights = ['nightLight', 'glow', 'size', 'fit', 'loop'] as const;
+// The fallback disc's alpha, the painted pool's share (proportional to glow), the flame's size, the loop's fit, its flame's height and the drawn flame's by night.
+const lights = ['nightLight', 'glow', 'size', 'fit', 'loop', 'tall'] as const;
 
 describe('the rise of a fire stage', () => {
   it('changes each light by at most a twelfth of the rise per frame at 60 Hz', () => {
@@ -90,6 +90,20 @@ describe('the rise of a fire stage', () => {
     stepFireRise(rise, FIRE_STAGE_RISE_MS / 2 + frame);
     expect(rise.shown.glow).toBeGreaterThan(half.glow);
     expect(rise.shown.glow - half.glow).toBeLessThan(0.45 / 12);
+  });
+
+  it('starts a step up by night from the drawn flame\'s height on screen', () => {
+    for (const [from, to] of [['low', 'steady'], ['low', 'full'], ['steady', 'full']] as const) {
+      const rise = newFireRise();
+      setFireStage(rise, from, 0, true);
+      setFireStage(rise, to, 0);
+      const target = FIRE_STAGE_LOOK[to].tall;
+      expect(target * flameGrown(rise, true), `${from} to ${to}`).toBeCloseTo(FIRE_STAGE_LOOK[from].tall);
+      stepFireRise(rise, FIRE_STAGE_RISE_MS);
+      expect(flameGrown(rise, true)).toBe(1);
+    }
+    // the heights the scene drew by night before the rise
+    expect(stages.map((s) => FIRE_STAGE_LOOK[s].tall)).toEqual([0, 0.36, 0.62, 0.72, 0.85]);
   });
 
   it('grows a flame from nearly nothing at lighting, its logs at their size, and from the lower stage\'s size on a step up', () => {

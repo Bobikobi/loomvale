@@ -2279,7 +2279,7 @@ export class WorldScene extends Phaser.Scene {
       // at night the fire itself, its flame and its sparks are lifted over the shade, so the light has a source
       const nightFull = night && full;
       const sx = FIRE_SHARE * (nightFull ? (stage === 'full' ? 1.2 : 1.1) : 1);
-      const sy = FIRE_SHARE * (nightFull ? (stage === 'full' ? 0.85 : 0.72) : FIRE_STAGE_LOOK[stage].size);
+      const sy = FIRE_SHARE * FIRE_STAGE_LOOK[stage][night ? 'tall' : 'size'];
       f.flame.setVisible(drawn);
       const paintedTongue = this.fireAnswers && RICH.motion && stage === 'low';
       if (paintedTongue) keptInPainted.add(f.flame);
@@ -2356,7 +2356,7 @@ export class WorldScene extends Phaser.Scene {
     f.nightLight.setAlpha(f.light ? 0 : nightLight * this.night);
     if (f.glow) f.glow.strength = glow;
     if (f.light) f.light.strength = glow / FIRE_STAGE_LOOK.full.glow;
-    f.flame.setScale(f.baseX, f.baseY * flameGrown(f.stageRise));
+    f.flame.setScale(f.baseX, f.baseY * flameGrown(f.stageRise, this.night > 0.15));
     if (f.own) setRel(f.own.tongue, size);
     // the kit's own burning look, where the loop does not stand in for it
     if (!f.pvOn && (stage === 'full' || stage === 'steady')) setRel(f.spr, fit);
@@ -4727,7 +4727,7 @@ export class WorldScene extends Phaser.Scene {
       fireAnswer(a, f.stage, this.windAtFire(x, y, seconds), rain, tick - f.fedAt, tick - f.answerAt);
       f.answerAt = tick;
       // the weather's share of the stage's height, then the fed log's flare on it
-      const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise);
+      const height = answeredHeight(a, f.stage) * flameGrown(f.stageRise, this.night > 0.15);
       this.bendFlame(f, f.stage, a, seconds);
       if (f.flame.visible && (!painted || f.stage === 'low') && this.fireInView(x, y, FIRE_SPRITE_PAD)) {
         f.flame.setScale(f.flame.scaleX, f.baseY * tongueBreath(time, f.phase) * height).setRotation(a.flameLean);
