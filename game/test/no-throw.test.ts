@@ -82,3 +82,30 @@ test('over all the ground the map calls shut, from every side and at a slant, no
   // the bridge's north parapet, 27.12: from the deck she was set down on 7,11
   expect([...old!]).toContain('8,10 told 8,11');
 }, 240_000);
+
+test('someone the session really puts elsewhere is set down there at once, wherever her body stood on that ground', () => {
+  const named = read<{ lean: [number, number, number, number][] }>('src', 'body-ground.json');
+  const leant = [...new Set(named.lean.flatMap(([x, y, tx, ty]) => [`${x},${y}`, `${tx},${ty}`]))].map((id) => id.split(',').map(Number) as [number, number]);
+  const opens: Tile[] = Array.from({ length: b.map.width * b.map.height }, (_, i): Tile => [i % b.map.width, Math.floor(i / b.map.width)]).filter(([x, y]) => land(x, y, [x, y]));
+  let moves = 0;
+  const kept = new Map<string, string[]>();
+  for (const [x, y] of leant) for (const to of opens) {
+    const w = new Walker();
+    [w.x, w.y] = [(x + 0.5) * ART_PX, (y + 0.5) * ART_PX];
+    // the scene's own rule (world.ts walk and besideTold)
+    const moved = !ground.holds(x, y, to) && w.follow(to);
+    if (moved) {
+      moves++;
+      expect(w.tile()).toEqual([...to]);
+    } else if (x !== to[0] || y !== to[1]) kept.set(`${x},${y}`, [...(kept.get(`${x},${y}`) ?? []), `${to}`]);
+  }
+  // she is kept where she is only for the tiles she is told on from there, next door or one further; a waking place is never one
+  console.log(`KEPT ${[...kept].map(([at, to]) => `${at}: ${to.join(' ')}`).join(' | ')}`);
+  for (const [at, tos] of kept) for (const to of tos) {
+    const [[x, y], [tx, ty]] = [at, to].map((id) => id.split(',').map(Number)) as [[number, number], [number, number]];
+    expect(Math.max(Math.abs(x - tx), Math.abs(y - ty)), `${at} kept for ${to}`).toBeLessThanOrEqual(2);
+  }
+  const wakes = [b.map.spawn, ...Object.values(b.pockets).map((p) => p.wake)].map(({ x, y }) => `${x},${y}`);
+  expect(wakes.filter((at) => [...kept.values()].flat().includes(at)), 'she wakes there, whatever ground she fell on').toEqual([]);
+  expect(moves).toBeGreaterThan(5000);
+});
