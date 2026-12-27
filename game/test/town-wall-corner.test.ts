@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type Bundle, type Tile, adaptState, flightRule, jumpRule, makeWalkable, newState, step, stepRuleFor, walkDistance } from '@game/kernel';
+import { type Bundle, type Tile, adaptState, flightRule, jumpRule, makeWalkable, newState, npcTile, step, stepRuleFor, walkDistance } from '@game/kernel';
 import { describe, expect, test } from 'vitest';
 
 import { loadBundle } from '../../tools/test/helpers/world';
@@ -29,8 +29,8 @@ const ground = bodyGroundOf(b, walkable);
 const walk: Open = (x, y, from) => ground.open(land, x, y, from);
 const blocks = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 const discs = landDiscs(1, 1 + PAINTED_TOP_ROWS)(standingBlocks(blocks, state.player.restored));
-/** the wall's line, in world art px where a body's own point stands on it */
-const wall = blocks.lines.find((l) => l.id === 'town-wall-west')!.pts.map(([x, y]): [number, number] => [x + 64, y + 64 * (1 + PAINTED_TOP_ROWS) - 32]);
+/** the wall's line, in world art px where a body's own point stands on it, without its last leg: the post at the stair's top, walked round inside the town */
+const wall = blocks.lines.find((l) => l.id === 'town-wall-west')!.pts.slice(0, -1).map(([x, y]): [number, number] => [x + 64, y + 64 * (1 + PAINTED_TOP_ROWS) - 32]);
 const turn = (p: readonly number[], q: readonly number[], r: readonly number[]): number => Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
 /** whether the way from p to q goes over the wall */
 const over = (p: readonly number[], q: readonly number[]): boolean =>
@@ -50,14 +50,18 @@ describe('the town wall at its west corner', () => {
   });
 
   test('Maru answers from the tile before him, and not from two away', () => {
-    const asked = (quest: string, at: Tile): string => {
-      const r = step(b, { ...state, player: { ...state.player, at } }, { t: 'accept', quest, at }, 0);
+    const asked = (quest: string, at: Tile, quests: Record<string, 'done'>): string => {
+      const r = step(b, { ...state, player: { ...state.player, at, quests } }, { t: 'accept', quest, at }, 0);
       return r.ok ? '' : r.error;
     };
-    const his = Object.values(b.quests).filter((q) => q.giver === 'core/elder').map((q) => q.id);
-    const far = his.filter((id) => /far|closer/.test(asked(id, [12, 9])));
-    expect(far.length, his.map((id) => asked(id, [12, 9])).join(' / ')).toBeGreaterThan(0);
-    for (const id of far) expect(asked(id, [12, 8]), id).not.toMatch(/far|closer/);
+    // whatever he asks first is done, so only the distance is left to refuse
+    const his = Object.values(b.quests).filter((q) => q.giver === 'core/elder');
+    const ready = (q: (typeof his)[number]): Record<string, 'done'> => Object.fromEntries((q.requires ?? []).map((id) => [id, 'done'] as const));
+    const said = (at: Tile): string[] => his.map((q) => asked(q.id, at, ready(q)));
+    const near = said([12, 8]);
+    expect(near.filter((e) => e === '').length, near.join(' / ')).toBeGreaterThan(0);
+    const far = said([12, 9]);
+    for (const [i, e] of near.entries()) if (e === '') expect(far[i], his[i]!.id).toBe('That is too far away.');
   });
 
   test('his door is walked to by 14,8, 14,7 and 13,7, by tiles and by held keys', () => {
@@ -80,9 +84,41 @@ describe('the town wall at its west corner', () => {
     saved.player.at = [13, 8];
     const at = adaptState(b, saved).player.at;
     expect(has([[13, 7], [14, 7], [14, 8]], at), `opens on ${at}`).toBe(true);
+    saved.player.at = [14, 9];
+    const behind = adaptState(b, saved).player.at;
+    expect(has([[14, 8], [13, 7], [14, 7], [15, 9], [15, 8]], behind), `opens on ${behind}`).toBe(true);
     // and one saved before Maru stays where it is
     saved.player.at = [12, 8];
     expect(adaptState(b, saved).player.at).toEqual([12, 8]);
+  });
+
+  test('nothing of the map stands on the two shut tiles, and no townsperson walks over them', () => {
+    const SHUT: readonly Tile[] = [[13, 8], [14, 9]];
+    const on = (x: number, y: number, w = 1, h = 1): boolean => SHUT.some(([sx, sy]) => sx >= x && sx < x + w && sy >= y && sy < y + h);
+    const found: string[] = [];
+    // every place the map names, however deep: things, animals, stones, slots, finds. Not the frames of older maps, and not the fire that is gone
+    const look = (v: unknown, path: string): void => {
+      if (Array.isArray(v)) {
+        if (v.length === 2 && v.every((n) => typeof n === 'number') && on(v[0] as number, v[1] as number)) found.push(path);
+        v.forEach((n, i) => look(n, `${path}.${i}`));
+      } else if (v && typeof v === 'object') {
+        const o = v as Record<string, unknown>;
+        if (typeof o.x === 'number' && typeof o.y === 'number' && on(o.x, o.y, (o.w as number | undefined) ?? 1, (o.h as number | undefined) ?? 1)) found.push(`${path} ${String(o.id)}`);
+        for (const [k, n] of Object.entries(o)) if (k !== 'earlier' && k !== 'retired_fires') look(n, `${path}.${k}`);
+      }
+    };
+    look(b.map, 'map');
+    // Maru's own place is three tiles square; he stands in its middle, outside the wall
+    expect(found.filter((f) => !f.endsWith(' core/elder-house'))).toEqual([]);
+    expect(npcTile(b, 'core/elder')).toEqual([12, 7]);
+    // the way home is along the row a townsperson stands on, then up to the door (`wayIn`)
+    for (const { id, home } of Object.values(b.npcs)) {
+      const at = npcTile(b, id);
+      if (!at || !home) continue;
+      const [x0, x1] = [Math.min(at[0], home.door[0]), Math.max(at[0], home.door[0])];
+      const [y0, y1] = [Math.min(at[1], home.door[1]), Math.max(at[1], home.door[1])];
+      expect(on(x0, at[1], x1 - x0 + 1) || on(home.door[0], y0, 1, y1 - y0 + 1), `${id} walks home over a shut tile`).toBe(false);
+    }
   });
 
   test('no step, no jump and no flight of the kernel goes from one side to the other', () => {
@@ -115,7 +151,7 @@ describe('the town wall at its west corner', () => {
           const at = [w.x, w.y] as const;
           w.frame(way, 1000 / 60, stepMs, walk, discs);
           if (over(at, [w.x, w.y])) crossed.push(`walked over at ${w.x.toFixed()},${w.y.toFixed()}`);
-          for (const t of ground.told(w.x, w.y, told)) told = t;
+          for (const t of ground.told(w.x, w.y, told)) told = [t[0], t[1]];
           const on: Tile = [Math.floor(w.x / ART_PX), Math.floor(w.y / ART_PX)];
           if (on[0] === 13 && on[1] === 8) onCut++;
         }
@@ -125,7 +161,7 @@ describe('the town wall at its west corner', () => {
     for (let x = 11 * ART_PX; x < 17 * ART_PX; x += 6) for (let y = 6 * ART_PX; y < 11 * ART_PX; y += 6) {
       if (!boxFree(x, y, walk, discs)) continue;
       const on: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
-      for (const told of ground.beside(on[0], on[1]) ?? [on]) for (const dx of [-1, 0, 1] as const) for (const dy of [-1, 0, 1] as const) {
+      for (const told of (ground.beside(on[0], on[1]) ?? [on]).map((t): Tile => [t[0], t[1]])) for (const dx of [-1, 0, 1] as const) for (const dy of [-1, 0, 1] as const) {
         const far = Math.hypot(dx, dy);
         // of a tile the wall runs through, the tiles told on her own side
         if (!far || over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
@@ -145,4 +181,73 @@ describe('the town wall at its west corner', () => {
     expect(jumped).toBeGreaterThan(500);
     expect(onCut).toBeGreaterThan(50);
   });
+
+  test('along the whole wall no jump of the kernel or of her body comes down on the other side but over a stair', () => {
+    const STAIRS: readonly Tile[] = [[17, 11], [23, 11]];
+    const steps = stepRuleFor(b);
+    const flood = (from: Tile): Set<string> => {
+      const seen = new Set<string>();
+      const queue: Tile[] = [from];
+      while (queue.length) {
+        const [x, y] = queue.pop()!;
+        if (seen.has(`${x},${y}`) || has(STAIRS, [x, y])) continue;
+        seen.add(`${x},${y}`);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (open(x + dx, y + dy) && steps(x, y, x + dx, y + dy)) queue.push([x + dx, y + dy]);
+      }
+      return seen;
+    };
+    const [town, field] = [flood([17, 7]), flood([6, 12])];
+    expect([town.size, [...town].filter((t) => field.has(t))], 'with the stairs taken off the town is shut').toEqual([town.size, []]);
+    expect(town.size).toBeGreaterThan(25);
+    expect(town.size).toBeLessThan(60);
+    const side = (t: Tile): 'town' | 'field' | undefined => (town.has(t.join()) ? 'town' : field.has(t.join()) ? 'field' : undefined);
+    const tiles = (all: ReadonlySet<string>): Tile[] => [...all].map((k) => k.split(',').map(Number) as unknown as Tile);
+    const other = { town: tiles(field), field: tiles(town) };
+    const close = (t: Tile, far: number): boolean => {
+      const own = side(t);
+      return own !== undefined && other[own].some(([x, y]) => Math.max(Math.abs(x - t[0]), Math.abs(y - t[1])) <= far);
+    };
+    const byStair = (p: readonly number[], q: readonly number[]): boolean => {
+      for (let i = 0; i <= 32; i++) if (has(STAIRS, [Math.floor(p[0]! + ((q[0]! - p[0]!) * i) / 32), Math.floor(p[1]! + ((q[1]! - p[1]!) * i) / 32)])) return true;
+      return false;
+    };
+    const flights = flightRule(b, open);
+    const jumps = jumpRule(b);
+    const crossed: string[] = [];
+    // the kernel, from tile to tile: a way over the wall is one that needs no stair
+    const offStair = flightRule(b, (x, y) => open(x, y) && !has(STAIRS, [x, y]));
+    let pairs = 0;
+    for (const t of [...tiles(town), ...tiles(field)]) if (close(t, 3)) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      const to: Tile = [t[0] + dx, t[1] + dy];
+      if (!side(to) || side(to) === side(t)) continue;
+      pairs++;
+      if (jumps(t, to).ok || offStair(t, to).ok) crossed.push(`the kernel jumps from ${t} to ${to}`);
+    }
+    // her body, from every place on a grid within two tiles of the wall, held the eight ways at a walk and at a run
+    const air: FlightGround['air'] = (x, y) => open(x, y) || ground.beside(x, y) !== undefined;
+    let landings = 0;
+    for (let ty = 5; ty < 15; ty++) for (let tx = 9; tx < 31; tx++) {
+      const rings = (ground.beside(tx, ty) ?? [[tx, ty] as const]).map((t): Tile => [t[0], t[1]]).filter((t) => close(t, 3));
+      if (rings.length === 0 || !(open(tx, ty) || ground.beside(tx, ty))) continue;
+      for (let x = tx * ART_PX + 4; x < (tx + 1) * ART_PX; x += 8) for (let y = ty * ART_PX + 4; y < (ty + 1) * ART_PX; y += 8) {
+        if (!boxFree(x, y, walk, discs)) continue;
+        for (const told of rings) {
+          if (over([x, y], [(told[0] + 0.5) * ART_PX, (told[1] + 0.5) * ART_PX])) continue;
+          const g: FlightGround = { tile: told, rule: flights, air, walk, land: open, shut: () => false, discs };
+          for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const) for (const ms of [LIGHT_STEP_MS, LIGHT_STEP_MS / 1.8]) {
+            const far = Math.hypot(dx, dy);
+            const to = planFlight(g, [x, y], [dx / far, dy / far], ART_PX / ms, b.params.jump.air_ms)?.to;
+            if (!to) continue;
+            landings++;
+            const on: Tile = [Math.floor(to[0] / ART_PX), Math.floor(to[1] / ART_PX)];
+            const past = (side(on) !== undefined && side(on) !== side(told)) || over([x, y], to);
+            if (past && !byStair([x / ART_PX, y / ART_PX], [to[0] / ART_PX, to[1] / ART_PX])) crossed.push(`from ${x},${y} (told on ${told}) to ${to.map((n) => n.toFixed())}`);
+          }
+        }
+      }
+    }
+    console.log(`${pairs} pairs of tiles over the wall, ${landings} landings`);
+    expect(crossed.slice(0, 12), `${crossed.length} crossings`).toEqual([]);
+    expect(landings).toBeGreaterThan(5000);
+  }, 120_000);
 });
