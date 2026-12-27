@@ -1174,6 +1174,7 @@ export class UI {
   }
 
   restore(restoreId: string): void {
+    if (app.bundle.restores[restoreId]?.work && app.world?.startClearing) return void app.world.startClearing(restoreId);
     confirmRestore(this, restoreId);
   }
 

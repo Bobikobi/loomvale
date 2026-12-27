@@ -850,7 +850,9 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     for (const l of blocks.lines) {
       if (l.until === undefined) expect(l.pieces, `${l.id} names pieces and never goes`).toBeUndefined();
       else {
-        expect(bundle.restores[l.until], `${l.id} waits for ${l.until}`).toBeDefined();
+        const [place, stage] = l.until.split('#') as [string, string?];
+        expect(bundle.restores[place], `${l.id} waits for ${l.until}`).toBeDefined();
+        if (stage !== undefined) expect(bundle.restores[place]!.work?.stages.map((st) => st.id), `${l.id} waits for ${l.until}`).toContain(stage);
         // a new cut that lost the picture would leave the drawing standing in an open way
         for (const id of l.pieces ?? []) expect(Object.values(pieces), `${l.id}: piece ${id}`).toContain(id);
       }
@@ -858,6 +860,10 @@ describe('the rubble before the broken arch goes when the arch way opens', () =>
     expect(clearedPieces(blocks, [])).toEqual([]);
     expect(clearedPieces(blocks, ['core/old-bridge'])).toEqual([]);
     expect(standingBlocks(blocks, ['core/old-bridge'])).toBe(blocks);
+    // broken out of a way still shut, the heap goes alone, its drawing and its line
+    const heap = [`${ARCH}#old-heap`];
+    expect(clearedPieces(blocks, heap)).toEqual(blocks.lines.find((l) => l.id === 'ruin-heap-nw')!.pieces);
+    expect(blocks.lines.filter((l) => !standingBlocks(blocks, heap)!.lines.includes(l)).map((l) => l.id)).toEqual(['ruin-heap-nw']);
     expect(clearedPieces(blocks, [ARCH])).toHaveLength(1);
     const left = standingBlocks(blocks, [ARCH])!.lines.map((l) => l.id);
     expect(blocks.lines.map((l) => l.id).filter((id) => !left.includes(id))).toEqual(['ruin-heap-nw', 'ruin-ring-pocket']);

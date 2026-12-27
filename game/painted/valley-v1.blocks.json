@@ -110,9 +110,9 @@
       "height": 20,
       "closed": true,
       "r": 3,
-      "until": "core/arch-way",
+      "until": "core/arch-way#old-heap",
       "pieces": ["e7115ae5842c"],
-      "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the arch way opens.",
+      "why": "The rubble heap before the broken arch (x1417-1527, y510-585): by day the rubble, by night the way. It goes, drawing and line, when the player breaks it: the first of the arch's stones from the north.",
       "pts": [[1420, 553], [1445, 545], [1475, 538], [1503, 530], [1520, 520], [1527, 520], [1527, 569], [1505, 569], [1475, 568], [1445, 577], [1422, 572]]
     },
     {

@@ -24,7 +24,7 @@ import {
   powerCap,
   questSatisfied,
   recipeTier,
-  riddleKey,
+  riddleAnswered,
   rareFindPermille,
   searchDawn,
   searchStands,
@@ -232,7 +232,7 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
         return { text: done ? `${itemName(b, st.item)}: found` : st.clue, done, short: firstLine(st.clue) };
       }
       case 'riddle':
-        return { text: st.clue, done: p.solved.includes(riddleKey(questId, i)), short: firstLine(st.clue) };
+        return { text: st.clue, done: riddleAnswered(b, s, questId, i), short: firstLine(st.clue) };
       case 'bring': {
         const have = Math.min(st.qty, p.bag[st.item] ?? 0);
         return { text: `${itemName(b, st.item)} ${have}/${st.qty}`, done: have >= st.qty };
@@ -244,6 +244,8 @@ export function questSteps(b: Bundle, s: PublicState, questId: string, tick = s.
       case 'restore': {
         const r = b.restores[st.restore];
         const done = p.restored.includes(st.restore);
+        // a place opened by the player's own work says it in the content's words
+        if (r?.work) return { text: r.work.clue, done };
         return { text: done ? `Mend the ${r?.title ?? st.restore}` : need(r?.inputs ?? [], `mend the ${r?.title ?? st.restore}`), done };
       }
       case 'build': {
