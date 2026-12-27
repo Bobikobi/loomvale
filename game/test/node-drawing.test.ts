@@ -157,6 +157,14 @@ describe('a further drawing is known by its family', () => {
     app.bundle = b;
   });
 
+  test('a tree keeps the tone it had before rows were put on top of the map', () => {
+    expect(firstRow(base.map)).toBe(5);
+    const bark = new PaintedBark({ exists: () => true } as unknown as PhaserNS.Textures.TextureManager, barkSetOf('valley-v1')!);
+    // where trees stand today, in world units, and the tone each had on the map without the five rows (the first two are the oaks the fault was found on)
+    const trees = [[296, 208, 8], [328, 208, 1], [104, 288, 3], [520, 368, 6], [56, 512, 8]] as const;
+    for (const [x, y, tone] of trees) expect(bark.skin(FIRST, x, y)).toBe(`bark${tone}:${FIRST}`);
+  });
+
   test('it takes the seat of a tree on stone, before and after the recolour', () => {
     for (const ref of MORE) for (const key of [ref, `bark3:${ref}`, `stone:bark3:${ref}`]) {
       expect(seatsOnStone(familyOf(b, key))).toBe(true);

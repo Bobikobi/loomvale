@@ -60,7 +60,7 @@ function fakeLoop(screenHz: number) {
 
 function setup(storage = mem(), hz = 120) {
   const perf = startPerf('', storage);
-  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile' };
+  perf.device = { tier: 'high', headless: false, phone: true, refreshHz: hz, p50: 3, p95: 4, gpuClass: 'mobile', fast: true };
   const { loop, advance, clock } = fakeLoop(hz);
   const root: Root = { dataset: {} };
   const apply = new SettingsApplier({ perf, game: { loop }, storage, root, richFromUrl: false });
@@ -280,7 +280,7 @@ describe('applied at once', () => {
     expect(root.dataset).toMatchObject({ motion: 'reduced', textSize: '18' });
     expect(readSettings(storage)).toMatchObject({ quality: 'medium', frameCap: 30 });
     apply.reset();
-    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 120 });
+    expect(applyGraphics).toHaveBeenLastCalledWith({ quality: 'high', frameCap: 0 });
   });
 
   it('the quality groups and the page attributes follow the press', () => {
