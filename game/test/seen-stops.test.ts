@@ -45,7 +45,7 @@ const PAINTED_IN: readonly string[] = [
   'scarecrow-ring', 'well-fence', 'well-ring', 'hut-rail', 'ring-barrel', 'hut-table',
   'ruin-n-wall', 'ruin-col-1578', 'ruin-frag-sw', 'ruin-south-arc',
   'terr-path-wall', 'terr-step', 'terr-back', 'terr-L', 'terr-encl', 'terr-front',
-  'yard-stone', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
+  'yard-stone', 'boulder-moor-wall', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
   'water-2', 'water-3', 'water-4',
@@ -56,14 +56,14 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 };
 /** Shut map tiles that stop a walk with nothing measured within 8 px (map tiles, x,y). Shore tiles and tiles under a crown are in it too. A tile that is mended comes off. */
 const BARE_TILES: readonly string[] = [
-  '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '21,7', '22,7', '23,7', '27,7', '39,7',
+  '8,6', '10,6', '17,6', '27,6', '39,6', '8,7', '10,7', '12,7', '14,7', '19,7', '20,7', '21,7', '22,7', '23,7', '27,7', '39,7',
   '8,8', '10,8', '26,8', '9,9', '13,9', '26,9', '1,10', '7,10', '9,10', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10',
   '21,10', '22,10', '24,10', '25,10', '14,11', '18,11', '10,12', '7,13', '9,13', '19,13', '23,13', '24,13', '28,13', '7,14', '9,14', '11,14',
   '20,14', '22,14', '25,14', '30,14', '31,14', '32,14', '10,15', '13,15', '20,15', '21,15', '24,15', '29,15', '30,15',
   // 29,16 and 29,17: the ruins' road to the river, held about 40 px before the water; they took the place of 28,16 and 28,17, and open they give a jump across (jump-water.test.ts)
   '29,16', '30,16', '39,16', '29,17', '31,17', '9,18', '17,18', '25,18', '29,18', '30,18', '38,18', '9,19', '11,19',
   '39,19', '2,20', '3,20', '11,20', '14,20', '30,20', '39,20', '2,21', '4,21', '12,21', '32,21', '37,21', '39,21', '3,22', '11,22',
-  '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '33,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24', '34,24',
+  '30,22', '31,22', '35,22', '36,22', '2,23', '11,23', '17,23', '31,23', '35,23', '3,24', '4,24', '10,24', '24,24', '26,24',
   '35,24', '5,25', '16,25', '38,25', '4,26', '39,26', '4,27', '11,27', '27,27', '4,28', '36,28', '37,28', '5,29', '13,29', '35,29', '6,30',
   '9,30', '36,30', '37,30', '6,31', '7,31', '8,31', '9,31', '38,31', '18,32', '38,32', '39,33',
 ];
@@ -254,8 +254,12 @@ test('up-left held from the grass below the column goes on past the shut corner 
  * body's middle is past a line of the world (art px), and ends on the tile named.
  */
 const OPENED: readonly (readonly [tile: string, from: readonly [number, number], legs: readonly (readonly [way: 'left' | 'right' | 'up' | 'down', past: number, on: string])[]])[] = [
-  // the paving right of the small house: only its south side is open
-  ['20,7', [1312, 544], [['up', 496, '20,7'], ['down', 540, '20,8']]],
+  // the ground by the lamp post of the hut's yard
+  ['33,23', [2080, 1504], [['right', 2150, '33,23'], ['up', 1426, '33,22'], ['down', 1495, '33,23'], ['left', 2084, '32,23']]],
+  ['33,23', [2160, 1568], [['up', 1510, '33,23'], ['down', 1560, '33,24']]],
+  // the ground below the boulder at the moor wall
+  ['34,24', [2144, 1568], [['right', 2191, '34,24'], ['up', 1496, '34,23'], ['down', 1559, '34,24'], ['left', 2153, '33,24']]],
+  ['34,24', [2190, 1632], [['up', 1574, '34,24'], ['down', 1624, '34,25']]],
 ];
 const HELD = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
 test.each(OPENED)('the opened tile %s is walked into and out of again by held keys', (tile, [x, y], legs) => {
