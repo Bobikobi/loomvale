@@ -63,7 +63,9 @@ import { chimneyAir, smokeChimney, FIREFLY_DARKNESS, pieceColumn, type AirSource
 import { ambientOf } from './ambient';
 import { RICH } from './config';
 import { glowRow, worldRow } from './figure-cell';
+import { BASE_FRAME } from './figure-base';
 import { baseScale, feetBelow, standingRows, standingTall, takesHour } from './kitart';
+import { standingFrame } from './work';
 import { familyOf } from './nodedrawing';
 import { castScaled } from './painted-scale';
 import { silhouettePoints } from './painted-silhouette';
@@ -6427,7 +6429,8 @@ export class PaintedMount {
     ctx.drawImage(img, 0, 0);
     const px = ctx.getImageData(0, 0, c.width, c.height).data;
     const rows: number[] = [];
-    const f0 = names.length ? tex.get(names[0]!) : undefined;
+    // her body at rest, the pose she is lost in: the sheet's first pose is a stride, on one leg, its head 4 art px beside the one she shows standing
+    const f0 = names.length ? tex.get(standingFrame(this.bundle.sprites[tex.key], BASE_FRAME)) : undefined;
     const apf = baseScale(tex.key) * ART;
     if (f0) {
       this.figPts.push(...silhouettePoints(px, c.width, { x: f0.cutX, y: f0.cutY, w: f0.cutWidth, h: f0.cutHeight }, SEE_SAMPLE, apf));
