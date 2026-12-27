@@ -827,10 +827,6 @@
     width: 54vw;
   }
 
-  .panel.dock-window::after {
-    background-size: auto, 28px 28px, 28px 28px, 28px 28px, 28px 28px, auto 6px, auto 6px, 6px auto, 6px auto;
-  }
-
   .panel.split-window.bag > .panel-body {
     grid-template-rows: minmax(0, min(192px, 57%)) minmax(0, 1fr);
   }
@@ -1377,10 +1373,6 @@ body:has(.panel.dock-window) #game canvas {
     bottom: 26px;
     width: min(650px, calc(100% - 274px));
   }
-
-  .panel.skills .tree-card {
-    max-height: calc(100% - 40px);
-  }
 }
 
 @media (max-width: 600px) {
@@ -1913,7 +1905,7 @@ body:has(.panel.dock-window) #game canvas {
     aspect-ratio: auto;
     min-height: 0;
     height: 100%;
-    max-height: calc(100dvh - var(--window-bar) - 24px);
+    max-height: calc(100dvh - var(--window-bar) - 50px);
   }
 
   .panel.map .map-strip {

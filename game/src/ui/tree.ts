@@ -94,8 +94,11 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
   const build = st.player.build ?? [];
   const points = skillPoints(b, st);
   const wide = window.matchMedia('(min-width: 900px)').matches;
-  // how far a node's card stays from the view's edge: on a phone the tree runs under the frame's 12 px cord (kit.css)
-  const air = window.matchMedia('(max-height: 520px) and (orientation: landscape), (max-width: 899px)').matches ? 20 : 8;
+  // how far a node's card stays from the view's sides and foot, and from its top. On a phone the tree runs under the frame's 12 px cord; elsewhere the
+  // crest hangs into the view by its height less the window's padding: 76 - 24 px, and 38 - 12 on a short screen (kit.css, the carved theme)
+  const corded = window.matchMedia('(max-height: 520px) and (orientation: landscape), (max-width: 899px)');
+  const short = window.matchMedia('(max-height: 960px)');
+  const clearOf = (): { side: number; top: number } => (corded.matches ? { side: 20, top: 20 } : { side: 8, top: short.matches ? 30 : 56 });
   // a phone: a finger on a narrow screen; the computer's wide window is the layout the tree is made for
   const coarse = window.matchMedia('(pointer: coarse)').matches || !wide;
   const stateOf = (p: PlacedNode): NodeState => nodeState(p.key, p.needs, learned);
@@ -414,11 +417,13 @@ export function treeScreen(ui: UI, memo: TreeMemo, after: () => void): HTMLEleme
     const r = Math.max(4, p.r * px());
     el.hidden = at.x < 0 || at.x > vw || at.y < 0 || at.y > vh;
     if (el.hidden) return;
-    const w = Math.min(300, vw - 2 * air);
+    const { side, top } = clearOf();
+    const w = Math.min(300, vw - 2 * side);
     el.style.width = `${w}px`;
+    el.style.maxHeight = `${vh - top - side}px`;
     const right = at.x + r + 10;
-    const x = right + w + air <= vw ? right : Math.max(air, at.x - r - w - 10);
-    const y = Math.max(air, Math.min(vh - el.offsetHeight - air, at.y - r));
+    const x = right + w + side <= vw ? right : Math.max(side, at.x - r - w - 10);
+    const y = Math.max(top, Math.min(vh - el.offsetHeight - side, at.y - r));
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
