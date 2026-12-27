@@ -214,8 +214,12 @@
    "line": "ruin-fall-mid"
   },
   {
-   "at": [1400, 573],
+   "at": [1398, 560],
    "line": "ruin-stones-west"
+  },
+  {
+   "at": [1410, 580],
+   "line": "ruin-stones-low"
   },
   {
    "at": [1144, 1739],

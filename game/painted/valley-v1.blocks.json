@@ -874,8 +874,15 @@
       "id": "ruin-stones-west",
       "kind": "heap",
       "height": 12,
-      "why": "The two stones west of the broken arch, painted into the ground (scene x1391-1408, y555-575).",
+      "why": "The two stones west of the broken arch, painted into the ground (scene x1390-1406, y553-562).",
       "pts": [[1395, 551], [1404, 551]]
+    },
+    {
+      "id": "ruin-stones-low",
+      "kind": "heap",
+      "height": 11,
+      "why": "The two small stones in the grass below them, painted into the ground (scene x1405-1414, y573-584).",
+      "pts": [[1408, 573], [1411, 573]]
     },
     {
       "id": "boulder-fall-south",
