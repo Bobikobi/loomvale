@@ -150,6 +150,10 @@
    "line": "terr-back"
   },
   {
+   "at": [2400, 630],
+   "line": "terr-front"
+  },
+  {
    "at": [2428, 750],
    "line": "terr-encl"
   },
@@ -222,7 +226,7 @@
    "line": "ruin-fall-mid"
   },
   {
-   "at": [1400, 573],
+   "at": [1398, 560],
    "line": "ruin-stones-west"
   },
   {
@@ -304,6 +308,38 @@
   {
    "at": [183, 1028],
    "line": "west-hut-lamp"
+  },
+  {
+   "at": [172, 992],
+   "line": "west-hut-fence"
+  },
+  {
+   "at": [405, 440],
+   "line": "bridge-end-south-west"
+  },
+  {
+   "at": [588, 424],
+   "line": "bridge-end-south-east"
+  },
+  {
+   "at": [400, 340],
+   "line": "bridge-wing-north-west"
+  },
+  {
+   "at": [580, 348],
+   "line": "bridge-wing-north-east"
+  },
+  {
+   "at": [460, 725],
+   "line": "knoll-cliff"
+  },
+  {
+   "at": [530, 680],
+   "line": "knoll-lip"
+  },
+  {
+   "at": [1200, 1791],
+   "line": "land-end-south"
   }
  ],
  "pieces": {
