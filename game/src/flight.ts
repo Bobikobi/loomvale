@@ -12,6 +12,8 @@ type Point = readonly [number, number];
 
 /** What a flight is planned on. */
 export interface FlightGround {
+  /** the tile the kernel has her on, where that is not the one under her body (body-ground.ts) */
+  tile?: Tile;
   /** the kernel's rule from tile to tile (`flightRule`) */
   rule: ReturnType<typeof flightRule>;
   /** a tile her feet may be on or a gap she flies over, whatever its height */
@@ -73,7 +75,7 @@ function lineFrom(from: Point, way: Point, open: Open, discs: readonly Disc[]): 
  * flight at the faster pace would; what her own speed does not cover is laid on in the middle of the air (`flightAt`).
  */
 export function planFlight(g: FlightGround, from: Point, way: Point, speed: number, air: number, reach = speed * air): Flight | undefined {
-  const start = tileOf(from);
+  const start = g.tile ?? tileOf(from);
   const whole = reach;
   // a small plant's foot is leaned past on a walk and flown over here; every other round foot stops the line
   const near = g.discs.filter((d) => Math.abs(d.x - from[0]) < OVER_WATER + ART_PX && Math.abs(d.y - from[1]) < OVER_WATER + ART_PX);

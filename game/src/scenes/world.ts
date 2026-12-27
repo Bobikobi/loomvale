@@ -69,6 +69,7 @@ import { DISTANCES, type DistanceId } from '../audio/distance';
 import { MusicHold, SONG_OF, crossfadeMs, musicState, signalsOf } from '../audio/state';
 import { SNEAK_STEP_LEVEL } from '../audio/steps';
 import { DIG_SPOT_SPRITE, FOG_SPRITE, RICH, T } from '../config';
+import { RANK, type SheetQueue, sheetQueue } from '../sheet-queue';
 import { SignBoards } from '../sign-boards';
 import { FAR_BELL, SMOKE_PUFFS, farBellDue, nearestChimney, smokeAlpha, smokeAt } from '../hookbridge';
 import { castsShadow, kitRest, sunAt, sunTableOf } from '../cast';
@@ -124,6 +125,7 @@ import { gpuName } from '../device';
 import {LONGEST_FRAME_MS} from '../session';
 import { shownOf, type GameSession } from '../session-surface';
 import type { WeatherName } from '@game/schema';
+import { StrikeWatch } from '../room-strike';
 import { type Outside, hazeOutside } from '../room-window';
 import { LANDING, LANDINGS, MARK_LIFE, RAIN_FALL, RAIN_LIFE, RAIN_MAX, RAIN_SLANT, type Landing, bankFog, dropsAlive, landingsPerSecond, markPixels, streakPixels, washRgb, washVeil } from '../rain';
 import { ambientOf } from '../ambient';
@@ -159,6 +161,7 @@ import { BIRDS, CUE_LOOK } from '../cues';
 import { nodeLook } from '../growth';
 import { drawingAt, emptyOf, familyOf } from '../nodedrawing';
 import { Blooms } from '../bloom';
+import { type BodyGround, bodyGroundOf } from '../body-ground';
 import { rootedKit } from '../tree-seat-core';
 import { nearBy } from '../cover-near';
 import { OPEN_MOST, OpenCovers } from '../cover-open';
@@ -179,13 +182,13 @@ import { FishingView } from './fishing-view';
 import { WorkToolView } from './work-tool';
 import { FISH_CAST_MS, FISH_REEL_MS } from '../fishing';
 import { hintDistance, lanternNight, nodeAction, nodeLock, searchableOn } from '../text';
-import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
+import { ClipPlayer, DEFERRED_CLIPS, PLANTED_STEP, type Stride, VERB_OF_AUTO, WalkWatch, creatureFrame, strideOn, biteStand, easeBack, clipFor, clipFrame, clipsInTurn, creatureClipFor, creatureOf, creaturePoint, creatureSheets, creatureX, gaitPose, gaitSheets, holdPose, WALK_POSE_STRETCH, type PoseSeen, handAt, handWorld, leapSide, loopFrame, raceClips, ROOT_EASE_MS, rootHeld, rootShift, verbOfOutcome, viewOfHeading, type ClipSprite, type ClipSprites, type ClipVerb, type CreatureSprites, type Found, type FoundCreature } from '../clips';
 import { STRIDE, POSES, StepAway, beatAt, blowsDue, nextUnit, poseAhead, poseFrame, standingFrame, strideFrame } from '../work';
 import { FIGHT_NEAR, hammerOf, LampSound } from '../work-sounds';
 import { BobEnds, bobGait, blinking, bob, breath, jogBobAt, walkBob } from '../feel';
 import { reportedGait, SpeedRamp } from '../walkfeel';
 import { CLOSE_MS, DOOR_BEAT_MS, OPEN_MS } from '../door-leaf';
-import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
+import { ART_PX, BODY_BOX, FOOT_DRAWN, SOLE_DRAWN, type Facing8, type Open, StandingReports, THROW_AIM_TILES, TurnPace, Walker, agrees, canEnter, driveFor, facedTile, facing8For, facingFor, jumpTarget, landStep, lookVector, poseSheet, stepOutTile, throwAim, throwDir, turningFacing, turningTo, walkMs } from '../walking';
 import { type Hands, type KeptButton, KeptPress } from '../kept-press';
 import { type Flight, type FlightGround, flightAt, hopLanding, offMiddle, planFlight } from '../flight';
 import { stopCorrection, stopRemaining } from '../foot-track';
@@ -589,6 +592,8 @@ export class WorldScene extends Phaser.Scene {
   private b!: Bundle;
   private walkable!: ReturnType<typeof makeWalkable>;
   private walkGround!: ReturnType<typeof makeWalkable>;
+  /** the shut tiles her body walks on all the same, on a painted land (body-ground.ts) */
+  private bodyGround: BodyGround | undefined;
   private kitFeet: ReturnType<typeof kitFeetOf> | undefined;
   /** The lowest row she may sort at now (world units): under the foot of a trunk she stands behind; painted.ts compares with the same row. */
   sortCap = Infinity;
@@ -798,6 +803,8 @@ export class WorldScene extends Phaser.Scene {
   /** the last thunder on that clock, the count of thunders it was read from, and the person the player is in a talk with */
   private thunderAt: number | undefined;
   private thunders = 0;
+  /** tells whether a thunder is a near strike's */
+  private readonly strikeWatch = new StrikeWatch();
   private talkingTo: string | undefined;
   /** the talk itself has ended; the lines a finished quest opens after it may still be on the screen */
   private talkOver = false;
@@ -1079,6 +1086,7 @@ export class WorldScene extends Phaser.Scene {
     this.lightTable = tableOf(this.b.params.light?.keys ?? []);
     this.walkable = makeWalkable(this.b);
     this.walkGround = app.painted ? makeWalkable(this.b, true) : this.walkable;
+    this.bodyGround = app.painted ? bodyGroundOf(this.b, this.walkGround) : undefined;
     yield;
     this.labels = document.createElement('div');
     this.labels.className = 'world-labels';
@@ -3639,6 +3647,7 @@ export class WorldScene extends Phaser.Scene {
     this.wakeHeld = undefined;
     if (this.figureHere(s)) return this.wakeLight();
     this.wakeHeld = this.time.now;
+    this.sheetsInDark(true);
     this.cameras.main.fadeOut(1, 27, 26, 46);
   }
 
@@ -3655,6 +3664,7 @@ export class WorldScene extends Phaser.Scene {
 
   private wakeLight(): void {
     performance.mark('wake:light');
+    this.sheetsInDark(false);
     if (RICH.light) this.cameras.main.fadeIn(600, 27, 26, 46);
     else this.cameras.main.resetFX();
   }
@@ -3666,12 +3676,32 @@ export class WorldScene extends Phaser.Scene {
 
   /** The race card picked on the title: her sheets come in while the player reads the cards. */
   askFigure(race: string, look: number): void {
-    this.askSheets(figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search));
+    const own = figureSheets(this.b, { player: { race, look, worn: {} } } as unknown as GameSession['state'], window.location.search);
+    // the cards looked at before this one do not hold it up; a game that runs keeps what it waits for (the title's sign-in probe may answer after Continue began it)
+    if (!this.session) this.sheets()?.keep(own);
+    this.askSheets(own);
   }
 
-  /** Asks the loader for the sheets that are not here yet, ahead of whatever is asked for next. */
+  /** Her sheets' own way in, a band a frame (sheet-queue.ts); undefined where the loader brings them. */
+  private sheets(): SheetQueue | undefined {
+    return sheetQueue(this.textures, (key, info, done) => {
+      this.load.spritesheet(key, info.url, { frameWidth: info.w, frameHeight: info.h });
+      this.load.once(Phaser.Loader.Events.COMPLETE, done);
+      if (!this.load.isLoading()) this.load.start();
+    });
+  }
+
+  /** Whether the waking is dark and waits for her sheets; the pixel ground never waits (`figureHere`). */
+  private sheetsInDark(dark: boolean): void {
+    const sheets = app.painted && this.sheets();
+    if (sheets) sheets.dark = dark;
+  }
+
+  /** Asks for the sheets that are not here yet, ahead of whatever is asked for next. */
   private askSheets(refs: readonly string[]): void {
     const missing = refs.filter((ref) => !this.textures.exists(ref));
+    const sheets = this.sheets();
+    if (sheets) return sheets.ask(missing.map((ref) => [ref, this.b.sprites[ref]!]), RANK.figure);
     for (const ref of missing) {
       const info = this.b.sprites[ref]!;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
@@ -4056,6 +4086,7 @@ export class WorldScene extends Phaser.Scene {
         this.showPlayer(found.key, frame, found.flip);
         return;
       }
+      if (found) this.pressSheet(this.gaitNow, found.key, true);
     }
     if (info?.stride) {
       const travel = info.stride.travel_mpx / 1000;
@@ -4108,19 +4139,41 @@ export class WorldScene extends Phaser.Scene {
   private loadClips(race: string | undefined): void {
     if (!race) return;
     const readContacts = () => (this.contacts ??= new WalkContacts(this.textures)).ahead(gaitSheets(this.b.sprites as ClipSprites, race));
+    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
+    const torchCopies = () => {
+      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
+    };
+    const clips = raceClips(this.b.sprites as ClipSprites, race);
+    const sheets = this.sheets();
+    if (sheets) {
+      const own = app.painted && this.session ? figureSheets(this.b, this.session.state, window.location.search) : [];
+      const all = [...own, ...clips.map(([ref]) => ref)];
+      // another race's sheets, still on their way from the title's cards or the last game, are not waited for
+      sheets.keep(all);
+      const turn = clipsInTurn(clips);
+      // the first of them stand like a verb she pressed: they leave no frame to the land's uploads
+      sheets.ask(turn.first, RANK.pressed);
+      sheets.ask(turn.gaits, RANK.gait);
+      sheets.ask(turn.rest, RANK.rest);
+      sheets.whenIn(gaitSheets(this.b.sprites as ClipSprites, race).map(([ref]) => ref), readContacts);
+      sheets.whenIn(all, torchCopies);
+      return;
+    }
     let queued = 0;
-    for (const [ref, info] of raceClips(this.b.sprites as ClipSprites, race)) {
+    for (const [ref, info] of clips) {
       if (this.textures.exists(ref)) continue;
       this.load.spritesheet(ref, info.url, { frameWidth: info.w, frameHeight: info.h });
       queued++;
     }
     if (queued === 0) return readContacts();
     this.load.once(Phaser.Loader.Events.COMPLETE, readContacts);
-    // a sheet that arrives after her torch was lit is queued for its torch copy then (held-torch.ts copyOf makes none from a sheet not here yet)
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.torchHeld && this.lanternFor && this.session) torchAhead(this.textures, this.b.sprites, (this.normals ??= new NormalMaps(this.textures, this.b.sprites)), String(this.session.state.player.race).split('/').pop()!);
-    });
+    this.load.once(Phaser.Loader.Events.COMPLETE, torchCopies);
     if (!this.load.isLoading()) this.load.start();
+  }
+
+  /** What the player does now shows this sheet: where it is still on its way it goes ahead of the ones nobody asked for. Standing idle asks for nothing; `held` as in `SheetQueue.press`. */
+  private pressSheet(doing: string, key: string, held = false): void {
+    if (doing !== 'idle' && !this.textures.exists(key)) this.sheets()?.press(key, held);
   }
 
   /**
@@ -4138,7 +4191,9 @@ export class WorldScene extends Phaser.Scene {
     const look = work ? walkLookSheet(this.b, s.state, window.location.search) : undefined;
     const named = look ? clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll, look) : undefined;
     const found = named && this.textures.exists(named.key) ? named : clipFor(this.b.sprites as ClipSprites, verb, race, s.facing, roll);
+    if (named && !this.textures.exists(named.key)) this.pressSheet(verb, named.key);
     if (!found || !this.textures.exists(found.key)) {
+      if (found) this.pressSheet(verb, found.key);
       this.figure.stop(); // a sheet still on the way keeps today's motion, as with no clip
       this.workTool?.hide();
       if (DEFERRED_CLIPS.has(verb)) {
@@ -4172,6 +4227,7 @@ export class WorldScene extends Phaser.Scene {
     const work = this.auto !== null && verb === VERB_OF_AUTO[this.auto.kind];
     if (playing && !work && verb !== 'idle') return;
     const found = clipFor(sprites, 'hit', race, s.facing, Math.random());
+    if (found) this.pressSheet('hit', found.key);
     if (!found || !this.textures.exists(found.key)) return;
     if (this.auto) this.figure.cover(found, this.time.now);
     else this.figure.start(found, this.time.now);
@@ -4581,9 +4637,11 @@ export class WorldScene extends Phaser.Scene {
       this.hearWild(nature);
     }
     const flash = sound.storm(seedOf(this.b.map.id), s.tick, this.air.now.charge, this.room !== undefined, app.perf?.settings);
+    this.strikeWatch.see(flash, this.clockMs);
     if (sound.thunders !== this.thunders) {
       this.thunders = sound.thunders;
       this.thunderAt = this.clockMs;
+      if (this.strikeWatch.near(this.clockMs)) this.room?.nearThunder();
     }
     this.room?.setFlash(flash);
     if (this.grade) this.grade.setFlash(flash);
@@ -5221,7 +5279,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.falling || this.hop || this.hopAsked) return;
     if (this.doorWalk) return this.stepDoorWalk(s, delta);
     // the session may have put the player elsewhere: a load, a fall, the server's tile taken back
-    const moved = this.body.follow(s.pos);
+    const moved = !this.besideTold(s) && this.body.follow(s.pos);
     // the kernel knows tiles and not the drawn foot lines: a tile it hands back whose middle lies inside one is left for the nearest clear tile in this same frame, as a save's is
     if (moved && this.stepOutOfBlocks(s)) {
       // a step like a walked one: a fall there ends this frame's walk, and the tile counts as entered
@@ -5301,7 +5359,9 @@ export class WorldScene extends Phaser.Scene {
     const direction = drive ?? input;
     const discs = (direction[0] || direction[1]) ? this.kitFeet?.(s, app.painted?.trunkDiscs) : undefined;
     const { x, y, walked } = this.body;
-    const tiles = this.body.frame(direction, walkTime, stepMs, (x, y, from) => this.canWalk(s, x, y, from), discs);
+    const from = this.body.tile();
+    const { bodyGround } = this;
+    const tiles = this.body.frame(direction, walkTime, stepMs, this.bodyWalk(s), discs);
     // the crumb of a frame a landing may leave says nothing of her pace
     if (delta >= 1) {
       this.paceX = (this.body.x - x) / delta;
@@ -5309,13 +5369,18 @@ export class WorldScene extends Phaser.Scene {
       this.paceSlow = gait === 'slow_walk';
     }
     const pressed = gait === 'run' && (paced === undefined || this.turnPace.frameShare === 1 || stepMs < this.paceMs * this.b.params.gait.run_div);
-    for (const tile of tiles) {
+    const enter = (tile: [number, number]): boolean => {
       if (RICH.motion) this.puffAt(s.pos[0], s.pos[1]);
       // the kernel hears of each new tile; a hazard there may hurt, and a fall ends the walk
       landStep(s, tile, gait);
-      if (this.falling) return;
+      if (this.falling) return false;
       this.arrive(s);
-    }
+      return true;
+    };
+    if (bodyGround && [from, ...tiles].some(([tx, ty]) => bodyGround.beside(tx, ty))) {
+      // on ground the map calls shut only her body stands: the tiles told are the open ones beside it
+      for (const [tx, ty] of bodyGround.told(this.body.x, this.body.y, s.pos)) if (!enter([tx, ty])) return;
+    } else for (const tile of tiles) if (!enter(tile)) return;
     // pushing up into a shop's door from the step in front of it walks in, once the body has stopped against it:
     // a walk that only passes over the step, or a turn, does not open the door
     // a locked door (a house whose key she does not hold) does not open by a push: the prompt's A tells her it is locked
@@ -5509,6 +5574,19 @@ export class WorldScene extends Phaser.Scene {
   /** The walk's open tiles. The painted walk checks kit feet after this, in the same pass as the painted trunks. */
   canWalk(s: GameSession, x: number, y: number, from?: readonly [number, number]): boolean {
     return canEnter(this.b, this.walkGround, this.nodeAt, s, x, y, from, this.kitFeet !== undefined);
+  }
+
+  /** `canWalk` with the ground her body alone walks on: what the walk and a jump's landing are held to. */
+  private bodyWalk(s: GameSession): Open {
+    const { bodyGround } = this;
+    const land: Open = (x, y, from) => this.canWalk(s, x, y, from);
+    return bodyGround ? (x, y, from) => bodyGround.open(land, x, y, from) : land;
+  }
+
+  /** Whether her body stands on ground the map calls shut and the session has her on an open tile beside it: she is where the session says. */
+  private besideTold(s: GameSession): boolean {
+    const [x, y] = this.body.tile();
+    return this.bodyGround?.beside(x, y)?.some(([tx, ty]) => tx === s.pos[0] && ty === s.pos[1]) ?? false;
   }
 
   private arrive(s: GameSession): void {
@@ -6096,9 +6174,11 @@ export class WorldScene extends Phaser.Scene {
     const door = npcId === undefined ? undefined : doorTileOf(this.b, npcId, (id) => npcTile(this.b, id));
     const [x, y] = door ?? s.pos;
     const { width, height } = this.b.map;
+    // the cloud over the doorstep, in hundredths: its rim takes seconds to pass, so the sun on the floor goes and comes slowly
+    const cloud = Math.round((app.painted?.cloudOver((x + 0.5) * T, (y + 0.5) * T) ?? 0) * 100) / 100;
     // a painted land hides the veil the mist and the banks hang in (painted.ts), so its windows show neither
     const drawn = this.veil?.visible ? mistDensity(this.mistDrawn ?? [], width, height, x + 0.5, y + 0.5 - WINDOW_VIEW) : undefined;
-    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), ...hazeOutside(minute, air, this.air.fogLook, drawn) };
+    return { minute, night: nightAt(minute), light: air.light, rain: Math.round(air.rain * 20) / 20, gloom: dayGloom(air.gloom, nightAt(minute)), cloud, ...hazeOutside(minute, air, this.air.fogLook, drawn) };
   }
 
   /** The sun dust's line while it drifts, for the painted page's own dust (painted-air.ts). */
@@ -7921,8 +8001,8 @@ export class WorldScene extends Phaser.Scene {
   /** What a place to land on is judged by: the walk's own rule of a step, the drawn foot lines and the round feet. */
   private landingGround(s: GameSession): Pick<FlightGround, 'air' | 'walk' | 'shut' | 'discs'> {
     return {
-      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y),
-      walk: (x, y, from) => this.canWalk(s, x, y, from),
+      air: (x, y) => this.walkGround(x, y, s.state.player) || isGap(this.b, x, y) || this.bodyGround?.beside(x, y) !== undefined,
+      walk: this.bodyWalk(s),
       shut: (x, y) => app.painted?.inBlock(x, y) ?? false,
       discs: this.kitFeet?.(s, app.painted?.trunkDiscs) ?? [],
     };
@@ -7941,6 +8021,7 @@ export class WorldScene extends Phaser.Scene {
     const under = (x: number, y: number) => this.walkGround(x, y, p);
     const ground: FlightGround = {
       ...this.landingGround(s),
+      tile: [s.pos[0], s.pos[1]],
       rule: flightRule(this.b, under),
       land: (x, y) => canEnter(this.b, this.walkable, this.nodeAt, s, x, y, [x, y], this.kitFeet !== undefined),
     };
@@ -8029,6 +8110,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.session;
     if (!s || !this.holdsLarge()) return false;
     const found = clipFor(this.b.sprites as ClipSprites, 'carry', s.state.player.race, s.facing);
+    if (found) this.pressSheet('carry', found.key, true);
     if (!found || !this.textures.exists(found.key)) return false;
     const poses = found.frames - 1;
     let frame = poses;
