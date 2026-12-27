@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AREA_NAV, ICONS, LANDING, MENU_GROUPS, TAB_KEYS } from '../src/data/dev';
+import { AREA_NAV, ICONS, LANDING, placesFor, rowId } from '../src/data/dev';
+import { safeNext } from '../src/dev/auth';
 
 const ROOT = join(import.meta.dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
@@ -27,21 +28,42 @@ const block = (marker: string): Record<string, string> => {
 };
 
 describe('the area\'s places', () => {
-  it('are pages that exist: each path is in the build, each anchor is on its page', () => {
+  const page = (path: string): string => read(`web/dist${path}${path.endsWith('/') ? 'index.html' : ''}`);
+  it('are each a page of their own that is in the build, none a jump into another page', () => {
     for (const n of AREA_NAV) {
-      const [path, anchor] = n.href.split('#') as [string, string | undefined];
-      if (!path.startsWith('/')) throw new Error(n.href);
-      const file = join(ROOT, 'web/dist', path, path.endsWith('/') ? 'index.html' : '');
-      const html = readFileSync(file, 'utf8');
-      if (anchor) expect(html, n.href).toContain(`id="${anchor}"`);
+      expect(n.href, n.key).not.toContain('#');
+      expect(page(n.href).length, n.href).toBeGreaterThan(0);
+      expect(ICONS[n.key]).toBeTruthy();
     }
   });
-  it('give the phone five targets, each with an icon and a label, and the menu the rest', () => {
-    expect(TAB_KEYS).toHaveLength(5);
-    for (const k of TAB_KEYS) expect(ICONS[k]).toBeTruthy();
-    const inMenu = MENU_GROUPS.flatMap((g) => g.keys);
-    expect(new Set(inMenu).size).toBe(inMenu.length);
-    for (const k of inMenu) expect(AREA_NAV.map((n) => n.key)).toContain(k);
+  it('open with their own heading first on the page', () => {
+    for (const [path, words] of [['/developers/world/', 'The wide world'], ['/developers/missing/', 'Still missing'], ['/developers/ready/', 'Ready to take']] as const) {
+      const main = page(path).split('<main')[1]!;
+      expect(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h/.exec(main)![1], path).toContain(words);
+      expect(main.match(/<h1\b/g), path).toHaveLength(1);
+    }
+  });
+  it('have no entry while their list is empty, and the phone bar never holds more than six', () => {
+    expect(placesFor(0, 0).tabs).toEqual(['feed', 'world', 'guides', 'start', 'join']);
+    expect(placesFor(3, 0).tabs).toContain('missing');
+    expect(placesFor(3, 0).tabs).not.toContain('ready');
+    // both lists: the menu has both, the bar the tasks
+    const both = placesFor(3, 2);
+    expect(both.groups[0]!.keys).toEqual(['feed', 'world', 'ready', 'missing']);
+    expect(both.tabs).toEqual(['feed', 'world', 'ready', 'guides', 'start', 'join']);
+    expect(both.groups.flatMap((g) => g.keys)).toEqual(expect.arrayContaining(both.tabs.filter((k) => k !== 'join')));
+  });
+  it('give every row an id a sign-in can come back to', () => {
+    for (const item of ['pr:123', 'gap:item/core.stone', 'gap:npc:x y']) {
+      const to = `/developers/#${rowId(item)}`;
+      expect(safeNext(to), item).toBe(to);
+    }
+    const ids = [...feed.matchAll(/<li class="item" id="([^"]*)" data-item="pr:(\d+)"/g)];
+    for (const [, id, n] of ids) expect(id).toBe(`i-pr-${n}`);
+  });
+  it('slide between each other, and not for a reader who asked for less motion', () => {
+    expect(css).toMatch(/@view-transition\s*\{\s*navigation:\s*auto;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*@view-transition\s*\{\s*navigation:\s*none;/);
   });
 });
 
@@ -51,7 +73,7 @@ describe('the frame, on both pages', () => {
     ['the landing', landing, 'Sign in'],
   ])('%s marks exactly one place on the phone bar and it is the right one', (_n, html, label) => {
     const tabs = html.match(/<nav class="tabs"[\s\S]*?<\/nav>/)![0];
-    expect((tabs.match(/<a\b/g) ?? []).length).toBe(5);
+    expect([5, 6]).toContain((tabs.match(/<a\b/g) ?? []).length);
     const current = [...tabs.matchAll(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span>([^<]*)<\/span>/g)].map((m) => m[1]);
     expect(current).toEqual([label]);
     expect(tabs).toMatch(/<svg[^>]*aria-hidden="true"/);

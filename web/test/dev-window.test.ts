@@ -19,6 +19,10 @@ class El {
   readonly attrs: Record<string, string> = {};
   private on: Record<string, Listener[]> = {};
   child: El | null = null;
+  row: { id: string } | null = null;
+  closest(_sel: string): { id: string } | null {
+    return this.row;
+  }
   addEventListener(type: string, fn: Listener): void {
     (this.on[type] ??= []).push(fn);
   }
@@ -45,7 +49,23 @@ class El {
   }
 }
 
+/** a door as the pages write it: `data-dev-door` holds where a signed-in reader goes, empty on the home page and on an item */
+const door = (to = '', row?: string): El => {
+  const a = new El();
+  a.attrs['data-dev-door'] = to;
+  if (row) a.row = { id: row };
+  return a;
+};
+
 class Win extends El {
+  signs = ['google', 'github'].map((p) => {
+    const a = new El();
+    a.attrs['href'] = `/api/dev/auth/${p}/start/?next=/developers/&from=area`;
+    return a;
+  });
+  querySelectorAll(_sel: string): El[] {
+    return this.signs;
+  }
   open = false;
   readonly parts: Record<string, El> = {};
   readonly close_ = new El();
@@ -66,9 +86,10 @@ class Win extends El {
   }
 }
 
-async function page(opts: { me?: unknown; meFails?: boolean; search?: string } = {}) {
+async function page(opts: { me?: unknown; meFails?: boolean; search?: string; area?: boolean; doors?: El[] } = {}) {
   const win = new Win();
-  const doors = [new El(), new El()];
+  if (opts.area) win.attrs['data-from'] = 'area';
+  const doors = opts.doors ?? [door(), door()];
   const asked: string[] = [];
   const gone: string[] = [];
   const replaced: string[] = [];
@@ -80,7 +101,7 @@ async function page(opts: { me?: unknown; meFails?: boolean; search?: string } =
     asked.push(url);
     return opts.meFails ? Promise.reject(new Error('offline')) : Promise.resolve({ ok: true, json: () => Promise.resolve(opts.me ?? { signedIn: false, open: ['google', 'github'] }) });
   };
-  const location = { search: opts.search ?? '', pathname: '/', hash: '', assign: (to: string) => gone.push(to) };
+  const location = { search: opts.search ?? '', pathname: opts.area ? '/developers/' : '/', hash: '', assign: (to: string) => gone.push(to) };
   const history = { replaceState: (_s: unknown, _t: string, to: string) => replaced.push(to) };
   new Function('document', 'fetch', 'URLSearchParams', 'location', 'history', 'AbortSignal', windowSrc)(document, fetchFake, URLSearchParams, location, history, AbortSignal);
   const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -178,6 +199,49 @@ describe("the home page's developers window", () => {
     expect(p.doors[0]!.fire('click', { button: 1 })).toBe(false);
     await p.settle();
     expect(p.asked).toEqual([]);
+  });
+});
+
+describe('a press in the area that needs an account', () => {
+  it('opens the window signed out, and both sign-ins come back to the row that was pressed', async () => {
+    const p = await page({ area: true, doors: [door('', 'i-pr-12'), door('/developers/me/')] });
+    expect(p.doors[0]!.fire('click')).toBe(true);
+    await p.settle();
+    expect(p.win.open).toBe(true);
+    expect(p.win.signs.map((a) => a.attrs['href'])).toEqual([
+      '/api/dev/auth/google/start/?next=%2Fdevelopers%2F%23i-pr-12&from=area',
+      '/api/dev/auth/github/start/?next=%2Fdevelopers%2F%23i-pr-12&from=area',
+    ]);
+    p.win.close();
+    p.doors[1]!.fire('click');
+    await p.settle();
+    expect(p.win.signs[0]!.attrs['href']).toBe('/api/dev/auth/google/start/?next=%2Fdevelopers%2Fme%2F&from=area');
+  });
+
+  it('leaves the reader on the item when already signed in, and takes "Sign in" to the account', async () => {
+    const p = await page({ area: true, me: { signedIn: true, open: [] }, doors: [door('', 'i-pr-12'), door('/developers/me/')] });
+    p.doors[0]!.fire('click');
+    await p.settle();
+    expect(p.gone).toEqual([]);
+    p.doors[1]!.fire('click');
+    await p.settle();
+    expect(p.gone).toEqual(['/developers/me/']);
+    expect(p.win.open).toBe(false);
+  });
+
+  it('keeps out of the way of a press the page already answers: a button, a link to the account, a task someone holds', async () => {
+    const button = door('', 'i-pr-1');
+    button.attrs['role'] = 'button';
+    const account = new El();
+    const held = door('', 'i-pr-2');
+    held.attrs['aria-disabled'] = 'true';
+    const p = await page({ area: true, doors: [button, account, held] });
+    expect(button.fire('click')).toBe(false);
+    expect(account.fire('click')).toBe(false);
+    expect(held.fire('click'), 'it does not lead to the landing').toBe(true);
+    await p.settle();
+    expect(p.asked).toEqual([]);
+    expect(p.win.open).toBe(false);
   });
 });
 

@@ -122,14 +122,14 @@ describe('the task pool rows', () => {
   });
   it('the words the page asks for are the words the loop answers', () => {
     expect(isTakeComment('I take this')).toBe(true);
-    expect(read('web/src/pages/developers/index.astro')).toContain('write "I take this" under the issue');
+    expect(read('web/src/pages/developers/ready/index.astro')).toContain('write "I take this" under the issue');
   });
   it('a task the document says is taken is never worded as free, with or without its day', () => {
     expect(taskView({ ...base, state: 'taken' })).toMatchObject({ stateLabel: 'Taken', chip: 'work', until_day: null });
   });
   it('the page file shows no name of a holder and offers no button on a pool row', () => {
-    const page = read('web/src/pages/developers/index.astro');
-    const section = page.slice(page.indexOf('aria-labelledby="pool-h"'), page.indexOf('aria-labelledby="gaps-h"'));
+    const page = read('web/src/pages/developers/ready/index.astro');
+    const section = page.slice(page.indexOf('aria-labelledby="pool-h"'));
     expect(section).not.toMatch(/holder|login|<Controls|<button|data-item/);
   });
 });

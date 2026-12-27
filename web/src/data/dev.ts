@@ -78,7 +78,7 @@ export interface NavItem {
 export const AREA_NAV: readonly NavItem[] = [
   { key: 'feed', label: 'Feed', short: 'Feed', href: '/developers/' },
   { key: 'world', label: 'The wide world', short: 'World', href: '/developers/world/' },
-  { key: 'ready', label: 'Ready to take', short: 'Tasks', href: '/developers/ready/' },
+  { key: 'ready', label: 'Ready to take', short: 'Ready', href: '/developers/ready/' },
   { key: 'missing', label: 'Still missing', short: 'Missing', href: '/developers/missing/' },
   { key: 'guides', label: 'Guides', short: 'Guides', href: '/docs/' },
   { key: 'join', label: 'Sign in', short: 'Sign in', href: LANDING },
