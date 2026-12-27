@@ -60,7 +60,7 @@ const buffer = (samples: readonly Float32Array[]): Build => (context, out) => {
 /** Every sound the game's code can make; the steady ones carry the switch they stand behind. */
 async function sounds(): Promise<Sound[]> {
   const { SFX_IDS, playSfx, SignCreak } = await import('../../src/audio/sfx');
-  const { NATURE_PEAK, THUNDER_SHAPES, renderNatureVoice, renderThunderVoice } = await import('../../src/audio/nature-voices');
+  const { NATURE_PEAK, renderNatureVoice } = await import('../../src/audio/nature-voices');
   const { STEP_VOICES, STEP_BODIES, renderStep, stepSeconds } = await import('../../src/audio/steps');
   const { BedPlayer } = await import('../../src/audio/beds');
   const { AmbiencePlayer } = await import('../../src/audio/ambience');
@@ -80,9 +80,6 @@ async function sounds(): Promise<Sound[]> {
     })),
     ...(Object.keys(NATURE_PEAK) as (keyof typeof NATURE_PEAK)[]).map((voice): Sound => (voice === 'leaves' || voice === 'insects'
       ? steady(`nature ${voice}`, voice, buffer([renderNatureVoice(voice, RATE)])) : { name: `nature ${voice}`, seconds: 3, gain: AMBIENT, build: buffer([renderNatureVoice(voice, RATE)]) })),
-    ...(Object.keys(THUNDER_SHAPES) as (keyof typeof THUNDER_SHAPES)[]).map((kind): Sound => ({
-      name: `thunder ${kind}`, seconds: 10, gain: AMBIENT, build: buffer(renderThunderVoice(kind, { atMs: 0, soundAtMs: 0, seed: 5, distanceMetres: kind === 'distant-grumble' ? 3_000 : 600, pan: 0 }, RATE)),
-    })),
     { name: 'night crickets', seconds: 20, skip: 2, gain: AMBIENT, build: (context, out) => new AmbiencePlayer(context, out).play('night') },
     { name: 'sign creak', seconds: 1, gain: AMBIENT, build: (context, out) => new SignCreak(context, out).play(1, 0, 0) },
     { name: 'wolf near: twigs and pads', seconds: 12, skip: 2, gain: AMBIENT, build: bed((b) => b.set('prowl', 1)) },
@@ -149,8 +146,8 @@ test('it fails on what the owner heard: the river, the rain, the wind, the hum o
   expect(passed).toEqual(['breath of a wolf']);
 });
 
-/** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts). */
-const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'rain-hiss.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'voices.ts'];
+/** The files of game/src that start a sound of their own; what each makes is in `sounds()` above, but the music's, which is off (music-on.ts), and the fire's and the thunder's, which are recordings the owner has heard. */
+const MAKERS = ['ambience.ts', 'beds.ts', 'fire.ts', 'nature-player.ts', 'pieces-player.ts', 'rain-hiss.ts', 'sfx.ts', 'steps.ts', 'synth.ts', 'thunder.ts', 'voices.ts'];
 
 test('every place bed is in the list above', async () => {
   const { BED_IDS } = await import('../../src/audio/beds');
