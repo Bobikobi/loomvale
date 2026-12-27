@@ -9,7 +9,7 @@ import { readPng } from '../../tools/src/pngcache';
 import { silhouettePoints } from '../src/painted-silhouette';
 import { pointBox } from '../src/see-box';
 import { HiddenBody } from '../src/see-hidden';
-import { figurePoints, markStanding, type Mask } from '../src/see-marks';
+import { figurePoints, inFrame, markStanding, pointsUnder, type Mask } from '../src/see-marks';
 
 const ART = 4;
 const sheet = readPng(join(CONTENT_DIR, 'kit/core/chars/human_down.png'));
@@ -66,5 +66,32 @@ describe('she is hidden by what is drawn over her, where she is drawn', () => {
     expect(of(half, false)).toEqual([true, false]);
     expect(of(half, true)).toEqual([false, true]);
     expect(of({ w: 2, h: 1, d: [0, 0] }, false)).toEqual([false, false]);
+  });
+});
+
+describe('a tree one can fell opens its own window by what lies under it', () => {
+  const pts = figurePoints(POINTS, 0, 0, 1, ART);
+  const under = (s: ReturnType<typeof picture>): number => pointsUnder(s, pts, pointBox(pts), 1, (m: Mask) => m);
+
+  test('its crown over her counts though another picture marked her first; behind her, or seen through, it counts nothing', () => {
+    const head = crown(Math.round(TOP * 0.6), Math.round(TOP * 1.1));
+    const body = marks(0, [head]);
+    expect(POINTS.some((_, k) => body.marked(k))).toBe(true);
+    expect(under(head)).toBeGreaterThan(20);
+    expect(under({ ...head, depth: 0.5 })).toBe(0);
+    expect(under({ ...head, alpha: 0.55 })).toBe(0);
+    expect(under({ ...head, visible: false })).toBe(0);
+  });
+
+  test('a mirrored tree is read, and its window laid, the other way round in its own frame', () => {
+    // leaves in the left half of the frame alone: mirrored, they stand right of its middle
+    const half: Mask = { w: 80, h: 80, d: Uint8Array.from({ length: 6400 }, (_, i) => (i % 80 < 40 ? 1 : 0)) };
+    const beside = { ...picture(0, -80 / ART, 20, 20, half), originX: 0.5 };
+    const left = pts.filter(([x]) => x < 0).length;
+    expect(under(beside)).toBe(left);
+    expect(under({ ...beside, flipX: true })).toBe(pts.filter(([x, y]) => Math.floor((x + 10) * ART) >= 40 && y >= -20).length);
+    const tree = { x: 10, y: 20, depth: 2, visible: true, alpha: 1, flipX: false, originX: 0.5, originY: 1, displayWidth: 30, displayHeight: 40, width: 240, height: 320 };
+    expect(inFrame(tree, 5, 0, ART)).toEqual({ x: 80, y: 160, scale: 2 });
+    expect(inFrame({ ...tree, flipX: true }, 5, 0, ART)).toEqual({ x: 160, y: 160, scale: 2 });
   });
 });

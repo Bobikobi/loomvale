@@ -26,8 +26,8 @@ import { untorched } from './held-torch';
 import { OFFVIEW_CULL_LEVER, drawn } from './hold-levers';
 import { installPaintedOffview, paintedPieceBounds } from './painted-offview';
 import { type CutSide, cutSidesOf, cutWindow, drawnBody } from './see-cut-side';
-import { boxReaches, pointBox } from './see-box';
-import { figurePoints, markStanding } from './see-marks';
+import { boxReaches, pointBox, type PointBox } from './see-box';
+import { figurePoints, inFrame, markStanding, pointsUnder } from './see-marks';
 import { HiddenBody } from './see-hidden';
 import { type WindowSort, notStoneOf, rowHeight, windowFade, windowLeft, windowMs, windowReach, windowSort } from './see-waist';
 import { bucketCamera } from './filter-bucket';
@@ -341,6 +341,8 @@ interface WorldShape extends Phaser.Scene {
   gaitBelow?(): number | undefined;
   /** the kit's trees, plants and stones as they stand (world.ts buildNodes); absent on a scene without them */
   readonly nodes?: ReadonlyMap<string, Phaser.GameObjects.Sprite>;
+  /** the trees one can fell among `nodes`; absent on a scene without them */
+  readonly fellTrees?: ReadonlySet<Phaser.GameObjects.Sprite>;
   /** the lowest row she may sort at now (world.ts sortPlayer): under the foot of a trunk she stands behind; absent on a scene without trunks */
   readonly sortCap?: number;
   /** the row she is not drawn from, behind a kit piece's ragged foot (world.ts sortPlayer); absent on a scene without kit pieces */
@@ -1235,7 +1237,7 @@ export class PaintedMount {
   /** the standing frames seen by the warm, to pace it */
   private seeTexTick = 0;
   private seeTexQ: [number, number, number][] | undefined;
-  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number }>();
+  private seeMasks = new Map<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number; fw?: number; fh?: number }>();
   private frozenTick: number | undefined;
   /** The figure's edge, on unless the query says `figedge=0` (the figure's presence): eight copies of the figure's frame, one art pixel out, under it */
   edgeOn: boolean;
@@ -6785,7 +6787,41 @@ export class PaintedMount {
       if (s.flipX) lx = s.displayWidth * ART - lx;
       this.seeMaskAt(m, lx + m.padX, ly + m.padY, this.fadeOf(m.sort) * m.k);
     }
+    this.stepSeeTrees(delta, pts, box, mx, my);
     this.stepSeeStand(delta, pts, mx, my);
+  }
+
+  /**
+   * See-through for a tree one can fell (a kit sprite, not a piece of the painting): the same window as a painted crown's, behind the same question. A blow leans and shakes the sprite, and the mask is
+   * placed in the frame anew each step, so the window stays on her. A stage of another size (felled, a sapling) drops the mask: its filter was made for the old frame.
+   */
+  private stepSeeTrees(delta: number, pts: readonly (readonly [number, number])[], box: PointBox, mx: number, my: number): void {
+    const p = this.world.player;
+    for (const s of this.world.fellTrees ?? []) {
+      let m = this.seeMasks.get(s);
+      if (m && (m.fw !== s.width || m.fh !== s.height)) {
+        this.dropSeeMask(s);
+        m = undefined;
+      }
+      const want = this.hidden.now && pointsUnder(s, pts, box, p.depth, this.readMask) >= SEE_THROUGH.cover ? 1 : 0;
+      if (!m) {
+        if (want === 0) continue;
+        m = this.addSeeMask(s, 'leaves');
+        if (!m) continue;
+        m.fw = s.width;
+        m.fh = s.height;
+      }
+      const step = delta / windowMs(m.sort, SEE_LOCAL.ms);
+      m.k = want > m.k ? Math.min(want, m.k + step) : Math.max(want, m.k - step);
+      this.seeAmount = Math.max(this.seeAmount, m.k);
+      if (m.k <= 0 && want === 0) {
+        this.dropSeeMask(s);
+        continue;
+      }
+      const at = inFrame(s, mx, my, ART);
+      if (m.img.scaleX !== at.scale) m.img.setScale(at.scale);
+      this.seeMaskAt(m, at.x + m.padX, at.y + m.padY, this.fadeOf(m.sort) * m.k);
+    }
   }
 
   /**
@@ -6901,7 +6937,7 @@ export class PaintedMount {
   }
 
   /** A mask for one sprite: a soft round of the sheet's pixels, the filter that multiplies the sprite by what the round does not cover. */
-  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number } | undefined {
+  private addSeeMask(s: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sort: WindowSort): { img: Phaser.GameObjects.Image; ctrl: unknown; k: number; sort: WindowSort; drawn?: boolean; padX: number; padY: number; x: number; y: number; a: number; fw?: number; fh?: number } | undefined {
     const w = this.world;
     if (!this.seeTexture(sort)) return undefined;
     // not on the display list: the filter draws it into its own texture and nothing else shows it

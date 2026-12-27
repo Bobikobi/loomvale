@@ -680,6 +680,8 @@ export class WorldScene extends Phaser.Scene {
   private wheelGlide: Phaser.Tweens.Tween | undefined;
   private wheelAt = 0;
   readonly nodes = new Map<string, Phaser.GameObjects.Sprite>();
+  /** the trees one can fell among them (they grow back by stages): the see-through window opens in them as in a painted crown (painted.ts stepSeeTrees) */
+  readonly fellTrees = new Set<Phaser.GameObjects.Sprite>();
   private digs = new Map<string, Phaser.GameObjects.Image>();
   private restoreArt = new Map<string, Phaser.GameObjects.Image[]>();
   private campArt = new Map<string, Phaser.GameObjects.Sprite>();
@@ -2494,6 +2496,7 @@ export class WorldScene extends Phaser.Scene {
         // the flip stays through its stages: a stump and a sapling stand the way the tree stood
         const spr = kitSprite(this, cx, bottom, standing).setOrigin(0.5, 1).setDepth(bottom).setFlipX(mirroredAt(baseName(r.sprite), inst.x, inst.y - firstRow(this.b.map)));
         this.nodes.set(id, spr);
+        if (r.growth) this.fellTrees.add(spr);
         const animated = [standing, emptyOf(r, standing)].some((ref) => ref && (this.b.sprites[ref]?.frames ?? 1) > 1);
         if (RICH.motion && animated) this.cycles.push(this.sway(spr, hash(inst.x, inst.y - firstRow(this.b.map))));
       } else {
