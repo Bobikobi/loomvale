@@ -195,6 +195,9 @@ describe('what stays in reach', () => {
     ['the path on the town side', [11, 6], [-1, 0]],
     ['the town’s bank above it', [11, 4], [-1, 1]],
     ['the bank beside the bridge’s north-east end', [10, 5], [-1, 1]],
+    ['the town’s bank below it', [11, 7], [-1, -1]],
+    ['the town’s bank two tiles further down', [11, 8], [-1, -1]],
+    ['the west bank above it', [6, 4], [1, 1]],
   ] as const)('from %s %j, holding %j brings her over the bridge', (_place, [tx, ty], dir) => {
     for (const [dx, dy] of [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]] as const) {
       const [x, y] = [tx * ART_PX + 32 + dx, (ty + PAINTED_TOP_ROWS) * ART_PX + 32 + dy];

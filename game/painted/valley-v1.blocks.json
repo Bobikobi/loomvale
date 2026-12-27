@@ -831,7 +831,7 @@
       "kind": "terrace wall",
       "height": 24,
       "why": "The upper side of terr-L's east arm (scene x2396-2482, wall top y815-820): from the grass above, the soles stop at the top of the wall and not halfway down its face.",
-      "pts": [[2396, 814], [2404, 822], [2414, 826], [2482, 826]]
+      "pts": [[2400, 788], [2400, 812], [2404, 822], [2414, 826], [2482, 826]]
     },
     {
       "id": "moor-wall-north",
@@ -936,21 +936,22 @@
       "kind": "parapet",
       "height": 24,
       "why": "The river bridge's south parapet along the water, with its arch below (scene x405-590, y382-440), filled in short steps. The wings on the banks are left open: their ends lean and rise slowly, so a walk towards the bridge from a waking place slides up onto the deck.",
-      "pts": [[399, 411], [465, 382], [530, 382], [594, 410], [578, 440], [560, 420], [530, 412], [510, 402], [480, 399], [450, 403], [430, 418], [417, 440], [399, 411], [418, 406], [421, 426], [434, 402], [450, 392], [480, 390], [510, 391], [540, 398], [566, 402], [577, 408], [574, 424], [560, 408]]
+      "pts": [[399, 411], [465, 382], [530, 382], [594, 410], [578, 422], [560, 418], [530, 412], [510, 402], [480, 399], [450, 403], [430, 418], [417, 440], [399, 411], [418, 406], [421, 426], [434, 402], [450, 392], [480, 390], [510, 391], [540, 398], [566, 402], [577, 408], [574, 424], [560, 408]]
     },
     {
       "id": "bridge-north",
       "kind": "parapet",
       "height": 24,
       "why": "The river bridge's north parapet along the water (scene x424-534, y324-336). Its wings on the banks are left open, as the south one's.",
-      "pts": [[424, 324], [534, 324], [532, 336], [426, 336]]
+      "pts": [[424, 324], [534, 324], [534, 343], [424, 343]]
     },
     {
-      "id": "knoll-edge",
+      "id": "knoll-cliff",
       "kind": "bank",
       "height": 0,
-      "why": "The grassy lip of the knoll over the river, drawn above its brown cliff, and the crack at its west end, painted into the ground.",
-      "pts": [[437, 736], [470, 706], [483, 676], [492, 684], [514, 684], [545, 654], [571, 638]]
+      "closed": true,
+      "why": "The brown cliff between the knoll by the river and the grass tongue below it, with its west corner over the flat stone, painted into the ground: from the knoll she stops at its lip, from the tongue and the meadow at its foot. The grass runs up onto the tongue between this line and tongue-bank.",
+      "pts": [[437, 736], [470, 706], [483, 676], [492, 684], [514, 684], [545, 654], [571, 638], [573, 694], [540, 708], [515, 694], [490, 688], [484, 737], [475, 733], [450, 733]]
     },
     {
       "id": "terr-slab-north",
@@ -958,6 +959,58 @@
       "height": 0,
       "why": "The dark outline of the rock slab's north side, painted into the ground (scene x2292-2483, y120-236): the slab is a level up in the map and nothing leads onto it.",
       "pts": [[2294, 212], [2315, 180], [2346, 153], [2352, 140], [2390, 124], [2418, 118], [2436, 108], [2483, 108]]
+    },
+    {
+      "id": "tongue-bank",
+      "kind": "bank",
+      "height": 0,
+      "r": 3,
+      "why": "The brown bank round the tip of the grass tongue, painted into the ground: her soles stay on the grass above it, and below it on the grass by the reeds.",
+      "pts": [[517, 765], [524, 768], [540, 773], [550, 766], [557, 750]]
+    },
+    {
+      "id": "tongue-reeds",
+      "kind": "bank",
+      "height": 0,
+      "r": 3,
+      "why": "The grass edge at the reeds below the tongue. The still water leaves the reeds out, so the shore tool has no water there to stop at.",
+      "pts": [[521, 783], [521, 812], [519, 840], [517, 856]]
+    },
+    {
+      "id": "bridge-wing-north-west",
+      "kind": "parapet",
+      "height": 24,
+      "why": "The north parapet's west wing with its end on the sand (scene x385-424, y322-352): from the sand above a held key slides along it to the path, from the deck she stops at its foot.",
+      "pts": [[410, 304], [394, 351], [424, 343]]
+    },
+    {
+      "id": "bridge-wing-north-east",
+      "kind": "parapet",
+      "height": 24,
+      "why": "The north parapet's east wing (scene x534-590, y322-364), as the west one.",
+      "pts": [[560, 304], [594, 356], [578, 354], [534, 343]]
+    },
+    {
+      "id": "bridge-end-south-west",
+      "kind": "parapet",
+      "height": 24,
+      "why": "From the south parapet's west end down its drawn side (scene x399-411, y411-458): from the sand below a held key slides up along it to the path.",
+      "pts": [[417, 440], [411, 458], [399, 411]]
+    },
+    {
+      "id": "bridge-end-south-east",
+      "kind": "parapet",
+      "height": 24,
+      "why": "The foot of the bridge's south wall on the east bank's sand (scene x546-604, foot y437): from the sand she stops under the wall, from the deck behind the parapet.",
+      "pts": [[546, 416], [570, 417], [600, 415]]
+    },
+    {
+      "id": "land-end-south",
+      "kind": "picture's edge",
+      "height": 0,
+      "r": 16,
+      "why": "The painting ends at y1792, where the camera stops too: her soles stop 11 px above its last row, not 36 px under the edge of the screen. Large feet, so that a long straight line needs few.",
+      "pts": [[1, 1791], [2482, 1791]]
     },
     {
       "id": "land-end-east-north",

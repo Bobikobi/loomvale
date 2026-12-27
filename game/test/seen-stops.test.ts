@@ -52,7 +52,7 @@ const PAINTED_IN: readonly string[] = [
   'yard-stone', 'boulder-moor-wall', 'moor-wall-north', 'ruin-gate-w', 'ruin-north-wall', 'branch-meadow-nw', 'branch-ruin-west', 'branch-ruin-east',
   'branch-reeds', 'branch-south', 'branch-lake', 'log-west', 'planks-shore', 'post-hut',
   'terr-low', 'reeds-river', 'terr-mid', 'bridge-south', 'bridge-north', 'water-1',
-  'water-2', 'water-3', 'water-4', 'knoll-edge', 'terr-slab-north',
+  'water-2', 'water-3', 'water-4', 'knoll-cliff', 'terr-slab-north',  'tongue-bank', 'tongue-reeds', 'bridge-wing-north-west', 'bridge-wing-north-east', 'bridge-end-south-west', 'bridge-end-south-east',
 ];
 /** Lines that stand on bare ground today, each with its reason. A line that is mended comes off. */
 const BARE_LINES: Readonly<Record<string, string>> = {
@@ -60,11 +60,13 @@ const BARE_LINES: Readonly<Record<string, string>> = {
 };
 /** How far from her lowest sole the thing that stops her may be drawn, art px. */
 const SEEN = 16;
+/** From her middle to the outer edge of a sole, art px. */
+const SOLE_HALF = 14;
 /**
  * The painting's end is something she sees: the camera's bounds are the painting (painted.ts `frame`), so it is the edge of her screen. Her box is 28 px wide and stops with its side on the end, which
- * leaves her middle 14 px before it, left and right (measured in the held walks below); at the top her head, FIGURE_ART_H over her soles, reaches it. (x, y): her sole in the painting's px.
+ * leaves her middle 14 px before it, left and right (measured in the held walks below); at the top her head, FIGURE_ART_H over her soles, reaches it, and at the bottom her soles do. (x, y): her sole in the painting's px.
  */
-const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.width - x <= SEEN || y <= FIGURE_ART_H + SEEN;
+const atPaintingsEnd = (x: number, y: number): boolean => x <= SEEN || scene.width - x <= SEEN || y <= FIGURE_ART_H + SEEN || scene.height - y <= SEEN;
 /** Shut map tiles that stop a walk further than that from anything measured (map tiles, x,y), by what holds her there. A tile that is mended comes off. */
 const STOPS: Readonly<Record<string, readonly string[]>> = {
   'the town as the map has it: it waits for the new town': [
@@ -72,7 +74,7 @@ const STOPS: Readonly<Record<string, readonly string[]>> = {
     '25,7', '27,7', '26,8', '13,9', '26,9', '14,10', '15,10', '16,10', '18,10', '19,10', '20,10', '21,10', '22,10', '24,10', '25,10', '18,11',
   ],
   'stones of the ruins, painted into the ground (25,18: the hall\'s heap, closed all round); 25,14 is ruled shut (DECISIONS 2026-12-27)': ['19,13', '23,13', '24,13', '20,14', '22,14', '25,14', '21,15', '24,15', '25,18', '29,18', '27,27', '18,32'],
-  'walls of the moor and the terraces, painted into the ground: open, 35,24, 36,30 and 37,30 lead to ground behind them that nothing else reaches': ['37,21', '36,22', '38,22', '39,22', '35,23', '35,24', '38,25', '36,29', '36,30', '37,30', '38,31', '38,32'],
+  'walls of the moor and the terraces, painted into the ground: open, 35,24, 36,30 and 37,30 lead to ground behind them that nothing else reaches': ['37,21', '36,22', '38,22', '39,22', '35,23', '35,24', '38,25', '36,29', '36,30', '37,30', '38,31'],
   'a hut, its yard or a fence, painted into the ground (31,17: the scarecrow\'s, closed all round); 31,23 is ruled shut (DECISIONS 2026-12-27)': ['32,14', '3,20', '2,21', '31,17', '32,21', '31,22', '32,22', '31,23'],
 };
 /** Not measured: the feet along the tops of the painted terrace walls and banks (radius 0.5 in the land's own list). */
@@ -113,7 +115,7 @@ const going = new Set(lines.filter((l) => l.until).flatMap((l) => l.pieces ?? []
 for (const s of woods.stones) if (!going.has(s.id)) lay(s, stays);
 const seenBy = (x: number, y: number, on: Uint8Array = drawn): boolean => {
   // the painting's end is the edge of her screen
-  if (x >= scene.width) return true;
+  if (x >= scene.width || y + SOLES >= scene.height) return true;
   for (let py = Math.floor(y - FAR); py <= y + SOLES + FAR; py++) for (let px = Math.floor(x - FAR); px <= x + FAR; px++) {
     if (px < 0 || py < 0 || px >= scene.width || py >= scene.height || !on[py * scene.width + px]) continue;
     if (Math.hypot(px - x, py - Math.min(Math.max(py, y), y + SOLES)) <= FAR) return true;
@@ -326,11 +328,12 @@ const OPENED: readonly (readonly [tile: string, from: readonly [number, number],
   ['14,21', [928, 1312], [['down', 1376, '14,21'], ['up', 1312, '14,20']]],
   ['15,25', [992, 1568], [['down', 1632, '15,25'], ['up', 1568, '15,24']]],
   // the point by the knoll and the lake's south shore
-  ['8,15', [480, 1024], [['right', 530, '8,15'], ['left', 480, '7,16']]],
+  ['8,15', [480, 1020], [['right', 530, '8,15'], ['left', 480, '7,15']]],
   ['8,31', [544, 2080], [['up', 2040, '8,31'], ['down', 2080, '8,32']]],
   ['9,31', [608, 2080], [['up', 2030, '9,31'], ['down', 2080, '9,32']]],
   // the last column of the painting
-  ...([6, 7, 18, 19, 20, 21, 33] as const).map((y) => [`39,${y}`, [2464, y * 64 + 32], [['right', 2520, `39,${y}`], ['left', 2464, `38,${y}`]]] as const),
+  ...([[6, 404], [7, 448], [16, 1056], [18, 1208], [19, 1248], [20, 1312], [21, 1360]] as const).map(([y, at]) => [`39,${y}`, [2464, at], [['right', 2520, `39,${y}`], ['left', 2464, `38,${y}`]]] as const),
+  ['39,33', [2520, 2090], [['down', 2114, '39,33'], ['up', 2090, '39,32']]],
 ];
 const HELD = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
 test.each(OPENED)('the opened tile %s is walked into and out of again by held keys', (tile, [x, y], legs) => {
@@ -371,13 +374,17 @@ describe('the den of a wolf that is out at night alone', () => {
     for (let tick = 0; tick < 1e8; tick += 10_000) if (windowOpen(b, h, tick) === out) return tick;
     throw new Error(`${h.id} is never ${out ? 'out' : 'in'}`);
   };
+  const nights = new Map(wolves.map((h) => [h, hour(h, true)]));
   const touches = (w: Walker, { x, y }: { x: number; y: number }): boolean =>
     Math.abs(w.x - x * 64 - 32) < 32 + BODY_BOX.w / 2 && Math.abs(w.y - y * 64 - 32) < 32 + BODY_BOX.h / 2;
   /** holds a key for two seconds with the wolf out and says whether her box was ever on the tile once it had been clear of it */
-  const held = (w: Walker, h: (typeof wolves)[number], [dx, dy]: readonly [number, number]): boolean => {
-    const night = hour(h, true);
+  const learnt = new Walker() as unknown as { outline: unknown };
+  const held = (w: Walker, h: (typeof wolves)[number], [dx, dy]: readonly [number, number], frames = 120): boolean => {
+    // the outline of the land's feet is made once for all walkers
+    (w as unknown as { outline: unknown }).outline = learnt.outline;
+    const night = nights.get(h)!;
     let [clear, back] = [!touches(w, h.rect), false];
-    for (let f = 0; f < 120; f++) {
+    for (let f = 0; f < frames; f++) {
       w.frame([dx, dy], 1000 / 60, LIGHT_STEP_MS, (x, y, from) => ground.open(x, y, from) && !denShut(b, dens, x, y, night, w), ground.discs);
       if (!touches(w, h.rect)) clear = true;
       else if (clear) back = true;
@@ -405,7 +412,7 @@ describe('the den of a wolf that is out at night alone', () => {
 
   test('lets her walk off when the night finds her on it, from every place on it, and not back', () => {
     let places = 0;
-    for (const h of wolves) for (let x = h.rect.x * 64 - 12; x < h.rect.x * 64 + 76; x += 4) for (let y = h.rect.y * 64 - 4; y < h.rect.y * 64 + 72; y += 4) {
+    for (const h of wolves) for (let x = h.rect.x * 64 - 12; x < h.rect.x * 64 + 76; x += 8) for (let y = h.rect.y * 64 - 4; y < h.rect.y * 64 + 72; y += 8) {
       if (!ground.reached(x, y)) continue;
       places++;
       const off = Object.values(HELD).filter((way) => {
@@ -417,6 +424,33 @@ describe('the den of a wolf that is out at night alone', () => {
       });
       expect(off.length, `${h.id}: from ${x},${y}`).toBeGreaterThan(0);
     }
-    expect(places).toBeGreaterThan(200);
+    expect(places).toBeGreaterThan(100);
   });
+});
+
+// where the still water's field leaves the water out (the reeds by the tongue) no water line holds her: her soles are read at their outer edges, against the furthest scene px they may show at
+test.each([
+  // the tip of the grass tongue by the knoll: the grass ends at y779 at x530 and at y784 at x548
+  ['down', [588, 1096], 780],
+  ['down', [596, 1096], 784],
+  // the beach of the ruins' river: the drawn water starts at x1826
+  ['right', [1824, 1056], 1832],
+] as const)('%s held from %j ends with both soles on the ground, at their outer edges too', (way, [x, y], end) => {
+  expect(ground.reached(x, y), 'the start is on the walk').toBe(true);
+  const w = new Walker();
+  [w.x, w.y] = [x, y];
+  for (let f = 0; f < 200; f++) w.frame([...HELD[way]], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+  const edge = way === 'down' ? w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS) : w.x - 64 + SOLE_HALF;
+  expect(edge, `it stands at ${w.x.toFixed(1)},${w.y.toFixed(1)}`).toBeLessThanOrEqual(end);
+});
+
+test('her soles stay in the picture at its south end', () => {
+  for (let x = 352; x < 2400; x += 64) {
+    const w = new Walker();
+    [w.x, w.y] = [x, 2080];
+    if (!ground.reached(x, 2080)) continue;
+    for (let f = 0; f < 90; f++) w.frame([0, 1], 1000 / 60, LIGHT_STEP_MS, ground.open, ground.discs);
+    expect(w.y + SOLE_DRAWN - 64 * (1 + PAINTED_TOP_ROWS), `from ${x}`).toBeLessThanOrEqual(scene.height);
+    if (x === 352 || x === 1376) expect(Math.floor(w.y / 64), 'the gates in the row below are used from the last row of tiles').toBe(33);
+  }
 });

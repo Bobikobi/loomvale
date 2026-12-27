@@ -29,8 +29,11 @@ const LAND = join(HERE, '..', 'public', 'painted', 'valley-v1');
 const whole = JSON.parse(readFileSync(join(HERE, '..', 'painted', 'valley-v1.blocks.json'), 'utf8')) as BlocksFile;
 /** the hand-drawn lines; the water's edge is made by a tool and has its own test (painted-shore.test.ts) */
 const pools = whole.lines.filter((l) => l.kind === 'water').map((l) => l.pts as [number, number][]);
-const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water') };
+const blocks: BlocksFile = { ...whole, lines: whole.lines.filter((l) => l.kind !== 'water' && l.kind !== "picture's edge") };
 const scene = JSON.parse(readFileSync(join(LAND, 'scene.json'), 'utf8')) as { cols: number; rows: number; cells: string[]; feet: [number, number, number][] };
+// the painting's end is the scene's own, as the shut tiles round it are: these tests ask what a line does to the ground inside it
+const pictureEnd = blockFeet({ ...whole, lines: whole.lines.filter((l) => l.kind === "picture's edge") });
+scene.feet.push(...pictureEnd);
 const map = (JSON.parse(readFileSync(join(HERE, '..', '..', 'content', 'core', 'map.json'), 'utf8')) as { map: MapShape }).map;
 interface Box { x: number; y: number; w: number; h: number }
 interface MapShape { props: (Box & { id?: string; sprite: string })[]; stones: { spots: { x: number; y: number; kind: string }[] }; spawn: { x: number; y: number }; slots: (Box & { id: string })[] }
@@ -97,7 +100,9 @@ describe('the blocks file', () => {
     expect(blocks.format).toBe('loomvale-painted-blocks/1');
     expect(new Set(blocks.lines.map((l) => l.id)).size).toBe(blocks.lines.length);
     for (const line of blocks.lines) {
-      expect(line.height, line.id).toBeGreaterThan(0);
+      // a bank's lip hides nobody
+      if (line.kind === 'bank') expect(line.height, line.id).toBe(0);
+      else expect(line.height, line.id).toBeGreaterThan(0);
       const chain = chainOf(line);
       const closed = line.closed ? 1 : 0;
       for (let i = 0; i + 1 < chain.length + closed; i++) {
@@ -418,7 +423,7 @@ describe('no body caught and no ground shut but the inside of a ring', () => {
     // 25.12: the stone ring round the column is shut all round, and the tile behind it with it while the arch is shut (82 and 54). The line behind the west post ends beside it: one of that line's own spots falls inside the ring (83).
     // 26.12: ruin-hole-heap 91 to 89: its south-west edge is drawn in to the stones.
     // 26.12: ruin-ring 83 to 84: the stones before the shut arch begin beside the ring, and one of their line's own spots falls inside it. The ring did not change.
-    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1 });
+    expect(shutIn).toEqual({ 'scarecrow-ring': 45, 'ruin-heap-behind': 34, 'hall-heap': 78, 'ruin-hole-heap': 89, 'ruin-ring': 84, 'ruin-ring-pocket': 54, 'rock-603': 3, 'rock-627': 71, 'rock-506': 28, 'stump-499': 1, 'knoll-cliff': 50 });
     // and the bar keeps judging: the skip never becomes most of it
     expect(judged).toBeGreaterThan(3000);
   }, 120_000);
@@ -579,6 +584,8 @@ describe('sliding along a line', () => {
         // the bridge's south parapet by name, and judged with the rest
         if (line.id === 'bridge-south' && (t < 0.05 || t > 0.95)) tally.slide.pastParapet.push(`${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`);
         tally.slide.judged++;
+        // a line that runs out of the picture: she stands in the corner it makes with the picture's end
+        if (moved < 0.2 * pace && pictureEnd.some(([ex, ey, er]) => Math.hypot(fx - ex, fy - ey) < er + FOOT_RADIUS + 6)) { tally.slide.scene.push(`${line.id} ${sx.toFixed(0)},${sy.toFixed(0)} ${dir}`); continue; }
         if (moved < 0.2 * pace) {
           // stopped by another segment of the same line (the inside of a sharp bend, a wedge by its shape) is a corner, not a snag on this segment
           const reach = (BLOCK_RADIUS + FOOT_RADIUS + 3) * 1.2;
@@ -746,13 +753,14 @@ describe('what the walk tests left unjudged', () => {
   // 24.12: a run past the line's end is no longer left unjudged, it owes the same pace, so the counts of those runs (21, and the ruin's 5) are gone and every start is judged
   // but the 8 exempt ones: at least 39 of 47 (decisions/2026-12-24-painted-things-get-a-line-at-her-soles.md).
   // 25.12: a start in a narrow channel is judged like any other: all seven keep the pace, the passage behind the small house (house-85) with them. 4 exempt are left, and the bridge's by name.
+  // 27.12: the knoll's cliff is a closed ring (its starts lie inside it) and the slab's north side runs out of the picture at its east end: 6 and 1, where there were 4.
   test('no more lines than the two columns get no crossing walk, and the sliding bar keeps judging', () => {
     if (tally.slide.candidates === 0) return;
     expect(tally.zeroWalkLines.length, `lines with no walk: ${tally.zeroWalkLines.join(', ')}`).toBeLessThanOrEqual(2);
     const { candidates, judged, inside, corner, scene, river } = tally.slide;
     expect(candidates).toBeGreaterThanOrEqual(47);
     expect(judged, `of ${candidates} sliding starts: ${inside} inside a ring, ${scene.length} at the scene's dead end; ${judged} judged, ${corner} of them stopped at a corner`).toBeGreaterThanOrEqual(39);
-    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(4);
+    expect(inside + scene.length, `${inside} inside a ring; at the scene's dead end: ${scene.join('; ')}`).toBeLessThanOrEqual(7);
     // the bridge's south parapet by name (24.12): two starts in the slot its shut tiles leave, each only while the land alone makes it so; a third fails. That the
     // deck is walked is judged by the walks over it (painted-shore.test.ts)
     expect(river).toEqual(AT_THE_RIVER);

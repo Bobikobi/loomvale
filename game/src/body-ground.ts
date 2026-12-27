@@ -46,7 +46,7 @@ export interface Names {
   wet: readonly (readonly number[])[];
   /** x, y and the open tile she comes to it from, where the tiles round it do not say so (none at its side, or the wrong ones, or itself open with no way onto it) */
   told?: readonly (readonly number[])[];
-  /** two tiles, x, y and x, y, her box may lean between though they are told on two banks */
+  /** two tiles, x, y and x, y, her box may lean between though they are told on two banks, or one is the deck of a bridge */
   lean?: readonly (readonly number[])[];
 }
 
@@ -95,7 +95,7 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   const comes = new Map((names.told ?? []).map(([x, y, tx, ty]) => [key(x!, y!), [tx!, ty!] as Tile]));
   const rings = new Map<number, readonly Tile[]>();
   const dens = new Map<number, Hazard>();
-  for (const h of hazardsOf(b)) if (h.kind === 'predator' && h.window.length > 0 && h.window.every((w) => w === 'night')) dens.set(key(h.rect.x, h.rect.y), h);
+  for (const h of hazardsOf(b)) if (h.kind === 'predator' && h.window.length > 0 && h.window.every((w) => w === 'night') && !land(h.rect.x, h.rect.y)) dens.set(key(h.rect.x, h.rect.y), h);
   /** the sides of a tile a wall cuts, each a part of its ring */
   const sides = new Map<number, readonly (readonly Tile[])[]>();
   /** tiles in groups she walks between, the largest first: the two banks of a stream are two */
@@ -149,8 +149,10 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
     }
     doors.set(key(x, y), to);
   }
-  // two banks share a water tile, and the ground of one is told: from the other her box leans over the tile's side, and the drawn line keeps her middle out
+  // her box leans over the side of a tile that is another bank's ground, or beside a bridge's deck, and the drawn line keeps her middle out
+  const leant = new Set<number>();
   for (const [x, y, tx, ty] of names.lean ?? []) {
+    leant.add(key(x!, y!)).add(key(tx!, ty!));
     doors.get(key(x!, y!))?.add(key(tx!, ty!));
     doors.get(key(tx!, ty!))?.add(key(x!, y!));
   }
@@ -178,15 +180,18 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
       const tile: Tile = [Math.floor(x / ART_PX), Math.floor(y / ART_PX)];
       if (same(tile, at)) return [];
       let to = tile;
-      const ring = sideOf(key(tile[0], tile[1]), at) ?? rings.get(key(tile[0], tile[1]));
+      // open tiles with no way onto them: one who stands there by the kernel (a jump, an old save) walks among them as told
+      const own = land(tile[0], tile[1]) && way(at, tile, NEAR) !== undefined;
+      const ring = own ? undefined : (sideOf(key(tile[0], tile[1]), at) ?? rings.get(key(tile[0], tile[1])));
       if (ring) {
         to = ring[0]!;
         for (const t of ring) if (off(x, y, t) < off(x, y, to)) to = t;
         if (ring.some((t) => same(t, at)) && off(x, y, at) <= off(x, y, to) + KEEP) return [];
       }
       // no two tiles told one after the other lie further apart than a report always reaches
+      // and with no way there her middle is a pixel over the side her box leans over: she stays told on her own bank
       const path = way(at, to, FAR);
-      return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : [to];
+      return path ? path.filter((_, i) => i === path.length - 1 || (path.length - 1 - i) % NEAR === 0) : ring && leant.has(key(tile[0], tile[1])) ? [] : [to];
     },
   };
 }

@@ -31,6 +31,8 @@ const cuts: readonly (readonly number[])[] = named.cut;
 const dens = hazardsOf(b).filter((h) => ground.den(h.rect.x, h.rect.y)).map((h) => `${h.rect.x},${h.rect.y}`);
 /** the tiles told on a named one: some lie open in the map with no way onto them */
 const told = named.told.map(([x, y]) => `${x},${y}`);
+/** water her box leans over from another bank or from the deck: the drawn lines alone keep her middle off it */
+const leant = new Set(named.lean.flatMap(([x, y, tx, ty]) => [`${x},${y}`, `${tx},${ty}`]));
 const isCut = (tx: number, ty: number): boolean => cuts.some(([x, y]) => x === tx && y === ty);
 const taken = all.filter(([x, y]) => ground.beside(x, y));
 const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
@@ -74,11 +76,11 @@ describe('the ground her body walks on that the map calls shut', () => {
     // from the tile itself with nothing drawn to hold her, the cut tiles shut; and to each cut tile from the open tiles at its sides, held by the land's drawn lines
     const from = taken.flatMap(([tx, ty]) => {
       const ring = ground.beside(tx, ty)!;
-      if (!isCut(tx, ty)) return [{ at: [tx, ty] as const, pos: ring[0]!, held: undefined }];
-      return ring.filter(([x, y]) => x === tx || y === ty).map((t) => ({ at: t, pos: t, held: lines }));
+      if (!isCut(tx, ty) && !leant.has(`${tx},${ty}`)) return [{ at: [tx, ty] as const, pos: ring[0]!, held: undefined }];
+      return ring.filter(([x, y]) => isCut(tx, ty) ? x === tx || y === ty : true).map((t) => ({ at: t, pos: t, held: lines }));
     });
     for (const { at: [tx, ty], pos: first, held } of from) {
-      const way: Open = held ? open : (x, y, at) => !isCut(x, y) && open(x, y, at);
+      const way: Open = held ? open : (x, y, at) => !isCut(x, y) && !leant.has(`${x},${y}`) && open(x, y, at);
       const w = new Walker();
       [w.x, w.y] = [tx * 64 + 32, ty * 64 + 32];
       let pos = first;
@@ -105,21 +107,23 @@ describe('the ground her body walks on that the map calls shut', () => {
             told++;
           }
           const ring = ground.beside(...on);
-          expect(ring ? ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
+          expect(ring ? leant.has(`${on}`) || ring.some((t) => t[0] === pos[0] && t[1] === pos[1]) : on[0] === pos[0] && on[1] === pos[1], `body on ${on}, told on ${pos}`).toBe(true);
         }
       }
     }
     expect(told).toBeGreaterThan(500);
   });
 
-  test('is not entered from the bridge, nor the bridge from it, and the water at the bridge's sides is ground of the bank', () => {
+  test('is not entered from the bridge, nor the bridge from it, but for her box leaning at the north parapet, and the water at its sides is ground of the bank', () => {
     const land = landOf(whole);
     const slot = b.map.slots.find((s) => s.id === 'core/old-bridge')!;
     const deck = all.filter(([x, y]) => x >= slot.x && x < slot.x + slot.w && y >= slot.y && y < slot.y + slot.h);
     expect(deck.filter(([x, y]) => walkable(x, y, whole.player)).length).toBe(4);
     for (const [x, y] of deck) for (const [dx, dy] of AROUND) {
-      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(false);
-      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x, y, [x + dx, y + dy]), `${x + dx},${y + dy} to ${x},${y}`).toBe(false);
+      // but for the sides her box leans over at the north parapet: its line keeps her middle on the deck (the held walks over the bridge, painted-shore.test.ts)
+      const leans = named.lean.some(([ax, ay, bx, by]) => [`${ax},${ay}>${bx},${by}`, `${bx},${by}>${ax},${ay}`].includes(`${x},${y}>${x + dx},${y + dy}`));
+      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x + dx, y + dy, [x, y]), `${x},${y} to ${x + dx},${y + dy}`).toBe(leans);
+      if (ground.beside(x + dx, y + dy)) expect(ground.open(land, x, y, [x + dx, y + dy]), `${x + dx},${y + dy} to ${x},${y}`).toBe(leans);
     }
     for (const [x, y] of [[7, 10], [9, 10], [7, 13], [9, 13]] as const) expect(ground.beside(x, y), `${x},${y}`).toBeDefined();
   });
