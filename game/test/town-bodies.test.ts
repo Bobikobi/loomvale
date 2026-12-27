@@ -227,7 +227,9 @@ test('with no light burning the figures\' tints are taken off once, and nothing 
   expect(tints[0]![3]).toBe(tints[0]![2]);
   world.tintTown([], base, new Set());
   world.tintTown([], base, new Set());
-  expect(calls).toEqual(['she on', 'elder on', 'she off', 'elder off']);
+  // one more frame and no other: every corner white, which is no tint at all
+  expect(calls).toEqual(['she on', 'elder on', 'she on', 'elder on']);
+  expect(tints.slice(2).flat()).toEqual(Array(8).fill(0xffffff));
 });
 
 test('a large still thing of the town throws no shadow from a lamp; a small one, a figure and what stands outside keep theirs', () => {
