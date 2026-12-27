@@ -276,7 +276,7 @@ export interface StepOptions {
   validateTravel?: boolean;
   /** Game milliseconds skipped before active play in this step, e.g. when sleeping until dawn. */
   inactiveMs?: number;
-  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
+  /** The step is a logged action played again (a replay of an opening or an account): a `feed` on a fire the map retired (`map.retired_fires`), and a `gather` or a `dig` where a node or a spot stood before it moved (`map.moved_nodes`), a `search` or a `take` where a prop stood (`map.moved_props`), a step beside a character or a home's door where they stood (`map.moved_people`) and a `lift` where a loose stone lay (`map.moved_stones`), play as they did then. A live step never sets it. */
   replay?: boolean;
 }
 
@@ -802,6 +802,20 @@ function stoodAt(ctx: Ctx, id: string, inst: { x: number; y: number }, at: Tile)
   return { x, y, w: 1, h: 1 };
 }
 
+/** The tile a character is met on. One the map moved is met on their old tiles too, for a logged action only (`map.moved_people`): a live one finds them where they stand now. */
+function metAt(ctx: Ctx, npcId: string, tile: Tile, at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && near(at, { x: m.x, y: m.y, w: 1, h: 1 })) : undefined;
+  const [x, y] = was ? [was.x, was.y] : tile;
+  return { x, y, w: 1, h: 1 };
+}
+
+/** The tile of a home's door, by the same rule (`map.moved_people`, `door`). */
+function doorAt(ctx: Ctx, npcId: string, door: readonly [number, number], at: Tile): Rect {
+  const was = ctx.replay === true && Array.isArray(at) ? ctx.b.map.moved_people?.find((m) => m.npc === npcId && m.door !== undefined && near(at, { x: m.door[0], y: m.door[1], w: 1, h: 1 })) : undefined;
+  const [x, y] = was?.door ?? door;
+  return { x, y, w: 1, h: 1 };
+}
+
 function gather(ctx: Ctx, nodeId: string, at: Tile): void {
   const { b, s } = ctx;
   // a placed node, or one a reaction makes appear beside it (docs/design/REACTIONS.md)
@@ -942,7 +956,7 @@ function searchableAt(ctx: Ctx, spotId: string, at: Tile): SearchDef {
   const home = homeId === undefined ? undefined : ctx.b.npcs[homeId]?.home;
   if (!home) refuse('There is nothing to search here.');
   if (home.when && !holds(ctx.b, ctx.s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, homeId!, home.door, at));
   return def;
 }
 
@@ -967,7 +981,7 @@ function sleep(ctx: Ctx, placeId: string, at: Tile): void {
   const home = b.npcs[placeId]?.home;
   if (!home?.bed) refuse('There is no bed here.');
   if (home.when && !holds(b, s, home.when, ctx.tick)) refuse(home.locked ?? 'It is locked.');
-  checkAt(ctx, at, { x: home.door[0], y: home.door[1], w: 1, h: 1 });
+  checkAt(ctx, at, doorAt(ctx, placeId, home.door, at));
   const until = sleepUntil(b, ctx.tick);
   if (until === undefined) refuse('The bed is for the night. Come back at dusk.');
   if (!isSafe(b, s, s.player.at)) refuse('Nobody sleeps here: it is not safe.');
@@ -1146,7 +1160,7 @@ function treat(ctx: Ctx, npcId: string, at: Tile): void {
   const gift = b.npcs[npcId]?.treat;
   const tile = npcTile(b, npcId);
   if (!gift || !tile) refuse('Nobody offers that.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   if (s.player.treated?.includes(npcId)) refuse('You already had that.');
   // full, the offer is kept: it is not spent on a body that needs nothing
   checkHungry(ctx, gift.item);
@@ -1361,7 +1375,7 @@ function shopOf(ctx: Ctx, npcId: string, at: Tile) {
   const shop = npc?.shop ? b.shops[npc.shop] : undefined;
   if (!npc || !shop) refuse('Nobody is trading here.');
   const tile = npcTile(b, npcId)!;
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, npcId, tile, at));
   return shop;
 }
 
@@ -1483,7 +1497,7 @@ function accept(ctx: Ctx, questId: string, at: Tile): void {
   if (!(q.requires ?? []).every((r) => s.player.quests[r] === 'done')) refuse('Not yet.');
   const tile = npcTile(b, q.giver);
   if (!tile) refuse('Nobody offers that task.');
-  checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+  checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   s.player.quests[questId] = 'active';
   ctx.events.push({ e: 'quest', quest: questId, state: 'active' });
 }
@@ -1544,7 +1558,7 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
   if (q.giver && explicit) {
     const tile = npcTile(b, q.giver);
     if (!tile || !at) refuse('Bring it to whoever asked.');
-    checkAt(ctx, at, { x: tile[0], y: tile[1], w: 1, h: 1 });
+    checkAt(ctx, at, metAt(ctx, q.giver, tile, at));
   }
   // a task nobody gave is handed to nobody: what it asked for stays in the bag
   for (const st of q.giver ? q.steps : []) {

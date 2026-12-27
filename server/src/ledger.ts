@@ -33,8 +33,11 @@
  * and `proveAccount` names the row it proved from, so that an unproven part reads as unproven and never as clean.
  * Only the server writes the row (no request can name an `adapt`), from the state it already holds. Everything
  * after the row is played and compared as before, token for token.
+ *
+ * A change of the map's frame (`map.frame`: the ground moved or was redrawn, DECISIONS 2026-12-26) is written the same way, with the kernel it
+ * happened under in both fields: the rows before it name tiles of the map of before, which today's map cannot play.
  */
-import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
+import { DEN_HUNT_KERNEL, FIND_DOWN_KERNEL, FLAME_TOUCH_KERNEL, GAITS, NO_BASKET_KERNEL, ONE_SKY_KERNEL, SMALL_CELLS_KERNEL, adaptState, isSeed, kernelBefore, newState, serialize, step, underSeed, type Action, type Bundle, type Gait, type GameEvent, type Seed, type State, type Tile } from '@game/kernel';
 
 /**
  * The step a movement report stands for: its tile, and its gait when the report named one. The server
@@ -207,11 +210,12 @@ function openingOf(action: unknown): { seed: Seed | number; sky?: number; steps:
  * cells were halved, so a bag full in the old cells took less than it takes now; kernel 0.54.0: a flame hurts on its own tile, so a stay on a lit tile
  * that cost nothing then costs health now; kernel 0.61.0: the weather is the world's, so a rain day may be a clear one;
  * kernel 0.63.0: a find put down and picked up again is lost to a fall, where it stayed in the bag;
- * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting). A state saved before one of them, brought to a kernel that has
+ * kernel 0.64.0: a den predator's hunt ends a step out of its reach, where it went on biting;
+ * kernel 0.67.0: the basket left the world, so the west bank lays none and the shop sells none). A state saved before one of them, brought to a kernel that has
  * reached it, is written to the log as a crossing row that holds the state, and the proof restarts from the last such row. A kernel that breaks
- * replay again adds one entry here, in the release that makes the break.
+ * replay again adds one entry here, in the release that makes the break. A new frame of the map needs no entry: `adaptRecord` reads it off the state.
  */
-export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL];
+export const REPLAY_BREAKS: readonly string[] = [SMALL_CELLS_KERNEL, FLAME_TOUCH_KERNEL, ONE_SKY_KERNEL, FIND_DOWN_KERNEL, DEN_HUNT_KERNEL, NO_BASKET_KERNEL];
 
 /** `major.minor.patch`, three whole numbers: the only text that reads as a kernel version. */
 export function readsAsKernel(version: unknown): version is string {
@@ -425,7 +429,7 @@ export function proveAccount(bundle: Bundle, books: AccountBooks): Proof {
             seq: provedFrom.seq,
             skipped: provedFrom.skipped,
             note:
-              `proved from seq ${provedFrom.seq}, the crossing of a kernel, and not from the start of the log; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again` +
+              `proved from seq ${provedFrom.seq}, the crossing of a kernel or of a map frame, and not from the start of the log; the ${provedFrom.skipped} row(s) before it are kept in the log and were not played again` +
               (beforeSums ? ', and the gold they paid sums, in total, to the gold the row holds (the rows one by one are not proved)' : ', and the gold they paid does NOT sum to the gold the row holds (see the problems)'),
           },
         }

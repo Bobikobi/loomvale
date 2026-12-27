@@ -83,12 +83,12 @@ export interface Expect {
 }
 
 /**
- * The tile the town square's start tiles are counted from. The walk to the square stops on the tile she happens to reach: 18,3 on every run of 20.12 and the first of 22.12, 18,2 on the
- * painted nightly's busy run, and from 18,2 none of the start tiles has the band open ("no free ground for the route near the town-noon place", 39-53% blocked). The map and the circles
+ * The tile the town square's start tiles are counted from. The walk to the square stops on the tile she happens to reach: 18,8 on every run of 20.12 and the first of 22.12 (18,3 then: the map has five rows more on top since), 18,7 on the
+ * painted nightly's busy run, and from 18,7 none of the start tiles has the band open ("no free ground for the route near the town-noon place", 39-53% blocked). The map and the circles
  * of the ground were the same on both (a kernel read of the two maps and the recorder's own count): only where she stood moved. The squares' scenes count from this tile, wherever she
  * stands; she walks to the start tile chosen from it.
  */
-export const SQUARE_ANCHOR: readonly [number, number] = [18, 3];
+export const SQUARE_ANCHOR: readonly [number, number] = [18, 8];
 
 /** The tile a scene's start tiles are counted from: the fixed anchor for a scene on the town square while that tile is open on the map (a map change that closes it falls back to where she stands, so the anchor never points into a wall), else where she stands after the walk to its place (the walk across the valley has no band: it starts where she stands). */
 export const anchorOf = (scene: Pick<Scene, 'place' | 'route'>, standing: readonly [number, number], open: (tx: number, ty: number) => boolean = () => true): [number, number] =>
@@ -114,8 +114,8 @@ const BEFORE_LAMPS: Expect[] = [{ what: 'the afternoon (the lamps\' hour has pas
 const OWN_FIRE_BURNS: Expect[] = [{ what: 'her own fire (the kindle was refused or the scene did not draw it)', js: `!!window.__game.session.state.player.own && window.__game.world.fires.has('own')` }];
 /** The tiles beside her the kindle is tried on, nearest first (it takes only the next tiles). */
 const FIRE_SPOTS: readonly [number, number][] = [[1, 0], [0, 1], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 0], [0, 2], [-2, 0], [0, -2]];
-/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,12 5 x 4: the kernel kindles only outside every slot): the tile west of the slot. */
-export const FIRE_STAND: readonly [number, number] = [11, 13];
+/** Where she steps to kindle when the tiles beside her are refused (she walks the camp-night place, which lies inside the camp slot 12,17 5 x 4: the kernel kindles only outside every slot): the tile west of the slot. */
+export const FIRE_STAND: readonly [number, number] = [11, 18];
 /** The kernel's own kindle on the first free tile beside her, with the camp's inputs put in the bag first: true once a tile took it, else the refusals told ('x,y: why | ...'). */
 export const KINDLE_BESIDE_HER = `(() => {
   const g = window.__game, s = g.session, camp = g.bundle.camps['core/campfire'];
@@ -184,7 +184,7 @@ export const SCENES: Record<SceneName, Scene> = {
     about: 'the woods at night with her torch among the trunks: the held light\'s pool and every trunk\'s shadow',
     minute: 1350,
     query: `${SKY_QUERY}&held=torch`,
-    place: { kind: 'tile', tx: 14, ty: 10 },
+    place: { kind: 'tile', tx: 14, ty: 15 },
     route: 'band',
     leg_ms: 20_000,
     starts: startsAround(),

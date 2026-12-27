@@ -6,6 +6,7 @@ import classesFile from '../../tools/src/angles/classes.json' with { type: 'json
 import { loadBundle } from '../../tools/test/helpers/world.js';
 import { app } from '../src/app';
 import { variantBase } from '../src/cast';
+import { firstRow } from '../src/map-shift';
 import { TUFTS, plantLook } from '../src/plantlook';
 import { LIES_FLAT, airRow, figureDepth, propDepth } from '../src/prop-depth';
 import { WorldScene } from '../src/scenes/world';
@@ -30,7 +31,7 @@ const bundle = loadBundle();
 const props = bundle.map.props;
 const crossed = props.filter((p) => !p.solid);
 /** A tuft is drawn a few units off its tile's foot (plantlook.ts), and that is its foot. */
-const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y).dy : 0);
+const footOf = (p: (typeof props)[number]): number => (p.y + p.h) * T + (TUFTS.includes(nameOf(p.sprite)) ? plantLook(p.x, p.y - firstRow(bundle.map)).dy : 0);
 const depthOf = (p: (typeof props)[number]): number => propDepth(nameOf(p.sprite), p.solid, footOf(p), FLAT);
 /** A body on a tile stands on its lower edge (world.ts sortPlayer). */
 const bodyOn = (row: number, feet: number): number => figureDepth((row + 1) * T, feet, Infinity);
