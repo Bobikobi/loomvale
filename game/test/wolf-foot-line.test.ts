@@ -1,5 +1,5 @@
 /**
- * Where the wolf stands when it bites from beside the figure: on the row of their drawn soles, so the jaws shut at the thigh. Their ground point stands about
+ * Where the wolf stands when it bites from beside the figure: on the row of their drawn soles, so the jaws shut at the shoulder. Their ground point stands about
  * 3 world units over the soles (kitart.ts feetBelow), and a wolf on the point's row shut its jaws at their head.
  */
 import { join } from 'node:path';
