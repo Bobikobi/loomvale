@@ -99,7 +99,7 @@ describe('the west meadow bank', () => {
 
   test('stops her with its foot at her soles, from below and from above', () => {
     const open = openOf(ground);
-    const gaps = [[2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
+    const gaps = [[2, 12, -1], [4, 11, -1], [6, 10, -1], [7, 8, -1], [1, 12, -1], [2, 9, 1], [3, 8, 1], [4, 8, 1], [6, 7, 1]].map(([tx, ty, dy]) => `${tx},${ty} ${dy! < 0 ? 'up' : 'down'} ${Math.round(walkTo(open, tx!, ty!, dy as 1 | -1).gap)}`);
     const timed = (names: typeof named): number => {
       const t = performance.now();
       bodyGroundOf(b, walkable, names);
@@ -121,6 +121,19 @@ describe('the west meadow bank', () => {
     expect(y, 'north over the tiles\' edge to the bank\'s line').toBeLessThan(470);
     while (free(open, 500, y + 1)) y++;
     expect(y, 'and back south').toBeGreaterThan(540);
+  });
+
+  test('the lone tile at the west end of the bank is walked on up to the line, and she is told beside it, never on it', () => {
+    const open = openOf(ground);
+    // west along the lower ground: the tiles' seam, where nothing is drawn, held her at x 142
+    let [x, y] = middle(2, 11);
+    while (free(open, x - 1, y)) x--;
+    expect(x, 'on into the tile, to the drawn line').toBeLessThan(128);
+    expect(ground.told(x, y, [2, 11]).filter(([tx, ty]) => tx === 1 && ty === 11)).toEqual([]);
+    expect(ground.beside(1, 11)!.some(([tx, ty]) => tx === 1 && ty === 11)).toBe(false);
+    expect(ground.told(96, 720, [2, 10]).filter(([, ty]) => ty !== 10), 'from above she stays told above').toEqual([]);
+    // the map's own steps lead nowhere from it: a save there stays where it is until she leaves the tile
+    expect(ground.told(...middle(1, 11), [1, 11])).toEqual([]);
   });
 
   test('she is told on the height she came from, by the stairs too, and it takes no time', () => {

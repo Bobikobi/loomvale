@@ -129,13 +129,14 @@ export function bodyGroundOf(b: Bundle, walkable: ReturnType<typeof makeWalkable
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isGap(b, x, y) && !onWay(x, y, 1) && !wet.includes(`${x},${y}`)) ground.push([x, y]);
   for (const [x, y] of ground) {
     const by = comes.get(key(x, y));
-    const high = land(x, y) && !by && cut.some((t) => same(t, [x, y]));
+    const high = land(x, y) && cut.some((t) => same(t, [x, y]));
     if (land(x, y) && !by && !high) continue;
     // the open tiles round it, on the side that has the more of them; a tile a wall cuts keeps every side
-    const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay));
+    // an open tile named in told is never told itself: it is in no ring, its own included
+    const round = EIGHT.map(([dx, dy]): Tile => [x + dx, y + dy]).filter(([ax, ay]) => land(ax, ay) && !comes.has(key(ax, ay)));
     if (high) {
       const level = levelAt(b.map, x, y);
-      const mine: Tile[] = [[x, y], ...round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level)];
+      const mine: Tile[] = [...(by ? [] : [[x, y] as Tile]), ...round.filter(([ax, ay]) => levelAt(b.map, ax, ay) === level)];
       const other = round.filter(([ax, ay]) => levelAt(b.map, ax, ay) !== level);
       const beyond = other.filter(([ax, ay]) => !stairs.has(key(ax, ay)));
       if (!beyond.length) continue;
