@@ -123,6 +123,8 @@ export class NormalMaps {
   private readonly wanted = new Set<string>();
   private waiting: string[] = [];
   private readonly coming = new Set<string>();
+  /** Of the sheets being read, those shown before their pictures landed. Each stands flat already, so it waits for its turn in `pump` and is never finished in the frame that asks: 39 of them land at once when a game begins. */
+  private readonly landed = new Set<string>();
   private readonly reading = new Map<string, Generator<void>>();
   /** a map was given to the card since the last `pump` */
   private gave = false;
@@ -140,7 +142,7 @@ export class NormalMaps {
 
   /**
    * One frame's share of `ahead`: at most `FETCHES` pictures on their way, their reads in steps for about `budgetMs`, and one map given a frame at most, none in a frame that gave
-   * one already (each is an upload to the graphics card). A sheet whose own picture is not here yet waits, and lets the next one go first.
+   * one already (each is an upload to the graphics card); so of the sheets shown before their maps came, one a frame is read. A sheet whose own picture is not here yet waits, and lets the next one go first.
    */
   pump(budgetMs: number): void {
     for (const key of this.coming.size < FETCHES ? this.waiting : []) {
@@ -149,25 +151,28 @@ export class NormalMaps {
       this.asked.add(key);
       this.coming.add(key);
       this.bring(key, (img, mask) => {
-        // shown while it was on its way: it is needed now, not in its turn
-        if (this.coming.delete(key)) this.reading.set(key, this.adoptSteps(key, img, mask));
-        else this.adopt(key, img, mask);
+        // shown while it was on its way: the next frame that shows it reads it whole (`of`)
+        this.coming.delete(key);
+        this.reading.set(key, this.adoptSteps(key, img, mask));
       });
       if (this.coming.size >= FETCHES) break;
     }
     // a sheet shown before its turn was read whole since the last frame: the queue leaves this frame to it
     const gave = this.gave;
     this.gave = false;
-    const next = this.reading.entries().next().value;
-    if (!next || gave) return;
-    const [key, steps] = next;
+    // what already stands flat in view goes before what was only asked for ahead
+    const key = this.landed.values().next().value ?? this.reading.keys().next().value;
+    const steps = key === undefined ? undefined : this.reading.get(key);
+    if (key === undefined || !steps || gave) return;
     const t0 = performance.now();
     do {
       if (!steps.next().done) continue;
       this.reading.delete(key);
+      this.landed.delete(key);
       this.gave = false;
       return;
-    } while (performance.now() - t0 < budgetMs);
+      // a sheet already in view is read whole in its turn: spread by the budget, the last of forty would stand flat for seconds
+    } while (this.landed.has(key) || performance.now() - t0 < budgetMs);
   }
 
   /** The sheet's maps, asking for them the first time: undefined until they have come (and for good where the sheet has none or they could not be had). `key` may name a copy of the sheet (`sheetKeyOf`). */
@@ -186,9 +191,10 @@ export class NormalMaps {
     }
     const r = this.ready.get(key);
     if (r) return r;
-    // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read the moment it lands
+    // asked for ahead and shown before its turn: a read under way is finished in this frame, a picture still on its way is read in the first frame after it lands
     const steps = this.reading.get(key);
     if (steps) {
+      if (this.landed.has(key)) return undefined;
       this.reading.delete(key);
       while (!steps.next().done);
       return this.ready.get(key);
@@ -204,7 +210,12 @@ export class NormalMaps {
       this.give(key, make());
       return this.ready.get(key);
     }
-    this.bring(key, (img, mask) => this.adopt(key, img, mask));
+    // never read in the load event: the read waits for the graphics card, and there it takes the gap between two frames, in which the page answers everything else (#1019)
+    this.bring(key, (img, mask) => {
+      // one of her own (`ahead`) is read whole by the next frame that shows it
+      if (!this.wanted.has(key)) this.landed.add(key);
+      this.reading.set(key, this.adoptSteps(key, img, mask));
+    });
     return undefined;
   }
 
