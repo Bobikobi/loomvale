@@ -113,12 +113,12 @@ const DRIFT = Math.hypot(CLOUD_DRIFT.x, CLOUD_DRIFT.y);
 
 /**
  * The patch's offset after `dtMs` of the clock on `wind`, in world units, kept inside one patch: the shade moves the way the wind goes
- * (x right, y down) at the classic drift scaled by the world's front speed against the default one. A wind of no speed leaves it where it is.
+ * (x right, y down) at the classic drift scaled by the world's front speed against the default one and by how hard it blows, back the way it came under a push below 0. A wind of no speed leaves it where it is.
  */
-export function driftStep(at: readonly [number, number], wind: Pick<Wind, 'x' | 'y' | 'speed'>, dtMs: number): [number, number] {
+export function driftStep(at: readonly [number, number], wind: Pick<Wind, 'x' | 'y' | 'speed'> & { k?: number }, dtMs: number): [number, number] {
   const len = Math.hypot(wind.x, wind.y);
   const dt = Math.min(MAX_STEP_MS, Math.max(0, dtMs)) / 1000;
-  const k = len > 1e-9 ? (DRIFT * (wind.speed / WIND_NONE[2]) * dt) / len : 0;
+  const k = len > 1e-9 ? (DRIFT * (wind.speed / WIND_NONE[2]) * (wind.k ?? 1) * dt) / len : 0;
   const wrap = (v: number): number => ((v % SIDE) + SIDE) % SIDE;
   return [wrap(at[0] + wind.x * k), wrap(at[1] + wind.y * k)];
 }

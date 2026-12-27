@@ -343,6 +343,9 @@ export function glintAir(x: number, top: number, ground: number, cap: number): A
   return { key: `glint:${x},${top}`, spec: GLINT, rate: { every: 150, cap }, x, y: top, ground, emitting: true };
 }
 
+/** what a wind harder than the valley's own, or one from the other side, adds sideways to what is born into it, world px a second for each strength from 1: nothing on a dry day */
+export const WIND_DRIFT = { smoke: 2, leaf: 4 } as const;
+
 /** A chimney's thread at its house's `smoke` (light.ts houseSmoke, 0 to 1): thinner as the fire burns down, no new puff once it is out. */
 export function smokeChimney(source: AirSource, smoke: number): void {
   source.gain = smoke;
@@ -369,8 +372,8 @@ export interface AirPiece {
 const between = (rng: () => number, [lo, hi]: Range): number => lo + rng() * (hi - lo);
 
 /** A piece that shows first at (x, y), born at `now`. */
-export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number): AirPiece {
-  return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx), vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
+export function birth(rng: () => number, spec: FlightSpec, x: number, y: number, now: number, drift = 0): AirPiece {
+  return { born: now, life: between(rng, spec.life), x, y, vx: between(rng, spec.vx) + drift, vy: between(rng, spec.vy), ground: y + between(rng, spec.lift) };
 }
 
 /** A piece that rises from a source at (x, y) over the source's ground row, born at `now`. */
@@ -539,7 +542,7 @@ export class AirFlight {
   }
 
   private put(free: number, now: number, [x, y, ground]: readonly [number, number, number?], drift?: number, riseScale?: number): void {
-    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
+    const piece = ground === undefined ? birth(this.rng, this.spec, x, y, now, drift) : rise(this.rng, this.spec, x, y, ground, now, drift, riseScale);
     if (!this.keep || this.keep(piece)) this.slots[free < 0 ? this.slots.length : free] = piece;
   }
 }

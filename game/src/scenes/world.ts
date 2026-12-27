@@ -716,6 +716,8 @@ export class WorldScene extends Phaser.Scene {
   private skyForce: WeatherName | null = null;
   /** a dark storm held by a still, a test or a measure by `?debug&sky=rain&gloom=0..1`; a measure moves it from 0 to 1 by this field; unset in play */
   private gloomForce: number | null = null;
+  /** the drawn wind's strength and side, held by `?push=` on the debug door */
+  private pushForce: number | null = null;
   /** the rain (issue 581): its streaks, each landing's marks over the tiles it answers, the cool light, and how heavy it falls now */
   private rainDrops: Emitter | undefined;
   private rainMarks: { kind: Landing; zone: TileZone; emitter: Emitter }[] = [];
@@ -3151,6 +3153,8 @@ export class WorldScene extends Phaser.Scene {
       if (sky === 'clear' || sky === 'rain' || sky === 'fog') this.skyForce = sky;
       const gloom = new URLSearchParams(location.search).get('gloom');
       if (gloom !== null && Number(gloom) >= 0 && Number(gloom) <= 1) this.gloomForce = Number(gloom);
+      const push = new URLSearchParams(location.search).get('push');
+      if (push !== null && Math.abs(Number(push)) <= 3) this.pushForce = Number(push);
     }
     // three by three copies of one patch: a tile sprite drew its overlapping edge twice and doubled the shade
     for (let j = 0; j < 3; j++) {
@@ -5843,6 +5847,7 @@ export class WorldScene extends Phaser.Scene {
     this.overcast = isOvercast(air.light);
     // the painted land takes the day's sky too: under rain or fog its sun is overcast (painted-sun.ts), and a day with no clouds draws no drifting patches
     app.painted?.setSky(air.light, k > 0, dayGloom(air.gloom, this.night));
+    app.painted?.setWind(this.pushForce ?? this.air.windPush);
     this.stormLamps = stormShare(air.gloom, this.night);
     this.stormAhead = this.stormLamps === 0 && dayGloom(air.gloom, this.night) > 0;
     if (this.light) this.light.storm = this.stormLamps;

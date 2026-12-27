@@ -5,7 +5,7 @@
 import { cardAt, dayOf, worldSky, type Bundle, type State } from '@game/kernel';
 import type { RegionCardDef, WeatherName } from '@game/schema';
 
-import { airCard, calmWindAt, FULL_RAIN, newSteadyAir, rainNow, spellsOf, steadyAir, steadyCard, type AirCard, type SkyDay, type Spell, type SteadyAir, type SteadyCard } from './air';
+import { airCard, calmWindAt, FULL_RAIN, newSteadyAir, rainNow, rainWindInto, spellsOf, steadyAir, steadyCard, type AirCard, type RainWind, type SkyDay, type Spell, type SteadyAir, type SteadyCard } from './air';
 
 /** What the air is asked for: where the player stands, the tick, and the day's word. */
 export interface UnderSky {
@@ -20,12 +20,18 @@ export class DayAir {
   /** the air as the last `read` left it */
   readonly now: SteadyAir = newSteadyAir();
   /**
-   * The day's wind strength as the last `read` left it (0 still, 1 the valley's gust as drawn): the day's own wind, or a storm's as far as its dark
-   * has come. 0 on a map whose cards write no `air`. Only the wind's sound reads it; what is drawn leans by the light table's one wind.
+   * The day's wind strength as the last `read` left it (0 still, 1 the valley's gust as drawn): the day's own wind, its rain's, or a storm's as far as its
+   * dark has come. 0 on a map whose cards write no `air`. The wind's sound reads it.
    */
   windStrength = 0;
+  /**
+   * The same wind for what is drawn, one number with its side: over 0 it blows the valley's way (to the right), under 0 to the left. It is 1 on every day without rain, so a dry day is drawn as it
+   * always was, never under that strength in a rain but where it passes through 0 to change side, and a storm's whole strength at its darkest.
+   */
+  windPush = 1;
+  private readonly rainWind: RainWind = { strength: 0, turn: 0 };
   /** today's and tomorrow's words and draws, kept for the day */
-  private winds?: { day: number; sky: number | undefined; word: WeatherName | undefined; today: SkyDay; tomorrow: SkyDay };
+  private winds?: { day: number; sky: number | undefined; word: WeatherName | undefined; today: SkyDay; tomorrow: SkyDay; card: AirCard; ahead: readonly Spell[] };
   /** the region card the player stands under */
   region: RegionCardDef | undefined;
   /** the day's word, the picked one when a still or a test holds it */
@@ -54,7 +60,7 @@ export class DayAir {
       this.now.gloom = gloom;
       this.now.rain = card['look.rain'] * (FULL_RAIN + (1 - FULL_RAIN) * gloom);
     }
-    this.windStrength = this.windOf(s, day);
+    this.readWind(s, day, sky == null);
     return this.now;
   }
 
@@ -72,18 +78,31 @@ export class DayAir {
     rainNow(plan.spells, card, plan.draw, s.tick - day * length, length, this.now);
   }
 
-  private windOf(s: UnderSky, day: number): number {
+  /** `moving`: the day's own rain and not a held one, which stands without a front, so a still of it is drawn as it was. */
+  private readWind(s: UnderSky, day: number, moving: boolean): void {
+    this.windStrength = 0;
+    this.windPush = 1;
     const card = this.airOf(this.region);
-    if (!card) return 0;
+    if (!card) return;
     const { sky } = s.state;
     let kept = this.winds;
-    if (!kept || kept.day !== day || kept.sky !== sky || kept.word !== this.word) {
+    if (!kept || kept.day !== day || kept.sky !== sky || kept.word !== this.word || kept.card !== card) {
       const today = worldSky(this.b, s.state, 0, 0, day);
       const tomorrow = worldSky(this.b, s.state, 0, 0, day + 1);
-      this.winds = kept = { day, sky, word: this.word, today: { word: this.word ?? today.word, draw: today.draw }, tomorrow: { word: tomorrow.word, draw: tomorrow.draw } };
+      this.winds = kept = { day, sky, word: this.word, today: { word: this.word ?? today.word, draw: today.draw }, tomorrow: { word: tomorrow.word, draw: tomorrow.draw }, card, ahead: spellsOf(tomorrow, card, this.b.params.day_length_ms) };
     }
     const length = this.b.params.day_length_ms;
-    return Math.max(calmWindAt(card, kept.today, kept.tomorrow, s.tick - day * length, length), card['wind.storm'] * this.now.gloom);
+    const at = s.tick - day * length;
+    const rain = this.rainWind;
+    rain.strength = rain.turn = 0;
+    if (moving) {
+      if (this.word === 'rain' && this.plan) rainWindInto(rain, this.plan.spells, this.plan.draw, card, at, length);
+      // the wind of a rain that begins as the day turns is up before it
+      rainWindInto(rain, kept.ahead, kept.tomorrow.draw, card, at - length, length);
+    }
+    const blown = Math.max(rain.strength, card['wind.storm'] * this.now.gloom);
+    this.windStrength = Math.max(calmWindAt(card, kept.today, kept.tomorrow, at, length), blown);
+    this.windPush = Math.max(1, blown) * (1 - 2 * rain.turn);
   }
 
   private airOf(own: RegionCardDef | undefined): AirCard | undefined {

@@ -1233,7 +1233,7 @@ export class PaintedThreads {
     const wave = this.host.wave;
     const now = frame.time / 1000;
     const t = wave?.at ?? now;
-    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX;
+    const speed = wave ? WAVE.length / WAVE.period : w.speed * TILE_PX * (w.way ?? 1);
     const way = wave ? WAVE : w;
     // each thread takes the front up to 0.35 s later than its place says, so no two neighbours move as one
     const late = wave ? WAVE_OWN.lag : 0.35;
