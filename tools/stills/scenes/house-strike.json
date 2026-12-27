@@ -15,7 +15,10 @@
     6
    ],
    "strike": 0
-  }
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
  },
  {
   "name": "maru-night-dry",
@@ -33,7 +36,10 @@
     6
    ],
    "strike": 0
-  }
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
  },
  {
   "name": "maru-night-storm",
@@ -51,7 +57,10 @@
     6
    ],
    "strike": 0
-  }
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
  },
  {
   "name": "maru-night-stroke",
@@ -69,7 +78,10 @@
     6
    ],
    "strike": 1
-  }
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
  },
  {
   "name": "maru-night-far",
@@ -87,7 +99,10 @@
     6
    ],
    "strike": 0.12
-  }
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
  },
  {
   "name": "maru-day-stroke",
@@ -105,7 +120,10 @@
     6
    ],
    "strike": 1
-  }
+  },
+  "bag": [
+   "core/maru-house-key"
+  ]
  },
  {
   "name": "pell-night-stroke",
