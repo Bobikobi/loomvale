@@ -92,7 +92,11 @@ export function activitiesOf(content: ContentForValues): Activity[] {
       t: r.active_ms,
       b: rarityBonus(params, rarityOf(r.output), w, r.active_ms, capacity !== undefined),
       inputs: [],
-      outputs: [{ item: r.output, num: r.yield, den: 1, share: 100 }],
+      // a side find is rolled once a unit and takes its share of the node's cost; it earns no rarity bonus
+      outputs: [
+        { item: r.output, num: r.yield, den: 1, share: 100 - (r.find?.share_pct ?? 0) },
+        ...(r.find ? [{ item: r.find.item, num: r.yield * r.find.chance_bp, den: 10_000, share: r.find.share_pct }] : []),
+      ],
       ...(capacity ? { capacity } : {}),
     });
   }

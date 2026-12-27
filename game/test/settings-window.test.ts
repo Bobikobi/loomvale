@@ -173,13 +173,14 @@ const namedButton = (root: MiniNode, name: string) => elements(root).find((el) =
 describe('window and title cues', () => {
   it.each([
     ['Gear', openBag], ['Journal', openJournal], ['Map', openMap], ['Skills', openSkills], ['Settings', openSettings],
-  ] as const)('%s sounds at its shared open and close', (_name, open) => {
+  ] as const)('%s sounds at its shared open and close', (name, open) => {
     miniDom();
     const { ui, root } = mockWindows();
     const sfx = vi.spyOn(sound, 'sfx');
     open(ui);
     namedButton(root, 'Close').click();
-    expect(sfx.mock.calls).toEqual([cue('ui'), cue('back')]);
+    // the map is a sheet of paper: its own recording opens it
+    expect(sfx.mock.calls).toEqual([name === 'Map' ? ['map'] : cue('ui'), cue('back')]);
   });
 
   it('changing a journal tab or switching windows sounds once', () => {

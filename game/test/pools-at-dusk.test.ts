@@ -10,6 +10,7 @@ import { nightAt, poolHour } from '../src/light';
 import { MomentLight } from '../src/moment-light';
 import { PaintedMount } from '../src/painted';
 import { WorldScene } from '../src/scenes/world';
+import { LampSound } from '../src/work-sounds';
 
 const made = vi.hoisted(() => [] as { lights: { kind: string }[] }[]);
 vi.mock('phaser', () => {
@@ -49,7 +50,7 @@ function town() {
   Object.assign(w, {
     b: bundle, falling: false, lanternFor: undefined, dark: { setVisible() {} }, player: { x: 200, y: 150 },
     lamps: [{ x: 210, y: 150, head: 30 }], windows: [], fires: new Map(), campArt: new Map(), bowls: [], cameras: { main: { worldView: view, zoom: 4 } }, time: { now: 0 },
-    poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(),
+    poolCasters: vi.fn(() => []), townCasters: () => [], momentGlow: new MomentLight(), lamp: new LampSound(),
   });
   const at = (minute: number): void => {
     w['night'] = nightAt(minute);

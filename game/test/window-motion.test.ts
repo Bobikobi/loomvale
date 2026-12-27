@@ -39,7 +39,10 @@ function start(reduced = false) {
 }
 
 const all = (selector: string) => page.body.querySelectorAll(selector);
-const motionNodes = () => all('.wm-frame, .wm-light, .wm-leaving, .wm-building, .wm-rim, .wm-card-leaving');
+const MOTION = '.wm-frame, .wm-light, .wm-leaving, .wm-building, .wm-rim, .wm-card-leaving';
+const motionNodes = () => all(MOTION);
+/** what is on the page, by its classes: a failure names it, where the page's own elements cannot be printed */
+const names = (selector: string) => (all(selector) as unknown as PageElement[]).map((e) => e.className);
 const settle = () => vi.advanceTimersByTimeAsync(1000);
 
 beforeEach(() => {
@@ -163,16 +166,16 @@ describe('a window', () => {
     const go = (tab: string) => (all('.window-menu .window-entry') as unknown as PageElement[]).find((e) => e.textContent === tab)!.click();
     openBag(ui);
     // the first window opens over the bare valley: nothing to carry
-    expect(all('.wm-shade, .wm-change')).toHaveLength(0);
+    expect(names('.wm-shade, .wm-change')).toEqual([]);
     await settle();
     for (const [tab, shades] of [['Skills', ['wm-shade wm-shade-in']], ['Journal', ['wm-shade wm-shade-out']], ['Gear', []]] as const) {
       go(tab);
       await vi.advanceTimersByTimeAsync(20);
-      expect([tab, (all('.wm-shade') as unknown as PageElement[]).map((e) => e.className)]).toEqual([tab, [...shades]]);
+      expect([tab, names('.wm-shade')]).toEqual([tab, [...shades]]);
       // it does not fade in: no picture of the change is without a window
-      expect(all('.panel.ui-window.wm-change')).toHaveLength(1);
+      expect(names('.panel.ui-window.wm-change')).toHaveLength(1);
       await settle();
-      expect(all('.wm-shade, .wm-shaded')).toEqual([]);
+      expect(names('.wm-shade, .wm-shaded')).toEqual([]);
     }
     // a key changes windows as the strip does, and a second change goes on from where the first one's shade was
     go('Skills');
@@ -183,17 +186,17 @@ describe('a window', () => {
     await vi.advanceTimersByTimeAsync(20);
     expect((all('.wm-shade') as unknown as PageElement[]).map((e) => [e.className, e.getAttribute('style')])).toEqual([['wm-shade wm-shade-out', 'animation-delay:-60ms']]);
     await settle();
-    expect(all('.wm-shade, .wm-shaded')).toHaveLength(0);
+    expect(names('.wm-shade, .wm-shaded')).toEqual([]);
     // closed in the middle of a change: the window leaves with its own shadow
     go('Skills');
     await vi.advanceTimersByTimeAsync(20);
     ui.closeAll();
-    expect(all('.wm-shade, .wm-shaded')).toHaveLength(0);
+    expect(names('.wm-shade, .wm-shaded')).toEqual([]);
     // and fades out as any other
-    expect(all('.wm-leaving .ui-window')).toHaveLength(1);
-    expect(all('.wm-change')).toHaveLength(0);
+    expect(names('.wm-leaving')).toHaveLength(1);
+    expect(names('.wm-change')).toEqual([]);
     await settle();
-    expect(motionNodes()).toEqual([]);
+    expect(names(MOTION)).toEqual([]);
   });
 
   it('lets a closed window leave as no layer of the page, and drops it when another opens', async () => {

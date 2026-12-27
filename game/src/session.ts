@@ -44,6 +44,7 @@ import { s1 } from './net/s1';
 import { STALL_SLOT, canPlaceStall, chunkKey, slotContent } from './places';
 import { firstRow } from './map-shift';
 import { STEP_ENDS } from './work';
+import { builtOf } from './work-sounds';
 
 /**
  * The save file's version. 2 came with the new opening (the axe, the three
@@ -608,7 +609,7 @@ export class Session implements GameSession {
     if (busy && busy.e === 'busy') {
       this.undo = before;
       this.deferred.push(...r.events.filter((e) => e.e !== 'busy'));
-      this.emit('busy', { verb: busy.verb, ms: busy.ms });
+      this.emit('busy', { verb: busy.verb, ms: busy.ms, what: builtOf(r.events) });
     } else {
       this.emit('events', r.events);
       this.emit('change', undefined);

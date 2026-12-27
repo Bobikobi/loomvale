@@ -137,7 +137,7 @@
 
   /* one window for another: no picture between the two is without a window */
   :root:not([data-motion='reduced']) .panel-layer > .panel.ui-window.wm-change {
-    animation: none;
+    animation-name: none;
   }
 
   /* the world behind fades down and back instead of stepping */
