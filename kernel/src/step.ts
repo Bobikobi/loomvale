@@ -1581,22 +1581,19 @@ function turnIn(ctx: Ctx, questId: string, at: Tile | undefined, explicit: boole
 }
 
 /**
- * The non-currency part shared by quest, sea and expedition rewards. A reward is never lost and never holds up what earned
- * it: what finds no room lies on the player's tile, as what a dressed animal gives does, and a giver's (`handed`) says so
- * with the full bag's alert. A bag a giver hands to a bare back is hung there at once and takes no place.
+ * The non-currency part shared by quest, sea and expedition rewards. A reward that finds no room is never lost: one a giver
+ * hands over waits with them (`waits`: the hand-in is refused whole; DECISIONS.md, 2026-10-10, "A full bag"), any other lies on
+ * the player's tile, as what a dressed animal gives does.
  */
-function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, handed: boolean): void {
+function applyReward(ctx: Ctx, reward: Pick<QuestDef['reward'], 'items' | 'recipes' | 'opens'>, waits: boolean): void {
   const { b, s } = ctx;
   for (const stack of reward.items ?? []) {
     const item = rewardItem(b, s.player.pocket, stack);
-    let qty = stack.qty;
-    const w = b.items[item]?.wear;
-    if (handed && w?.grid !== undefined && !w.look && s.player.worn.back === undefined) {
-      gain(ctx, item, 1);
-      wear(ctx, item, 'back');
-      qty -= 1;
+    const rest = stack.qty - addItem(ctx, item, stack.qty, true);
+    if (rest > 0 && waits) {
+      if (placeRoom(b, s, item) < 1) refuseRoom(ctx, [item]);
+      refuse(TOO_HEAVY);
     }
-    const rest = qty - addItem(ctx, item, qty, !handed);
     if (rest > 0) layRest(ctx, item, rest);
   }
   for (const recipe of reward.recipes ?? []) learnRecipe(ctx, recipe);
@@ -2870,28 +2867,24 @@ function dress(ctx: Ctx, carcassId: number, at: Tile): void {
   ctx.events.push({ e: 'dress', kind: c.kind, grade: c.grade, goods, left: 0 });
 }
 
-/** The units are the player's: counted in the bag and known to the journal. Asks no room: the caller did, or hangs it on the body. */
-function gain(ctx: Ctx, itemId: string, qty: number, fresh = true): void {
-  const { b, s } = ctx;
-  s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + qty;
-  const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
-  if (until !== undefined) {
-    const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
-    recordHuntBatches(stock.bag, itemId, [{ qty, until }]);
-  }
-  ctx.events.push({ e: 'gain', item: itemId, qty });
-  if (!s.player.journal.includes(itemId)) {
-    s.player.journal = [...s.player.journal, itemId].sort();
-    ctx.events.push({ e: 'discover', item: itemId });
-  }
-}
-
 /** Put something into the bag; returns how many fit. */
 function addItem(ctx: Ctx, itemId: string, qty: number, quiet = false, fresh = true): number {
   const { b, s } = ctx;
   const room = Math.min(placeRoom(b, s, itemId), weightRoom(b, s, itemId));
   const kept = Math.min(qty, room);
-  if (kept > 0) gain(ctx, itemId, kept, fresh);
+  if (kept > 0) {
+    s.player.bag[itemId] = (s.player.bag[itemId] ?? 0) + kept;
+    const until = fresh ? huntGoodsExpiry(b, itemId, awakeHuntTick(s)) : undefined;
+    if (until !== undefined) {
+      const stock = (s.player.huntStock ??= { bag: {}, ground: {} });
+      recordHuntBatches(stock.bag, itemId, [{ qty: kept, until }]);
+    }
+    ctx.events.push({ e: 'gain', item: itemId, qty: kept });
+    if (!s.player.journal.includes(itemId)) {
+      s.player.journal = [...s.player.journal, itemId].sort();
+      ctx.events.push({ e: 'discover', item: itemId });
+    }
+  }
   // quiet: the caller says itself where the rest went
   if (kept < qty && !quiet) ctx.events.push({ e: 'bag_full', item: itemId, qty: qty - kept });
   return kept;
