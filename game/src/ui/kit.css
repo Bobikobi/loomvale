@@ -998,8 +998,9 @@
   padding-top: 24px;
 }
 
-/* the tree's cross belongs to the strip above: it comes in to the line of the tree's own tools, clear of the cord and the knot */
-.window-menu:has(+ .panel.skills) .btn.close {
+/* the cross of the tree, the gear and the two counters belongs to the strip above: it comes in to the line of the tree's own tools, clear of
+   the cord and the knot */
+.window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
   top: calc(100% + 38px);
   right: max(40px, env(safe-area-inset-right));
 }
@@ -1326,7 +1327,7 @@ body:has(.panel.dock-window) #game canvas {
     padding-top: 12px;
   }
 
-  .window-menu:has(+ .panel.skills) .btn.close {
+  .window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
     top: calc(100% + 26px);
     right: max(28px, env(safe-area-inset-right));
   }
@@ -1379,7 +1380,7 @@ body:has(.panel.dock-window) #game canvas {
     bottom: 26px;
   }
 
-  .window-menu:has(+ .panel.skills) .btn.close {
+  .window-menu:has(+ .panel:is(.skills, .split-window)) .btn.close {
     top: calc(100% + 24px);
   }
 
