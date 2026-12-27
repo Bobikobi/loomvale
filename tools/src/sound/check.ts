@@ -60,6 +60,8 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
   const issues: Issue[] = [];
   const core = kits.find((k) => k.id === BASE_KIT);
   const names = new Set<string>();
+  // one creator's kits share one table: a row is unused only when none of them draws its kind
+  const tables = new Map<string, { kit: SoundKit; drawn: Set<string> }>();
   for (const kit of kits) {
     const isCore = kit === core;
     const say = (kind: string, message: string): void => {
@@ -143,13 +145,16 @@ export function soundProblems({ kits, painted, rooms, owed, heard, whole }: Soun
         say(kind, 'has an empty row: answer a moment, or say "silent" and why');
       }
     }
-    if (whole) {
-      for (const kind of Object.keys(kit.table)) {
-        if (!asked.has(kind)) say(kind, 'has a row, and the kit draws no such kind: take the row out, or name the kind as the drawing is named');
-      }
-    }
+    const shared = tables.get(kit.file) ?? { kit, drawn: new Set<string>() };
+    tables.set(kit.file, shared);
+    for (const kind of asked.keys()) shared.drawn.add(kind);
   }
   if (whole) {
+    for (const { kit, drawn } of tables.values()) {
+      for (const kind of Object.keys(kit.table)) {
+        if (!drawn.has(kind)) issues.push({ file: kit.file, where: `sounds.${kind}`, message: `${kind} has a row, and the kit draws no such kind: take the row out, or name the kind as the drawing is named`, level: kit === core ? 'error' : 'warning' });
+      }
+    }
     for (const entry of owed) {
       const [kind, moment] = entry.split(/:(?=[a-z]+$)/);
       if (!names.has(kind!) || (moment !== undefined && !(MOMENTS as readonly string[]).includes(moment))) {
@@ -218,7 +223,7 @@ export function tableProblems(files: readonly Loaded[], kits: readonly string[])
     const { creator, sounds } = f.data as unknown as SoundsFile;
     const file = toRepoPath(f.abs);
     const level = creator === 'core' ? 'error' : 'warning';
-    if (!kits.some((id) => id.startsWith(`${creator}/`))) issues.push({ file, where: 'sounds', message: `answers for "${creator}", which has no kit: put it beside the kit.json it answers for`, level });
+    if (!kits.some((id) => id.startsWith(`${creator}/`))) issues.push({ file, where: `sounds.${creator}`, message: `answers for "${creator}", which has no kit: put it beside the kit.json it answers for`, level });
     for (const kind of Object.keys(sounds)) {
       if (seen.has(`${creator}|${kind}`)) issues.push({ file, where: `sounds.${kind}`, message: `${kind} is answered twice by "${creator}": keep one row`, level });
       seen.add(`${creator}|${kind}`);

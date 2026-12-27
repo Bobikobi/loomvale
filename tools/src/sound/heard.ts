@@ -117,10 +117,14 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
     row.set(moment, (row.get(moment) ?? new Set<string>()).add(word));
   };
   const sprites = new Map(kits.map((k) => [k.id, k.sprites]));
-  /** adds to the kind of a sprite named `<kit>:<sprite>` */
-  const onSprite = (ref: string | undefined, moment: Moment, id: string, site: SiteName): void => {
+  /**
+   * Adds to the kind of a sprite named `<kit>:<sprite>`. `owner`: the id of the content that ties the two. A creator's content on a core
+   * drawing is not read into the core's table: it would turn a core row false, and fail the check in a file that creator does not own.
+   */
+  const onSprite = (ref: string | undefined, moment: Moment, id: string, site: SiteName, owner?: string): void => {
     if (ref === undefined) return;
     const [kit, name] = ref.split(':') as [string, string];
+    if (kit === BASE_KIT && owner !== undefined && !owner.startsWith('core/')) return;
     const s = sprites.get(kit)?.[name];
     if (s) for (const kind of kindsOfSprite(name, s)) add(kit, kind, moment, id, site);
   };
@@ -136,23 +140,25 @@ export function heardOf({ bundle: b, kits, painted, source }: HeardInput): { hea
     fish: [['acted', 'sfx:tug', 'tug'], ['acted', 'sfx:fishout', 'catch']],
   };
   /** `grows`: what is felled stood as a tree, as the game tells it from a lying log */
-  const worked = (refs: readonly (string | undefined)[], kind: WorkKind, grows = false): void => {
+  const worked = (owner: string | undefined, refs: readonly (string | undefined)[], kind: WorkKind, grows = false): void => {
     const ways = kind === 'fell' ? [...work.fell, ...(grows ? treeFalls : logFalls)] : work[kind];
-    for (const ref of refs) for (const [moment, id, site] of ways) onSprite(ref, moment, id, site);
+    for (const ref of refs) for (const [moment, id, site] of ways) onSprite(ref, moment, id, site, owner);
   };
-  for (const r of Object.values(b.resources)) worked([r.sprite, ...(r.sprite_more ?? []), r.sprite_hours], resourceKind(r), r.growth !== undefined);
+  for (const [owner, r] of Object.entries(b.resources)) worked(owner, [r.sprite, ...(r.sprite_more ?? []), r.sprite_hours], resourceKind(r), r.growth !== undefined);
   // a node a reaction makes appear is worked like any node
-  for (const r of Object.values(b.reactions)) if ('appear' in r.then) worked([r.then.appear.sprite], resourceKind({ tool: r.then.appear.tool }));
-  if (Object.values(b.treasures).some((t) => t.tool === 'trowel')) worked([`${BASE_KIT}:props/dig_spot`], 'dig');
+  for (const [owner, r] of Object.entries(b.reactions)) if ('appear' in r.then) worked(owner, [r.then.appear.sprite], resourceKind({ tool: r.then.appear.tool }));
+  if (Object.values(b.treasures).some((t) => t.tool === 'trowel')) worked(undefined, [`${BASE_KIT}:props/dig_spot`], 'dig');
 
-  for (const c of Object.values(b.camps)) {
-    onSprite(c.sprite, 'acted', 'sfx:hammer', 'hammer');
+  for (const [owner, c] of Object.entries(b.camps)) {
+    onSprite(c.sprite, 'acted', 'sfx:hammer', 'hammer', owner);
     if (c.slot !== 'fire') continue;
-    onSprite(c.sprite, 'lives', 'fire', 'campFire');
-    onSprite(c.sprite, 'acted', 'sfx:sizzle', 'sizzle');
-    onSprite(c.sprite, 'acted', 'sfx:douse', 'douse');
+    onSprite(c.sprite, 'lives', 'fire', 'campFire', owner);
+    onSprite(c.sprite, 'acted', 'sfx:sizzle', 'sizzle', owner);
+    onSprite(c.sprite, 'acted', 'sfx:douse', 'douse', owner);
   }
-  for (const r of Object.values(b.restores)) onSprite(r.after, 'acted', 'sfx:hammer', 'hammer');
+  for (const [owner, r] of Object.entries(b.restores)) onSprite(r.after, 'acted', 'sfx:hammer', 'hammer', owner);
+  // whoever talks has the voice, drawn by whichever kit
+  for (const [owner, n] of Object.entries(b.npcs)) onSprite(n.sprite, 'acted', 'sfx:voice', 'voice', owner);
   onSprite(`${BASE_KIT}:props/campfire_unlit`, 'acted', 'sfx:sizzle', gone.has('unlit') ? 'unlit' : 'sizzle');
   for (const p of b.map.props) {
     if (b.sprites[p.sprite]?.sign_pivot) onSprite(p.sprite, 'moves', 'creak', 'signCreak');

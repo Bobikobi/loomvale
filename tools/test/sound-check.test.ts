@@ -123,11 +123,29 @@ describe('the sound rule: nothing drawn enters before it is asked what it sounds
     expect(soundProblems({ ...input, heard, kits: [...input.kits, mine] }).filter((i) => i.file === mine.file)).toEqual([]);
   });
 
+  it('does not let a creator’s content turn a core row false', () => {
+    const b = assembled.bundle!;
+    const node = Object.values(b.resources).find((r) => r.sprite.endsWith(':props/reeds'))!;
+    const bundle = { ...b, resources: { ...b.resources, 'someone/thicket': { ...node, sprite: `${BASE_KIT}:props/rock_mossy` } } };
+    const { heard } = heardOf({ bundle, kits: input.kits, painted: input.painted, source: (file) => readFileSync(join(REPO_ROOT, file), 'utf8') });
+    expect(heard.get(heardKey(BASE_KIT, 'props/rock_mossy'))).toEqual(input.heard.get(heardKey(BASE_KIT, 'props/rock_mossy')));
+  });
+
+  it('reads one creator’s table against all of that creator’s kits', () => {
+    const table = { 'items/shell': { acted: 'sfx:pickup', falls: 'sfx:thud' }, 'props/urn': { silent: 'clay standing still' } };
+    const kit = (id: string, name: string): SoundKit => ({ id, file: 'content/kit/someone/sounds.json', sprites: { [name]: {} }, table });
+    const mine = [kit('someone/a', 'items/shell'), kit('someone/b', 'props/urn')];
+    const found = soundProblems({ ...input, heard: new Map(), whole: true, kits: [...input.kits, ...mine] }).filter((i) => i.file === mine[0]!.file);
+    expect(found.filter((i) => i.message.includes('draws no such kind'))).toEqual([]);
+  });
+
   it('refuses a kind answered twice and a sounds file beside no kit', () => {
     const table = files.find((f) => (f.data as { id: string }).id === 'core/sounds')!;
     expect(tableProblems([table], [BASE_KIT])).toEqual([]);
     expect(tableProblems([table, table], [BASE_KIT]).length).toBeGreaterThan(0);
     expect(tableProblems([table], []).map((i) => i.message)).toEqual([expect.stringContaining('has no kit')]);
+    // a creator's is a warning the tests of the whole content pass over
+    expect(tableProblems([table], [])[0]!.where).toBe('sounds.core');
   });
 
   it('keeps every line of the game it reads alive: a line that is gone is an error', () => {
